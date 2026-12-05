@@ -1,12 +1,29 @@
 #!/bin/sh
-# Pins the Dev Container base image to its current digest. Run it once, outside the Dev Container (which has no
-# access to Docker, on purpose): in your WSL distribution, or in a new codespace before it switches to this container.
-# After this, the build uses exactly that image until Dependabot proposes a newer one in a pull request.
-set -e
+# Pins the Dev Container base image to the build its tag points to now, by writing that build's digest
+# (sha256:...) after the image name in .devcontainer/Dockerfile. Dependabot normally does this in a weekly
+# pull request; run this by hand only if those stop arriving. It asks the GitHub container registry
+# directly (no Docker needed), so it works inside the codespace too. Commit the change it makes.
+set -eu
 FILE=.devcontainer/Dockerfile
-IMAGE=$(sed -n 's/^FROM \([^ @]*\).*/\1/p' "$FILE")
-# The first digest in the descriptor is the image index itself (covering every CPU type), not one platform's.
-DIGEST=$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' | grep -o '"digest":"sha256:[a-f0-9]*"' | head -n 1 | cut -d'"' -f4)
-case "$DIGEST" in sha256:*) ;; *) echo "Could not read the digest for $IMAGE" >&2; exit 1 ;; esac
-sed -i "s|^FROM .*|FROM ${IMAGE}@${DIGEST}|" "$FILE"
-echo "Pinned $IMAGE to $DIGEST in $FILE. Commit the change."
+IMAGE=$(sed -n 's/^FROM \([^ @]*\).*/\1/p' "$FILE") # e.g. ghcr.io/tjwhitelock/dev-base:1
+case "$IMAGE" in ghcr.io/*:*) ;; *) echo "Expected a ghcr.io image with a tag in $FILE, found '$IMAGE'" >&2; exit 1 ;; esac
+REPO=${IMAGE#ghcr.io/}
+TAG=${REPO##*:}
+REPO=${REPO%:*}
+
+# Public images still need a short-lived anonymous token; no account or secret is involved.
+TOKEN=$(curl -fsSL "https://ghcr.io/token?scope=repository:${REPO}:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+[ -n "$TOKEN" ] || { echo "Could not get a registry token for $REPO" >&2; exit 1; }
+
+# The digest of what the tag points to (the multi-platform index if there is one), as FROM ...@digest needs.
+ACCEPT='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+DIGEST=$(curl -fsSI -H "Authorization: Bearer $TOKEN" -H "Accept: $ACCEPT" "https://ghcr.io/v2/${REPO}/manifests/${TAG}" |
+  tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: *\(sha256:[a-f0-9]\{64\}\)$/\1/p')
+[ -n "$DIGEST" ] || { echo "Could not read the digest for $IMAGE" >&2; exit 1; }
+
+if grep -q "^FROM ${IMAGE}@${DIGEST}\$" "$FILE"; then
+  echo "Already pinned to the current build: $IMAGE@$DIGEST"
+else
+  sed -i "s|^FROM ${IMAGE}.*|FROM ${IMAGE}@${DIGEST}|" "$FILE"
+  echo "Pinned $IMAGE to $DIGEST in $FILE. Run the tests, then commit the change."
+fi

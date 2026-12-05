@@ -3,8 +3,10 @@
 # dev-base provides Node, the supply-chain defaults (no install scripts, release cooldown), the non-root user and
 # the verify-sandbox self-check. It is rebuilt weekly and tested before it is published.
 # The same image runs in Codespaces, locally and in CI, so a check that passes in one passes in all three.
-# Optional: run scripts/pin-devcontainer.sh to pin the base image to its exact build; Dependabot then proposes updates.
-FROM ghcr.io/tjwhitelock/dev-base:1
+# Pinned to one exact, tested build (the digest after @), so every build uses the same image until a reviewed
+# pull request moves it: Dependabot proposes each week's new build (.github/dependabot.yml), and
+# scripts/pin-devcontainer.sh does the same by hand.
+FROM ghcr.io/tjwhitelock/dev-base:1@sha256:4ebfc29bad104c5ac6f97672bbeada93fdf388bfd5aa6c8cf57b82c2f8a0e837
 
 # Everything that needs root happens here, while the image is built. The running container has no root access:
 # it runs as the "vscode" user with no-new-privileges (devcontainer.json and dev-base).

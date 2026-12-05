@@ -32,8 +32,8 @@ describe('toolchain', () => {
 
   it('keeps the container hardened: dev-base image, no root, no new privileges, no Docker socket', () => {
     const docker = read('.devcontainer/Dockerfile');
-    // Built on the shared hardened image (optionally pinned to an exact build by digest).
-    expect(docker).toMatch(/^FROM ghcr\.io\/tjwhitelock\/dev-base:1(@sha256:[a-f0-9]{64})?$/m);
+    // Built on the shared hardened image, pinned to one exact build by digest (scripts/pin-devcontainer.sh).
+    expect(docker).toMatch(/^FROM ghcr\.io\/tjwhitelock\/dev-base:1@sha256:[a-f0-9]{64}$/m);
     expect(devcontainer.containerUser).toBe('vscode');
     expect(devcontainer.remoteUser).toBe('vscode');
     expect(devcontainer.runArgs).toContain('--security-opt=no-new-privileges');
