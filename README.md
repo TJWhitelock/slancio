@@ -164,8 +164,3 @@ There is no `npm run dev`: the app needs the server and its sign-in check, which
   but don't rely on them. There is no deploy script on purpose: only the Release workflow deploys.
 - Work on a branch and open a pull request; `main` only accepts reviewed, signed, passing changes. The full flow is
   under "Day to day" in [docs/github-setup.md](docs/github-setup.md).
-
-## Licence
-
-No licence is granted. The code is public so it can be read and reviewed, but all rights are reserved:
-please don't copy, modify or redistribute it without permission.
