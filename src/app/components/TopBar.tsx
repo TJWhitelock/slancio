@@ -1,0 +1,105 @@
+import type { ReactNode } from 'react';
+import { addD, dayFull, dayName, dow, fmtD, fmtS, MN, pad, pd, today, wkStart } from '../../shared/model/dates.ts';
+import { dayCounts, phase, streak, weekNo } from '../lib/plan.ts';
+import { readDay } from '../lib/docs.ts';
+import { PLAN, isLighterWeek } from '../../shared/model/defaults.ts';
+import { ui } from '../lib/ui.ts';
+import { goDay, shiftDay } from '../lib/actions.ts';
+
+/** Screens where you can move between days (and swipe to do it). */
+export const showDays = (): boolean =>
+  ui.tab === 'today' || ui.tab === 'gym' || ui.tab === 'food' || (ui.tab === 'progress' && ui.progressView === 'body');
+
+/** The slim sticky header: which week of the plan you are in, and your streak. */
+export function TopBar(): ReactNode {
+  const w = weekNo(ui.date),
+    ph = phase(w),
+    cur = Math.min(Math.max(w, 0), PLAN.weeks + 1),
+    sk = streak();
+  return (
+    <div className="in">
+      <div className="tb1">
+        <p className="wk">
+          <b className="num">Week {w < 1 ? '–' : pad(Math.min(w, PLAN.weeks))}</b>
+          <span className="of">
+            of {PLAN.weeks} · <b>{ph.name}</b>
+          </span>
+        </p>
+        {sk ? <span className="pill n">{sk} day streak</span> : null}
+      </div>
+      <div className="strip" aria-hidden="true">
+        {Array.from({ length: PLAN.weeks }, (_, i) => i + 1).map((i) => (
+          <span key={i} className={(i < cur ? 'past' : i === cur ? 'now' : '') + (isLighterWeek(i) ? ' light' : '')} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The seven days of the week, in the page so it scrolls away. Each day shows how much of it is done. */
+export function DayStrip(): ReactNode {
+  const ws = wkStart(ui.date),
+    t = today();
+  return (
+    <nav className="daynav" aria-label="Choose a day">
+      <div className="days">
+        {Array.from({ length: 7 }, (_, i) => addD(ws, i)).map((d) => {
+          const c = dayCounts(d),
+            pct = c.total ? Math.round((c.done / c.total) * 100) : 0,
+            dt = pd(d);
+          return (
+            <button
+              type="button"
+              key={d}
+              className={`dayb${d === ui.date ? ' on' : ''}${d === t ? ' tdy' : ''}`}
+              onClick={() => goDay(d)}
+              aria-current={d === ui.date ? 'date' : undefined}
+            >
+              <span className="dl">{dayName(dow(d))}</span>
+              <span className="dn num">{dt.getDate()}</span>
+              <span className="sr">
+                {' '}
+                {MN[dt.getMonth()]}
+                {d === t ? ', today' : ''}
+              </span>
+              <span className="dp" aria-hidden="true">
+                <b style={{ width: `${readDay(d).off ? 0 : pct}%` }} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <DateLine week />
+    </nav>
+  );
+}
+
+/** One line with the chosen date, and a way back to today. Used alone on Gym, where space is tight. */
+export function DateLine({ arrows, week }: { arrows?: boolean; week?: boolean }): ReactNode {
+  const t = today(),
+    n = week ? 7 : 1,
+    unit = week ? 'week' : 'day';
+  const nav = arrows || week;
+  return (
+    <div className="dline">
+      {nav ? (
+        <button type="button" className="nav" onClick={() => shiftDay(-n)} aria-label={`Previous ${unit}`}>
+          ‹
+        </button>
+      ) : null}
+      <span className="dmid">
+        <b>{ui.date === t ? `Today · ${fmtD(ui.date)}` : `${dayFull(dow(ui.date))} ${fmtS(ui.date)}`}</b>
+        {ui.date === t ? null : (
+          <button type="button" className="link" onClick={() => shiftDay(0)}>
+            Back to today
+          </button>
+        )}
+      </span>
+      {nav ? (
+        <button type="button" className="nav" onClick={() => shiftDay(n)} aria-label={`Next ${unit}`}>
+          ›
+        </button>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,215 @@
+// Sheets for the day on screen: a day off, a schedule block or an extra, moving study, and adding things.
+import { useState, type ReactNode } from 'react';
+import { addD, dayFull, dow, fmtD, hrs, num, today, wkStart } from '../../../shared/model/dates.ts';
+import { KINDS, OFFS } from '../../../shared/model/defaults.ts';
+import type { Kind } from '../../../shared/model/types.ts';
+import * as A from '../../lib/actions.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
+import { isReminder } from '../../lib/plan.ts';
+import { openSheet, ui } from '../../lib/ui.ts';
+import { Input } from '../ui.tsx';
+import { Cancel, KindSelect } from './parts.tsx';
+
+export function DayOffSheet(): ReactNode {
+  const cur = readDay(ui.date).off;
+  return (
+    <>
+      <h2>Day off on {fmtD(ui.date)}</h2>
+      <small>Nothing is required on a day off, and this week's study and gym targets shrink to match.</small>
+      {OFFS.map((t) => (
+        <button type="button" key={t} className={`opt${cur === t ? ' on' : ''}`} onClick={() => A.setOff(t)}>
+          <span className="lbl">
+            <b>{t}</b>
+          </span>
+        </button>
+      ))}
+      {cur ? (
+        <button type="button" className="btn ghost" onClick={() => A.setOff('')}>
+          Not a day off after all
+        </button>
+      ) : null}
+      <Cancel l="Close" />
+    </>
+  );
+}
+
+/** Start and end time boxes. */
+function Times(p: { s: string; e: string; setS: (v: string) => void; setE: (v: string) => void }): ReactNode {
+  return (
+    <div className="grid2">
+      <Input label="Start" type="time" value={p.s} onChange={p.setS} />
+      <Input label="End" type="time" value={p.e} onChange={p.setE} />
+    </div>
+  );
+}
+
+/** Something added to the day on screen only. */
+export function ExtraSheet({ id }: { id: string }): ReactNode {
+  const extra = (readDay(ui.date).extra ?? []).find((x) => x.id === id);
+  const [label, setLabel] = useState(extra?.label ?? ''),
+    [s, setS] = useState(extra?.s ?? ''),
+    [e, setE] = useState(extra?.e ?? '');
+  if (!extra) return <Cancel l="Close" />;
+  return (
+    <>
+      <h2>Edit this item</h2>
+      <Input label="Name" value={label} onChange={setLabel} max={80} />
+      <Times s={s} e={e} setS={setS} setE={setE} />
+      <button type="button" className="btn" onClick={() => A.saveExtra(extra.id, { label, s, e })}>
+        Save
+      </button>
+      <button type="button" className="btn danger ghost" onClick={() => A.removeExtra(extra.id)}>
+        Remove from today
+      </button>
+      <Cancel />
+    </>
+  );
+}
+
+/** A block of the weekly schedule. From Today it can also be skipped or moved for just that day;
+ *  from the schedule editor (weekday given) it only edits the weekly schedule. */
+export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): ReactNode {
+  const fixed = weekday != null,
+    day = weekday ?? dow(ui.date);
+  const block = (cfg().schedule[day] ?? []).find((x) => x.id === id);
+  const [label, setLabel] = useState(block?.label ?? ''),
+    [s, setS] = useState(block?.s ?? ''),
+    [e, setE] = useState(block?.e ?? '');
+  const [kind, setKind] = useState<Kind>(block?.kind ?? 'routine');
+  if (!block) return <Cancel l="Close" />;
+  const tickable = block.kind !== 'gym' && !isReminder(block.kind),
+    DAY = `every ${dayFull(day)}`;
+  return (
+    <>
+      <h2>{block.label}</h2>
+      {!fixed && tickable ? (
+        <>
+          <div className="btns fill">
+            {block.kind === 'study' ? (
+              <button type="button" className="btn ghost" onClick={() => openSheet({ k: 'moveStudy', id: block.id })}>
+                Move to another day
+              </button>
+            ) : null}
+            <button type="button" className="btn ghost" onClick={() => A.skipToday(block.id)}>
+              Skip just today
+            </button>
+          </div>
+          <h3>Change it every {dayFull(day)}</h3>
+        </>
+      ) : null}
+      <Input label="Name" value={label} onChange={setLabel} max={80} />
+      <Times s={s} e={e} setS={setS} setE={setE} />
+      <KindSelect value={kind} onChange={setKind} kinds={Object.keys(KINDS) as Kind[]} />
+      <button type="button" className="btn" onClick={() => A.saveBlock(day, block.id, { label, s, e, kind })}>
+        Save for {DAY}
+      </button>
+      <button type="button" className="btn danger ghost" onClick={() => A.deleteBlock(day, block.id)}>
+        {`Delete from ${DAY}`}
+      </button>
+      <Cancel />
+    </>
+  );
+}
+
+export function MoveStudySheet({ id }: { id: string }): ReactNode {
+  const ws = wkStart(ui.date),
+    opts: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const x = addD(ws, i);
+    if (x !== ui.date && x >= today() && !readDay(x).off) opts.push(x);
+  }
+  return (
+    <>
+      <h2>Move this study block</h2>
+      <small>It stays on this week's list until it is done.</small>
+      {opts.length ? (
+        opts.map((x) => (
+          <button type="button" key={x} className="opt" onClick={() => A.moveStudy(id, x)}>
+            <span className="lbl">
+              <b>{fmtD(x)}</b>
+            </span>
+          </button>
+        ))
+      ) : (
+        <small>No days left this week.</small>
+      )}
+      <button type="button" className="btn ghost" onClick={() => A.moveStudy(id, '')}>
+        Skip it without moving
+      </button>
+      <Cancel />
+    </>
+  );
+}
+
+export function AddStudySheet(): ReactNode {
+  return (
+    <>
+      <h2>Add a study block to {fmtD(ui.date)}</h2>
+      <div className="btns fill">
+        {[30, 60, 90, 120].map((m) => (
+          <button type="button" key={m} className="btn ghost" onClick={() => A.addStudy(m)}>
+            {hrs(m)} h
+          </button>
+        ))}
+      </div>
+      <Cancel />
+    </>
+  );
+}
+
+/** Add to the day on screen (or every week), or to a weekday of the schedule when opened from the editor. */
+export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode {
+  const fixed = day != null;
+  const [label, setLabel] = useState(''),
+    [s, setS] = useState(''),
+    [e, setE] = useState(''),
+    [m, setM] = useState('');
+  const [kind, setKind] = useState<Kind>('routine'),
+    [weekly, setWeekly] = useState(false);
+  const kinds: Kind[] = fixed
+    ? ['routine', 'optional', 'study', 'note', 'gym', 'free']
+    : ['routine', 'optional', 'study'];
+  return (
+    <>
+      <h2>{fixed ? `Add a block to every ${dayFull(day)}` : 'Add to your day'}</h2>
+      <Input
+        label="What is it"
+        value={label}
+        onChange={setLabel}
+        placeholder="e.g. Call mum, dentist, meal prep"
+        max={80}
+      />
+      <div className="grid2">
+        <Input label="Start (optional)" type="time" value={s} onChange={setS} />
+        <Input label="End (optional)" type="time" value={e} onChange={setE} />
+      </div>
+      <KindSelect value={kind} onChange={setKind} kinds={kinds} />
+      {kind === 'study' ? (
+        <Input
+          type="number"
+          label="Study minutes (if you have not set times)"
+          value={m}
+          onChange={setM}
+          mode="numeric"
+        />
+      ) : null}
+      {fixed ? null : (
+        <label className="f">
+          When
+          <select value={weekly ? 'weekly' : 'once'} onChange={(ev) => setWeekly(ev.target.value === 'weekly')}>
+            <option value="once">Just {fmtD(ui.date)}</option>
+            <option value="weekly">Every {dayFull(dow(ui.date))}</option>
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        className="btn"
+        onClick={() => A.addItem({ label, s, e, kind, mins: num(m), weekly, ...(fixed ? { day } : {}) })}
+      >
+        Add it
+      </button>
+      <Cancel />
+    </>
+  );
+}

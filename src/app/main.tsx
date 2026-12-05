@@ -1,0 +1,49 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { emit } from './lib/events.ts';
+import { bootTimeout, loadPhoneCopy, pull, pushAll } from './lib/sync.ts';
+import { setUi, type Tab } from './lib/ui.ts';
+import { applyAccent } from './lib/theme.ts';
+import './styles.css';
+
+const TABS: readonly Tab[] = ['today', 'gym', 'food', 'progress', 'more'];
+function fromHash(): void {
+  const h = location.hash.replace('#', '');
+  if (h === 'body') setUi({ tab: 'progress', progressView: 'body' });
+  else if ((TABS as readonly string[]).includes(h)) setUi({ tab: h as Tab });
+}
+
+if (window.top !== window.self) {
+  document.body.textContent = 'This page cannot be shown inside another site.';
+} else {
+  loadPhoneCopy();
+  fromHash();
+  const root = document.getElementById('root');
+  if (root)
+    createRoot(root).render(
+      <StrictMode>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </StrictMode>,
+    );
+  void pull();
+  setTimeout(bootTimeout, navigator.onLine === false ? 0 : 2500);
+  window.addEventListener('hashchange', fromHash);
+  window.addEventListener('online', () => void pull());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void pushAll(true);
+    else void pull();
+  });
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    applyAccent();
+    emit();
+  });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+      /* the app still works without it */
+    });
+  }
+}

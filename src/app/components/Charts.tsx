@@ -1,0 +1,291 @@
+// Small, dependency-free SVG charts. Tap a point or bar to see its value.
+import { useState, type ReactNode } from 'react';
+
+const VW = 328,
+  VH = 176,
+  PL = 40,
+  PR = 10,
+  PT = 12,
+  PB = 24;
+
+function nice(min: number, max: number): { lo: number; hi: number; t: number[] } {
+  if (min === max) {
+    min -= 1;
+    max += 1;
+  }
+  const span = max - min,
+    raw = span / 3,
+    p = 10 ** Math.floor(Math.log10(raw)),
+    f = raw / p;
+  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p,
+    lo = Math.floor(min / step) * step,
+    hi = Math.ceil(max / step) * step,
+    t: number[] = [];
+  for (let v = lo; v <= hi + step / 2; v += step) t.push(Math.round(v * 100) / 100);
+  return { lo, hi: t[t.length - 1] ?? hi, t };
+}
+
+interface Tip {
+  x: number;
+  y: number;
+  text: string;
+}
+
+function Frame({
+  sc,
+  children,
+  xl,
+  tip,
+  label,
+  rows,
+}: {
+  sc: ReturnType<typeof nice>;
+  children: ReactNode;
+  xl: ReactNode;
+  tip: Tip | null;
+  label: string;
+  /** The values drawn, as [when, value] text, for screen readers. */
+  rows: [string, string][];
+}): ReactNode {
+  const yAt = (v: number) => PT + (VH - PT - PB) * (1 - (v - sc.lo) / (sc.hi - sc.lo));
+  return (
+    <div className="chart">
+      <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={label}>
+        {sc.t.map((v) => (
+          <g key={v}>
+            <line x1={PL} x2={VW - PR} y1={yAt(v)} y2={yAt(v)} stroke="var(--line)" strokeWidth="1" />
+            <text x={PL - 6} y={yAt(v) + 4} textAnchor="end">
+              {v}
+            </text>
+          </g>
+        ))}
+        {children}
+        {xl}
+        {tip ? (
+          <g pointerEvents="none">
+            <rect
+              x={Math.max(2, Math.min(VW - 152, tip.x - 75))}
+              y={Math.max(0, tip.y - 32)}
+              width="150"
+              height="24"
+              rx="6"
+              fill="var(--ink)"
+            />
+            <text
+              x={Math.max(77, Math.min(VW - 77, tip.x))}
+              y={Math.max(0, tip.y - 32) + 16}
+              textAnchor="middle"
+              className="tiptext"
+            >
+              {tip.text}
+            </text>
+          </g>
+        ) : null}
+      </svg>
+      <table className="sr">
+        <caption>{label}</caption>
+        <tbody>
+          {rows.map(([k, v], i) => (
+            <tr key={i}>
+              <th scope="row">{k}</th>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export interface Series {
+  name?: string;
+  pts: { x: number; y: number }[];
+  dots?: boolean;
+}
+
+/**
+ * minSpan stops a tiny change from filling the whole chart: a 0.4 cm wobble in waist size
+ * is drawn on at least a minSpan-wide scale, so it looks as small as it is.
+ */
+export function LineChart({
+  series,
+  unit,
+  fmtX,
+  label,
+  minSpan = 0,
+}: {
+  series: Series[];
+  unit: string;
+  fmtX: (x: number) => string;
+  label: string;
+  minSpan?: number;
+}): ReactNode {
+  const [tip, setTip] = useState<Tip | null>(null);
+  const pts = series.flatMap((s) => s.pts);
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p.x),
+    ys = pts.map((p) => p.y);
+  let lo = Math.min(...ys),
+    hi = Math.max(...ys);
+  if (hi - lo < minSpan) {
+    const mid = (lo + hi) / 2;
+    lo = mid - minSpan / 2;
+    hi = mid + minSpan / 2;
+  }
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    sc = nice(lo, hi);
+  const xAt = (x: number) => (x1 === x0 ? (PL + VW - PR) / 2 : PL + 6 + ((VW - PL - PR - 12) * (x - x0)) / (x1 - x0));
+  const yAt = (y: number) => PT + (VH - PT - PB) * (1 - (y - sc.lo) / (sc.hi - sc.lo));
+  const xl = (
+    <>
+      <text x={PL} y={VH - 5}>
+        {fmtX(x0)}
+      </text>
+      {x1 !== x0 ? (
+        <text x={VW - PR} y={VH - 5} textAnchor="end">
+          {fmtX(x1)}
+        </text>
+      ) : null}
+    </>
+  );
+  // Screen readers get the summary series (the weekly average, say) rather than every single dot, when there is one.
+  const told = series.some((s) => !s.dots) ? series.filter((s) => !s.dots) : series;
+  const rows = told.flatMap((s) =>
+    s.pts.map((p): [string, string] => [fmtX(p.x) + (s.name ? ` ${s.name}` : ''), `${p.y}${unit}`]),
+  );
+  return (
+    <Frame sc={sc} xl={xl} tip={tip} label={label} rows={rows}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: tapping the empty chart closes the pop-up; screen readers get the same values from the hidden table in Frame */}
+      <rect x="0" y="0" width={VW} height={VH} fill="transparent" className="dismiss" onClick={() => setTip(null)} />
+      {series.map((s, si) =>
+        s.dots ? (
+          <g key={si}>
+            {s.pts.map((p, i) => (
+              <circle key={i} cx={xAt(p.x)} cy={yAt(p.y)} r="2.5" fill="var(--accent)" opacity=".35" />
+            ))}
+          </g>
+        ) : (
+          <g key={si}>
+            <polyline
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              points={s.pts.map((p) => `${xAt(p.x)},${yAt(p.y)}`).join(' ')}
+            />
+            {s.pts.map((p, i) => (
+              <g key={i}>
+                <circle
+                  cx={xAt(p.x)}
+                  cy={yAt(p.y)}
+                  r={i === s.pts.length - 1 ? 4.5 : 3}
+                  fill="var(--accent)"
+                  stroke="var(--card)"
+                  strokeWidth="2"
+                />
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: a tap target for touch; screen readers get the same values from the hidden table in Frame */}
+                <circle
+                  cx={xAt(p.x)}
+                  cy={yAt(p.y)}
+                  r="13"
+                  fill="transparent"
+                  className="hit"
+                  onClick={() =>
+                    setTip({
+                      x: xAt(p.x),
+                      y: yAt(p.y),
+                      text: `${s.name ? `${s.name}: ` : ''}${p.y}${unit} · ${fmtX(p.x)}`,
+                    })
+                  }
+                />
+              </g>
+            ))}
+          </g>
+        ),
+      )}
+    </Frame>
+  );
+}
+
+export function BarChart({
+  items,
+  unit,
+  target,
+  label,
+}: {
+  items: { l: string; v: number }[];
+  unit: string;
+  target?: number;
+  label: string;
+}): ReactNode {
+  const [tip, setTip] = useState<Tip | null>(null);
+  if (!items.length) return null;
+  const mx = Math.max(...items.map((i) => i.v), target ?? 0),
+    sc = nice(0, mx || 1),
+    n = items.length;
+  const w = (VW - PL - PR) / n,
+    bw = Math.max(2, Math.min(26, w - 2));
+  const yAt = (y: number) => PT + (VH - PT - PB) * (1 - (y - sc.lo) / (sc.hi - sc.lo));
+  const xl = (
+    <>
+      <text x={PL} y={VH - 5}>
+        {items[0]?.l}
+      </text>
+      {n > 1 ? (
+        <text x={VW - PR} y={VH - 5} textAnchor="end">
+          {items[n - 1]?.l}
+        </text>
+      ) : null}
+    </>
+  );
+  return (
+    <Frame sc={sc} xl={xl} tip={tip} label={label} rows={items.map((it) => [it.l, `${it.v}${unit}`])}>
+      {items.map((it, i) => {
+        const x = PL + i * w + (w - bw) / 2,
+          y = yAt(it.v),
+          hh = VH - PB - y,
+          r = Math.min(4, bw / 2, hh);
+        return (
+          <g key={i}>
+            {hh > 0 ? (
+              <path
+                d={`M${x},${VH - PB}V${y + r}q0,${-r} ${r},${-r}h${bw - 2 * r}q${r},0 ${r},${r}V${VH - PB}z`}
+                fill="var(--accent)"
+              />
+            ) : null}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: a tap target for touch; screen readers get the same values from the hidden table in Frame */}
+            <rect
+              x={PL + i * w}
+              y={PT}
+              width={w}
+              height={VH - PT - PB}
+              fill="transparent"
+              className="hit"
+              onClick={() =>
+                setTip(
+                  tip?.text.startsWith(`${it.l}:`)
+                    ? null
+                    : { x: x + bw / 2, y: Math.max(PT + 30, y), text: `${it.l}: ${it.v}${unit}` },
+                )
+              }
+            />
+          </g>
+        );
+      })}
+      {target ? (
+        <line
+          x1={PL}
+          x2={VW - PR}
+          y1={yAt(target)}
+          y2={yAt(target)}
+          stroke="var(--ink2)"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          pointerEvents="none"
+        />
+      ) : null}
+    </Frame>
+  );
+}

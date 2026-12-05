@@ -1,0 +1,108 @@
+// The plan logic: phases, what to train next, weight targets and weekly totals.
+import { describe, it, expect, beforeEach } from 'vitest';
+import { _setDocsForTest } from '../src/app/lib/docs.ts';
+import { defaultCfg } from '../src/shared/model/defaults.ts';
+import { exFor, phase, suggestion, target, weekNo, weekStats, dayCounts } from '../src/app/lib/plan.ts';
+import type { Cfg, Day } from '../src/shared/model/types.ts';
+
+const START = '2026-11-16'; // a Monday
+function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
+  const c = defaultCfg();
+  c.settings.start = START;
+  tweak(c);
+  const months: Record<string, { t: number; data: Record<string, Day> }> = {};
+  for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
+  _setDocsForTest({ cfg: { t: 1, data: c }, ...months });
+}
+
+describe('plan logic', () => {
+  beforeEach(() => setup());
+  it('numbers the weeks from the start date', () => {
+    expect(weekNo('2026-11-16')).toBe(1);
+    expect(weekNo('2026-11-22')).toBe(1);
+    expect(weekNo('2026-11-23')).toBe(2);
+    expect(weekNo('2026-11-15')).toBe(0);
+  });
+  it('has lighter weeks 9 and 18 and three blocks', () => {
+    expect(phase(9).light).toBe(true);
+    expect(phase(18).light).toBe(true);
+    expect([phase(5).blk, phase(12).blk, phase(20).blk]).toEqual([1, 2, 3]);
+    expect(phase(27).name).toBe('Plan complete');
+  });
+  it('takes one set off everything in a lighter week', () => {
+    const wk9 = '2027-01-11';
+    expect(weekNo(wk9)).toBe(9);
+    const normal = exFor('lowerA', START),
+      light = exFor('lowerA', wk9);
+    for (const [i, e] of light.entries()) expect(e.sets).toBe(Math.max(1, (normal[i]?.sets ?? 0) - 1));
+  });
+  it('adds weight once every set hits the top of the range', () => {
+    setup({
+      '2026-11-16': {
+        gym: {
+          choice: 'lowerA',
+          done: true,
+          sets: {
+            hipthrust: [
+              { w: 40, r: 12 },
+              { w: 40, r: 12 },
+              { w: 40, r: 12 },
+            ],
+          },
+        },
+      },
+    });
+    const e = exFor('lowerA', '2026-11-20').find((x) => x.id === 'hipthrust');
+    if (!e) throw new Error('missing');
+    const t = target(e, '2026-11-20');
+    expect(t.up).toBe(true);
+    expect(t.w).toBe(42.5);
+  });
+  it('stays at the same weight when reps were missed', () => {
+    setup({
+      '2026-11-16': {
+        gym: {
+          choice: 'lowerA',
+          done: true,
+          sets: {
+            hipthrust: [
+              { w: 40, r: 12 },
+              { w: 40, r: 10 },
+              { w: 40, r: 9 },
+            ],
+          },
+        },
+      },
+    });
+    const e = exFor('lowerA', '2026-11-20').find((x) => x.id === 'hipthrust');
+    if (!e) throw new Error('missing');
+    expect(target(e, '2026-11-20')).toMatchObject({ w: 40, up: false });
+  });
+  it('rotates workouts and avoids legs two days running', () => {
+    setup({ '2026-11-16': { gym: { choice: 'lowerA', done: true } } });
+    expect(suggestion('2026-11-18').choice).toBe('upper');
+    setup({ '2026-11-17': { gym: { choice: 'lowerB', done: true } } }); // next in order is Lower A, but legs were yesterday
+    const s = suggestion('2026-11-18');
+    expect(s.choice).toBe('upper');
+    expect(s.warn).toMatch(/legs yesterday/);
+  });
+  it('shrinks weekly targets on days off', () => {
+    setup({ '2026-11-16': { off: 'Holiday' }, '2026-11-17': { off: 'Holiday' } }, (c) => {
+      c.settings.studyMin = 14;
+    });
+    expect(weekStats('2026-11-18').studyTarget).toBe(10);
+  });
+  it('counts study from ticks and extra blocks', () => {
+    setup({
+      '2026-11-16': {
+        t: { s1: { m: 60, k: 'study', l: 'Study' } },
+        extra: [{ id: 'e1', label: 'Extra', kind: 'study', mins: 30, s: '', e: '', done: true }],
+      },
+    });
+    expect(weekStats('2026-11-16').study).toBe(90);
+  });
+  it('counts a day off as nothing required', () => {
+    setup({ '2026-11-16': { off: 'Sick day' } });
+    expect(dayCounts('2026-11-16')).toMatchObject({ done: 0, total: 0 });
+  });
+});

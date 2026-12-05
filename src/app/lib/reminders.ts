@@ -1,0 +1,59 @@
+// The reminders shown at the top of Today: getting started, measurements and photos when due,
+// and the plan's own check-in cards for the weeks they cover. Pure reads; the screen draws them.
+import { diffD } from '../../shared/model/dates.ts';
+import type { Card } from '../../shared/model/types.ts';
+import { allDays, body, cfg, readDay } from './docs.ts';
+import { lastMeasure, lastPhoto, weekNo } from './plan.ts';
+
+/** Days between measurements, and between progress photos. */
+export const MEASURE_EVERY = 14;
+export const PHOTO_EVERY = 28;
+/** The getting-started list shows in the first weeks of the plan only. */
+export const STARTER_WEEKS = 2;
+
+export interface StarterItem {
+  l: string;
+  on: boolean;
+}
+export type Reminder =
+  | { k: 'start'; items: StarterItem[] }
+  | { k: 'meas'; first: boolean }
+  | { k: 'photo'; first: boolean }
+  | { k: 'card'; card: Card };
+
+export function starterItems(): StarterItem[] {
+  const days = allDays();
+  return [
+    {
+      l: 'Tick something on your schedule',
+      on: days.some((d) => Object.keys(readDay(d).t ?? {}).length > 0 || (readDay(d).extra ?? []).some((x) => x.done)),
+    },
+    {
+      l: 'Tick a meal, or log what you ate',
+      on: days.some((d) => Object.values(readDay(d).meals ?? {}).some((m) => m?.done)),
+    },
+    {
+      l: 'Start a workout from the Gym tab',
+      on: days.some((d) => !!readDay(d).gym?.choice && readDay(d).gym?.choice !== 'none'),
+    },
+    { l: 'Add your first weigh-in', on: days.some((d) => !!readDay(d).w) },
+  ];
+}
+
+/** What to remind about on `today`. showStarter is false once the person has hidden the getting-started list. */
+export function reminders(today: string, showStarter: boolean): Reminder[] {
+  const w = weekNo(today),
+    out: Reminder[] = [];
+  if (w <= STARTER_WEEKS && showStarter) {
+    const items = starterItems();
+    if (items.some((x) => !x.on)) out.push({ k: 'start', items });
+  }
+  const lastM = lastMeasure(),
+    lastP = lastPhoto();
+  if (w >= 1 && (!lastM || diffD(today, lastM) >= MEASURE_EVERY)) out.push({ k: 'meas', first: !lastM });
+  if (w >= 1 && (!lastP || diffD(today, lastP) >= PHOTO_EVERY)) out.push({ k: 'photo', first: !lastP });
+  const dismissed = body().checks;
+  for (const card of cfg().cards)
+    if (w >= card.from && w <= card.to && !dismissed[card.k]) out.push({ k: 'card', card });
+  return out;
+}

@@ -1,0 +1,23 @@
+name: Something is wrong
+description: The app or the build does something it shouldn't.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste real data, email addresses, screenshots with personal details, or any keys or ids.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Today\n2. Tap ...\n3. See ..."
+  - type: input
+    id: where
+    attributes:
+      label: Phone and browser
+      placeholder: e.g. iPhone 15, Safari, iOS 19

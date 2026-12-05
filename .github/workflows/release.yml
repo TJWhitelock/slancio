@@ -1,0 +1,116 @@
+# Release: build once, record how it was built (signed provenance), check that record, and hand that exact
+# package to Octopus Deploy. Octopus deploys it to staging, then to production when you promote it.
+# Runs after every push to main, or by hand.
+#
+# GitHub holds no deploy credentials at all. It signs in to Octopus with OpenID Connect: a short-lived token
+# that Octopus accepts only from this repository's "octopus" environment, which only main can use. That sign-in
+# can upload packages and create releases, and cannot deploy to production. The Cloudflare tokens live only
+# in Octopus, scoped per environment.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build, test and attest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the Dev Container tool (locked versions, no install scripts)
+        run: scripts/install-devcontainer-cli.sh
+      # Everything that runs project code (npm install scripts, tests, the bundler) runs inside the Dev Container,
+      # the same image as development and CI. Only the finished package comes out, through the project folder.
+      - name: Build, test and package inside the Dev Container
+        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
+        with:
+          push: never
+          runCmd: |
+            set -euo pipefail
+            npm audit signatures
+            npm run lint
+            npm run build
+            npm test
+            npx playwright test
+            npx wrangler deploy --dry-run --outdir dist-worker
+            sha256sum dist-worker/index.js
+            # Everything the deploy needs, and nothing else: the built site and Worker, the config with
+            # placeholder ids, the lockfile for the deploy tool, and the script Octopus runs.
+            tar -czf slancio-build.tgz dist dist-worker wrangler.jsonc package.json package-lock.json .npmrc .nvmrc \
+              scripts/deploy-config.ts scripts/octopus-deploy.sh
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: slancio-build.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slancio-build
+          path: slancio-build.tgz
+          retention-days: 90
+
+  publish:
+    name: Hand the release to Octopus
+    needs: build
+    # Skipped until Octopus is set up (docs/github-setup.md, Part 5, sets the OCTOPUS_READY repository variable).
+    # Until then every push to main is still built, tested and attested; it just isn't handed on.
+    if: vars.OCTOPUS_READY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Octopus trusts only this environment (limited to main in the repository settings).
+    environment:
+      name: octopus
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      OCTOPUS_SPACE: Default
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: slancio-build
+      - name: Check the package is the one this workflow built and attested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify slancio-build.tgz --repo "${{ github.repository }}" --signer-workflow "${{ github.repository }}/.github/workflows/release.yml"
+      # Octopus reads the package id and version from the file name. Copying keeps the bytes, so the checksum
+      # still matches the attestation.
+      - name: Name the package for Octopus
+        run: cp slancio-build.tgz "slancio.${VERSION}.tar.gz" && sha256sum "slancio.${VERSION}.tar.gz"
+      - name: Sign in to Octopus (OpenID Connect, no stored key)
+        uses: OctopusDeploy/login@b6156b03b4b892ffc8e9c57d098e9fe1866dcdb3 # v2.0.3
+        with:
+          server: ${{ secrets.OCTOPUS_URL }}
+          service_account_id: ${{ secrets.OCTOPUS_SERVICE_ACCOUNT_ID }}
+      - name: Upload the package
+        uses: OctopusDeploy/push-package-action@fa130d8f8de488761165899d30eba15ab9f950eb # v4.0.8
+        with:
+          packages: slancio.${{ env.VERSION }}.tar.gz
+          overwrite_mode: FailIfExists
+      - name: Link the commits to the package
+        uses: OctopusDeploy/push-build-information-action@a89d5ea65b496db1b51fb8c851a0022bddcef090 # v4.1.10
+        with:
+          packages: slancio
+          version: ${{ env.VERSION }}
+      - name: Create the release (Octopus then deploys it to staging)
+        uses: OctopusDeploy/create-release-action@8c532ccb330c3964ea8729c35e4e232c46d1f77f # v4.2.7
+        with:
+          project: Slancio
+          release_number: ${{ env.VERSION }}
+          package_version: ${{ env.VERSION }}
+          release_notes: "Commit ${{ github.sha }}, GitHub run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

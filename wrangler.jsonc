@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // This file is public. It holds no secrets and no account details: the database ids are filled in at deploy time
+  // by scripts/deploy-config.ts (from CI secrets) into wrangler.deploy.jsonc, which git ignores. The Access settings
+  // and the allowed emails are Worker secrets (see docs/github-setup.md). Until they are set, every request is refused.
+  "name": "slancio",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Only the main workers.dev address. Preview links are switched off so there is one door to lock.
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Every request, including the app files, goes through the Worker so the sign-in is checked first.
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "slancio", "database_id": "FILLED-IN-AT-DEPLOY" }],
+  // Worker logs: one line per refused or failed request, with a reason. No emails, no data.
+  "observability": { "enabled": true },
+  "env": {
+    // Staging: a separate Worker, database and Access app. Every change to main goes here first.
+    "staging": {
+      "name": "slancio-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "run_worker_first": true,
+        "not_found_handling": "single-page-application"
+      },
+      "d1_databases": [{ "binding": "DB", "database_name": "slancio-staging", "database_id": "FILLED-IN-AT-DEPLOY" }],
+      "observability": { "enabled": true }
+    }
+  }
+}

@@ -1,0 +1,431 @@
+// Plan logic: weeks and blocks, what to train next, weight targets, daily ticks, weekly totals.
+// Pure reads of the store; nothing here changes data.
+import { addD, dayName, diffD, dow, fmtS, mins, today, wkStart } from '../../shared/model/dates.ts';
+import { CLASS_ID, PLAN, SLOTS, blockOf, isLighterWeek } from '../../shared/model/defaults.ts';
+import { allDays, body, cfg, readDay } from './docs.ts';
+import type { Block, Exercise, Extra, GymLog, Kind, SetLog, Slot } from '../../shared/model/types.ts';
+
+export const classLabel = (): string => cfg().settings.className || 'Class';
+export const blockMinutes = (b: Block): number => mins(b.s, b.e) || b.m || 0;
+export const planStart = (): string => wkStart(cfg().settings.start || today());
+export const weekNo = (d: string): number => Math.floor(diffD(d, planStart()) / 7) + 1;
+
+export interface Phase {
+  name: string;
+  blk: number;
+  light?: boolean;
+  tip?: string;
+}
+export function phase(w: number): Phase {
+  if (w < 1) return { name: `Starts ${fmtS(planStart())}`, blk: 1 };
+  if (w <= PLAN.settleIn)
+    return { name: 'Settle in', blk: 1, tip: 'Use your current weights. Stop every set with 2 reps left.' };
+  if (isLighterWeek(w)) return { name: 'Lighter week', blk: blockOf(w), light: true };
+  if (w <= PLAN.weeks) return { name: `Block ${blockOf(w)}`, blk: blockOf(w) };
+  return { name: 'Plan complete', blk: 3 };
+}
+/** The last day of the plan. */
+export const planEnd = (): string => addD(planStart(), PLAN.weeks * 7 - 1);
+
+export const timeOf = (b: { s?: string; e?: string; txt?: string }, fallback = 'Any time'): string =>
+  b.txt || (b.s || '') + (b.e ? `–${b.e}` : '') || fallback;
+
+export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
+  const rec = readDay(d);
+  const base = (cfg().schedule[dow(d)] ?? []).slice().sort((a, b) => (a.s || '').localeCompare(b.s || ''));
+  return { base, extra: rec.extra ?? [], skip: rec.skip ?? {} };
+}
+
+export interface MealView {
+  id: string;
+  n: string;
+  kcal: number;
+  p: number;
+  done?: boolean;
+  out?: boolean;
+  nomac?: boolean;
+  own?: boolean;
+  c?: number;
+  f?: number;
+  fi?: number;
+}
+export function mealFor(d: string, slot: Slot): MealView {
+  const rec = readDay(d),
+    m = rec.meals?.[slot];
+  if (m?.done) return m;
+  const pick = rec.pick?.[slot] ?? cfg().picks[dow(d)]?.[slot];
+  if (pick === 'out') return { id: 'out', n: 'Eating out', kcal: 0, p: 0, out: true };
+  const opts = cfg().meals[slot] ?? [];
+  const o = opts.find((x) => x.id === pick) ?? opts[0];
+  return o ? { id: o.id, n: o.n, kcal: o.kcal, p: o.p } : { id: '', n: 'No option set', kcal: 0, p: 0 };
+}
+
+export interface Totals {
+  kcal: number;
+  p: number;
+  c: number | null;
+  f: number | null;
+  fi: number | null;
+  any: boolean;
+  mfp: boolean;
+  est: boolean;
+}
+export function foodTotals(d: string): Totals {
+  const rec = readDay(d);
+  if (rec.mfp) {
+    const m = rec.mfp;
+    return { kcal: m.kcal ?? 0, p: m.p ?? 0, c: m.c, f: m.f, fi: m.fi, any: true, mfp: true, est: false };
+  }
+  let kcal = 0,
+    p = 0,
+    any = false,
+    est = false;
+  const x: { c: number | null; f: number | null; fi: number | null } = { c: null, f: null, fi: null };
+  for (const s of SLOTS) {
+    const m = rec.meals?.[s];
+    if (m?.done) {
+      kcal += m.kcal || 0;
+      p += m.p || 0;
+      any = true;
+      if (m.nomac || m.out) est = true;
+      for (const k of ['c', 'f', 'fi'] as const) {
+        const v = m[k];
+        if (v != null) x[k] = (x[k] ?? 0) + v;
+      }
+    }
+  }
+  for (const f of rec.food ?? []) {
+    kcal += f.kcal || 0;
+    p += f.p || 0;
+    any = true;
+  }
+  return { kcal, p, ...x, any, mfp: false, est };
+}
+
+export const liftDone = (d: string): boolean => {
+  const g = readDay(d).gym;
+  return !!(g?.done && cfg().workouts[g.choice]);
+};
+
+export interface WeekStats {
+  ws: string;
+  study: number;
+  studyTarget: number;
+  off: number;
+  lifts: number;
+  liftTarget: number;
+  classes: number;
+  classTarget: number;
+  prot: number;
+  brisk: number;
+  briskTarget: number;
+}
+export function weekStats(d: string): WeekStats {
+  const ws = wkStart(d),
+    s = cfg().settings;
+  let study = 0,
+    off = 0,
+    lifts = 0,
+    classes = 0,
+    prot = 0,
+    avail = 0,
+    brisk = 0;
+  for (let i = 0; i < 7; i++) {
+    const x = addD(ws, i),
+      rec = readDay(x);
+    if (rec.off) off++;
+    else if ((cfg().schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
+    for (const t of Object.values(rec.t ?? {})) if (t.k === 'study') study += t.m || 0;
+    for (const e of rec.extra ?? []) if (e.done && e.kind === 'study') study += e.mins || 0;
+    if (liftDone(x)) lifts++;
+    if (rec.gym?.done && rec.gym.choice === CLASS_ID) classes++;
+    if (foodTotals(x).p >= s.protein * 0.9) prot++;
+    brisk += rec.brisk || 0;
+  }
+  const liftTarget = Math.min(s.lifts, avail),
+    classTarget = Math.min(s.pilates, Math.max(0, avail - liftTarget));
+  const studyTarget = Math.round(((s.studyMin * (7 - off)) / 7) * 2) / 2;
+  const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5;
+  return { ws, study, studyTarget, off, lifts, liftTarget, classes, classTarget, prot, brisk, briskTarget };
+}
+
+export function lastSets(exId: string, before: string): { d: string; sets: SetLog[] } | null {
+  const ds = allDays();
+  for (let i = ds.length - 1; i >= 0; i--) {
+    const day = ds[i] as string;
+    if (day >= before) continue;
+    const s = readDay(day).gym?.sets?.[exId]?.filter((x) => x && (x.r ?? 0) > 0);
+    if (s?.length) return { d: day, sets: s };
+  }
+  return null;
+}
+
+export function suggestion(d: string): { choice: string; warn: string } {
+  const st = weekStats(d),
+    W = cfg().workouts,
+    order = cfg().order.filter((k) => W[k]);
+  if (st.lifts >= st.liftTarget && st.classes < st.classTarget) return { choice: CLASS_ID, warn: '' };
+  const ds = allDays();
+  let last: string | null = null;
+  for (let i = ds.length - 1; i >= 0; i--) {
+    const x = ds[i] as string;
+    if (x < d && liftDone(x)) {
+      last = readDay(x).gym?.choice ?? null;
+      break;
+    }
+  }
+  let next = order[(order.indexOf(last ?? '') + 1) % order.length] ?? order[0] ?? '';
+  const y = readDay(addD(d, -1)).gym;
+  let warn = '';
+  if (W[next]?.lower && y?.done && W[y.choice]?.lower) {
+    const up = order.find((k) => !W[k]?.lower);
+    if (up) {
+      next = up;
+      warn = 'You trained legs yesterday, so today is an upper day.';
+    }
+  }
+  return { choice: next, warn };
+}
+
+export function exFor(key: string, d: string): Exercise[] {
+  const w = cfg().workouts[key];
+  if (!w) return [];
+  const ph = phase(weekNo(d));
+  return w.items
+    .filter((e) => !e.blk || e.blk.includes(ph.blk))
+    .map((e) => ({ ...e, sets: ph.light ? Math.max(1, e.sets - 1) : e.sets }));
+}
+
+export interface Target {
+  w: number | null;
+  txt: string;
+  up: boolean;
+  lt?: string;
+}
+export function target(e: Exercise, d: string): Target {
+  const last = lastSets(e.id, d);
+  if (!last)
+    return {
+      w: e.w,
+      txt: e.w != null ? `Start at ${e.w} kg` : `Pick a weight you can do for ${e.lo} good reps`,
+      up: false,
+    };
+  const w = Math.max(...last.sets.map((s) => s.w || 0)) || null;
+  const all = last.sets.length >= e.sets && last.sets.every((s) => (s.r ?? 0) >= e.hi);
+  const lt = `Last time: ${last.sets.map((s) => (s.w ? `${s.w} kg × ` : '') + s.r).join(', ')}`;
+  if (all && w && e.step > 0) return { w: w + e.step, txt: `Add weight today: ${w + e.step} kg`, up: true, lt };
+  if (all) return { w, txt: 'You hit every rep. Add a rep or use a stronger band.', up: true, lt };
+  return { w, txt: `${w ? `Stay at ${w} kg and ` : ''}aim for more reps`, up: false, lt };
+}
+
+export function setVals(
+  e: Exercise,
+  i: number,
+  tg: Target,
+  g: GymLog,
+  last: { sets: SetLog[] } | null,
+): { w: number | null; r: number; done: boolean } {
+  const sv = g.sets?.[e.id]?.[i] ?? {},
+    done = (sv.r ?? 0) > 0;
+  const w = sv.w != null ? sv.w : tg.w;
+  const lr = last?.sets[i]?.r ?? null;
+  const r = done ? (sv.r ?? 0) : sv.pr != null ? sv.pr : tg.up && e.step > 0 ? e.lo : lr || e.lo;
+  return { w, r, done };
+}
+export const setsDone = (e: Exercise, g: GymLog): number => {
+  const a = g.sets?.[e.id] ?? [];
+  let n = 0;
+  for (let i = 0; i < e.sets; i++) if ((a[i]?.r ?? 0) > 0) n++;
+  return n;
+};
+export const exDone = (e: Exercise, g: GymLog): boolean => setsDone(e, g) >= e.sets;
+
+/* The rules for what counts on a day, kept in one place. "Nice to do" (optional) is neither a task nor a reminder:
+   it counts only once it is done. */
+/** Must be done to finish the day: tasks, study and the gym session. */
+export const isTask = (k: Kind): boolean => k === 'routine' || k === 'study' || k === 'gym';
+/** Shown on the day but never ticked or counted: reminders and free time. */
+export const isReminder = (k: Kind): k is 'note' | 'free' => k === 'note' || k === 'free';
+/** The gym is settled for the day once the workout is done or a rest day is chosen. */
+export const gymSettled = (g: GymLog | undefined): boolean => !!g && (g.choice === 'none' || !!g.done);
+export interface Count {
+  done: number;
+  total: number;
+}
+export interface DayCounts {
+  sched: Count;
+  meals: Count;
+  habits: Count;
+  done: number;
+  total: number;
+}
+
+/** One set of numbers for a day, used by the ring, each section and the day strip, so they always add up. */
+export function dayCounts(d: string): DayCounts {
+  const rec = readDay(d),
+    b = blocksFor(d),
+    s = cfg().settings,
+    sh = s.show;
+  const sched = { done: 0, total: 0 },
+    meals = { done: 0, total: 0 },
+    habits = { done: 0, total: 0 };
+  if (!rec.off) {
+    for (const x of b.base) {
+      if (b.skip[x.id]) continue;
+      if (x.kind === 'gym') {
+        sched.total++;
+        if (gymSettled(rec.gym)) sched.done++;
+      } else if (isTask(x.kind)) {
+        sched.total++;
+        if (rec.t?.[x.id]) sched.done++;
+      } else if (x.kind === 'optional' && rec.t?.[x.id]) {
+        sched.total++;
+        sched.done++;
+      }
+    }
+    for (const x of b.extra) {
+      if (x.kind === 'optional') {
+        if (x.done) {
+          sched.total++;
+          sched.done++;
+        }
+        continue;
+      }
+      if (isReminder(x.kind)) continue;
+      sched.total++;
+      if (x.done) sched.done++;
+    }
+    for (const h of cfg().habits) {
+      if (sh[h.k] === false) continue;
+      habits.total++;
+      if (rec.hab?.[h.k]) habits.done++;
+    }
+    if (sh.brisk !== false) {
+      habits.total++;
+      if (rec.brisk) habits.done++;
+    }
+    if (sh.weigh !== false && s.weighDays.includes(dow(d))) {
+      habits.total++;
+      if (rec.w) habits.done++;
+    }
+  }
+  for (const sl of SLOTS) {
+    if (!rec.off) meals.total++;
+    if (rec.meals?.[sl]?.done) {
+      meals.done++;
+      if (rec.off) meals.total++;
+    }
+  }
+  return {
+    sched,
+    meals,
+    habits,
+    done: sched.done + meals.done + habits.done,
+    total: sched.total + meals.total + habits.total,
+  };
+}
+
+function anyActivity(d: string): boolean {
+  const r = readDay(d);
+  return !!(
+    (r.t && Object.keys(r.t).length) ||
+    (r.meals && SLOTS.some((s) => r.meals?.[s]?.done)) ||
+    r.gym?.done ||
+    (r.hab && Object.values(r.hab).some(Boolean)) ||
+    (r.extra ?? []).some((e) => e.done)
+  );
+}
+export function streak(): number {
+  let n = 0,
+    d = today();
+  if (!anyActivity(d) && !readDay(d).off) d = addD(d, -1);
+  for (let i = 0; i < 400; i++) {
+    if (readDay(d).off) {
+      d = addD(d, -1);
+      continue;
+    }
+    if (!anyActivity(d)) break;
+    n++;
+    d = addD(d, -1);
+  }
+  return n;
+}
+
+export function weeklyAvg(from: string, to: string): { d: string; v: number; n: number }[] {
+  const m: Record<string, number[]> = {};
+  for (const d of allDays()) {
+    if (d < from || d > to) continue;
+    const w = readDay(d).w;
+    if (!w) continue;
+    (m[wkStart(d)] ??= []).push(w);
+  }
+  return Object.keys(m)
+    .sort()
+    .map((k) => {
+      const a = m[k] ?? [];
+      return { d: k, v: a.reduce((x, y) => x + y, 0) / a.length, n: a.length };
+    });
+}
+
+/** Study hours still owed this week that have no slot left to cover them. */
+export function studyGap(date: string): { owed: number; free: string[] } | null {
+  const st = weekStats(date),
+    owed = Math.max(0, st.studyTarget * 60 - st.study);
+  if (!(owed > 0) || st.ws !== wkStart(today())) return null;
+  let left = 0;
+  const free: string[] = [],
+    from = date > today() ? date : today();
+  for (let i = 0; i < 7; i++) {
+    const x = addD(st.ws, i);
+    if (x < from || readDay(x).off) continue;
+    const b = blocksFor(x),
+      rec = readDay(x);
+    for (const k of b.base) {
+      if (k.kind === 'study' && !b.skip[k.id] && !rec.t?.[k.id]) left += blockMinutes(k);
+      if (k.kind === 'free') free.push(`${dayName(dow(x))} ${k.s}–${k.e}`);
+    }
+    for (const k of b.extra) if (!k.done && k.kind === 'study') left += k.mins || 0;
+  }
+  if (left >= owed) return null;
+  return { owed: owed - left, free };
+}
+
+/** Reminders for Today: measurements, photos, lighter weeks and the plan's own cards. */
+export function lastMeasure(): string | null {
+  const m = body().meas;
+  return m.length ? (m[m.length - 1]?.d ?? null) : null;
+}
+export function lastPhoto(): string | null {
+  const p = body().photos;
+  return p.length ? (p[p.length - 1] ?? null) : null;
+}
+
+/** The block happening now, or the next one today, for the Now card. Null when nothing is left. */
+export interface NowItem {
+  kind: 'base' | 'extra';
+  id: string;
+  label: string;
+  s: string;
+  e: string;
+  blockKind: Kind;
+  current: boolean;
+}
+export function nowItem(d: string, hhmm: string): NowItem | null {
+  const rec = readDay(d),
+    b = blocksFor(d);
+  if (rec.off) return null;
+  const items: NowItem[] = [];
+  for (const x of b.base) {
+    if (b.skip[x.id] || !x.s || isReminder(x.kind)) continue;
+    const done = x.kind === 'gym' ? gymSettled(rec.gym) : !!rec.t?.[x.id];
+    if (!done)
+      items.push({ kind: 'base', id: x.id, label: x.label, s: x.s, e: x.e, blockKind: x.kind, current: false });
+  }
+  for (const x of b.extra)
+    if (!x.done && x.s && !isReminder(x.kind))
+      items.push({ kind: 'extra', id: x.id, label: x.label, s: x.s, e: x.e, blockKind: x.kind, current: false });
+  items.sort((p, q) => p.s.localeCompare(q.s));
+  const cur = items.find((x) => x.s <= hhmm && x.e && hhmm < x.e);
+  if (cur) return { ...cur, current: true };
+  return items.find((x) => x.s >= hhmm) ?? null;
+}

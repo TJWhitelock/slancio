@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["src/**", "test/**", "e2e/**", "scripts/**", "*.ts", "*.json", "*.jsonc", "!package-lock.json"]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all",
+      "arrowParentheses": "always"
+    }
+  },
+  "css": { "formatter": { "enabled": false }, "linter": { "enabled": true } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        // `(day.extra ??= []).push(x)` is the get-or-create idiom used throughout; it is not an accidental `=` in a test.
+        "noAssignInExpressions": "off",
+        // Every list keyed by position here is rebuilt from data on each render and its rows hold no state of their own
+        // (checked: no useState or useRef below a keyed row), so position is a correct key.
+        "noArrayIndexKey": "off"
+      },
+      "style": {
+        // In styles.css this flags pairs such as ".tb1 .wk > b" and ".dline b" that style different components which
+        // never nest, so the order cannot matter. Checked for each finding; the pixel snapshots guard the rest.
+        "noDescendingSpecificity": "off"
+      },
+      "a11y": {
+        // role="group" on a div is valid ARIA for a row of choice chips; <fieldset> would bring browser borders and form semantics.
+        "useSemanticElements": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // In Playwright, page.innerText() is the visible text a person would read, which is what the checks want.
+      "includes": ["e2e/**"],
+      "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
+    }
+  ],
+  "assist": { "actions": { "source": { "organizeImports": "off" } } }
+}

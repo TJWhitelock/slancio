@@ -1,12 +1,41 @@
-// This project uses the shared hardened image built by github.com/TJWhitelock/dev-base.
-// Tools, security settings, editor extensions and the self-check all come from the image,
-// so there's nothing to maintain here. Rebuild the codespace to pick up image updates.
-//
-// Add project-specific settings below; they're merged on top of the image's.
+// The same environment everywhere: GitHub Codespaces (in the cloud), Dev Containers in VS Code (on your machine,
+// through Docker in WSL) and CI (.github/workflows). Project code and npm packages run inside it, never on your computer.
+// Built on the shared dev-base image (see Dockerfile), which brings its own hardening and the verify-sandbox self-check.
 {
-  "name": "my-project",
-  "image": "ghcr.io/tjwhitelock/dev-base:1",
-
-  // Stay inside the Codespaces free quota (about 60 hours a month on 2 cores).
-  "hostRequirements": { "cpus": 2 }
+  "name": "Slancio",
+  "build": { "dockerfile": "Dockerfile" },
+  // No root inside the running container: both the container itself and your terminal run as "vscode".
+  "containerUser": "vscode",
+  "remoteUser": "vscode",
+  // Container hardening, the same in every place it runs:
+  //   no-new-privileges  nothing inside can gain more rights (sudo and other setuid programs stop working)
+  //   shm-size           room for the test browser's shared memory (Docker's 64 MB default can crash Chromium)
+  // --cap-drop=ALL is deliberately not used: Codespaces needs those capabilities to finish setting up the
+  // container, and creation fails without them. Each codespace is its own virtual machine, which is the main wall.
+  // Only the project folder is mounted. The Docker socket is never mounted, so code inside can't control Docker.
+  "runArgs": ["--security-opt=no-new-privileges", "--shm-size=1g"],
+  "init": true,
+  // The project's two-week rule: npm refuses package versions published in the last 14 days.
+  // (dev-base defaults to 7; this project is stricter, matching its Dependabot cooldown.)
+  "containerEnv": { "npm_config_min_release_age": "14" },
+  // Turn on the pre-commit hook (secret scan and lint), then install exactly the locked versions.
+  // The test browser is already in the image. dev-base's self-check (verify-sandbox) also runs on creation.
+  "postCreateCommand": "git config core.hooksPath .githooks && npm ci",
+  "forwardPorts": [8787],
+  "portsAttributes": { "8787": { "label": "Slancio (npm run local)", "onAutoForward": "notify" } },
+  "customizations": {
+    "vscode": {
+      "extensions": ["biomejs.biome", "ms-playwright.playwright"],
+      "settings": {
+        "editor.defaultFormatter": "biomejs.biome",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": { "source.fixAll.biome": "explicit" }
+      }
+    },
+    "codespaces": {
+      // No Cloudflare credentials in the development environment: deploys happen only in Octopus.
+      "openFiles": ["README.md"]
+    }
+  },
+  "hostRequirements": { "cpus": 2, "memory": "4gb" }
 }

@@ -1,0 +1,31 @@
+# Secret scanning rules, used by the pre-commit hook (.githooks/pre-commit) and by CI.
+# Gitleaks' built-in rules (API keys, tokens, private keys and so on) plus three for this project's own settings,
+# which must only ever live in Worker secrets and GitHub secrets.
+title = "Slancio secret rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "slancio-d1-database-id"
+description = "A real D1 database id in a Wrangler config. Database ids come from CI secrets (scripts/deploy-config.ts)."
+regex = '''database_id"\s*:\s*"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"'''
+keywords = ["database_id"]
+[[rules.allowlists]]
+description = "The made-up id used by test/deploy-config.test.ts"
+regexes = ['''66666666-7777-8888-9999-000000000000''']
+
+[[rules]]
+id = "slancio-access-team-domain"
+description = "A real Cloudflare Access team address. It is the Worker secret TEAM_DOMAIN."
+regex = '''https?://[a-zA-Z0-9-]+\.cloudflareaccess\.com'''
+keywords = ["cloudflareaccess.com"]
+[[rules.allowlists]]
+description = "Made-up addresses used in tests and the setup guide"
+regexes = ['''https?://(TEAM-NAME|YOUR-TEAM|testteam|local-test|other)\.cloudflareaccess\.com''']
+
+[[rules]]
+id = "slancio-access-audience-tag"
+description = "A Cloudflare Access audience (AUD) tag. It is the Worker secret POLICY_AUD."
+regex = '''(?i)(policy_aud|aud)["'`\s:=]{1,4}[a-f0-9]{64}\b'''
+keywords = ["aud"]

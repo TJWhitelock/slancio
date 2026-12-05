@@ -1,0 +1,27 @@
+# Build output and tools
+node_modules/
+dist/
+dist-worker/
+.wrangler/
+*.local
+test-results/
+playwright-report/
+
+# Deploy config with real account details, made by scripts/deploy-config.ts. Never commit it.
+wrangler.deploy.jsonc
+
+# Secrets and keys of any kind. Use Worker secrets and GitHub secrets instead.
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc.local
+
+# Profile and backup files hold personal data. Never commit them.
+*profile*.json
+*backup*.json
+*setup*.json

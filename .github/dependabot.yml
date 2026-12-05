@@ -1,25 +1,35 @@
-# Dependabot: security alerts and update PRs, with a 7-day cooldown so brand-new
-# (possibly malicious) releases aren't proposed straight away.
-# Delete any block for an ecosystem the project doesn't use.
+# Dependabot proposes updates as pull requests, which CI checks before anything is merged.
+# Each new version must be at least 14 days old (cooldown), matching the project's two-week rule.
+# Security fixes are not delayed by the cooldown.
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule: { interval: "weekly" }
-    cooldown: { default-days: 7 }
-
-  # For Python projects using uv, change "pip" to "uv" so Dependabot reads uv.lock
-  - package-ecosystem: "pip"
-    directory: "/"
-    schedule: { interval: "weekly" }
-    cooldown: { default-days: 7 }
-
-  - package-ecosystem: "gomod"
-    directory: "/"
-    schedule: { interval: "weekly" }
-    cooldown: { default-days: 7 }
-
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule: { interval: "weekly" }
-    cooldown: { default-days: 7 }
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  # The locked Dev Container tool CI uses to build the container.
+  - package-ecosystem: npm
+    directory: /.github/devcontainer-cli
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+  # .devcontainer/playwright is not listed: it must move with the project's Playwright version, and a test
+  # (test/toolchain.test.ts) fails the project's update until both match.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+  - package-ecosystem: docker
+    directory: /.devcontainer
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14

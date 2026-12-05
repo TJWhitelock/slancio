@@ -1,0 +1,150 @@
+// Inputs used only by the setup questions.
+import { useEffect, useState, type ReactNode } from 'react';
+import { DN } from '../../../shared/model/dates.ts';
+import { ACTIVITY, AIM, suggestTargets, type Activity, type Aim, type BodyIn } from '../../lib/setup.ts';
+
+export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
+
+export function DayPicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number[];
+  onChange: (v: number[]) => void;
+}): ReactNode {
+  return (
+    <div className="f">
+      <span>{label}</span>
+      <div className="chips" role="group" aria-label={label}>
+        {WEEK.map((d) => {
+          const on = value.includes(d);
+          return (
+            <button
+              type="button"
+              key={d}
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d])}
+            >
+              {DN[d]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+export function Num({
+  label,
+  value,
+  onChange,
+  step,
+  max,
+  blank,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  step?: string;
+  max: number;
+  blank?: boolean;
+}): ReactNode {
+  const shown = blank && !value ? '' : String(value);
+  const [txt, setTxt] = useState(shown);
+  // Follow changes made from outside the box (for example "Use these targets").
+  useEffect(() => {
+    setTxt((t) => (parseFloat(t) === value || (t === '' && !value) ? t : shown));
+  }, [value, shown]);
+  return (
+    <label className="f">
+      {label}
+      <input
+        type="number"
+        inputMode="decimal"
+        step={step ?? '1'}
+        min="0"
+        max={max}
+        value={txt}
+        onChange={(e) => {
+          setTxt(e.target.value);
+          const n = parseFloat(e.target.value);
+          onChange(Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : 0);
+        }}
+      />
+    </label>
+  );
+}
+
+/** Optional: work out starting food targets from height, weight, age and activity. Nothing typed here is saved. */
+export function Suggest({
+  onUse,
+}: {
+  onUse: (v: { kcal: number; protein: number; carbs: number; fat: number; fibre: number }) => void;
+}): ReactNode {
+  const [b, setB] = useState<BodyIn>({ sex: 'female', age: 0, height: 0, weight: 0, activity: 'light', aim: 'keep' });
+  const r = suggestTargets(b);
+  const sel = <K extends 'sex' | 'activity' | 'aim'>(k: K, label: string, opts: [BodyIn[K], string][]) => (
+    <label className="f">
+      {label}
+      <select value={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.value })}>
+        {opts.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <div className="note">
+      <b>Not sure what to put? Work it out from a few details</b>
+      <div className="grid2">
+        {sel('sex', 'Sex (for the formula)', [
+          ['female', 'Female'],
+          ['male', 'Male'],
+        ])}
+        <Num blank label="Age" value={b.age} onChange={(v) => setB({ ...b, age: v })} max={120} />
+        <Num blank label="Height (cm)" value={b.height} onChange={(v) => setB({ ...b, height: v })} max={250} />
+        <Num
+          blank
+          label="Weight (kg)"
+          value={b.weight}
+          onChange={(v) => setB({ ...b, weight: v })}
+          step="0.1"
+          max={400}
+        />
+      </div>
+      {sel(
+        'activity',
+        'A typical week',
+        (Object.keys(ACTIVITY) as Activity[]).map((k) => [k, ACTIVITY[k].l]),
+      )}
+      {sel(
+        'aim',
+        'Your aim',
+        (Object.keys(AIM) as Aim[]).map((k) => [k, AIM[k].l]),
+      )}
+      {r ? (
+        <>
+          <p className="num">
+            Suggested: <b>{r.kcal} kcal</b>, <b>{r.protein} g protein</b>, {r.carbs} g carbs, {r.fat} g fat, {r.fibre} g
+            fibre a day.
+          </p>
+          <small>
+            Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest ({r.bmr} kcal),
+            multiplied for your activity ({r.tdee} kcal). Calories are never set below the resting estimate. Protein is
+            about 1.6 g per kg of body weight, a common target when lifting weights. These numbers are used only for
+            this sum and are not saved. It is an estimate, not medical advice.
+          </small>
+          <button type="button" className="btn sm self-start" onClick={() => onUse(r)}>
+            Use these targets
+          </button>
+        </>
+      ) : (
+        <small>Fill in age, height and weight to see a suggestion.</small>
+      )}
+    </div>
+  );
+}

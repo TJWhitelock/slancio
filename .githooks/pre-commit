@@ -1,0 +1,14 @@
+#!/bin/sh
+# Runs before every commit (turned on by `git config core.hooksPath .githooks`, which the Dev Container does for you).
+# 1. Refuses a commit that contains a secret, so it never leaves this machine.
+# 2. Refuses a commit that fails lint or formatting.
+set -e
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so the commit is blocked." >&2
+  echo "Work in the Dev Container or Codespaces (it is installed there), or see docs/github-setup.md." >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+
+npx --no-install biome check --staged --no-errors-on-unmatched

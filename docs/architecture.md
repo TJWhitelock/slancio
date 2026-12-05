@@ -1,0 +1,64 @@
+# Architecture
+
+Slancio is one Cloudflare Worker that serves a React app and a small JSON API, with a D1 (SQLite) database behind it.
+Cloudflare Access sits in front of everything and handles sign-in with two-factor.
+
+```
+phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 table "docs"
+             adds a signed token                 │
+                                                 └─► static app files (dist/)
+```
+
+## Folders
+
+| Path | What it holds | May import from |
+|---|---|---|
+| `src/shared/limits.ts` | Document names and size limits | nothing |
+| `src/shared/model/` | Data types, the starter plan, date helpers, the cleaners (`validate.ts`) and the day-by-day merge | `src/shared` only |
+| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route) | `src/shared` only (enforced by `tsconfig.worker.json`) |
+| `src/app/lib/` | App state and logic, with no React | `src/shared`, other `lib` files |
+| `src/app/lib/changes/` | Every change to the data, one file per area. Each takes the day it changes and returns an outcome; none touches the screen | `docs.ts`, `plan.ts`, `src/shared` |
+| `src/app/components/`, `src/app/views/` | React. `views/` are the five tabs and setup; `components/sheets/` are the edit forms | anything in `src/app/lib` |
+| `test/` | Unit and server tests (Vitest), one file per module | |
+| `e2e/` | The whole app in a real browser (Playwright), with a made-up profile | |
+
+## App modules (`src/app/lib`)
+
+| File | Job |
+|---|---|
+| `events.ts` | `emit()` after any change; React re-renders through `useSyncExternalStore(subscribe, getVersion)` |
+| `storage.ts` | Every `localStorage` call, wrapped so a full or blocked storage never breaks the app |
+| `docs.ts` | The signed-in person's documents in memory and on the phone: `cfg()`, `body()`, `readDay()`, `editDay()`, `save()` |
+| `journal.ts` | What changed here and has not reached the account yet (see [sync.md](sync.md)) |
+| `sync.ts` | Loading from and saving to the account, sign-in expiry, deleting, signing out |
+| `ui.ts` | Screen state (tab, day, open sheet), messages, Undo, the rest timer. Not the person's data |
+| `actions.ts` | What a tap does: calls a change in `changes/` for the day on screen, then closes the sheet, shows a message or Undo |
+| `plan.ts` | Reading the plan: what is scheduled, weekly targets, which workout is next, counting a day |
+| `stats.ts`, `reminders.ts` | The Progress numbers and the Today reminders, as plain functions |
+| `setup.ts`, `ics.ts`, `theme.ts` | The setup questions, the calendar file, light and dark colours |
+
+## Rules that keep it safe
+
+- The server never trusts the app: every saved document is cleaned by the same `cleanDoc()` the app uses, and only
+  known fields of the right type and size are stored.
+- The account always comes from the Access token, never from the request. Every write must come from the same site
+  and name the account it is for (`X-Slancio-Account`).
+- React escapes all text. There is no `dangerouslySetInnerHTML`, and the Content Security Policy enforces Trusted Types.
+- The person's data never goes in the project files or the zip. The e2e test uses a made-up profile (`e2e/fixture.ts`).
+
+## Build and release
+
+See [github-setup.md](github-setup.md). Everything that runs project code (npm install scripts, lint, tests, the
+bundler) runs inside the Dev Container image, on developers' machines and in CI alike. The CLI CI uses to start it
+is installed from its own lockfile (`.github/devcontainer-cli/`), and the image's test browser from
+`.devcontainer/playwright/`. `test/toolchain.test.ts` keeps those versions in step and the container's hardening in
+place.
+
+CI (`ci.yml`) scans the whole history for secrets, lints, type checks, runs the unit and browser tests, checks
+package signatures and known vulnerabilities, and produces an SBOM. CodeQL and the OpenSSF Scorecard run alongside.
+
+`release.yml` builds once, attests the package's provenance, verifies that attestation, and hands the package to
+Octopus Deploy, signing in with OpenID Connect so GitHub stores no Octopus key and no Cloudflare credential.
+Octopus deploys it to staging automatically and to production when promoted, running `scripts/octopus-deploy.sh`
+from inside the package on a fresh worker, with package install scripts turned off. Database ids are filled into a
+git-ignored copy of `wrangler.jsonc` at deploy time (`scripts/deploy-config.ts`).

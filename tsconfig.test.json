@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": ["node"],
+    "noUnusedLocals": false
+  },
+  "include": ["test", "src/worker", "src/shared", "src/app/lib", "scripts", "e2e", "playwright.config.ts"]
+}

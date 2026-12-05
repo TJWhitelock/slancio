@@ -1,0 +1,33 @@
+# The development environment: the shared hardened dev-base image (github.com/TJWhitelock/dev-base), plus what
+# only Slancio needs: gitleaks for the pre-commit secret check, and the test browser.
+# dev-base provides Node, the supply-chain defaults (no install scripts, release cooldown), the non-root user and
+# the verify-sandbox self-check. It is rebuilt weekly and tested before it is published.
+# The same image runs in Codespaces, locally and in CI, so a check that passes in one passes in all three.
+# Optional: run scripts/pin-devcontainer.sh to pin the base image to its exact build; Dependabot then proposes updates.
+FROM ghcr.io/tjwhitelock/dev-base:1
+
+# Everything that needs root happens here, while the image is built. The running container has no root access:
+# it runs as the "vscode" user with no-new-privileges (devcontainer.json and dev-base).
+USER root
+
+# gitleaks, checked against its published SHA-256 before it is installed. Same version as CI (a test checks).
+ARG GITLEAKS_VERSION=8.30.1
+ARG GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+RUN curl -fsSL -o /tmp/gitleaks.tgz \
+      "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+ && echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/gitleaks.tgz -C /usr/local/bin gitleaks \
+ && rm /tmp/gitleaks.tgz \
+ && gitleaks version
+
+# The test browser and the system libraries it needs, installed from a lockfile (exact versions and hashes) into a
+# shared folder. Its version must match the project's Playwright version (a test checks), or the tests can't find it.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+COPY playwright/package.json playwright/package-lock.json /tmp/playwright/
+RUN cd /tmp/playwright \
+ && npm ci --ignore-scripts --no-audit --no-fund \
+ && ./node_modules/.bin/playwright install --with-deps chromium \
+ && chmod -R a+rX /ms-playwright \
+ && cd / && rm -rf /tmp/playwright /root/.npm
+
+USER vscode

@@ -1,0 +1,297 @@
+// The whole app in a real browser: two people, two phones for one person, offline, sync conflicts,
+// hostile text, undo, expired sign-in, a shared phone, deleting data and signing out.
+// Every check is a soft assertion, so one run reports all of them.
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { fixtureProfile, MARK } from './fixture.ts';
+
+type Row = { user: string; name: string; t: number };
+const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
+const mode = (page: Page, m: 'ok' | 'down' | 'expired') => page.request.post('/__mode', { data: m });
+const tab = (page: Page, t: string) => page.click(`#tabs button:has-text("${t}")`);
+const check = (name: string, ok: boolean) => expect.soft(ok, name).toBe(true);
+
+async function phone(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  errors: string[],
+  dark = false,
+): Promise<[BrowserContext, Page]> {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    colorScheme: dark ? 'dark' : 'light',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${user} pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.text().includes('Failed to load resource'))
+      errors.push(`${user} console: ${m.text()}`);
+  });
+  await page.addInitScript(() =>
+    document.addEventListener('securitypolicyviolation', (e) =>
+      console.error(`CSP VIOLATION ${e.violatedDirective} ${e.blockedURI}`),
+    ),
+  );
+  return [ctx, page];
+}
+
+test('the whole app, end to end', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const errors: string[] = [];
+  const alex = 'alex@example.com',
+    samEmail = 'sam@example.com';
+
+  // Alex, phone A: a new account starts blank, and she imports her profile.
+  const [ca, a] = await phone(browser, baseURL, alex, errors);
+  await a.goto('/');
+  await a.waitForTimeout(1000);
+  check(
+    "a new account starts on the setup screen, not anyone's plan",
+    (await a.locator('text=Welcome to Slancio').count()) === 1 && (await a.locator('#tabs').count()) === 0,
+  );
+  await a.click('text=Import a profile');
+  await a.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await a.click('text=Import and start');
+  await a.waitForTimeout(1800);
+  check('importing a profile opens the plan', (await a.locator('#tabs').count()) === 1);
+  check(
+    'her profile is saved to her account',
+    (await db(a)).some((r) => r.user === alex && r.name === 'cfg'),
+  );
+  check('her plan is on screen', (await a.innerText('#app')).includes(MARK.block));
+  await a.locator('section.acc.open ul.rows li.row > button.rowbtn').first().click();
+  await a.waitForTimeout(1700);
+  check(
+    'ticking a row saves a day to her account',
+    (await db(a)).some((r) => r.user === alex && r.name.startsWith('m-')),
+  );
+  const ticked = await a.locator('li.row.done').count();
+
+  // Sam, a separate account: blank, and he goes through set-up.
+  const [, t] = await phone(browser, baseURL, samEmail, errors);
+  await t.goto('/');
+  await t.waitForTimeout(1000);
+  check(
+    "a second person sees a blank set-up, not Alex's plan",
+    (await t.locator('text=Welcome to Slancio').count()) === 1,
+  );
+  await t.click('text=Set up my plan');
+  await t.click('button:has-text("Next")');
+  await t.fill('input[placeholder="e.g. Reformer Pilates"]', 'Spin');
+  await t.click('button:has-text("Next")');
+  await t.fill('input[type=number] >> nth=0', '5');
+  await t.click('button:has-text("Next")');
+  await t.click('button:has-text("Next")');
+  check('set-up shows a plan preview before creating it', (await t.locator('text=Check your plan').count()) === 1);
+  await t.click('text=Create my plan');
+  await t.waitForTimeout(1800);
+  const tomText = await t.innerText('body');
+  check('the set-up screens create a plan', (await t.locator('#tabs').count()) === 1 && tomText.includes('Schedule'));
+  check("Sam does not see any of Alex's plan", !Object.values(MARK).some((m) => tomText.includes(m)));
+  check(
+    "Sam's plan is stored under Sam only",
+    (await db(t)).some((r) => r.user === samEmail && r.name === 'cfg'),
+  );
+
+  // Alex, phone B: everything follows her.
+  const [, bp] = await phone(browser, baseURL, alex, errors);
+  await bp.goto('/');
+  await bp.waitForTimeout(1500);
+  check(
+    "Alex's second phone gets her plan and ticks, with no set-up screen",
+    (await bp.locator('li.row.done').count()) === ticked && (await bp.locator('text=Welcome to Slancio').count()) === 0,
+  );
+
+  // Two phones change the same month at once: both changes survive.
+  const td = new Date(),
+    yd = new Date(td.getTime() - 86_400_000);
+  if (yd.getMonth() === td.getMonth()) {
+    const yBtn = (p: Page) =>
+      p
+        .getByRole('button', {
+          name: new RegExp(`^\\w+ ${yd.getDate()} ${yd.toLocaleString('en-GB', { month: 'short' })}`),
+        })
+        .first();
+    await yBtn(bp).click();
+    await bp.waitForTimeout(300);
+    const bBefore = await bp.locator('section.acc.open ul.rows li.row.done').count();
+    await bp.locator('section.acc.open ul.rows li.row:not(.done) > button.rowbtn').first().click();
+    await bp.waitForTimeout(2600);
+    const aBefore = await a.locator('section.acc.open ul.rows li.row.done').count();
+    await a.locator('section.acc.open ul.rows li.row:not(.done) > button.rowbtn').first().click();
+    await a.waitForTimeout(3500);
+    await a.reload();
+    await a.waitForTimeout(1500);
+    const aToday = await a.locator('section.acc.open ul.rows li.row.done').count();
+    await yBtn(a).click();
+    await a.waitForTimeout(300);
+    const aYday = await a.locator('section.acc.open ul.rows li.row.done').count();
+    check('two phones changing the same month keep both changes', aToday === aBefore + 1 && aYday === bBefore + 1);
+    await a.getByRole('button', { name: 'Back to today' }).click();
+  }
+
+  // Gym.
+  await tab(a, 'Gym');
+  check('the gym screen shows her workout', (await a.innerText('#app')).includes(MARK.workout));
+  await a.click('button:has-text("Start workout")');
+  await a.click('button:has-text("+") >> nth=0');
+  await a.click('button[aria-label="Set 1 done"]');
+  await a.waitForTimeout(400);
+  check(
+    'logging a set starts the rest timer, inside the exercise card',
+    (await a.locator('section.card .restdock').count()) === 1,
+  );
+  await a.click('.restdock button:has-text("Skip")');
+  await a.click('text=Show whole workout');
+
+  // Food, offline and then back online.
+  await tab(a, 'Food');
+  await mode(a, 'down');
+  await a.click('button:has-text("Had this") >> nth=0');
+  await a.waitForTimeout(2500);
+  await tab(a, 'More');
+  await a.click('text=Backup and restore');
+  check('offline status is shown', (await a.innerText('#syncnote')).includes('Offline'));
+  await mode(a, 'ok');
+  await a.evaluate(() => window.dispatchEvent(new Event('online')));
+  await a.waitForTimeout(2500);
+  check(
+    'changes made offline reach the account when back online',
+    (await a.innerText('#syncnote')).includes('Saved to your account'),
+  );
+  await bp.reload();
+  await bp.waitForTimeout(1500);
+  await tab(bp, 'Food');
+  check('the other phone gets the meal logged offline', (await bp.locator('.bigtick.on').count()) >= 1);
+
+  // Progress and body log.
+  await tab(a, 'Progress');
+  await a.click('.seg button:has-text("Log body")');
+  await a.fill('input[aria-label^="Weight on"]', '58.4');
+  await a.press('input[aria-label^="Weight on"]', 'Enter');
+  await a.fill('label:has-text("Waist (cm)") input', '70');
+  await a.click('button:has-text("Save for") >> nth=0');
+  await a.click('.seg button:has-text("Charts")');
+  await a.waitForTimeout(300);
+  check(
+    'weight shows on the chart',
+    (await a.locator('.chart svg[aria-label="Weight, weekly average"]').count()) === 1,
+  );
+
+  // More: editors and sheets.
+  await tab(a, 'More');
+  await a.click('text=Daily schedule');
+  await a.click('ul.rows li.row > button.rowbtn >> nth=0');
+  await a.keyboard.press('Escape');
+  await a.waitForTimeout(200);
+  check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
+  await a.click('text=‹ More');
+  await a.click('text=Look and Today screen');
+  await a.click('button[aria-label="teal"]');
+  await a.waitForTimeout(200);
+  check(
+    'the accent colour changes',
+    (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'))).trim() ===
+      '#0f6b6b',
+  );
+  await a.click('button[aria-label="plum"]');
+
+  // Injection: hostile text shows as text and never runs.
+  const evil = '<img src=x onerror="window.__pwned=1">';
+  await tab(a, 'Today');
+  await a.click('text=+ Add something');
+  await a.fill('label:has-text("What is it") input', evil);
+  await a.click('button:has-text("Add it")');
+  await a.waitForTimeout(2500);
+  check(
+    'hostile text is shown as plain text and does not run',
+    (await a.innerText('#app')).includes(evil) &&
+      (await a.evaluate(() => (window as { __pwned?: number }).__pwned)) === undefined,
+  );
+
+  // Undo instead of "are you sure".
+  await a.click('ul.rows li.row:has-text("onerror") button.dots');
+  await a.click('#sheet button:has-text("Remove from today")');
+  await a.waitForTimeout(300);
+  const gone = !(await a.innerText('#app')).includes(evil);
+  await a.click('#toast button:has-text("Undo")');
+  await a.waitForTimeout(300);
+  check('removing something offers Undo, and Undo puts it back', gone && (await a.innerText('#app')).includes(evil));
+  await a.click('text=+ Add something');
+  await a.click('button:has-text("Add it")');
+  await a.waitForTimeout(200);
+  check(
+    'a form problem is shown inside the form and announced',
+    (await a.locator('#sheet .err[role=alert]').count()) === 1,
+  );
+  await a.keyboard.press('Escape');
+
+  // Expired sign-in.
+  await mode(a, 'expired');
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await a.waitForTimeout(1500);
+  check(
+    'an expired sign-in shows the sign-in banner',
+    (await a.locator('text=Your sign-in has expired').count()) === 1,
+  );
+  await mode(a, 'ok');
+
+  // Dark mode loads cleanly.
+  const [, dk] = await phone(browser, baseURL, alex, errors, true);
+  await dk.goto('/');
+  await dk.waitForTimeout(1500);
+  await tab(dk, 'Gym');
+
+  // A shared phone: Sam signs in on Alex's phone without her signing out.
+  await ca.addCookies([{ name: 'testuser', value: samEmail, url: baseURL }]);
+  await a.reload();
+  await a.waitForTimeout(1500);
+  const shared = await a.innerText('body');
+  const left = await a.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('plantracker:m-')));
+  check(
+    "a different person on the same phone never sees the previous person's data",
+    !shared.includes(MARK.block) && !shared.includes(evil) && left.length === 0,
+  );
+  await ca.addCookies([{ name: 'testuser', value: alex, url: baseURL }]);
+  await a.reload();
+  await a.waitForTimeout(1500);
+  check("switching back loads Alex's data from her account", (await a.innerText('#app')).includes(evil));
+
+  // Sam deletes all his data.
+  await tab(t, 'More');
+  await t.click('text=Backup and restore');
+  await t.click('button:has-text("Delete all my data")');
+  check(
+    'deleting needs the word DELETE typed first',
+    await t.locator('#sheet button:has-text("Delete everything")').isDisabled(),
+  );
+  await t.fill('#sheet input', 'delete');
+  await Promise.all([t.waitForNavigation(), t.click('#sheet button:has-text("Delete everything")')]);
+  const afterDelete = await db(a);
+  check(
+    'deleting removes every row for that person and nobody else',
+    !afterDelete.some((r) => r.user === samEmail) && afterDelete.some((r) => r.user === alex),
+  );
+
+  // Export her profile, then sign out.
+  await tab(a, 'More');
+  await a.click('text=Backup and restore');
+  const [dl] = await Promise.all([a.waitForEvent('download'), a.click('text=Export my profile')]);
+  const path = await dl.path();
+  const { readFile } = await import('node:fs/promises');
+  const prof = JSON.parse(await readFile(path, 'utf8')) as { kind?: string; docs: Record<string, unknown> };
+  check(
+    'the exported profile holds the plan only, no logged days',
+    prof.kind === 'setup' && Object.keys(prof.docs).join() === 'cfg',
+  );
+  await a.click('button:has-text("Sign out") >> nth=0');
+  await Promise.all([a.waitForNavigation(), a.click('#sheet button:has-text("Sign out")')]);
+  const st = await ca.storageState();
+  const mine = st.origins.flatMap((o) => o.localStorage.map((i) => i.name)).filter((n) => n.startsWith('plantracker'));
+  check("signing out removes this phone's copy", a.url().endsWith('/cdn-cgi/access/logout') && mine.length === 0);
+
+  check('no security policy violations', !errors.some((e) => e.includes('CSP')));
+  expect.soft(errors, 'no errors in the browser').toEqual([]);
+});
