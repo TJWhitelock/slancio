@@ -93,8 +93,8 @@ Windows programs. Your everyday WSL distribution stays as it is.
    mkdir -p ~/code && unzip ~/slancio-app.zip -d ~/code/slancio && rm ~/slancio-app.zip
    ```
    and **File → Open Folder → ~/code/slancio**.
-7. **Pin the image, then open the container.** `sh scripts/pin-devcontainer.sh` (this needs Docker, so it runs here,
-   outside the container). Then **Command Palette → Dev Containers: Reopen in Container**. The first build takes
+7. **Open the container.** The Dockerfile already pins dev-base to one exact build, and Dependabot moves the pin
+   each week. **Command Palette → Dev Containers: Reopen in Container**. The first build takes
    several minutes: it installs Node, gitleaks, the test browser and the locked npm packages, and turns on the
    pre-commit hook.
 8. **Check it**, in the container's terminal:
@@ -157,10 +157,8 @@ really came from you.
       then in the terminal:
       ```
       unzip slancio-app.zip && rm slancio-app.zip
-      sh scripts/pin-devcontainer.sh
       ```
-      (If the pin script says Docker isn't available, skip it: the image is still the right version, just not
-      pinned to its exact build yet.) Then **Command Palette → Codespaces: Rebuild Container**, so the codespace
+      Then **Command Palette → Codespaces: Rebuild Container**, so the codespace
       switches to the project's own hardened container. Run the two checks from step 8, then:
       ```
       git add -A

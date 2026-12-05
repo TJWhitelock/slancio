@@ -1,5 +1,6 @@
 # Dependabot proposes updates as pull requests, which CI checks before anything is merged.
-# Each new version must be at least 14 days old (cooldown), matching the project's two-week rule.
+# Each new version must be at least 14 days old (cooldown), matching the project's two-week rule
+# (the dev-base image is the one exception, explained at its entry below).
 # Security fixes are not delayed by the cooldown.
 version: 2
 updates:
@@ -27,9 +28,14 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+  # The dev-base image, pinned by digest. Its tag (dev-base:1) is rebuilt every Monday, so a new build is never
+  # 14 days old and that rule would block every update. Here a build must be 3 days old, and the check runs on
+  # Fridays, so each Monday's build is proposed that Friday. What goes into dev-base already waits 7 days and is
+  # tested before the image is published.
   - package-ecosystem: docker
     directory: /.devcontainer
     schedule:
       interval: weekly
+      day: friday
     cooldown:
-      default-days: 14
+      default-days: 3
