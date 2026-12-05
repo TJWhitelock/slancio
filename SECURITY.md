@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report security problems **privately**, not in a public issue:
-use **Security → Report a vulnerability** on this repository (GitHub private vulnerability reporting).
+use **Security → Report a vulnerability** on this repository, or go straight to the [private reporting form](https://github.com/TJWhitelock/slancio/security/advisories/new) (GitHub private vulnerability reporting).
 
 Include what you found, how to reproduce it, and what an attacker could do with it. You will get a reply within
 7 days. Please give a reasonable time to fix the problem before sharing it.
