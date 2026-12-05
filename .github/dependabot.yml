@@ -1,0 +1,25 @@
+# Dependabot: security alerts and update PRs, with a 7-day cooldown so brand-new
+# (possibly malicious) releases aren't proposed straight away.
+# Delete any block for an ecosystem the project doesn't use.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+
+  # For Python projects using uv, change "pip" to "uv" so Dependabot reads uv.lock
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }

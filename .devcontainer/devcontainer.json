@@ -1,0 +1,12 @@
+// This project uses the shared hardened image built by github.com/TJWhitelock/dev-base.
+// Tools, security settings, editor extensions and the self-check all come from the image,
+// so there's nothing to maintain here. Rebuild the codespace to pick up image updates.
+//
+// Add project-specific settings below; they're merged on top of the image's.
+{
+  "name": "my-project",
+  "image": "ghcr.io/tjwhitelock/dev-base:1",
+
+  // Stay inside the Codespaces free quota (about 60 hours a month on 2 cores).
+  "hostRequirements": { "cpus": 2 }
+}
