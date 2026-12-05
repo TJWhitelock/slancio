@@ -28,6 +28,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    # The CodeQL actions must all be the same version, so they are always updated together.
+    groups:
+      codeql:
+        patterns: ["github/codeql-action*"]
   # The dev-base image, pinned by digest. Its tag (dev-base:1) is rebuilt every Monday, so a new build is never
   # 14 days old and that rule would block every update. Here a build must be 3 days old, and the check runs on
   # Fridays, so each Monday's build is proposed that Friday. What goes into dev-base already waits 7 days and is
