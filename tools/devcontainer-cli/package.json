@@ -3,6 +3,6 @@
   "description": "The Dev Container command-line tool CI uses to build and enter the container, locked to exact versions and hashes.",
   "private": true,
   "dependencies": {
-    "@devcontainers/cli": "0.90.0"
+    "@devcontainers/cli": "0.91.0"
   }
 }
