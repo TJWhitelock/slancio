@@ -1,6 +1,6 @@
 # Secret scanning rules, used by the pre-commit hook (.githooks/pre-commit) and by CI.
 # Gitleaks' built-in rules (API keys, tokens, private keys and so on) plus three for this project's own settings,
-# which must only ever live in Worker secrets and GitHub secrets.
+# which must only ever live in Worker secrets and Octopus Deploy variables.
 title = "Slancio secret rules"
 
 [extend]
@@ -8,7 +8,7 @@ useDefault = true
 
 [[rules]]
 id = "slancio-d1-database-id"
-description = "A real D1 database id in a Wrangler config. Database ids come from CI secrets (scripts/deploy-config.ts)."
+description = "A real D1 database id in a Wrangler config. Database ids come from Octopus Deploy variables (scripts/octopus-deploy.sh, scripts/deploy-config.ts)."
 regex = '''database_id"\s*:\s*"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"'''
 keywords = ["database_id"]
 [[rules.allowlists]]
@@ -21,7 +21,7 @@ description = "A real Cloudflare Access team address. It is the Worker secret TE
 regex = '''https?://[a-zA-Z0-9-]+\.cloudflareaccess\.com'''
 keywords = ["cloudflareaccess.com"]
 [[rules.allowlists]]
-description = "Made-up addresses used in tests and the setup guide"
+description = "Made-up addresses used in tests and in earlier versions of the setup docs (still in git history)"
 regexes = ['''https?://(TEAM-NAME|YOUR-TEAM|testteam|local-test|other)\.cloudflareaccess\.com''']
 
 [[rules]]

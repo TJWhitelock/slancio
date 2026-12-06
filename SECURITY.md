@@ -20,4 +20,3 @@ Include what you found, how to reproduce it, and what an attacker could do with 
 No credentials, account ids or personal data are ever committed. Worker settings are Worker secrets, deploy
 credentials are sensitive variables in Octopus Deploy (GitHub holds none), and every commit is scanned for secrets before it is made
 (`.githooks/pre-commit`), in CI (`.github/workflows/ci.yml`) and by GitHub push protection.
-See [docs/github-setup.md](docs/github-setup.md).
