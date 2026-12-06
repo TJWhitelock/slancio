@@ -48,11 +48,12 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 
 ## Build and release
 
-See [github-setup.md](github-setup.md). Everything that runs project code (npm install scripts, lint, tests, the
-bundler) runs inside the Dev Container image, on developers' machines and in CI alike. The CLI CI uses to start it
-is installed from its own lockfile (`.github/devcontainer-cli/`), and the image's test browser from
-`.devcontainer/playwright/`. `test/toolchain.test.ts` keeps those versions in step and the container's hardening in
-place.
+Everything that runs project code (npm install scripts, lint, tests, the bundler) runs inside the Dev Container
+image, on developers' machines and in CI alike. The image is built on the shared hardened
+[dev-base](https://github.com/TJWhitelock/dev-base) image, pinned to one exact build, and runs as a non-root user
+with no extra privileges. The CLI CI uses to start it is installed from its own lockfile
+(`.github/devcontainer-cli/`), and the image's test browser from `.devcontainer/playwright/`.
+`test/toolchain.test.ts` keeps those versions in step and the container's hardening in place.
 
 CI (`ci.yml`) scans the whole history for secrets, lints, type checks, runs the unit and browser tests, checks
 package signatures and known vulnerabilities, and produces an SBOM. CodeQL and the OpenSSF Scorecard run alongside.

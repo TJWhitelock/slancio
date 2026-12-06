@@ -15,7 +15,9 @@ if (target !== 'production' && target !== 'staging') {
 const name = target === 'production' ? 'SLANCIO_D1_ID' : 'SLANCIO_D1_ID_STAGING';
 const id = (process.env[name] ?? '').trim();
 if (!UUID.test(id)) {
-  console.error(`${name} is missing or is not a database id. Set it as a GitHub secret (see docs/github-setup.md).`);
+  console.error(
+    `${name} is missing or is not a database id. In a deploy, scripts/octopus-deploy.sh sets it from the Octopus project variable Slancio.D1Id.`,
+  );
   process.exit(1);
 }
 

@@ -2,7 +2,7 @@
 # Octopus Deploy runs this to deploy one release to one environment. It travels inside the release package, so
 # the deploy steps are reviewed in pull requests like any other code, and Octopus only holds the settings.
 #
-# Octopus project variables it reads (docs/github-setup.md, Part 5), each scoped to an Octopus environment:
+# Octopus project variables it reads, each scoped to an Octopus environment:
 #   Slancio.Target          "staging" or "production"
 #   Slancio.D1Id            that environment's database id (sensitive)
 #   Cloudflare.ApiToken     that environment's deploy token, allowed to deploy only that one Worker (sensitive)

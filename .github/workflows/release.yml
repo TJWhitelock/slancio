@@ -66,7 +66,7 @@ jobs:
   publish:
     name: Hand the release to Octopus
     needs: build
-    # Skipped until Octopus is set up (docs/github-setup.md, Part 5, sets the OCTOPUS_READY repository variable).
+    # Skipped until Octopus is set up and the OCTOPUS_READY repository variable is set to true.
     # Until then every push to main is still built, tested and attested; it just isn't handed on.
     if: vars.OCTOPUS_READY == 'true'
     runs-on: ubuntu-24.04
