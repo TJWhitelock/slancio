@@ -1,8 +1,9 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   // This file is public. It holds no secrets and no account details: the database ids are filled in at deploy time
-  // by scripts/deploy-config.ts (from CI secrets) into wrangler.deploy.jsonc, which git ignores. The Access settings
-  // and the allowed emails are Worker secrets (see docs/github-setup.md). Until they are set, every request is refused.
+  // by scripts/deploy-config.ts (from Octopus Deploy variables) into wrangler.deploy.jsonc, which git ignores. The Access
+  // settings and the allowed emails are Worker secrets (read in src/worker/access.ts), set in the Cloudflare dashboard.
+  // Until they are set, every request is refused.
   "name": "slancio",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
