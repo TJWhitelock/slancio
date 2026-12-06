@@ -11,18 +11,29 @@ import * as gym from './changes/gym.ts';
 import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
-import { monthDoc, readDay, snapshot } from './docs.ts';
+import { docNames, fingerprint, hasPlan, monthDoc, readDay, resetPlan as resetPlanDoc, snapshot } from './docs.ts';
 import { classLabel } from './plan.ts';
 import { buzz, clearFail, closeSheet, fail, go, setUi, startRest, stopRest, toast, ui } from './ui.ts';
 
 const date = (): string => ui.date;
 export { MAX_FILE } from './changes/files.ts';
 
-/** Make a change that removes something, and offer Undo instead of asking "are you sure?" first. */
-function undoable(names: DocName[], msg: string, fn: () => void): void {
-  const back = snapshot(names);
+/** Make a change that removes something, and offer Undo instead of asking "are you sure?" first.
+ *  Pass the day for a change to one day, so Undo puts back only that day. */
+function undoable(names: DocName[], msg: string, fn: () => void, day?: string): void {
+  const back = snapshot(names, day);
   fn();
-  toast(msg, back);
+  toast(msg, guarded(back, names, day));
+}
+/** An Undo that puts things back only if nothing has changed them since (another tap, or a merge from another
+ *  device); otherwise putting the old copy back would silently undo that later change too. */
+function guarded(back: () => void, names: DocName[], day?: string): () => string | undefined {
+  const after = fingerprint(names, day);
+  return () => {
+    if (fingerprint(names, day) !== after) return "It has changed since, so it wasn't put back";
+    back();
+    return undefined;
+  };
 }
 /** A form was submitted: show the problem beside it, or close it and confirm. */
 function finish(o: Outcome, message?: string, at = 'sheet'): boolean {
@@ -47,10 +58,16 @@ export const shiftDay = (n: number): void => setUi({ date: n === 0 ? today() : a
 export const tick = (id: string): void => buzzIf(day.tick(date(), id));
 export const tickExtra = (id: string): void => buzzIf(day.tickExtra(date(), id));
 export function removeExtra(id: string): void {
-  undoable([monthDoc(date())], 'Removed', () => {
-    day.removeExtra(date(), id);
-    closeSheet();
-  });
+  const d = date();
+  undoable(
+    [monthDoc(d)],
+    'Removed',
+    () => {
+      day.removeExtra(d, id);
+      closeSheet();
+    },
+    d,
+  );
 }
 export const unskip = (id: string): void => day.unskip(date(), id);
 export function skipToday(id: string): void {
@@ -91,12 +108,25 @@ export function deleteBlock(weekday: number, id: string): void {
   });
 }
 export function copySchedule(from: number, to: number): void {
-  plan.copySchedule(from, to);
-  toast('Copied');
+  undoable(['cfg'], 'Copied', () => plan.copySchedule(from, to));
+}
+/** Puts the plan back to the blank starter plan, with Undo. History stays. */
+export function resetPlan(): void {
+  undoable(['cfg'], 'Plan settings reset', () => {
+    resetPlanDoc();
+    closeSheet();
+  });
 }
 
 /* ----- meals ----- */
-export const toggleMeal = (s: Slot): void => buzzIf(meals.toggleMeal(date(), s));
+/** Ticks or unticks a meal. Unticking one that was typed in ("Had something else", or edited) offers Undo,
+ *  because it removes what was typed. */
+export function toggleMeal(s: Slot): void {
+  const d = date(),
+    had = readDay(d).meals?.[s];
+  if (had?.done && had.own) undoable([monthDoc(d)], 'Removed what you had', () => meals.toggleMeal(d, s), d);
+  else buzzIf(meals.toggleMeal(d, s));
+}
 export function pickMeal(s: Slot, v: string): void {
   meals.pickMeal(date(), s, v);
   closeSheet();
@@ -115,7 +145,8 @@ export function clearMfp(): void {
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
   finish(meals.addFood(date(), n, kcal, p));
 export function deleteFood(i: number): void {
-  undoable([monthDoc(date())], 'Removed', () => meals.deleteFood(date(), i));
+  const d = date();
+  undoable([monthDoc(d)], 'Removed', () => meals.deleteFood(d, i), d);
 }
 
 /* ----- gym ----- */
@@ -202,14 +233,21 @@ export function deleteMealOption(i: number): void {
 /* ----- backup, restore, profile and calendar files ----- */
 export const backupText = (): string => files.backupText(today());
 export const profileText = (): string => files.profileText(today());
+/** Loads a setup file (the plan only) or a backup (everything), with Undo when it replaces an existing plan.
+ *  Undoing a backup puts back every document that was here; days that only the backup had stay. */
 export function restoreFrom(txt: string): boolean {
+  const had = hasPlan(),
+    before = docNames(),
+    backPlan = snapshot(['cfg']),
+    backAll = snapshot(before);
   const r = files.restoreFrom(txt);
   if (!r.ok) {
     fail(r.problem);
     return false;
   }
   closeSheet();
-  toast(r.kind === 'setup' ? 'Your plan is loaded' : 'Backup restored');
+  const undo = !had ? undefined : r.kind === 'setup' ? guarded(backPlan, ['cfg']) : guarded(backAll, before);
+  toast(r.kind === 'setup' ? 'Your plan is loaded' : 'Backup restored', undo);
   return true;
 }
 /** Hands a file to the phone: the share sheet on iPhone (Save to Files, AirDrop, Mail), or a download elsewhere. */

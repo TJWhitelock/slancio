@@ -3,7 +3,7 @@
 // every other day takes the other device's version. Settings and the body log are kept whole
 // from this phone, and the person is told.
 
-/** '*' means the whole document changed here (an undo, a restore, or an older change with no detail). */
+/** '*' means the whole document changed here (an undo of a whole document, a restore, or an older change with no detail). */
 export const WHOLE = '*';
 
 export interface Merged {
