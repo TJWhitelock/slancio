@@ -35,6 +35,15 @@ jobs:
           node-version-file: .nvmrc
       - name: Install the Dev Container tool (locked versions, no install scripts)
         run: scripts/install-devcontainer-cli.sh
+      # The base image must be a build signed by dev-base's own workflow on its main branch, on a GitHub-hosted machine
+      # (its digest is pinned in the Dockerfile).
+      - name: Check the dev-base image is a signed build from its own workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh attestation verify "oci://$(sed -n 's/^FROM //p' .devcontainer/Dockerfile)"
+          --repo TJWhitelock/dev-base --signer-workflow TJWhitelock/dev-base/.github/workflows/build-image.yml
+          --source-ref refs/heads/main --deny-self-hosted-runners
       # Everything that runs project code (npm install scripts, tests, the bundler) runs inside the Dev Container,
       # the same image as development and CI. Only the finished package comes out, through the project folder.
       - name: Build, test and package inside the Dev Container
@@ -43,6 +52,7 @@ jobs:
           push: never
           runCmd: |
             set -euo pipefail
+            test "$(node -p 'process.versions.node.split(".")[0]')" = "$(cat .nvmrc)" || { echo ".nvmrc says $(cat .nvmrc), the container has Node $(node -v)"; exit 1; }
             npm audit signatures
             npm run lint
             npm run build

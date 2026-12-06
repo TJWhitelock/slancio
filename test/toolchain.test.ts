@@ -62,6 +62,28 @@ describe('toolchain', () => {
       expect(release, `the release package must include ${needed}`).toContain(needed);
   });
 
+  it("runs on one Node version, the container's, and CI checks .nvmrc against it", () => {
+    // The oldest Node that runs the project scripts, including the deploy machine (Octopus worker-tools: Node 24).
+    expect(JSON.parse(read('package.json')).engines?.node).toBe('>=24');
+    expect(JSON.parse(read('package-lock.json')).packages[''].engines?.node, 'the lockfile records the same').toBe(
+      '>=24',
+    );
+    const nvmrcCheck = /node -p 'process\.versions\.node\.split\("\."\)\[0\]'.*cat \.nvmrc/;
+    expect(read('.github/workflows/ci.yml')).toMatch(nvmrcCheck);
+    expect(read('.github/workflows/release.yml')).toMatch(nvmrcCheck);
+  });
+
+  it('checks the dev-base image is a signed build from its own workflow before building on it', () => {
+    for (const file of ['ci.yml', 'release.yml']) {
+      const wf = read(`.github/workflows/${file}`);
+      expect(wf, file).toContain('gh attestation verify "oci://');
+      expect(wf, file).toContain('--signer-workflow TJWhitelock/dev-base/.github/workflows/build-image.yml');
+      expect(wf, file).toMatch(/build-image\.yml\s+--source-ref refs\/heads\/main --deny-self-hosted-runners/);
+    }
+    // Every job that builds the container checks the image first (CI has two: checks, and the browser test).
+    expect(read('.github/workflows/ci.yml').match(/gh attestation verify "oci:\/\//g)).toHaveLength(2);
+  });
+
   it('pins every GitHub Action to a full commit', () => {
     for (const file of readdirSync('.github/workflows')) {
       for (const [, ref] of read(`.github/workflows/${file}`).matchAll(/uses:\s*\S+@(\S+)/g))

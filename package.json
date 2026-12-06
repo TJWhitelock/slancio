@@ -30,7 +30,7 @@
     "wrangler": "4.166.0"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "overrides": {
     "ws": "8.23.0"
