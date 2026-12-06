@@ -36,6 +36,12 @@ different from the one the phone's copy belongs to, the copy is removed before a
 changed here are replaced with the server's copy; changed ones are merged. A document that was on the server before
 and has gone was deleted on another device, so it is removed here too.
 
+At start-up the app shows "Loading your account…" until the server answers, because the copy on the phone may belong
+to whoever used it last. It shows the phone's copy only when the phone is offline, or the server hasn't started
+answering within 10 seconds (or finished within 30 more). A copy with no recorded owner is removed at start-up, and a
+restored backup keeps its owner. Set-up is offered only once the server confirms the account has no plan; otherwise
+the app says it can't reach the account yet.
+
 ## When things go wrong
 
 | Situation | What the person sees | What happens |
@@ -44,7 +50,7 @@ and has gone was deleted on another device, so it is removed here too.
 | Server answers with a problem | "Not saving" | The error is logged on the phone; same retries |
 | Sign-in expired | A sign-in banner | Nothing is sent until they sign in again |
 | Save is for a different account | Nothing | The phone checks who is signed in, and drops the old copy if it changed |
-| No server confirmation for 14 days | Setup screen | The phone's copy is removed, unless it holds unsaved changes |
+| No server confirmation for 14 days | "Can't reach your account yet" until the server answers | The phone's copy is removed, unless it holds unsaved changes |
 
 The server keeps older app versions working: a save without `base` uses the old newest-stamp-wins rule, with the
 stamp capped at 5 minutes ahead of the server clock.

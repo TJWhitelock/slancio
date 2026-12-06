@@ -36,13 +36,19 @@ export let sync: SyncState = 'connecting';
 export let booted = false;
 /** The email this phone's copy belongs to. */
 export let account = lsGet(WHO) ?? '';
-let confirmed = false; // the server has said who is signed in, during this visit
+/** The server has said who is signed in, during this visit. Set-up is only offered once it has. */
+export let confirmed = false;
 let pushT: ReturnType<typeof setTimeout> | undefined,
   pushing = false,
   backoff = 0;
 
 /** If the server hasn't confirmed the sign-in for this long, the phone's copy is removed (unless it holds unsaved changes). */
 export const STALE_MS = 14 * 86_400_000;
+/** How long start-up waits for the server before using the phone's copy. Until then it shows "Loading", never
+ *  the copy, because the copy may belong to whoever used the phone last. */
+export const ANSWER_MS = 10_000;
+/** Once the server has started answering, how long reading the rest of the answer may take. */
+const READ_MS = 30_000;
 
 function setSync(v: SyncState): void {
   if (sync !== v) {
@@ -50,7 +56,7 @@ function setSync(v: SyncState): void {
     emit();
   }
 }
-/** Show the saved copy anyway if the server has not answered in time (for example, a weak signal). */
+/** Show the phone's copy straight away, because the phone already knows it has no signal. */
 export function bootTimeout(): void {
   if (!booted) {
     booted = true;
@@ -69,6 +75,11 @@ function forgetPhoneCopy(): void {
  *  so a lost or shared phone doesn't keep showing it offline. Unsaved changes are never thrown away this way. */
 export function loadPhoneCopy(): void {
   loadLocal();
+  // A copy with no recorded owner can't be shown or sent safely: nobody knows whose it is.
+  if (!account && docNames().some((n) => (getDoc(n)?.t ?? 0) > 0)) {
+    forgetPhoneCopy();
+    return;
+  }
   const seen = Number(lsGet(SEEN) ?? 0);
   if (seen && Date.now() - seen > STALE_MS && !pendingCount()) forgetPhoneCopy();
 }
@@ -90,7 +101,8 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mi
 class AuthError extends Error {}
 class WrongAccount extends Error {}
 class NetworkError extends Error {}
-async function api(method: 'GET' | 'PUT' | 'DELETE', path: string, payload?: string, keepalive = false) {
+/** With waitMs, a request still unanswered after that long is given up and treated as no signal. */
+async function api(method: 'GET' | 'PUT' | 'DELETE', path: string, payload?: string, keepalive = false, waitMs = 0) {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-Slancio-Account'] = account;
   if (payload !== undefined) headers['Content-Type'] = 'application/json';
@@ -103,25 +115,49 @@ async function api(method: 'GET' | 'PUT' | 'DELETE', path: string, payload?: str
     keepalive,
   };
   if (payload !== undefined) init.body = payload;
-  let r: Response;
+  const giveUp = waitMs ? new AbortController() : undefined;
+  let timer = giveUp ? setTimeout(() => giveUp.abort(), waitMs) : undefined;
+  if (giveUp) init.signal = giveUp.signal;
+  const stopped = new Promise<never>((_, rej) =>
+    giveUp?.signal.addEventListener('abort', () => rej(new NetworkError('network'))),
+  );
+  stopped.catch(() => {}); // only raced below; never left unhandled
   try {
-    r = await fetch(path, init);
-  } catch {
-    throw new NetworkError('network'); // fetch only fails like this when the request never got an answer
+    let r: Response;
+    try {
+      r = await fetch(path, init);
+    } catch {
+      throw new NetworkError('network'); // fetch only fails like this when the request never got an answer
+    }
+    if (giveUp) {
+      // The answer has started: reading it gets a longer limit, so a stalled download can't keep "Loading" up.
+      clearTimeout(timer);
+      timer = setTimeout(() => giveUp.abort(), READ_MS);
+    }
+    const read = async (): Promise<unknown> => {
+      try {
+        return await (giveUp ? Promise.race([r.json() as Promise<unknown>, stopped]) : r.json());
+      } catch (e) {
+        if (giveUp?.signal.aborted) throw new NetworkError('network');
+        throw e;
+      }
+    };
+    if (r.type === 'opaqueredirect' || r.status === 401) {
+      setSync('signin');
+      throw new AuthError('auth');
+    }
+    const isJson = (r.headers.get('content-type') ?? '').startsWith('application/json');
+    if (r.status === 403) {
+      const j = isJson ? ((await read()) as { error?: unknown }) : null;
+      if (j?.error === 'wrong account') throw new WrongAccount('wrong account');
+      setSync('signin');
+      throw new AuthError('auth');
+    }
+    if (!isJson) throw new Error(`not JSON (status ${r.status})`);
+    return { status: r.status, json: await read() };
+  } finally {
+    clearTimeout(timer);
   }
-  if (r.type === 'opaqueredirect' || r.status === 401) {
-    setSync('signin');
-    throw new AuthError('auth');
-  }
-  const isJson = (r.headers.get('content-type') ?? '').startsWith('application/json');
-  if (r.status === 403) {
-    const j = isJson ? ((await r.json()) as { error?: unknown }) : null;
-    if (j?.error === 'wrong account') throw new WrongAccount('wrong account');
-    setSync('signin');
-    throw new AuthError('auth');
-  }
-  if (!isJson) throw new Error(`not JSON (status ${r.status})`);
-  return { status: r.status, json: (await r.json()) as unknown };
 }
 /** No answer means offline. Any other problem is logged (on this phone only) and shown as "not saving". */
 function failed(e: unknown): void {
@@ -133,17 +169,32 @@ function failed(e: unknown): void {
   }
 }
 
-/** Loads the account's copy. */
-export async function pull(): Promise<void> {
+let pulling: Promise<void> | null = null;
+/** True while a check with the server is under way (the "Try again" button waits for it). */
+export let checking = false;
+/** Loads the account's copy. One check at a time: a call while one is under way waits for that one. */
+export function pull(): Promise<void> {
+  if (!pulling) {
+    checking = true;
+    emit();
+    pulling = load().finally(() => {
+      pulling = null;
+      checking = false;
+      emit();
+    });
+  }
+  return pulling;
+}
+async function load(): Promise<void> {
   try {
-    const r = await api('GET', '/api/docs');
+    const r = await api('GET', '/api/docs', undefined, false, ANSWER_MS);
     const body = r.json as { docs?: unknown; user?: unknown } | null;
     if (r.status !== 200 || !body || typeof body.docs !== 'object' || body.docs === null)
       throw new Error(`unexpected answer (status ${r.status})`);
     const user = typeof body.user === 'string' ? body.user.slice(0, 254) : '';
     if (user && user !== account) {
-      // A different person is signed in on this phone: drop the old copy before showing anything.
-      if (account) forgetPhoneCopy();
+      // A different person is signed in on this phone (or the copy's owner is unknown): drop it before showing anything.
+      forgetPhoneCopy();
       account = user;
       lsPut(WHO, user);
     }
@@ -244,7 +295,8 @@ export async function pushAll(keepalive = false): Promise<void> {
     if (e instanceof WrongAccount) {
       pushing = false;
       confirmed = false;
-      void pull();
+      // A fresh check: if one is already under way it may have started before the account changed, so go after it.
+      void (pulling ?? Promise.resolve()).then(() => pull());
       return;
     }
     if (!(e instanceof AuthError)) {

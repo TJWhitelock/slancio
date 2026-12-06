@@ -93,7 +93,9 @@ export function replaceDocs(next: Docs, onlyPlan: boolean): void {
   if (onlyPlan) {
     if (next.cfg) docs.cfg = next.cfg;
   } else {
-    lsClear();
+    // Only the stored documents go. The owner record and the sync bookkeeping stay, so the restored copy still
+    // belongs to the person who restored it (and is never handed to whoever signs in next).
+    for (const k of lsKeys()) if (k.startsWith(LS) && !BOOKKEEPING.has(k)) lsDel(k);
     docs = next;
   }
   ensure();

@@ -172,6 +172,130 @@ describe('saving to the account', () => {
   });
 });
 
+describe('whose copy is on the phone', () => {
+  const backup = JSON.stringify({
+    app: 'plan-tracker',
+    kind: 'backup',
+    v: 1,
+    docs: {
+      cfg: { t: 10, data: plan('alex plan') },
+      'm-2026-11': { t: 10, data: { '2026-11-20': { brisk: 30 } } },
+    },
+  });
+
+  it('a restored backup still belongs to the person who restored it, so the next person never gets it', async () => {
+    // Alex restores a backup on the phone…
+    fakeServer([ok({ user: 'alex@example.com', docs: {} })]);
+    let m = await load();
+    await m.sync.pull();
+    const files = await import('../src/app/lib/changes/files.ts');
+    expect(files.restoreFrom(backup).ok).toBe(true);
+    vi.clearAllTimers(); // Alex closes the app before anything is sent
+    // …then Sam signs in on the same phone.
+    vi.resetModules();
+    const calls = fakeServer([
+      ok({ user: 'sam@example.com', docs: {} }),
+      ok({ ok: true, t: 1 }),
+      ok({ ok: true, t: 1 }),
+    ]);
+    m = await load();
+    await m.sync.pull();
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([]);
+    expect(m.docs.readDay('2026-11-20').brisk).toBeUndefined();
+    expect(m.docs.cfg().settings.goal).not.toBe('alex plan');
+  });
+  it('keeps a restored backup for the person who restored it when they open the app again', async () => {
+    fakeServer([ok({ user: 'alex@example.com', docs: {} })]);
+    let m = await load();
+    await m.sync.pull();
+    const files = await import('../src/app/lib/changes/files.ts');
+    files.restoreFrom(backup);
+    expect(ls.getItem('plantracker:who')).toBe('alex@example.com');
+    vi.clearAllTimers();
+    vi.resetModules();
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: {} }),
+      ok({ ok: true, t: 1 }),
+      ok({ ok: true, t: 1 }),
+      ok({ ok: true, t: 1 }),
+    ]);
+    m = await load();
+    expect(m.docs.readDay('2026-11-20').brisk).toBe(30);
+    await m.sync.pull();
+    await vi.runOnlyPendingTimersAsync();
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.path)).toEqual(
+      expect.arrayContaining(['/api/docs/cfg', '/api/docs/m-2026-11']),
+    );
+  });
+  it('removes a copy with no recorded owner before anything is shown or sent', async () => {
+    ls.setItem('plantracker:m-2026-11', JSON.stringify({ t: 5, data: { '2026-11-20': { brisk: 30 } } }));
+    ls.setItem('plantracker:pending', JSON.stringify(['m-2026-11']));
+    const calls = fakeServer([ok({ user: 'sam@example.com', docs: {} }), ok({ ok: true, t: 1 })]);
+    const { sync, docs } = await load();
+    expect(docs.readDay('2026-11-20').brisk).toBeUndefined(); // gone at start-up, before the server answers
+    await sync.pull();
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([]);
+  });
+  it('waits for the server, and uses the phone copy only if there is no answer within 10 seconds', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:m-2026-11', JSON.stringify({ t: 5, data: { '2026-11-20': { brisk: 30 } } }));
+    // A server that never answers, until the app gives up.
+    vi.stubGlobal(
+      'fetch',
+      (_path: string, init: RequestInit) =>
+        new Promise((_res, rej) =>
+          init.signal?.addEventListener('abort', () => rej(new DOMException('', 'AbortError'))),
+        ),
+    );
+    const { sync, docs } = await load();
+    const loading = sync.pull();
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(sync.booted).toBe(false); // still "Loading your account…"
+    await vi.advanceTimersByTimeAsync(1_500);
+    await loading;
+    expect(sync.booted).toBe(true);
+    expect(sync.sync).toBe('offline');
+    expect(sync.confirmed).toBe(false); // so set-up is never offered on a phone that hasn't reached the account
+    expect(docs.readDay('2026-11-20').brisk).toBe(30);
+  });
+  it('gives up on an answer that starts but never finishes, so "Loading" ends', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    vi.stubGlobal(
+      'fetch',
+      async () => new Response(new ReadableStream({ start() {} }), { headers: { 'content-type': 'application/json' } }),
+    );
+    const { sync } = await load();
+    const loading = sync.pull();
+    await vi.advanceTimersByTimeAsync(41_000);
+    await loading;
+    expect(sync.booted).toBe(true);
+    expect(sync.sync).toBe('offline');
+  });
+  it('checks with the server once at a time', async () => {
+    let answer: (r: Response) => void = () => {};
+    const fetches = vi.fn(() => new Promise<Response>((res) => (answer = res)));
+    vi.stubGlobal('fetch', fetches);
+    const { sync } = await load();
+    const first = sync.pull(),
+      second = sync.pull();
+    expect(sync.checking).toBe(true);
+    answer(Response.json({ user: 'alex@example.com', docs: {} }));
+    await Promise.all([first, second]);
+    expect(fetches).toHaveBeenCalledTimes(1);
+    expect(sync.checking).toBe(false);
+  });
+  it('drops a copy with no recorded owner when the server names who is signed in, even with no stamp', async () => {
+    ls.setItem('plantracker:m-2026-11', JSON.stringify({ data: { '2026-11-20': { brisk: 30 } } }));
+    fakeServer([ok({ user: 'sam@example.com', docs: {} })]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    expect(docs.readDay('2026-11-20').brisk).toBeUndefined();
+  });
+});
+
 describe('deleting everything', () => {
   it('sends DELETE with the account it is for, then signs out and clears the phone', async () => {
     const calls = fakeServer([ok({ user: 'alex@example.com', docs: {} }), ok({ ok: true, deleted: 3 })]);

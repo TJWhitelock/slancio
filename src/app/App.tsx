@@ -2,8 +2,8 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode, type TouchEven
 import { addD } from '../shared/model/dates.ts';
 import { hasPlan } from './lib/docs.ts';
 import { getVersion, subscribe } from './lib/events.ts';
-import { booted } from './lib/sync.ts';
-import { setUi, ui } from './lib/ui.ts';
+import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
+import { setUi, toast, ui } from './lib/ui.ts';
 import { applyAccent } from './lib/theme.ts';
 import { TopBar, showDays } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
@@ -24,7 +24,13 @@ export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
   applyAccent();
   const touch = useRef({ x: 0, y: 0, t: 0 });
-  const title = !booted ? 'Loading' : !hasPlan() ? 'Set up' : (TITLES[ui.tab] ?? 'Today');
+  const title = !booted
+    ? 'Loading'
+    : !hasPlan()
+      ? confirmed
+        ? 'Set up'
+        : "Can't reach your account"
+      : (TITLES[ui.tab] ?? 'Today');
   useEffect(() => {
     document.title = `${title} · Slancio`;
   }, [title]);
@@ -35,6 +41,40 @@ export function App(): ReactNode {
       <main className="boot" aria-busy="true">
         <Logo size={56} />
         <p>Loading your account…</p>
+        <Toast />
+      </main>
+    );
+  }
+  // Set-up only once the server has confirmed there is no plan. Without that, finishing set-up on a phone that
+  // can't reach the account would replace the real plan when it next connects.
+  if (!hasPlan() && !confirmed) {
+    return (
+      <main className="boot">
+        <Logo size={56} />
+        <h1>Can't reach your account yet</h1>
+        <p>
+          {sync === 'signin'
+            ? 'Your sign-in has run out. Reload the page to sign in again.'
+            : 'Slancio needs to reach your account once on this phone to load your plan. Check your connection, then try again.'}
+        </p>
+        {sync === 'signin' ? (
+          <button type="button" className="btn" onClick={() => location.reload()}>
+            Reload
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            disabled={checking}
+            onClick={() =>
+              void pull().then(() => {
+                if (!confirmed) toast("Still can't reach your account");
+              })
+            }
+          >
+            {checking ? 'Trying…' : 'Try again'}
+          </button>
+        )}
         <Toast />
       </main>
     );

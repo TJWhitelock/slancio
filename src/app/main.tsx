@@ -30,7 +30,8 @@ if (window.top !== window.self) {
       </StrictMode>,
     );
   void pull();
-  setTimeout(bootTimeout, navigator.onLine === false ? 0 : 2500);
+  // With a signal, "Loading" stays until the server answers (sync.ts gives up after ANSWER_MS).
+  if (navigator.onLine === false) bootTimeout();
   window.addEventListener('hashchange', fromHash);
   window.addEventListener('online', () => void pull());
   document.addEventListener('visibilitychange', () => {
