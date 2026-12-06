@@ -54,4 +54,10 @@ describe('now and next', () => {
     expect(nowItem(MON, '18:30')).toMatchObject({ id: 's', current: false });
     expect(nowItem(MON, '23:00')).toBeNull();
   });
+  it('counts an item with no end time as happening for 30 minutes from its start', () => {
+    setup();
+    expect(nowItem(MON, '07:10')).toMatchObject({ id: 'a', current: true });
+    expect(nowItem(MON, '07:31')).toMatchObject({ id: 'g', current: false });
+    expect(nowItem(MON, '22:15')).toMatchObject({ id: 'o', current: true });
+  });
 });

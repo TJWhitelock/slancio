@@ -197,7 +197,8 @@ function NowCard({ d, rec }: { d: string; rec: Day }): ReactNode {
           Go to the gym plan
         </button>
       );
-    else
+    // Only for what is happening now: a coming item shows as "Next" without the button.
+    else if (it.current)
       action = (
         <button type="button" className="btn" onClick={() => (it.kind === 'base' ? A.tick(it.id) : A.tickExtra(it.id))}>
           Mark as done
@@ -292,7 +293,8 @@ function SwipeHint(): ReactNode {
 function GymRow({ b, d, rec }: { b: Block; d: string; rec: Day }): ReactNode {
   const g = rec.gym,
     time = timeOf(b),
-    W = cfg().workouts;
+    W = cfg().workouts,
+    lifts = Math.round(cfg().settings.lifts);
   const menu = (
     <button
       type="button"
@@ -336,7 +338,14 @@ function GymRow({ b, d, rec }: { b: Block; d: string; rec: Day }): ReactNode {
         <span className="lbl">
           <span className="time">{time}</span>
           <span className="what">Not training today</span>
-          <small>That is fine. Any 3 days a week works.</small>
+          <small>
+            That is fine.
+            {lifts === 1
+              ? ' Any one day a week works.'
+              : lifts > 1 && lifts < 7
+                ? ` Any ${lifts} days a week works.`
+                : ''}
+          </small>
         </span>
         <button type="button" className="mini" onClick={() => A.train('')}>
           Undo
@@ -566,12 +575,7 @@ export function Today(): ReactNode {
         </Acc>
       )}
       {nts.length ? (
-        <Acc
-          k="td-notes"
-          title="Notes for today"
-          def={weekNo(d) <= 2}
-          sum={nts.length === 1 ? '1 note' : `${nts.length} notes`}
-        >
+        <Acc k="td-notes" title="Notes for today" sum={nts.length === 1 ? '1 note' : `${nts.length} notes`}>
           {nts}
         </Acc>
       ) : null}

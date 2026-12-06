@@ -42,6 +42,10 @@ let pushT: ReturnType<typeof setTimeout> | undefined,
   pushing = false,
   backoff = 0;
 
+/** Settings and the body log (and a month changed as a whole) are kept whole: when both devices changed one, this
+ *  phone's copy wins, and the person is told the other device's changes were replaced rather than combined. */
+const keptMine = (n: DocName): string =>
+  `${n === 'cfg' ? 'Your plan' : n === 'body' ? 'Your body log' : 'This month'} was also changed on another device. This phone's version was kept and replaced the other one.`;
 /** If the server hasn't confirmed the sign-in for this long, the phone's copy is removed (unless it holds unsaved changes). */
 export const STALE_MS = 14 * 86_400_000;
 /** How long start-up waits for the server before using the phone's copy. Until then it shows "Loading", never
@@ -202,15 +206,17 @@ async function load(): Promise<void> {
     lsPut(SEEN, String(Date.now()));
     const srv = cleanDocs(body.docs);
     let changed = false,
-      merged = false;
+      merged = false,
+      replaced: DocName | null = null;
     for (const n of Object.keys(srv)) {
       const theirs = isDocName(n) ? srv[n] : undefined;
       if (!isDocName(n) || !theirs) continue;
       if (isPending(n)) {
         // Changed here and not saved yet: if the server has moved on, combine the two now.
         if (serverVersion(n) !== theirs.t) {
-          mergeIn(n, theirs);
-          merged = changed = true;
+          if (mergeIn(n, theirs) === 'mine') replaced = n;
+          else merged = true;
+          changed = true;
         }
       } else if (serverVersion(n) !== theirs.t || !getDoc(n)) {
         putDoc(n, theirs);
@@ -229,7 +235,8 @@ async function load(): Promise<void> {
       } else if (mine.t > 0) markPending(n); // made here and never sent
     }
     if (changed) ensure();
-    if (merged) toast('Combined with changes from your other device');
+    if (replaced) toast(keptMine(replaced));
+    else if (merged) toast('Combined with changes from your other device');
     sync = 'ok';
     booted = true;
     emit();
@@ -273,11 +280,7 @@ export async function pushAll(keepalive = false): Promise<void> {
           const how = mergeIn(n, { t: theirs.t, data: theirs.data });
           ensure();
           emit();
-          toast(
-            how === 'days'
-              ? 'Combined with changes from your other device'
-              : 'This was also changed on another device. The changes on this phone were kept.',
-          );
+          toast(how === 'days' ? 'Combined with changes from your other device' : keptMine(n));
           // Still pending: the combined copy is sent on the next pass.
         } else clearPending(n);
       } else if (r.status === 413 || r.status === 507) {
@@ -285,7 +288,7 @@ export async function pushAll(keepalive = false): Promise<void> {
         toast(
           r.status === 413
             ? 'That change was too large to save to your account'
-            : 'Your account is full. Delete old data in More.',
+            : "Your account is full, so this change wasn't saved.",
         );
       } else throw new Error(`save refused (status ${r.status})`);
     }

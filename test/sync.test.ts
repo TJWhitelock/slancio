@@ -96,6 +96,50 @@ describe('loading from the account', () => {
   });
 });
 
+describe('what the person is told', () => {
+  it("says the other device's plan changes were replaced, rather than combined", async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 50, data: plan('changed on this phone') }));
+    ls.setItem('plantracker:pending', JSON.stringify(['cfg']));
+    ls.setItem('plantracker:dirty', JSON.stringify({ cfg: ['*'] }));
+    fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 90, data: plan('changed on the other device') } } }),
+      ok({ ok: true, t: 91 }),
+    ]);
+    const { sync, docs } = await load();
+    const ui = await import('../src/app/lib/ui.ts');
+    await sync.pull();
+    expect(docs.cfg().settings.goal).toBe('changed on this phone');
+    expect(ui.toastMsg).not.toMatch(/Combined/);
+    expect(ui.toastMsg).toMatch(/replac/);
+  });
+  it('does not point to a "delete old data" feature that does not exist when the account is full', async () => {
+    fakeServer([ok({ user: 'alex@example.com', docs: {} }), ok({ error: 'storage limit' }, 507)]);
+    const { sync, docs } = await load();
+    const ui = await import('../src/app/lib/ui.ts');
+    await sync.pull();
+    docs.editDay('2026-11-20').brisk = 20;
+    docs.saveDay('2026-11-20');
+    await vi.runOnlyPendingTimersAsync();
+    expect(ui.toastMsg).toMatch(/full/);
+    expect(ui.toastMsg).not.toMatch(/Delete old data/);
+  });
+  it('says the plan was replaced when a save finds another device saved it first', async () => {
+    fakeServer([
+      ok({ user: 'alex@example.com', docs: {} }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: plan('the other device') } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    const ui = await import('../src/app/lib/ui.ts');
+    await sync.pull();
+    docs.cfg().settings.goal = 'this phone';
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync();
+    expect(ui.toastMsg).toMatch(/^Your plan .*replaced/);
+  });
+});
+
 describe('saving to the account', () => {
   it('sends a change with the version it was based on and the account it is for', async () => {
     const calls = fakeServer([ok({ user: 'alex@example.com', docs: {} }), ok({ ok: true, t: 500 })]);

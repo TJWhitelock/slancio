@@ -16,6 +16,6 @@ export default defineConfig({
     command: `node --no-warnings scripts/local.ts ${PORT}`,
     url: `http://127.0.0.1:${PORT}/__db`,
     reuseExistingServer: false,
-    env: { SLANCIO_TEST: '1', SLANCIO_ALLOWED: 'alex@example.com,sam@example.com,new@example.com' },
+    env: { SLANCIO_TEST: '1', SLANCIO_ALLOWED: 'alex@example.com,sam@example.com,new@example.com,phone@example.com' },
   },
 });

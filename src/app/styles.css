@@ -2,16 +2,16 @@
 /* Slancio. A pocket logbook: sticky week header with a tappable day strip, big tap rows,
    bottom sheets for every edit, five tabs at the thumb. System fonts only, so nothing loads from other sites. */
 /* Design tokens: type 12/14/16/18/22/28, corners 8/16/round, spacing in 4 px steps. */
-:root{--t1:.75rem;--t2:.875rem;--t3:1rem;--t4:1.125rem;--t5:1.375rem;--t6:1.75rem;--r1:8px;--r2:16px;--rf:999px;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp6:24px;--tap:44px;--bg:#f3f1f6;--card:#ffffff;--ink:#221a2e;--ink2:#5d5568;--line:#e2dde8;--accent:#6b2d5c;--accent-ink:#ffffff;--accent-soft:#f0e3ec;--good:#1f7a4d;--good-soft:#dff1e7;--warn:#8f5200;--warn-soft:#fbecd2;--s1:#2a78d6;--s2:#eb6834;--display:ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;--body:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light;--bad:#b3261e}
+:root{--t1:.75rem;--t2:.875rem;--t3:1rem;--t4:1.125rem;--t5:1.375rem;--t6:1.75rem;--r1:8px;--r2:16px;--rf:999px;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp6:24px;--tap:44px;--bg:#f3f1f6;--card:#ffffff;--ink:#221a2e;--ink2:#5d5568;--line:#e2dde8;--accent:#6b2d5c;--accent-ink:#ffffff;--accent-soft:#f0e3ec;--good:#1f7a4d;--on-good:#ffffff;--good-soft:#dff1e7;--warn:#8f5200;--warn-soft:#fbecd2;--s1:#2a78d6;--s2:#eb6834;--display:ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;--body:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light;--bad:#b3261e}
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#17131c; --card:#221c29; --ink:#f1edf5; --ink2:#b3aabf; --line:#3a3144;
     --accent:#e3a2cf; --accent-ink:#2a1024; --accent-soft:#3a2536;
-    --good:#5fce94; --good-soft:#1d3a2b; --warn:#f0b354; --warn-soft:#40301a;
+    --good:#5fce94; --on-good:#0b2a1a; --good-soft:#1d3a2b; --warn:#f0b354; --warn-soft:#40301a;
     --s1:#3987e5; --s2:#d95926;--bad:#ffb4ab; color-scheme:dark;
   }
 }
-:root[data-theme="dark"]{--bg:#17131c;--card:#221c29;--ink:#f1edf5;--ink2:#b3aabf;--line:#3a3144;--accent:#e3a2cf;--accent-ink:#2a1024;--accent-soft:#3a2536;--good:#5fce94;--good-soft:#1d3a2b;--warn:#f0b354;--warn-soft:#40301a;--s1:#3987e5;--s2:#d95926;--bad:#ffb4ab;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#17131c;--card:#221c29;--ink:#f1edf5;--ink2:#b3aabf;--line:#3a3144;--accent:#e3a2cf;--accent-ink:#2a1024;--accent-soft:#3a2536;--good:#5fce94;--on-good:#0b2a1a;--good-soft:#1d3a2b;--warn:#f0b354;--warn-soft:#40301a;--s1:#3987e5;--s2:#d95926;--bad:#ffb4ab;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:var(--t3);line-height:1.4;-webkit-text-size-adjust:100%;overscroll-behavior-y:contain;min-height:100dvh}
@@ -94,7 +94,7 @@ ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .row.done .what{text-decoration:line-through;color:var(--ink2)}
 .row.moved{opacity:.6}
 .tick{flex:none;width:32px;height:32px;border-radius:var(--r1);border:2px solid var(--ink2);background:transparent;display:grid;place-items:center;padding:0}
-.tick svg{width:18px;height:18px;opacity:0;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tick svg{width:18px;height:18px;opacity:0;stroke:var(--on-good);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .tick.on{background:var(--good);border-color:var(--good)}
 .tick.on svg{opacity:1}
 .pop{animation:pop .28s ease-out}
@@ -113,7 +113,7 @@ ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .btns.fill > *{flex:1}
 .addrow{border:1.5px dashed var(--line);background:transparent;border-radius:var(--r1);padding:12px;font-weight:700;color:var(--accent);min-height:48px}
 
-input[type=number],input[type=text],input[type=date],input[type=time],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px}
+input[type=number],input[type=text],input[type=date],input[type=time],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px;font-size:max(1rem,16px)}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weight:600;color:var(--ink2);flex:1;min-width:0}
 .grid2{display:grid;gap:10px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
 .grid3{display:grid;gap:8px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr))}
@@ -122,9 +122,9 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weig
 .exnav::-webkit-scrollbar{display:none}
 .exdot{flex:none;width:var(--tap);height:var(--tap);border-radius:var(--rf);border:2px solid var(--line);background:transparent;font-weight:700;font-size:var(--t2);color:var(--ink2)}
 
-.exdot.done{background:var(--good);border-color:var(--good);color:#fff}
+.exdot.done{background:var(--good);border-color:var(--good);color:var(--on-good)}
 .exdot.on{border-color:var(--accent);color:var(--accent)}
-.exdot.on.done{color:#fff;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
+.exdot.on.done{color:var(--on-good);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
 .exn{font-size:var(--t5);line-height:1.1}
 .hint{font-size:var(--t2);border-radius:var(--r1);padding:8px 10px;background:var(--accent-soft)}
 .hint.up{background:var(--good-soft);color:var(--good);font-weight:700}
@@ -139,12 +139,12 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weig
 .setok{width:48px;height:46px;border-radius:var(--r1);border:2px solid var(--ink2);background:transparent;display:grid;place-items:center;padding:0}
 .setok svg{width:22px;height:22px;stroke:var(--ink2);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.35}
 .setok.on{background:var(--good);border-color:var(--good)}
-.setok.on svg{stroke:#fff;opacity:1}
+.setok.on svg{stroke:var(--on-good);opacity:1}
 .setr.done .stp{background:var(--good-soft);border-color:var(--good-soft)}
 .bigtick{flex:none;width:52px;height:52px;border-radius:var(--r2);border:2px solid var(--ink2);background:transparent;display:grid;place-items:center;padding:0}
 .bigtick svg{width:26px;height:26px;stroke:var(--ink2);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.3}
 .bigtick.on{background:var(--good);border-color:var(--good)}
-.bigtick.on svg{stroke:#fff;opacity:1}
+.bigtick.on svg{stroke:var(--on-good);opacity:1}
 .mrow{display:flex;gap:12px;align-items:center}
 .mrow .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 
