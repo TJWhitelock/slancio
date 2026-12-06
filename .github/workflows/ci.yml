@@ -1,10 +1,12 @@
-# Every push and pull request: secret scan, lint, type checks, unit tests, the browser test and supply-chain checks.
+# Every pull request, and every push to main: secret scan, lint, type checks, unit tests, the browser test and
+# supply-chain checks. A push to any other branch runs nothing here, because its pull request runs the same checks.
 # Project code runs inside the Dev Container (.devcontainer/), the same image you develop in, so "it passed on my
 # machine" and "it passed in CI" mean the same thing. The secret scan runs no project code, so it runs directly.
 # Actions are pinned to a full commit (not a movable tag), each at least two weeks old when chosen.
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read

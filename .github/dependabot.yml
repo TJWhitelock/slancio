@@ -15,7 +15,7 @@ updates:
         update-types: [minor, patch]
   # The locked Dev Container tool CI uses to build the container.
   - package-ecosystem: npm
-    directory: /.github/devcontainer-cli
+    directory: /tools/devcontainer-cli
     schedule:
       interval: weekly
     cooldown:
