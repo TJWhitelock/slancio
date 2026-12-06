@@ -214,6 +214,34 @@ describe('saving to the account', () => {
     expect(calls[2]?.method).toBe('GET');
     expect(docs.readDay('2026-11-20').brisk).toBeUndefined(); // Alex's change never reaches Sam
   });
+  it("loading a setup file changes only the plan, so another device's logged days are never overwritten", async () => {
+    // The account as this phone last saw it, then another device logs 20 November before this phone catches up.
+    const server: Record<string, { t: number; data: unknown }> = {
+      cfg: { t: 50, data: plan('old plan') },
+      body: { t: 60, data: {} },
+      'm-2026-11': { t: 100, data: { '2026-11-19': { brisk: 10 } } },
+    };
+    const answer = (c: Call) => {
+      if (c.method === 'GET') return Response.json({ user: 'alex@example.com', docs: structuredClone(server) });
+      const name = c.path.replace('/api/docs/', '');
+      const sent = c.body as { base: number; data: unknown };
+      const cur = server[name];
+      if (cur && sent.base !== cur.t) return Response.json({ error: 'changed elsewhere', doc: cur }, { status: 409 });
+      server[name] = { t: (cur?.t ?? 0) + 1000, data: sent.data };
+      return Response.json({ ok: true, t: server[name].t });
+    };
+    const calls = fakeServer(Array.from({ length: 12 }, () => answer));
+    const { sync } = await load();
+    await sync.pull();
+    server['m-2026-11'] = { t: 200, data: { '2026-11-19': { brisk: 10 }, '2026-11-20': { brisk: 45 } } };
+    const files = await import('../src/app/lib/changes/files.ts');
+    const setup = { app: 'plan-tracker', kind: 'setup', v: 1, docs: { cfg: { t: 9, data: plan('new plan') } } };
+    expect(files.restoreFrom(JSON.stringify(setup))).toEqual({ ok: true, kind: 'setup' });
+    for (let i = 0; i < 4; i++) await vi.runOnlyPendingTimersAsync();
+    expect(server.cfg?.data).toMatchObject({ settings: { goal: 'new plan' } });
+    expect(server['m-2026-11']?.data).toEqual({ '2026-11-19': { brisk: 10 }, '2026-11-20': { brisk: 45 } });
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.path)).toEqual(['/api/docs/cfg']);
+  });
 });
 
 describe('whose copy is on the phone', () => {

@@ -120,11 +120,20 @@ describe('toolchain', () => {
     expect(script, 'the token must not be in the whole script environment').not.toMatch(
       /export[^\n]*CLOUDFLARE_API_TOKEN/,
     );
-    expect(
-      script,
-      'no command tracing (set -x) or export-everything (set -a), which would print or spread the token',
-    ).not.toMatch(/^\s*set -[a-z]*[xa]/m);
-    expect(script, 'no declare -x anywhere, which would export a value to every command').not.toMatch(/declare -x/);
+    // Command tracing prints each command with the token in it; exporting puts the token in every command's
+    // environment. Each way of switching either on is checked anywhere in the script (after ; or inside if too),
+    // in any of the command's flags up to the end of that command.
+    const flags = String.raw`[^;&|\n]*\s-[a-zA-Z]*`;
+    expect(script, 'no set -x or set -a, in any flag mix such as -Eeux or -e -x').not.toMatch(
+      new RegExp(String.raw`\bset\b${flags}[xa]`),
+    );
+    expect(script, 'no set -o xtrace or set -o allexport').not.toMatch(
+      new RegExp(String.raw`\bset\b${flags}o\s+(?:xtrace|allexport)\b`),
+    );
+    expect(script, 'no declare or typeset with an x flag, such as -x, -rx, -gx or -i -x').not.toMatch(
+      new RegExp(String.raw`\b(?:declare|typeset)\b${flags}x`),
+    );
+    expect(script, 'the first line does not run bash with -x').not.toMatch(/^#![^\n]*\s-[a-zA-Z]*x/);
     expect(script, 'the database id goes only to the config step').not.toMatch(/export[^\n]*SLANCIO_D1_ID/);
     expect(script).toMatch(/CLOUDFLARE_API_TOKEN="\$token"[^\n]*deploy\/node_modules\/\.bin\/wrangler deploy/);
     const release = read('.github/workflows/release.yml');
@@ -145,5 +154,25 @@ describe('toolchain', () => {
       for (const [, ref] of read(`.github/workflows/${file}`).matchAll(/uses:\s*\S+@(\S+)/g))
         expect(ref, `${file}: ${ref}`).toMatch(/^[a-f0-9]{40}$/);
     }
+  });
+
+  it('keeps every npm folder Dependabot updates outside .github/, where it is allowed to open pull requests', () => {
+    // GitHub refuses Dependabot's npm pull requests that change files under .github/ (only GitHub Actions
+    // updates may), so a locked tool kept there would silently stop getting updates.
+    const dirs = [...read('.github/dependabot.yml').matchAll(/package-ecosystem: npm\n\s+directory: (\S+)/g)].map(
+      (m) => m[1] ?? '',
+    );
+    expect(dirs.length).toBeGreaterThan(1);
+    for (const dir of dirs) {
+      expect(dir, dir).not.toMatch(/^\/?\.github(\/|$)/);
+      const folder = `.${dir}`.replace(/\/$/, '');
+      expect(() => read(`${folder}/package.json`), `${dir} has a package.json`).not.toThrow();
+      expect(() => read(`${folder}/package-lock.json`), `${dir} has a package-lock.json`).not.toThrow();
+    }
+  });
+
+  it('runs CI once per change: on every pull request, and on pushes to main only', () => {
+    const on = read('.github/workflows/ci.yml').match(/^on:\n((?: {2}.*\n)+)/m)?.[1];
+    expect(on).toBe('  push:\n    branches: [main]\n  pull_request:\n');
   });
 });
