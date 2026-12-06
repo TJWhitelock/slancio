@@ -120,9 +120,11 @@ describe('toolchain', () => {
     expect(script, 'the token must not be in the whole script environment').not.toMatch(
       /export[^\n]*CLOUDFLARE_API_TOKEN/,
     );
-    expect(script, 'no command tracing or blanket exports, which would print or spread the token').not.toMatch(
-      /^\s*set -[a-z]*[xa]|declare -x/m,
-    );
+    expect(
+      script,
+      'no command tracing (set -x) or export-everything (set -a), which would print or spread the token',
+    ).not.toMatch(/^\s*set -[a-z]*[xa]/m);
+    expect(script, 'no declare -x anywhere, which would export a value to every command').not.toMatch(/declare -x/);
     expect(script, 'the database id goes only to the config step').not.toMatch(/export[^\n]*SLANCIO_D1_ID/);
     expect(script).toMatch(/CLOUDFLARE_API_TOKEN="\$token"[^\n]*deploy\/node_modules\/\.bin\/wrangler deploy/);
     const release = read('.github/workflows/release.yml');
