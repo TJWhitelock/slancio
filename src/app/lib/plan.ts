@@ -1,6 +1,6 @@
 // Plan logic: weeks and blocks, what to train next, weight targets, daily ticks, weekly totals.
 // Pure reads of the store; nothing here changes data.
-import { addD, dayName, diffD, dow, fmtS, mins, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, diffD, dow, fmtS, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, PLAN, SLOTS, blockOf, isLighterWeek } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import type { Block, Exercise, Extra, GymLog, Kind, SetLog, Slot } from '../../shared/model/types.ts';
@@ -410,6 +410,11 @@ export interface NowItem {
   blockKind: Kind;
   current: boolean;
 }
+/** "07:00" → "07:30" (never past "24:00"). */
+const later30 = (hhmm: string): string => {
+  const m = Math.min(24 * 60, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 30);
+  return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+};
 export function nowItem(d: string, hhmm: string): NowItem | null {
   const rec = readDay(d),
     b = blocksFor(d);
@@ -425,7 +430,8 @@ export function nowItem(d: string, hhmm: string): NowItem | null {
     if (!x.done && x.s && !isReminder(x.kind))
       items.push({ kind: 'extra', id: x.id, label: x.label, s: x.s, e: x.e, blockKind: x.kind, current: false });
   items.sort((p, q) => p.s.localeCompare(q.s));
-  const cur = items.find((x) => x.s <= hhmm && x.e && hhmm < x.e);
+  // An item with no end time (waking up, going to bed) counts as happening for 30 minutes from its start.
+  const cur = items.find((x) => x.s <= hhmm && hhmm < (x.e || later30(x.s)));
   if (cur) return { ...cur, current: true };
   return items.find((x) => x.s >= hhmm) ?? null;
 }
