@@ -22,6 +22,8 @@ updates:
       default-days: 14
   # .devcontainer/playwright is not listed: it must move with the project's Playwright version, and a test
   # (test/toolchain.test.ts) fails the project's update until both match.
+  # deploy/ is not listed either, for the same reason: its wrangler must match the project's. CI audits it on every
+  # run, and Dependabot security updates (switched on in the repository settings) still cover it.
   - package-ecosystem: github-actions
     directory: /
     schedule:

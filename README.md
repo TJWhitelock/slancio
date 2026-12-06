@@ -82,5 +82,6 @@ There is no `npm run dev`: the app needs the server and its sign-in check, which
 - Before pushing: `npm run lint && npm run build && npm test && npm run e2e`. GitHub runs the same checks
   (`.github/workflows/ci.yml`).
 - **Never put a secret, id, real email or personal data in any file.** The pre-commit hook and CI will refuse it,
-  but don't rely on them. There is no deploy script on purpose: only the Release workflow deploys.
+  but don't rely on them. Developers have no deploy command: a release goes from the Release workflow to
+  Octopus Deploy, which runs `scripts/octopus-deploy.sh`.
 - Work on a branch and open a pull request; `main` only accepts reviewed, signed, passing changes.
