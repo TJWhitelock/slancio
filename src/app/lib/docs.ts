@@ -3,7 +3,7 @@
 import { isDocName, isMonthName, type DocName, type MonthName } from '../../shared/limits.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
 import type { AnyStored, Body, Cfg, Day, Docs, Month, Stored } from '../../shared/model/types.ts';
-import { cleanBody, cleanCfg, cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
+import { cleanBody, cleanCfg, cleanDay, cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
 import { emit } from './events.ts';
 import { noteChange } from './journal.ts';
 import { BOOKKEEPING, LS, lsClear, lsDel, lsKeys, lsGet, lsPut } from './storage.ts';
@@ -111,16 +111,37 @@ export function resetPlan(): void {
   save('cfg');
 }
 
-/** Copy documents now so a change to them can be undone. Returns the function that puts them back. */
-export function snapshot(names: DocName[]): () => void {
-  const saved = names.map((n) => [n, docs[n] ? JSON.stringify(docs[n].data) : null] as const);
+/** Copy documents now so a change to them can be undone. Returns the function that puts them back.
+ *  With a day, a month document puts back only that day, so only that day counts as changed here: a merge with
+ *  another device then keeps that device's other days. */
+export function snapshot(names: DocName[], day?: string): () => void {
+  const saved = names.map((n) => {
+    const doc = docs[n];
+    if (day && isMonthName(n)) {
+      const d = docs[n]?.data[day];
+      return { n, day, json: d === undefined ? null : JSON.stringify(d) };
+    }
+    return { n, day: undefined, json: doc ? JSON.stringify(doc.data) : null };
+  });
   return () => {
-    for (const [n, json] of saved) {
-      if (json == null) continue;
-      putDoc(n, { t: docs[n]?.t ?? 0, data: JSON.parse(json) as unknown });
-      save(n);
+    for (const s of saved) {
+      if (s.day && isMonthName(s.n)) {
+        const m: Stored<Month> = (docs[s.n] ??= { t: 0, data: {} });
+        if (s.json == null) delete m.data[s.day];
+        else m.data[s.day] = cleanDay(JSON.parse(s.json) as unknown);
+        save(s.n, s.day);
+      } else if (s.json != null) {
+        putDoc(s.n, { t: docs[s.n]?.t ?? 0, data: JSON.parse(s.json) as unknown });
+        save(s.n);
+      }
     }
   };
+}
+/** What snapshot() copies, as text, so an Undo can tell whether it has been changed again since. */
+export function fingerprint(names: DocName[], day?: string): string {
+  return JSON.stringify(
+    names.map((n) => (day && isMonthName(n) ? (docs[n]?.data[day] ?? null) : (docs[n]?.data ?? null))),
+  );
 }
 
 /** Tests only: start from a given set of documents without touching storage or the network. */

@@ -1,10 +1,9 @@
 // Sheets for the account and its data: restore, backup, sign out, delete everything, reset the plan.
 import { useRef, useState, type ReactNode } from 'react';
 import * as A from '../../lib/actions.ts';
-import { resetPlan } from '../../lib/docs.ts';
 import { pendingCount } from '../../lib/journal.ts';
 import { deleteAccountData, signOut } from '../../lib/sync.ts';
-import { closeSheet, fail, toast } from '../../lib/ui.ts';
+import { fail, toast } from '../../lib/ui.ts';
 import { FilePick, Input } from '../ui.tsx';
 import { Cancel } from './parts.tsx';
 
@@ -126,15 +125,7 @@ export function ResetPlanSheet(): ReactNode {
         Everything goes back to the blank starter plan. Your history stays. Restore your setup file afterwards to get
         your own plan back.
       </small>
-      <button
-        type="button"
-        className="btn"
-        onClick={() => {
-          resetPlan();
-          closeSheet();
-          toast('Plan settings reset');
-        }}
-      >
+      <button type="button" className="btn danger" onClick={A.resetPlan}>
         Reset
       </button>
       <Cancel />

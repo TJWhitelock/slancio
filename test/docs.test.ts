@@ -1,6 +1,7 @@
 // Undo snapshots of documents (lib/docs.ts).
 import { describe, it, expect } from 'vitest';
-import { _setDocsForTest, editDay, monthDoc, readDay, save, snapshot } from '../src/app/lib/docs.ts';
+import { _setDocsForTest, editDay, monthDoc, readDay, save, saveDay, snapshot } from '../src/app/lib/docs.ts';
+import { dirtyDays } from '../src/app/lib/journal.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import type { Cfg, Day } from '../src/shared/model/types.ts';
 
@@ -31,5 +32,15 @@ describe('undo', () => {
     expect(readDay(MON).brisk).toBe(99);
     back();
     expect(readDay(MON).brisk).toBe(30);
+  });
+  it('undoing a change to a day that did not exist removes the day again, and marks only that day', () => {
+    setup();
+    const day = '2027-01-04'; // a month no other test here has changed
+    const back = snapshot([monthDoc(day)], day);
+    editDay(day).brisk = 10;
+    saveDay(day);
+    back();
+    expect(readDay(day)).toEqual({});
+    expect(dirtyDays(monthDoc(day))).toEqual([day]);
   });
 });

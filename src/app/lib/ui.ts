@@ -108,10 +108,10 @@ export const closeSheet = (): void => {
 
 /* ---------- passing messages, with an optional Undo ---------- */
 export let toastMsg = '';
-/** When set, the message carries an Undo button that runs this. */
-export let toastUndo: (() => void) | null = null;
+/** When set, the message carries an Undo button that runs this. It may return a message saying why it did nothing. */
+export let toastUndo: (() => string | undefined) | null = null;
 let toastT: ReturnType<typeof setTimeout> | undefined;
-export function toast(m: string, undo?: () => void): void {
+export function toast(m: string, undo?: () => string | undefined): void {
   toastMsg = m;
   toastUndo = undo ?? null;
   emit();
@@ -128,10 +128,7 @@ export function toast(m: string, undo?: () => void): void {
 export function runUndo(): void {
   const u = toastUndo;
   toastUndo = null;
-  if (u) {
-    u();
-    toast('Put back');
-  }
+  if (u) toast(u() || 'Put back');
 }
 
 /* ---------- problems with what was typed ---------- */
