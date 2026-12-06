@@ -61,6 +61,9 @@ jobs:
             test "$(node -p 'process.versions.node.split(".")[0]')" = "$(cat .nvmrc)" || { echo ".nvmrc says $(cat .nvmrc), the container has Node $(node -v)"; exit 1; }
             npm audit signatures
             npm audit --audit-level=high
+            npm ci --prefix deploy --ignore-scripts --no-audit --no-fund
+            npm audit signatures --prefix deploy
+            npm audit --prefix deploy --audit-level=high
             npm run lint
             npm run build
             npm test

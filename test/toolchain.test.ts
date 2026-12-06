@@ -56,7 +56,8 @@ describe('toolchain', () => {
     for (const needed of [
       'scripts/octopus-deploy.sh',
       'scripts/deploy-config.ts',
-      'package-lock.json',
+      'deploy/package-lock.json',
+      'deploy/.npmrc',
       'wrangler.jsonc',
     ])
       expect(release, `the release package must include ${needed}`).toContain(needed);
@@ -82,6 +83,59 @@ describe('toolchain', () => {
     }
     // Every job that builds the container checks the image first (CI has two: checks, and the browser test).
     expect(read('.github/workflows/ci.yml').match(/gh attestation verify "oci:\/\//g)).toHaveLength(2);
+  });
+
+  it('hands Octopus only a package built from main, by this workflow, on GitHub-hosted machines', () => {
+    const release = read('.github/workflows/release.yml');
+    expect(release).toMatch(/gh attestation verify slancio-build\.tgz[^\n]*--source-ref refs\/heads\/main/);
+    expect(release).toMatch(/gh attestation verify slancio-build\.tgz[^\n]*--deny-self-hosted-runners/);
+  });
+
+  it('installs only the Cloudflare tool on the deploy machine, and gives the token only to that tool', () => {
+    const deployPkg = JSON.parse(read('deploy/package.json'));
+    const root = JSON.parse(read('package.json'));
+    expect(Object.keys(deployPkg.dependencies ?? {})).toEqual(['wrangler']);
+    expect(deployPkg.devDependencies).toBeUndefined();
+    // After a wrangler update, bring the deploy copy along:
+    //   npm --prefix deploy install --ignore-scripts --save-exact wrangler@<the project's version>
+    expect(deployPkg.dependencies.wrangler, 'deploy with the same wrangler the project builds with').toBe(
+      root.devDependencies.wrangler,
+    );
+    expect(deployPkg.overrides, 'the deploy tool gets the same security overrides as the project').toEqual(
+      root.overrides,
+    );
+    // What actually gets installed: the lockfile (regenerate with `npm --prefix deploy install --ignore-scripts`).
+    const lock = JSON.parse(read('deploy/package-lock.json')).packages;
+    expect(lock['node_modules/wrangler']?.version).toBe(root.devDependencies.wrangler);
+    for (const [name, version] of Object.entries(root.overrides as Record<string, string>))
+      for (const [path, p] of Object.entries(lock as Record<string, { version?: string }>))
+        if (path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`))
+          expect(p.version, path).toBe(version);
+    // npm reads deploy/.npmrc (not the project's) when installing there.
+    expect(read('deploy/.npmrc')).toMatch(/^ignore-scripts=true$/m);
+    expect(read('deploy/.npmrc')).toMatch(/^engine-strict=true$/m);
+    const script = read('scripts/octopus-deploy.sh');
+    expect(script).toMatch(/npm ci --prefix deploy /);
+    expect(script).not.toMatch(/^\s*npm ci(?! --prefix deploy)/m);
+    expect(script, 'the token must not be in the whole script environment').not.toMatch(
+      /export[^\n]*CLOUDFLARE_API_TOKEN/,
+    );
+    expect(script, 'no command tracing or blanket exports, which would print or spread the token').not.toMatch(
+      /^\s*set -[a-z]*[xa]|declare -x/m,
+    );
+    expect(script, 'the database id goes only to the config step').not.toMatch(/export[^\n]*SLANCIO_D1_ID/);
+    expect(script).toMatch(/CLOUDFLARE_API_TOKEN="\$token"[^\n]*deploy\/node_modules\/\.bin\/wrangler deploy/);
+    const release = read('.github/workflows/release.yml');
+    expect(release).toContain('deploy/package.json deploy/package-lock.json');
+  });
+
+  it("switches off Cloudflare's automatic per-request logs, which can record the sign-in token and email", () => {
+    const cfg = JSON.parse(read('wrangler.jsonc').replace(/^\s*\/\/.*$/gm, ''));
+    type Observability = { observability?: { enabled?: boolean; logs?: { invocation_logs?: boolean } } };
+    for (const c of [cfg, ...Object.values(cfg.env ?? {})] as Observability[]) {
+      expect(c.observability?.enabled).toBe(true); // the Worker's own one-line refusal logs stay
+      expect(c.observability?.logs?.invocation_logs).toBe(false);
+    }
   });
 
   it('pins every GitHub Action to a full commit', () => {

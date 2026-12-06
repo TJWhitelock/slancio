@@ -18,8 +18,9 @@
     "not_found_handling": "single-page-application"
   },
   "d1_databases": [{ "binding": "DB", "database_name": "slancio", "database_id": "FILLED-IN-AT-DEPLOY" }],
-  // Worker logs: one line per refused or failed request, with a reason. No emails, no data.
-  "observability": { "enabled": true },
+  // Worker logs: one line per refused or failed request, with a reason. No emails, no data. Cloudflare's automatic
+  // per-request logs are off: they can record request details such as the sign-in token and email.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "env": {
     // Staging: a separate Worker, database and Access app. Every change to main goes here first.
     "staging": {
@@ -33,7 +34,7 @@
         "not_found_handling": "single-page-application"
       },
       "d1_databases": [{ "binding": "DB", "database_name": "slancio-staging", "database_id": "FILLED-IN-AT-DEPLOY" }],
-      "observability": { "enabled": true }
+      "observability": { "enabled": true, "logs": { "invocation_logs": false } }
     }
   }
 }

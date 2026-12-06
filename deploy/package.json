@@ -1,0 +1,15 @@
+{
+  "name": "slancio-deploy",
+  "description": "The only package the deploy machine installs: the Cloudflare tool, locked to exact versions. scripts/octopus-deploy.sh installs it with no install scripts, and the Cloudflare token is given only to its deploy command.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "wrangler": "4.166.0"
+  },
+  "overrides": {
+    "ws": "8.23.0"
+  }
+}
