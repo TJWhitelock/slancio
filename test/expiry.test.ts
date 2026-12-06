@@ -41,13 +41,18 @@ describe('phone copy expiry', () => {
     vi.unstubAllGlobals();
   });
   it('keeps a recent copy, and never removes unsaved changes', async () => {
-    const recent = fakeStorage({ 'plantracker:cfg': cfg, 'plantracker:seen': String(Date.now() - 2 * 86_400_000) });
+    const recent = fakeStorage({
+      'plantracker:cfg': cfg,
+      'plantracker:who': 'a@example.com',
+      'plantracker:seen': String(Date.now() - 2 * 86_400_000),
+    });
     vi.stubGlobal('localStorage', recent);
     (await import('../src/app/lib/sync.ts')).loadPhoneCopy();
     expect((await import('../src/app/lib/docs.ts')).hasPlan()).toBe(true);
     vi.resetModules();
     const unsaved = fakeStorage({
       'plantracker:cfg': cfg,
+      'plantracker:who': 'a@example.com',
       'plantracker:pending': '["cfg"]',
       'plantracker:seen': String(Date.now() - 30 * 86_400_000),
     });
