@@ -30,6 +30,9 @@ jobs:
     name: Lint, types, tests, supply chain
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +42,15 @@ jobs:
           node-version-file: .nvmrc
       - name: Install the Dev Container tool (locked versions, no install scripts)
         run: scripts/install-devcontainer-cli.sh
+      # The base image must be a build signed by dev-base's own workflow on its main branch, on a GitHub-hosted machine
+      # (its digest is pinned in the Dockerfile).
+      - name: Check the dev-base image is a signed build from its own workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh attestation verify "oci://$(sed -n 's/^FROM //p' .devcontainer/Dockerfile)"
+          --repo TJWhitelock/dev-base --signer-workflow TJWhitelock/dev-base/.github/workflows/build-image.yml
+          --source-ref refs/heads/main --deny-self-hosted-runners
       - name: Build the Dev Container and run the checks inside it
         uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
@@ -46,6 +58,7 @@ jobs:
           runCmd: |
             set -euo pipefail
             verify-sandbox --strict
+            test "$(node -p 'process.versions.node.split(".")[0]')" = "$(cat .nvmrc)" || { echo ".nvmrc says $(cat .nvmrc), the container has Node $(node -v)"; exit 1; }
             npm audit signatures
             npm audit --audit-level=high
             npm run lint
@@ -61,6 +74,9 @@ jobs:
     name: Browser test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +86,15 @@ jobs:
           node-version-file: .nvmrc
       - name: Install the Dev Container tool (locked versions, no install scripts)
         run: scripts/install-devcontainer-cli.sh
+      # The base image must be a build signed by dev-base's own workflow on its main branch, on a GitHub-hosted machine
+      # (its digest is pinned in the Dockerfile).
+      - name: Check the dev-base image is a signed build from its own workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh attestation verify "oci://$(sed -n 's/^FROM //p' .devcontainer/Dockerfile)"
+          --repo TJWhitelock/dev-base --signer-workflow TJWhitelock/dev-base/.github/workflows/build-image.yml
+          --source-ref refs/heads/main --deny-self-hosted-runners
       - name: Build the Dev Container and run the browser test inside it
         uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
