@@ -1,7 +1,7 @@
 {
   "name": "Slancio",
   "short_name": "Slancio",
-  "start_url": "/#today",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f3f1f6",

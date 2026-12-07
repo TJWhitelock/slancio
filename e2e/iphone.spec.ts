@@ -34,6 +34,8 @@ async function phone(browser: Browser, baseURL: string, dark = false): Promise<P
       .toBe(true);
   }
   await expect(page.locator('#tabs')).toBeVisible();
+  // These checks are about Today and the screens from it; the app opens on Home.
+  await page.click('#tabs button:has-text("Today")');
   return page;
 }
 
@@ -54,7 +56,7 @@ async function expectFieldsBigEnough(page: Page): Promise<void> {
 test('form fields are at least 16 px, so iPhone does not zoom in on them', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL);
-  await page.click('#tabs button:has-text("Food")');
+  await page.click('#tabs button:has-text("Eat")');
   await page.locator('text=Had something else').first().click();
   await expectFieldsBigEnough(page);
   await page.keyboard.press('Escape');
@@ -102,7 +104,7 @@ test('Match my phone shows Night on a dark phone, and Berry when it is turned of
     ((await (await page.request.get('/__db')).json()) as { user: string; name: string; t: number }[]).find(
       (r) => r.user === USER && r.name === 'cfg',
     )?.t ?? 0;
-  await page.click('#tabs button:has-text("Settings")');
+  await page.click('#top button[aria-label="Settings"]');
   const sw = page.locator('button[role="switch"]:has-text("Match my phone")');
   let t = await saved();
   await sw.click();
@@ -124,7 +126,7 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   await page.locator('button.rowbtn').first().click();
   expect(await tickContrast(page, '.tick.on')).toBeGreaterThanOrEqual(4.5);
   // The big tick on Food (and on a finished workout).
-  await page.click('#tabs button:has-text("Food")');
+  await page.click('#tabs button:has-text("Eat")');
   await page.getByRole('button', { name: 'Had this' }).first().click();
   expect(await tickContrast(page, '.bigtick.on')).toBeGreaterThanOrEqual(4.5);
   await page.context().close();

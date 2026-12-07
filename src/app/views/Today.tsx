@@ -24,6 +24,7 @@ import * as A from '../lib/actions.ts';
 import { Acc, Bar, InfoRow, MoreIcon, SaveOnLeave, TickBox, TickRow } from '../components/ui.tsx';
 import { SyncBar } from '../components/SyncBar.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
+import { DayRing } from '../components/Rings.tsx';
 import type { Block, Day } from '../../shared/model/types.ts';
 
 function WeekChips(): ReactNode {
@@ -157,27 +158,6 @@ function notes(): ReactNode[] {
   });
 }
 
-function Ring({ done, total }: { done: number; total: number }): ReactNode {
-  const pct = total ? done / total : 0,
-    C = 2 * Math.PI * 22;
-  return (
-    <svg className="ringsvg" viewBox="0 0 56 56" aria-hidden="true">
-      <circle cx="28" cy="28" r="22" fill="none" stroke="var(--line)" strokeWidth="6" />
-      <circle
-        cx="28"
-        cy="28"
-        r="22"
-        fill="none"
-        stroke="var(--good)"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeDasharray={`${C * pct} ${C}`}
-        transform="rotate(-90 28 28)"
-      />
-    </svg>
-  );
-}
-
 /** The top of Today: what to do now, and how much of the day is done. */
 function NowCard({ d, rec }: { d: string; rec: Day }): ReactNode {
   const c = dayCounts(d),
@@ -242,7 +222,7 @@ function NowCard({ d, rec }: { d: string; rec: Day }): ReactNode {
             {c.done} of {c.total} done{isToday ? ' today' : ''}
           </small>
         </div>
-        <Ring done={c.done} total={c.total} />
+        <DayRing c={c} when={isToday ? 'today' : `on ${fmtD(d)}`} />
       </div>
       {action}
       {isToday && (ph.tip || ph.light) ? (

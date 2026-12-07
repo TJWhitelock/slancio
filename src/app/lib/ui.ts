@@ -8,7 +8,7 @@ import type { Range } from './stats.ts';
 export type { Range } from './stats.ts';
 import { UI_KEY, lsGet, lsPut } from './storage.ts';
 
-export type Tab = 'today' | 'gym' | 'food' | 'progress' | 'more';
+export type Tab = 'home' | 'today' | 'gym' | 'food' | 'progress' | 'more';
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
   | {
@@ -42,7 +42,7 @@ export interface Ui {
   gymShowAll: boolean;
 }
 export const ui: Ui = {
-  tab: 'today',
+  tab: 'home',
   date: today(),
   open: {},
   range: '1m',

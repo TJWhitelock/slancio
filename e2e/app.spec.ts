@@ -7,7 +7,9 @@ import { fixtureProfile, MARK } from './fixture.ts';
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
 const mode = (page: Page, m: 'ok' | 'down' | 'expired') => page.request.post('/__mode', { data: m });
-const tab = (page: Page, t: string) => page.click(`#tabs button:has-text("${t}")`);
+// Settings is the round initial button at the top; everything else is a tab.
+const tab = (page: Page, t: string) =>
+  page.click(t === 'Settings' ? '#top button[aria-label="Settings"]' : `#tabs button:has-text("${t}")`);
 const check = (name: string, ok: boolean) => expect.soft(ok, name).toBe(true);
 
 async function phone(
@@ -56,6 +58,8 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('text=Import and start');
   await a.waitForTimeout(1800);
   check('importing a profile opens the plan', (await a.locator('#tabs').count()) === 1);
+  check('the app opens on Home', (await a.locator('#tabs button[aria-current="page"]').innerText()).trim() === 'Home');
+  await tab(a, 'Today');
   check(
     'her profile is saved to her account',
     (await db(a)).some((r) => r.user === alex && r.name === 'cfg'),
@@ -87,6 +91,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   check('set-up shows a plan preview before creating it', (await t.locator('text=Check your plan').count()) === 1);
   await t.click('text=Create my plan');
   await t.waitForTimeout(1800);
+  await tab(t, 'Today');
   const tomText = await t.innerText('body');
   check('the set-up screens create a plan', (await t.locator('#tabs').count()) === 1 && tomText.includes('Schedule'));
   check("Sam does not see any of Alex's plan", !Object.values(MARK).some((m) => tomText.includes(m)));
@@ -99,6 +104,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   const [, bp] = await phone(browser, baseURL, alex, errors);
   await bp.goto('/');
   await bp.waitForTimeout(1500);
+  await tab(bp, 'Today');
   check(
     "Alex's second phone gets her plan and ticks, with no set-up screen",
     (await bp.locator('li.row.done').count()) === ticked && (await bp.locator('text=Welcome to Slancio').count()) === 0,
@@ -138,7 +144,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   }
 
   // Gym.
-  await tab(a, 'Gym');
+  await tab(a, 'Train');
   check('the gym screen shows her workout', (await a.innerText('#app')).includes(MARK.workout));
   await a.click('button:has-text("Start workout")');
   await a.click('button:has-text("+") >> nth=0');
@@ -152,7 +158,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('text=Show whole workout');
 
   // Food, offline and then back online.
-  await tab(a, 'Food');
+  await tab(a, 'Eat');
   await mode(a, 'down');
   await a.click('button:has-text("Had this") >> nth=0');
   await a.waitForTimeout(2500);
@@ -168,7 +174,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   );
   await bp.reload();
   await bp.waitForTimeout(1500);
-  await tab(bp, 'Food');
+  await tab(bp, 'Eat');
   check('the other phone gets the meal logged offline', (await bp.locator('.bigtick.on').count()) >= 1);
 
   // Progress and body log.
@@ -255,7 +261,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   const [, dk] = await phone(browser, baseURL, alex, errors, true);
   await dk.goto('/');
   await dk.waitForTimeout(1500);
-  await tab(dk, 'Gym');
+  await tab(dk, 'Train');
 
   // A shared phone: Sam signs in on Alex's phone without her signing out.
   await ca.addCookies([{ name: 'testuser', value: samEmail, url: baseURL }]);

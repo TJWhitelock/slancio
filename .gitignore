@@ -1,5 +1,5 @@
 # Build output and tools
-node_modules/
+node_modules
 dist/
 dist-worker/
 .wrangler/
