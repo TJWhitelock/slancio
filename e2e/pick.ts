@@ -43,7 +43,7 @@ export async function pickDate(page: Page, label: string, iso: string): Promise<
 
 /** Opens the time field with this label and taps the hour and the minute. */
 export async function pickTime(page: Page, label: string, hhmm: string): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}`) }).click();
+  await page.getByRole('button', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).click();
   const box = page.getByRole('group', { name: `${label}: choose a time` });
   await box
     .getByRole('radiogroup', { name: 'Hour' })
