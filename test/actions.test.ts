@@ -202,3 +202,48 @@ describe('the workout clock follows the workout', () => {
     }
   });
 });
+
+describe('adding study checks the minutes', () => {
+  it('refuses nothing, zero, more than a day, or text, and adds a sensible number', async () => {
+    const { docs, A } = await setup();
+    for (const m of [0, 1441, Number.NaN, -30]) A.addStudy(m);
+    expect(docs.readDay(DAY).extra ?? []).toEqual([]);
+    A.addStudy(45, true);
+    expect(docs.readDay(DAY).extra?.[0]).toMatchObject({ kind: 'study', mins: 45, done: true });
+  });
+});
+
+describe('choosing what you track', () => {
+  it('switches one area at a time and keeps the rest', async () => {
+    const { docs, A } = await setup();
+    A.setTrack({ train: false });
+    A.setTrack({ food: 'mfp' });
+    expect(docs.cfg().settings.track).toEqual({ train: false, study: true, habits: true, food: 'mfp' });
+    A.setTrack({ train: true });
+    expect(docs.cfg().settings.track.train).toBe(true);
+  });
+  it('ignores anything that is not a real choice', async () => {
+    const { docs, A } = await setup();
+    A.setTrack({ food: 'sometimes' as never, study: 'no' as never });
+    expect(docs.cfg().settings.track).toEqual({ train: true, study: true, habits: true, food: 'meals' });
+  });
+});
+
+describe('plan length and exam name', () => {
+  it('sets the plan length in whole weeks from 4 to 52, and ignores anything else', async () => {
+    const { docs, A } = await setup();
+    A.setPlanWeeks(12);
+    expect(docs.cfg().settings.weeks).toBe(12);
+    A.setPlanWeeks(2);
+    expect(docs.cfg().settings.weeks).toBe(4);
+    A.setPlanWeeks(80);
+    expect(docs.cfg().settings.weeks).toBe(52);
+    A.setPlanWeeks(Number.NaN);
+    expect(docs.cfg().settings.weeks).toBe(52);
+  });
+  it('keeps the exam name short', async () => {
+    const { docs, A } = await setup();
+    A.setTextSetting('examName', `SQE1 ${'x'.repeat(100)}`);
+    expect(docs.cfg().settings.examName.length).toBe(60);
+  });
+});

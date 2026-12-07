@@ -1,12 +1,19 @@
 // Builds a new person's plan from the answers in the setup screens.
 // Workouts and meal ideas start from the general starter plan, and everything can be edited later.
-import { mins, wkStart, today, uid } from '../../shared/model/dates.ts';
+import { addD, diffD, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
 import { cleanCfg } from '../../shared/model/validate.ts';
-import type { Block, Cfg, Kind } from '../../shared/model/types.ts';
+import type { Block, Cfg, Kind, Track } from '../../shared/model/types.ts';
 
 export interface SetupAnswers {
+  /** What to track. An area switched off adds nothing to the plan. */
+  track: Track;
   goal: string;
+  /** How long the plan runs (4 to 52 weeks). */
+  weeks: number;
+  /** The exam date and name, when there is one. */
+  exam: string;
+  examName: string;
   start: string;
   wake: string;
   bed: string;
@@ -35,7 +42,11 @@ export interface SetupAnswers {
 
 export function defaultAnswers(): SetupAnswers {
   return {
+    track: { train: true, study: true, habits: true, food: 'meals' },
     goal: '',
+    weeks: 26,
+    exam: '',
+    examName: '',
     start: wkStart(today()),
     wake: '07:00',
     bed: '22:30',
@@ -49,7 +60,7 @@ export function defaultAnswers(): SetupAnswers {
     lifts: 3,
     className: '',
     classes: 0,
-    studyHours: 0,
+    studyHours: 5,
     studyDays: [1, 2, 3, 4],
     studyTime: '19:30',
     kcal: 2000,
@@ -69,22 +80,35 @@ const addMins = (t: string, m: number): string => {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 };
 
+/** Whole weeks from the start of the plan to an exam, inclusive. Null without a date, or when the exam is too soon
+ *  or too far away for a plan of its own (under 4 or over 52 weeks), so a plan never quietly misses the exam. */
+export function weeksUntil(start: string, exam: string): number | null {
+  if (!exam || exam < start) return null;
+  const w = Math.ceil((diffD(exam, start) + 1) / 7);
+  return w >= 4 && w <= 52 ? w : null;
+}
+
+/** The last day of a plan starting in the week of `start` (this week when there is no date yet). */
+export const planEndFrom = (start: string, weeks: number): string => addD(wkStart(start || today()), weeks * 7 - 1);
+
 export function buildPlan(a: SetupAnswers): Cfg {
   const c = defaultCfg();
   const B = (s: string, e: string, label: string, kind: Kind): Block => ({ id: uid(), s, e, label, kind });
+  const tr = a.track,
+    studyHours = tr.study ? a.studyHours : 0;
   const studyEach =
-    a.studyHours > 0 && a.studyDays.length ? Math.ceil((a.studyHours * 60) / a.studyDays.length / 15) * 15 : 0;
+    studyHours > 0 && a.studyDays.length ? Math.ceil((studyHours * 60) / a.studyDays.length / 15) * 15 : 0;
   for (let d = 0; d < 7; d++) {
     const weekend = d === 0 || d === 6,
-      day: Block[] = [B(a.wake, '', 'Wake up', 'routine')];
+      day: Block[] = [B(a.wake, '', 'Wake up', 'note')];
     if (a.workDays.includes(d) && mins(a.workStart, a.workEnd) > 0) day.push(B(a.workStart, a.workEnd, 'Work', 'note'));
-    if (a.gymDays.includes(d)) {
+    if (tr.train && a.gymDays.includes(d)) {
       const s = weekend ? a.gymWeekend : a.gymWeekday;
       day.push(B(s, addMins(s, a.gymMins), 'Gym session', 'gym'));
     }
     if (studyEach && a.studyDays.includes(d))
       day.push(B(a.studyTime, addMins(a.studyTime, studyEach), 'Study', 'study'));
-    day.push(B(a.bed, '', 'Go to bed', 'routine'));
+    day.push(B(a.bed, '', 'Go to bed', 'note'));
     c.schedule[d] = day;
   }
   const cls = a.className.trim();
@@ -102,9 +126,13 @@ export function buildPlan(a: SetupAnswers): Cfg {
     lifts: a.lifts,
     pilates: cls ? a.classes : 0,
     className: cls || 'Class',
-    studyMin: a.studyHours,
+    studyMin: studyHours,
     weighDays: a.weighDays,
     show: { steps: a.steps > 0, brisk: a.brisk > 0, weigh: a.weighDays.length > 0, period: false },
+    track: { ...tr },
+    weeks: a.weeks,
+    exam: tr.study ? a.exam : '',
+    examName: tr.study ? a.examName.trim() : '',
   };
   c.habits =
     a.steps > 0
@@ -120,7 +148,8 @@ export function buildPlan(a: SetupAnswers): Cfg {
 }
 
 /* ---------- suggested food targets ---------- */
-export type Sex = 'female' | 'male';
+/** For the calorie formula only: '' until chosen; 'unsaid' uses the middle of the two formulas. */
+export type Sex = 'female' | 'male' | 'unsaid' | '';
 export type Activity = 'low' | 'light' | 'moderate' | 'high';
 export type Aim = 'lose' | 'keep' | 'gain';
 export interface BodyIn {
@@ -160,9 +189,13 @@ export const AIM: Record<Aim, { x: number; l: string }> = {
  * carbs the rest, fibre 30 g (the UK guideline for adults). Returns null if the numbers are out of range.
  */
 export function suggestTargets(b: BodyIn): Suggested | null {
-  if (!(b.age >= 18 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 35 && b.weight <= 300))
+  if (
+    !b.sex ||
+    !(b.age >= 18 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 35 && b.weight <= 300)
+  )
     return null;
-  const bmr = 10 * b.weight + 6.25 * b.height - 5 * b.age + (b.sex === 'male' ? 5 : -161);
+  // Mifflin–St Jeor adds 5 for men and takes 161 for women; "Prefer not to say" uses the middle of the two.
+  const bmr = 10 * b.weight + 6.25 * b.height - 5 * b.age + (b.sex === 'male' ? 5 : b.sex === 'female' ? -161 : -78);
   const tdee = bmr * ACTIVITY[b.activity].x;
   const r50 = (n: number) => Math.round(n / 50) * 50,
     r5 = (n: number) => Math.round(n / 5) * 5;

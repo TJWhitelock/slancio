@@ -1,11 +1,27 @@
 import { today, wkStart } from './dates.ts';
 import type { Block, Cfg, Exercise, Kind, Look, Slot } from './types.ts';
 
-/** The shape of every plan: 26 weeks in three blocks. The first two weeks settle in, and the last week of
+/** A plan's shape. The standard plan is 26 weeks in three blocks: the first two weeks settle in, and the last week of
  *  blocks 1 and 2 is lighter. Lighter weeks belong to the block they end. */
-export const PLAN = { weeks: 26, settleIn: 2, lighter: [9, 18] } as const;
-export const blockOf = (week: number): 1 | 2 | 3 => (week <= PLAN.lighter[0] ? 1 : week <= PLAN.lighter[1] ? 2 : 3);
-export const isLighterWeek = (week: number): boolean => (PLAN.lighter as readonly number[]).includes(week);
+export interface Shape {
+  weeks: number;
+  settleIn: number;
+  lighter: number[];
+}
+/** A plan of any length (4 to 52 weeks), scaled from the standard one: two lighter weeks (so three blocks) from 12
+ *  weeks, one lighter week halfway (two blocks) from 8, and none below that. */
+export function shapeFor(weeks: number): Shape {
+  if (weeks >= 12)
+    return { weeks, settleIn: 2, lighter: [Math.round((weeks * 9) / 26), Math.round((weeks * 18) / 26)] };
+  if (weeks >= 8) return { weeks, settleIn: 2, lighter: [Math.round(weeks / 2)] };
+  return { weeks, settleIn: 1, lighter: [] };
+}
+/** Which block a week is in: each block ends on its lighter week. */
+export function blockIn(week: number, s: Shape): 1 | 2 | 3 {
+  const [a, b] = s.lighter;
+  return a == null || week <= a ? 1 : b == null || week <= b ? 2 : 3;
+}
+export const lighterIn = (week: number, s: Shape): boolean => s.lighter.includes(week);
 /** The stored id for the person's class (Pilates, say) when it stands in for a gym session. Kept as "pilates"
  *  because that is what existing saved days use; the name shown comes from settings.className. */
 export const CLASS_ID = 'pilates';
@@ -148,17 +164,17 @@ export function effectiveLook(look: Look, matchPhone: boolean, phoneDark: boolea
 export function defaultCfg(): Cfg {
   const B = (id: string, s: string, e: string, label: string, kind: Kind): Block => ({ id, s, e, label, kind });
   const wd = (p: string, gym: boolean, study: boolean): Block[] => [
-    B(`${p}wake`, '07:00', '', 'Wake up', 'routine'),
+    B(`${p}wake`, '07:00', '', 'Wake up', 'note'),
     B(`${p}work`, '09:00', '17:30', 'Work', 'note'),
     ...(gym ? [B(`${p}gym`, '18:00', '19:00', 'Gym session', 'gym')] : []),
     ...(study ? [B(`${p}study`, '19:30', '20:30', 'Study', 'study')] : []),
-    B(`${p}bed`, '22:30', '', 'Go to bed', 'routine'),
+    B(`${p}bed`, '22:30', '', 'Go to bed', 'note'),
   ];
   const we = (p: string, gym: boolean): Block[] => [
-    B(`${p}wake`, '08:00', '', 'Wake up', 'routine'),
+    B(`${p}wake`, '08:00', '', 'Wake up', 'note'),
     ...(gym ? [B(`${p}gym`, '10:00', '11:00', 'Gym session', 'gym')] : []),
     B(`${p}free`, '14:00', '16:00', 'Free time', 'free'),
-    B(`${p}bed`, '22:30', '', 'Go to bed', 'routine'),
+    B(`${p}bed`, '22:30', '', 'Go to bed', 'note'),
   ];
   const E = (
     id: string,
@@ -170,7 +186,7 @@ export function defaultCfg(): Cfg {
     o: Partial<Exercise> = {},
   ): Exercise => ({ id, n, sets, lo, hi, w: null, step, ...o });
   return {
-    v: 3,
+    v: 4,
     settings: {
       start: wkStart(today()),
       kcal: 2000,
@@ -180,6 +196,8 @@ export function defaultCfg(): Cfg {
       lifts: 3,
       pilates: 1,
       exam: '',
+      examName: '',
+      weeks: 26,
       weighDays: [1, 3, 5],
       carbs: 250,
       fat: 70,
@@ -188,6 +206,7 @@ export function defaultCfg(): Cfg {
       look: 'berry',
       matchPhone: true,
       show: { steps: true, brisk: true, weigh: true, period: false },
+      track: { train: true, study: true, habits: true, food: 'meals' },
       goal: '',
       className: 'Class',
     },

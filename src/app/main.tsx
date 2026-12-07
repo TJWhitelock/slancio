@@ -8,11 +8,19 @@ import { setUi, type Tab } from './lib/ui.ts';
 import { applyLook } from './lib/theme.ts';
 import './styles.css';
 
-const TABS: readonly Tab[] = ['home', 'today', 'gym', 'food', 'progress', 'more'];
+const TABS: readonly Tab[] = ['today', 'study', 'gym', 'food', 'progress', 'more'];
 function fromHash(): void {
   const h = location.hash.replace('#', '');
   if (h === 'body') setUi({ tab: 'progress', progressView: 'body' });
-  else if ((TABS as readonly string[]).includes(h)) setUi({ tab: h as Tab });
+  // Home and Today are one screen now; old links to Home open Today.
+  else if (h === 'home') {
+    setUi({ tab: 'today' });
+    try {
+      history.replaceState(null, '', '#today');
+    } catch {
+      /* ignore */
+    }
+  } else if ((TABS as readonly string[]).includes(h)) setUi({ tab: h as Tab });
 }
 
 if (window.top !== window.self) {

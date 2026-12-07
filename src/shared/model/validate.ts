@@ -75,6 +75,10 @@ export function cleanCfg(raw: unknown): Cfg {
   }
   st.start = cleanDate(s.start) ?? d.settings.start;
   st.exam = cleanDate(s.exam) ?? '';
+  st.examName = cleanText(s.examName, 60);
+  // Plans from before plan length was a choice are 26 weeks.
+  const wk = cleanNum(s.weeks, 0, 1000);
+  st.weeks = wk == null ? 26 : Math.min(52, Math.max(4, Math.round(wk)));
   st.weighDays = asList(s.weighDays, 7)
     .map((x) => cleanNum(x, 0, 6))
     .filter((x): x is number => x != null)
@@ -92,6 +96,14 @@ export function cleanCfg(raw: unknown): Cfg {
   st.show = {};
   const sh = asObject(s.show);
   for (const k of Object.keys(sh).slice(0, 30)) if (cleanId(k)) st.show[k] = sh[k] !== false;
+  // Missing or strange: everything on, food as meals, so plans from before this setting are unchanged.
+  const tr = asObject(s.track);
+  st.track = {
+    train: tr.train !== false,
+    study: tr.study !== false,
+    habits: tr.habits !== false,
+    food: tr.food === 'mfp' || tr.food === 'off' ? tr.food : 'meals',
+  };
 
   const schedule: Record<number, Block[]> = {};
   const sc = asObject(c.schedule);
@@ -204,8 +216,14 @@ export function cleanCfg(raw: unknown): Cfg {
     })
     .filter((x) => x.k && x.title);
 
+  // Version 4: waking up and going to bed are time markers, not ticks. Older plans are changed once; after that a
+  // person's own choice for those blocks is kept.
+  if (!(Number(c.v) >= 4))
+    for (const list of Object.values(schedule))
+      for (const b of list)
+        if ((b.label === 'Wake up' || b.label === 'Go to bed') && !b.e && b.kind === 'routine') b.kind = 'note';
   return {
-    v: 3,
+    v: 4,
     settings: st,
     schedule,
     order,

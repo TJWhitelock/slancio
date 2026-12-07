@@ -1,10 +1,10 @@
-// Home and the day ring: the four ring parts, days on plan, this month's changes and the greeting.
+// The day ring: the four ring parts, days on plan and the greeting.
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { _setDocsForTest } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { dayCounts, onPlan, ringParts, weekOnPlan } from '../src/app/lib/plan.ts';
-import { greeting, monthChanges, signed } from '../src/app/lib/home.ts';
+import { greeting, signed } from '../src/app/lib/home.ts';
 import { cleanBody } from '../src/shared/model/validate.ts';
 import type { Cfg, Day, Meas } from '../src/shared/model/types.ts';
 
@@ -107,56 +107,6 @@ describe('days on plan', () => {
   });
 });
 
-describe("this month's changes", () => {
-  it('shows waist and hips since the last measurement four weeks ago', () => {
-    setup({}, [
-      { d: '2026-11-01', waist: 80, hips: 100 },
-      { d: '2026-11-20', waist: 79.2, hips: 100.3 },
-      { d: '2026-12-05', waist: 78.8, hips: 100.5 },
-    ]);
-    expect(monthChanges('2026-12-07')).toEqual([
-      { l: 'Waist', v: '−1.2 cm' },
-      { l: 'Hips', v: '+0.5 cm' },
-    ]);
-  });
-  it('uses the first measurement in the month when there is none before it', () => {
-    setup({}, [
-      { d: '2026-11-20', waist: 79.2, hips: null },
-      { d: '2026-12-05', waist: 78.8, hips: null },
-    ]);
-    expect(monthChanges('2026-12-07')).toEqual([{ l: 'Waist', v: '−0.4 cm' }]);
-  });
-  it('ignores a reading from long before the month', () => {
-    setup({}, [
-      { d: '2026-08-01', waist: 85, hips: 100 },
-      { d: '2026-12-05', waist: 78.8, hips: 100.5 },
-    ]);
-    expect(monthChanges('2026-12-07')).toEqual([]);
-  });
-  it('needs two measurements on different days', () => {
-    setup({}, [{ d: '2026-12-05', waist: 78.8, hips: 100 }]);
-    expect(monthChanges('2026-12-07')).toEqual([]);
-  });
-  it('shows the lift that went up most', () => {
-    setup({
-      '2026-11-02': {
-        gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 60, r: 10 }], rdl: [{ w: 30, r: 8 }] } },
-      },
-      '2026-11-30': {
-        gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 70, r: 10 }], rdl: [{ w: 32.5, r: 8 }] } },
-      },
-    });
-    expect(monthChanges('2026-12-07')).toEqual([{ l: 'Hip thrust', v: '+10 kg' }]);
-  });
-  it('leaves lifts out when none went up', () => {
-    setup({
-      '2026-11-30': { gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 60, r: 10 }] } } },
-      '2026-12-03': { gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 60, r: 8 }] } } },
-    });
-    expect(monthChanges('2026-12-07')).toEqual([]);
-  });
-});
-
 describe('small wording helpers', () => {
   it('signs a change with a real minus', () => {
     expect([signed(-1.2, ' cm'), signed(0.5, ' cm'), signed(10, ' kg'), signed(0, ' cm')]).toEqual([
@@ -180,7 +130,7 @@ describe('small wording helpers', () => {
 
 describe('the installed app and the words on screen', () => {
   const root = new URL('../', import.meta.url);
-  it('opens on Home when started from the phone home screen', () => {
+  it('opens on Today when started from the phone home screen', () => {
     const m = JSON.parse(readFileSync(new URL('public/manifest.webmanifest', root), 'utf8')) as { start_url: string };
     expect(m.start_url).toBe('/');
   });

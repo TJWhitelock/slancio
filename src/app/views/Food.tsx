@@ -105,9 +105,12 @@ export function Food(): ReactNode {
         </ul>
         {ft.est && !ft.mfp ? <small>An estimate. At least one meal today has no macros entered.</small> : null}
         {ft.mfp ? <small>Protein and calories matter most. Carbs and fat are guides.</small> : null}
-        <button type="button" className={`btn wide${ft.mfp ? ' ghost' : ''}`} onClick={() => openSheet({ k: 'mfp' })}>
-          {ft.mfp ? 'Update MyFitnessPal totals' : 'Enter MyFitnessPal totals'}
-        </button>
+        {/* For MyFitnessPal mode, or to change or clear totals a day already has. */}
+        {cfg().settings.track.food === 'mfp' || ft.mfp ? (
+          <button type="button" className={`btn wide${ft.mfp ? ' ghost' : ''}`} onClick={() => openSheet({ k: 'mfp' })}>
+            {ft.mfp ? 'Update MyFitnessPal totals' : 'Enter MyFitnessPal totals'}
+          </button>
+        ) : null}
       </section>
       <section className="card" aria-labelledby="mp-h">
         <h2 id="mp-h">{isToday ? 'Your plan today' : 'Your plan'}</h2>

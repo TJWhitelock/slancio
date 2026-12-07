@@ -1,7 +1,7 @@
 // The day ring (four parts: Plan, Train, Eat, Move) and the small single ring used for each day of a week.
 import type { ReactNode } from 'react';
 import type { Count, DayCounts } from '../lib/plan.ts';
-import { ringParts } from '../lib/plan.ts';
+import { activeParts, ringParts, tracking } from '../lib/plan.ts';
 
 export const PARTS = [
   { k: 'plan', l: 'Plan', unit: 'done' },
@@ -10,32 +10,50 @@ export const PARTS = [
   { k: 'move', l: 'Move', unit: 'habits' },
 ] as const;
 
-/** "3 of 5 done", or "Nothing today" when a part has nothing in it. */
+/** "3 of 5 done", or "Nothing today" when a part has nothing in it. In MyFitnessPal mode Eat is one item: the
+ *  day's totals. */
 export const partText = (x: Count, unit: string): string =>
-  x.total ? `${x.done} of ${x.total}${unit === 'done' ? ' done' : ` ${unit}`}` : 'Nothing today';
+  !x.total
+    ? 'Nothing today'
+    : unit === 'meals' && tracking().food === 'mfp'
+      ? x.done
+        ? 'Totals entered'
+        : 'Totals not entered'
+      : `${x.done} of ${x.total}${unit === 'done' ? ' done' : ` ${unit}`}`;
+
+/** The parts switched on, in ring order. */
+const shown = () => {
+  const on = activeParts();
+  return PARTS.filter((x) => on.includes(x.k));
+};
 
 /** What the ring shows, in words, for screen readers. */
 export function ringLabel(c: DayCounts, when: string): string {
   const p = ringParts(c);
-  return `${c.done} of ${c.total} done ${when}: ${PARTS.map((x) => `${x.l} ${partText(p[x.k], x.unit)}`).join(', ')}`;
+  return `${c.done} of ${c.total} done ${when}: ${shown()
+    .map((x) => `${x.l} ${partText(p[x.k], x.unit)}`)
+    .join(', ')}`;
 }
 
 const R = 40,
   C = 2 * Math.PI * R,
   // The gap must be wider than the stroke (9), because the round ends of each arc reach 4.5 past it.
-  GAP = 14,
-  SEG = C / 4 - GAP;
+  GAP = 14;
 
-/** Four quarter arcs, each filling as its part is done. `big` adds the count in the middle. */
+/** One arc per part that is switched on, each filling as its part is done. `big` adds the count in the middle. */
 export function DayRing({ c, when = 'today', big = false }: { c: DayCounts; when?: string; big?: boolean }): ReactNode {
-  const p = ringParts(c);
+  const p = ringParts(c),
+    parts = shown(),
+    n = parts.length,
+    // A single part is one full circle, with no gap.
+    SEG = n === 1 ? C : C / n - GAP;
   return (
     <div className={`dayring${big ? ' big' : ''}`} role="img" aria-label={ringLabel(c, when)}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
-        {PARTS.map((x, i) => {
+        {parts.map((x, i) => {
           const part = p[x.k],
             f = part.total ? part.done / part.total : 0,
-            rot = -90 + i * 90 + ((GAP / 2) * 360) / C;
+            rot = -90 + (i * 360) / n + (n === 1 ? 0 : ((GAP / 2) * 360) / C);
           return (
             <g
               key={x.k}
@@ -72,7 +90,7 @@ export function RingKey({ c }: { c: DayCounts }): ReactNode {
   const p = ringParts(c);
   return (
     <ul className="ringkey" aria-hidden="true">
-      {PARTS.map((x) => (
+      {shown().map((x) => (
         <li key={x.k} className={`s-${x.k}`}>
           <span className="sw" />
           <b>{x.l}</b>

@@ -41,3 +41,34 @@ describe('setup for a new person', () => {
     expect(txt).not.toMatch(/alex|sam|@/i);
   });
 });
+
+describe('choosing what to track during set-up', () => {
+  const kindsAll = (c: ReturnType<typeof buildPlan>) => Object.values(c.schedule).flatMap((d) => d.map((b) => b.kind));
+  it('tracks everything, with food as meals, unless told otherwise', () => {
+    expect(defaultAnswers().track).toEqual({ train: true, study: true, habits: true, food: 'meals' });
+    expect(buildPlan(defaultAnswers()).settings.track).toEqual(defaultAnswers().track);
+  });
+  it('adds no workouts when training is off, and no study when study is off', () => {
+    const a = {
+      ...defaultAnswers(),
+      studyHours: 6,
+      track: { train: false, study: false, habits: true, food: 'meals' as const },
+    };
+    const c = buildPlan(a);
+    expect(kindsAll(c)).not.toContain('gym');
+    expect(kindsAll(c)).not.toContain('study');
+    expect(c.settings.studyMin).toBe(0);
+    expect(c.settings.track).toEqual(a.track);
+  });
+  it('keeps the choice of MyFitnessPal for food, and a study-only plan is still valid', () => {
+    const a = {
+      ...defaultAnswers(),
+      studyHours: 10,
+      track: { train: false, study: true, habits: false, food: 'off' as const },
+    };
+    const c = buildPlan(a);
+    expect(kindsAll(c)).toContain('study');
+    expect(cleanCfg(c)).toEqual(c);
+    expect(buildPlan({ ...defaultAnswers(), track: { ...a.track, food: 'mfp' } }).settings.track.food).toBe('mfp');
+  });
+});

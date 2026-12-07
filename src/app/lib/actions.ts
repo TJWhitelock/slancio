@@ -80,9 +80,22 @@ export function moveStudy(id: string, to: string): void {
   if (msg) toast(msg);
   closeSheet();
 }
-export function addStudy(m: number): void {
-  day.addStudy(date(), m);
+export function addStudy(m: number, isDone = false): void {
+  if (!Number.isFinite(m) || m < 1 || m > 1440) {
+    fail('Enter between 1 minute and 24 hours.');
+    return;
+  }
+  day.addStudy(date(), m, isDone);
   closeSheet();
+}
+/** Corrects how long a ticked study block (or extra study) took. */
+export function setStudyMinutes(id: string, m: number): void {
+  if (!day.setStudyMinutes(date(), id, m)) {
+    fail('Enter between 1 minute and 24 hours.');
+    return;
+  }
+  clearFail();
+  toast(`Study time saved: ${Math.round(m)} min`);
 }
 export const addItem = (o: day.NewItem): boolean => finish(day.addItem(date(), o), 'Added');
 export const saveExtra = (id: string, o: { label: string; s: string; e: string }): boolean =>
@@ -215,11 +228,13 @@ export const dismissCard = (k: string): void => body.dismissCard(k, today());
 /* ----- settings and editors ----- */
 export const setNumSetting = (k: NumSetting, raw: string): void => plan.setNumSetting(k, raw);
 export const setDateSetting = (k: 'start' | 'exam', raw: string): void => plan.setDateSetting(k, raw);
-export const setTextSetting = (k: 'goal' | 'className', raw: string): void => plan.setTextSetting(k, raw);
+export const setTextSetting = (k: 'goal' | 'className' | 'examName', raw: string): void => plan.setTextSetting(k, raw);
+export const setPlanWeeks = (n: number): void => plan.setPlanWeeks(n);
 export const setPick = (weekday: number, s: Slot, v: string): void => plan.setPick(weekday, s, v);
 export const setLook = (l: Look): void => plan.setLook(l);
 export const setMatchPhone = (on: boolean): void => plan.setMatchPhone(on);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
+export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);
 export function saveExercise(i: number, o: plan.ExerciseEdit): void {

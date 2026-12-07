@@ -4,6 +4,7 @@ import { classLabel } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
 import { SaveOnLeave } from '../../components/ui.tsx';
+import { PlanLength } from '../../components/PlanLength.tsx';
 import type { NumSetting } from '../../../shared/model/types.ts';
 
 import { Back } from './parts.tsx';
@@ -55,6 +56,8 @@ export function Targets(): ReactNode {
           />
           <SaveOnLeave label="Exam date" type="date" value={s.exam} onCommit={(v) => A.setDateSetting('exam', v)} />
         </div>
+        <SaveOnLeave label="Exam name" value={s.examName} onCommit={(v) => A.setTextSetting('examName', v)} />
+        <PlanLength weeks={s.weeks} start={s.start} exam={s.exam} onPick={A.setPlanWeeks} />
         <SaveOnLeave label="Your goal, in your words" value={s.goal} onCommit={(v) => A.setTextSetting('goal', v)} />
         <small>Changes save as you go.</small>
       </section>

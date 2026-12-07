@@ -34,7 +34,7 @@ async function phone(browser: Browser, baseURL: string, dark = false): Promise<P
       .toBe(true);
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  // These checks are about Today and the screens from it; the app opens on Home.
+  // These checks are about Today and the screens from it.
   await page.click('#tabs button:has-text("Today")');
   return page;
 }
@@ -128,7 +128,9 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, true);
   // Check it really is showing a dark palette, so this test can't quietly end up testing a light one.
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
-  await page.locator('button.rowbtn').first().click();
+  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
+  // Done things fold away: open them to see the tick.
+  await page.getByRole('button', { name: /^Show done/ }).click();
   expect(await tickContrast(page, '.tick.on')).toBeGreaterThanOrEqual(4.5);
   // The meal tick on Eat.
   await page.click('#tabs button:has-text("Eat")');
@@ -151,13 +153,13 @@ test('"Mark as done" is offered only for what is happening now', async ({ browse
   // offers "Mark as done" anyway, so the check below means something).
   await page.clock.setFixedTime(at(11, 55));
   await page.reload();
-  await expect(page.locator('.card.now')).toContainText(MARK.block);
-  expect(await page.locator('.card.now').getByRole('button', { name: 'Mark as done' }).count()).toBe(0);
+  await expect(page.locator('.todayhero')).toContainText(MARK.block);
+  expect(await page.locator('.todayhero').getByRole('button', { name: 'Mark as done' }).count()).toBe(0);
   // 12:15: the 12:00–12:30 block in the test profile is happening now.
   await page.clock.setFixedTime(at(12, 15));
   await page.reload();
-  await expect(page.locator('.card.now')).toContainText(MARK.block);
-  await expect(page.locator('.card.now').getByRole('button', { name: 'Mark as done' })).toBeVisible();
+  await expect(page.locator('.todayhero')).toContainText(MARK.block);
+  await expect(page.locator('.todayhero').getByRole('button', { name: 'Mark as done' })).toBeVisible();
   await page.context().close();
 });
 
@@ -175,7 +177,13 @@ test('"not training today" follows the lifts-a-week setting', async ({ browser, 
   const page = await phone(browser, baseURL);
   // Monday has a gym session in the test profile.
   await page.locator('.dayb').first().click();
-  await page.getByRole('button', { name: 'Not today' }).first().click();
+  await page
+    .getByRole('button', { name: /^More for Gym session/ })
+    .first()
+    .click();
+  await page.locator('#sheet').getByRole('button', { name: 'Not training today' }).click();
+  await page.getByRole('button', { name: /^Show done/ }).click();
   await expect(page.getByText('Any 2 days a week works.')).toBeVisible();
+  await page.getByRole('list', { name: 'Done' }).getByRole('button', { name: 'Undo' }).click(); // put it back
   await page.context().close();
 });

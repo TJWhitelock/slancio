@@ -2,7 +2,7 @@
 // Every function takes the day it changes ("YYYY-MM-DD") and saves it.
 import { dow, fmtD, mins, uid } from '../../../shared/model/dates.ts';
 import type { Block, Kind, Off } from '../../../shared/model/types.ts';
-import { cfg, editDay, save, saveDay } from '../docs.ts';
+import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
 import { blockMinutes } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
@@ -75,9 +75,33 @@ export function moveStudy(day: string, id: string, to: string): string | null {
   saveDay(to);
   return `Moved to ${fmtD(to)}`;
 }
-export function addStudy(day: string, m: number): void {
-  (editDay(day).extra ??= []).push({ id: uid(), label: 'Extra study', mins: m, kind: 'study', s: '', e: '' });
+/** Adds study to a day: planned for later (not done), or logged as done (study that already happened). */
+export function addStudy(day: string, m: number, isDone = false): void {
+  (editDay(day).extra ??= []).push({
+    id: uid(),
+    label: 'Extra study',
+    mins: Math.round(m),
+    kind: 'study',
+    s: '',
+    e: '',
+    ...(isDone ? { done: true } : {}),
+  });
   saveDay(day);
+}
+/** Corrects how long a ticked study block (or extra study added to the day) really took. Refuses anything that isn't
+ *  ticked study, and any time outside 1 minute to 24 hours. Returns whether it changed. */
+export function setStudyMinutes(day: string, id: string, m: number): boolean {
+  if (!Number.isFinite(m) || m < 1 || m > 1440) return false;
+  // Check before editing, so a refusal never leaves an empty day behind.
+  const seen = readDay(day);
+  if (!(seen.t?.[id]?.k === 'study' || (seen.extra ?? []).some((e) => e.id === id && e.kind === 'study'))) return false;
+  const r = editDay(day),
+    t = r.t?.[id],
+    x = (r.extra ?? []).find((e) => e.id === id);
+  if (t?.k === 'study') t.m = Math.round(m);
+  else if (x) x.mins = Math.round(m);
+  saveDay(day);
+  return true;
 }
 
 export interface NewItem {
@@ -112,11 +136,13 @@ export function saveExtra(day: string, id: string, o: { label: string; s: string
   if (!label) return refuse('Give it a name');
   const x = (editDay(day).extra ?? []).find((e) => e.id === id);
   if (x) {
+    // The length follows the times only when the times change, so a corrected study time survives a rename.
+    const moved = x.s !== o.s || x.e !== o.e;
     x.label = label;
     x.s = o.s;
     x.e = o.e;
     const m = mins(o.s, o.e);
-    if (m) x.mins = m;
+    if (m && moved) x.mins = m;
     saveDay(day);
   }
   return done;

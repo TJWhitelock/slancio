@@ -44,9 +44,9 @@ describe('totals for a range', () => {
 });
 
 describe('ranges and series', () => {
-  it('starts "1 week" six days back, and "All" at the plan start', () => {
+  it('starts "Month" 30 days back (today included), and "All" at the plan start', () => {
     useDocs(days);
-    expect(rangeStart('1w', '2026-11-22')).toBe(MON);
+    expect(rangeStart('1m', '2026-12-20')).toBe('2026-11-21');
     expect(rangeStart('all', '2026-11-22')).toBe(MON);
     expect(weeksIn('2026-11-18', '2026-11-30')).toEqual(['2026-11-16', '2026-11-23', '2026-11-30']);
   });
@@ -59,7 +59,7 @@ describe('ranges and series', () => {
   });
   it('averages a macro only over days with food logged', () => {
     useDocs(days);
-    const [week] = macroBars('1m', MON, ['2026-11-16'], 'p');
+    const [week] = macroBars(['2026-11-16'], 'p');
     expect(week?.v).toBe(Math.round((95 + 20) / 2));
   });
   it('says the change in plain words', () => {

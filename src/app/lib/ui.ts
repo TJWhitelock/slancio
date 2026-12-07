@@ -8,11 +8,21 @@ import type { Range } from './stats.ts';
 export type { Range } from './stats.ts';
 import { UI_KEY, lsGet, lsPut } from './storage.ts';
 
-export type Tab = 'home' | 'today' | 'gym' | 'food' | 'progress' | 'more';
+export type Tab = 'today' | 'study' | 'gym' | 'food' | 'progress' | 'more';
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
   | {
-      k: 'dayOff' | 'addStudy' | 'mfp' | 'food' | 'changeSession' | 'restore' | 'signOut' | 'deleteAll' | 'resetPlan';
+      k:
+        | 'dayOff'
+        | 'addStudy'
+        | 'logStudy'
+        | 'mfp'
+        | 'food'
+        | 'changeSession'
+        | 'restore'
+        | 'signOut'
+        | 'deleteAll'
+        | 'resetPlan';
     }
   /** A block of the weekly schedule: on the day on screen, or on `weekday` when opened from the schedule editor. */
   | { k: 'block'; id: string; weekday?: number }
@@ -22,7 +32,9 @@ export type Sheet =
   | { k: 'meal' | 'ate'; slot: Slot }
   /** The exercise or meal option at position i in the workout or meal slot being edited. */
   | { k: 'exercise' | 'mealOption'; i: number }
-  | { k: 'backup'; text: string };
+  | { k: 'backup'; text: string }
+  /** "How to do it" for an exercise, with its form cue, and the sheet to go back to when it was opened from one. */
+  | { k: 'demo'; id: string; name: string; cue?: string; back?: Sheet };
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
 export const sheetKey = (s: Sheet): string => JSON.stringify(s.k === 'backup' ? { k: s.k } : s);
 export interface Ui {
@@ -31,7 +43,6 @@ export interface Ui {
   open: Record<string, boolean>;
   range: Range;
   macro: MacKey;
-  progressLift: string;
   sheet: Sheet | null;
   editingWeekday: number;
   editingWorkout: string;
@@ -42,12 +53,11 @@ export interface Ui {
   gymShowAll: boolean;
 }
 export const ui: Ui = {
-  tab: 'home',
+  tab: 'today',
   date: today(),
   open: {},
   range: '1m',
   macro: 'p',
-  progressLift: 'hipthrust',
   sheet: null,
   editingWeekday: 1,
   editingWorkout: 'lowerA',

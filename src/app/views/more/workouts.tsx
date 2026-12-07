@@ -1,6 +1,6 @@
 // More: The workout editor.
 import type { ReactNode } from 'react';
-import { PLAN } from '../../../shared/model/defaults.ts';
+import { blkText, blockRanges, weeksText } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -38,7 +38,7 @@ export function Workouts(): ReactNode {
                 {e.sets} × {e.lo === e.hi ? e.lo : `${e.lo}–${e.hi}`}
                 {e.u === 'sec' ? ' sec' : ''}
                 {e.w != null ? ` · starts at ${e.w} kg` : ''}
-                {e.blk ? ` · block ${e.blk.join(' and ')}` : ''}
+                {e.blk ? ` · ${blkText(e.blk)}` : ''}
               </small>
             </EditRow>
           ))}
@@ -56,8 +56,10 @@ export function Workouts(): ReactNode {
         </button>
       </section>
       <small>
-        Tap an exercise to change it. Weeks 1 to {PLAN.lighter[0]} are block 1, weeks {PLAN.lighter[0] + 1} to{' '}
-        {PLAN.lighter[1]} are block 2, weeks {PLAN.lighter[1] + 1} to {PLAN.weeks} are block 3.
+        Tap an exercise to change it.{' '}
+        {blockRanges()
+          .map((r, i) => `Block ${i + 1} is ${weeksText(r)}.`)
+          .join(' ')}
       </small>
     </>
   );

@@ -4,13 +4,14 @@ import { hasPlan } from './lib/docs.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
 import { setUi, toast, ui } from './lib/ui.ts';
+import { tabShown } from './lib/plan.ts';
 import { applyLook } from './lib/theme.ts';
 import { TopBar, showDays } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
 import { Sheet } from './components/sheets/index.tsx';
 import { RestTimer, Toast } from './components/Overlays.tsx';
 import { Logo } from './components/Logo.tsx';
-import { Home } from './views/Home.tsx';
+import { Study } from './views/Study.tsx';
 import { Today } from './views/Today.tsx';
 import { Gym } from './views/Gym.tsx';
 import { Food } from './views/Food.tsx';
@@ -19,9 +20,9 @@ import { More } from './views/more/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
 // The tabs keep their old ids (gym, food) so saved links and the last-open tab still work.
-const VIEWS = { home: Home, today: Today, gym: Gym, food: Food, progress: Progress, more: More } as const;
+const VIEWS = { today: Today, study: Study, gym: Gym, food: Food, progress: Progress, more: More } as const;
 const TITLES = {
-  home: 'Home',
+  study: 'Study',
   today: 'Today',
   gym: 'Train',
   food: 'Eat',
@@ -31,6 +32,15 @@ const TITLES = {
 
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
+  // A tab for an area that has been switched off (or a saved link to one) lands on Today instead.
+  if (booted && hasPlan() && !tabShown(ui.tab)) {
+    ui.tab = 'today';
+    try {
+      history.replaceState(null, '', '#today');
+    } catch {
+      /* ignore */
+    }
+  }
   applyLook();
   const touch = useRef({ x: 0, y: 0, t: 0 });
   const title = !booted
@@ -39,7 +49,7 @@ export function App(): ReactNode {
       ? confirmed
         ? 'Set up'
         : "Can't reach your account"
-      : (TITLES[ui.tab] ?? 'Home');
+      : (TITLES[ui.tab] ?? 'Today');
   useEffect(() => {
     document.title = `${title} · Slancio`;
   }, [title]);
@@ -96,14 +106,14 @@ export function App(): ReactNode {
       </>
     );
 
-  const View = VIEWS[ui.tab] ?? Home;
+  const View = VIEWS[ui.tab] ?? Today;
   const onStart = (e: TouchEvent): void => {
     const t = e.touches[0];
     if (t) touch.current = { x: t.clientX, y: t.clientY, t: Date.now() };
   };
   const onEnd = (e: TouchEvent): void => {
     if (ui.sheet || !showDays()) return;
-    if ((e.target as Element).closest('.wcs,.scroll,.exnav,.restdock,input,select,textarea,.chart,#tabs,#rest')) return;
+    if ((e.target as Element).closest('.scroll,.exnav,.restdock,input,select,textarea,.chart,#tabs,#rest')) return;
     const t = e.changedTouches[0];
     if (!t) return;
     const dx = t.clientX - touch.current.x,
@@ -118,7 +128,7 @@ export function App(): ReactNode {
         <TopBar />
       </header>
       <main id="app" className={`enter v-${ui.tab}`} key={viewKey} onTouchStart={onStart} onTouchEnd={onEnd}>
-        {ui.tab === 'more' || ui.tab === 'home' ? null : <h1 className="sr">{TITLES[ui.tab]}</h1>}
+        {ui.tab === 'more' || ui.tab === 'today' ? null : <h1 className="sr">{TITLES[ui.tab]}</h1>}
         <View />
       </main>
       <RestTimer />

@@ -58,14 +58,17 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('text=Import and start');
   await a.waitForTimeout(1800);
   check('importing a profile opens the plan', (await a.locator('#tabs').count()) === 1);
-  check('the app opens on Home', (await a.locator('#tabs button[aria-current="page"]').innerText()).trim() === 'Home');
+  check(
+    'the app opens on Today',
+    (await a.locator('#tabs button[aria-current="page"]').innerText()).trim() === 'Today',
+  );
   await tab(a, 'Today');
   check(
     'her profile is saved to her account',
     (await db(a)).some((r) => r.user === alex && r.name === 'cfg'),
   );
   check('her plan is on screen', (await a.innerText('#app')).includes(MARK.block));
-  await a.locator('section.acc.open ul.rows li.row > button.rowbtn').first().click();
+  await a.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
   await a.waitForTimeout(1700);
   check(
     'ticking a row saves a day to her account',
@@ -81,19 +84,23 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     "a second person sees a blank set-up, not Alex's plan",
     (await t.locator('text=Welcome to Slancio').count()) === 1,
   );
-  await t.click('text=Set up my plan');
+  await t.click('text=Build my plan');
+  check('set-up starts by asking what to track', (await t.locator('text=What do you want to track?').count()) === 1);
+  await t.click('button:has-text("Next")');
   await t.click('button:has-text("Next")');
   await t.fill('input[placeholder="e.g. Reformer Pilates"]', 'Spin');
   await t.click('button:has-text("Next")');
   await t.fill('input[type=number] >> nth=0', '5');
-  await t.click('button:has-text("Next")');
-  await t.click('button:has-text("Next")');
+  await t.click('button:has-text("Next")'); // to Your goal
+  await t.click('button:has-text("Next")'); // to Food targets
+  await t.click('button:has-text("Next")'); // to Daily habits
+  await t.click('button:has-text("Next")'); // to Check your plan
   check('set-up shows a plan preview before creating it', (await t.locator('text=Check your plan').count()) === 1);
   await t.click('text=Create my plan');
   await t.waitForTimeout(1800);
   await tab(t, 'Today');
   const tomText = await t.innerText('body');
-  check('the set-up screens create a plan', (await t.locator('#tabs').count()) === 1 && tomText.includes('Schedule'));
+  check('the set-up screens create a plan', (await t.locator('#tabs').count()) === 1 && tomText.includes('Your day'));
   check("Sam does not see any of Alex's plan", !Object.values(MARK).some((m) => tomText.includes(m)));
   check(
     "Sam's plan is stored under Sam only",
@@ -127,18 +134,21 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     };
     await showYesterday(bp);
     await bp.waitForTimeout(300);
-    const bBefore = await bp.locator('section.acc.open ul.rows li.row.done').count();
-    await bp.locator('section.acc.open ul.rows li.row:not(.done) > button.rowbtn').first().click();
+    // Done things fold away, so count them from "Your day".
+    const doneOf = async (p: Page): Promise<number> =>
+      Number((await p.locator('#yd-h').locator('xpath=..').locator('small').innerText()).match(/^(\d+)/)?.[1] ?? -1);
+    const bBefore = await doneOf(bp);
+    await bp.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
     await bp.waitForTimeout(2600);
-    const aBefore = await a.locator('section.acc.open ul.rows li.row.done').count();
-    await a.locator('section.acc.open ul.rows li.row:not(.done) > button.rowbtn').first().click();
+    const aBefore = await doneOf(a);
+    await a.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
     await a.waitForTimeout(3500);
     await a.reload();
     await a.waitForTimeout(1500);
-    const aToday = await a.locator('section.acc.open ul.rows li.row.done').count();
+    const aToday = await doneOf(a);
     await showYesterday(a);
     await a.waitForTimeout(300);
-    const aYday = await a.locator('section.acc.open ul.rows li.row.done').count();
+    const aYday = await doneOf(a);
     check('two phones changing the same month keep both changes', aToday === aBefore + 1 && aYday === bBefore + 1);
     await a.getByRole('button', { name: 'Back to today' }).click();
   }
@@ -189,10 +199,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('button:has-text("Save for") >> nth=0');
   await a.click('.seg button:has-text("Charts")');
   await a.waitForTimeout(300);
-  check(
-    'weight shows on the chart',
-    (await a.locator('.chart svg[aria-label="Weight, weekly average"]').count()) === 1,
-  );
+  check('weight shows on the chart', (await a.locator('.chart svg[aria-label="Weight trend"]').count()) === 1);
 
   // More: editors and sheets.
   await tab(a, 'Settings');
