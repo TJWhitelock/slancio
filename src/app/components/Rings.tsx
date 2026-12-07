@@ -108,16 +108,16 @@ export function MiniRing({ f, future = false }: { f: number; future?: boolean })
   return (
     <svg className={`miniring${future ? ' future' : ''}`} viewBox="0 0 26 26" aria-hidden="true">
       <circle className="trk" cx="13" cy="13" r={r} />
-      {f > 0 ? (
-        <circle
-          className="val"
-          cx="13"
-          cy="13"
-          r={r}
-          strokeDasharray={`${(c * f).toFixed(2)} ${c.toFixed(2)}`}
-          transform="rotate(-90 13 13)"
-        />
-      ) : null}
+      {/* Always drawn, so it can sweep in and out; hidden at nothing done, where a round line end would show a dot. */}
+      <circle
+        className="val"
+        cx="13"
+        cy="13"
+        r={r}
+        strokeDasharray={`${(c * f).toFixed(2)} ${c.toFixed(2)}`}
+        strokeOpacity={f > 0 ? 1 : 0}
+        transform="rotate(-90 13 13)"
+      />
     </svg>
   );
 }

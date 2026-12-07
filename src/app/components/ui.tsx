@@ -15,6 +15,26 @@ export const MoreIcon = (): ReactNode => (
   </svg>
 );
 
+/**
+ * A full-width row that opens something (with ›) or shows and hides something (with a chevron that turns), in place
+ * of a small coloured text link: easier to see and to hit.
+ */
+export function RowLink(p: {
+  children: ReactNode;
+  onClick: () => void;
+  expanded?: boolean;
+  btnRef?: RefObject<HTMLButtonElement | null>;
+}): ReactNode {
+  return (
+    <button type="button" ref={p.btnRef} className="rowlink" onClick={p.onClick} aria-expanded={p.expanded}>
+      <span>{p.children}</span>
+      <svg className="chev" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={p.expanded === undefined ? 'M9 6l6 6-6 6' : 'M6 9l6 6 6-6'} />
+      </svg>
+    </button>
+  );
+}
+
 /** Adds a little bounce the moment something is ticked. */
 export function usePop(on: boolean): string {
   const prev = useRef(on);

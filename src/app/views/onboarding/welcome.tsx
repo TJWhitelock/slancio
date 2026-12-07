@@ -4,7 +4,7 @@ import { account, sync } from '../../lib/sync.ts';
 import { go, toast } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Logo } from '../../components/Logo.tsx';
-import { FilePick } from '../../components/ui.tsx';
+import { FilePick, RowLink } from '../../components/ui.tsx';
 import { MiniRing } from '../../components/Rings.tsx';
 
 /** The three things a new person gets, each with a small picture. */
@@ -61,16 +61,16 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
         Build my plan
       </button>
       <small className="center">About two minutes. You choose what to track.</small>
-      <button type="button" className="link self-center" onClick={() => setImporting(true)}>
+      <button type="button" className="btn ghost self-center" onClick={() => setImporting(true)}>
         Import a profile file
       </button>
       <small className="center">
         Other people who use Slancio can't see your plan. The person who runs it has admin access to the database for
-        support. No adverts or trackers.{' '}
-        <button type="button" className="link" onClick={() => setPriv(!priv)} aria-expanded={priv}>
-          {priv ? 'Hide details' : 'How your data is handled'}
-        </button>
+        support. No adverts or trackers.
       </small>
+      <RowLink expanded={priv} onClick={() => setPriv(!priv)}>
+        How your data is handled
+      </RowLink>
       {priv ? (
         <small>
           Your plan is stored with Cloudflare until you delete it, and this phone keeps a copy so it works offline. You

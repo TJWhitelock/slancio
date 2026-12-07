@@ -29,7 +29,7 @@ export function Tabs(): ReactNode {
           <button
             type="button"
             key={x.t}
-            className={ui.tab === x.t ? 'on' : ''}
+            className={`t-${x.t}${ui.tab === x.t ? ' on' : ''}`}
             aria-current={ui.tab === x.t ? 'page' : undefined}
             onClick={() => go(x.t)}
           >

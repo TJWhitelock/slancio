@@ -32,7 +32,7 @@ export function Study(): ReactNode {
   return (
     <>
       {ex ? (
-        <section className="card hero" aria-labelledby="exam-h">
+        <section className="card hero top" aria-labelledby="exam-h">
           <span className="eyebrow">
             {ex.name || 'Your exam'} · {fmtD(ex.date)}
           </span>
@@ -46,7 +46,7 @@ export function Study(): ReactNode {
           ) : null}
         </section>
       ) : null}
-      <section className="card" aria-labelledby="sw-h">
+      <section className={ex ? 'card' : 'card top'} aria-labelledby="sw-h">
         <h2 id="sw-h">This week</h2>
         {s.studyMin > 0 ? (
           <>
