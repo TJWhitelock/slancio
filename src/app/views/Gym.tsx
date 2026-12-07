@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { fmtS, num } from '../../shared/model/dates.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { fmtS, num, pad, today } from '../../shared/model/dates.ts';
 import { CLASS_ID, meta, RULES0 } from '../../shared/model/defaults.ts';
 import {
   classLabel,
@@ -22,6 +22,39 @@ import { Acc, Bar, Check, SaveOnLeave } from '../components/ui.tsx';
 import type { Exercise, GymLog } from '../../shared/model/types.ts';
 import { DateLine } from '../components/TopBar.tsx';
 import { RestTimer } from '../components/Overlays.tsx';
+import { bestBefore, newBests, sessionTotals, setText, workoutHistory } from '../lib/train.ts';
+import { clockOf, elapsed } from '../lib/clock.ts';
+import type { Feel } from '../../shared/model/types.ts';
+
+const FEEL: Record<Feel, string> = { easy: 'Easy', right: 'Just right', hard: 'Hard' };
+
+/** "4:05" or "1:02:30". */
+const clockText = (s: number): string => {
+  const h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+};
+
+/** How long the workout has been going, from the start time kept on this phone. */
+function WorkoutClock({ d }: { d: string }): ReactNode {
+  const [, tick] = useState(0);
+  const s = elapsed(d),
+    // Only today's clock counts up; an older day that was never finished on this phone shows nothing.
+    running = s != null && clockOf(d).e == null && d === today();
+  useEffect(() => {
+    if (!running) return undefined;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  if (s == null || (clockOf(d).e == null && !running)) return null;
+  // Plain text with a hidden label, so screen readers read the time itself (a timer role with a label hides it).
+  return (
+    <p className="wclock">
+      <span className="sr">Workout time: </span>
+      <span className="num">{clockText(s)}</span>
+    </p>
+  );
+}
 
 function warmLine(e: Exercise, tg: Target): ReactNode {
   if (!meta(e).warm || !tg.w) return null;
@@ -120,6 +153,7 @@ function ExCard({
   g,
   solo,
   defOpen,
+  next,
 }: {
   e: Exercise;
   idx: number;
@@ -127,6 +161,7 @@ function ExCard({
   g: GymLog;
   solo: boolean;
   defOpen?: boolean;
+  next?: Exercise;
 }): ReactNode {
   const d = ui.date,
     tg = target(e, d),
@@ -194,6 +229,7 @@ function ExCard({
         {all ? <span className="pill">Done</span> : null}
       </div>
       <h2 className="exn">{e.n}</h2>
+      <Bests e={e} d={d} />
       <div className={`hint${tg.up ? ' up' : ''}`}>{tg.txt}</div>
       {lt}
       <button type="button" className="link self-start" onClick={() => toggleOpen('howto', how)} aria-expanded={how}>
@@ -207,7 +243,7 @@ function ExCard({
       ) : null}
       {head}
       {rows}
-      <RestTimer docked />
+      <RestTimer docked next={nextText(e, g, next)} />
       <div className="btns fill">
         {idx > 0 ? (
           <button
@@ -234,11 +270,137 @@ function ExCard({
           </button>
         ) : (
           <button type="button" className="btn" onClick={A.toggleGymDone}>
-            {g.done ? 'Mark as not finished' : 'Finish workout'}
+            Finish workout
           </button>
         )}
       </div>
     </section>
+  );
+}
+
+/** The best set from before today, and a "New best" line once today beats it. */
+function Bests({ e, d }: { e: Exercise; d: string }): ReactNode {
+  const best = bestBefore(e.id, d),
+    nb = newBests(d).find((x) => x.id === e.id);
+  if (!best) return null;
+  return (
+    <>
+      <p className="best">
+        Best set <b className="num">{setText(best.w, best.r, e.u)}</b> · {fmtS(best.d)}
+      </p>
+      {nb ? (
+        <p className="newbest" role="status">
+          <b>New best: {nb.set}</b> · {nb.up} on your best from {nb.was}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** What the rest timer says comes next: the first set not done yet, or the next exercise still to do. */
+function nextText(e: Exercise, g: GymLog, nx: Exercise | undefined): string {
+  const a = g.sets?.[e.id] ?? [],
+    open = Array.from({ length: e.sets }, (_, i) => i).find((i) => !((a[i]?.r ?? 0) > 0));
+  if (open !== undefined) return `set ${open + 1} of ${e.sets}`;
+  if (!nx) return 'finish the workout';
+  const w = target(nx, ui.date).w;
+  return `${nx.n} · ${nx.sets} × ${range(nx)}${w != null ? ` · ${w} kg` : ''}`;
+}
+
+/** The finished screen: what the workout came to, any new bests, this workout over time, and how it felt. */
+function Done({ g, d, exs }: { g: GymLog; d: string; exs: Exercise[] }): ReactNode {
+  const name = cfg().workouts[g.choice]?.name ?? 'Workout',
+    st = weekStats(d),
+    tot = sessionTotals(g),
+    planned = exs.reduce((n, e) => n + e.sets, 0),
+    // Time only when this phone saw both the start and the finish, and only if it is believable (5 hours at most).
+    took = clockOf(d).e != null ? elapsed(d) : null,
+    secs = took != null && took <= 5 * 3600 ? took : null,
+    bests = newBests(d),
+    hist = workoutHistory(g.choice, d),
+    max = Math.max(1, ...hist.map((h) => h.kg));
+  return (
+    <>
+      <DateLine arrows />
+      <section className="card donecard" aria-labelledby="done-h">
+        <h2 id="done-h" className="exn">
+          Workout done
+        </h2>
+        <small>
+          {name} · {st.lifts} of {st.liftTarget} lifts this week
+        </small>
+        <dl className="donestats">
+          <div>
+            <dt>Time</dt>
+            <dd className="num">{secs != null ? `${Math.max(1, Math.round(secs / 60))} min` : '–'}</dd>
+          </div>
+          <div>
+            <dt>Lifted</dt>
+            <dd className="num">{tot.kg.toLocaleString('en-GB')} kg</dd>
+          </div>
+          <div>
+            <dt>Sets</dt>
+            <dd className="num">
+              {tot.sets} of {planned}
+            </dd>
+          </div>
+        </dl>
+        {secs == null ? <small>Time shows when the workout is started and finished on this phone.</small> : null}
+      </section>
+      {bests.length ? (
+        <section className="card" aria-labelledby="bests-h">
+          <h2 id="bests-h">{bests.length === 1 ? '1 new best' : `${bests.length} new bests`}</h2>
+          <ul className="bests">
+            {bests.map((b) => (
+              <li key={b.id}>
+                <span>{b.name}</span>
+                <b className="num">{b.set}</b>
+                <small>
+                  {b.up} on {b.was}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {hist.length > 1 ? (
+        <section className="card" aria-labelledby="vol-h">
+          <h2 id="vol-h">Kg lifted per {name} session</h2>
+          <ol className="volbars">
+            {hist.map((h) => (
+              <li key={h.d} className={h.d === d ? 'now' : ''}>
+                <span className="kg num">{h.kg.toLocaleString('en-GB')}</span>
+                <i aria-hidden="true" style={{ height: `${Math.max(4, Math.round((h.kg / max) * 64))}px` }} />
+                <span className="wk">{h.d === d ? 'Today' : fmtS(h.d)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      <section className="card" aria-labelledby="feel-h">
+        <h2 id="feel-h">How did it feel?</h2>
+        <div className="chips feel" role="group" aria-labelledby="feel-h">
+          {(['easy', 'right', 'hard'] as const).map((f) => (
+            <button
+              type="button"
+              key={f}
+              className={`chip${g.feel === f ? ' on' : ''}`}
+              aria-pressed={g.feel === f}
+              onClick={() => A.setFeel(f)}
+            >
+              {FEEL[f]}
+            </button>
+          ))}
+        </div>
+        <small>Worth remembering when you choose whether to add weight next time.</small>
+      </section>
+      <button type="button" className="btn wide" onClick={() => go('today')}>
+        Back to Today
+      </button>
+      <button type="button" className="link self-start" onClick={A.toggleGymDone}>
+        Not finished? Carry on
+      </button>
+    </>
   );
 }
 
@@ -425,20 +587,18 @@ export function Gym(): ReactNode {
   const doneN = exs.filter((e) => exDone(e, g)).length;
   const firstOpen = exs.findIndex((e) => !exDone(e, g));
   const cur = exs[gx];
+  if (g.done) return <Done g={g} d={d} exs={exs} />;
   return (
     <>
       <DateLine arrows />
       <section className="card">
         <div className="head">
           <h2>{W[g.choice]?.name}</h2>
-          {g.done ? (
-            <span className="pill">Finished</span>
-          ) : (
-            <span className="muted num">
-              {doneN} of {n} done
-            </span>
-          )}
+          <WorkoutClock d={d} />
         </div>
+        <small className="muted num">
+          {doneN} of {n} exercises done
+        </small>
         {ui.gymShowAll ? (
           <Bar v={doneN} t={n} ok={doneN >= n} />
         ) : (
@@ -447,12 +607,13 @@ export function Gym(): ReactNode {
               <button
                 type="button"
                 key={e.id}
-                className={`exdot${i === gx ? ' on' : ''}${exDone(e, g) ? ' done' : ''}`}
+                className={`exchip${i === gx ? ' on' : ''}${exDone(e, g) ? ' done' : ''}`}
                 onClick={() => setUi({ gymStep: i })}
-                aria-label={`${i + 1}. ${e.n}`}
+                aria-label={`${i + 1}. ${e.n}${exDone(e, g) ? ', done' : ''}`}
                 aria-current={i === gx ? 'step' : undefined}
               >
-                {i + 1}
+                {exDone(e, g) ? <Check /> : null}
+                {e.n}
               </button>
             ))}
           </div>
@@ -472,11 +633,11 @@ export function Gym(): ReactNode {
             <ExCard key={e.id} e={e} idx={i} n={n} g={g} solo={false} defOpen={i === firstOpen} />
           ))}
           <button type="button" className="btn wide" onClick={A.toggleGymDone}>
-            {g.done ? 'Mark as not finished' : 'Finish workout'}
+            Finish workout
           </button>
         </>
       ) : cur ? (
-        <ExCard e={cur} idx={gx} n={n} g={g} solo />
+        <ExCard e={cur} idx={gx} n={n} g={g} solo next={exs.find((x, i) => i > gx && !exDone(x, g))} />
       ) : null}
       {W[g.choice]?.lower ? null : (
         <div className="hint">

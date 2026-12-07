@@ -155,9 +155,12 @@ export interface SetLog {
   r?: number;
   pr?: number | null;
 }
+/** How a workout felt, asked on the finished screen. */
+export type Feel = 'easy' | 'right' | 'hard';
 export interface GymLog {
   choice: string;
   done?: boolean;
+  feel?: Feel;
   sets?: Record<string, SetLog[]>;
 }
 export interface Mfp {

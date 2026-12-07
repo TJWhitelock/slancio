@@ -130,3 +130,75 @@ describe('undo on a day', () => {
     expect(merged.data).toMatchObject({ '2026-11-25': { brisk: 40 }, [DAY]: { extra: [{ id: 'x1' }] } });
   });
 });
+
+describe('the workout clock follows the workout', () => {
+  const clock = () =>
+    JSON.parse(localStorage.getItem('plantracker:clock') ?? '{}') as Record<string, { s?: number; e?: number }>;
+  it('starts with a workout today, not with the class or on another day', async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today() });
+    const { CLASS_ID } = await import('../src/shared/model/defaults.ts');
+    A.train(CLASS_ID);
+    expect(clock()[today()]).toBeUndefined();
+    A.train('upper');
+    expect(clock()[today()]?.s).toBeTypeOf('number');
+    ui.setUi({ date: DAY });
+    A.train('upper');
+    expect(clock()[DAY]).toBeUndefined();
+  });
+  it('stops at the finish, carries on if un-finished, and starts again for a different workout', async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    const t = today();
+    ui.setUi({ date: t });
+    A.train('upper');
+    A.toggleGymDone();
+    expect(clock()[t]?.e).toBeTypeOf('number');
+    A.toggleGymDone();
+    expect(clock()[t]?.e).toBeUndefined();
+    const first = clock()[t]?.s;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(Date.now() + 60_000));
+      A.train('upper'); // the same workout again keeps its start
+      expect(clock()[t]?.s).toBe(first);
+      A.train('lowerA');
+      expect(clock()[t]?.s).not.toBe(first);
+      A.train('');
+      expect(clock()[t]).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('keeps the finish when the same workout is chosen again after it is done', async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    const t = today();
+    ui.setUi({ date: t });
+    A.train('upper');
+    A.toggleGymDone();
+    const e = clock()[t]?.e;
+    A.train('upper');
+    expect(clock()[t]?.e).toBe(e);
+  });
+  it('never stops or restarts the clock from another day, so the time is never days long', async () => {
+    const { ui, A } = await setup();
+    const { addD, today } = await import('../src/shared/model/dates.ts');
+    const t = today();
+    ui.setUi({ date: t });
+    A.train('upper');
+    // Later, looking back at that day from another day: finishing it there must not stamp a finish time.
+    ui.setUi({ date: addD(t, 1) });
+    A.train('upper'); // a workout on the next day (not today, so no clock for it)
+    ui.setUi({ date: t });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(Date.now() + 86_400_000)); // a day later: today() has moved on
+      A.toggleGymDone();
+      expect(clock()[t]?.e).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

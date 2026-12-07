@@ -3,7 +3,8 @@
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
 import { addD, today } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
-import type { DocName, Kind, Look, NumSetting, Off, Slot } from '../../shared/model/types.ts';
+import type { DocName, Feel, Kind, Look, NumSetting, Off, Slot } from '../../shared/model/types.ts';
+import { resetClock, startClock, stopClock, unstopClock } from './clock.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
 import * as files from './changes/files.ts';
@@ -153,16 +154,27 @@ export function deleteFood(i: number): void {
 export function train(choice: string): void {
   stopRest();
   setUi({ sheet: null, gymStep: 0 });
+  // A different workout (or none) starts the clock afresh.
+  if ((readDay(date()).gym?.choice ?? '') !== choice) resetClock(date());
   gym.train(date(), choice);
+  // The workout clock runs on this phone from the moment a workout is started today.
+  if (choice && choice !== 'none' && choice !== CLASS_ID && date() === today()) startClock(date());
   // A workout opens the Gym screen. The class is just logged, unless it was chosen on Today.
   if (choice && choice !== 'none' && (choice !== CLASS_ID || ui.tab === 'today')) go('gym');
 }
 export function toggleGymDone(): void {
-  if (!gym.toggleGymDone(date())) return;
+  const done = gym.toggleGymDone(date());
+  // Only today's clock: finishing (or carrying on with) an older day must not stamp a time days later.
+  if (date() === today()) {
+    if (done) stopClock(date());
+    else if (done === false) unstopClock(date());
+  }
+  if (!done) return;
   stopRest();
   buzz([30, 40, 30]);
   toast(readDay(date()).gym?.choice === CLASS_ID ? `${classLabel()} class logged` : 'Workout logged. Well done.');
 }
+export const setFeel = (feel: Feel): void => gym.setFeel(date(), feel);
 export const stepSet = (ex: string, i: number, k: 'w' | 'r', dir: 1 | -1, current: number | null): void =>
   gym.stepSet(date(), ex, i, k, dir, current);
 export const typeSet = (ex: string, i: number, k: 'w' | 'r', v: number | null): void =>
@@ -173,7 +185,10 @@ export function toggleSet(ex: string, i: number, reps: number | null, weight: nu
     toast(r.problem);
     return;
   }
-  if (r.done) buzz();
+  if (r.done) {
+    buzz();
+    if (date() === today()) startClock(date()); // in case the workout was started on another phone
+  }
   if (r.rest) startRest(r.rest);
   else stopRest();
 }

@@ -6,7 +6,7 @@ import { addRest, buzz, rest, runUndo, stopRest, toast, toastMsg, toastUndo, ui 
  * The rest countdown. During a workout shown one exercise at a time it sits inside the exercise card (docked);
  * everywhere else it floats above the tabs.
  */
-export function RestTimer({ docked }: { docked?: boolean }): ReactNode {
+export function RestTimer({ docked, next }: { docked?: boolean; next?: string }): ReactNode {
   const [, tick] = useState(0);
   const inCard = ui.tab === 'gym' && !ui.gymShowAll;
   const on = rest.end > 0 && (docked ? inCard : !inCard);
@@ -35,7 +35,7 @@ export function RestTimer({ docked }: { docked?: boolean }): ReactNode {
         <b className="t num">
           {Math.floor(left / 60)}:{pad(left % 60)}
         </b>
-        <span>Rest, then next set</span>
+        <span>{next ? `Next: ${next}` : 'Rest, then next set'}</span>
         <button type="button" onClick={() => addRest(30)}>
           +30 s
         </button>
