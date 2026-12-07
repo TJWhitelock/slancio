@@ -1,10 +1,18 @@
 import type { ReactNode } from 'react';
 import { addD, fmtD, fmtS, hrs, num, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
-import { classLabel, streak, studyGap, weekStats, weeklyAvg } from '../lib/plan.ts';
+import { classLabel, streak, studyGap, weekOnPlan, weekStats, weeklyAvg } from '../lib/plan.ts';
 import { body, cfg, readDay } from '../lib/docs.ts';
 import { isOpen, setUi, toggleOpen, ui } from '../lib/ui.ts';
-import { daysOnPlan, liftTrends, rolling7, sinceFirst, summary, type PlanDayState } from '../lib/progress.ts';
+import {
+  daysOnPlan,
+  hasAnyData,
+  liftTrends,
+  rolling7,
+  sinceFirst,
+  summary,
+  type PlanDayState,
+} from '../lib/progress.ts';
 import { monthStudy } from '../lib/study.ts';
 import {
   briskByWeek,
@@ -58,7 +66,41 @@ const PLAN_WORDS: Record<PlanDayState, string> = {
   before: 'before your plan started',
 };
 
+/** Before anything is logged: what Progress will show, instead of a page of empty charts. */
+function FirstWeek(): ReactNode {
+  const s = cfg().settings,
+    tr = s.track;
+  const items = [
+    tr.habits ? 'your weight trend, from the weekly average' : '',
+    tr.train ? 'your lifts going up' : '',
+    tr.study ? 'study hours against your target' : '',
+    tr.food !== 'off' ? 'protein day by day' : '',
+    'which days you stayed on plan',
+  ].filter(Boolean);
+  return (
+    <>
+      {s.goal ? (
+        <div className="note goal">
+          <span className="eyebrow">Your goal</span>
+          <b>{s.goal}</b>
+        </div>
+      ) : null}
+      <section className="card" aria-labelledby="first-h">
+        <h2 id="first-h">Your progress starts here</h2>
+        <p className="m0">
+          After your first few days you will see {items.join(', ').replace(/, ([^,]*)$/, ' and $1')}.
+        </p>
+        <small>Tick things on Today, or add a weigh-in or measurements under Log body, and this page fills in.</small>
+        <button type="button" className="btn ghost self-start" onClick={() => setUi({ progressView: 'body' })}>
+          Add a weigh-in
+        </button>
+      </section>
+    </>
+  );
+}
+
 function Stats(): ReactNode {
+  if (!hasAnyData()) return <FirstWeek />;
   const t = today(),
     s = cfg().settings,
     tr = s.track,
@@ -76,7 +118,9 @@ function Stats(): ReactNode {
     summ = summary(from, t, r7),
     wk = weekStats(t),
     mo = monthStudy(t),
-    gap = studyGap(t);
+    gap = studyGap(t),
+    wop = weekOnPlan(t),
+    sk = streak();
   const { all } = measureSeries();
   const f0 = all[0],
     f1 = all[all.length - 1];
@@ -131,11 +175,13 @@ function Stats(): ReactNode {
         )}
         {tr.habits ? tile('Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk) : null}
         <div className="tile">
-          <span className="eyebrow">Streak</span>
+          <span className="eyebrow">This week</span>
           <div className="v num">
-            {streak()}
-            <small> days</small>
+            {wop.on}
+            <small> of {wop.of} days on plan</small>
           </div>
+          {/* A streak shows once it means something: two days or more (one rest day a week never breaks it). */}
+          {sk >= 2 ? <small className="num">{sk}-day streak</small> : null}
         </div>
       </div>
       <small>

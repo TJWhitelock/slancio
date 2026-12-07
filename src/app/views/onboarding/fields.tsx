@@ -83,7 +83,7 @@ export function Suggest({
 }: {
   onUse: (v: { kcal: number; protein: number; carbs: number; fat: number; fibre: number }) => void;
 }): ReactNode {
-  const [b, setB] = useState<BodyIn>({ sex: 'female', age: 0, height: 0, weight: 0, activity: 'light', aim: 'keep' });
+  const [b, setB] = useState<BodyIn>({ sex: '', age: 0, height: 0, weight: 0, activity: 'light', aim: 'keep' });
   const r = suggestTargets(b);
   const sel = <K extends 'sex' | 'activity' | 'aim'>(k: K, label: string, opts: [BodyIn[K], string][]) => (
     <label className="f">
@@ -102,8 +102,10 @@ export function Suggest({
       <b>Not sure what to put? Work it out from a few details</b>
       <div className="grid2">
         {sel('sex', 'Sex (for the formula)', [
+          ['', 'Choose'],
           ['female', 'Female'],
           ['male', 'Male'],
+          ['unsaid', 'Prefer not to say'],
         ])}
         <Num blank label="Age" value={b.age} onChange={(v) => setB({ ...b, age: v })} max={120} />
         <Num blank label="Height (cm)" value={b.height} onChange={(v) => setB({ ...b, height: v })} max={250} />

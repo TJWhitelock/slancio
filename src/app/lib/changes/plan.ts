@@ -50,8 +50,14 @@ export function setDateSetting(k: 'start' | 'exam', raw: string): void {
   else if (v) s.start = v;
   save('cfg');
 }
-export function setTextSetting(k: 'goal' | 'className', raw: string): void {
-  cfg().settings[k] = cleanText(raw, k === 'goal' ? 200 : 30);
+export function setTextSetting(k: 'goal' | 'className' | 'examName', raw: string): void {
+  cfg().settings[k] = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
+  save('cfg');
+}
+/** How long the plan runs: whole weeks from 4 to 52. */
+export function setPlanWeeks(n: number): void {
+  if (!Number.isFinite(n)) return;
+  cfg().settings.weeks = Math.min(52, Math.max(4, Math.round(n)));
   save('cfg');
 }
 /** The planned meal option for a slot on a weekday. */

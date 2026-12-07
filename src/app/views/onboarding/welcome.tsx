@@ -5,6 +5,30 @@ import { go, toast } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Logo } from '../../components/Logo.tsx';
 import { FilePick } from '../../components/ui.tsx';
+import { MiniRing } from '../../components/Rings.tsx';
+
+/** The three things a new person gets, each with a small picture. */
+const PREVIEW: { t: string; d: string; icon: ReactNode }[] = [
+  { t: 'Your day at a glance', d: 'One ring for everything you planned', icon: <MiniRing f={0.7} /> },
+  {
+    t: 'Everything in order',
+    d: 'Gym, meals and study on one plan',
+    icon: (
+      <svg viewBox="0 0 26 26" aria-hidden="true">
+        <path d="M5 7h16M5 13h11M5 19h14" />
+      </svg>
+    ),
+  },
+  {
+    t: 'See what is changing',
+    d: 'Weight trend, lifts and study hours',
+    icon: (
+      <svg viewBox="0 0 26 26" aria-hidden="true">
+        <path d="M4 19l6-6 4 4 8-9" />
+      </svg>
+    ),
+  },
+];
 
 export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
   const [importing, setImporting] = useState(false),
@@ -12,46 +36,49 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
   return importing ? (
     <ImportBox onBack={() => setImporting(false)} />
   ) : (
-    <>
-      <section className="card welcome">
-        <Logo size={64} />
-        <h1>Welcome to Slancio</h1>
-        <p className="m0">
-          Your daily plan for training, food and study, all in one place. Let's get your account set up.
-        </p>
+    <section className="card welcome">
+      <Logo size={64} />
+      <h1>Welcome to Slancio</h1>
+      <p className="m0">Your training, food and study in one daily plan.</p>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="preview3" role="list">
+        {PREVIEW.map((x) => (
+          <li key={x.t}>
+            <span className="ic">{x.icon}</span>
+            <span className="lbl">
+              <b>{x.t}</b>
+              <small>{x.d}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {sync === 'offline' ? (
         <small>
-          What you enter is saved to your own account. Other people who use Slancio cannot see it, though the person who
-          runs this Slancio can view its database.{' '}
-          <button type="button" className="link" onClick={() => setPriv(!priv)} aria-expanded={priv}>
-            {priv ? 'Hide details' : 'How your data is handled'}
-          </button>
+          You are offline. You can still set up now and it will save to your account when you are back online.
         </small>
-        {priv ? (
-          <small>
-            It is kept at Cloudflare until you delete it, and this phone keeps a copy. There are no adverts or trackers.
-            You can download or delete everything at any time in Settings, then Backup and restore.
-          </small>
-        ) : null}
-        {account ? <small>Signed in as {account}</small> : null}
-        {sync === 'offline' ? (
-          <small>
-            You are offline. You can still set up now and it will save to your account when you are back online.
-          </small>
-        ) : null}
-      </section>
-      <button type="button" className="opt" onClick={() => setImporting(true)}>
-        <span className="lbl">
-          <b>Import a profile</b>
-          <small>If you were sent a profile file, load it here.</small>
-        </span>
+      ) : null}
+      <button type="button" className="btn" onClick={onStart}>
+        Build my plan
       </button>
-      <button type="button" className="opt" onClick={onStart}>
-        <span className="lbl">
-          <b>Set up my plan</b>
-          <small>Answer a few questions. It takes about two minutes.</small>
-        </span>
+      <small className="center">About two minutes. You choose what to track.</small>
+      <button type="button" className="link self-center" onClick={() => setImporting(true)}>
+        Import a profile file
       </button>
-    </>
+      <small className="center">
+        Other people who use Slancio can't see your plan. The person who runs it has admin access to the database for
+        support. No adverts or trackers.{' '}
+        <button type="button" className="link" onClick={() => setPriv(!priv)} aria-expanded={priv}>
+          {priv ? 'Hide details' : 'How your data is handled'}
+        </button>
+      </small>
+      {priv ? (
+        <small>
+          Your plan is stored with Cloudflare until you delete it, and this phone keeps a copy so it works offline. You
+          can download or delete everything at any time in Settings, then Backup and restore.
+        </small>
+      ) : null}
+      {account ? <small className="center">Signed in as {account}</small> : null}
+    </section>
   );
 }
 

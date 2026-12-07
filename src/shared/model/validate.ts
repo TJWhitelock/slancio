@@ -75,6 +75,10 @@ export function cleanCfg(raw: unknown): Cfg {
   }
   st.start = cleanDate(s.start) ?? d.settings.start;
   st.exam = cleanDate(s.exam) ?? '';
+  st.examName = cleanText(s.examName, 60);
+  // Plans from before plan length was a choice are 26 weeks.
+  const wk = cleanNum(s.weeks, 0, 1000);
+  st.weeks = wk == null ? 26 : Math.min(52, Math.max(4, Math.round(wk)));
   st.weighDays = asList(s.weighDays, 7)
     .map((x) => cleanNum(x, 0, 6))
     .filter((x): x is number => x != null)

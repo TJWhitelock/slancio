@@ -57,6 +57,13 @@ test('the Study card shows this week and this month', async ({ browser, baseURL 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Progress")');
+  // With nothing logged yet, Progress shows its first-week card: log a weigh-in so the charts show.
+  await expect(page.getByRole('heading', { name: 'Your progress starts here' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  const w = page.getByLabel(/^Weight on .* in kg$/).first();
+  await w.fill('70');
+  await w.blur();
+  await page.click('.seg button:has-text("Charts")');
   const card = page.getByRole('region', { name: 'Study' });
   await expect(card).toContainText('This week');
   await expect(card).toContainText('This month');

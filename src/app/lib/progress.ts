@@ -56,6 +56,28 @@ export function sinceFirst(
 }
 
 export type PlanDayState = 'on' | 'missed' | 'today' | 'none' | 'before';
+/** Whether anything has been logged yet: a tick, a meal, a set, a habit, a weigh-in, totals, study, a measurement or
+ *  a photo. Choices alone (a skipped block, a picked meal) don't count. */
+export function hasAnyData(): boolean {
+  const b = body();
+  if (b.meas.length || b.photos.length) return true;
+  return allDays().some((d) => {
+    const r = readDay(d);
+    return !!(
+      Object.keys(r.t ?? {}).length ||
+      Object.values(r.meals ?? {}).some((m) => m?.done) ||
+      r.gym?.done ||
+      Object.keys(r.gym?.sets ?? {}).length ||
+      Object.values(r.hab ?? {}).some(Boolean) ||
+      r.brisk ||
+      r.w ||
+      r.mfp ||
+      r.food?.length ||
+      (r.extra ?? []).some((e) => e.done)
+    );
+  });
+}
+
 /** Every day from `from` to `to` (which is today). Days before the plan started are left out of the count, and today
  *  counts only once it is on plan. */
 export function daysOnPlan(

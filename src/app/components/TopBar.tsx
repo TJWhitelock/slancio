@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, fmtS, MN, pad, pd, today, wkStart } from '../../shared/model/dates.ts';
-import { dayCounts, phase, streak, weekNo } from '../lib/plan.ts';
+import { dayCounts, phase, planShape, streak, weekNo } from '../lib/plan.ts';
 import { readDay } from '../lib/docs.ts';
-import { PLAN, isLighterWeek } from '../../shared/model/defaults.ts';
+import { lighterIn } from '../../shared/model/defaults.ts';
 import { go, ui } from '../lib/ui.ts';
 import { account } from '../lib/sync.ts';
 import { MiniRing } from './Rings.tsx';
@@ -23,19 +23,20 @@ const MeIcon = (): ReactNode => (
 export function TopBar(): ReactNode {
   const w = weekNo(ui.date),
     ph = phase(w),
-    cur = Math.min(Math.max(w, 0), PLAN.weeks + 1),
+    shape = planShape(),
+    cur = Math.min(Math.max(w, 0), shape.weeks + 1),
     sk = streak();
   return (
     <div className="in">
       <div className="tb1">
         <p className="wk">
-          <b className="num">Week {w < 1 ? '–' : pad(Math.min(w, PLAN.weeks))}</b>
+          <b className="num">Week {w < 1 ? '–' : pad(Math.min(w, shape.weeks))}</b>
           <span className="of">
-            of {PLAN.weeks} · <b>{ph.name}</b>
+            of {shape.weeks} · <b>{ph.name}</b>
           </span>
         </p>
         <span className="tbr">
-          {sk ? <span className="pill n">{sk} day streak</span> : null}
+          {sk >= 2 ? <span className="pill n">{sk}-day streak</span> : null}
           <button
             type="button"
             className={`me${ui.tab === 'more' ? ' on' : ''}`}
@@ -47,9 +48,12 @@ export function TopBar(): ReactNode {
           </button>
         </span>
       </div>
-      <div className="strip" aria-hidden="true">
-        {Array.from({ length: PLAN.weeks }, (_, i) => i + 1).map((i) => (
-          <span key={i} className={(i < cur ? 'past' : i === cur ? 'now' : '') + (isLighterWeek(i) ? ' light' : '')} />
+      <div className="strip" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${shape.weeks}, 1fr)` }}>
+        {Array.from({ length: shape.weeks }, (_, i) => i + 1).map((i) => (
+          <span
+            key={i}
+            className={(i < cur ? 'past' : i === cur ? 'now' : '') + (lighterIn(i, shape) ? ' light' : '')}
+          />
         ))}
       </div>
     </div>

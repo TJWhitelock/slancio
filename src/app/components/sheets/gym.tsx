@@ -1,10 +1,10 @@
 // Sheets for training and for editing the plan's workouts and meal options.
 import { useState, type ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
-import { CLASS_ID, meta, PLAN } from '../../../shared/model/defaults.ts';
+import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { classLabel } from '../../lib/plan.ts';
+import { blkChoices, classLabel, planShape } from '../../lib/plan.ts';
 import { openSheet, ui } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
 import { Cancel } from './parts.tsx';
@@ -35,6 +35,7 @@ export function ChangeSessionSheet(): ReactNode {
 export function ExerciseSheet({ i }: { i: number }): ReactNode {
   const e = cfg().workouts[ui.editingWorkout]?.items[i];
   const str = (v: number | null | undefined) => (v == null ? '' : String(v));
+  const shape = planShape();
   const start = {
     n: e?.n ?? '',
     sets: str(e?.sets),
@@ -78,13 +79,11 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
       <label className="f">
         Which weeks
         <select value={v.blk} onChange={(x) => setV({ ...v, blk: x.target.value })}>
-          <option value="">All {PLAN.weeks} weeks</option>
-          <option value="1,3">
-            Weeks 1–{PLAN.lighter[0]} and {PLAN.lighter[1] + 1}–{PLAN.weeks}
-          </option>
-          <option value="2">
-            Weeks {PLAN.lighter[0] + 1}–{PLAN.lighter[1]} only
-          </option>
+          {blkChoices(shape).map((o) => (
+            <option key={o.v} value={o.v} disabled={o.off && v.blk !== o.v}>
+              {o.l}
+            </option>
+          ))}
         </select>
       </label>
       <Input label="Form cue" value={v.cue} onChange={(x) => setV({ ...v, cue: x })} max={240} />

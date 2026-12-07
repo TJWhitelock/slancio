@@ -109,7 +109,7 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'setup@example.com');
-  await page.click('text=Set up my plan');
+  await page.click('text=Build my plan');
   await expect(page.getByRole('heading', { name: 'What do you want to track?' })).toBeVisible();
   // The step bar has one mark per step, filling the bar on one line.
   const marks = page.locator('.strip.steps span');
@@ -126,7 +126,8 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
     expect(g.tops).toBe(1);
     expect(g.gap).toBeLessThanOrEqual(1);
   };
-  await fitsOneLine(6);
+  // Everything on: what to track, your day, training, study, goal, food, habits, check.
+  await fitsOneLine(8);
   await setSwitch(page, 'Training', false);
   await setSwitch(page, 'Daily habits', false);
   await page.getByLabel('Don’t track food').check();
@@ -140,7 +141,7 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
   await next.click(); // to Your day
   await expect(page.getByRole('heading', { name: 'Your day' })).toBeVisible();
   await next.click(); // Training is skipped: straight to Study
-  await expect(page.getByRole('heading', { name: /^Study/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your study' })).toBeVisible();
   // Going back and switching training on brings its step back; switching it off again skips it again.
   const back = page.getByRole('button', { name: 'Back' });
   await back.click();
@@ -154,7 +155,7 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
   await setSwitch(page, 'Training', false);
   await next.click();
   await next.click();
-  await expect(page.getByRole('heading', { name: /^Study/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your study' })).toBeVisible();
   await page.locator('input[type=number]').first().fill('10');
   await next.click();
   await expect(page.getByRole('heading', { name: 'Your goal' })).toBeVisible();
@@ -166,5 +167,10 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
   await expect(page.locator('#tabs')).toBeVisible();
   expect(await tabNames(page)).toEqual(['Home', 'Today', 'Progress']);
   expect(await ringKey(page)).toEqual(['Plan']);
+  // Nothing logged yet: Progress says what will appear, not a page of empty charts.
+  await page.click('#tabs button:has-text("Progress")');
+  await expect(page.getByRole('heading', { name: 'Your progress starts here' })).toBeVisible();
+  await expect(page.getByText(/study hours against your target/)).toBeVisible();
+  await expect(page.getByText(/your lifts going up/)).toHaveCount(0);
   await page.context().close();
 });

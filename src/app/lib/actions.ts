@@ -228,7 +228,8 @@ export const dismissCard = (k: string): void => body.dismissCard(k, today());
 /* ----- settings and editors ----- */
 export const setNumSetting = (k: NumSetting, raw: string): void => plan.setNumSetting(k, raw);
 export const setDateSetting = (k: 'start' | 'exam', raw: string): void => plan.setDateSetting(k, raw);
-export const setTextSetting = (k: 'goal' | 'className', raw: string): void => plan.setTextSetting(k, raw);
+export const setTextSetting = (k: 'goal' | 'className' | 'examName', raw: string): void => plan.setTextSetting(k, raw);
+export const setPlanWeeks = (n: number): void => plan.setPlanWeeks(n);
 export const setPick = (weekday: number, s: Slot, v: string): void => plan.setPick(weekday, s, v);
 export const setLook = (l: Look): void => plan.setLook(l);
 export const setMatchPhone = (on: boolean): void => plan.setMatchPhone(on);

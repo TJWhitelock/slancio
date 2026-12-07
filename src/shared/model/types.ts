@@ -85,6 +85,10 @@ export interface Track {
 export interface Settings extends Record<NumSetting, number> {
   start: string;
   exam: string;
+  /** What the exam is called, e.g. "SQE1". */
+  examName: string;
+  /** How long the plan runs, in weeks (4 to 52). */
+  weeks: number;
   weighDays: number[];
   look: Look;
   /** When on, a light palette turns into its dark partner while the phone is in dark mode. */

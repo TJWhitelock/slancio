@@ -4,7 +4,17 @@ import { buildPlan, defaultAnswers, type SetupAnswers } from '../../lib/setup.ts
 import { setPlan } from '../../lib/docs.ts';
 import { go, toast } from '../../lib/ui.ts';
 
-import { CheckStep, DayStep, FoodStep, type SetAnswer, StudyStep, TrackStep, TrainingStep } from './steps.tsx';
+import {
+  CheckStep,
+  DayStep,
+  FoodStep,
+  GoalStep,
+  HabitsStep,
+  type SetAnswer,
+  StudyStep,
+  TrackStep,
+  TrainingStep,
+} from './steps.tsx';
 import { Welcome } from './welcome.tsx';
 
 export function Onboarding(): ReactNode {
@@ -17,7 +27,9 @@ export function Onboarding(): ReactNode {
     'day',
     ...(a.track.train ? ['training'] : []),
     ...(a.track.study ? ['study'] : []),
-    'food',
+    'goal',
+    ...(a.track.food !== 'off' ? ['food'] : []),
+    ...(a.track.habits ? ['habits'] : []),
     'check',
   ] as const;
   const STEPS = order.length,
@@ -78,8 +90,12 @@ export function Onboarding(): ReactNode {
       <TrainingStep a={a} set={set} nav={nav} />
     ) : at === 'study' ? (
       <StudyStep a={a} set={set} nav={nav} />
+    ) : at === 'goal' ? (
+      <GoalStep a={a} set={set} nav={nav} />
     ) : at === 'food' ? (
       <FoodStep a={a} set={set} setA={setA} nav={nav} />
+    ) : at === 'habits' ? (
+      <HabitsStep a={a} set={set} nav={nav} />
     ) : (
       <CheckStep a={a} nav={nav} />
     );

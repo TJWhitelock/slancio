@@ -81,15 +81,17 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     "a second person sees a blank set-up, not Alex's plan",
     (await t.locator('text=Welcome to Slancio').count()) === 1,
   );
-  await t.click('text=Set up my plan');
+  await t.click('text=Build my plan');
   check('set-up starts by asking what to track', (await t.locator('text=What do you want to track?').count()) === 1);
   await t.click('button:has-text("Next")');
   await t.click('button:has-text("Next")');
   await t.fill('input[placeholder="e.g. Reformer Pilates"]', 'Spin');
   await t.click('button:has-text("Next")');
   await t.fill('input[type=number] >> nth=0', '5');
-  await t.click('button:has-text("Next")');
-  await t.click('button:has-text("Next")');
+  await t.click('button:has-text("Next")'); // to Your goal
+  await t.click('button:has-text("Next")'); // to Food targets
+  await t.click('button:has-text("Next")'); // to Daily habits
+  await t.click('button:has-text("Next")'); // to Check your plan
   check('set-up shows a plan preview before creating it', (await t.locator('text=Check your plan').count()) === 1);
   await t.click('text=Create my plan');
   await t.waitForTimeout(1800);

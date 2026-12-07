@@ -25,6 +25,14 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
 test('Progress: range, summary, and each section', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
+  // A brand-new account sees what will appear, then the charts once something is logged.
+  const fresh = page.getByRole('heading', { name: 'Your progress starts here' });
+  await expect(fresh).toBeVisible();
+  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  const w = page.getByLabel(/^Weight on .* in kg$/).first();
+  await w.fill('67.5');
+  await w.blur();
+  await page.click('.seg button:has-text("Charts")');
   const range = page.getByRole('group', { name: 'Time range' }).getByRole('button');
   expect((await range.allInnerTexts()).map((x) => x.trim())).toEqual(['Month', '3 months', 'All']);
   await expect(page.locator('.summary')).toBeVisible();
@@ -36,13 +44,9 @@ test('Progress: range, summary, and each section', async ({ browser, baseURL }) 
   expect(n).toBeGreaterThan(0);
   await expect(grid.getByRole('listitem').last()).toContainText(/today|on plan|not on plan|nothing planned/);
   await expect(page.locator('.planline')).toContainText(/\d+ of \d+ days?|Nothing to count yet/);
-
-  // Log a weigh-in today, and the weight chart appears.
-  await page.click('.seg button:has-text("Log body")');
-  const w = page.getByLabel(/^Weight on .* in kg$/).first();
-  await w.fill('67.5');
-  await w.blur();
-  await page.click('.seg button:has-text("Charts")');
+  // The weekly tile leads with days on plan, not a streak.
+  await expect(page.locator('.tile', { hasText: 'This week' })).toContainText(/\d+ of \d+ days on plan/);
+  await expect(page.locator('.tile', { hasText: /^Streak/ })).toHaveCount(0);
   await expect(page.locator('.chart svg[aria-label="Weight trend"]')).toBeVisible();
   await page.context().close();
 });

@@ -459,3 +459,11 @@ td.r{white-space:nowrap}
 .demo .head{fill:var(--bg);stroke:var(--ink);stroke-width:3}
 .demo .floor{stroke:var(--line);stroke-width:1.5}
 .points{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+
+.preview3{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.preview3 li{display:flex;gap:12px;align-items:center}
+.preview3 .ic{flex:none;width:40px;height:40px;border-radius:var(--r2);background:var(--accent-soft);display:grid;place-items:center}
+.preview3 .ic svg{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.preview3 .lbl{display:flex;flex-direction:column}
+.welcome .center{text-align:center}
+.self-center{align-self:center}
