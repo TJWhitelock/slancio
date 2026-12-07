@@ -82,7 +82,7 @@ describe('hostile data', () => {
     const c = cleanDocs(hostile).cfg?.data;
     expect(({} as Record<string, unknown>).isAdmin).toBeUndefined();
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-    expect(c?.settings.accent).toBe('plum');
+    expect(c?.settings.look).toBe('berry');
     expect(c?.settings.kcal).toBeLessThanOrEqual(20_000);
     expect(c?.settings.protein).toBeGreaterThanOrEqual(0);
     const b = c?.schedule[1]?.[0];

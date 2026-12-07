@@ -3,10 +3,10 @@
 // so a damaged or malicious file cannot put code or odd values into the app.
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
-import { ACC, KINDS, OFFS, SLOTS, defaultCfg } from './defaults.ts';
+import { KINDS, LOOKS, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import {
   NUM_SETTINGS,
-  type Accent,
+  type Look,
   type AnyStored,
   type Block,
   type Body,
@@ -31,6 +31,7 @@ import {
 type Obj = Record<string, unknown>;
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
+const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
 
 export const cleanText = (v: unknown, n = 120): string =>
   (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '')
@@ -78,7 +79,14 @@ export function cleanCfg(raw: unknown): Cfg {
     .map((x) => cleanNum(x, 0, 6))
     .filter((x): x is number => x != null)
     .map(Math.round);
-  st.accent = typeof s.accent === 'string' && own(ACC, s.accent) ? (s.accent as Accent) : 'plum';
+  // The old four colours (before palettes) still load, so older plans, backups and profile files keep their look.
+  st.look =
+    typeof s.look === 'string' && own(LOOKS, s.look)
+      ? (s.look as Look)
+      : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
+        ? (OLD_COLOURS[s.accent] as Look)
+        : 'berry';
+  st.matchPhone = s.matchPhone !== false;
   st.goal = cleanText(s.goal, 200);
   st.className = cleanText(s.className, 30) || 'Class';
   st.show = {};

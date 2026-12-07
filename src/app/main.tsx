@@ -5,7 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { emit } from './lib/events.ts';
 import { bootTimeout, loadPhoneCopy, pull, pushAll } from './lib/sync.ts';
 import { setUi, type Tab } from './lib/ui.ts';
-import { applyAccent } from './lib/theme.ts';
+import { applyLook } from './lib/theme.ts';
 import './styles.css';
 
 const TABS: readonly Tab[] = ['today', 'gym', 'food', 'progress', 'more'];
@@ -39,7 +39,7 @@ if (window.top !== window.self) {
     else void pull();
   });
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    applyAccent();
+    applyLook();
     emit();
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

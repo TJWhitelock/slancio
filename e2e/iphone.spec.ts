@@ -87,9 +87,40 @@ const tickContrast = (page: Page, selector: string): Promise<number> =>
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
 
+test('Match my phone shows Night on a dark phone, and Berry when it is turned off', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, true);
+  const look = () =>
+    page.evaluate(() => ({
+      bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+      mode: document.documentElement.getAttribute('data-mode'),
+      bar: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute('content')),
+    }));
+  expect(await look()).toEqual({ bg: '#0f0e12', mode: 'dark', bar: ['#0f0e12', '#0f0e12'] });
+  // When the plan was last saved to the account, so each switch change can be waited for before going on.
+  const saved = async (): Promise<number> =>
+    ((await (await page.request.get('/__db')).json()) as { user: string; name: string; t: number }[]).find(
+      (r) => r.user === USER && r.name === 'cfg',
+    )?.t ?? 0;
+  await page.click('#tabs button:has-text("Settings")');
+  const sw = page.locator('button[role="switch"]:has-text("Match my phone")');
+  let t = await saved();
+  await sw.click();
+  await expect.poll(async () => (await look()).bg).toBe('#f5f3ee');
+  expect((await look()).mode).toBe('light');
+  await expect.poll(saved, { timeout: 10000 }).not.toBe(t);
+  t = await saved();
+  await sw.click(); // back on, as the other tests on this account expect
+  await expect.poll(async () => (await look()).bg).toBe('#0f0e12');
+  await expect.poll(saved, { timeout: 10000 }).not.toBe(t);
+  await page.context().close();
+});
+
 test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, true);
+  // Check it really is showing a dark palette, so this test can't quietly end up testing a light one.
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
   await page.locator('button.rowbtn').first().click();
   expect(await tickContrast(page, '.tick.on')).toBeGreaterThanOrEqual(4.5);
   // The big tick on Food (and on a finished workout).

@@ -12,7 +12,7 @@ const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 // Field names the cleaner reads, so random objects often look like real data and reach the deeper rules.
 const FIELDS = (
-  'accent body cards cfg checks className cue done exam extra flags food from goal gym habits hi id items ' +
+  'accent body cards cfg checks className cue done exam extra flags food from goal gym habits hi id items look matchPhone ' +
   'kcal kind label list lo meals meas mins n name off order period pick picks schedule sets settings show ' +
   'skip start step t text title to txt w weighDays workouts data'
 ).split(' ');

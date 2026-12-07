@@ -45,7 +45,7 @@ describe('cleaning loaded data', () => {
     expect(c.settings.kcal).toBe(20000);
     expect(c.settings.protein).toBe(0);
     expect(c.settings.goal.length).toBe(200);
-    expect(c.settings.accent).toBe('plum');
+    expect(c.settings.look).toBe('berry');
   });
   it('strips control characters', () => {
     expect(cleanCfg({ settings: { goal: 'a\u0000b\u001bc' } }).settings.goal).toBe('a b c');

@@ -1,5 +1,5 @@
 import { today, wkStart } from './dates.ts';
-import type { Accent, Block, Cfg, Exercise, Kind, Slot } from './types.ts';
+import type { Block, Cfg, Exercise, Kind, Look, Slot } from './types.ts';
 
 /** The shape of every plan: 26 weeks in three blocks. The first two weeks settle in, and the last week of
  *  blocks 1 and 2 is lighter. Lighter weeks belong to the block they end. */
@@ -35,13 +35,114 @@ export const MAC = {
 } as const;
 export type MacKey = keyof typeof MAC;
 
-// Accent colours: [accent, soft, ink] for light and dark.
-export const ACC: Record<Accent, { l: [string, string, string]; d: [string, string, string] }> = {
-  plum: { l: ['#6b2d5c', '#f0e3ec', '#ffffff'], d: ['#e3a2cf', '#3a2536', '#2a1024'] },
-  teal: { l: ['#0f6b6b', '#dcefee', '#ffffff'], d: ['#7fd6d2', '#16383a', '#062a2a'] },
-  indigo: { l: ['#3b3fa8', '#e4e5f7', '#ffffff'], d: ['#aab0ff', '#262a52', '#0f1240'] },
-  rust: { l: ['#a2401f', '#f8e4dc', '#ffffff'], d: ['#f2a587', '#46261a', '#3a1206'] },
+// Colour palettes. Each sets every colour the app uses; plan, train, eat and move are the day ring's four parts.
+// Plain #rrggbb only (test/look.test.ts checks this and the 4.5:1 contrast of text and buttons).
+const LIGHT_STATUS = {
+  good: '#1f7a4d',
+  'on-good': '#ffffff',
+  'good-soft': '#dff1e7',
+  warn: '#8f5200',
+  'warn-soft': '#fbecd2',
+  bad: '#b3261e',
+  s1: '#2a78d6',
+  s2: '#eb6834',
 };
+const DARK_STATUS = {
+  good: '#5fce94',
+  'on-good': '#0b2a1a',
+  'good-soft': '#1d3a2b',
+  warn: '#f0b354',
+  'warn-soft': '#40301a',
+  bad: '#ffb4ab',
+  s1: '#3987e5',
+  s2: '#d95926',
+};
+export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; tokens: Record<string, string> }> = {
+  berry: {
+    name: 'Berry',
+    dark: false,
+    partner: 'night',
+    tokens: {
+      bg: '#f5f3ee',
+      card: '#ffffff',
+      ink: '#15141a',
+      ink2: '#5e5a66',
+      line: '#e7e3db',
+      accent: '#b0275f',
+      'accent-ink': '#ffffff',
+      'accent-soft': '#f3dce6',
+      ...LIGHT_STATUS,
+      plan: '#b0275f',
+      train: '#e0662f',
+      eat: '#2e8a6b',
+      move: '#3866d6',
+    },
+  },
+  night: {
+    name: 'Night',
+    dark: true,
+    partner: 'berry',
+    tokens: {
+      bg: '#0f0e12',
+      card: '#1b1920',
+      ink: '#f4f2f7',
+      ink2: '#b3aebd',
+      line: '#2a2730',
+      accent: '#e66a9b',
+      'accent-ink': '#14060c',
+      'accent-soft': '#3a1f2c',
+      ...DARK_STATUS,
+      plan: '#e66a9b',
+      train: '#f08a5d',
+      eat: '#4cc29a',
+      move: '#6f95f2',
+    },
+  },
+  sage: {
+    name: 'Sage',
+    dark: false,
+    partner: 'ocean',
+    tokens: {
+      bg: '#f1f3ee',
+      card: '#ffffff',
+      ink: '#141a16',
+      ink2: '#55605a',
+      line: '#dfe4dc',
+      accent: '#2f6b4f',
+      'accent-ink': '#ffffff',
+      'accent-soft': '#dcebe2',
+      ...LIGHT_STATUS,
+      plan: '#2f6b4f',
+      train: '#d9822b',
+      eat: '#b8902a',
+      move: '#4a73c9',
+    },
+  },
+  ocean: {
+    name: 'Ocean',
+    dark: true,
+    partner: 'sage',
+    tokens: {
+      bg: '#0b1220',
+      card: '#131c2e',
+      ink: '#eef3fa',
+      ink2: '#a9b5c8',
+      line: '#1f2a40',
+      accent: '#4fa3f7',
+      'accent-ink': '#06121f',
+      'accent-soft': '#16304d',
+      ...DARK_STATUS,
+      plan: '#4fa3f7',
+      train: '#f4a259',
+      eat: '#5fd3a5',
+      move: '#b49cff',
+    },
+  },
+};
+/** The palette to show: a light palette turns into its dark partner when Match my phone is on and the phone is dark. */
+export function effectiveLook(look: Look, matchPhone: boolean, phoneDark: boolean): Look {
+  return matchPhone && phoneDark && !LOOKS[look].dark ? LOOKS[look].partner : look;
+}
 
 // The general starter plan used by the setup screens. A personal plan arrives in a profile file.
 export function defaultCfg(): Cfg {
@@ -84,7 +185,8 @@ export function defaultCfg(): Cfg {
       fat: 70,
       fibre: 30,
       brisk: 150,
-      accent: 'plum',
+      look: 'berry',
+      matchPhone: true,
       show: { steps: true, brisk: true, weigh: true, period: false },
       goal: '',
       className: 'Class',
