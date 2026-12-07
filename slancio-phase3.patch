@@ -1,0 +1,1089 @@
+diff --git a/e2e/train.spec.ts b/e2e/train.spec.ts
+new file mode 100644
+index 0000000..5e23c9a
+--- /dev/null
++++ b/e2e/train.spec.ts
+@@ -0,0 +1,75 @@
++// Train: a whole workout from start to the finished screen, with the timer, exercise chips and "How did it feel?".
++import { test, expect, type Browser, type Page } from '@playwright/test';
++import { fixtureProfile } from './fixture.ts';
++
++const USER = 'train@example.com';
++
++async function open(browser: Browser, baseURL: string): Promise<Page> {
++  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
++  await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
++  const page = await ctx.newPage();
++  await page.goto('/');
++  const welcome = page.getByText('Import a profile');
++  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
++  if (await welcome.isVisible()) {
++    await welcome.click();
++    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
++    await page.click('text=Import and start');
++  }
++  await expect(page.locator('#tabs')).toBeVisible();
++  return page;
++}
++
++test('a workout from start to finish', async ({ browser, baseURL }) => {
++  if (!baseURL) throw new Error('no baseURL');
++  const page = await open(browser, baseURL);
++  await page.click('#tabs button:has-text("Train")');
++  // Start a lifting workout (the suggestion may be the class, so pick a workout chip if needed).
++  const start = page.getByRole('button', { name: 'Start workout' });
++  await expect(start.or(page.locator('.chips button')).first()).toBeVisible();
++  if (await start.isVisible()) await start.click();
++  else await page.locator('.chips button').first().click();
++
++  // While training: a running clock, and the exercises as named chips.
++  await expect(page.locator('.wclock')).toContainText(/Workout time: \d+:\d\d/);
++  const chips = page.getByRole('group', { name: 'Exercises' }).getByRole('button');
++  expect(await chips.count()).toBeGreaterThan(1);
++  await expect(chips.first()).toHaveAttribute('aria-current', 'step');
++  expect((await chips.nth(1).innerText()).trim().length).toBeGreaterThan(3); // a name, not just a number
++
++  // Log a set: its round tick turns on, and the rest timer says what comes next.
++  await page.getByRole('button', { name: 'Set 1 done' }).click();
++  await expect(page.getByRole('button', { name: 'Set 1 done' })).toHaveAttribute('aria-pressed', 'true');
++  await expect(page.locator('.restdock')).toContainText('Next:');
++  await expect(chips.first()).toHaveAttribute('aria-current', 'step');
++
++  // Finish: the finished screen shows what was done.
++  await page.click('text=Show whole workout');
++  await page.getByRole('button', { name: 'Finish workout' }).click();
++  await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
++  for (const l of ['Time', 'Lifted', 'Sets']) await expect(page.locator('.donestats').getByText(l)).toBeVisible();
++  await expect(page.locator('.donestats')).toContainText('1 of');
++  await expect(page.locator('.donestats')).toContainText(/\d+ min/); // started and finished on this phone
++
++  // How did it feel: one answer at a time, and it is saved.
++  const feel = page.getByRole('group', { name: 'How did it feel?' });
++  await feel.getByRole('button', { name: 'Just right' }).click();
++  await expect(feel.getByRole('button', { name: 'Just right' })).toHaveAttribute('aria-pressed', 'true');
++  const saved = async (): Promise<number> =>
++    ((await (await page.request.get('/__db')).json()) as { user: string; name: string; t: number }[])
++      .filter((r) => r.user === USER && r.name.startsWith('m-'))
++      .reduce((m, r) => Math.max(m, r.t), 0);
++  const before = await saved();
++  await feel.getByRole('button', { name: 'Hard' }).click();
++  await expect(feel.getByRole('button', { name: 'Just right' })).toHaveAttribute('aria-pressed', 'false');
++  await expect.poll(saved, { timeout: 10000 }).toBeGreaterThan(before); // saved to the account
++  await page.reload();
++  await expect(
++    page.getByRole('group', { name: 'How did it feel?' }).getByRole('button', { name: 'Hard' }),
++  ).toHaveAttribute('aria-pressed', 'true');
++
++  // Not finished after all: back to the workout.
++  await page.getByRole('button', { name: 'Not finished? Carry on' }).click();
++  await expect(page.getByRole('heading', { name: 'Workout done' })).toHaveCount(0);
++  await page.context().close();
++});
+diff --git a/playwright.config.ts b/playwright.config.ts
+index 5f984fa..055f08c 100644
+--- a/playwright.config.ts
++++ b/playwright.config.ts
+@@ -18,7 +18,8 @@ export default defineConfig({
+     reuseExistingServer: false,
+     env: {
+       SLANCIO_TEST: '1',
+-      SLANCIO_ALLOWED: 'alex@example.com,sam@example.com,new@example.com,phone@example.com,home@example.com',
++      SLANCIO_ALLOWED:
++        'alex@example.com,sam@example.com,new@example.com,phone@example.com,home@example.com,train@example.com',
+     },
+   },
+ });
+diff --git a/src/app/components/Overlays.tsx b/src/app/components/Overlays.tsx
+index d3c4225..54b778c 100644
+--- a/src/app/components/Overlays.tsx
++++ b/src/app/components/Overlays.tsx
+@@ -6,7 +6,7 @@ import { addRest, buzz, rest, runUndo, stopRest, toast, toastMsg, toastUndo, ui
+  * The rest countdown. During a workout shown one exercise at a time it sits inside the exercise card (docked);
+  * everywhere else it floats above the tabs.
+  */
+-export function RestTimer({ docked }: { docked?: boolean }): ReactNode {
++export function RestTimer({ docked, next }: { docked?: boolean; next?: string }): ReactNode {
+   const [, tick] = useState(0);
+   const inCard = ui.tab === 'gym' && !ui.gymShowAll;
+   const on = rest.end > 0 && (docked ? inCard : !inCard);
+@@ -35,7 +35,7 @@ export function RestTimer({ docked }: { docked?: boolean }): ReactNode {
+         <b className="t num">
+           {Math.floor(left / 60)}:{pad(left % 60)}
+         </b>
+-        <span>Rest, then next set</span>
++        <span>{next ? `Next: ${next}` : 'Rest, then next set'}</span>
+         <button type="button" onClick={() => addRest(30)}>
+           +30 s
+         </button>
+diff --git a/src/app/lib/actions.ts b/src/app/lib/actions.ts
+index 18a3432..8a528ec 100644
+--- a/src/app/lib/actions.ts
++++ b/src/app/lib/actions.ts
+@@ -3,7 +3,8 @@
+ // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
+ import { addD, today } from '../../shared/model/dates.ts';
+ import { CLASS_ID } from '../../shared/model/defaults.ts';
+-import type { DocName, Kind, Look, NumSetting, Off, Slot } from '../../shared/model/types.ts';
++import type { DocName, Feel, Kind, Look, NumSetting, Off, Slot } from '../../shared/model/types.ts';
++import { resetClock, startClock, stopClock, unstopClock } from './clock.ts';
+ import * as body from './changes/body.ts';
+ import * as day from './changes/day.ts';
+ import * as files from './changes/files.ts';
+@@ -153,16 +154,27 @@ export function deleteFood(i: number): void {
+ export function train(choice: string): void {
+   stopRest();
+   setUi({ sheet: null, gymStep: 0 });
++  // A different workout (or none) starts the clock afresh.
++  if ((readDay(date()).gym?.choice ?? '') !== choice) resetClock(date());
+   gym.train(date(), choice);
++  // The workout clock runs on this phone from the moment a workout is started today.
++  if (choice && choice !== 'none' && choice !== CLASS_ID && date() === today()) startClock(date());
+   // A workout opens the Gym screen. The class is just logged, unless it was chosen on Today.
+   if (choice && choice !== 'none' && (choice !== CLASS_ID || ui.tab === 'today')) go('gym');
+ }
+ export function toggleGymDone(): void {
+-  if (!gym.toggleGymDone(date())) return;
++  const done = gym.toggleGymDone(date());
++  // Only today's clock: finishing (or carrying on with) an older day must not stamp a time days later.
++  if (date() === today()) {
++    if (done) stopClock(date());
++    else if (done === false) unstopClock(date());
++  }
++  if (!done) return;
+   stopRest();
+   buzz([30, 40, 30]);
+   toast(readDay(date()).gym?.choice === CLASS_ID ? `${classLabel()} class logged` : 'Workout logged. Well done.');
+ }
++export const setFeel = (feel: Feel): void => gym.setFeel(date(), feel);
+ export const stepSet = (ex: string, i: number, k: 'w' | 'r', dir: 1 | -1, current: number | null): void =>
+   gym.stepSet(date(), ex, i, k, dir, current);
+ export const typeSet = (ex: string, i: number, k: 'w' | 'r', v: number | null): void =>
+@@ -173,7 +185,10 @@ export function toggleSet(ex: string, i: number, reps: number | null, weight: nu
+     toast(r.problem);
+     return;
+   }
+-  if (r.done) buzz();
++  if (r.done) {
++    buzz();
++    if (date() === today()) startClock(date()); // in case the workout was started on another phone
++  }
+   if (r.rest) startRest(r.rest);
+   else stopRest();
+ }
+diff --git a/src/app/lib/changes/gym.ts b/src/app/lib/changes/gym.ts
+index 84dc67d..7ee86ab 100644
+--- a/src/app/lib/changes/gym.ts
++++ b/src/app/lib/changes/gym.ts
+@@ -1,6 +1,6 @@
+ // Changes to a day's training: which session, each set's weight and reps, and finishing.
+ import { restSeconds } from '../../../shared/model/defaults.ts';
+-import type { SetLog } from '../../../shared/model/types.ts';
++import type { Feel, SetLog } from '../../../shared/model/types.ts';
+ import { editDay, saveDay } from '../docs.ts';
+ import { exDone, exFor } from '../plan.ts';
+ 
+@@ -12,10 +12,24 @@ export function train(day: string, choice: string): void {
+   else if (choice === 'none') r.gym = { choice: 'none' };
+   else {
+     const keep = r.gym?.choice === choice;
+-    r.gym = { choice, done: keep ? !!r.gym?.done : false, sets: (keep && r.gym?.sets) || {} };
++    const feel = keep ? r.gym?.feel : undefined;
++    r.gym = {
++      choice,
++      done: keep ? !!r.gym?.done : false,
++      sets: (keep && r.gym?.sets) || {},
++      ...(feel ? { feel } : {}),
++    };
+   }
+   saveDay(day);
+ }
++/** How the workout felt; the same answer again clears it. */
++export function setFeel(day: string, feel: Feel): void {
++  const r = editDay(day);
++  if (!r.gym) return;
++  if (r.gym.feel === feel) delete r.gym.feel;
++  else r.gym.feel = feel;
++  saveDay(day);
++}
+ /** Returns whether the session is now marked done (null if no session is chosen). */
+ export function toggleGymDone(day: string): boolean | null {
+   const r = editDay(day);
+diff --git a/src/app/lib/clock.ts b/src/app/lib/clock.ts
+new file mode 100644
+index 0000000..90a3b09
+--- /dev/null
++++ b/src/app/lib/clock.ts
+@@ -0,0 +1,59 @@
++// The workout clock: when today's workout started and finished, kept on this phone only. It is not part of the
++// person's saved data (it isn't synced or backed up), and it is cleared with everything else on sign-out.
++import { CLOCK, lsPut, readJson } from './storage.ts';
++
++type Times = { s?: number; e?: number };
++const KEEP = 14; // the most recent workout days
++const DAY = /^\d{4}-\d{2}-\d{2}$/;
++const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
++
++function all(): Record<string, Times> {
++  const out: Record<string, Times> = {};
++  for (const [d, v] of Object.entries(readJson(CLOCK))) {
++    if (!DAY.test(d) || !v || typeof v !== 'object') continue;
++    const x = v as Record<string, unknown>;
++    if (!ok(x.s)) continue;
++    out[d] = ok(x.e) && x.e >= x.s ? { s: x.s, e: x.e } : { s: x.s };
++  }
++  return out;
++}
++function save(c: Record<string, Times>): void {
++  const keep = Object.keys(c).sort().reverse().slice(0, KEEP);
++  lsPut(CLOCK, JSON.stringify(Object.fromEntries(keep.map((d) => [d, c[d]]))));
++}
++
++export const clockOf = (d: string): Times => all()[d] ?? {};
++/** Starts the clock for a day, unless it is already running or has run. */
++export function startClock(d: string, now = Date.now()): void {
++  const c = all();
++  if (c[d]?.s != null) return;
++  c[d] = { s: now };
++  save(c);
++}
++export function stopClock(d: string, now = Date.now()): void {
++  const c = all(),
++    t = c[d];
++  if (t?.s == null) return;
++  c[d] = { s: t.s, e: Math.max(t.s, now) };
++  save(c);
++}
++/** Forgets a day's times: the workout was changed or cancelled, so a new one starts fresh. */
++export function resetClock(d: string): void {
++  const c = all();
++  if (!c[d]) return;
++  delete c[d];
++  save(c);
++}
++/** The workout was marked not finished after all: keep counting. */
++export function unstopClock(d: string): void {
++  const c = all(),
++    t = c[d];
++  if (t?.s == null) return;
++  c[d] = { s: t.s };
++  save(c);
++}
++/** Seconds so far (or the time it took, once finished); null when this phone has no start time. */
++export function elapsed(d: string, now = Date.now()): number | null {
++  const t = clockOf(d);
++  return t.s == null ? null : Math.max(0, Math.round(((t.e ?? now) - t.s) / 1000));
++}
+diff --git a/src/app/lib/storage.ts b/src/app/lib/storage.ts
+index 2d23af6..24d6322 100644
+--- a/src/app/lib/storage.ts
++++ b/src/app/lib/storage.ts
+@@ -11,7 +11,9 @@ export const WHO = `${LS}who`; // the email this phone's copy belongs to
+ export const SV = `${LS}sv`; // the server version this phone last had, per document
+ export const DIRTY = `${LS}dirty`; // which days (or the whole document) changed here and aren't saved yet
+ export const SEEN = `${LS}seen`; // when the server last confirmed this phone's sign-in
+-export const BOOKKEEPING: ReadonlySet<string> = new Set([PEND, WHO, SV, DIRTY, SEEN]);
++/** When each recent workout started and finished on this phone (clock.ts). Not a document and never synced. */
++export const CLOCK = `${LS}clock`;
++export const BOOKKEEPING: ReadonlySet<string> = new Set([PEND, WHO, SV, DIRTY, SEEN, CLOCK]);
+ 
+ export function lsGet(k: string): string | null {
+   try {
+diff --git a/src/app/lib/train.ts b/src/app/lib/train.ts
+new file mode 100644
+index 0000000..4d1c140
+--- /dev/null
++++ b/src/app/lib/train.ts
+@@ -0,0 +1,86 @@
++// Train: what a session lifted, best sets, new bests and the history of one workout. Pure reads of the store.
++import { fmtS } from '../../shared/model/dates.ts';
++import type { GymLog } from '../../shared/model/types.ts';
++import { allDays, cfg, readDay } from './docs.ts';
++import { signed } from './home.ts';
++import { exerciseNames, liftSessions } from './stats.ts';
++
++/** A set as people say it: "20 kg × 12", "12 reps" with no weight, "30 s" for a timed hold. */
++export function setText(w: number | null | undefined, r: number, u?: 'sec'): string {
++  if (u === 'sec') return w ? `${w} kg × ${r} s` : `${r} s`;
++  return w ? `${w} kg × ${r}` : `${r} reps`;
++}
++
++/** Exercises timed in seconds, across every workout. */
++const timed = (): Set<string> =>
++  new Set(
++    Object.values(cfg().workouts)
++      .flatMap((w) => w.items)
++      .filter((e) => e.u === 'sec')
++      .map((e) => e.id),
++  );
++
++/** Kg lifted (weight × reps of every set done; timed holds count as sets but not as kg) and how many sets were done. */
++export function sessionTotals(g: GymLog | undefined): { kg: number; sets: number } {
++  const secs = timed();
++  let kg = 0,
++    sets = 0;
++  for (const [id, list] of Object.entries(g?.sets ?? {}))
++    for (const x of list)
++      if ((x.r ?? 0) > 0) {
++        sets++;
++        if (!secs.has(id)) kg += (x.w ?? 0) * (x.r ?? 0);
++      }
++  return { kg: Math.round(kg), sets };
++}
++
++export interface Best {
++  w: number;
++  r: number;
++  d: string;
++}
++/** The best set before a day: the heaviest, then the most reps at that weight, and the first day it was done. */
++export function bestBefore(ex: string, d: string): Best | null {
++  let best: Best | null = null;
++  for (const s of (liftSessions()[ex] ?? []).filter((x) => x.d < d).sort((a, b) => a.d.localeCompare(b.d)))
++    if (!best || s.top > best.w || (s.top === best.w && s.reps > best.r)) best = { w: s.top, r: s.reps, d: s.d };
++  return best;
++}
++
++/** Sets on a day that beat the best from before it, in the workout's order. A first ever session isn't a "best". */
++export function newBests(d: string): { id: string; name: string; set: string; up: string; was: string }[] {
++  const g = readDay(d).gym;
++  if (!g?.sets) return [];
++  const items = cfg().workouts[g.choice]?.items ?? [],
++    names = exerciseNames(),
++    order = [...items.map((e) => e.id), ...Object.keys(g.sets).filter((id) => !items.some((e) => e.id === id))];
++  const out: { id: string; name: string; set: string; up: string; was: string }[] = [];
++  for (const id of order) {
++    const done = (g.sets[id] ?? []).filter((x) => (x.r ?? 0) > 0);
++    if (!done.length) continue;
++    const w = Math.max(...done.map((x) => x.w ?? 0)),
++      r = Math.max(...done.filter((x) => (x.w ?? 0) === w).map((x) => x.r ?? 0)),
++      best = bestBefore(id, d);
++    if (!best || !(w > best.w || (w === best.w && r > best.r))) continue;
++    const dr = r - best.r,
++      u = items.find((e) => e.id === id)?.u ?? (timed().has(id) ? 'sec' : undefined);
++    out.push({
++      id,
++      name: names[id] ?? id,
++      set: setText(w, r, u),
++      up: w > best.w ? signed(w - best.w, ' kg') : u === 'sec' ? `+${dr} s` : `+${dr} ${dr === 1 ? 'rep' : 'reps'}`,
++      was: fmtS(best.d),
++    });
++  }
++  return out;
++}
++
++/** Kg lifted in the last sessions of one workout up to a day, oldest first. Sessions with nothing lifted are left out. */
++export function workoutHistory(choice: string, d: string, n = 6): { d: string; kg: number }[] {
++  return allDays()
++    .filter((x) => x <= d && readDay(x).gym?.choice === choice)
++    .sort()
++    .map((x) => ({ d: x, kg: sessionTotals(readDay(x).gym).kg }))
++    .filter((x) => x.kg > 0)
++    .slice(-n);
++}
+diff --git a/src/app/styles.css b/src/app/styles.css
+index f4c3de1..bae0e53 100644
+--- a/src/app/styles.css
++++ b/src/app/styles.css
+@@ -119,11 +119,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weig
+ 
+ .exnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px 4px}
+ .exnav::-webkit-scrollbar{display:none}
+-.exdot{flex:none;width:var(--tap);height:var(--tap);border-radius:var(--rf);border:2px solid var(--line);background:transparent;font-weight:700;font-size:var(--t2);color:var(--ink2)}
+ 
+-.exdot.done{background:var(--good);border-color:var(--good);color:var(--on-good)}
+-.exdot.on{border-color:var(--accent);color:var(--accent)}
+-.exdot.on.done{color:var(--on-good);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
+ .exn{font-size:var(--t5);line-height:1.1}
+ .hint{font-size:var(--t2);border-radius:var(--r1);padding:8px 10px;background:var(--accent-soft)}
+ .hint.up{background:var(--good-soft);color:var(--good);font-weight:700}
+@@ -135,7 +131,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weig
+ .stp button:active{background:var(--line)}
+ .stp input{border:0;background:transparent;text-align:center;padding:0;font-weight:700;font-size:var(--t3);width:100%;min-height:46px;border-radius:0;-moz-appearance:textfield}
+ .stp input::-webkit-outer-spin-button,.stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+-.setok{width:48px;height:46px;border-radius:var(--r1);border:2px solid var(--ink2);background:transparent;display:grid;place-items:center;padding:0}
++.setok{width:44px;height:44px;border-radius:50%;justify-self:center;border:2px solid var(--ink2);background:transparent;display:grid;place-items:center;padding:0}
+ .setok svg{width:22px;height:22px;stroke:var(--ink2);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.35}
+ .setok.on{background:var(--good);border-color:var(--good)}
+ .setok.on svg{stroke:var(--on-good);opacity:1}
+@@ -373,3 +369,25 @@ td.r{white-space:nowrap}
+ .weekdots li{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:var(--t1);font-weight:700;color:var(--ink2)}
+ .weekdots .miniring{width:30px;height:30px}
+ .weekdots li.missed .miniring .trk{stroke:var(--ink2);opacity:.45}
++
++/* ---------- Train ---------- */
++.exchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 14px;border-radius:var(--rf);border:1px solid var(--line);background:transparent;color:var(--ink2);font-weight:700;font-size:var(--t2);white-space:nowrap}
++.exchip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
++.exchip.done{background:var(--good-soft);border-color:var(--good-soft);color:var(--ink)}
++.exchip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
++.wclock{margin:0;font-family:var(--display);font-weight:700;font-size:var(--t4);color:var(--ink)}
++.best{margin:0;font-size:var(--t2);color:var(--ink2)}
++.best b{color:var(--ink)}
++.newbest{margin:0;padding:10px 12px;border-radius:var(--r1);background:var(--good-soft);color:var(--ink);font-size:var(--t2)}
++.donestats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 0}
++.donestats div{display:flex;flex-direction:column;gap:2px}
++.donestats dt{font-size:var(--t2);color:var(--ink2)}
++.donestats dd{margin:0;font-family:var(--display);font-weight:700;font-size:var(--t5)}
++.bests{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
++.bests li{display:grid;grid-template-columns:1fr auto;column-gap:8px}
++.bests li small{grid-column:1/-1;color:var(--ink2)}
++.volbars{list-style:none;margin:0;padding:0;display:flex;align-items:flex-end;gap:8px;min-height:110px}
++.volbars li{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:var(--t1);color:var(--ink2)}
++.volbars i{display:block;width:100%;max-width:44px;border-radius:6px 6px 2px 2px;background:var(--ink2);opacity:.45}
++.volbars li.now i{background:var(--train);opacity:1}
++.volbars li.now .kg,.volbars li.now .wk{color:var(--ink);font-weight:700}
+diff --git a/src/app/views/Gym.tsx b/src/app/views/Gym.tsx
+index 2ce60fb..f33dc8a 100644
+--- a/src/app/views/Gym.tsx
++++ b/src/app/views/Gym.tsx
+@@ -1,5 +1,5 @@
+-import type { ReactNode } from 'react';
+-import { fmtS, num } from '../../shared/model/dates.ts';
++import { useEffect, useState, type ReactNode } from 'react';
++import { fmtS, num, pad, today } from '../../shared/model/dates.ts';
+ import { CLASS_ID, meta, RULES0 } from '../../shared/model/defaults.ts';
+ import {
+   classLabel,
+@@ -22,6 +22,39 @@ import { Acc, Bar, Check, SaveOnLeave } from '../components/ui.tsx';
+ import type { Exercise, GymLog } from '../../shared/model/types.ts';
+ import { DateLine } from '../components/TopBar.tsx';
+ import { RestTimer } from '../components/Overlays.tsx';
++import { bestBefore, newBests, sessionTotals, setText, workoutHistory } from '../lib/train.ts';
++import { clockOf, elapsed } from '../lib/clock.ts';
++import type { Feel } from '../../shared/model/types.ts';
++
++const FEEL: Record<Feel, string> = { easy: 'Easy', right: 'Just right', hard: 'Hard' };
++
++/** "4:05" or "1:02:30". */
++const clockText = (s: number): string => {
++  const h = Math.floor(s / 3600),
++    m = Math.floor((s % 3600) / 60);
++  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
++};
++
++/** How long the workout has been going, from the start time kept on this phone. */
++function WorkoutClock({ d }: { d: string }): ReactNode {
++  const [, tick] = useState(0);
++  const s = elapsed(d),
++    // Only today's clock counts up; an older day that was never finished on this phone shows nothing.
++    running = s != null && clockOf(d).e == null && d === today();
++  useEffect(() => {
++    if (!running) return undefined;
++    const t = setInterval(() => tick((n) => n + 1), 1000);
++    return () => clearInterval(t);
++  }, [running]);
++  if (s == null || (clockOf(d).e == null && !running)) return null;
++  // Plain text with a hidden label, so screen readers read the time itself (a timer role with a label hides it).
++  return (
++    <p className="wclock">
++      <span className="sr">Workout time: </span>
++      <span className="num">{clockText(s)}</span>
++    </p>
++  );
++}
+ 
+ function warmLine(e: Exercise, tg: Target): ReactNode {
+   if (!meta(e).warm || !tg.w) return null;
+@@ -120,6 +153,7 @@ function ExCard({
+   g,
+   solo,
+   defOpen,
++  next,
+ }: {
+   e: Exercise;
+   idx: number;
+@@ -127,6 +161,7 @@ function ExCard({
+   g: GymLog;
+   solo: boolean;
+   defOpen?: boolean;
++  next?: Exercise;
+ }): ReactNode {
+   const d = ui.date,
+     tg = target(e, d),
+@@ -194,6 +229,7 @@ function ExCard({
+         {all ? <span className="pill">Done</span> : null}
+       </div>
+       <h2 className="exn">{e.n}</h2>
++      <Bests e={e} d={d} />
+       <div className={`hint${tg.up ? ' up' : ''}`}>{tg.txt}</div>
+       {lt}
+       <button type="button" className="link self-start" onClick={() => toggleOpen('howto', how)} aria-expanded={how}>
+@@ -207,7 +243,7 @@ function ExCard({
+       ) : null}
+       {head}
+       {rows}
+-      <RestTimer docked />
++      <RestTimer docked next={nextText(e, g, next)} />
+       <div className="btns fill">
+         {idx > 0 ? (
+           <button
+@@ -234,7 +270,7 @@ function ExCard({
+           </button>
+         ) : (
+           <button type="button" className="btn" onClick={A.toggleGymDone}>
+-            {g.done ? 'Mark as not finished' : 'Finish workout'}
++            Finish workout
+           </button>
+         )}
+       </div>
+@@ -242,6 +278,132 @@ function ExCard({
+   );
+ }
+ 
++/** The best set from before today, and a "New best" line once today beats it. */
++function Bests({ e, d }: { e: Exercise; d: string }): ReactNode {
++  const best = bestBefore(e.id, d),
++    nb = newBests(d).find((x) => x.id === e.id);
++  if (!best) return null;
++  return (
++    <>
++      <p className="best">
++        Best set <b className="num">{setText(best.w, best.r, e.u)}</b> · {fmtS(best.d)}
++      </p>
++      {nb ? (
++        <p className="newbest" role="status">
++          <b>New best: {nb.set}</b> · {nb.up} on your best from {nb.was}
++        </p>
++      ) : null}
++    </>
++  );
++}
++
++/** What the rest timer says comes next: the first set not done yet, or the next exercise still to do. */
++function nextText(e: Exercise, g: GymLog, nx: Exercise | undefined): string {
++  const a = g.sets?.[e.id] ?? [],
++    open = Array.from({ length: e.sets }, (_, i) => i).find((i) => !((a[i]?.r ?? 0) > 0));
++  if (open !== undefined) return `set ${open + 1} of ${e.sets}`;
++  if (!nx) return 'finish the workout';
++  const w = target(nx, ui.date).w;
++  return `${nx.n} · ${nx.sets} × ${range(nx)}${w != null ? ` · ${w} kg` : ''}`;
++}
++
++/** The finished screen: what the workout came to, any new bests, this workout over time, and how it felt. */
++function Done({ g, d, exs }: { g: GymLog; d: string; exs: Exercise[] }): ReactNode {
++  const name = cfg().workouts[g.choice]?.name ?? 'Workout',
++    st = weekStats(d),
++    tot = sessionTotals(g),
++    planned = exs.reduce((n, e) => n + e.sets, 0),
++    // Time only when this phone saw both the start and the finish, and only if it is believable (5 hours at most).
++    took = clockOf(d).e != null ? elapsed(d) : null,
++    secs = took != null && took <= 5 * 3600 ? took : null,
++    bests = newBests(d),
++    hist = workoutHistory(g.choice, d),
++    max = Math.max(1, ...hist.map((h) => h.kg));
++  return (
++    <>
++      <DateLine arrows />
++      <section className="card donecard" aria-labelledby="done-h">
++        <h2 id="done-h" className="exn">
++          Workout done
++        </h2>
++        <small>
++          {name} · {st.lifts} of {st.liftTarget} lifts this week
++        </small>
++        <dl className="donestats">
++          <div>
++            <dt>Time</dt>
++            <dd className="num">{secs != null ? `${Math.max(1, Math.round(secs / 60))} min` : '–'}</dd>
++          </div>
++          <div>
++            <dt>Lifted</dt>
++            <dd className="num">{tot.kg.toLocaleString('en-GB')} kg</dd>
++          </div>
++          <div>
++            <dt>Sets</dt>
++            <dd className="num">
++              {tot.sets} of {planned}
++            </dd>
++          </div>
++        </dl>
++        {secs == null ? <small>Time shows when the workout is started and finished on this phone.</small> : null}
++      </section>
++      {bests.length ? (
++        <section className="card" aria-labelledby="bests-h">
++          <h2 id="bests-h">{bests.length === 1 ? '1 new best' : `${bests.length} new bests`}</h2>
++          <ul className="bests">
++            {bests.map((b) => (
++              <li key={b.id}>
++                <span>{b.name}</span>
++                <b className="num">{b.set}</b>
++                <small>
++                  {b.up} on {b.was}
++                </small>
++              </li>
++            ))}
++          </ul>
++        </section>
++      ) : null}
++      {hist.length > 1 ? (
++        <section className="card" aria-labelledby="vol-h">
++          <h2 id="vol-h">Kg lifted per {name} session</h2>
++          <ol className="volbars">
++            {hist.map((h) => (
++              <li key={h.d} className={h.d === d ? 'now' : ''}>
++                <span className="kg num">{h.kg.toLocaleString('en-GB')}</span>
++                <i aria-hidden="true" style={{ height: `${Math.max(4, Math.round((h.kg / max) * 64))}px` }} />
++                <span className="wk">{h.d === d ? 'Today' : fmtS(h.d)}</span>
++              </li>
++            ))}
++          </ol>
++        </section>
++      ) : null}
++      <section className="card" aria-labelledby="feel-h">
++        <h2 id="feel-h">How did it feel?</h2>
++        <div className="chips feel" role="group" aria-labelledby="feel-h">
++          {(['easy', 'right', 'hard'] as const).map((f) => (
++            <button
++              type="button"
++              key={f}
++              className={`chip${g.feel === f ? ' on' : ''}`}
++              aria-pressed={g.feel === f}
++              onClick={() => A.setFeel(f)}
++            >
++              {FEEL[f]}
++            </button>
++          ))}
++        </div>
++        <small>Worth remembering when you choose whether to add weight next time.</small>
++      </section>
++      <button type="button" className="btn wide" onClick={() => go('today')}>
++        Back to Today
++      </button>
++      <button type="button" className="link self-start" onClick={A.toggleGymDone}>
++        Not finished? Carry on
++      </button>
++    </>
++  );
++}
++
+ function Plans({ openKey }: { openKey: string }): ReactNode {
+   const W = cfg().workouts,
+     d = ui.date;
+@@ -425,20 +587,18 @@ export function Gym(): ReactNode {
+   const doneN = exs.filter((e) => exDone(e, g)).length;
+   const firstOpen = exs.findIndex((e) => !exDone(e, g));
+   const cur = exs[gx];
++  if (g.done) return <Done g={g} d={d} exs={exs} />;
+   return (
+     <>
+       <DateLine arrows />
+       <section className="card">
+         <div className="head">
+           <h2>{W[g.choice]?.name}</h2>
+-          {g.done ? (
+-            <span className="pill">Finished</span>
+-          ) : (
+-            <span className="muted num">
+-              {doneN} of {n} done
+-            </span>
+-          )}
++          <WorkoutClock d={d} />
+         </div>
++        <small className="muted num">
++          {doneN} of {n} exercises done
++        </small>
+         {ui.gymShowAll ? (
+           <Bar v={doneN} t={n} ok={doneN >= n} />
+         ) : (
+@@ -447,12 +607,13 @@ export function Gym(): ReactNode {
+               <button
+                 type="button"
+                 key={e.id}
+-                className={`exdot${i === gx ? ' on' : ''}${exDone(e, g) ? ' done' : ''}`}
++                className={`exchip${i === gx ? ' on' : ''}${exDone(e, g) ? ' done' : ''}`}
+                 onClick={() => setUi({ gymStep: i })}
+-                aria-label={`${i + 1}. ${e.n}`}
++                aria-label={`${i + 1}. ${e.n}${exDone(e, g) ? ', done' : ''}`}
+                 aria-current={i === gx ? 'step' : undefined}
+               >
+-                {i + 1}
++                {exDone(e, g) ? <Check /> : null}
++                {e.n}
+               </button>
+             ))}
+           </div>
+@@ -472,11 +633,11 @@ export function Gym(): ReactNode {
+             <ExCard key={e.id} e={e} idx={i} n={n} g={g} solo={false} defOpen={i === firstOpen} />
+           ))}
+           <button type="button" className="btn wide" onClick={A.toggleGymDone}>
+-            {g.done ? 'Mark as not finished' : 'Finish workout'}
++            Finish workout
+           </button>
+         </>
+       ) : cur ? (
+-        <ExCard e={cur} idx={gx} n={n} g={g} solo />
++        <ExCard e={cur} idx={gx} n={n} g={g} solo next={exs.find((x, i) => i > gx && !exDone(x, g))} />
+       ) : null}
+       {W[g.choice]?.lower ? null : (
+         <div className="hint">
+diff --git a/src/shared/model/types.ts b/src/shared/model/types.ts
+index d0133e5..5675df8 100644
+--- a/src/shared/model/types.ts
++++ b/src/shared/model/types.ts
+@@ -155,9 +155,12 @@ export interface SetLog {
+   r?: number;
+   pr?: number | null;
+ }
++/** How a workout felt, asked on the finished screen. */
++export type Feel = 'easy' | 'right' | 'hard';
+ export interface GymLog {
+   choice: string;
+   done?: boolean;
++  feel?: Feel;
+   sets?: Record<string, SetLog[]>;
+ }
+ export interface Mfp {
+diff --git a/src/shared/model/validate.ts b/src/shared/model/validate.ts
+index 6d85197..6525729 100644
+--- a/src/shared/model/validate.ts
++++ b/src/shared/model/validate.ts
+@@ -336,6 +336,7 @@ export function cleanDay(raw: unknown): Day {
+     if (c) {
+       o.gym = { choice: c };
+       if (g.done === true) o.gym.done = true;
++      if (g.feel === 'easy' || g.feel === 'right' || g.feel === 'hard') o.gym.feel = g.feel;
+       const st = asObject(g.sets),
+         ks = Object.keys(st).slice(0, 60);
+       if (ks.length) {
+diff --git a/test/actions.test.ts b/test/actions.test.ts
+index 5feab1e..30a4b5b 100644
+--- a/test/actions.test.ts
++++ b/test/actions.test.ts
+@@ -130,3 +130,75 @@ describe('undo on a day', () => {
+     expect(merged.data).toMatchObject({ '2026-11-25': { brisk: 40 }, [DAY]: { extra: [{ id: 'x1' }] } });
+   });
+ });
++
++describe('the workout clock follows the workout', () => {
++  const clock = () =>
++    JSON.parse(localStorage.getItem('plantracker:clock') ?? '{}') as Record<string, { s?: number; e?: number }>;
++  it('starts with a workout today, not with the class or on another day', async () => {
++    const { ui, A } = await setup();
++    const { today } = await import('../src/shared/model/dates.ts');
++    ui.setUi({ date: today() });
++    const { CLASS_ID } = await import('../src/shared/model/defaults.ts');
++    A.train(CLASS_ID);
++    expect(clock()[today()]).toBeUndefined();
++    A.train('upper');
++    expect(clock()[today()]?.s).toBeTypeOf('number');
++    ui.setUi({ date: DAY });
++    A.train('upper');
++    expect(clock()[DAY]).toBeUndefined();
++  });
++  it('stops at the finish, carries on if un-finished, and starts again for a different workout', async () => {
++    const { ui, A } = await setup();
++    const { today } = await import('../src/shared/model/dates.ts');
++    const t = today();
++    ui.setUi({ date: t });
++    A.train('upper');
++    A.toggleGymDone();
++    expect(clock()[t]?.e).toBeTypeOf('number');
++    A.toggleGymDone();
++    expect(clock()[t]?.e).toBeUndefined();
++    const first = clock()[t]?.s;
++    vi.useFakeTimers({ toFake: ['Date'] });
++    try {
++      vi.setSystemTime(new Date(Date.now() + 60_000));
++      A.train('upper'); // the same workout again keeps its start
++      expect(clock()[t]?.s).toBe(first);
++      A.train('lowerA');
++      expect(clock()[t]?.s).not.toBe(first);
++      A.train('');
++      expect(clock()[t]).toBeUndefined();
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++  it('keeps the finish when the same workout is chosen again after it is done', async () => {
++    const { ui, A } = await setup();
++    const { today } = await import('../src/shared/model/dates.ts');
++    const t = today();
++    ui.setUi({ date: t });
++    A.train('upper');
++    A.toggleGymDone();
++    const e = clock()[t]?.e;
++    A.train('upper');
++    expect(clock()[t]?.e).toBe(e);
++  });
++  it('never stops or restarts the clock from another day, so the time is never days long', async () => {
++    const { ui, A } = await setup();
++    const { addD, today } = await import('../src/shared/model/dates.ts');
++    const t = today();
++    ui.setUi({ date: t });
++    A.train('upper');
++    // Later, looking back at that day from another day: finishing it there must not stamp a finish time.
++    ui.setUi({ date: addD(t, 1) });
++    A.train('upper'); // a workout on the next day (not today, so no clock for it)
++    ui.setUi({ date: t });
++    vi.useFakeTimers({ toFake: ['Date'] });
++    try {
++      vi.setSystemTime(new Date(Date.now() + 86_400_000)); // a day later: today() has moved on
++      A.toggleGymDone();
++      expect(clock()[t]?.e).toBeUndefined();
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++});
+diff --git a/test/fuzz.test.ts b/test/fuzz.test.ts
+index 70ac7e6..982e516 100644
+--- a/test/fuzz.test.ts
++++ b/test/fuzz.test.ts
+@@ -12,7 +12,7 @@ const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
+ 
+ // Field names the cleaner reads, so random objects often look like real data and reach the deeper rules.
+ const FIELDS = (
+-  'accent body cards cfg checks className cue done exam extra flags food from goal gym habits hi id items look matchPhone ' +
++  'accent body cards cfg checks className cue done exam extra feel flags food from goal gym habits hi id items look matchPhone ' +
+   'kcal kind label list lo meals meas mins n name off order period pick picks schedule sets settings show ' +
+   'skip start step t text title to txt w weighDays workouts data'
+ ).split(' ');
+@@ -29,7 +29,18 @@ const key = fc.oneof(
+ const leaf = fc.oneof(
+   fc.string({ maxLength: 40 }),
+   fc.string({ unit: 'binary', maxLength: 20 }), // control characters, lone surrogates and other awkward text
+-  fc.constantFrom('07:30', '24:00', '2026-01-05', '<img src=x onerror=alert(1)>', '1e400', ' ', ''),
++  fc.constantFrom(
++    '07:30',
++    '24:00',
++    '2026-01-05',
++    '<img src=x onerror=alert(1)>',
++    '1e400',
++    ' ',
++    '',
++    'easy',
++    'right',
++    'hard',
++  ),
+   fc.double(), // includes NaN, Infinity and -0
+   fc.integer(),
+   fc.boolean(),
+@@ -76,7 +87,7 @@ const SAMPLE_DAY = {
+   w: 62.5,
+   brisk: 25,
+   hab: { water: true },
+-  gym: { choice: 'upper', done: true, sets: { bench: [{ w: 40, r: 8, pr: null }] } },
++  gym: { choice: 'upper', done: true, feel: 'hard', sets: { bench: [{ w: 40, r: 8, pr: null }] } },
+   food: [{ n: 'Apple', kcal: 80, p: 0 }],
+   mfp: { kcal: 1800, p: 120, c: 180, f: 60, fi: 25 },
+ };
+diff --git a/test/train.test.ts b/test/train.test.ts
+new file mode 100644
+index 0000000..b5734a5
+--- /dev/null
++++ b/test/train.test.ts
+@@ -0,0 +1,215 @@
++// Train: what a session lifted, best sets and new bests, the history of one workout, how it felt, and the
++// workout clock kept on this phone.
++import { afterEach, beforeEach, describe, expect, it } from 'vitest';
++import { _setDocsForTest } from '../src/app/lib/docs.ts';
++import { defaultCfg } from '../src/shared/model/defaults.ts';
++import { bestBefore, newBests, sessionTotals, setText, workoutHistory } from '../src/app/lib/train.ts';
++import { clockOf, elapsed, resetClock, startClock, stopClock, unstopClock } from '../src/app/lib/clock.ts';
++import { BOOKKEEPING, CLOCK } from '../src/app/lib/storage.ts';
++import { setFeel, train } from '../src/app/lib/changes/gym.ts';
++import { readDay } from '../src/app/lib/docs.ts';
++import { cleanDay } from '../src/shared/model/validate.ts';
++import type { Day, GymLog } from '../src/shared/model/types.ts';
++
++function setup(days: Record<string, Day> = {}) {
++  const c = defaultCfg();
++  c.settings.start = '2026-11-02';
++  const months: Record<string, { t: number; data: Record<string, Day> }> = {};
++  for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
++  _setDocsForTest({ cfg: { t: 1, data: c }, ...months });
++}
++const upper = (sets: GymLog['sets'], done = true): Day => ({ gym: { choice: 'upper', done, sets } });
++
++describe('what a session lifted', () => {
++  it('adds up kg × reps for every set done, and counts the sets', () => {
++    expect(
++      sessionTotals({
++        choice: 'upper',
++        sets: { latpull: [{ w: 25, r: 10 }, { w: 25, r: 8 }, { w: 25 }], seatedrow: [{ w: 20, r: 12 }] },
++      }),
++    ).toEqual({ kg: 690, sets: 3 });
++  });
++  it('counts a set with no weight as done but adds no kg', () => {
++    expect(sessionTotals({ choice: 'upper', sets: { plank: [{ w: null, r: 30 }] } })).toEqual({ kg: 0, sets: 1 });
++  });
++  it('leaves timed holds out of kg lifted, but counts them as sets', () => {
++    setup();
++    expect(
++      sessionTotals({ choice: 'upper', sets: { plank: [{ w: 10, r: 40 }], latpull: [{ w: 25, r: 10 }] } }),
++    ).toEqual({
++      kg: 250,
++      sets: 2,
++    });
++  });
++  it('is zero for no workout', () => {
++    expect(sessionTotals(undefined)).toEqual({ kg: 0, sets: 0 });
++  });
++});
++
++describe('best sets', () => {
++  beforeEach(() =>
++    setup({
++      '2026-11-09': upper({ seatedrow: [{ w: 12.5, r: 12 }] }),
++      '2026-11-23': upper({
++        seatedrow: [
++          { w: 17.5, r: 12 },
++          { w: 17.5, r: 10 },
++        ],
++      }),
++      '2026-11-30': upper({ seatedrow: [{ w: 17.5, r: 11 }] }),
++      '2026-12-07': upper({ seatedrow: [{ w: 20, r: 12 }], latpull: [{ w: 25, r: 10 }], bbrow: [{ w: 20, r: 9 }] }),
++    }),
++  );
++  it('finds the heaviest set before a day, with the earliest date it was done', () => {
++    expect(bestBefore('seatedrow', '2026-12-07')).toEqual({ w: 17.5, r: 12, d: '2026-11-23' });
++    expect(bestBefore('seatedrow', '2026-11-09')).toBeNull();
++  });
++  it('names the sets that beat the best before, and by how much', () => {
++    setup({
++      '2026-11-30': upper({ seatedrow: [{ w: 17.5, r: 12 }], bbrow: [{ w: 20, r: 8 }], latpull: [{ w: 30, r: 10 }] }),
++      '2026-12-07': upper({ seatedrow: [{ w: 20, r: 12 }], bbrow: [{ w: 20, r: 9 }], latpull: [{ w: 25, r: 10 }] }),
++    });
++    // In the workout's own order (bent-over row comes before seated row in Upper).
++    expect(newBests('2026-12-07')).toEqual([
++      { id: 'bbrow', name: 'Bent-over row', set: '20 kg × 9', up: '+1 rep', was: '30 Nov' },
++      { id: 'seatedrow', name: 'Seated row', set: '20 kg × 12', up: '+2.5 kg', was: '30 Nov' },
++    ]);
++  });
++  it('picks the earlier day when two bests are exactly the same', () => {
++    setup({
++      '2026-11-23': upper({ seatedrow: [{ w: 17.5, r: 12 }] }),
++      '2026-11-30': upper({ seatedrow: [{ w: 17.5, r: 12 }] }),
++    });
++    expect(bestBefore('seatedrow', '2026-12-07')).toEqual({ w: 17.5, r: 12, d: '2026-11-23' });
++  });
++  it('counts a heavier set with fewer reps as a new best', () => {
++    setup({
++      '2026-11-30': upper({ seatedrow: [{ w: 17.5, r: 12 }] }),
++      '2026-12-07': upper({ seatedrow: [{ w: 20, r: 6 }] }),
++    });
++    expect(newBests('2026-12-07')).toMatchObject([{ id: 'seatedrow', set: '20 kg × 6', up: '+2.5 kg' }]);
++  });
++  it('says seconds for a longer timed hold', () => {
++    setup({
++      '2026-11-30': upper({ plank: [{ r: 30 }] }),
++      '2026-12-07': upper({ plank: [{ r: 40 }] }),
++    });
++    expect(newBests('2026-12-07')).toMatchObject([{ id: 'plank', set: '40 s', up: '+10 s' }]);
++  });
++  it('does not call a first ever session a new best', () => {
++    setup({ '2026-12-07': upper({ seatedrow: [{ w: 20, r: 12 }] }) });
++    expect(newBests('2026-12-07')).toEqual([]);
++  });
++  it('writes a set the way people say it', () => {
++    expect([setText(20, 12), setText(7.5, 9), setText(null, 30, 'sec')]).toEqual(['20 kg × 12', '7.5 kg × 9', '30 s']);
++  });
++});
++
++describe('the history of one workout', () => {
++  it('gives kg lifted for the last sessions of that workout, oldest first, today included', () => {
++    setup({
++      '2026-11-02': upper({ latpull: [{ w: 20, r: 10 }] }),
++      '2026-11-04': { gym: { choice: 'lowerA', done: true, sets: { squat: [{ w: 40, r: 8 }] } } },
++      '2026-11-09': upper({ latpull: [{ w: 22.5, r: 10 }] }),
++      '2026-11-16': upper({}),
++      '2026-12-07': upper({ latpull: [{ w: 25, r: 10 }] }),
++      '2026-12-14': upper({ latpull: [{ w: 30, r: 10 }] }),
++    });
++    expect(workoutHistory('upper', '2026-12-07')).toEqual([
++      { d: '2026-11-02', kg: 200 },
++      { d: '2026-11-09', kg: 225 },
++      { d: '2026-12-07', kg: 250 },
++    ]);
++    expect(workoutHistory('upper', '2026-12-07', 2).map((x) => x.d)).toEqual(['2026-11-09', '2026-12-07']);
++  });
++});
++
++describe('how it felt', () => {
++  it('keeps Easy, Just right and Hard', () => {
++    for (const feel of ['easy', 'right', 'hard'] as const)
++      expect(cleanDay({ gym: { choice: 'upper', done: true, feel } }).gym?.feel).toBe(feel);
++  });
++  it('drops anything else', () => {
++    for (const feel of ['', 'EASY', 'great', '<img src=x onerror=alert(1)>', 1, true, null, { a: 1 }, ['easy']])
++      expect(cleanDay({ gym: { choice: 'upper', feel } }).gym).toEqual({ choice: 'upper' });
++  });
++});
++
++describe('the workout clock (kept on this phone only)', () => {
++  const store = new Map<string, string>();
++  const ls = {
++    getItem: (k: string) => store.get(k) ?? null,
++    setItem: (k: string, v: string) => void store.set(k, String(v)),
++    removeItem: (k: string) => void store.delete(k),
++    key: (i: number) => [...store.keys()][i] ?? null,
++    get length() {
++      return store.size;
++    },
++  };
++  beforeEach(() => {
++    store.clear();
++    (globalThis as { localStorage?: unknown }).localStorage = ls;
++  });
++  afterEach(() => {
++    delete (globalThis as { localStorage?: unknown }).localStorage;
++  });
++  it('starts once, stops at the finish, and can be un-stopped', () => {
++    startClock('2026-12-07', 1000);
++    startClock('2026-12-07', 5000); // a second start keeps the first
++    expect(clockOf('2026-12-07')).toEqual({ s: 1000 });
++    stopClock('2026-12-07', 61_000);
++    expect(clockOf('2026-12-07')).toEqual({ s: 1000, e: 61_000 });
++    unstopClock('2026-12-07');
++    expect(clockOf('2026-12-07')).toEqual({ s: 1000 });
++  });
++  it('can be reset, for when the workout is changed or cancelled', () => {
++    startClock('2026-12-07', 1000);
++    stopClock('2026-12-07', 2000);
++    resetClock('2026-12-07');
++    expect(clockOf('2026-12-07')).toEqual({});
++    startClock('2026-12-07', 5000);
++    expect(clockOf('2026-12-07')).toEqual({ s: 5000 });
++  });
++  it('is never treated as a saved document', () => {
++    expect(CLOCK).toBe('plantracker:clock');
++    expect(BOOKKEEPING.has(CLOCK)).toBe(true);
++  });
++  it('does not stop a clock that never started', () => {
++    stopClock('2026-12-07', 61_000);
++    expect(store.get('plantracker:clock')).toBeUndefined();
++  });
++  it('gives the time so far, or the time it took', () => {
++    startClock('2026-12-07', 0);
++    expect(elapsed('2026-12-07', 125_000)).toBe(125);
++    stopClock('2026-12-07', 3_840_000);
++    expect(elapsed('2026-12-07', 9_999_999)).toBe(3840);
++    expect(elapsed('2026-12-08', 1)).toBeNull();
++  });
++  it('keeps only the last few weeks, and ignores damaged values', () => {
++    for (let i = 1; i <= 30; i++) startClock(`2026-11-${String(i).padStart(2, '0')}`, i);
++    startClock('2026-12-07', 1);
++    const kept = Object.keys(JSON.parse(store.get('plantracker:clock') ?? '{}'));
++    expect(kept.length).toBe(14);
++    expect(kept).toContain('2026-12-07');
++    expect(kept).not.toContain('2026-11-01');
++    store.set('plantracker:clock', '{"2026-12-07":{"s":"soon","e":-5},"x":1}');
++    expect(clockOf('2026-12-07')).toEqual({});
++  });
++});
++
++describe('how it felt, when the workout changes', () => {
++  it('sets and clears the answer', () => {
++    setup({ '2026-12-07': upper({}) });
++    setFeel('2026-12-07', 'hard');
++    expect(readDay('2026-12-07').gym?.feel).toBe('hard');
++    setFeel('2026-12-07', 'hard');
++    expect(readDay('2026-12-07').gym?.feel).toBeUndefined();
++  });
++  it('keeps the answer when the same workout is chosen again, and drops it for a different one', () => {
++    setup({ '2026-12-07': { gym: { choice: 'upper', done: true, feel: 'easy', sets: {} } } });
++    train('2026-12-07', 'upper');
++    expect(readDay('2026-12-07').gym?.feel).toBe('easy');
++    train('2026-12-07', 'lowerA');
++    expect(readDay('2026-12-07').gym?.feel).toBeUndefined();
++  });
++});
