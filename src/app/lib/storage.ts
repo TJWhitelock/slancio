@@ -11,7 +11,9 @@ export const WHO = `${LS}who`; // the email this phone's copy belongs to
 export const SV = `${LS}sv`; // the server version this phone last had, per document
 export const DIRTY = `${LS}dirty`; // which days (or the whole document) changed here and aren't saved yet
 export const SEEN = `${LS}seen`; // when the server last confirmed this phone's sign-in
-export const BOOKKEEPING: ReadonlySet<string> = new Set([PEND, WHO, SV, DIRTY, SEEN]);
+/** When each recent workout started and finished on this phone (clock.ts). Not a document and never synced. */
+export const CLOCK = `${LS}clock`;
+export const BOOKKEEPING: ReadonlySet<string> = new Set([PEND, WHO, SV, DIRTY, SEEN, CLOCK]);
 
 export function lsGet(k: string): string | null {
   try {

@@ -1,6 +1,6 @@
 // Changes to a day's training: which session, each set's weight and reps, and finishing.
 import { restSeconds } from '../../../shared/model/defaults.ts';
-import type { SetLog } from '../../../shared/model/types.ts';
+import type { Feel, SetLog } from '../../../shared/model/types.ts';
 import { editDay, saveDay } from '../docs.ts';
 import { exDone, exFor } from '../plan.ts';
 
@@ -12,8 +12,22 @@ export function train(day: string, choice: string): void {
   else if (choice === 'none') r.gym = { choice: 'none' };
   else {
     const keep = r.gym?.choice === choice;
-    r.gym = { choice, done: keep ? !!r.gym?.done : false, sets: (keep && r.gym?.sets) || {} };
+    const feel = keep ? r.gym?.feel : undefined;
+    r.gym = {
+      choice,
+      done: keep ? !!r.gym?.done : false,
+      sets: (keep && r.gym?.sets) || {},
+      ...(feel ? { feel } : {}),
+    };
   }
+  saveDay(day);
+}
+/** How the workout felt; the same answer again clears it. */
+export function setFeel(day: string, feel: Feel): void {
+  const r = editDay(day);
+  if (!r.gym) return;
+  if (r.gym.feel === feel) delete r.gym.feel;
+  else r.gym.feel = feel;
   saveDay(day);
 }
 /** Returns whether the session is now marked done (null if no session is chosen). */

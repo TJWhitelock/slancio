@@ -336,6 +336,7 @@ export function cleanDay(raw: unknown): Day {
     if (c) {
       o.gym = { choice: c };
       if (g.done === true) o.gym.done = true;
+      if (g.feel === 'easy' || g.feel === 'right' || g.feel === 'hard') o.gym.feel = g.feel;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {

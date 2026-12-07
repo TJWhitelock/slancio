@@ -12,7 +12,7 @@ const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 // Field names the cleaner reads, so random objects often look like real data and reach the deeper rules.
 const FIELDS = (
-  'accent body cards cfg checks className cue done exam extra flags food from goal gym habits hi id items look matchPhone ' +
+  'accent body cards cfg checks className cue done exam extra feel flags food from goal gym habits hi id items look matchPhone ' +
   'kcal kind label list lo meals meas mins n name off order period pick picks schedule sets settings show ' +
   'skip start step t text title to txt w weighDays workouts data'
 ).split(' ');
@@ -29,7 +29,18 @@ const key = fc.oneof(
 const leaf = fc.oneof(
   fc.string({ maxLength: 40 }),
   fc.string({ unit: 'binary', maxLength: 20 }), // control characters, lone surrogates and other awkward text
-  fc.constantFrom('07:30', '24:00', '2026-01-05', '<img src=x onerror=alert(1)>', '1e400', ' ', ''),
+  fc.constantFrom(
+    '07:30',
+    '24:00',
+    '2026-01-05',
+    '<img src=x onerror=alert(1)>',
+    '1e400',
+    ' ',
+    '',
+    'easy',
+    'right',
+    'hard',
+  ),
   fc.double(), // includes NaN, Infinity and -0
   fc.integer(),
   fc.boolean(),
@@ -76,7 +87,7 @@ const SAMPLE_DAY = {
   w: 62.5,
   brisk: 25,
   hab: { water: true },
-  gym: { choice: 'upper', done: true, sets: { bench: [{ w: 40, r: 8, pr: null }] } },
+  gym: { choice: 'upper', done: true, feel: 'hard', sets: { bench: [{ w: 40, r: 8, pr: null }] } },
   food: [{ n: 'Apple', kcal: 80, p: 0 }],
   mfp: { kcal: 1800, p: 120, c: 180, f: 60, fi: 25 },
 };
