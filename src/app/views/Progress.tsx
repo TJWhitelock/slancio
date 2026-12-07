@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
-import { addD, diffD, fmtD, fmtS, hrs, num, stlb, today } from '../../shared/model/dates.ts';
+import { addD, fmtD, fmtS, hrs, num, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { classLabel, streak, weeklyAvg } from '../lib/plan.ts';
 import { body, cfg, readDay } from '../lib/docs.ts';
-import { setUi, ui } from '../lib/ui.ts';
+import { isOpen, setUi, toggleOpen, ui } from '../lib/ui.ts';
+import { daysOnPlan, liftTrends, rolling7, sinceFirst, summary, type PlanDayState } from '../lib/progress.ts';
 import {
   briskByWeek,
   change,
-  exerciseNames,
   isMacro,
-  liftSessions,
   macroBars,
   measureSeries,
   rangeStart,
@@ -27,35 +26,60 @@ import { BarChart, LineChart } from '../components/Charts.tsx';
 import { useState } from 'react';
 
 const RANGES: { v: Range; l: string }[] = [
-  { v: '1w', l: '1 week' },
-  { v: '1m', l: '1 month' },
+  { v: '1m', l: 'Month' },
   { v: '3m', l: '3 months' },
   { v: 'all', l: 'All' },
 ];
+
+/** A tiny trend line for one lift (no axes; the numbers beside it carry the meaning). */
+function Spark({ pts }: { pts: number[] }): ReactNode {
+  if (pts.length < 2) return <span className="spark" aria-hidden="true" />;
+  const lo = Math.min(...pts),
+    hi = Math.max(...pts),
+    W = 72,
+    H = 24,
+    xy = pts.map(
+      (v, i) =>
+        `${((i / (pts.length - 1)) * (W - 4) + 2).toFixed(1)},${(H - 2 - ((v - lo) / (hi - lo || 1)) * (H - 4)).toFixed(1)}`,
+    );
+  return (
+    <svg className="spark" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <polyline points={xy.join(' ')} />
+    </svg>
+  );
+}
+
+const PLAN_WORDS: Record<PlanDayState, string> = {
+  on: 'on plan',
+  missed: 'not on plan',
+  today: 'today, still going',
+  none: 'nothing planned',
+  before: 'before your plan started',
+};
 
 function Stats(): ReactNode {
   const t = today(),
     s = cfg().settings,
     from = rangeStart(ui.range, t),
     weeks = weeksIn(from, t);
-  const dayX = (d: string) => diffD(d, from),
-    fx = (x: number) => fmtS(addD(from, x));
+  const fx = (x: number) => fmtS(addD(from, x));
   const tot = totals(from, t),
     tg = targets(from, t);
-  const { dots: wd, weekly: wa } = weightSeries(from, t);
-  const { all, inRange: ms, waist: wp, hips: hp } = measureSeries(from, t);
+  const { dots: wd } = weightSeries(from, t),
+    r7 = rolling7(from, t),
+    sf = sinceFirst(from, t),
+    lifts = liftTrends(from, t),
+    showAll = isOpen('pg-lifts'),
+    dop = daysOnPlan(from, t),
+    summ = summary(from, t, r7);
+  const { all } = measureSeries();
   const f0 = all[0],
     f1 = all[all.length - 1];
-  const names = exerciseNames(),
-    sess = liftSessions();
-  const exId = names[ui.progressLift] ? ui.progressLift : (Object.keys(names)[0] ?? '');
-  const cur = (sess[exId] ?? []).filter((x) => x.d >= from && x.d <= t),
-    useW = cur.some((x) => x.top > 0);
   const sb = studyByWeek(weeks),
     bb = briskByWeek(weeks);
   const mk: MacKey = isMacro(ui.macro) ? ui.macro : 'p',
     M = MAC[mk],
-    pb = macroBars(ui.range, from, weeks, mk),
+    pb = macroBars(weeks, mk),
     tgt = s[M[1]];
   const tile = (l: string, shown: string, v: number, target: number, u = ''): ReactNode => (
     <div className="tile" key={l}>
@@ -73,7 +97,7 @@ function Stats(): ReactNode {
       {target > 0 ? <Bar v={v} t={target} /> : null}
     </div>
   );
-  const wch = wa.length > 1 ? change(wa[0]?.y, wa[wa.length - 1]?.y, ' kg') : null;
+  const wch = r7.length > 1 ? change(r7[0]?.y, r7[r7.length - 1]?.y, ' kg') : null;
   return (
     <>
       {s.goal ? (
@@ -86,6 +110,7 @@ function Stats(): ReactNode {
       <small>
         {fmtS(from)} to {fmtS(t)}
       </small>
+      <p className="summary">{summ ?? 'Keep logging, and what is changing shows here.'}</p>
       <div className="tiles">
         {tile('Lifts done', String(tot.lifts), tot.lifts, tg.lifts)}
         {cfg().settings.pilates > 0 ? tile(classLabel(), String(tot.classes), tot.classes, tg.classes) : null}
@@ -111,24 +136,18 @@ function Stats(): ReactNode {
         today.
       </small>
       <section className="card">
-        <h2>Weight, weekly average</h2>
-        {wch ? (
-          <p className="headline num">
-            {wch} <small>since the week of {fx(wa[0]?.x ?? 0)}</small>
-          </p>
-        ) : null}
-        {wa.length ? (
+        <h2>Weight trend</h2>
+        {wch ? <p className="headline num">{wch}</p> : null}
+        {r7.length ? (
           <>
             <LineChart
-              label="Weight, weekly average"
-              series={[{ pts: wd, dots: true }, { pts: wa }]}
+              label="Weight trend"
+              series={[{ pts: wd, dots: true }, { pts: r7 }]}
               unit=" kg"
               fmtX={fx}
               minSpan={4}
             />
-            <small>
-              Faint dots are single weigh-ins. The line is the weekly average, which is the number that matters.
-            </small>
+            <small>Dots are single weigh-ins. The line is the 7-day average, which is what counts.</small>
           </>
         ) : (
           <Empty>No weigh-ins in this period yet.</Empty>
@@ -136,29 +155,27 @@ function Stats(): ReactNode {
       </section>
       <section className="card">
         <h2>Waist and hips</h2>
-        {ms.length ? (
+        {sf.waist.length || sf.hips.length ? (
           <>
-            {wp.length ? (
-              <>
-                <h3>
-                  Waist (cm)
-                  {wp.length > 1 ? (
-                    <span className="headline-s num"> · {change(wp[0]?.y, wp[wp.length - 1]?.y, ' cm')}</span>
-                  ) : null}
-                </h3>
-                <LineChart label="Waist in cm" series={[{ name: 'Waist', pts: wp }]} unit=" cm" fmtX={fx} minSpan={6} />
-              </>
-            ) : null}
-            {hp.length ? (
-              <>
-                <h3>
-                  Hips (cm)
-                  {hp.length > 1 ? (
-                    <span className="headline-s num"> · {change(hp[0]?.y, hp[hp.length - 1]?.y, ' cm')}</span>
-                  ) : null}
-                </h3>
-                <LineChart label="Hips in cm" series={[{ name: 'Hips', pts: hp }]} unit=" cm" fmtX={fx} minSpan={6} />
-              </>
+            <small>Change since your first measurement, in cm.</small>
+            <LineChart
+              label="Waist and hips, change since week 1"
+              series={[
+                { name: 'Waist', pts: sf.waist, color: 'var(--plan)' },
+                { name: 'Hips', pts: sf.hips, color: 'var(--move)', dash: true },
+              ]}
+              unit=" cm"
+              fmtX={fx}
+              minSpan={2}
+            />
+            {sf.ratio ? (
+              <small className="num">
+                Waist to hip ratio {sf.ratio.now.toFixed(2)}
+                {sf.ratio.now !== sf.ratio.was
+                  ? `, ${sf.ratio.now < sf.ratio.was ? 'down' : 'up'} from ${sf.ratio.was.toFixed(2)}`
+                  : ''}
+                .
+              </small>
             ) : null}
           </>
         ) : (
@@ -195,61 +212,81 @@ function Stats(): ReactNode {
           </table>
         ) : null}
       </section>
-      <section className="card">
-        <h2>Lift progress</h2>
-        <label className="f">
-          Exercise
-          <select value={exId} onChange={(e) => setUi({ progressLift: e.target.value })}>
-            {Object.keys(names).map((id) => (
-              <option key={id} value={id}>
-                {names[id]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {cur.length ? (
+      <section className="card" aria-labelledby="lifts-h">
+        <h2 id="lifts-h">Lifts</h2>
+        {lifts.length ? (
           <>
-            <LineChart
-              label="Lift progress"
-              series={[{ pts: cur.map((x) => ({ x: dayX(x.d), y: useW ? x.top : x.reps })) }]}
-              unit={useW ? ' kg' : ' reps'}
-              fmtX={fx}
-              minSpan={useW ? 10 : 4}
-            />
-            <small>Heaviest set each session{useW ? '' : ' (reps, as no weight is logged)'}.</small>
+            <small>Best set in this period, and the change from its first session to its latest.</small>
+            {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+            <ul className="lifts" role="list">
+              {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
+                <li key={l.id}>
+                  <span className="ln">{l.name}</span>
+                  <Spark pts={l.pts} />
+                  <span className="lb num">
+                    <span className="sr">best </span>
+                    {l.best}
+                  </span>
+                  <span className="lu num">
+                    {l.up ? (
+                      <>
+                        <span className="sr">change </span>
+                        {l.up}
+                      </>
+                    ) : (
+                      ''
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {lifts.length > 6 ? (
+              <button
+                type="button"
+                className="link self-start"
+                aria-expanded={showAll}
+                onClick={() => toggleOpen('pg-lifts', showAll)}
+              >
+                {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
+              </button>
+            ) : null}
           </>
         ) : (
-          <Empty>No sessions logged for this lift in this period.</Empty>
+          <Empty>No lifts logged in this period yet.</Empty>
         )}
-        {Object.keys(sess).length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Lift</th>
-                <th className="r">First</th>
-                <th className="r">Latest</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.keys(sess)
-                .filter((id) => names[id])
-                .map((id) => {
-                  const list = sess[id] ?? [],
-                    a = list[0],
-                    b = list[list.length - 1];
-                  const f = (x?: { top: number; reps: number }) =>
-                    !x ? '' : x.top ? `${x.top} kg × ${x.reps}` : `${x.reps} reps`;
-                  return (
-                    <tr key={id}>
-                      <td>{names[id]}</td>
-                      <td className="r">{f(a)}</td>
-                      <td className="r">{f(b)}</td>
-                    </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        ) : null}
+      </section>
+      <section className="card" aria-labelledby="dop-h">
+        <h2 id="dop-h">Days on plan</h2>
+        <p className="planline">
+          {dop.of ? `${dop.on} of ${dop.of} ${dop.of === 1 ? 'day' : 'days'}` : 'Nothing to count yet'}
+        </p>
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ol className="dgrid" aria-label="Each day" role="list">
+          {dop.days
+            .filter((x) => x.state !== 'before')
+            .map((x) => (
+              <li key={x.d} className={x.state}>
+                <span className="sr">
+                  {fmtS(x.d)}: {PLAN_WORDS[x.state]}
+                </span>
+              </li>
+            ))}
+        </ol>
+        <ul className="dkey" aria-hidden="true">
+          <li>
+            <i className="on" /> On plan
+          </li>
+          <li>
+            <i className="missed" /> Not on plan
+          </li>
+          <li>
+            <i className="today" /> Today
+          </li>
+          <li>
+            <i className="none" /> Nothing planned
+          </li>
+        </ul>
+        <small>A day is on plan when at least 80% of it is done, or it is a day off.</small>
       </section>
       <section className="card">
         <h2>Study hours by week</h2>
@@ -263,10 +300,7 @@ function Stats(): ReactNode {
         )}
       </section>
       <section className="card">
-        <h2>
-          {M[0]}
-          {ui.range === '1w' ? ' by day' : ', daily average by week'}
-        </h2>
+        <h2>{M[0]}, daily average by week</h2>
         <Chips
           items={(Object.keys(MAC) as MacKey[]).map((k) => ({ v: k, l: MAC[k][0] }))}
           value={mk}

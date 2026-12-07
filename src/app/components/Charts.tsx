@@ -1,4 +1,5 @@
 // Small, dependency-free SVG charts. Tap a point or bar to see its value.
+import { placeLabels } from './chartLabels.ts';
 import { useState, type ReactNode } from 'react';
 
 const VW = 328,
@@ -101,6 +102,11 @@ export interface Series {
   name?: string;
   pts: { x: number; y: number }[];
   dots?: boolean;
+  /** A CSS colour for this line (default: the accent). Named lines also get their name at the end of the line, so
+   *  colour is never the only way to tell them apart. */
+  color?: string;
+  /** Draw the line dashed (a second cue besides colour when two lines share a chart). */
+  dash?: boolean;
 }
 
 /**
@@ -149,7 +155,30 @@ export function LineChart({
       ) : null}
     </>
   );
-  // Screen readers get the summary series (the weekly average, say) rather than every single dot, when there is one.
+  // Names at the ends of named lines (only when there is more than one line): above the last point when the line rises,
+  // below it when it falls, then spread apart so two names never overlap.
+  const named = series.map((ser) => !ser.dots && !!ser.name && series.length > 1 && ser.pts.length > 0);
+  const wanted = series.map((ser, i) => {
+    if (!named[i]) return 0;
+    const last = ser.pts[ser.pts.length - 1],
+      prev = ser.pts[ser.pts.length - 2];
+    const falling = !!(last && prev && last.y < prev.y),
+      y = yAt(last?.y ?? 0);
+    // Below a falling line, unless that would leave the plot; then above it.
+    return falling && y + 16 <= VH - PB - 3 ? y + 16 : y - 10;
+  });
+  const idx = named.flatMap((n, i) => (n ? [i] : []));
+  const spread = placeLabels(
+    idx.map((i) => wanted[i] ?? 0),
+    14,
+    PT + 9,
+    VH - PB - 3,
+  );
+  const labelY: (number | undefined)[] = series.map(() => undefined);
+  idx.forEach((i, k) => {
+    labelY[i] = spread[k];
+  });
+  // Screen readers get the summary series (the 7-day average, say) rather than every single dot, when there is one.
   const told = series.some((s) => !s.dots) ? series.filter((s) => !s.dots) : series;
   const rows = told.flatMap((s) =>
     s.pts.map((p): [string, string] => [fmtX(p.x) + (s.name ? ` ${s.name}` : ''), `${p.y}${unit}`]),
@@ -169,7 +198,8 @@ export function LineChart({
           <g key={si}>
             <polyline
               fill="none"
-              stroke="var(--accent)"
+              strokeDasharray={s.dash ? '6 4' : undefined}
+              stroke={s.color ?? 'var(--accent)'}
               strokeWidth="2"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -181,7 +211,7 @@ export function LineChart({
                   cx={xAt(p.x)}
                   cy={yAt(p.y)}
                   r={i === s.pts.length - 1 ? 4.5 : 3}
-                  fill="var(--accent)"
+                  fill={s.color ?? 'var(--accent)'}
                   stroke="var(--card)"
                   strokeWidth="2"
                 />
@@ -204,6 +234,21 @@ export function LineChart({
             ))}
           </g>
         ),
+      )}
+      {/* Names drawn last, with a card-coloured outline, so no line runs through them. */}
+      {series.map((ser, si) =>
+        labelY[si] != null ? (
+          <text
+            key={`l${si}`}
+            className="lname"
+            x={Math.max(PL + 30, xAt(ser.pts[ser.pts.length - 1]?.x ?? 0) - 8)}
+            y={labelY[si]}
+            textAnchor="end"
+            style={{ fill: ser.color ?? 'var(--accent)' }}
+          >
+            {ser.name}
+          </text>
+        ) : null,
       )}
     </Frame>
   );

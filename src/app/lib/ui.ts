@@ -31,7 +31,6 @@ export interface Ui {
   open: Record<string, boolean>;
   range: Range;
   macro: MacKey;
-  progressLift: string;
   sheet: Sheet | null;
   editingWeekday: number;
   editingWorkout: string;
@@ -47,7 +46,6 @@ export const ui: Ui = {
   open: {},
   range: '1m',
   macro: 'p',
-  progressLift: 'hipthrust',
   sheet: null,
   editingWeekday: 1,
   editingWorkout: 'lowerA',

@@ -189,10 +189,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('button:has-text("Save for") >> nth=0');
   await a.click('.seg button:has-text("Charts")');
   await a.waitForTimeout(300);
-  check(
-    'weight shows on the chart',
-    (await a.locator('.chart svg[aria-label="Weight, weekly average"]').count()) === 1,
-  );
+  check('weight shows on the chart', (await a.locator('.chart svg[aria-label="Weight trend"]').count()) === 1);
 
   // More: editors and sheets.
   await tab(a, 'Settings');
