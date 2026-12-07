@@ -2,6 +2,7 @@
 // so the phone's own calendar gives reminders. Nothing is sent anywhere; the person saves or shares the file.
 import { addD, dow, mins } from '../../shared/model/dates.ts';
 import type { Block, Cfg } from '../../shared/model/types.ts';
+import { hiddenKind } from './plan.ts';
 
 /** Escape text for a calendar field: backslash, semicolon, comma and new lines. */
 export const icsText = (s: string): string => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r\n|\r|\n/g, '\\n');
@@ -53,7 +54,7 @@ export function buildIcs(c: Cfg, from: string, until: string, now: Date): string
     const day = addD(from, i),
       list: Block[] = c.schedule[dow(day)] ?? [];
     for (const b of list) {
-      if (!b.s || !/^\d{2}:\d{2}$/.test(b.s) || !KINDS_IN.has(b.kind)) continue;
+      if (!b.s || !/^\d{2}:\d{2}$/.test(b.s) || !KINDS_IN.has(b.kind) || hiddenKind(b.kind, c.settings.track)) continue;
       const len = mins(b.s, b.e) || 15;
       const label = b.kind === 'gym' ? `Gym${b.label && b.label !== 'Gym session' ? `: ${b.label}` : ''}` : b.label;
       L.push(

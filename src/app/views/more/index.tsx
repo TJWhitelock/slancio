@@ -11,6 +11,7 @@ import { Schedule } from './schedule.tsx';
 import { Workouts } from './workouts.tsx';
 import { Meals } from './meals.tsx';
 import { Look } from './look.tsx';
+import { Track } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
 import { Guide } from './guide.tsx';
@@ -89,6 +90,8 @@ export function More(): ReactNode {
       return <Meals />;
     case 'look':
       return <Look />;
+    case 'track':
+      return <Track />;
     case 'data':
       return <Data />;
     case 'guide':
@@ -102,13 +105,21 @@ export function More(): ReactNode {
           <Appearance />
           <section className="card navlist">
             <h2>Your plan</h2>
+            <NavRow k="track" t="What you track" d="Training, study, habits and food: switch on what you use" />
             <NavRow k="schedule" t="Daily schedule" d="Add, change or remove blocks for each day" />
             <NavRow k="workouts" t="Workouts" d="Exercises, sets, reps and starting weights" />
             <NavRow k="meals" t="Meals" d="Meal options and the default for each day" />
             <NavRow
               k="targets"
               t="Targets and dates"
-              d={`${s.kcal} kcal · ${s.protein} g protein · ${s.studyMin} h study`}
+              d={
+                [
+                  s.track.food === 'off' ? '' : `${s.kcal} kcal · ${s.protein} g protein`,
+                  s.track.study ? `${s.studyMin} h study` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Start date and goal'
+              }
             />
             <NavRow k="look" t="Today screen" d="Which habits show on Today" />
           </section>

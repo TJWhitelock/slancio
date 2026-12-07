@@ -233,6 +233,7 @@ export const setPick = (weekday: number, s: Slot, v: string): void => plan.setPi
 export const setLook = (l: Look): void => plan.setLook(l);
 export const setMatchPhone = (on: boolean): void => plan.setMatchPhone(on);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
+export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);
 export function saveExercise(i: number, o: plan.ExerciseEdit): void {

@@ -4,14 +4,24 @@ import { buildPlan, defaultAnswers, type SetupAnswers } from '../../lib/setup.ts
 import { setPlan } from '../../lib/docs.ts';
 import { go, toast } from '../../lib/ui.ts';
 
-import { CheckStep, DayStep, FoodStep, type SetAnswer, StudyStep, TrainingStep } from './steps.tsx';
+import { CheckStep, DayStep, FoodStep, type SetAnswer, StudyStep, TrackStep, TrainingStep } from './steps.tsx';
 import { Welcome } from './welcome.tsx';
 
 export function Onboarding(): ReactNode {
   const [step, setStep] = useState(0);
   const [a, setA] = useState<SetupAnswers>(defaultAnswers);
   const set: SetAnswer = (k, v) => setA((o) => ({ ...o, [k]: v }));
-  const STEPS = 5;
+  // The steps for areas switched off are skipped.
+  const order = [
+    'track',
+    'day',
+    ...(a.track.train ? ['training'] : []),
+    ...(a.track.study ? ['study'] : []),
+    'food',
+    'check',
+  ] as const;
+  const STEPS = order.length,
+    at = order[step - 1];
   const nav = (
     <div className="btns fill">
       <button type="button" className="btn ghost" onClick={() => setStep(step - 1)}>
@@ -45,7 +55,12 @@ export function Onboarding(): ReactNode {
   );
   const progress =
     step > 0 ? (
-      <div className="strip steps" role="img" aria-label={`Step ${step} of ${STEPS}`}>
+      <div
+        className="strip steps"
+        role="img"
+        aria-label={`Step ${step} of ${STEPS}`}
+        style={{ gridTemplateColumns: `repeat(${STEPS}, 1fr)` }}
+      >
         {Array.from({ length: STEPS }, (_, i) => (
           <span key={i} className={i < step ? 'now' : ''} />
         ))}
@@ -55,13 +70,15 @@ export function Onboarding(): ReactNode {
   const body =
     step === 0 ? (
       <Welcome onStart={() => setStep(1)} />
-    ) : step === 1 ? (
+    ) : at === 'track' ? (
+      <TrackStep a={a} setA={setA} nav={nav} />
+    ) : at === 'day' ? (
       <DayStep a={a} set={set} nav={nav} />
-    ) : step === 2 ? (
+    ) : at === 'training' ? (
       <TrainingStep a={a} set={set} nav={nav} />
-    ) : step === 3 ? (
+    ) : at === 'study' ? (
       <StudyStep a={a} set={set} nav={nav} />
-    ) : step === 4 ? (
+    ) : at === 'food' ? (
       <FoodStep a={a} set={set} setA={setA} nav={nav} />
     ) : (
       <CheckStep a={a} nav={nav} />

@@ -212,3 +212,19 @@ describe('adding study checks the minutes', () => {
     expect(docs.readDay(DAY).extra?.[0]).toMatchObject({ kind: 'study', mins: 45, done: true });
   });
 });
+
+describe('choosing what you track', () => {
+  it('switches one area at a time and keeps the rest', async () => {
+    const { docs, A } = await setup();
+    A.setTrack({ train: false });
+    A.setTrack({ food: 'mfp' });
+    expect(docs.cfg().settings.track).toEqual({ train: false, study: true, habits: true, food: 'mfp' });
+    A.setTrack({ train: true });
+    expect(docs.cfg().settings.track.train).toBe(true);
+  });
+  it('ignores anything that is not a real choice', async () => {
+    const { docs, A } = await setup();
+    A.setTrack({ food: 'sometimes' as never, study: 'no' as never });
+    expect(docs.cfg().settings.track).toEqual({ train: true, study: true, habits: true, food: 'meals' });
+  });
+});

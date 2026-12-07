@@ -4,6 +4,7 @@ import { hasPlan } from './lib/docs.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
 import { setUi, toast, ui } from './lib/ui.ts';
+import { tabShown } from './lib/plan.ts';
 import { applyLook } from './lib/theme.ts';
 import { TopBar, showDays } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
@@ -31,6 +32,15 @@ const TITLES = {
 
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
+  // A tab for an area that has been switched off (or a saved link to one) lands on Home instead.
+  if (booted && hasPlan() && !tabShown(ui.tab)) {
+    ui.tab = 'home';
+    try {
+      history.replaceState(null, '', '#home');
+    } catch {
+      /* ignore */
+    }
+  }
   applyLook();
   const touch = useRef({ x: 0, y: 0, t: 0 });
   const title = !booted

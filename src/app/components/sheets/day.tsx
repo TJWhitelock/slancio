@@ -5,7 +5,7 @@ import { KINDS, OFFS } from '../../../shared/model/defaults.ts';
 import type { Kind } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blockMinutes, isReminder } from '../../lib/plan.ts';
+import { blockMinutes, hiddenKind, isReminder } from '../../lib/plan.ts';
 import { openSheet, ui } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
 import { Cancel, KindSelect } from './parts.tsx';
@@ -103,7 +103,11 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
       ) : null}
       <Input label="Name" value={label} onChange={setLabel} max={80} />
       <Times s={s} e={e} setS={setS} setE={setE} />
-      <KindSelect value={kind} onChange={setKind} kinds={Object.keys(KINDS) as Kind[]} />
+      <KindSelect
+        value={kind}
+        onChange={setKind}
+        kinds={(Object.keys(KINDS) as Kind[]).filter((k) => k === kind || !hiddenKind(k))}
+      />
       <button type="button" className="btn" onClick={() => A.saveBlock(day, block.id, { label, s, e, kind })}>
         Save for {DAY}
       </button>
@@ -219,9 +223,12 @@ export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode 
     [m, setM] = useState('');
   const [kind, setKind] = useState<Kind>('routine'),
     [weekly, setWeekly] = useState(false);
-  const kinds: Kind[] = fixed
-    ? ['routine', 'optional', 'study', 'note', 'gym', 'free']
-    : ['routine', 'optional', 'study'];
+  // Nothing from an area that is switched off: it wouldn't show.
+  const kinds = (
+    fixed
+      ? (['routine', 'optional', 'study', 'note', 'gym', 'free'] as const)
+      : (['routine', 'optional', 'study'] as const)
+  ).filter((k) => !hiddenKind(k));
   return (
     <>
       <h2>{fixed ? `Add a block to every ${dayFull(day)}` : 'Add to your day'}</h2>

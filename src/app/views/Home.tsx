@@ -2,7 +2,16 @@
 import type { ReactNode } from 'react';
 import { dayFull, dayName, dow, pad, pd, today } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
-import { blocksFor, classLabel, dayCounts, gymSettled, nowItem, suggestion, weekOnPlan } from '../lib/plan.ts';
+import {
+  blocksFor,
+  classLabel,
+  dayCounts,
+  gymSettled,
+  nowItem,
+  suggestion,
+  tracking,
+  weekOnPlan,
+} from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { greeting, monthChanges } from '../lib/home.ts';
 import { studyLine } from '../lib/study.ts';
@@ -108,7 +117,9 @@ function ThisMonth({ d }: { d: string }): ReactNode {
           ))}
         </dl>
       ) : (
-        <small>Log measurements and lifts, and the changes show here.</small>
+        <small>
+          {tracking().train ? 'Log measurements and lifts' : 'Log measurements'}, and the changes show here.
+        </small>
       )}
     </section>
   );

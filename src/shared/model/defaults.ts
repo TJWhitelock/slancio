@@ -188,6 +188,7 @@ export function defaultCfg(): Cfg {
       look: 'berry',
       matchPhone: true,
       show: { steps: true, brisk: true, weigh: true, period: false },
+      track: { train: true, study: true, habits: true, food: 'meals' },
       goal: '',
       className: 'Class',
     },

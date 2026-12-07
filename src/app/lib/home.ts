@@ -2,6 +2,7 @@
 import { addD } from '../../shared/model/dates.ts';
 import { body } from './docs.ts';
 import { exerciseNames, liftSessions } from './stats.ts';
+import { tracking } from './plan.ts';
 
 export const greeting = (hour: number): string =>
   hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -35,6 +36,7 @@ export function monthChanges(t: string): { l: string; v: string }[] {
     const p = pick(ms.filter((m) => m[k] != null));
     if (p) out.push({ l, v: signed((p[1][k] ?? 0) - (p[0][k] ?? 0), ' cm') });
   }
+  if (!tracking().train) return out;
   const names = exerciseNames();
   let best: { l: string; v: string; g: number } | null = null;
   for (const [id, ss] of Object.entries(liftSessions())) {

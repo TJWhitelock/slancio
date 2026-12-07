@@ -3,7 +3,7 @@
 import { diffD } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/model/types.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
-import { lastMeasure, lastPhoto, weekNo } from './plan.ts';
+import { lastMeasure, lastPhoto, totalsIn, tracking, weekNo } from './plan.ts';
 
 /** Days between measurements, and between progress photos. */
 export const MEASURE_EVERY = 14;
@@ -21,23 +21,30 @@ export type Reminder =
   | { k: 'photo'; first: boolean }
   | { k: 'card'; card: Card };
 
+/** The getting-started list, asking only for what is tracked. */
 export function starterItems(): StarterItem[] {
-  const days = allDays();
-  return [
+  const days = allDays(),
+    t = tracking();
+  const out: StarterItem[] = [
     {
       l: 'Tick something on your schedule',
       on: days.some((d) => Object.keys(readDay(d).t ?? {}).length > 0 || (readDay(d).extra ?? []).some((x) => x.done)),
     },
-    {
+  ];
+  if (t.food === 'meals')
+    out.push({
       l: 'Tick a meal, or log what you ate',
       on: days.some((d) => Object.values(readDay(d).meals ?? {}).some((m) => m?.done)),
-    },
-    {
+    });
+  if (t.food === 'mfp')
+    out.push({ l: 'Enter a day’s MyFitnessPal totals', on: days.some((d) => totalsIn(readDay(d).mfp)) });
+  if (t.train)
+    out.push({
       l: 'Start a workout from the Train tab',
       on: days.some((d) => !!readDay(d).gym?.choice && readDay(d).gym?.choice !== 'none'),
-    },
-    { l: 'Add your first weigh-in', on: days.some((d) => !!readDay(d).w) },
-  ];
+    });
+  if (t.habits) out.push({ l: 'Add your first weigh-in', on: days.some((d) => !!readDay(d).w) });
+  return out;
 }
 
 /** What to remind about on `today`. showStarter is false once the person has hidden the getting-started list. */

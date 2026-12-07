@@ -73,6 +73,15 @@ export const NUM_SETTINGS = [
 ] as const;
 export type NumSetting = (typeof NUM_SETTINGS)[number];
 
+/** How food is tracked: ticking meals, entering the day's MyFitnessPal totals, or not at all. */
+export type FoodTrack = 'meals' | 'mfp' | 'off';
+/** Which areas the person tracks. An area switched off is hidden and never counts; nothing in it is deleted. */
+export interface Track {
+  train: boolean;
+  study: boolean;
+  habits: boolean;
+  food: FoodTrack;
+}
 export interface Settings extends Record<NumSetting, number> {
   start: string;
   exam: string;
@@ -81,6 +90,7 @@ export interface Settings extends Record<NumSetting, number> {
   /** When on, a light palette turns into its dark partner while the phone is in dark mode. */
   matchPhone: boolean;
   show: Record<string, boolean>;
+  track: Track;
   goal: string;
   className: string;
 }

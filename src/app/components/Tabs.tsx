@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { tabShown } from '../lib/plan.ts';
 import { go, type Tab, ui } from '../lib/ui.ts';
 
-/** The five sections. Settings is not a tab: it opens from the initial button at the top. */
+/** The five sections, less any switched off. Settings is not a tab: it opens from the initial button at the top. */
 const TABS: { t: Tab; l: string; icon: ReactNode }[] = [
   { t: 'home', l: 'Home', icon: <path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5" /> },
   {
@@ -27,7 +28,7 @@ export function Tabs(): ReactNode {
   return (
     <nav id="tabs" aria-label="Sections">
       <div>
-        {TABS.map((x) => (
+        {TABS.filter((x) => tabShown(x.t)).map((x) => (
           <button
             type="button"
             key={x.t}

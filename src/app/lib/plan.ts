@@ -3,7 +3,7 @@
 import { addD, dayName, diffD, dow, fmtS, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, PLAN, SLOTS, blockOf, isLighterWeek } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
-import type { Block, Exercise, Extra, GymLog, Kind, SetLog, Slot } from '../../shared/model/types.ts';
+import type { Block, Exercise, Extra, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
 export const PROTEIN_OK = 0.9;
@@ -33,11 +33,28 @@ export const planEnd = (): string => addD(planStart(), PLAN.weeks * 7 - 1);
 export const timeOf = (b: { s?: string; e?: string; txt?: string }, fallback = 'Any time'): string =>
   b.txt || (b.s || '') + (b.e ? `–${b.e}` : '') || fallback;
 
-export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
-  const rec = readDay(d);
-  const base = (cfg().schedule[dow(d)] ?? []).slice().sort((a, b) => (a.s || '').localeCompare(b.s || ''));
-  return { base, extra: rec.extra ?? [], skip: rec.skip ?? {} };
+/** Which areas the person tracks. */
+export const tracking = (): Track => cfg().settings.track;
+/** Whether a kind of block belongs to an area that is switched off (workouts with training, study with study). */
+export function hiddenKind(k: Kind, t: Track = tracking()): boolean {
+  return (k === 'gym' && !t.train) || (k === 'study' && !t.study);
 }
+/** The day's blocks, without any from an area that is switched off. The weekly plan itself keeps them, so they come
+ *  back when the area is switched on again. */
+export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
+  const rec = readDay(d),
+    t = tracking();
+  const base = (cfg().schedule[dow(d)] ?? [])
+    .filter((b) => !hiddenKind(b.kind, t))
+    .sort((a, b) => (a.s || '').localeCompare(b.s || ''));
+  return { base, extra: (rec.extra ?? []).filter((x) => !hiddenKind(x.kind, t)), skip: rec.skip ?? {} };
+}
+/** Whether a tab is shown: Train only with training on, Eat only with food on. */
+export function tabShown(tab: string, t: Track = tracking()): boolean {
+  return tab === 'gym' ? t.train : tab === 'food' ? t.food !== 'off' : true;
+}
+/** MyFitnessPal totals count as entered once any one of the numbers is filled in. */
+export const totalsIn = (m: Mfp | undefined): boolean => !!m && [m.kcal, m.p, m.c, m.f, m.fi].some((x) => x != null);
 
 export interface MealView {
   id: string;
@@ -271,7 +288,8 @@ export function dayCounts(d: string): DayCounts {
   const rec = readDay(d),
     b = blocksFor(d),
     s = cfg().settings,
-    sh = s.show;
+    sh = s.show,
+    tr = s.track;
   const sched = { done: 0, total: 0 },
     train = { done: 0, total: 0 },
     meals = { done: 0, total: 0 },
@@ -306,27 +324,34 @@ export function dayCounts(d: string): DayCounts {
       sched.total++;
       if (x.done) sched.done++;
     }
-    for (const h of cfg().habits) {
+    for (const h of tr.habits ? cfg().habits : []) {
       if (sh[h.k] === false) continue;
       habits.total++;
       if (rec.hab?.[h.k]) habits.done++;
     }
-    if (sh.brisk !== false) {
+    if (tr.habits && sh.brisk !== false) {
       habits.total++;
       if (rec.brisk) habits.done++;
     }
-    if (sh.weigh !== false && s.weighDays.includes(dow(d))) {
+    if (tr.habits && sh.weigh !== false && s.weighDays.includes(dow(d))) {
       habits.total++;
       if (rec.w) habits.done++;
     }
   }
-  for (const sl of SLOTS) {
-    if (!rec.off) meals.total++;
-    if (rec.meals?.[sl]?.done) {
-      meals.done++;
-      if (rec.off) meals.total++;
+  // Food is the meals ticked, or in MyFitnessPal mode one item: the day's totals. A day off asks for nothing but
+  // still counts what was logged.
+  if (tr.food === 'mfp') {
+    const inn = totalsIn(rec.mfp);
+    if (!rec.off || inn) meals.total++;
+    if (inn) meals.done++;
+  } else if (tr.food === 'meals')
+    for (const sl of SLOTS) {
+      if (!rec.off) meals.total++;
+      if (rec.meals?.[sl]?.done) {
+        meals.done++;
+        if (rec.off) meals.total++;
+      }
     }
-  }
   return {
     sched,
     train,
@@ -346,6 +371,16 @@ export function ringParts(c: DayCounts): { plan: Count; train: Count; eat: Count
     eat: c.meals,
     move: c.habits,
   };
+}
+
+/** The ring's parts that are switched on, in order. Plan (the schedule) is always there. */
+export type PartKey = 'plan' | 'train' | 'eat' | 'move';
+export function activeParts(t: Track = tracking()): PartKey[] {
+  const out: PartKey[] = ['plan'];
+  if (t.train) out.push('train');
+  if (t.food !== 'off') out.push('eat');
+  if (t.habits) out.push('move');
+  return out;
 }
 
 /** A day is on plan when it is a day off or at least 80% of it is done. Null when nothing was planned. */
@@ -384,14 +419,17 @@ export function weekOnPlan(d: string): {
   return { on, of, days };
 }
 
+/** Whether anything was done on a day, counting only the areas that are tracked (in MyFitnessPal mode, the totals). */
 function anyActivity(d: string): boolean {
-  const r = readDay(d);
+  const r = readDay(d),
+    t = tracking();
   return !!(
-    (r.t && Object.keys(r.t).length) ||
-    (r.meals && SLOTS.some((s) => r.meals?.[s]?.done)) ||
-    r.gym?.done ||
-    (r.hab && Object.values(r.hab).some(Boolean)) ||
-    (r.extra ?? []).some((e) => e.done)
+    Object.values(r.t ?? {}).some((x) => !hiddenKind(x.k, t)) ||
+    (t.food === 'meals' && r.meals && SLOTS.some((s) => r.meals?.[s]?.done)) ||
+    (t.food === 'mfp' && totalsIn(r.mfp)) ||
+    (t.train && r.gym?.done) ||
+    (t.habits && r.hab && Object.values(r.hab).some(Boolean)) ||
+    (r.extra ?? []).some((e) => e.done && !hiddenKind(e.kind, t))
   );
 }
 export function streak(): number {
@@ -428,6 +466,7 @@ export function weeklyAvg(from: string, to: string): { d: string; v: number; n: 
 
 /** Study hours still owed this week that have no slot left to cover them. */
 export function studyGap(date: string): { owed: number; free: string[] } | null {
+  if (!tracking().study) return null;
   const st = weekStats(date),
     owed = Math.max(0, st.studyTarget * 60 - st.study);
   if (!(owed > 0) || st.ws !== wkStart(today())) return null;

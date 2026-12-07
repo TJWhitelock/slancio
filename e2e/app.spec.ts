@@ -82,6 +82,8 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     (await t.locator('text=Welcome to Slancio').count()) === 1,
   );
   await t.click('text=Set up my plan');
+  check('set-up starts by asking what to track', (await t.locator('text=What do you want to track?').count()) === 1);
+  await t.click('button:has-text("Next")');
   await t.click('button:has-text("Next")');
   await t.fill('input[placeholder="e.g. Reformer Pilates"]', 'Spin');
   await t.click('button:has-text("Next")');

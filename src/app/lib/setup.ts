@@ -3,9 +3,11 @@
 import { mins, wkStart, today, uid } from '../../shared/model/dates.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
 import { cleanCfg } from '../../shared/model/validate.ts';
-import type { Block, Cfg, Kind } from '../../shared/model/types.ts';
+import type { Block, Cfg, Kind, Track } from '../../shared/model/types.ts';
 
 export interface SetupAnswers {
+  /** What to track. An area switched off adds nothing to the plan. */
+  track: Track;
   goal: string;
   start: string;
   wake: string;
@@ -35,6 +37,7 @@ export interface SetupAnswers {
 
 export function defaultAnswers(): SetupAnswers {
   return {
+    track: { train: true, study: true, habits: true, food: 'meals' },
     goal: '',
     start: wkStart(today()),
     wake: '07:00',
@@ -72,13 +75,15 @@ const addMins = (t: string, m: number): string => {
 export function buildPlan(a: SetupAnswers): Cfg {
   const c = defaultCfg();
   const B = (s: string, e: string, label: string, kind: Kind): Block => ({ id: uid(), s, e, label, kind });
+  const tr = a.track,
+    studyHours = tr.study ? a.studyHours : 0;
   const studyEach =
-    a.studyHours > 0 && a.studyDays.length ? Math.ceil((a.studyHours * 60) / a.studyDays.length / 15) * 15 : 0;
+    studyHours > 0 && a.studyDays.length ? Math.ceil((studyHours * 60) / a.studyDays.length / 15) * 15 : 0;
   for (let d = 0; d < 7; d++) {
     const weekend = d === 0 || d === 6,
       day: Block[] = [B(a.wake, '', 'Wake up', 'routine')];
     if (a.workDays.includes(d) && mins(a.workStart, a.workEnd) > 0) day.push(B(a.workStart, a.workEnd, 'Work', 'note'));
-    if (a.gymDays.includes(d)) {
+    if (tr.train && a.gymDays.includes(d)) {
       const s = weekend ? a.gymWeekend : a.gymWeekday;
       day.push(B(s, addMins(s, a.gymMins), 'Gym session', 'gym'));
     }
@@ -102,9 +107,10 @@ export function buildPlan(a: SetupAnswers): Cfg {
     lifts: a.lifts,
     pilates: cls ? a.classes : 0,
     className: cls || 'Class',
-    studyMin: a.studyHours,
+    studyMin: studyHours,
     weighDays: a.weighDays,
     show: { steps: a.steps > 0, brisk: a.brisk > 0, weigh: a.weighDays.length > 0, period: false },
+    track: { ...tr },
   };
   c.habits =
     a.steps > 0

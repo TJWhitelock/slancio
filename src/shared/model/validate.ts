@@ -92,6 +92,14 @@ export function cleanCfg(raw: unknown): Cfg {
   st.show = {};
   const sh = asObject(s.show);
   for (const k of Object.keys(sh).slice(0, 30)) if (cleanId(k)) st.show[k] = sh[k] !== false;
+  // Missing or strange: everything on, food as meals, so plans from before this setting are unchanged.
+  const tr = asObject(s.track);
+  st.track = {
+    train: tr.train !== false,
+    study: tr.study !== false,
+    habits: tr.habits !== false,
+    food: tr.food === 'mfp' || tr.food === 'off' ? tr.food : 'meals',
+  };
 
   const schedule: Record<number, Block[]> = {};
   const sc = asObject(c.schedule);

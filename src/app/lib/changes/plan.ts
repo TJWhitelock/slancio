@@ -1,6 +1,6 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { clone, num, uid } from '../../../shared/model/dates.ts';
-import type { Kind, Look, NumSetting, Slot } from '../../../shared/model/types.ts';
+import type { Kind, Look, NumSetting, Slot, Track } from '../../../shared/model/types.ts';
 import { cleanDate, cleanText } from '../../../shared/model/validate.ts';
 import { cfg, save } from '../docs.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
@@ -65,6 +65,14 @@ export function setLook(l: Look): void {
 }
 export function setMatchPhone(on: boolean): void {
   cfg().settings.matchPhone = on;
+  save('cfg');
+}
+/** Switches areas on or off (training, study, habits) or changes how food is tracked. Anything that isn't a real
+ *  choice is ignored. */
+export function setTrack(p: Partial<Track>): void {
+  const t = cfg().settings.track;
+  for (const k of ['train', 'study', 'habits'] as const) if (typeof p[k] === 'boolean') t[k] = p[k];
+  if (p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
   save('cfg');
 }
 /** Shows or hides one of the optional Today rows (steps, brisk minutes, weigh-in, period). */

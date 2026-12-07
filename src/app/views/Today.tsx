@@ -16,6 +16,8 @@ import {
   weekNo,
   isReminder,
   PROTEIN_OK,
+  totalsIn,
+  tracking,
   weekStats,
 } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
@@ -29,7 +31,8 @@ import { DayRing } from '../components/Rings.tsx';
 import type { Block, Day } from '../../shared/model/types.ts';
 
 function WeekChips(): ReactNode {
-  const st = weekStats(ui.date);
+  const st = weekStats(ui.date),
+    tr = tracking();
   const chip = (l: string, v: number, shown: string, t: number, u = '') =>
     t > 0 ? (
       <span className="wc" key={l}>
@@ -47,11 +50,15 @@ function WeekChips(): ReactNode {
     ) : null;
   return (
     <div className="wcs">
-      {chip('Study', st.study / 60, hrs(st.study), st.studyTarget, ' h')}
-      {chip('Lifts', st.lifts, String(st.lifts), st.liftTarget)}
-      {cfg().settings.pilates > 0 ? chip(classLabel(), st.classes, String(st.classes), st.classTarget) : null}
-      {cfg().settings.protein > 0 ? chip('Protein days', st.prot, String(st.prot), 7 - st.off) : null}
-      {chip('Brisk', st.brisk, String(st.brisk), st.briskTarget, ' min')}
+      {tr.study ? chip('Study', st.study / 60, hrs(st.study), st.studyTarget, ' h') : null}
+      {tr.train ? chip('Lifts', st.lifts, String(st.lifts), st.liftTarget) : null}
+      {tr.train && cfg().settings.pilates > 0
+        ? chip(classLabel(), st.classes, String(st.classes), st.classTarget)
+        : null}
+      {tr.food !== 'off' && cfg().settings.protein > 0
+        ? chip('Protein days', st.prot, String(st.prot), 7 - st.off)
+        : null}
+      {tr.habits ? chip('Brisk', st.brisk, String(st.brisk), st.briskTarget, ' min') : null}
     </div>
   );
 }
@@ -169,7 +176,9 @@ function NowCard({ d, rec }: { d: string; rec: Day }): ReactNode {
     hhmm = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
   const it = isToday && !rec.off ? nowItem(d, hhmm) : null;
   const allDone = c.total > 0 && c.done === c.total;
-  const sh = cfg().settings.show;
+  const sh = cfg().settings.show,
+    // The lighter-week note is about training, so it goes with training.
+    light = ph.light && tracking().train;
   let action: ReactNode = null;
   if (it) {
     if (it.blockKind === 'gym')
@@ -226,10 +235,10 @@ function NowCard({ d, rec }: { d: string; rec: Day }): ReactNode {
         <DayRing c={c} when={isToday ? 'today' : `on ${fmtD(d)}`} />
       </div>
       {action}
-      {isToday && (ph.tip || ph.light) ? (
+      {isToday && (ph.tip || light) ? (
         <p className="tip">
-          <b>{ph.light ? 'Lighter week. ' : `${ph.name}. `}</b>
-          {ph.light
+          <b>{light ? 'Lighter week. ' : `${ph.name}. `}</b>
+          {light
             ? 'Same sessions with one fewer set of everything. Keep the weights and stop well short of failure.'
             : ph.tip}
         </p>
@@ -440,10 +449,13 @@ export function Today(): ReactNode {
       );
     }
   }
-  const ft = foodTotals(d);
+  const ft = foodTotals(d),
+    tr = s.track,
+    mfpIn = totalsIn(rec.mfp);
   const weigh = sh.weigh !== false && s.weighDays.includes(dow(d));
   const HB = cfg().habits.filter((x) => sh[x.k] !== false);
-  const hasHabits = HB.length > 0 || sh.brisk !== false || weigh;
+  const hasHabits = tr.habits && (HB.length > 0 || sh.brisk !== false || weigh);
+  const protein = s.protein > 0 ? <Bar v={ft.p} t={s.protein} ok={ft.p >= s.protein * PROTEIN_OK} /> : null;
   const nts = d === today() ? notes() : [];
 
   return (
@@ -459,7 +471,7 @@ export function Today(): ReactNode {
           <button type="button" className="addrow" onClick={() => openSheet({ k: 'addItem' })}>
             + Add something to today
           </button>
-          {d <= today() ? (
+          {tr.study && d <= today() ? (
             <button type="button" className="link self-start" onClick={() => openSheet({ k: 'logStudy' })}>
               Log study time
             </button>
@@ -476,38 +488,68 @@ export function Today(): ReactNode {
           </button>
         </Acc>
       )}
-      <Acc
-        k="td-meals"
-        title="Meals"
-        sum={`${c.meals.done} of ${c.meals.total} · ${Math.round(ft.p)}${s.protein > 0 ? ` of ${s.protein}` : ''} g protein`}
-        def
-      >
-        {s.protein > 0 ? <Bar v={ft.p} t={s.protein} ok={ft.p >= s.protein * PROTEIN_OK} /> : null}
-        {ft.mfp ? <small>Protein is from your MyFitnessPal totals.</small> : null}
-        <ul className="rows">
-          {SLOTS.map((sl) => {
-            const m = mealFor(d, sl);
-            return (
-              <TickRow
-                key={sl}
-                on={!!m.done}
-                onTap={() => A.toggleMeal(sl)}
-                onMenu={() => openSheet({ k: 'meal', slot: sl })}
-                menuLabel={`Change ${SLOTN[sl]}`}
-                time={
-                  SLOTN[sl] +
-                  (m.out ? '' : m.nomac ? ' · no macros entered' : ` · ${m.p} g protein`) +
-                  (m.done ? '' : ' · suggested')
-                }
-                label={m.n}
-              />
-            );
-          })}
-        </ul>
-        <button type="button" className="link self-start" onClick={() => go('food')}>
-          Log what you actually ate
-        </button>
-      </Acc>
+      {tr.food === 'off' ? null : tr.food === 'mfp' ? (
+        <Acc
+          k="td-meals"
+          title="Food"
+          sum={
+            mfpIn
+              ? `Totals entered · ${Math.round(ft.p)}${s.protein > 0 ? ` of ${s.protein}` : ''} g protein`
+              : 'Totals not entered'
+          }
+          def
+        >
+          {mfpIn ? protein : null}
+          <ul className="rows">
+            <li className={`row${mfpIn ? ' done' : ''}`}>
+              <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'mfp' })}>
+                <TickBox on={mfpIn} />
+                <span className="lbl">
+                  <span className="what">MyFitnessPal totals</span>
+                  <small>
+                    {mfpIn
+                      ? `Entered: ${ft.kcal ? `${Math.round(ft.kcal)} kcal, ` : ''}${Math.round(ft.p)} g protein. Tap to change.`
+                      : 'Not entered yet. Tap to copy in the day’s totals.'}
+                  </small>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </Acc>
+      ) : (
+        <Acc
+          k="td-meals"
+          title="Meals"
+          sum={`${c.meals.done} of ${c.meals.total} · ${Math.round(ft.p)}${s.protein > 0 ? ` of ${s.protein}` : ''} g protein`}
+          def
+        >
+          {protein}
+          {ft.mfp ? <small>Protein is from your MyFitnessPal totals.</small> : null}
+          <ul className="rows">
+            {SLOTS.map((sl) => {
+              const m = mealFor(d, sl);
+              return (
+                <TickRow
+                  key={sl}
+                  on={!!m.done}
+                  onTap={() => A.toggleMeal(sl)}
+                  onMenu={() => openSheet({ k: 'meal', slot: sl })}
+                  menuLabel={`Change ${SLOTN[sl]}`}
+                  time={
+                    SLOTN[sl] +
+                    (m.out ? '' : m.nomac ? ' · no macros entered' : ` · ${m.p} g protein`) +
+                    (m.done ? '' : ' · suggested')
+                  }
+                  label={m.n}
+                />
+              );
+            })}
+          </ul>
+          <button type="button" className="link self-start" onClick={() => go('food')}>
+            Log what you actually ate
+          </button>
+        </Acc>
+      )}
       {rec.off || !hasHabits ? null : (
         <Acc k="td-hab" title="Daily habits" sum={`${c.habits.done} of ${c.habits.total}`} def>
           <ul className="rows">

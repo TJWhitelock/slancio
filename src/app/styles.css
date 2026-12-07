@@ -185,6 +185,9 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.switch,.switch::after{transition:none}}
 .opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:transparent;border-radius:var(--r2);padding:12px;min-height:56px}
 .opt.on{border-color:var(--accent);background:var(--accent-soft)}
+.opts{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.opts legend{font-family:var(--display);font-weight:700;font-size:var(--t3);margin-bottom:8px;padding:0}
+.opt input[type=radio]{width:20px;height:20px;accent-color:var(--accent);flex:none;margin:0}
 .opt .lbl{flex:1;display:flex;flex-direction:column}
 
 #tabs{position:fixed;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5}
@@ -243,7 +246,7 @@ html{-webkit-tap-highlight-color:transparent}
 .onboard{padding-top:calc(24px + env(safe-area-inset-top))}
 .welcome{align-items:flex-start}
 .welcome h1{font-size:var(--t6)}
-.strip.steps{grid-template-columns:repeat(5,1fr);gap:4px}
+.strip.steps{gap:4px}
 .strip.steps span{height:5px}
 div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weight:600;color:var(--ink2);flex:1;min-width:0}
 input[type=file]{font-size:var(--t2);max-width:100%}

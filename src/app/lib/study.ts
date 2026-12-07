@@ -51,7 +51,7 @@ export function monthStudy(d: string): { done: number; target: number; behind: n
 
 /** "Study: 1.5 of 7 h this week, 12 of 31 h this month", or null with no study target. */
 export function studyLine(d: string): string | null {
-  if (!(cfg().settings.studyMin > 0)) return null;
+  if (!cfg().settings.track.study || !(cfg().settings.studyMin > 0)) return null;
   const w = weekStats(d),
     m = monthStudy(d);
   return `Study: ${hrs(w.study)} of ${w.studyTarget} h this week, ${hrs(m.done)} of ${hrs(m.target)} h this month`;

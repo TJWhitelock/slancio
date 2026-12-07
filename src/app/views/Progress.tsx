@@ -61,6 +61,7 @@ const PLAN_WORDS: Record<PlanDayState, string> = {
 function Stats(): ReactNode {
   const t = today(),
     s = cfg().settings,
+    tr = s.track,
     from = rangeStart(ui.range, t),
     weeks = weeksIn(from, t);
   const fx = (x: number) => fmtS(addD(from, x));
@@ -116,17 +117,19 @@ function Stats(): ReactNode {
       </small>
       <p className="summary">{summ ?? 'Keep logging, and what is changing shows here.'}</p>
       <div className="tiles">
-        {tile('Lifts done', String(tot.lifts), tot.lifts, tg.lifts)}
-        {cfg().settings.pilates > 0 ? tile(classLabel(), String(tot.classes), tot.classes, tg.classes) : null}
-        {tile('Study', `${hrs(tot.studyMin)} h`, tot.studyMin / 60, tg.studyMin / 60, ' h')}
-        <div className="tile">
-          <span className="eyebrow">Protein on target</span>
-          <div className="v num">
-            {tot.proteinDays}
-            <small> of {tot.loggedDays} days logged</small>
+        {tr.train ? tile('Lifts done', String(tot.lifts), tot.lifts, tg.lifts) : null}
+        {tr.train && s.pilates > 0 ? tile(classLabel(), String(tot.classes), tot.classes, tg.classes) : null}
+        {tr.study ? tile('Study', `${hrs(tot.studyMin)} h`, tot.studyMin / 60, tg.studyMin / 60, ' h') : null}
+        {tr.food === 'off' ? null : (
+          <div className="tile">
+            <span className="eyebrow">Protein on target</span>
+            <div className="v num">
+              {tot.proteinDays}
+              <small> of {tot.loggedDays} days logged</small>
+            </div>
           </div>
-        </div>
-        {tile('Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk)}
+        )}
+        {tr.habits ? tile('Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk) : null}
         <div className="tile">
           <span className="eyebrow">Streak</span>
           <div className="v num">
@@ -216,49 +219,51 @@ function Stats(): ReactNode {
           </table>
         ) : null}
       </section>
-      <section className="card" aria-labelledby="lifts-h">
-        <h2 id="lifts-h">Lifts</h2>
-        {lifts.length ? (
-          <>
-            <small>Best set in this period, and the change from its first session to its latest.</small>
-            {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-            <ul className="lifts" role="list">
-              {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
-                <li key={l.id}>
-                  <span className="ln">{l.name}</span>
-                  <Spark pts={l.pts} />
-                  <span className="lb num">
-                    <span className="sr">best </span>
-                    {l.best}
-                  </span>
-                  <span className="lu num">
-                    {l.up ? (
-                      <>
-                        <span className="sr">change </span>
-                        {l.up}
-                      </>
-                    ) : (
-                      ''
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {lifts.length > 6 ? (
-              <button
-                type="button"
-                className="link self-start"
-                aria-expanded={showAll}
-                onClick={() => toggleOpen('pg-lifts', showAll)}
-              >
-                {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
-              </button>
-            ) : null}
-          </>
-        ) : (
-          <Empty>No lifts logged in this period yet.</Empty>
-        )}
-      </section>
+      {tr.train ? (
+        <section className="card" aria-labelledby="lifts-h">
+          <h2 id="lifts-h">Lifts</h2>
+          {lifts.length ? (
+            <>
+              <small>Best set in this period, and the change from its first session to its latest.</small>
+              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+              <ul className="lifts" role="list">
+                {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
+                  <li key={l.id}>
+                    <span className="ln">{l.name}</span>
+                    <Spark pts={l.pts} />
+                    <span className="lb num">
+                      <span className="sr">best </span>
+                      {l.best}
+                    </span>
+                    <span className="lu num">
+                      {l.up ? (
+                        <>
+                          <span className="sr">change </span>
+                          {l.up}
+                        </>
+                      ) : (
+                        ''
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {lifts.length > 6 ? (
+                <button
+                  type="button"
+                  className="link self-start"
+                  aria-expanded={showAll}
+                  onClick={() => toggleOpen('pg-lifts', showAll)}
+                >
+                  {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <Empty>No lifts logged in this period yet.</Empty>
+          )}
+        </section>
+      ) : null}
       <section className="card" aria-labelledby="dop-h">
         <h2 id="dop-h">Days on plan</h2>
         <p className="planline">
@@ -292,77 +297,85 @@ function Stats(): ReactNode {
         </ul>
         <small>A day is on plan when at least 80% of it is done, or it is a day off.</small>
       </section>
-      <section className="card" aria-labelledby="study-h">
-        <h2 id="study-h">Study</h2>
-        {s.studyMin > 0 ? (
-          <dl className="changes">
-            <div>
-              <dt>This week</dt>
-              <dd className="num">
-                {hrs(wk.study)} <small>of {wk.studyTarget} h</small>
-              </dd>
-            </div>
-            <div>
-              <dt>This month</dt>
-              <dd className="num">
-                {hrs(mo.done)} <small>of {hrs(mo.target)} h</small>
-              </dd>
-            </div>
-          </dl>
-        ) : null}
-        {mo.behind >= 6 ? (
-          <p className="m0">
-            <b className="num">{hrs(mo.behind)} h behind</b> for the month so far.
-            {gap?.free.length ? ` Free slots this week: ${gap.free.slice(0, 3).join(', ')}.` : ''}
-          </p>
-        ) : s.studyMin > 0 && mo.done > 0 ? (
-          <p className="m0">On track for the month so far.</p>
-        ) : null}
-        {sb.some((x) => x.v > 0) ? (
-          <>
-            <BarChart label="Study hours by week" items={sb} unit=" h" target={s.studyMin} />
-            <small>Hours by week. The dashed line is your {s.studyMin} hour minimum.</small>
-          </>
-        ) : (
-          <Empty>No study ticked in this period yet.</Empty>
-        )}
-        <small>To fix the time of a study block you ticked, open its ⋯ menu on Today.</small>
-      </section>
-      <section className="card">
-        <h2>{M[0]}, daily average by week</h2>
-        <Chips
-          items={(Object.keys(MAC) as MacKey[]).map((k) => ({ v: k, l: MAC[k][0] }))}
-          value={mk}
-          onPick={(v) => setUi({ macro: v })}
-          label="Macro"
-        />
-        {pb.some((x) => x.v > 0) ? (
-          <>
-            <BarChart label={M[0]} items={pb} unit={M[2]} target={tgt} />
-            <small>
-              The dashed line is your target of {tgt}
-              {M[2]}. Averages count only days with food logged.
-            </small>
-          </>
-        ) : (
-          <Empty>
-            {mk === 'p' || mk === 'kcal'
-              ? 'No food logged in this period yet.'
-              : 'Enter MyFitnessPal totals on the Eat tab to see this.'}
-          </Empty>
-        )}
-      </section>
-      <section className="card">
-        <h2>Brisk minutes by week</h2>
-        {bb.some((x) => x.v > 0) ? (
-          <>
-            <BarChart label="Brisk minutes by week" items={bb} unit=" min" target={s.brisk} />
-            <small>The dashed line is your {s.brisk} minute target for a healthy heart.</small>
-          </>
-        ) : (
-          <Empty>No brisk minutes logged in this period yet.</Empty>
-        )}
-      </section>
+      {tr.study ? (
+        <section className="card" aria-labelledby="study-h">
+          <h2 id="study-h">Study</h2>
+          {s.studyMin > 0 ? (
+            <dl className="changes">
+              <div>
+                <dt>This week</dt>
+                <dd className="num">
+                  {hrs(wk.study)} <small>of {wk.studyTarget} h</small>
+                </dd>
+              </div>
+              <div>
+                <dt>This month</dt>
+                <dd className="num">
+                  {hrs(mo.done)} <small>of {hrs(mo.target)} h</small>
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+          {mo.behind >= 6 ? (
+            <p className="m0">
+              <b className="num">{hrs(mo.behind)} h behind</b> for the month so far.
+              {gap?.free.length ? ` Free slots this week: ${gap.free.slice(0, 3).join(', ')}.` : ''}
+            </p>
+          ) : s.studyMin > 0 && mo.done > 0 ? (
+            <p className="m0">On track for the month so far.</p>
+          ) : null}
+          {sb.some((x) => x.v > 0) ? (
+            <>
+              <BarChart label="Study hours by week" items={sb} unit=" h" target={s.studyMin} />
+              <small>Hours by week. The dashed line is your {s.studyMin} hour minimum.</small>
+            </>
+          ) : (
+            <Empty>No study ticked in this period yet.</Empty>
+          )}
+          <small>To fix the time of a study block you ticked, open its ⋯ menu on Today.</small>
+        </section>
+      ) : null}
+      {tr.food !== 'off' ? (
+        <section className="card">
+          <h2>{M[0]}, daily average by week</h2>
+          <Chips
+            items={(Object.keys(MAC) as MacKey[]).map((k) => ({ v: k, l: MAC[k][0] }))}
+            value={mk}
+            onPick={(v) => setUi({ macro: v })}
+            label="Macro"
+          />
+          {pb.some((x) => x.v > 0) ? (
+            <>
+              <BarChart label={M[0]} items={pb} unit={M[2]} target={tgt} />
+              <small>
+                The dashed line is your target of {tgt}
+                {M[2]}. Averages count only days with food logged.
+              </small>
+            </>
+          ) : (
+            <Empty>
+              {mk === 'p' || mk === 'kcal'
+                ? 'No food logged in this period yet.'
+                : tr.food === 'mfp'
+                  ? 'Enter MyFitnessPal totals on the Eat tab to see this.'
+                  : 'Add macros when you log what you ate to see this.'}
+            </Empty>
+          )}
+        </section>
+      ) : null}
+      {tr.habits ? (
+        <section className="card">
+          <h2>Brisk minutes by week</h2>
+          {bb.some((x) => x.v > 0) ? (
+            <>
+              <BarChart label="Brisk minutes by week" items={bb} unit=" min" target={s.brisk} />
+              <small>The dashed line is your {s.brisk} minute target for a healthy heart.</small>
+            </>
+          ) : (
+            <Empty>No brisk minutes logged in this period yet.</Empty>
+          )}
+        </section>
+      ) : null}
       <section className="card">
         <h2>Ticks</h2>
         <p className="m0">
