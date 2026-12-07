@@ -57,7 +57,12 @@ test('form fields are at least 16 px, so iPhone does not zoom in on them', async
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL);
   await page.click('#tabs button:has-text("Eat")');
-  await page.locator('text=Had something else').first().click();
+  // "I had something else" is in each meal's menu.
+  await page
+    .getByRole('button', { name: /^Change / })
+    .first()
+    .click();
+  await page.locator('#sheet').getByText('I had something else').click();
   await expectFieldsBigEnough(page);
   await page.keyboard.press('Escape');
   await page.goto('/#more');
@@ -125,10 +130,15 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
   await page.locator('button.rowbtn').first().click();
   expect(await tickContrast(page, '.tick.on')).toBeGreaterThanOrEqual(4.5);
-  // The big tick on Food (and on a finished workout).
+  // The meal tick on Eat.
   await page.click('#tabs button:has-text("Eat")');
-  await page.getByRole('button', { name: 'Had this' }).first().click();
-  expect(await tickContrast(page, '.bigtick.on')).toBeGreaterThanOrEqual(4.5);
+  const had = page.getByRole('button', { name: /^Had this/ }).first();
+  if ((await had.getAttribute('aria-pressed')) === 'true') await had.click(); // start from not had
+  await expect(had).toHaveAttribute('aria-pressed', 'false');
+  await had.click();
+  await expect(had).toHaveAttribute('aria-pressed', 'true');
+  expect(await tickContrast(page, '.hadbtn[aria-pressed="true"] .tick.on')).toBeGreaterThanOrEqual(4.5);
+  await had.click(); // put it back
   await page.context().close();
 });
 

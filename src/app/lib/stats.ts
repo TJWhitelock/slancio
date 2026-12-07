@@ -4,7 +4,7 @@ import { addD, diffD, earlier, fmtS, wkStart } from '../../shared/model/dates.ts
 import { CLASS_ID, MAC, type MacKey } from '../../shared/model/defaults.ts';
 import type { Meas } from '../../shared/model/types.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
-import { foodTotals, liftDone, planStart, weekStats, weeklyAvg } from './plan.ts';
+import { PROTEIN_OK, foodTotals, liftDone, planStart, weekStats, weeklyAvg } from './plan.ts';
 
 export type Range = '1w' | '1m' | '3m' | 'all';
 export interface Pt {
@@ -23,7 +23,7 @@ export interface Session {
 }
 
 /** Protein counts as "on target" at 90% of the target or more. */
-export const PROTEIN_OK = 0.9;
+export { PROTEIN_OK };
 
 /** The first day of the range. "All" starts at the plan start, or the first logged day if logging began earlier. */
 export function rangeStart(range: Range, today: string): string {
@@ -70,7 +70,7 @@ export function totals(from: string, to: string): Totals {
     const f = foodTotals(d);
     if (f.any) {
       out.loggedDays++;
-      if (f.p >= s.protein * PROTEIN_OK) out.proteinDays++;
+      if (s.protein > 0 && f.p >= s.protein * PROTEIN_OK) out.proteinDays++;
     }
     out.brisk += r.brisk || 0;
   }

@@ -15,6 +15,7 @@ import {
   timeOf,
   weekNo,
   isReminder,
+  PROTEIN_OK,
   weekStats,
 } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
@@ -49,7 +50,7 @@ function WeekChips(): ReactNode {
       {chip('Study', st.study / 60, hrs(st.study), st.studyTarget, ' h')}
       {chip('Lifts', st.lifts, String(st.lifts), st.liftTarget)}
       {cfg().settings.pilates > 0 ? chip(classLabel(), st.classes, String(st.classes), st.classTarget) : null}
-      {chip('Protein days', st.prot, String(st.prot), 7 - st.off)}
+      {cfg().settings.protein > 0 ? chip('Protein days', st.prot, String(st.prot), 7 - st.off) : null}
       {chip('Brisk', st.brisk, String(st.brisk), st.briskTarget, ' min')}
     </div>
   );
@@ -472,10 +473,10 @@ export function Today(): ReactNode {
       <Acc
         k="td-meals"
         title="Meals"
-        sum={`${c.meals.done} of ${c.meals.total} · ${ft.p} of ${s.protein} g protein`}
+        sum={`${c.meals.done} of ${c.meals.total} · ${Math.round(ft.p)}${s.protein > 0 ? ` of ${s.protein}` : ''} g protein`}
         def
       >
-        <Bar v={ft.p} t={s.protein} ok={ft.p >= s.protein * 0.9} />
+        {s.protein > 0 ? <Bar v={ft.p} t={s.protein} ok={ft.p >= s.protein * PROTEIN_OK} /> : null}
         {ft.mfp ? <small>Protein is from your MyFitnessPal totals.</small> : null}
         <ul className="rows">
           {SLOTS.map((sl) => {
