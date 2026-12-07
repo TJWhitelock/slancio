@@ -114,7 +114,12 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
           name: new RegExp(`^\\w+ ${yd.getDate()} ${yd.toLocaleString('en-GB', { month: 'short' })}`),
         })
         .first();
-    await yBtn(bp).click();
+    // Weeks start on Monday, so on a Monday yesterday is in last week's strip: step back a week first.
+    const showYesterday = async (p: Page): Promise<void> => {
+      if (td.getDay() === 1) await p.getByRole('button', { name: 'Previous week' }).first().click();
+      await yBtn(p).click();
+    };
+    await showYesterday(bp);
     await bp.waitForTimeout(300);
     const bBefore = await bp.locator('section.acc.open ul.rows li.row.done').count();
     await bp.locator('section.acc.open ul.rows li.row:not(.done) > button.rowbtn').first().click();
@@ -125,7 +130,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     await a.reload();
     await a.waitForTimeout(1500);
     const aToday = await a.locator('section.acc.open ul.rows li.row.done').count();
-    await yBtn(a).click();
+    await showYesterday(a);
     await a.waitForTimeout(300);
     const aYday = await a.locator('section.acc.open ul.rows li.row.done').count();
     check('two phones changing the same month keep both changes', aToday === aBefore + 1 && aYday === bBefore + 1);
