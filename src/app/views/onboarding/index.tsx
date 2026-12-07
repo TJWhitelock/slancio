@@ -35,7 +35,7 @@ export function Onboarding(): ReactNode {
           onClick={() => {
             setPlan(buildPlan(a));
             toast('Your plan is ready');
-            go('today');
+            go('home');
           }}
         >
           Create my plan

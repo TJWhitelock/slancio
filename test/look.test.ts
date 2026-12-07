@@ -46,6 +46,14 @@ describe('palettes', () => {
         expect(contrast(t[fg] ?? '', t[bg] ?? ''), `${k}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it('makes the day ring colours stand out 3:1 from the card and the page, in every palette', () => {
+    for (const k of ALL) {
+      const t = LOOKS[k].tokens;
+      for (const fg of ['plan', 'train', 'eat', 'move'] as const)
+        for (const bg of ['card', 'bg'] as const)
+          expect(contrast(t[fg] ?? '', t[bg] ?? ''), `${k}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
+    }
+  });
 });
 
 describe('start-up colours in styles.css', () => {

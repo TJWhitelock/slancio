@@ -3,12 +3,21 @@ import { addD, dayFull, dayName, dow, fmtD, fmtS, MN, pad, pd, today, wkStart } 
 import { dayCounts, phase, streak, weekNo } from '../lib/plan.ts';
 import { readDay } from '../lib/docs.ts';
 import { PLAN, isLighterWeek } from '../../shared/model/defaults.ts';
-import { ui } from '../lib/ui.ts';
+import { go, ui } from '../lib/ui.ts';
+import { account } from '../lib/sync.ts';
+import { MiniRing } from './Rings.tsx';
 import { goDay, shiftDay } from '../lib/actions.ts';
 
 /** Screens where you can move between days (and swipe to do it). */
 export const showDays = (): boolean =>
   ui.tab === 'today' || ui.tab === 'gym' || ui.tab === 'food' || (ui.tab === 'progress' && ui.progressView === 'body');
+
+const MeIcon = (): ReactNode => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="9" r="3.5" />
+    <path d="M5 19c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5" />
+  </svg>
+);
 
 /** The slim sticky header: which week of the plan you are in, and your streak. */
 export function TopBar(): ReactNode {
@@ -25,7 +34,18 @@ export function TopBar(): ReactNode {
             of {PLAN.weeks} · <b>{ph.name}</b>
           </span>
         </p>
-        {sk ? <span className="pill n">{sk} day streak</span> : null}
+        <span className="tbr">
+          {sk ? <span className="pill n">{sk} day streak</span> : null}
+          <button
+            type="button"
+            className={`me${ui.tab === 'more' ? ' on' : ''}`}
+            aria-label="Settings"
+            aria-current={ui.tab === 'more' ? 'page' : undefined}
+            onClick={() => go('more')}
+          >
+            {/^[a-z0-9]/i.test(account) ? account.slice(0, 1).toUpperCase() : <MeIcon />}
+          </button>
+        </span>
       </div>
       <div className="strip" aria-hidden="true">
         {Array.from({ length: PLAN.weeks }, (_, i) => i + 1).map((i) => (
@@ -62,9 +82,7 @@ export function DayStrip(): ReactNode {
                 {MN[dt.getMonth()]}
                 {d === t ? ', today' : ''}
               </span>
-              <span className="dp" aria-hidden="true">
-                <b style={{ width: `${readDay(d).off ? 0 : pct}%` }} />
-              </span>
+              <MiniRing f={readDay(d).off ? 1 : pct / 100} future={d > t} />
             </button>
           );
         })}

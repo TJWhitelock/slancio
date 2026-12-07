@@ -253,7 +253,10 @@ export interface Count {
   total: number;
 }
 export interface DayCounts {
+  /** Everything on the schedule, the workout included. */
   sched: Count;
+  /** Just the workout (part of sched). */
+  train: Count;
   meals: Count;
   habits: Count;
   done: number;
@@ -267,6 +270,7 @@ export function dayCounts(d: string): DayCounts {
     s = cfg().settings,
     sh = s.show;
   const sched = { done: 0, total: 0 },
+    train = { done: 0, total: 0 },
     meals = { done: 0, total: 0 },
     habits = { done: 0, total: 0 };
   if (!rec.off) {
@@ -274,7 +278,11 @@ export function dayCounts(d: string): DayCounts {
       if (b.skip[x.id]) continue;
       if (x.kind === 'gym') {
         sched.total++;
-        if (gymSettled(rec.gym)) sched.done++;
+        train.total++;
+        if (gymSettled(rec.gym)) {
+          sched.done++;
+          train.done++;
+        }
       } else if (isTask(x.kind)) {
         sched.total++;
         if (rec.t?.[x.id]) sched.done++;
@@ -318,11 +326,59 @@ export function dayCounts(d: string): DayCounts {
   }
   return {
     sched,
+    train,
     meals,
     habits,
     done: sched.done + meals.done + habits.done,
     total: sched.total + meals.total + habits.total,
   };
+}
+
+/** The day ring's four parts. They add up to the day's totals: Plan is the schedule without the workout, and Move is
+ *  the daily habits (steps, brisk walking, weigh-in). */
+export function ringParts(c: DayCounts): { plan: Count; train: Count; eat: Count; move: Count } {
+  return {
+    plan: { done: c.sched.done - c.train.done, total: c.sched.total - c.train.total },
+    train: c.train,
+    eat: c.meals,
+    move: c.habits,
+  };
+}
+
+/** A day is on plan when it is a day off or at least 80% of it is done. Null when nothing was planned. */
+export function onPlan(d: string): boolean | null {
+  if (readDay(d).off) return true;
+  const c = dayCounts(d);
+  return c.total ? c.done / c.total >= 0.8 : null;
+}
+export type WeekDayState = 'on' | 'missed' | 'today' | 'future' | 'before';
+/** This week so far. Days before today count either way; today counts only once it is on plan, so the number never
+ *  drops just because the day isn't finished yet. Days before the plan started are left out. */
+export function weekOnPlan(d: string): {
+  on: number;
+  of: number;
+  days: { d: string; f: number; state: WeekDayState }[];
+} {
+  const start = cfg().settings.start || '';
+  let on = 0,
+    of = 0;
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const x = addD(wkStart(d), i),
+      c = dayCounts(x),
+      f = readDay(x).off ? 1 : c.total ? c.done / c.total : 0;
+    let state: WeekDayState;
+    if (x > d) state = 'future';
+    else if (start && x < start) state = 'before';
+    else {
+      const p = onPlan(x);
+      if (x === d) state = p ? 'on' : 'today';
+      else state = p ? 'on' : 'missed';
+      if (p !== null && (x < d || p)) of++;
+      if (p) on++;
+    }
+    return { d: x, f: Math.min(1, f), state };
+  });
+  return { on, of, days };
 }
 
 function anyActivity(d: string): boolean {

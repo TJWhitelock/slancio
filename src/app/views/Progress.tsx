@@ -285,7 +285,7 @@ function Stats(): ReactNode {
           <Empty>
             {mk === 'p' || mk === 'kcal'
               ? 'No food logged in this period yet.'
-              : 'Enter MyFitnessPal totals on the Food tab to see this.'}
+              : 'Enter MyFitnessPal totals on the Eat tab to see this.'}
           </Empty>
         )}
       </section>

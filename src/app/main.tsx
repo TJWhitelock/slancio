@@ -8,7 +8,7 @@ import { setUi, type Tab } from './lib/ui.ts';
 import { applyLook } from './lib/theme.ts';
 import './styles.css';
 
-const TABS: readonly Tab[] = ['today', 'gym', 'food', 'progress', 'more'];
+const TABS: readonly Tab[] = ['home', 'today', 'gym', 'food', 'progress', 'more'];
 function fromHash(): void {
   const h = location.hash.replace('#', '');
   if (h === 'body') setUi({ tab: 'progress', progressView: 'body' });

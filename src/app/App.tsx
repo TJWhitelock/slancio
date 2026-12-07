@@ -10,6 +10,7 @@ import { Tabs } from './components/Tabs.tsx';
 import { Sheet } from './components/sheets/index.tsx';
 import { RestTimer, Toast } from './components/Overlays.tsx';
 import { Logo } from './components/Logo.tsx';
+import { Home } from './views/Home.tsx';
 import { Today } from './views/Today.tsx';
 import { Gym } from './views/Gym.tsx';
 import { Food } from './views/Food.tsx';
@@ -17,8 +18,16 @@ import { Progress } from './views/Progress.tsx';
 import { More } from './views/more/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
-const VIEWS = { today: Today, gym: Gym, food: Food, progress: Progress, more: More } as const;
-const TITLES = { today: 'Today', gym: 'Gym', food: 'Food', progress: 'Progress', more: 'Settings' } as const;
+// The tabs keep their old ids (gym, food) so saved links and the last-open tab still work.
+const VIEWS = { home: Home, today: Today, gym: Gym, food: Food, progress: Progress, more: More } as const;
+const TITLES = {
+  home: 'Home',
+  today: 'Today',
+  gym: 'Train',
+  food: 'Eat',
+  progress: 'Progress',
+  more: 'Settings',
+} as const;
 
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
@@ -30,7 +39,7 @@ export function App(): ReactNode {
       ? confirmed
         ? 'Set up'
         : "Can't reach your account"
-      : (TITLES[ui.tab] ?? 'Today');
+      : (TITLES[ui.tab] ?? 'Home');
   useEffect(() => {
     document.title = `${title} · Slancio`;
   }, [title]);
@@ -87,7 +96,7 @@ export function App(): ReactNode {
       </>
     );
 
-  const View = VIEWS[ui.tab] ?? Today;
+  const View = VIEWS[ui.tab] ?? Home;
   const onStart = (e: TouchEvent): void => {
     const t = e.touches[0];
     if (t) touch.current = { x: t.clientX, y: t.clientY, t: Date.now() };
@@ -109,7 +118,7 @@ export function App(): ReactNode {
         <TopBar />
       </header>
       <main id="app" className={`enter v-${ui.tab}`} key={viewKey} onTouchStart={onStart} onTouchEnd={onEnd}>
-        {ui.tab === 'more' ? null : <h1 className="sr">{TITLES[ui.tab]}</h1>}
+        {ui.tab === 'more' || ui.tab === 'home' ? null : <h1 className="sr">{TITLES[ui.tab]}</h1>}
         <View />
       </main>
       <RestTimer />

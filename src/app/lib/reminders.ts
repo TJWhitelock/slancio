@@ -33,7 +33,7 @@ export function starterItems(): StarterItem[] {
       on: days.some((d) => Object.values(readDay(d).meals ?? {}).some((m) => m?.done)),
     },
     {
-      l: 'Start a workout from the Gym tab',
+      l: 'Start a workout from the Train tab',
       on: days.some((d) => !!readDay(d).gym?.choice && readDay(d).gym?.choice !== 'none'),
     },
     { l: 'Add your first weigh-in', on: days.some((d) => !!readDay(d).w) },
