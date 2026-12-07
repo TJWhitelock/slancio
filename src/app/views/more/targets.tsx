@@ -4,6 +4,8 @@ import { classLabel } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
 import { SaveOnLeave } from '../../components/ui.tsx';
+import { DateField } from '../../components/pickers.tsx';
+import { dateLimits } from '../../lib/pickers.ts';
 import { PlanLength } from '../../components/PlanLength.tsx';
 import type { NumSetting } from '../../../shared/model/types.ts';
 
@@ -48,13 +50,19 @@ export function Targets(): ReactNode {
       <section className="card">
         <h2>Dates and goal</h2>
         <div className="grid2">
-          <SaveOnLeave
+          <DateField
             label="Plan start date"
-            type="date"
             value={s.start}
-            onCommit={(v) => A.setDateSetting('start', v)}
+            onChange={(v) => A.setDateSetting('start', v)}
+            {...dateLimits('start', s.start)}
           />
-          <SaveOnLeave label="Exam date" type="date" value={s.exam} onCommit={(v) => A.setDateSetting('exam', v)} />
+          <DateField
+            label="Exam date"
+            value={s.exam}
+            onChange={(v) => A.setDateSetting('exam', v)}
+            optional
+            {...dateLimits('exam', s.exam)}
+          />
         </div>
         <SaveOnLeave label="Exam name" value={s.examName} onCommit={(v) => A.setTextSetting('examName', v)} />
         <PlanLength weeks={s.weeks} start={s.start} exam={s.exam} onPick={A.setPlanWeeks} />

@@ -33,7 +33,7 @@ test('Progress: range, summary, and each section', async ({ browser, baseURL }) 
   await w.fill('67.5');
   await w.blur();
   await page.click('.seg button:has-text("Charts")');
-  const range = page.getByRole('group', { name: 'Time range' }).getByRole('button');
+  const range = page.getByRole('radiogroup', { name: 'Time range' }).getByRole('radio');
   expect((await range.allInnerTexts()).map((x) => x.trim())).toEqual(['Month', '3 months', 'All']);
   await expect(page.locator('.summary')).toBeVisible();
   for (const h of ['Weight trend', 'Waist and hips', 'Lifts', 'Days on plan'])

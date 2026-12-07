@@ -35,6 +35,85 @@ export function RowLink(p: {
   );
 }
 
+/** The radio group (by its label) whose new choice should take focus once drawn: a choice can redraw the screen. */
+let focusChoice: string | null = null;
+
+/**
+ * One choice from a set, as radio buttons: screen readers hear "3 months, radio, 2 of 3, checked". Arrow keys move
+ * the choice (left, right, and up and down by a row), Home and End go to the ends, and only the chosen one is in the
+ * tab order. `cols` lays the options out in rows; without it they sit in one row.
+ */
+export function RadioGrid<T extends string | number>(p: {
+  items: readonly { v: T; l: string }[];
+  value: T | null;
+  onPick: (v: T) => void;
+  label: string;
+  cols?: number;
+  className?: string;
+}): ReactNode {
+  const ref = useRef<HTMLDivElement>(null),
+    n = p.items.length,
+    cols = p.cols ?? n,
+    at = p.items.findIndex((x) => x.v === p.value),
+    row = cols < n ? cols : 1;
+  // After an arrow key picks, focus follows the choice, even when the pick redrew the whole screen.
+  useEffect(() => {
+    if (focusChoice !== p.label) return;
+    focusChoice = null;
+    ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+  });
+  const move = (i: number): void => {
+    const to = Math.min(n - 1, Math.max(0, i)),
+      it = p.items[to];
+    if (!it) return;
+    if (it.v !== p.value) {
+      focusChoice = p.label;
+      p.onPick(it.v);
+    } else ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[to]?.focus();
+  };
+  return (
+    <div
+      ref={ref}
+      className={p.className ?? 'seg'}
+      role="radiogroup"
+      aria-label={p.label}
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+    >
+      {p.items.map((it, i) => {
+        const on = i === at;
+        return (
+          <button
+            type="button"
+            role="radio"
+            key={String(it.v)}
+            aria-checked={on}
+            className={on ? 'on' : ''}
+            tabIndex={on || (at < 0 && i === 0) ? 0 : -1}
+            onClick={() => p.onPick(it.v)}
+            onKeyDown={(e) => {
+              // Up and Down move a row in a grid, and one step in a single row (as in any radio group).
+              const step: Record<string, number> = {
+                ArrowRight: 1,
+                ArrowLeft: -1,
+                ArrowDown: row,
+                ArrowUp: -row,
+                Home: -n,
+                End: n,
+              };
+              const d = step[e.key];
+              if (d === undefined || e.altKey || e.metaKey || e.ctrlKey) return;
+              e.preventDefault();
+              move(i + d);
+            }}
+          >
+            {it.l}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Adds a little bounce the moment something is ticked. */
 export function usePop(on: boolean): string {
   const prev = useRef(on);
@@ -203,14 +282,14 @@ export function Chips<T extends string | number>(p: {
 
 /**
  * A box that saves itself when you finish typing (on leaving it or pressing Enter), so half-typed values such as
- * "72." are never saved or reformatted mid-word. A date saves as soon as it is picked.
+ * "72." are never saved or reformatted mid-word. (Dates have their own field: DateField in pickers.tsx.)
  * With hideLabel the label is only read out (aria-label), for boxes inside a row that already says what they are.
  */
 export function SaveOnLeave(p: {
   label: string;
   value: string | number | null | undefined;
   onCommit: (v: string) => void;
-  type?: 'text' | 'date' | 'number';
+  type?: 'text' | 'number';
   step?: string;
   mode?: 'decimal' | 'numeric';
   placeholder?: string;
@@ -224,8 +303,7 @@ export function SaveOnLeave(p: {
   useEffect(() => {
     if (!editing.current) setTxt(shown);
   }, [shown]);
-  const isNum = p.type === 'number',
-    isDate = p.type === 'date';
+  const isNum = p.type === 'number';
   const input = (
     <input
       id={p.id}
@@ -240,13 +318,12 @@ export function SaveOnLeave(p: {
         editing.current = true;
       }}
       onChange={(e) => {
-        editing.current = !isDate;
+        editing.current = true;
         setTxt(e.target.value);
-        if (isDate && e.target.value !== shown) p.onCommit(e.target.value);
       }}
       onBlur={() => {
         editing.current = false;
-        if (!isDate && txt !== shown) p.onCommit(txt);
+        if (txt !== shown) p.onCommit(txt);
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -270,7 +347,7 @@ export function Input(p: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  type?: 'text' | 'time' | 'date' | 'number';
+  type?: 'text' | 'number';
   step?: string;
   mode?: 'decimal' | 'numeric';
   placeholder?: string;

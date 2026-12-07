@@ -18,7 +18,7 @@ import {
 import { cfg, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
-import { Acc, Bar, Check, RowLink, SaveOnLeave, usePop } from '../components/ui.tsx';
+import { Acc, Bar, Check, RadioGrid, RowLink, SaveOnLeave, usePop } from '../components/ui.tsx';
 import type { Exercise, GymLog } from '../../shared/model/types.ts';
 import { DateLine } from '../components/TopBar.tsx';
 import { RestTimer } from '../components/Overlays.tsx';
@@ -402,19 +402,17 @@ function Done({ g, d, exs }: { g: GymLog; d: string; exs: Exercise[] }): ReactNo
       ) : null}
       <section className="card" aria-labelledby="feel-h">
         <h2 id="feel-h">How did it feel?</h2>
-        <div className="chips feel" role="group" aria-labelledby="feel-h">
-          {(['easy', 'right', 'hard'] as const).map((f) => (
-            <button
-              type="button"
-              key={f}
-              className={`chip${g.feel === f ? ' on' : ''}`}
-              aria-pressed={g.feel === f}
-              onClick={() => A.setFeel(f)}
-            >
-              {FEEL[f]}
-            </button>
-          ))}
-        </div>
+        <RadioGrid
+          items={(['easy', 'right', 'hard'] as const).map((f) => ({ v: f, l: FEEL[f] }))}
+          value={g.feel ?? null}
+          onPick={(f) => (f === g.feel ? undefined : A.setFeel(f))}
+          label="How did it feel?"
+        />
+        {g.feel ? (
+          <button type="button" className="btn sm ghost self-start" onClick={() => A.setFeel(g.feel ?? 'right')}>
+            Clear answer
+          </button>
+        ) : null}
         <small>Worth remembering when you choose whether to add weight next time.</small>
       </section>
       <button type="button" className="btn wide" onClick={() => go('today')}>

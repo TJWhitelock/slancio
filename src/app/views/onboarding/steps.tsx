@@ -5,6 +5,8 @@ import { buildPlan, planEndFrom, type SetupAnswers } from '../../lib/setup.ts';
 import { timeOf } from '../../lib/plan.ts';
 import { toast } from '../../lib/ui.ts';
 import { Input } from '../../components/ui.tsx';
+import { DateField, TimeField } from '../../components/pickers.tsx';
+import { dateLimits } from '../../lib/pickers.ts';
 
 import { DayPicker, Num, Suggest, WEEK } from './fields.tsx';
 import { TrackChoices } from '../more/track.tsx';
@@ -37,13 +39,13 @@ export function DayStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav:
     <section className="card">
       <h1 className="h2">Your day</h1>
       <div className="grid2">
-        <Input label="Wake up" type="time" value={a.wake} onChange={(v) => set('wake', v)} />
-        <Input label="Go to bed" type="time" value={a.bed} onChange={(v) => set('bed', v)} />
+        <TimeField label="Wake up" value={a.wake} onChange={(v) => set('wake', v)} />
+        <TimeField label="Go to bed" value={a.bed} onChange={(v) => set('bed', v)} />
       </div>
       <DayPicker label="Days you work" value={a.workDays} onChange={(v) => set('workDays', v)} />
       <div className="grid2">
-        <Input label="Work starts" type="time" value={a.workStart} onChange={(v) => set('workStart', v)} />
-        <Input label="Work ends" type="time" value={a.workEnd} onChange={(v) => set('workEnd', v)} />
+        <TimeField label="Work starts" value={a.workStart} onChange={(v) => set('workStart', v)} />
+        <TimeField label="Work ends" value={a.workEnd} onChange={(v) => set('workEnd', v)} />
       </div>
       <small>Work shows on your schedule for planning. It never needs ticking.</small>
       {nav}
@@ -58,8 +60,8 @@ export function TrainingStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer;
       <DayPicker label="Days you could go to the gym" value={a.gymDays} onChange={(v) => set('gymDays', v)} />
       <small>These are the days you could go, not the days you must. Pick more days than you need.</small>
       <div className="grid2">
-        <Input label="Weekday time" type="time" value={a.gymWeekday} onChange={(v) => set('gymWeekday', v)} />
-        <Input label="Weekend time" type="time" value={a.gymWeekend} onChange={(v) => set('gymWeekend', v)} />
+        <TimeField label="Weekday time" value={a.gymWeekday} onChange={(v) => set('gymWeekday', v)} />
+        <TimeField label="Weekend time" value={a.gymWeekend} onChange={(v) => set('gymWeekend', v)} />
         <Num label="Session length (min)" value={a.gymMins} onChange={(v) => set('gymMins', v)} max={240} />
         <Num label="Weights sessions a week" value={a.lifts} onChange={(v) => set('lifts', Math.round(v))} max={7} />
       </div>
@@ -91,7 +93,7 @@ export function StudyStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; na
       {a.studyHours > 0 ? (
         <>
           <DayPicker label="Days you study" value={a.studyDays} onChange={(v) => set('studyDays', v)} />
-          <Input label="Study time" type="time" value={a.studyTime} onChange={(v) => set('studyTime', v)} />
+          <TimeField label="Study time" value={a.studyTime} onChange={(v) => set('studyTime', v)} />
           <small>Your hours are split across these days. You can move or add study blocks any time.</small>
         </>
       ) : null}
@@ -104,7 +106,13 @@ export function StudyStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; na
           placeholder="e.g. SQE1"
           max={60}
         />
-        <Input label="Exam date" type="date" value={a.exam} onChange={(v) => set('exam', v)} />
+        <DateField
+          label="Exam date"
+          value={a.exam}
+          onChange={(v) => set('exam', v)}
+          optional
+          {...dateLimits('exam', a.exam)}
+        />
       </div>
       <small>With a date, your plan can run until the exam.</small>
       {nav}
@@ -124,7 +132,12 @@ export function GoalStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav
         max={200}
         placeholder="e.g. Pass SQE1 and get stronger"
       />
-      <Input label="Plan start date" type="date" value={a.start} onChange={(v) => set('start', v)} />
+      <DateField
+        label="Plan start date"
+        value={a.start}
+        onChange={(v) => set('start', v)}
+        {...dateLimits('start', a.start)}
+      />
       <PlanLength weeks={a.weeks} start={a.start} exam={a.track.study ? a.exam : ''} onPick={(w) => set('weeks', w)} />
       {nav}
     </section>

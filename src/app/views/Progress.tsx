@@ -27,11 +27,15 @@ import {
   type Range,
 } from '../lib/stats.ts';
 import * as A from '../lib/actions.ts';
-import { Bar, Chips, Empty, FormError, Input, RowLink, SaveOnLeave } from '../components/ui.tsx';
+import { Bar, Chips, Empty, FormError, Input, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
 import { BarChart, LineChart } from '../components/Charts.tsx';
 import { useState } from 'react';
 
+const SHOW = [
+  { v: 'stats', l: 'Charts' },
+  { v: 'body', l: 'Log body' },
+] as const;
 const RANGES: { v: Range; l: string }[] = [
   { v: '1m', l: 'Month' },
   { v: '3m', l: '3 months' },
@@ -149,7 +153,7 @@ function Stats(): ReactNode {
           <b>{s.goal}</b>
         </div>
       ) : null}
-      <Chips items={RANGES} value={ui.range} onPick={(v) => setUi({ range: v })} label="Time range" />
+      <RadioGrid items={RANGES} value={ui.range} onPick={(v) => setUi({ range: v })} label="Time range" />
       <small>
         {fmtS(from)} to {fmtS(t)}
       </small>
@@ -604,24 +608,12 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
 export function Progress(): ReactNode {
   return (
     <>
-      <div className="seg" role="group" aria-label="Show">
-        <button
-          type="button"
-          className={ui.progressView === 'stats' ? 'on' : ''}
-          aria-pressed={ui.progressView === 'stats'}
-          onClick={() => setUi({ progressView: 'stats' })}
-        >
-          Charts
-        </button>
-        <button
-          type="button"
-          className={ui.progressView === 'body' ? 'on' : ''}
-          aria-pressed={ui.progressView === 'body'}
-          onClick={() => setUi({ progressView: 'body' })}
-        >
-          Log body
-        </button>
-      </div>
+      <RadioGrid
+        items={SHOW}
+        value={ui.progressView === 'body' ? 'body' : 'stats'}
+        onPick={(v) => setUi({ progressView: v })}
+        label="Show"
+      />
       {ui.progressView === 'body' ? <BodyLog /> : <Stats />}
     </>
   );
