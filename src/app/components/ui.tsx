@@ -157,23 +157,6 @@ export function Bar({ v, t, ok }: { v: number; t: number; ok?: boolean }): React
   );
 }
 
-export function Meter({ label, v, t, unit = '' }: { label: string; v: number; t: number; unit?: string }): ReactNode {
-  return (
-    <div className="meter">
-      <span className="eyebrow">{label}</span>
-      <div className="v num">
-        {v}
-        <i>
-          {' '}
-          of {t}
-          {unit}
-        </i>
-      </div>
-      <Bar v={v} t={t} />
-    </div>
-  );
-}
-
 export function Chips<T extends string | number>(p: {
   items: readonly { v: T; l: string }[];
   value: T;

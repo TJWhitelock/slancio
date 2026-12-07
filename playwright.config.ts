@@ -19,7 +19,7 @@ export default defineConfig({
     env: {
       SLANCIO_TEST: '1',
       SLANCIO_ALLOWED:
-        'alex@example.com,sam@example.com,new@example.com,phone@example.com,home@example.com,train@example.com',
+        'alex@example.com,sam@example.com,new@example.com,phone@example.com,home@example.com,train@example.com,eat@example.com',
     },
   },
 });

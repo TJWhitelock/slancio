@@ -159,8 +159,11 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
 
   // Food, offline and then back online.
   await tab(a, 'Eat');
+  const firstMeal = (p: Page) => p.getByRole('button', { name: /^Had this/ }).first();
+  if ((await firstMeal(a).getAttribute('aria-pressed')) === 'true') await firstMeal(a).click(); // start from not had
+  await expect(firstMeal(a)).toHaveAttribute('aria-pressed', 'false');
   await mode(a, 'down');
-  await a.click('button:has-text("Had this") >> nth=0');
+  await firstMeal(a).click();
   await a.waitForTimeout(2500);
   await tab(a, 'Settings');
   await a.click('text=Backup and restore');
@@ -175,7 +178,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await bp.reload();
   await bp.waitForTimeout(1500);
   await tab(bp, 'Eat');
-  check('the other phone gets the meal logged offline', (await bp.locator('.bigtick.on').count()) >= 1);
+  check('the other phone gets the meal logged offline', (await firstMeal(bp).getAttribute('aria-pressed')) === 'true');
 
   // Progress and body log.
   await tab(a, 'Progress');

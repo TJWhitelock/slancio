@@ -5,6 +5,9 @@ import { CLASS_ID, PLAN, SLOTS, blockOf, isLighterWeek } from '../../shared/mode
 import { allDays, body, cfg, readDay } from './docs.ts';
 import type { Block, Exercise, Extra, GymLog, Kind, SetLog, Slot } from '../../shared/model/types.ts';
 
+/** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
+export const PROTEIN_OK = 0.9;
+
 export const classLabel = (): string => cfg().settings.className || 'Class';
 export const blockMinutes = (b: Block): number => mins(b.s, b.e) || b.m || 0;
 export const planStart = (): string => wkStart(cfg().settings.start || today());
@@ -139,7 +142,7 @@ export function weekStats(d: string): WeekStats {
     for (const e of rec.extra ?? []) if (e.done && e.kind === 'study') study += e.mins || 0;
     if (liftDone(x)) lifts++;
     if (rec.gym?.done && rec.gym.choice === CLASS_ID) classes++;
-    if (foodTotals(x).p >= s.protein * 0.9) prot++;
+    if (s.protein > 0 && foodTotals(x).p >= s.protein * PROTEIN_OK) prot++;
     brisk += rec.brisk || 0;
   }
   const liftTarget = Math.min(s.lifts, avail),
