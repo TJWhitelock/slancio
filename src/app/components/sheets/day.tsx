@@ -5,7 +5,7 @@ import { KINDS, OFFS } from '../../../shared/model/defaults.ts';
 import type { Kind } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { isReminder } from '../../lib/plan.ts';
+import { blockMinutes, isReminder } from '../../lib/plan.ts';
 import { openSheet, ui } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
 import { Cancel, KindSelect } from './parts.tsx';
@@ -53,6 +53,7 @@ export function ExtraSheet({ id }: { id: string }): ReactNode {
   return (
     <>
       <h2>Edit this item</h2>
+      {extra.kind === 'study' && extra.done ? <StudyTime id={extra.id} cur={extra.mins} full={0} /> : null}
       <Input label="Name" value={label} onChange={setLabel} max={80} />
       <Times s={s} e={e} setS={setS} setE={setE} />
       <button type="button" className="btn" onClick={() => A.saveExtra(extra.id, { label, s, e })}>
@@ -82,6 +83,9 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
   return (
     <>
       <h2>{block.label}</h2>
+      {!fixed && block.kind === 'study' && readDay(ui.date).t?.[block.id] ? (
+        <StudyTime id={block.id} cur={readDay(ui.date).t?.[block.id]?.m ?? 0} full={blockMinutes(block)} />
+      ) : null}
       {!fixed && tickable ? (
         <>
           <div className="btns fill">
@@ -141,19 +145,68 @@ export function MoveStudySheet({ id }: { id: string }): ReactNode {
   );
 }
 
-export function AddStudySheet(): ReactNode {
+/** Plan extra study for the day on screen, or (log) record study already done, which counts straight away. */
+export function AddStudySheet({ log = false }: { log?: boolean }): ReactNode {
+  const [v, setV] = useState('');
+  const isDone = log && ui.date <= today();
   return (
     <>
-      <h2>Add a study block to {fmtD(ui.date)}</h2>
+      <h2>
+        {log ? 'Log study for' : 'Add study to'} {fmtD(ui.date)}
+      </h2>
       <div className="btns fill">
         {[30, 60, 90, 120].map((m) => (
-          <button type="button" key={m} className="btn ghost" onClick={() => A.addStudy(m)}>
+          <button type="button" key={m} className="btn ghost" onClick={() => A.addStudy(m, isDone)}>
             {hrs(m)} h
           </button>
         ))}
       </div>
+      <Input label="Or type the minutes" type="number" mode="numeric" step="1" value={v} onChange={setV} />
+      <button type="button" className="btn" onClick={() => A.addStudy(Number(v), isDone)} disabled={!v.trim()}>
+        {log ? 'Log' : 'Add'} {v.trim() && Number(v) >= 1 ? `${Math.round(Number(v))} min` : 'study'}
+      </button>
       <Cancel />
     </>
+  );
+}
+
+/** How long a ticked study block (or extra study) really took: nudge by 15 minutes, put back the full block, or type it. */
+function StudyTime({ id, cur, full }: { id: string; cur: number; full: number }): ReactNode {
+  const [v, setV] = useState('');
+  return (
+    <section className="studytime" aria-labelledby={`st-${id}`}>
+      <h3 id={`st-${id}`}>How long did you study?</h3>
+      <p className="m0 num">
+        Logged: <b>{cur} min</b>
+      </p>
+      <div className="btns fill">
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={cur <= 15}
+          onClick={() => A.setStudyMinutes(id, cur - 15)}
+        >
+          −15 min
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={cur + 15 > 1440}
+          onClick={() => A.setStudyMinutes(id, cur + 15)}
+        >
+          +15 min
+        </button>
+        {full > 0 && full !== cur ? (
+          <button type="button" className="btn ghost" onClick={() => A.setStudyMinutes(id, full)}>
+            Full block ({full} min)
+          </button>
+        ) : null}
+      </div>
+      <Input label="Or type the minutes" type="number" mode="numeric" step="1" value={v} onChange={setV} />
+      <button type="button" className="btn" disabled={!v.trim()} onClick={() => A.setStudyMinutes(id, Number(v))}>
+        Save the time
+      </button>
+    </section>
   );
 }
 

@@ -5,6 +5,7 @@ import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { blocksFor, classLabel, dayCounts, gymSettled, nowItem, suggestion, weekOnPlan } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { greeting, monthChanges } from '../lib/home.ts';
+import { studyLine } from '../lib/study.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
 import { DayRing, MiniRing, RingKey } from '../components/Rings.tsx';
 import { SyncBar } from '../components/SyncBar.tsx';
@@ -114,13 +115,15 @@ function ThisMonth({ d }: { d: string }): ReactNode {
 }
 
 function ThisWeek({ d }: { d: string }): ReactNode {
-  const w = weekOnPlan(d);
+  const w = weekOnPlan(d),
+    study = studyLine(d);
   return (
     <section className="card" aria-labelledby="week-h">
       <h2 id="week-h">This week</h2>
       <p className="weekline">
         {w.of ? `On plan ${w.on} of ${w.of} ${w.of === 1 ? 'day' : 'days'} so far` : 'Nothing to count yet this week'}
       </p>
+      {study ? <p className="studyline num">{study}</p> : null}
       <ol className="weekdots" aria-label="Each day this week">
         {w.days.map((x) => (
           <li key={x.d} className={x.state}>

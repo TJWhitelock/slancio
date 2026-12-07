@@ -202,3 +202,13 @@ describe('the workout clock follows the workout', () => {
     }
   });
 });
+
+describe('adding study checks the minutes', () => {
+  it('refuses nothing, zero, more than a day, or text, and adds a sensible number', async () => {
+    const { docs, A } = await setup();
+    for (const m of [0, 1441, Number.NaN, -30]) A.addStudy(m);
+    expect(docs.readDay(DAY).extra ?? []).toEqual([]);
+    A.addStudy(45, true);
+    expect(docs.readDay(DAY).extra?.[0]).toMatchObject({ kind: 'study', mins: 45, done: true });
+  });
+});

@@ -435,3 +435,7 @@ td.r{white-space:nowrap}
 .dkey li{display:flex;align-items:center;gap:6px}
 .dkey i{display:block;width:12px}
 .chart .lname{font-weight:700;stroke:var(--card);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
+.studyline{margin:0;font-size:var(--t2);color:var(--ink2)}
+.changes dd small{font-family:var(--body);font-weight:400;font-size:var(--t2);color:var(--ink2)}
+.studytime{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.studytime h3{margin:0}

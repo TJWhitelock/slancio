@@ -19,6 +19,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <MoveStudySheet id={sh.id} />;
     case 'addStudy':
       return <AddStudySheet />;
+    case 'logStudy':
+      return <AddStudySheet log />;
     case 'addItem':
       return <AddItemSheet {...(sh.weekday != null ? { weekday: sh.weekday } : {})} />;
     case 'meal':

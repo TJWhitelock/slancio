@@ -424,7 +424,8 @@ export function Today(): ReactNode {
         continue;
       }
       const on = !!rec.t?.[x.id],
-        m = blockMinutes(x);
+        // A ticked study block shows the time actually logged (it can be corrected from its menu).
+        m = on && x.kind === 'study' ? (rec.t?.[x.id]?.m ?? blockMinutes(x)) : blockMinutes(x);
       rows.push(
         <TickRow
           key={x.id}
@@ -458,6 +459,11 @@ export function Today(): ReactNode {
           <button type="button" className="addrow" onClick={() => openSheet({ k: 'addItem' })}>
             + Add something to today
           </button>
+          {d <= today() ? (
+            <button type="button" className="link self-start" onClick={() => openSheet({ k: 'logStudy' })}>
+              Log study time
+            </button>
+          ) : null}
           <button
             type="button"
             className="link self-start"

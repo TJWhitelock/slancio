@@ -12,7 +12,17 @@ export type Tab = 'home' | 'today' | 'gym' | 'food' | 'progress' | 'more';
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
   | {
-      k: 'dayOff' | 'addStudy' | 'mfp' | 'food' | 'changeSession' | 'restore' | 'signOut' | 'deleteAll' | 'resetPlan';
+      k:
+        | 'dayOff'
+        | 'addStudy'
+        | 'logStudy'
+        | 'mfp'
+        | 'food'
+        | 'changeSession'
+        | 'restore'
+        | 'signOut'
+        | 'deleteAll'
+        | 'resetPlan';
     }
   /** A block of the weekly schedule: on the day on screen, or on `weekday` when opened from the schedule editor. */
   | { k: 'block'; id: string; weekday?: number }

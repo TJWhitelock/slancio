@@ -80,9 +80,22 @@ export function moveStudy(id: string, to: string): void {
   if (msg) toast(msg);
   closeSheet();
 }
-export function addStudy(m: number): void {
-  day.addStudy(date(), m);
+export function addStudy(m: number, isDone = false): void {
+  if (!Number.isFinite(m) || m < 1 || m > 1440) {
+    fail('Enter between 1 minute and 24 hours.');
+    return;
+  }
+  day.addStudy(date(), m, isDone);
   closeSheet();
+}
+/** Corrects how long a ticked study block (or extra study) took. */
+export function setStudyMinutes(id: string, m: number): void {
+  if (!day.setStudyMinutes(date(), id, m)) {
+    fail('Enter between 1 minute and 24 hours.');
+    return;
+  }
+  clearFail();
+  toast(`Study time saved: ${Math.round(m)} min`);
 }
 export const addItem = (o: day.NewItem): boolean => finish(day.addItem(date(), o), 'Added');
 export const saveExtra = (id: string, o: { label: string; s: string; e: string }): boolean =>
