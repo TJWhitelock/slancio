@@ -87,9 +87,9 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     .sort((a, b) => (a.s || '').localeCompare(b.s || ''));
   return { base, extra: (rec.extra ?? []).filter((x) => !hiddenKind(x.kind, t)), skip: rec.skip ?? {} };
 }
-/** Whether a tab is shown: Train only with training on, Eat only with food on. */
+/** Whether a tab is shown: Train only with training on, Eat only with food on, Study only with study on. */
 export function tabShown(tab: string, t: Track = tracking()): boolean {
-  return tab === 'gym' ? t.train : tab === 'food' ? t.food !== 'off' : true;
+  return tab === 'gym' ? t.train : tab === 'food' ? t.food !== 'off' : tab === 'study' ? t.study : true;
 }
 /** MyFitnessPal totals count as entered once any one of the numbers is filled in. */
 export const totalsIn = (m: Mfp | undefined): boolean => !!m && [m.kcal, m.p, m.c, m.f, m.fi].some((x) => x != null);

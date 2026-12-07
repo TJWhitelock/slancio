@@ -94,12 +94,12 @@ function ImportBox({ onBack }: { onBack: () => void }): ReactNode {
       }
       f.text().then(
         (t) => {
-          if (A.restoreFrom(t)) go('home');
+          if (A.restoreFrom(t)) go('today');
         },
         () => toast('Could not read that file'),
       );
     } else if (txt.trim()) {
-      if (A.restoreFrom(txt)) go('home');
+      if (A.restoreFrom(txt)) go('today');
     } else toast('Choose your profile file or paste its text');
   };
   return (

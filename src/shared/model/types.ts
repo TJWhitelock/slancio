@@ -107,7 +107,7 @@ export interface Copy {
   classNote: string;
 }
 export interface Cfg {
-  v: 3;
+  v: 4;
   settings: Settings;
   schedule: Record<number, Block[]>;
   order: string[];

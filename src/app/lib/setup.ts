@@ -100,7 +100,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     studyHours > 0 && a.studyDays.length ? Math.ceil((studyHours * 60) / a.studyDays.length / 15) * 15 : 0;
   for (let d = 0; d < 7; d++) {
     const weekend = d === 0 || d === 6,
-      day: Block[] = [B(a.wake, '', 'Wake up', 'routine')];
+      day: Block[] = [B(a.wake, '', 'Wake up', 'note')];
     if (a.workDays.includes(d) && mins(a.workStart, a.workEnd) > 0) day.push(B(a.workStart, a.workEnd, 'Work', 'note'));
     if (tr.train && a.gymDays.includes(d)) {
       const s = weekend ? a.gymWeekend : a.gymWeekday;
@@ -108,7 +108,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     }
     if (studyEach && a.studyDays.includes(d))
       day.push(B(a.studyTime, addMins(a.studyTime, studyEach), 'Study', 'study'));
-    day.push(B(a.bed, '', 'Go to bed', 'routine'));
+    day.push(B(a.bed, '', 'Go to bed', 'note'));
     c.schedule[d] = day;
   }
   const cls = a.className.trim();

@@ -14,9 +14,7 @@ import {
   studyGap,
   totalsIn,
 } from '../src/app/lib/plan.ts';
-import { studyLine } from '../src/app/lib/study.ts';
 import { starterItems } from '../src/app/lib/reminders.ts';
-import { monthChanges } from '../src/app/lib/home.ts';
 import type { Cfg, Day, Track } from '../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // a Monday: the starter plan has a gym block and a study block
@@ -79,7 +77,6 @@ describe('the day follows the switches', () => {
     );
     const b = blocksFor(MON);
     expect([...b.base, ...b.extra].some((x) => x.kind === 'study')).toBe(false);
-    expect(studyLine(MON)).toBeNull();
     // The done study extra and Monday's study block are gone from the day's counts too.
     setup(
       {},
@@ -232,18 +229,5 @@ describe('the streak', () => {
     setup({ food: 'mfp' }, { [MON]: { meals: { breakfast: meal } } });
     vi.setSystemTime(new Date(`${MON}T20:00:00`));
     expect(streak()).toBe(0);
-  });
-});
-
-describe("Home's month", () => {
-  it('leaves out lifts when training is off', () => {
-    const days: Record<string, Day> = {
-      '2026-11-02': { gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 60, r: 10 }] } } },
-      '2026-11-30': { gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 70, r: 10 }] } } },
-    };
-    setup({}, days);
-    expect(monthChanges('2026-12-07')).toEqual([{ l: 'Hip thrust', v: '+10 kg' }]);
-    setup({ train: false }, days);
-    expect(monthChanges('2026-12-07')).toEqual([]);
   });
 });

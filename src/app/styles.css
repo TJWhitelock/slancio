@@ -70,12 +70,6 @@ small,.muted{color:var(--ink2);font-size:var(--t2)}
 .bar{height:6px;border-radius:var(--rf);background:var(--line);overflow:hidden}
 .bar b{display:block;height:100%;background:var(--accent);border-radius:var(--rf);transition:width .25s}
 .bar.ok b{background:var(--good)}
-.wcs{display:flex;gap:8px;min-width:0;flex-wrap:wrap;overflow:visible;margin:0;padding:0}
-.wcs::-webkit-scrollbar{display:none}
-.wc{min-width:86px;border:1px solid var(--line);border-radius:var(--r1);padding:7px 10px;display:flex;flex-direction:column;gap:3px;flex:1 1 96px}
-.wc b{font-family:var(--display);font-size:var(--t3)}
-.wc b i{font-style:normal;font-weight:500;font-size:var(--t1);color:var(--ink2)}
-.wc .bar{height:4px}
 
 ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .row{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);min-height:56px}
@@ -191,7 +185,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .opt .lbl{flex:1;display:flex;flex-direction:column}
 
 #tabs{position:fixed;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5}
-#tabs div{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-width:520px}
+#tabs div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;max-width:520px}
 #tabs button{border:0;background:transparent;padding:8px 0 10px;font-size:var(--t1);font-weight:700;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px}
 #tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #tabs button.on{color:var(--accent)}
@@ -265,10 +259,6 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
 .row label.lbl{cursor:default}
 .eyebrow,h2.eyebrow{display:block;margin:0;font-family:var(--body);font-size:var(--t1);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .sect{font-size:var(--t4);margin:var(--sp1) 0 calc(-1 * var(--sp1))}
-.card.now{border-color:var(--accent-soft);gap:var(--sp3)}
-.nowtop{display:flex;gap:var(--sp3);align-items:center}
-.nowtop .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.nowtop h2{font-size:var(--t5);overflow-wrap:anywhere}
 .tip{margin:0;font-size:var(--t2);background:var(--accent-soft);border-radius:var(--r1);padding:var(--sp2) 10px}
 .hint.row1{display:flex;justify-content:space-between;align-items:center;gap:var(--sp2);margin:0;padding:0 0 0 10px}
 .err{margin:0;background:#fde8e6;color:#8c1d18;border-radius:var(--r1);padding:var(--sp2) var(--sp3);font-weight:600;font-size:var(--t2)}
@@ -337,7 +327,6 @@ td.r{white-space:nowrap}
 .dayring .mid b{font-family:var(--display);font-size:2.5rem;line-height:1;letter-spacing:-.03em}
 .dayring .mid span{font-size:var(--t4);color:var(--ink2);font-weight:700}
 .dayring .mid small{flex-basis:100%;text-align:center;color:var(--ink2);font-size:var(--t2)}
-.ringcard{flex-direction:row;align-items:center;gap:18px}
 .ringkey{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0}
 .ringkey li{display:grid;grid-template-columns:12px 1fr;column-gap:8px;align-items:center}
 .ringkey .sw{width:12px;height:12px;border-radius:50%;background:var(--c)}
@@ -352,8 +341,6 @@ td.r{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.dayring .val{transition:none}}
 
 /* ---------- Home ---------- */
-.homehead{display:flex;flex-direction:column;gap:2px;margin:4px 0 2px}
-.homehead h1{margin:0;font-family:var(--display);font-size:var(--t6);letter-spacing:-.02em}
 .card.hero .eyebrow{color:var(--accent)}
 .card.hero h2{margin:0;font-family:var(--display);font-size:var(--t5)}
 .card .row1{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -363,10 +350,6 @@ td.r{white-space:nowrap}
 .changes dt{font-size:var(--t2);color:var(--ink2)}
 .changes dd{margin:0;font-family:var(--display);font-weight:700;font-size:var(--t5)}
 .weekline{margin:0;font-weight:700}
-.weekdots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.weekdots li{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:var(--t1);font-weight:700;color:var(--ink2)}
-.weekdots .miniring{width:30px;height:30px}
-.weekdots li.missed .miniring .trk{stroke:var(--ink2);opacity:.45}
 
 /* ---------- Train ---------- */
 .exchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 14px;border-radius:var(--rf);border:1px solid var(--line);background:transparent;color:var(--ink2);font-weight:700;font-size:var(--t2);white-space:nowrap}
@@ -438,7 +421,6 @@ td.r{white-space:nowrap}
 .dkey li{display:flex;align-items:center;gap:6px}
 .dkey i{display:block;width:12px}
 .chart .lname{font-weight:700;stroke:var(--card);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
-.studyline{margin:0;font-size:var(--t2);color:var(--ink2)}
 .changes dd small{font-family:var(--body);font-weight:400;font-size:var(--t2);color:var(--ink2)}
 .studytime{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .studytime h3{margin:0}
@@ -467,3 +449,13 @@ td.r{white-space:nowrap}
 .preview3 .lbl{display:flex;flex-direction:column}
 .welcome .center{text-align:center}
 .self-center{align-self:center}
+
+.todayhero h1{margin:0}
+.todayhero .ringrow{display:flex;align-items:center;gap:18px}
+.todayhero .next{display:flex;flex-direction:column;gap:2px}
+.todayhero .next b{font-size:var(--t4);font-family:var(--display)}
+.todayhero .protein{display:flex;flex-direction:column;gap:4px}
+.todaybar{position:fixed;left:0;right:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);visibility:hidden;opacity:0;transform:translateY(-6px);transition:opacity .15s,transform .15s,visibility .15s}
+.todaybar.on{visibility:visible;opacity:1;transform:none}
+.todaybar .in{max-width:520px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:10px}
+@media (prefers-reduced-motion:reduce){.todaybar{transition:none}}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { addD, fmtD, fmtS, hrs, num, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
-import { classLabel, streak, studyGap, weekOnPlan, weekStats, weeklyAvg } from '../lib/plan.ts';
+import { classLabel, streak, weekOnPlan, weeklyAvg } from '../lib/plan.ts';
 import { body, cfg, readDay } from '../lib/docs.ts';
 import { isOpen, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import {
@@ -13,7 +13,6 @@ import {
   summary,
   type PlanDayState,
 } from '../lib/progress.ts';
-import { monthStudy } from '../lib/study.ts';
 import {
   briskByWeek,
   change,
@@ -21,7 +20,6 @@ import {
   macroBars,
   measureSeries,
   rangeStart,
-  studyByWeek,
   targets,
   totals,
   weeksIn,
@@ -116,16 +114,12 @@ function Stats(): ReactNode {
     showAll = isOpen('pg-lifts'),
     dop = daysOnPlan(from, t),
     summ = summary(from, t, r7),
-    wk = weekStats(t),
-    mo = monthStudy(t),
-    gap = studyGap(t),
     wop = weekOnPlan(t),
     sk = streak();
   const { all } = measureSeries();
   const f0 = all[0],
     f1 = all[all.length - 1];
-  const sb = studyByWeek(weeks),
-    bb = briskByWeek(weeks);
+  const bb = briskByWeek(weeks);
   const mk: MacKey = isMacro(ui.macro) ? ui.macro : 'p',
     M = MAC[mk],
     pb = macroBars(weeks, mk),
@@ -343,44 +337,6 @@ function Stats(): ReactNode {
         </ul>
         <small>A day is on plan when at least 80% of it is done, or it is a day off.</small>
       </section>
-      {tr.study ? (
-        <section className="card" aria-labelledby="study-h">
-          <h2 id="study-h">Study</h2>
-          {s.studyMin > 0 ? (
-            <dl className="changes">
-              <div>
-                <dt>This week</dt>
-                <dd className="num">
-                  {hrs(wk.study)} <small>of {wk.studyTarget} h</small>
-                </dd>
-              </div>
-              <div>
-                <dt>This month</dt>
-                <dd className="num">
-                  {hrs(mo.done)} <small>of {hrs(mo.target)} h</small>
-                </dd>
-              </div>
-            </dl>
-          ) : null}
-          {mo.behind >= 6 ? (
-            <p className="m0">
-              <b className="num">{hrs(mo.behind)} h behind</b> for the month so far.
-              {gap?.free.length ? ` Free slots this week: ${gap.free.slice(0, 3).join(', ')}.` : ''}
-            </p>
-          ) : s.studyMin > 0 && mo.done > 0 ? (
-            <p className="m0">On track for the month so far.</p>
-          ) : null}
-          {sb.some((x) => x.v > 0) ? (
-            <>
-              <BarChart label="Study hours by week" items={sb} unit=" h" target={s.studyMin} />
-              <small>Hours by week. The dashed line is your {s.studyMin} hour minimum.</small>
-            </>
-          ) : (
-            <Empty>No study ticked in this period yet.</Empty>
-          )}
-          <small>To fix the time of a study block you ticked, open its ⋯ menu on Today.</small>
-        </section>
-      ) : null}
       {tr.food !== 'off' ? (
         <section className="card">
           <h2>{M[0]}, daily average by week</h2>

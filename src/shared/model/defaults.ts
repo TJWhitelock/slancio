@@ -164,17 +164,17 @@ export function effectiveLook(look: Look, matchPhone: boolean, phoneDark: boolea
 export function defaultCfg(): Cfg {
   const B = (id: string, s: string, e: string, label: string, kind: Kind): Block => ({ id, s, e, label, kind });
   const wd = (p: string, gym: boolean, study: boolean): Block[] => [
-    B(`${p}wake`, '07:00', '', 'Wake up', 'routine'),
+    B(`${p}wake`, '07:00', '', 'Wake up', 'note'),
     B(`${p}work`, '09:00', '17:30', 'Work', 'note'),
     ...(gym ? [B(`${p}gym`, '18:00', '19:00', 'Gym session', 'gym')] : []),
     ...(study ? [B(`${p}study`, '19:30', '20:30', 'Study', 'study')] : []),
-    B(`${p}bed`, '22:30', '', 'Go to bed', 'routine'),
+    B(`${p}bed`, '22:30', '', 'Go to bed', 'note'),
   ];
   const we = (p: string, gym: boolean): Block[] => [
-    B(`${p}wake`, '08:00', '', 'Wake up', 'routine'),
+    B(`${p}wake`, '08:00', '', 'Wake up', 'note'),
     ...(gym ? [B(`${p}gym`, '10:00', '11:00', 'Gym session', 'gym')] : []),
     B(`${p}free`, '14:00', '16:00', 'Free time', 'free'),
-    B(`${p}bed`, '22:30', '', 'Go to bed', 'routine'),
+    B(`${p}bed`, '22:30', '', 'Go to bed', 'note'),
   ];
   const E = (
     id: string,
@@ -186,7 +186,7 @@ export function defaultCfg(): Cfg {
     o: Partial<Exercise> = {},
   ): Exercise => ({ id, n, sets, lo, hi, w: null, step, ...o });
   return {
-    v: 3,
+    v: 4,
     settings: {
       start: wkStart(today()),
       kcal: 2000,

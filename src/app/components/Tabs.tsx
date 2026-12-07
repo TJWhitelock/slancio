@@ -4,15 +4,12 @@ import { go, type Tab, ui } from '../lib/ui.ts';
 
 /** The five sections, less any switched off. Settings is not a tab: it opens from the initial button at the top. */
 const TABS: { t: Tab; l: string; icon: ReactNode }[] = [
-  { t: 'home', l: 'Home', icon: <path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5" /> },
+  { t: 'today', l: 'Today', icon: <path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5" /> },
   {
-    t: 'today',
-    l: 'Today',
+    t: 'study',
+    l: 'Study',
     icon: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M8 12.5l3 3 5-6" />
-      </>
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
     ),
   },
   { t: 'gym', l: 'Train', icon: <path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11" /> },

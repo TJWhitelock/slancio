@@ -216,8 +216,14 @@ export function cleanCfg(raw: unknown): Cfg {
     })
     .filter((x) => x.k && x.title);
 
+  // Version 4: waking up and going to bed are time markers, not ticks. Older plans are changed once; after that a
+  // person's own choice for those blocks is kept.
+  if (!(Number(c.v) >= 4))
+    for (const list of Object.values(schedule))
+      for (const b of list)
+        if ((b.label === 'Wake up' || b.label === 'Go to bed') && !b.e && b.kind === 'routine') b.kind = 'note';
   return {
-    v: 3,
+    v: 4,
     settings: st,
     schedule,
     order,

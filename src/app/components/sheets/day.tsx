@@ -86,6 +86,20 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
       {!fixed && block.kind === 'study' && readDay(ui.date).t?.[block.id] ? (
         <StudyTime id={block.id} cur={readDay(ui.date).t?.[block.id]?.m ?? 0} full={blockMinutes(block)} />
       ) : null}
+      {!fixed && block.kind === 'gym' ? (
+        <>
+          {/* Every choice about today's session in one place. */}
+          <div className="btns fill">
+            <button type="button" className="btn ghost" onClick={() => openSheet({ k: 'changeSession' })}>
+              Do a different workout
+            </button>
+            <button type="button" className="btn ghost" onClick={() => A.train('none')}>
+              Not training today
+            </button>
+          </div>
+          <h3>Change it every {dayFull(day)}</h3>
+        </>
+      ) : null}
       {!fixed && tickable ? (
         <>
           <div className="btns fill">

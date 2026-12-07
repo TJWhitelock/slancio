@@ -1,8 +1,8 @@
-// Study: the month's target and hours, how far behind the month is so far, and Home's one-line summary.
+// Study: the month's target and hours, and how far behind the month is so far.
 // Pure reads of the store.
-import { addD, dow, hrs } from '../../shared/model/dates.ts';
+import { addD, dow } from '../../shared/model/dates.ts';
 import { cfg, readDay } from './docs.ts';
-import { blockMinutes, weekStats } from './plan.ts';
+import { blockMinutes } from './plan.ts';
 
 /** Study minutes done on a day: ticked study blocks (at the time recorded) and extra study marked done. */
 export function studyOn(d: string): number {
@@ -47,12 +47,4 @@ export function monthStudy(d: string): { done: number; target: number; behind: n
     if (x < d) due += share;
   }
   return { done, target: Math.round(target), behind: Math.max(0, Math.round(due - doneSoFar)), from, to };
-}
-
-/** "Study: 1.5 of 7 h this week, 12 of 31 h this month", or null with no study target. */
-export function studyLine(d: string): string | null {
-  if (!cfg().settings.track.study || !(cfg().settings.studyMin > 0)) return null;
-  const w = weekStats(d),
-    m = monthStudy(d);
-  return `Study: ${hrs(w.study)} of ${w.studyTarget} h this week, ${hrs(m.done)} of ${hrs(m.target)} h this month`;
 }

@@ -1,4 +1,4 @@
-// Study: correcting how long a ticked study block took, adding study with your own minutes, and the Study card.
+// Study: correcting how long a ticked study block took, adding study with your own minutes, and the Study tab.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 
@@ -28,7 +28,11 @@ test('correct the time of a ticked study block', async ({ browser, baseURL }) =>
   await page.locator('.daynav .dayb').first().click();
   const row = page.locator('li.row', { has: page.locator('.what', { hasText: /^Study$/ }) }).first();
   const tickBtn = row.locator('button.rowbtn');
+  // Done things fold away on Today: show them, so the block stays in view whether or not it was already ticked.
+  const showDone = page.getByRole('button', { name: /^Show done/ });
+  if (await showDone.isVisible()) await showDone.click();
   if ((await tickBtn.getAttribute('aria-pressed')) !== 'true') await tickBtn.click();
+  if (await showDone.isVisible()) await showDone.click();
   await expect(tickBtn).toHaveAttribute('aria-pressed', 'true');
   await row.locator('button.dots').click();
   const sheet = page.locator('#sheet');
@@ -53,29 +57,21 @@ test('correct the time of a ticked study block', async ({ browser, baseURL }) =>
   await page.context().close();
 });
 
-test('the Study card shows this week and this month', async ({ browser, baseURL }) => {
+test('the Study tab shows this week and this month', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Progress")');
-  // With nothing logged yet, Progress shows its first-week card: log a weigh-in so the charts show.
-  await expect(page.getByRole('heading', { name: 'Your progress starts here' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
-  const w = page.getByLabel(/^Weight on .* in kg$/).first();
-  await w.fill('70');
-  await w.blur();
-  await page.click('.seg button:has-text("Charts")');
-  const card = page.getByRole('region', { name: 'Study' });
-  await expect(card).toContainText('This week');
-  await expect(card).toContainText('This month');
+  await page.click('#tabs button:has-text("Study")');
+  const card = page.getByRole('region', { name: 'This week' });
   await expect(card).toContainText(/\d+(\.\d)? of \d+(\.\d)? h/);
+  await expect(card).toContainText('This month');
+  await expect(page.getByRole('heading', { name: 'Hours by week' })).toBeVisible();
   await page.context().close();
 });
 
 test('log study time for a day, and it counts straight away', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Today")');
-  await page.locator('.daynav .dayb').first().click(); // Monday of this week
+  await page.click('#tabs button:has-text("Study")');
   await page.getByRole('button', { name: 'Log study time' }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet.getByRole('heading', { level: 2 })).toContainText('Log study for');

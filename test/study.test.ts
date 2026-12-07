@@ -5,7 +5,7 @@ import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { addStudy, saveExtra, setStudyMinutes, tick } from '../src/app/lib/changes/day.ts';
 import { weekStats } from '../src/app/lib/plan.ts';
 import { addD } from '../src/shared/model/dates.ts';
-import { monthStudy, studyLine, studyOn } from '../src/app/lib/study.ts';
+import { monthStudy, studyOn } from '../src/app/lib/study.ts';
 import type { Cfg, Day } from '../src/shared/model/types.ts';
 
 function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
@@ -102,20 +102,6 @@ describe('the month target', () => {
       c.settings.studyMin = 0;
     });
     expect(monthStudy('2026-12-10')).toMatchObject({ target: 0, behind: 0 });
-  });
-});
-
-describe('the study line for Home', () => {
-  it('gives this week and this month in hours', () => {
-    const id = studyId(defaultCfg());
-    setup({ '2026-12-07': { t: { [id]: { m: 90, k: 'study', l: 'Study' } } } });
-    expect(studyLine('2026-12-10')).toBe('Study: 1.5 of 7 h this week, 1.5 of 32.2 h this month'); // 23 × 84 min
-  });
-  it('says nothing when there is no study target', () => {
-    setup({}, (c) => {
-      c.settings.studyMin = 0;
-    });
-    expect(studyLine('2026-12-10')).toBeNull();
   });
 });
 

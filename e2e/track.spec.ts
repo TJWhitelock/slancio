@@ -49,25 +49,36 @@ test('switching training off hides the Train tab, the workout and its part of th
   await page.click('#tabs button:has-text("Today")');
   // Monday of this week has a gym block in the starter plan.
   await page.locator('.daynav .dayb').first().click();
-  await expect(page.getByRole('button', { name: 'Edit Gym session' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^More for Gym session/ })).toHaveCount(1);
 
   await trackPage(page);
   await setSwitch(page, 'Training', false);
-  expect(await tabNames(page)).toEqual(['Home', 'Today', 'Eat', 'Progress']);
+  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Eat', 'Progress']);
+  // The four tabs left share the whole bar, with no gap where Train was.
+  const edges = await page.locator('#tabs button').evaluateAll((b) => {
+    const r = b.map((x) => x.getBoundingClientRect()),
+      bar = ((b[0] as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
+    return {
+      right: Math.round((r[r.length - 1]?.right ?? 0) - bar.right),
+      spread: Math.round(Math.max(...r.map((x) => x.width)) - Math.min(...r.map((x) => x.width))),
+    };
+  });
+  expect(Math.abs(edges.right)).toBeLessThanOrEqual(1);
+  expect(edges.spread).toBeLessThanOrEqual(1);
   await page.click('#tabs button:has-text("Today")');
   await page.locator('.daynav .dayb').first().click();
-  await expect(page.getByRole('button', { name: 'Edit Gym session' })).toHaveCount(0);
-  await page.click('#tabs button:has-text("Home")');
+  await expect(page.getByRole('button', { name: /^More for Gym session/ })).toHaveCount(0);
+  await page.click('#tabs button:has-text("Today")');
   expect(await ringKey(page)).toEqual(['Plan', 'Eat', 'Move']);
-  // A saved link to the hidden tab lands on Home.
+  // A saved link to the hidden tab lands on Today.
   await page.goto('/#gym');
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Home');
-  await expect(page).toHaveURL(/#home$/);
+  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
+  await expect(page).toHaveURL(/#today$/);
 
   await trackPage(page);
   await setSwitch(page, 'Training', true);
   expect(await tabNames(page)).toContain('Train');
-  await page.click('#tabs button:has-text("Home")');
+  await page.click('#tabs button:has-text("Today")');
   expect(await ringKey(page)).toEqual(['Plan', 'Train', 'Eat', 'Move']);
   await page.context().close();
 });
@@ -78,14 +89,17 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await trackPage(page);
   await page.getByLabel('MyFitnessPal totals').check();
   await page.click('#tabs button:has-text("Today")');
-  const food = page.locator('section', { has: page.getByRole('heading', { name: /^Food/ }) });
+  // One row for the day's totals, and no meal rows.
+  const food = page.locator('ul.timeline').first();
   await expect(food.getByText('Not entered yet')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Meals/ })).toHaveCount(0);
+  await expect(food.getByText(/^(Breakfast|Lunch|Dinner|Snack)/)).toHaveCount(0);
   await food.getByRole('button', { name: /MyFitnessPal totals/ }).click();
   await page.locator('#sheet').getByLabel('Calories', { exact: true }).fill('1850');
   await page.locator('#sheet').getByLabel('Protein (g)').fill('95');
   await page.locator('#sheet').getByRole('button', { name: 'Save totals' }).click();
-  await expect(food.getByText(/Entered: 1850 kcal, 95 g protein/)).toBeVisible();
+  // Entered totals are done, so the row folds away with the other done things.
+  await page.getByRole('button', { name: /^Show done/ }).click();
+  await expect(page.getByRole('list', { name: 'Done' }).getByText(/Entered: 1850 kcal, 95 g protein/)).toBeVisible();
   // Eat offers the totals in this mode, and not when meals are ticked.
   await page.click('#tabs button:has-text("Eat")');
   await expect(page.getByRole('button', { name: /MyFitnessPal totals/ })).toHaveCount(1);
@@ -165,7 +179,7 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
   await expect(page.getByText(/weights sessions/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
-  expect(await tabNames(page)).toEqual(['Home', 'Today', 'Progress']);
+  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Progress']);
   expect(await ringKey(page)).toEqual(['Plan']);
   // Nothing logged yet: Progress says what will appear, not a page of empty charts.
   await page.click('#tabs button:has-text("Progress")');

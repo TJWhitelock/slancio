@@ -1,25 +1,25 @@
-import type { ReactNode } from 'react';
+// Today: the whole day on one screen. A header with the day ring, what is next and the button for it, then one timeline
+// with schedule blocks, meals and habits at their times. Done items fold away. Waking up, work and going to bed are
+// markers. A slim bar with the ring stays at the top once the header has scrolled away.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dayFull, dow, fmtD, hrs, num, pad, today } from '../../shared/model/dates.ts';
-import { CLASS_ID, SLOTN, SLOTS } from '../../shared/model/defaults.ts';
+import { CLASS_ID, SLOTN } from '../../shared/model/defaults.ts';
 import {
-  classLabel,
-  blocksFor,
   blockMinutes,
+  classLabel,
   dayCounts,
   foodTotals,
   mealFor,
   nowItem,
   phase,
-  studyGap,
+  PROTEIN_OK,
   suggestion,
   timeOf,
-  weekNo,
-  isReminder,
-  PROTEIN_OK,
-  totalsIn,
   tracking,
-  weekStats,
+  weekNo,
 } from '../lib/plan.ts';
+import { timeline, type Item } from '../lib/today.ts';
+import { greeting } from '../lib/home.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import { reminders, type StarterItem } from '../lib/reminders.ts';
@@ -27,59 +27,8 @@ import * as A from '../lib/actions.ts';
 import { Acc, Bar, InfoRow, MoreIcon, SaveOnLeave, TickBox, TickRow } from '../components/ui.tsx';
 import { SyncBar } from '../components/SyncBar.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
-import { DayRing } from '../components/Rings.tsx';
+import { DayRing, MiniRing, RingKey } from '../components/Rings.tsx';
 import type { Block, Day } from '../../shared/model/types.ts';
-
-function WeekChips(): ReactNode {
-  const st = weekStats(ui.date),
-    tr = tracking();
-  const chip = (l: string, v: number, shown: string, t: number, u = '') =>
-    t > 0 ? (
-      <span className="wc" key={l}>
-        <small>{l}</small>
-        <b className="num">
-          {shown}
-          <i>
-            {' '}
-            of {t}
-            {u}
-          </i>
-        </b>
-        <Bar v={v} t={t} />
-      </span>
-    ) : null;
-  return (
-    <div className="wcs">
-      {tr.study ? chip('Study', st.study / 60, hrs(st.study), st.studyTarget, ' h') : null}
-      {tr.train ? chip('Lifts', st.lifts, String(st.lifts), st.liftTarget) : null}
-      {tr.train && cfg().settings.pilates > 0
-        ? chip(classLabel(), st.classes, String(st.classes), st.classTarget)
-        : null}
-      {tr.food !== 'off' && cfg().settings.protein > 0
-        ? chip('Protein days', st.prot, String(st.prot), 7 - st.off)
-        : null}
-      {tr.habits ? chip('Brisk', st.brisk, String(st.brisk), st.briskTarget, ' min') : null}
-    </div>
-  );
-}
-
-function StudyWarn(): ReactNode {
-  const g = studyGap(ui.date);
-  if (!g) return null;
-  return (
-    <div className="note warn">
-      <p>
-        <b>{hrs(g.owed)} h of study has no slot yet this week.</b>{' '}
-        {g.free.length ? `Free slots: ${g.free.join(', ')}.` : ''}
-      </p>
-      <div className="btns">
-        <button type="button" className="btn sm" onClick={() => openSheet({ k: 'addStudy' })}>
-          Add a study block
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function Starter({ items }: { items: StarterItem[] }): ReactNode {
   return (
@@ -166,75 +115,88 @@ function notes(): ReactNode[] {
   });
 }
 
-/** The top of Today: what to do now, and how much of the day is done. */
-function NowCard({ d, rec }: { d: string; rec: Day }): ReactNode {
+/** The top of Today: the day ring and its key, what is next with the button for it, and the day's chips. */
+function Hero({ d, rec }: { d: string; rec: Day }): ReactNode {
   const c = dayCounts(d),
     isToday = d === today(),
-    w = weekNo(d),
-    ph = phase(w);
+    ph = phase(weekNo(d)),
+    tr = tracking(),
+    light = ph.light && tr.train,
+    sh = cfg().settings.show,
+    s = cfg().settings;
   const n = new Date(),
-    hhmm = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
-  const it = isToday && !rec.off ? nowItem(d, hhmm) : null;
-  const allDone = c.total > 0 && c.done === c.total;
-  const sh = cfg().settings.show,
-    // The lighter-week note is about training, so it goes with training.
-    light = ph.light && tracking().train;
+    hhmm = `${pad(n.getHours())}:${pad(n.getMinutes())}`,
+    it = isToday && !rec.off ? nowItem(d, hhmm) : null,
+    allDone = c.total > 0 && c.done === c.total;
+  const ft = foodTotals(d);
   let action: ReactNode = null;
-  if (it) {
-    if (it.blockKind === 'gym')
-      action = (
-        <button type="button" className="btn" onClick={() => go('gym')}>
-          Go to the gym plan
-        </button>
-      );
-    // Only for what is happening now: a coming item shows as "Next" without the button.
-    else if (it.current)
-      action = (
-        <button type="button" className="btn" onClick={() => (it.kind === 'base' ? A.tick(it.id) : A.tickExtra(it.id))}>
-          Mark as done
-        </button>
-      );
-  }
+  if (it?.blockKind === 'gym' && !rec.gym) {
+    const sg = suggestion(d);
+    action = (
+      <button type="button" className="btn" onClick={() => A.train(sg.choice)}>
+        {sg.choice === CLASS_ID ? `Log ${classLabel()} class` : 'Start workout'}
+      </button>
+    );
+  } else if (it?.blockKind === 'gym')
+    action = (
+      <button type="button" className="btn" onClick={() => go('gym')}>
+        {rec.gym?.choice === CLASS_ID
+          ? 'Open Train'
+          : Object.values(rec.gym?.sets ?? {}).some((x) => x.some((y) => (y.r ?? 0) > 0))
+            ? 'Carry on with the workout'
+            : 'Open the workout'}
+      </button>
+    );
+  // Only for what is happening now: a coming item shows as "Next" without the button.
+  else if (it?.current)
+    action = (
+      <button type="button" className="btn" onClick={() => (it.kind === 'base' ? A.tick(it.id) : A.tickExtra(it.id))}>
+        Mark as done
+      </button>
+    );
   return (
-    <section className="card now" aria-labelledby="now-h">
-      <div className="nowtop">
-        <div className="lbl">
-          {rec.off ? (
-            <>
-              <span className="eyebrow">Day off</span>
-              <h2 id="now-h">{rec.off}</h2>
-              <small>Nothing is required and your streak is paused.</small>
-            </>
-          ) : it ? (
-            <>
-              <span className="eyebrow">
-                {it.current ? 'Now' : 'Next'} ·{' '}
-                <span className="num">
-                  {it.s}
-                  {it.e ? `–${it.e}` : ''}
-                </span>
-              </span>
-              <h2 id="now-h">{it.label}</h2>
-            </>
-          ) : (
-            <>
-              <span className="eyebrow">{isToday ? 'Today' : fmtD(d)}</span>
-              <h2 id="now-h">
-                {allDone
-                  ? 'Everything is done'
-                  : isToday
-                    ? 'Nothing else is timed today'
-                    : `${c.done} of ${c.total} done`}
-              </h2>
-            </>
-          )}
-          <small className="num">
-            {c.done} of {c.total} done{isToday ? ' today' : ''}
-          </small>
-        </div>
-        <DayRing c={c} when={isToday ? 'today' : `on ${fmtD(d)}`} />
+    <section className="card hero todayhero" aria-labelledby="day-h">
+      <span className="eyebrow">{isToday ? `Today · ${fmtD(d)}` : dayFull(dow(d))}</span>
+      <h1 id="day-h">{isToday ? greeting(n.getHours()) : fmtD(d)}</h1>
+      <div className="ringrow">
+        <DayRing c={c} big when={isToday ? 'today' : `on ${fmtD(d)}`} />
+        <RingKey c={c} />
       </div>
+      {rec.off ? (
+        <p className="m0">
+          <b>Day off: {rec.off}.</b> Nothing is required and your streak is paused.
+        </p>
+      ) : it ? (
+        <div className="next">
+          <span className="eyebrow">
+            {it.current ? 'Now' : 'Next'} ·{' '}
+            <span className="num">
+              {it.s}
+              {it.e ? `–${it.e}` : ''}
+            </span>
+          </span>
+          <b>{it.label}</b>
+        </div>
+      ) : (
+        <p className="m0">
+          <b>
+            {allDone
+              ? 'Everything is done.'
+              : isToday
+                ? 'Nothing else is timed today.'
+                : `${c.done} of ${c.total} done.`}
+          </b>
+        </p>
+      )}
       {action}
+      {tr.food !== 'off' && s.protein > 0 && ft.any ? (
+        <div className="protein">
+          <small className="num">
+            Protein {Math.round(ft.p)} of {s.protein} g
+          </small>
+          <Bar v={ft.p} t={s.protein} ok={ft.p >= s.protein * PROTEIN_OK} />
+        </div>
+      ) : null}
       {isToday && (ph.tip || light) ? (
         <p className="tip">
           <b>{light ? 'Lighter week. ' : `${ph.name}. `}</b>
@@ -259,6 +221,23 @@ function NowCard({ d, rec }: { d: string; rec: Day }): ReactNode {
         )}
       </div>
     </section>
+  );
+}
+
+/** A slim bar fixed at the top once the header has scrolled away: the ring and the count. It is always in the page
+ *  but out of the flow, so showing it never moves anything. */
+function TodayBar({ d, show }: { d: string; show: boolean }): ReactNode {
+  const c = dayCounts(d),
+    top = typeof document === 'undefined' ? 0 : (document.getElementById('top')?.offsetHeight ?? 0);
+  return (
+    <div className={`todaybar${show ? ' on' : ''}`} style={{ top }} aria-hidden="true">
+      <div className="in">
+        <MiniRing f={c.total ? c.done / c.total : 0} />
+        <b className="num">
+          {c.done} of {c.total} done
+        </b>
+      </div>
+    </div>
   );
 }
 
@@ -290,7 +269,7 @@ function GymRow({ b, d, rec }: { b: Block; d: string; rec: Day }): ReactNode {
       type="button"
       className="dots"
       onClick={() => openSheet({ k: 'block', id: b.id })}
-      aria-label={`Edit ${b.label}`}
+      aria-label={`More for ${b.label}`}
     >
       <MoreIcon />
     </button>
@@ -310,10 +289,7 @@ function GymRow({ b, d, rec }: { b: Block; d: string; rec: Day }): ReactNode {
           </small>
           <span className="btns mt">
             <button type="button" className="btn sm" onClick={() => A.train(sg.choice)}>
-              Training today
-            </button>
-            <button type="button" className="btn ghost sm" onClick={() => A.train('none')}>
-              Not today
+              {sg.choice === CLASS_ID ? `Log ${classLabel()} class` : 'Start workout'}
             </button>
           </span>
         </span>
@@ -358,259 +334,263 @@ function GymRow({ b, d, rec }: { b: Block; d: string; rec: Day }): ReactNode {
   );
 }
 
+/** A daily habit row: a tick, or a box for minutes or weight. */
+function HabitRow({ k, d, rec }: { k: string; d: string; rec: Day }): ReactNode {
+  if (k === 'brisk')
+    return (
+      <li className={`row${rec.brisk ? ' done' : ''}`}>
+        <TickBox on={!!rec.brisk} />
+        <label className="lbl" htmlFor={`brisk-${d}`}>
+          <span className="what">Brisk walking or cardio</span>
+          <small>You can talk but not sing. Enter minutes.</small>
+        </label>
+        <span className="numin">
+          <SaveOnLeave
+            hideLabel
+            type="number"
+            id={`brisk-${d}`}
+            key={`b${d}`}
+            value={rec.brisk}
+            onCommit={(v) => A.setBrisk(num(v))}
+            label="Brisk walking minutes"
+            placeholder="min"
+            mode="numeric"
+          />
+        </span>
+      </li>
+    );
+  if (k === 'weigh')
+    return (
+      <li className={`row${rec.w ? ' done' : ''}`}>
+        <TickBox on={!!rec.w} />
+        <label className="lbl" htmlFor={`w-${d}`}>
+          <span className="what">Morning weigh-in</span>
+          <small>Before eating. Only the weekly average counts.</small>
+        </label>
+        <span className="numin">
+          <SaveOnLeave
+            hideLabel
+            type="number"
+            id={`w-${d}`}
+            key={`w${d}`}
+            value={rec.w}
+            onCommit={(v) => A.setWeight(num(v))}
+            label="Morning weight in kg"
+            placeholder="kg"
+            step="0.1"
+          />
+        </span>
+      </li>
+    );
+  const h = cfg().habits.find((x) => x.k === k);
+  if (!h) return null;
+  return <TickRow on={!!rec.hab?.[k]} onTap={() => A.toggleHabit(k)} label={h.label} sub={h.sub} />;
+}
+
+/** One timeline item as a row. Also used by the Study tab. */
+export function Row({ x, d, rec }: { x: Item; d: string; rec: Day }): ReactNode {
+  if (x.k === 'marker')
+    return (
+      <InfoRow
+        kind={x.b.kind === 'free' ? 'free' : 'note'}
+        time={timeOf(x.b)}
+        label={x.label}
+        sub={x.b.kind === 'free' && !/free/i.test(x.label) ? 'Free time' : undefined}
+        onMenu={() => openSheet(x.extra ? { k: 'extra', id: x.b.id } : { k: 'block', id: x.b.id })}
+      />
+    );
+  if (x.k === 'block') {
+    const b = x.b,
+      time = timeOf(b);
+    if (x.skip)
+      return (
+        <li className="row moved">
+          <TickBox on={false} variant="dotted" />
+          <span className="lbl">
+            <span className="time">{time}</span>
+            <span className="what">{b.label}</span>
+            <small>{x.skip.to ? `Moved to ${fmtD(x.skip.to)}` : 'Skipped today'}</small>
+          </span>
+          <button type="button" className="mini" onClick={() => A.unskip(b.id)} aria-label={`Undo skipping ${b.label}`}>
+            Undo
+          </button>
+        </li>
+      );
+    if (b.kind === 'gym') return <GymRow b={b} d={d} rec={rec} />;
+    // A ticked study block shows the time actually logged (it can be corrected from its menu).
+    const m = x.done && b.kind === 'study' ? (rec.t?.[b.id]?.m ?? blockMinutes(b)) : blockMinutes(b);
+    return (
+      <TickRow
+        on={x.done}
+        onTap={() => A.tick(b.id)}
+        onMenu={() => openSheet({ k: 'block', id: b.id })}
+        label={b.label}
+        time={time + (b.kind === 'study' && m ? ` · ${hrs(m)} h` : '') + (b.kind === 'optional' ? ' · nice to do' : '')}
+      />
+    );
+  }
+  if (x.k === 'extra') {
+    const e = x.x;
+    return (
+      <TickRow
+        on={x.done}
+        onTap={() => A.tickExtra(e.id)}
+        onMenu={() => openSheet({ k: 'extra', id: e.id })}
+        time={
+          timeOf(e) +
+          (e.kind === 'study' && e.mins ? ` · ${hrs(e.mins)} h` : '') +
+          (e.kind === 'optional' ? ' · nice to do' : '')
+        }
+        label={e.label}
+        sub={e.from ? `Moved from ${fmtD(e.from)}` : 'Just today'}
+      />
+    );
+  }
+  if (x.k === 'meal') {
+    const m = mealFor(d, x.slot);
+    return (
+      <TickRow
+        on={x.done}
+        onTap={() => A.toggleMeal(x.slot)}
+        onMenu={() => openSheet({ k: 'meal', slot: x.slot })}
+        menuLabel={`Change ${SLOTN[x.slot]}`}
+        time={
+          SLOTN[x.slot] +
+          (m.out ? '' : m.nomac ? ' · no macros entered' : ` · ${m.p} g protein`) +
+          (x.done ? '' : ' · suggested')
+        }
+        label={m.n}
+      />
+    );
+  }
+  if (x.k === 'mfp') {
+    const ft = foodTotals(d);
+    return (
+      <li className={`row${x.done ? ' done' : ''}`}>
+        <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'mfp' })}>
+          <TickBox on={x.done} />
+          <span className="lbl">
+            <span className="what">MyFitnessPal totals</span>
+            <small>
+              {x.done
+                ? `Entered: ${ft.kcal ? `${Math.round(ft.kcal)} kcal, ` : ''}${Math.round(ft.p)} g protein. Tap to change.`
+                : 'Not entered yet. Tap to copy in the day’s totals.'}
+            </small>
+          </span>
+        </button>
+      </li>
+    );
+  }
+  return <HabitRow k={x.key} d={d} rec={rec} />;
+}
+
+/** A key for each timeline item, unique within the day. */
+export const keyOf = (x: Item): string =>
+  x.k === 'block' || x.k === 'marker'
+    ? `b${x.b.id}`
+    : x.k === 'extra'
+      ? `x${x.x.id}`
+      : x.k === 'meal'
+        ? `m${x.slot}`
+        : x.k === 'habit'
+          ? `h${x.key}`
+          : 'mfp';
+
 export function Today(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
-    b = blocksFor(d),
     c = dayCounts(d),
-    s = cfg().settings,
-    sh = s.show;
-  const rows: ReactNode[] = [];
-  if (!rec.off) {
-    const items = [
-      ...b.base.map((x) => ({ x, base: true as const })),
-      ...b.extra.map((x) => ({ x, base: false as const })),
-    ].sort((p, q) => (p.x.s || 'zz').localeCompare(q.x.s || 'zz'));
-    for (const o of items) {
-      if (!o.base) {
-        const x = o.x;
-        rows.push(
-          <TickRow
-            key={`x${x.id}`}
-            on={!!x.done}
-            onTap={() => A.tickExtra(x.id)}
-            onMenu={() => openSheet({ k: 'extra', id: x.id })}
-            time={
-              timeOf(x) +
-              (x.kind === 'study' && x.mins ? ` · ${hrs(x.mins)} h` : '') +
-              (x.kind === 'optional' ? ' · nice to do' : '')
-            }
-            label={x.label}
-            sub={x.from ? `Moved from ${fmtD(x.from)}` : 'Just today'}
-          />,
-        );
-        continue;
-      }
-      const x = o.x,
-        time = timeOf(x);
-      const skip = b.skip[x.id];
-      if (skip) {
-        rows.push(
-          <li className="row moved" key={x.id}>
-            <TickBox on={false} variant="dotted" />
-            <span className="lbl">
-              <span className="time">{time}</span>
-              <span className="what">{x.label}</span>
-              <small>{skip.to ? `Moved to ${fmtD(skip.to)}` : 'Skipped today'}</small>
-            </span>
-            <button
-              type="button"
-              className="mini"
-              onClick={() => A.unskip(x.id)}
-              aria-label={`Undo skipping ${x.label}`}
-            >
-              Undo
-            </button>
-          </li>,
-        );
-        continue;
-      }
-      if (x.kind === 'gym') {
-        rows.push(<GymRow key={x.id} b={x} d={d} rec={rec} />);
-        continue;
-      }
-      if (isReminder(x.kind)) {
-        rows.push(
-          <InfoRow
-            key={x.id}
-            kind={x.kind}
-            time={time}
-            label={x.label}
-            sub={x.kind === 'free' && !/free/i.test(x.label) ? 'Free time' : undefined}
-            onMenu={() => openSheet({ k: 'block', id: x.id })}
-          />,
-        );
-        continue;
-      }
-      const on = !!rec.t?.[x.id],
-        // A ticked study block shows the time actually logged (it can be corrected from its menu).
-        m = on && x.kind === 'study' ? (rec.t?.[x.id]?.m ?? blockMinutes(x)) : blockMinutes(x);
-      rows.push(
-        <TickRow
-          key={x.id}
-          on={on}
-          onTap={() => A.tick(x.id)}
-          onMenu={() => openSheet({ k: 'block', id: x.id })}
-          label={x.label}
-          time={
-            time + (x.kind === 'study' && m ? ` · ${hrs(m)} h` : '') + (x.kind === 'optional' ? ' · nice to do' : '')
-          }
-        />,
-      );
-    }
-  }
-  const ft = foodTotals(d),
-    tr = s.track,
-    mfpIn = totalsIn(rec.mfp);
-  const weigh = sh.weigh !== false && s.weighDays.includes(dow(d));
-  const HB = cfg().habits.filter((x) => sh[x.k] !== false);
-  const hasHabits = tr.habits && (HB.length > 0 || sh.brisk !== false || weigh);
-  const protein = s.protein > 0 ? <Bar v={ft.p} t={s.protein} ok={ft.p >= s.protein * PROTEIN_OK} /> : null;
-  const nts = d === today() ? notes() : [];
-
+    items = timeline(d),
+    // Done items fold away so what is left stands out; markers and moved blocks stay in place.
+    open = items.filter((x) => !('done' in x) || !x.done),
+    done = items.filter((x) => 'done' in x && x.done),
+    showDone = isOpen('td-done', false),
+    nts = d === today() ? notes() : [];
+  const heroRef = useRef<HTMLDivElement>(null),
+    showRef = useRef<HTMLButtonElement>(null),
+    lastDone = useRef(done.length),
+    [past, setPast] = useState(false);
+  // Ticking moves the row into the folded list, taking the focused button with it: keep the focus nearby.
+  useEffect(() => {
+    if (done.length > lastDone.current && (document.activeElement === document.body || !document.activeElement))
+      showRef.current?.focus();
+    lastDone.current = done.length;
+  });
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const ob = new IntersectionObserver(([e]) => setPast(!!e && !e.isIntersecting && e.boundingClientRect.top < 0));
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, []);
   return (
     <>
       <DayStrip />
       <SwipeHint />
       <SyncBar />
-      <NowCard d={d} rec={rec} />
-      {rec.off ? null : (
-        <Acc k="td-sched" title="Schedule" sum={`${c.sched.done} of ${c.sched.total}`} def>
-          <ul className="rows">{rows.length ? rows : <li className="empty">Nothing planned for today.</li>}</ul>
-          <StudyWarn />
-          <button type="button" className="addrow" onClick={() => openSheet({ k: 'addItem' })}>
-            + Add something to today
-          </button>
-          {tr.study && d <= today() ? (
-            <button type="button" className="link self-start" onClick={() => openSheet({ k: 'logStudy' })}>
-              Log study time
+      <TodayBar d={d} show={past} />
+      <div ref={heroRef}>
+        <Hero d={d} rec={rec} />
+      </div>
+      <section className="card" aria-labelledby="yd-h">
+        <div className="head">
+          <h2 id="yd-h">Your day</h2>
+          <small className="num">
+            {c.done} of {c.total} done
+          </small>
+        </div>
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ul className="rows timeline" role="list">
+          {open.length ? (
+            open.map((x) => <Row key={keyOf(x)} x={x} d={d} rec={rec} />)
+          ) : (
+            <li className="empty">{rec.off ? 'Nothing planned on a day off.' : 'Nothing planned for today.'}</li>
+          )}
+        </ul>
+        {done.length ? (
+          <>
+            <button
+              type="button"
+              ref={showRef}
+              className="link self-start"
+              aria-expanded={showDone}
+              onClick={() => toggleOpen('td-done', showDone)}
+            >
+              {showDone ? 'Hide done' : `Show done (${done.length})`}
             </button>
-          ) : null}
-          <button
-            type="button"
-            className="link self-start"
-            onClick={() => {
-              setUi({ editingWeekday: dow(d) });
-              go('more', 'schedule');
-            }}
-          >
-            Change every {dayFull(dow(d))}
-          </button>
-        </Acc>
-      )}
-      {tr.food === 'off' ? null : tr.food === 'mfp' ? (
-        <Acc
-          k="td-meals"
-          title="Food"
-          sum={
-            mfpIn
-              ? `Totals entered · ${Math.round(ft.p)}${s.protein > 0 ? ` of ${s.protein}` : ''} g protein`
-              : 'Totals not entered'
-          }
-          def
-        >
-          {mfpIn ? protein : null}
-          <ul className="rows">
-            <li className={`row${mfpIn ? ' done' : ''}`}>
-              <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'mfp' })}>
-                <TickBox on={mfpIn} />
-                <span className="lbl">
-                  <span className="what">MyFitnessPal totals</span>
-                  <small>
-                    {mfpIn
-                      ? `Entered: ${ft.kcal ? `${Math.round(ft.kcal)} kcal, ` : ''}${Math.round(ft.p)} g protein. Tap to change.`
-                      : 'Not entered yet. Tap to copy in the day’s totals.'}
-                  </small>
-                </span>
-              </button>
-            </li>
-          </ul>
-        </Acc>
-      ) : (
-        <Acc
-          k="td-meals"
-          title="Meals"
-          sum={`${c.meals.done} of ${c.meals.total} · ${Math.round(ft.p)}${s.protein > 0 ? ` of ${s.protein}` : ''} g protein`}
-          def
-        >
-          {protein}
-          {ft.mfp ? <small>Protein is from your MyFitnessPal totals.</small> : null}
-          <ul className="rows">
-            {SLOTS.map((sl) => {
-              const m = mealFor(d, sl);
-              return (
-                <TickRow
-                  key={sl}
-                  on={!!m.done}
-                  onTap={() => A.toggleMeal(sl)}
-                  onMenu={() => openSheet({ k: 'meal', slot: sl })}
-                  menuLabel={`Change ${SLOTN[sl]}`}
-                  time={
-                    SLOTN[sl] +
-                    (m.out ? '' : m.nomac ? ' · no macros entered' : ` · ${m.p} g protein`) +
-                    (m.done ? '' : ' · suggested')
-                  }
-                  label={m.n}
-                />
-              );
-            })}
-          </ul>
-          <button type="button" className="link self-start" onClick={() => go('food')}>
-            Log what you actually ate
-          </button>
-        </Acc>
-      )}
-      {rec.off || !hasHabits ? null : (
-        <Acc k="td-hab" title="Daily habits" sum={`${c.habits.done} of ${c.habits.total}`} def>
-          <ul className="rows">
-            {HB.map((x) => (
-              <TickRow key={x.k} on={!!rec.hab?.[x.k]} onTap={() => A.toggleHabit(x.k)} label={x.label} sub={x.sub} />
-            ))}
-            {sh.brisk === false ? null : (
-              <li className={`row${rec.brisk ? ' done' : ''}`}>
-                <TickBox on={!!rec.brisk} />
-                <label className="lbl" htmlFor={`brisk-${d}`}>
-                  <span className="what">Brisk walking or cardio</span>
-                  <small>You can talk but not sing. Enter minutes.</small>
-                </label>
-                <span className="numin">
-                  <SaveOnLeave
-                    hideLabel
-                    type="number"
-                    id={`brisk-${d}`}
-                    key={`b${d}`}
-                    value={rec.brisk}
-                    onCommit={(v) => A.setBrisk(num(v))}
-                    label="Brisk walking minutes"
-                    placeholder="min"
-                    mode="numeric"
-                  />
-                </span>
-              </li>
-            )}
-            {weigh ? (
-              <li className={`row${rec.w ? ' done' : ''}`}>
-                <TickBox on={!!rec.w} />
-                <label className="lbl" htmlFor={`w-${d}`}>
-                  <span className="what">Morning weigh-in</span>
-                  <small>Before eating. Only the weekly average counts.</small>
-                </label>
-                <span className="numin">
-                  <SaveOnLeave
-                    hideLabel
-                    type="number"
-                    id={`w-${d}`}
-                    key={`w${d}`}
-                    value={rec.w}
-                    onCommit={(v) => A.setWeight(num(v))}
-                    label="Morning weight in kg"
-                    placeholder="kg"
-                    step="0.1"
-                  />
-                </span>
-              </li>
+            {showDone ? (
+              // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+              <ul className="rows timeline" role="list" aria-label="Done">
+                {done.map((x) => (
+                  <Row key={keyOf(x)} x={x} d={d} rec={rec} />
+                ))}
+              </ul>
             ) : null}
-          </ul>
-        </Acc>
-      )}
+          </>
+        ) : null}
+        {rec.off ? null : (
+          <>
+            <button type="button" className="addrow" onClick={() => openSheet({ k: 'addItem' })}>
+              + Add something to today
+            </button>
+            <button
+              type="button"
+              className="link self-start"
+              onClick={() => {
+                setUi({ editingWeekday: dow(d) });
+                go('more', 'schedule');
+              }}
+            >
+              Change every {dayFull(dow(d))}
+            </button>
+          </>
+        )}
+      </section>
       {nts.length ? (
         <Acc k="td-notes" title="Notes for today" sum={nts.length === 1 ? '1 note' : `${nts.length} notes`}>
           {nts}
         </Acc>
       ) : null}
-      <Acc k="td-week" title="This week" def>
-        <WeekChips />
-      </Acc>
     </>
   );
 }
