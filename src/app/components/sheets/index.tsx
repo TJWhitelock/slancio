@@ -6,6 +6,7 @@ import { BackupSheet, DeleteAllSheet, ResetPlanSheet, RestoreSheet, SignOutSheet
 import { AddItemSheet, AddStudySheet, BlockSheet, DayOffSheet, ExtraSheet, MoveStudySheet } from './day.tsx';
 import { AteSheet, FoodSheet, MealSheet, MfpSheet } from './food.tsx';
 import { ChangeSessionSheet, ExerciseSheet, MealOptionSheet } from './gym.tsx';
+import { DemoSheet } from './demo.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
@@ -21,6 +22,15 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <AddStudySheet />;
     case 'logStudy':
       return <AddStudySheet log />;
+    case 'demo':
+      return (
+        <DemoSheet
+          id={sh.id}
+          name={sh.name}
+          {...(sh.cue ? { cue: sh.cue } : {})}
+          {...(sh.back ? { back: sh.back } : {})}
+        />
+      );
     case 'addItem':
       return <AddItemSheet {...(sh.weekday != null ? { weekday: sh.weekday } : {})} />;
     case 'meal':
@@ -72,14 +82,18 @@ export function Sheet(): ReactNode {
       (back.current as HTMLElement | null)?.focus?.();
     };
   }, [open]);
+  // A sheet that opens from another (the demo from the exercise editor) takes the focus too.
+  const key = sh ? sheetKey(sh) : '';
+  useEffect(() => {
+    if (key) box.current?.focus();
+  }, [key]);
   useEffect(() => {
     // Every sheet starts with a heading; that heading names the dialog for screen readers.
     const h = box.current?.querySelector('h2');
     if (h) h.id = 'sheet-title';
   });
   if (!sh) return null;
-  // A key that changes with the sheet resets its form state when a different sheet opens.
-  const key = sheetKey(sh);
+  // The key changes with the sheet, so a different sheet starts with fresh form state.
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tapping outside is a pointer shortcut; Escape (above) and the Cancel button close it from the keyboard
     <div

@@ -5,7 +5,7 @@ import { CLASS_ID, meta, PLAN } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { classLabel } from '../../lib/plan.ts';
-import { ui } from '../../lib/ui.ts';
+import { openSheet, ui } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
 import { Cancel } from './parts.tsx';
 
@@ -35,7 +35,7 @@ export function ChangeSessionSheet(): ReactNode {
 export function ExerciseSheet({ i }: { i: number }): ReactNode {
   const e = cfg().workouts[ui.editingWorkout]?.items[i];
   const str = (v: number | null | undefined) => (v == null ? '' : String(v));
-  const [v, setV] = useState({
+  const start = {
     n: e?.n ?? '',
     sets: str(e?.sets),
     lo: str(e?.lo),
@@ -44,7 +44,10 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
     step: str(e?.step),
     blk: e?.blk?.join(',') ?? '',
     cue: e ? meta(e).cue : '',
-  });
+  };
+  const [v, setV] = useState(start);
+  // Leaving for the demo would lose unsaved edits, so the button shows only while nothing has changed.
+  const edited = (Object.keys(start) as (keyof typeof start)[]).some((k) => v[k] !== start[k]);
   if (!e) return <Cancel l="Close" />;
   const f = (k: 'sets' | 'lo' | 'hi' | 'w' | 'step', l: string) => (
     <Input type="number" key={k} label={l} value={v[k]} onChange={(x) => setV({ ...v, [k]: x })} step="0.5" />
@@ -52,6 +55,15 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
   return (
     <>
       <h2>Edit exercise</h2>
+      {edited ? null : (
+        <button
+          type="button"
+          className="chip self-start"
+          onClick={() => openSheet({ k: 'demo', id: e.id, name: e.n, cue: meta(e).cue, back: { k: 'exercise', i } })}
+        >
+          How to do it
+        </button>
+      )}
       <Input label="Name" value={v.n} onChange={(x) => setV({ ...v, n: x })} max={80} />
       <div className="grid3">
         {f('sets', 'Sets')}

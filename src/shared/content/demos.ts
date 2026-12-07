@@ -1,0 +1,365 @@
+// Exercise demos: one rep of each starter exercise, as a start and an end position, plus the few things worth knowing.
+// Kept apart from the app's code so the wording can be edited on its own (and, one day, from a content editor).
+import type { Pose, Pt, View } from './figure.ts';
+
+type Part = 'hand' | 'hand2' | 'foot' | 'foot2' | 'hip' | 'shoulder';
+export type Prop =
+  /** Something that stays put: a bench, seat or pad. */
+  | { k: 'box'; x: number; y: number; w: number; h: number }
+  /** A weight held or resting on a part of the body. */
+  | { k: 'weight'; at: Part; r: number; off?: Pt }
+  /** A cable from a fixed pulley to a hand or foot. */
+  | { k: 'cable'; from: Pt; to: Part }
+  /** A bar across both hands (front view). */
+  | { k: 'bar'; from: Part; to: Part }
+  /** A flat plate or handle centred on a part of the body (a footplate, say). */
+  | { k: 'pad'; at: Part; w: number; h: number };
+
+export interface Demo {
+  view: View;
+  /** Start and end of one rep. */
+  a: Pose;
+  b: Pose;
+  props: Prop[];
+  /** Where you should feel it. */
+  feel: string;
+  /** A position held rather than moved through (the plank). */
+  hold?: boolean;
+  /** Two or three points that matter most. */
+  points: string[];
+}
+
+const DEMOS: Record<string, Demo> = {
+  hipthrust: {
+    view: 'side',
+    a: { hip: [40, 84], t: -55, hand: [20, 14], foot: [64, 90], elbowDir: [0, -1] },
+    b: { hip: [44, 69], t: -92, hand: [24, -1], foot: [64, 90], elbowDir: [0, -1] },
+    props: [
+      { k: 'box', x: 4, y: 70, w: 20, h: 20 },
+      { k: 'weight', at: 'hip', r: 5, off: [0, -5] },
+    ],
+    feel: 'Your glutes, at the top of each rep.',
+    points: [
+      'Upper back on the bench edge, feet flat, shins upright at the top.',
+      'Tuck your chin and push through your heels until your body is flat from knees to shoulders.',
+      'Squeeze for a second at the top; don’t arch your lower back to get higher.',
+    ],
+  },
+  rdl: {
+    view: 'side',
+    a: { hip: [50, 52.5], t: 0, hand: [2, 26], foot: [53, 90] },
+    b: { hip: [34, 58], t: 70, hand: [0, 26], foot: [53, 90] },
+    props: [{ k: 'weight', at: 'hand', r: 5 }],
+    feel: 'The backs of your legs (hamstrings) and glutes.',
+    points: [
+      'Push your hips back with soft knees; the bar slides down close to your legs.',
+      'Keep your back flat. Stop when your hamstrings feel tight, usually around mid-shin.',
+      'Stand up by driving your hips forward.',
+    ],
+  },
+  legpress: {
+    view: 'side',
+    a: { hip: [36, 66], t: -60, hand: [16, 20], foot: [57, 49], kneeDir: [0, -1] },
+    b: { hip: [36, 66], t: -60, hand: [16, 20], foot: [65, 43], kneeDir: [0, -1] },
+    props: [
+      { k: 'box', x: 8, y: 66, w: 36, h: 8 },
+      { k: 'pad', at: 'foot', w: 4, h: 18 },
+    ],
+    feel: 'The fronts of your thighs and your glutes.',
+    points: [
+      'Feet flat, shoulder-width and high on the plate.',
+      'Lower until your knees reach about 90 degrees, without your lower back lifting off the seat.',
+      'Push through your whole foot; stop just short of locking your knees.',
+    ],
+  },
+  abduction: {
+    view: 'front',
+    a: {
+      hip: [50, 66],
+      t: 0,
+      hand: [-3, 23],
+      hand2: [3, 23],
+      foot: [42, 90],
+      foot2: [58, 90],
+      knee: [42, 72],
+      knee2: [58, 72],
+      elbowDir: [-1, 0.6],
+      elbowDir2: [1, 0.6],
+    },
+    b: {
+      hip: [50, 66],
+      t: 0,
+      hand: [-3, 23],
+      hand2: [3, 23],
+      foot: [32, 90],
+      foot2: [68, 90],
+      knee: [30, 72],
+      knee2: [70, 72],
+      elbowDir: [-1, 0.6],
+      elbowDir2: [1, 0.6],
+    },
+    props: [{ k: 'box', x: 34, y: 64, w: 32, h: 8 }],
+    feel: 'The outsides of your hips.',
+    points: [
+      'Lean slightly forward and hold the handles.',
+      'Push your knees out smoothly, pause, then let them come back slowly.',
+      'Don’t let the weights slam between reps.',
+    ],
+  },
+  adduction: {
+    view: 'front',
+    a: {
+      hip: [50, 66],
+      t: 0,
+      hand: [-3, 23],
+      hand2: [3, 23],
+      foot: [32, 90],
+      foot2: [68, 90],
+      knee: [30, 72],
+      knee2: [70, 72],
+      elbowDir: [-1, 0.6],
+      elbowDir2: [1, 0.6],
+    },
+    b: {
+      hip: [50, 66],
+      t: 0,
+      hand: [-3, 23],
+      hand2: [3, 23],
+      foot: [42, 90],
+      foot2: [58, 90],
+      knee: [42, 72],
+      knee2: [58, 72],
+      elbowDir: [-1, 0.6],
+      elbowDir2: [1, 0.6],
+    },
+    props: [{ k: 'box', x: 34, y: 64, w: 32, h: 8 }],
+    feel: 'The insides of your thighs.',
+    points: [
+      'Sit tall with your back against the pad.',
+      'Squeeze your knees together, pause, then open slowly under control.',
+      'Only go as wide as feels comfortable.',
+    ],
+  },
+  kickback: {
+    view: 'side',
+    a: { hip: [48, 53], t: 35, hand: [12, 14], foot: [46, 88], foot2: [54, 90], elbowDir: [0, 1] },
+    b: { hip: [48, 53], t: 35, hand: [12, 14], foot: [18, 76], foot2: [54, 90], elbowDir: [0, 1] },
+    props: [{ k: 'cable', from: [94, 88], to: 'foot' }],
+    feel: 'The glute of the leg that moves.',
+    points: [
+      'Hold the machine, lean forward a little and brace your stomach.',
+      'Kick the leg back and slightly up, leading with your heel.',
+      'Stop before your lower back arches; the hips stay square.',
+    ],
+  },
+  facepull: {
+    view: 'side',
+    a: { hip: [42, 53], t: -5, hand: [26, -2], elbowDir: [-1, -0.4], foot: [46, 90], foot2: [36, 90] },
+    b: { hip: [42, 53], t: -5, hand: [8, -8], elbowDir: [-1, -0.4], foot: [46, 90], foot2: [36, 90] },
+    props: [{ k: 'cable', from: [96, 24], to: 'hand' }],
+    feel: 'The backs of your shoulders and upper back.',
+    points: [
+      'Set the rope at face height; hold it with thumbs pointing back.',
+      'Pull towards your face with your elbows high and wide.',
+      'Squeeze your shoulder blades together, then return slowly.',
+    ],
+  },
+  latpull: {
+    view: 'side',
+    a: { hip: [44, 64], t: -12, hand: [4, -26], foot: [66, 90], elbowDir: [1, 0] },
+    b: { hip: [44, 64], t: -12, hand: [8, 2], foot: [66, 90], elbowDir: [-0.4, 1] },
+    props: [
+      { k: 'box', x: 32, y: 64, w: 24, h: 6 },
+      { k: 'cable', from: [50, 2], to: 'hand' },
+      { k: 'weight', at: 'hand', r: 2.5 },
+    ],
+    feel: 'The sides of your back (lats).',
+    points: [
+      'Grip a little wider than your shoulders and lean back slightly.',
+      'Pull the bar to your upper chest, driving your elbows down.',
+      'Let it rise slowly until your arms are straight.',
+    ],
+  },
+  bbrow: {
+    view: 'side',
+    a: { hip: [34, 57], t: 45, hand: [0, 26], foot: [50, 90], foot2: [44, 90] },
+    b: { hip: [34, 57], t: 45, hand: [-6, 8], foot: [50, 90], foot2: [44, 90], elbowDir: [-0.5, -1] },
+    props: [{ k: 'weight', at: 'hand', r: 5 }],
+    feel: 'Your upper and middle back.',
+    points: [
+      'Hinge forward to about 45 degrees with a flat back and soft knees.',
+      'Pull the bar to your lower ribs, elbows going back.',
+      'Lower slowly without letting your back round.',
+    ],
+  },
+  seatedrow: {
+    view: 'side',
+    a: { hip: [36, 68], t: 0, hand: [26, 6], foot: [72, 76], elbowDir: [0, 1] },
+    b: { hip: [36, 68], t: 0, hand: [7, 11], foot: [72, 76], elbowDir: [-1, 0.3] },
+    props: [
+      { k: 'box', x: 18, y: 68, w: 34, h: 8 },
+      { k: 'cable', from: [96, 64], to: 'hand' },
+      { k: 'pad', at: 'foot', w: 3, h: 14 },
+    ],
+    feel: 'Your middle back, between the shoulder blades.',
+    points: [
+      'Sit tall with a slight bend in your knees.',
+      'Pull the handle to your lower ribs, squeezing your shoulder blades together.',
+      'Reach forward slowly without rounding your back.',
+    ],
+  },
+  shoulderpress: {
+    view: 'front',
+    a: {
+      hip: [50, 64],
+      t: 0,
+      hand: [-4, -4],
+      hand2: [4, -4],
+      elbowDir: [-1, 0.3],
+      elbowDir2: [1, 0.3],
+      foot: [42, 90],
+      foot2: [58, 90],
+      knee: [43, 70],
+      knee2: [57, 70],
+    },
+    b: {
+      hip: [50, 64],
+      t: 0,
+      hand: [-2, -26],
+      hand2: [2, -26],
+      elbowDir: [-1, 0.3],
+      elbowDir2: [1, 0.3],
+      foot: [42, 90],
+      foot2: [58, 90],
+      knee: [43, 70],
+      knee2: [57, 70],
+    },
+    props: [
+      { k: 'box', x: 36, y: 64, w: 28, h: 8 },
+      { k: 'weight', at: 'hand', r: 3.5 },
+      { k: 'weight', at: 'hand2', r: 3.5 },
+    ],
+    feel: 'Your shoulders and the backs of your arms.',
+    points: [
+      'Sit tall, dumbbells at shoulder height, wrists over elbows.',
+      'Press up until your arms are nearly straight; don’t lean back.',
+      'Lower to shoulder height under control.',
+    ],
+  },
+  chestpress: {
+    view: 'side',
+    a: { hip: [34, 66], t: -10, hand: [6, 6], foot: [56, 90], elbowDir: [-1, 0.5] },
+    b: { hip: [34, 66], t: -10, hand: [25, 4], foot: [56, 90], elbowDir: [0, 1] },
+    props: [
+      { k: 'box', x: 20, y: 66, w: 26, h: 8 },
+      { k: 'box', x: 22, y: 34, w: 6, h: 32 },
+      { k: 'weight', at: 'hand', r: 2.5 },
+    ],
+    feel: 'Your chest and the backs of your arms.',
+    points: [
+      'Handles level with the middle of your chest; back against the pad.',
+      'Push forward until your arms are nearly straight.',
+      'Return slowly until you feel a light stretch across your chest.',
+    ],
+  },
+  latraise: {
+    view: 'front',
+    a: {
+      hip: [50, 52],
+      t: 0,
+      hand: [-3, 26],
+      hand2: [3, 26],
+      foot: [44, 90],
+      foot2: [56, 90],
+      elbowDir: [-1, 0],
+      elbowDir2: [1, 0],
+    },
+    b: {
+      hip: [50, 52],
+      t: 0,
+      hand: [-26, 3],
+      hand2: [26, 3],
+      foot: [44, 90],
+      foot2: [56, 90],
+      elbowDir: [0, -1],
+      elbowDir2: [0, -1],
+    },
+    props: [
+      { k: 'weight', at: 'hand', r: 3 },
+      { k: 'weight', at: 'hand2', r: 3 },
+    ],
+    feel: 'The sides of your shoulders.',
+    points: [
+      'Slight bend in the elbows; lead with your elbows, not your hands.',
+      'Raise out to the sides until your arms are level with your shoulders.',
+      'Lower slowly; light weights done well beat heavy ones swung.',
+    ],
+  },
+  plank: {
+    view: 'side',
+    a: { hip: [44.6, 81], t: 78, hand: [12, 12], elbow: [68, 88], foot: [7.7, 89.4], kneeDir: [0, -1] },
+    b: { hip: [44.6, 80.6], t: 78, hand: [12, 12], elbow: [68, 88], foot: [7.7, 89.4], kneeDir: [0, -1] },
+    hold: true,
+    props: [],
+    feel: 'Your whole middle: stomach, sides and lower back.',
+    points: [
+      'Elbows under your shoulders, body in a straight line from head to heels.',
+      'Squeeze your glutes and brace as if about to be poked in the stomach.',
+      'Breathe steadily. Stop when your hips start to sag.',
+    ],
+  },
+  curl: {
+    view: 'side',
+    a: { hip: [48, 53], t: 0, hand: [3, 26], foot: [50, 90], foot2: [44, 90], elbowDir: [-0.2, 1] },
+    b: { hip: [48, 53], t: 0, hand: [9, 2], foot: [50, 90], foot2: [44, 90], elbowDir: [-0.2, 1] },
+    props: [{ k: 'weight', at: 'hand', r: 3 }],
+    feel: 'The fronts of your upper arms (biceps).',
+    points: [
+      'Elbows stay by your sides the whole time.',
+      'Curl up without swinging your body.',
+      'Lower all the way down, slowly.',
+    ],
+  },
+  bulgarian: {
+    view: 'side',
+    a: { hip: [48, 55], t: 8, hand: [2, 26], foot: [62, 90], foot2: [16, 68], kneeDir: [1, 0] },
+    b: { hip: [44, 68], t: 15, hand: [2, 26], foot: [62, 90], foot2: [16, 68], kneeDir: [1, 0.2] },
+    props: [
+      { k: 'box', x: 2, y: 70, w: 16, h: 20 },
+      { k: 'weight', at: 'hand', r: 3 },
+    ],
+    feel: 'The front leg: thigh and glute.',
+    points: [
+      'Back foot laces-down on the bench; most of your weight on the front foot.',
+      'Lower straight down until your back knee is close to the floor.',
+      'Push up through the front heel.',
+    ],
+  },
+  squat: {
+    view: 'side',
+    a: { hip: [48, 53], t: 0, hand: [-6, -2], foot: [52, 90], elbowDir: [-1, 1] },
+    b: { hip: [40, 70], t: 40, hand: [-6, -2], foot: [52, 90], elbowDir: [-1, 1] },
+    props: [{ k: 'weight', at: 'shoulder', r: 4.5, off: [-4, 1] }],
+    feel: 'Your thighs and glutes.',
+    points: [
+      'Feet about shoulder-width, toes turned out a little.',
+      'Sit down between your hips, knees in line with your toes, chest up.',
+      'Go as low as you can with a flat back, then stand up through your whole foot.',
+    ],
+  },
+};
+/** Exercises that use another's demo. */
+const SAME: Record<string, string> = { hipthrustlight: 'hipthrust' };
+
+/** The demo for an exercise, or null when there is none (for example, an exercise you added yourself). */
+export function demoFor(id: string): Demo | null {
+  const k = Object.hasOwn(SAME, id) ? (SAME[id] ?? id) : id;
+  return Object.hasOwn(DEMOS, k) ? (DEMOS[k] ?? null) : null;
+}
+/** Every demo, for tests and the contact sheet. */
+export const ALL_DEMOS: Readonly<Record<string, Demo>> = DEMOS;
+export const DEMO_ALIASES: Readonly<Record<string, string>> = SAME;
+
+/** A YouTube search for the exercise, opened as an ordinary link (nothing is loaded into the app). */
+export const videoUrl = (name: string): string =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercise how to`)}`;

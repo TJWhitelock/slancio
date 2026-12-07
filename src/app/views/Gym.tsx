@@ -185,6 +185,17 @@ function ExCard({
         {tg.lt} ({fmtS(last.d)})
       </small>
     ) : null;
+  // Named with the exercise, as the whole-workout view shows several at once.
+  const demo = (
+    <button
+      type="button"
+      className="chip self-start"
+      aria-label={`How to do it: ${e.n}`}
+      onClick={() => openSheet({ k: 'demo', id: e.id, name: e.n, cue: meta(e).cue })}
+    >
+      How to do it
+    </button>
+  );
   if (!solo) {
     const k = `sx-${e.id}`,
       o = isOpen(k, !!defOpen);
@@ -213,6 +224,7 @@ function ExCard({
     return (
       <section className="card acc open">
         {hd}
+        {demo}
         <div className={`hint${tg.up ? ' up' : ''}`}>{tg.txt}</div>
         {lt}
         {head}
@@ -228,7 +240,10 @@ function ExCard({
         </small>
         {all ? <span className="pill">Done</span> : null}
       </div>
-      <h2 className="exn">{e.n}</h2>
+      <div className="row1">
+        <h2 className="exn">{e.n}</h2>
+        {demo}
+      </div>
       <Bests e={e} d={d} />
       <div className={`hint${tg.up ? ' up' : ''}`}>{tg.txt}</div>
       {lt}

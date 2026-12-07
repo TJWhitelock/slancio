@@ -116,7 +116,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weig
 .exnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px 4px}
 .exnav::-webkit-scrollbar{display:none}
 
-.exn{font-size:var(--t5);line-height:1.1}
+.exn{margin:0;font-size:var(--t5);line-height:1.1}
 .hint{font-size:var(--t2);border-radius:var(--r1);padding:8px 10px;background:var(--accent-soft)}
 .hint.up{background:var(--good-soft);color:var(--good);font-weight:700}
 .seth,.setr{display:grid;grid-template-columns:16px minmax(0,1fr) minmax(0,1fr) 48px;gap:6px;align-items:center}
@@ -439,3 +439,20 @@ td.r{white-space:nowrap}
 .changes dd small{font-family:var(--body);font-weight:400;font-size:var(--t2);color:var(--ink2)}
 .studytime{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .studytime h3{margin:0}
+
+/* ---------- Exercise demos ---------- */
+.demo{display:flex;justify-content:center;background:var(--bg);border-radius:var(--r2);padding:8px}
+.demo svg{width:min(100%,280px);height:auto;display:block}
+.demo.still{gap:8px}
+.demo.still figure{margin:0;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px}
+.demo.still figcaption{font-size:var(--t1);font-weight:700;color:var(--ink2)}
+.demo line{stroke-linecap:round;stroke-linejoin:round}
+.demo .near{stroke:var(--ink);stroke-width:3.2}
+.demo .far{stroke:var(--ink2);stroke-width:3.2;opacity:.75}
+.demo line.kit{stroke:var(--ink2);stroke-width:1.2;opacity:.75}
+.demo rect.kit{fill:var(--line);stroke:var(--ink2);stroke-width:.8}
+.demo-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.demo .weight{stroke:var(--train);stroke-width:3.2;fill:var(--train)}
+.demo .head{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.demo .floor{stroke:var(--line);stroke-width:1.5}
+.points{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
