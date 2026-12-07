@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, fmtS, MN, pad, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { dayCounts, phase, planShape, streak, weekNo } from '../lib/plan.ts';
 import { readDay } from '../lib/docs.ts';
@@ -55,15 +55,39 @@ export function TopBar(): ReactNode {
 }
 
 /**
+ * Changing the day redraws the screen, which would drop keyboard focus to the top of the page. A button that changes
+ * the day notes where focus should land, and the strip (or Train's date line) puts it there once it is drawn again.
+ */
+let refocus: string | null = null;
+function useRefocus(): void {
+  useEffect(() => {
+    if (!refocus) return;
+    document.querySelector<HTMLElement>(refocus)?.focus();
+    refocus = null;
+  });
+}
+const DAY = '.daynav .dayb[aria-current="date"]';
+const then = (to: string, act: () => void) => (): void => {
+  refocus = to;
+  act();
+};
+
+/**
  * The seven days of the week, in the page so it scrolls away. Each day shows how much of it is done. The arrows at
  * its ends change week, and "Back to today" appears only when you are looking at another day.
  */
 export function DayStrip(): ReactNode {
   const ws = wkStart(ui.date),
     t = today();
+  useRefocus();
   return (
     <nav className="daynav" aria-label="Choose a day">
-      <button type="button" className="nav" onClick={() => shiftDay(-7)} aria-label="Previous week">
+      <button
+        type="button"
+        className="nav"
+        onClick={then('.daynav [aria-label="Previous week"]', () => shiftDay(-7))}
+        aria-label="Previous week"
+      >
         ‹
       </button>
       <div className="days">
@@ -76,7 +100,7 @@ export function DayStrip(): ReactNode {
               type="button"
               key={d}
               className={`dayb${d === ui.date ? ' on' : ''}${d === t ? ' tdy' : ''}`}
-              onClick={() => goDay(d)}
+              onClick={then(DAY, () => goDay(d))}
               aria-current={d === ui.date ? 'date' : undefined}
             >
               <span className="dl">{dayName(dow(d))}</span>
@@ -91,11 +115,16 @@ export function DayStrip(): ReactNode {
           );
         })}
       </div>
-      <button type="button" className="nav" onClick={() => shiftDay(7)} aria-label="Next week">
+      <button
+        type="button"
+        className="nav"
+        onClick={then('.daynav [aria-label="Next week"]', () => shiftDay(7))}
+        aria-label="Next week"
+      >
         ›
       </button>
       {ui.date === t ? null : (
-        <button type="button" className="chip today-back" onClick={() => shiftDay(0)}>
+        <button type="button" className="chip today-back" onClick={then(DAY, () => shiftDay(0))}>
           Back to today
         </button>
       )}
@@ -107,20 +136,31 @@ export function DayStrip(): ReactNode {
  *  which has no day strip. */
 export function DateLine(): ReactNode {
   const t = today();
+  useRefocus();
   return (
     <div className="dline">
-      <button type="button" className="nav" onClick={() => shiftDay(-1)} aria-label="Previous day">
+      <button
+        type="button"
+        className="nav"
+        onClick={then('.dline [aria-label="Previous day"]', () => shiftDay(-1))}
+        aria-label="Previous day"
+      >
         ‹
       </button>
       <span className="dmid">
         <b>{ui.date === t ? `Today · ${fmtD(ui.date)}` : `${dayFull(dow(ui.date))} ${fmtS(ui.date)}`}</b>
         {ui.date === t ? null : (
-          <button type="button" className="chip" onClick={() => shiftDay(0)}>
+          <button type="button" className="chip" onClick={then('.dline [aria-label="Next day"]', () => shiftDay(0))}>
             Back to today
           </button>
         )}
       </span>
-      <button type="button" className="nav" onClick={() => shiftDay(1)} aria-label="Next day">
+      <button
+        type="button"
+        className="nav"
+        onClick={then('.dline [aria-label="Next day"]', () => shiftDay(1))}
+        aria-label="Next day"
+      >
         ›
       </button>
     </div>

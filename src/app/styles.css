@@ -107,9 +107,9 @@ ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .btns.fill > *{flex:1}
 .addrow{border:1.5px dashed var(--line);background:transparent;border-radius:var(--r1);padding:12px;font-weight:700;color:var(--accent);min-height:48px}
 
-input[type=number],input[type=text],input[type=date],input[type=time],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px;font-size:max(var(--t3),16px)}
+input[type=number],input[type=text],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px;font-size:max(var(--t3),16px)}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weight:600;color:var(--ink2);flex:1;min-width:0}
-.grid2{display:grid;gap:10px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
+.grid2{display:grid;gap:10px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));grid-auto-flow:row dense}
 .grid3{display:grid;gap:8px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr))}
 
 .exnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px 4px}
@@ -487,3 +487,23 @@ td.r{white-space:nowrap}
   html{font:-apple-system-body}
   :root{--fs:.9412}
 }}
+/* ---------- Date and time pickers (pickers.tsx) ---------- */
+.pickbtn{display:flex;justify-content:space-between;align-items:center;gap:4px;width:100%;min-height:44px;padding:11px 8px 11px 10px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);color:var(--ink);font-size:max(var(--t3),16px);font-weight:400;text-align:left}
+.pickbtn.unset{color:var(--ink2)}
+.pickbtn .num{min-width:0;overflow-wrap:anywhere}
+.pickbtn .chev{width:18px;height:18px;flex:none;fill:none;stroke:var(--ink2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pickbtn[aria-expanded=true]{border-color:var(--accent)}
+.pickbtn[aria-expanded=true] .chev{transform:rotate(180deg)}
+.pick{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card)}
+.pickh{font-size:var(--t1);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.pgrid{display:grid;gap:4px}
+.pgrid button{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:var(--r1);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);padding:0}
+.pgrid button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.calh{display:flex;justify-content:space-between;align-items:center}
+.calh b{font-family:var(--display)}
+.calw,.cald{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.calw span{font-size:var(--t1);font-weight:700;color:var(--ink2)}
+.cald button{min-height:40px;border:0;background:transparent;border-radius:var(--rf);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;padding:0}
+.cald button.tdy{box-shadow:inset 0 0 0 2px var(--accent)}
+.cald button.on{background:var(--accent);color:var(--accent-ink)}
+.cald button[aria-disabled=true]{color:var(--ink2);opacity:.5;text-decoration:line-through}

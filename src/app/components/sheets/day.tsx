@@ -8,6 +8,7 @@ import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder } from '../../lib/plan.ts';
 import { openSheet, ui } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
+import { TimeField } from '../pickers.tsx';
 import { Cancel, KindSelect } from './parts.tsx';
 
 export function DayOffSheet(): ReactNode {
@@ -33,12 +34,18 @@ export function DayOffSheet(): ReactNode {
   );
 }
 
-/** Start and end time boxes. */
-function Times(p: { s: string; e: string; setS: (v: string) => void; setE: (v: string) => void }): ReactNode {
+/** Start and end times. Either can be left empty: an untimed item, or a moment with no end. */
+function Times(p: {
+  s: string;
+  e: string;
+  setS: (v: string) => void;
+  setE: (v: string) => void;
+  startOptional?: boolean;
+}): ReactNode {
   return (
     <div className="grid2">
-      <Input label="Start" type="time" value={p.s} onChange={p.setS} />
-      <Input label="End" type="time" value={p.e} onChange={p.setE} />
+      <TimeField label="Start" value={p.s} onChange={p.setS} optional={p.startOptional} />
+      <TimeField label="End" value={p.e} onChange={p.setE} optional />
     </div>
   );
 }
@@ -55,7 +62,7 @@ export function ExtraSheet({ id }: { id: string }): ReactNode {
       <h2>Edit this item</h2>
       {extra.kind === 'study' && extra.done ? <StudyTime id={extra.id} cur={extra.mins} full={0} /> : null}
       <Input label="Name" value={label} onChange={setLabel} max={80} />
-      <Times s={s} e={e} setS={setS} setE={setE} />
+      <Times s={s} e={e} setS={setS} setE={setE} startOptional />
       <button type="button" className="btn" onClick={() => A.saveExtra(extra.id, { label, s, e })}>
         Save
       </button>
@@ -116,7 +123,7 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
         </>
       ) : null}
       <Input label="Name" value={label} onChange={setLabel} max={80} />
-      <Times s={s} e={e} setS={setS} setE={setE} />
+      <Times s={s} e={e} setS={setS} setE={setE} startOptional />
       <KindSelect
         value={kind}
         onChange={setKind}
@@ -254,8 +261,8 @@ export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode 
         max={80}
       />
       <div className="grid2">
-        <Input label="Start (optional)" type="time" value={s} onChange={setS} />
-        <Input label="End (optional)" type="time" value={e} onChange={setE} />
+        <TimeField label="Start (optional)" value={s} onChange={setS} optional />
+        <TimeField label="End (optional)" value={e} onChange={setE} optional />
       </div>
       <KindSelect value={kind} onChange={setKind} kinds={kinds} />
       {kind === 'study' ? (

@@ -1,5 +1,6 @@
 // First impressions: one clear way in, study with an exam, a plan that runs until the exam, and changing its length.
 import { test, expect } from '@playwright/test';
+import { pickDate } from './pick.ts';
 
 test('a new person builds a plan that runs until their exam, and can change its length later', async ({
   browser,
@@ -33,11 +34,11 @@ test('a new person builds a plan that runs until their exam, and can change its 
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 83);
     return d.toISOString().slice(0, 10);
   });
-  await page.getByLabel('Exam date').fill(start);
+  await pickDate(page, 'Exam date', start);
   await next.click();
   await expect(page.getByRole('heading', { name: 'Your goal' })).toBeVisible();
-  await page.getByRole('button', { name: 'Until the exam (12 weeks)' }).click();
-  await expect(page.getByRole('button', { name: 'Until the exam (12 weeks)' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('radio', { name: 'Until the exam (12 weeks)' }).click();
+  await expect(page.getByRole('radio', { name: 'Until the exam (12 weeks)' })).toHaveAttribute('aria-checked', 'true');
   await next.click();
   await expect(page.getByRole('heading', { name: 'Food targets' })).toBeVisible();
   // The formula waits for a choice; the numbers are hidden until asked for.
@@ -58,7 +59,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await page.click('#top button[aria-label="Settings"]');
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   await expect(page.getByLabel('Exam name')).toHaveValue('SQE1');
-  await page.getByRole('button', { name: '16 weeks' }).click();
+  await page.getByRole('radio', { name: '16 weeks' }).click();
   await expect(page.locator('#top')).toContainText('of 16');
   // Moving the exam later says how far away it now is, and offers to run the plan until then.
   const later = await page.evaluate(() => {
@@ -67,10 +68,9 @@ test('a new person builds a plan that runs until their exam, and can change its 
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 139);
     return d.toISOString().slice(0, 10);
   });
-  await page.getByLabel('Exam date').fill(later);
-  await page.getByLabel('Exam date').blur();
+  await pickDate(page, 'Exam date', later);
   await expect(page.getByText('Your exam is now 20 weeks away.')).toBeVisible();
-  await page.getByRole('button', { name: 'Until the exam (20 weeks)' }).click();
+  await page.getByRole('radio', { name: 'Until the exam (20 weeks)' }).click();
   await expect(page.locator('#top')).toContainText('of 20');
   await ctx.close();
 });

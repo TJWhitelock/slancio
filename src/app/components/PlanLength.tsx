@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { planEndFrom, weeksUntil } from '../lib/setup.ts';
-import { Chips } from './ui.tsx';
+import { RadioGrid } from './ui.tsx';
 
 export const LENGTHS = [8, 12, 16, 26, 52] as const;
 
@@ -28,7 +28,7 @@ export function PlanLength({
   return (
     <div className="f">
       <span aria-hidden="true">How long is your plan?</span>
-      <Chips items={items} value={weeks} onPick={onPick} label="How long is your plan?" />
+      <RadioGrid items={items} value={weeks} onPick={onPick} label="How long is your plan?" cols={2} />
       <small>
         Ends {fmtD(planEndFrom(start, weeks))}.{ex && ex !== weeks ? ` Your exam is now ${ex} weeks away.` : ''}
       </small>
