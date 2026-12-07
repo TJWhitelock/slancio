@@ -2,7 +2,7 @@
 /* Slancio. A pocket logbook: sticky week header with a tappable day strip, big tap rows,
    bottom sheets for every edit, five tabs at the thumb. System fonts only, so nothing loads from other sites. */
 /* Design tokens: type 12/14/16/18/22/28, corners 8/16/round, spacing in 4 px steps. */
-:root{--t1:.75rem;--t2:.875rem;--t3:1rem;--t4:1.125rem;--t5:1.375rem;--t6:1.75rem;--r1:8px;--r2:16px;--rf:999px;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp6:24px;--tap:44px;--bg:#f5f3ee;--plan:#b0275f;--train:#e0662f;--eat:#2e8a6b;--move:#3866d6;--card:#ffffff;--ink:#15141a;--ink2:#5e5a66;--line:#e7e3db;--accent:#b0275f;--accent-ink:#ffffff;--accent-soft:#f3dce6;--good:#1f7a4d;--on-good:#ffffff;--good-soft:#dff1e7;--warn:#8f5200;--warn-soft:#fbecd2;--s1:#2a78d6;--s2:#eb6834;--display:ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;--body:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light;--bad:#b3261e}
+:root{--fs:1;--t1:calc(.75rem*var(--fs));--t2:calc(.875rem*var(--fs));--t3:calc(1rem*var(--fs));--t4:calc(1.125rem*var(--fs));--t5:calc(1.375rem*var(--fs));--t6:calc(1.75rem*var(--fs));--r1:8px;--r2:16px;--rf:999px;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp6:24px;--tap:44px;--bg:#f5f3ee;--plan:#b0275f;--train:#e0662f;--eat:#2e8a6b;--move:#3866d6;--study:#6a4fc7;--card:#ffffff;--ink:#15141a;--ink2:#5e5a66;--line:#e7e3db;--accent:#b0275f;--accent-ink:#ffffff;--accent-soft:#f3dce6;--good:#1f7a4d;--on-good:#ffffff;--good-soft:#dff1e7;--warn:#8f5200;--warn-soft:#fbecd2;--s1:#2a78d6;--s2:#eb6834;--display:ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;--body:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light;--bad:#b3261e}
 /* Before the app has loaded its palette (theme.ts), a dark phone starts in Night so there is no white flash. */
 @media (prefers-color-scheme: dark){
   :root:not([data-mode]){
@@ -10,7 +10,7 @@
     --accent:#e66a9b; --accent-ink:#14060c; --accent-soft:#3a1f2c;
     --good:#5fce94; --on-good:#0b2a1a; --good-soft:#1d3a2b; --warn:#f0b354; --warn-soft:#40301a;
     --s1:#3987e5; --s2:#d95926;--bad:#ffb4ab; color-scheme:dark;
-    --plan:#e66a9b; --train:#f08a5d; --eat:#4cc29a; --move:#6f95f2;
+    --plan:#e66a9b; --train:#f08a5d; --eat:#4cc29a; --move:#6f95f2; --study:#a993f5;
   }
 }
 *{box-sizing:border-box}
@@ -27,7 +27,7 @@ small,.muted{color:var(--ink2);font-size:var(--t2)}
 .num{font-variant-numeric:tabular-nums}
 
 #top{position:sticky;top:0;padding-top:env(safe-area-inset-top);z-index:4;background:var(--bg);border-bottom:1px solid var(--line)}
-#top .in{max-width:520px;margin:0 auto;padding:8px 16px;display:flex;flex-direction:column;gap:6px}
+#top .in{max-width:520px;margin:0 auto;padding:4px 16px 8px;display:flex;flex-direction:column;gap:4px}
 .tb1{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tb1 .wk{display:flex;align-items:baseline;gap:8px;min-width:0;margin:0}
 .tb1 .wk > b{font-family:var(--display);font-size:var(--t4);letter-spacing:-.01em;white-space:nowrap}
@@ -38,18 +38,23 @@ small,.muted{color:var(--ink2);font-size:var(--t2)}
 .strip span{height:4px;border-radius:var(--rf);background:var(--line)}
 .strip span.past{background:var(--accent);opacity:.45}
 .strip span.now{background:var(--accent)}
-.strip span.light{outline:1px solid var(--ink2);outline-offset:-1px}
-.daynav{display:flex;flex-direction:column;gap:4px}
+.planbar{display:block;height:3px;border-radius:var(--rf);background:var(--line);overflow:hidden}
+.planbar b{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .3s}
+.daynav{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:2px}
+.daynav .nav{min-width:32px;min-height:56px}
+.daynav .today-back{grid-column:1/-1;justify-self:center;margin-top:4px}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;align-items:stretch}
 .nav{border:0;background:transparent;font-size:var(--t5);color:var(--ink2);padding:0;min-width:var(--tap);min-height:var(--tap);border-radius:var(--r1)}
 .dayb{border:1px solid transparent;background:transparent;border-radius:var(--r1);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;min-width:0}
-.dayb .dl{font-size:var(--t1);font-weight:700;color:var(--ink2)}
+.dayb .dl{font-size:min(var(--t1),3.2vw);font-weight:700;color:var(--ink2)}
 .dayb .dn{font-family:var(--display);font-weight:700;font-size:var(--t3)}
 .dayb.tdy .dn{color:var(--accent)}
 .dayb.on{background:var(--card);border-color:var(--line);box-shadow:0 1px 4px rgba(30,10,40,.08)}
 .dline{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:var(--t2);color:var(--ink2);min-height:var(--tap)}
 .dline b{color:var(--ink);font-family:var(--display)}
-.link{border:0;background:transparent;color:var(--accent);font-weight:700;font-size:var(--t2);padding:0 2px;min-height:var(--tap);display:inline-flex;align-items:center;text-align:left}
+.rowlink{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:var(--tap);padding:10px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:var(--t3);text-align:left}
+.rowlink .chev{width:18px;height:18px;flex:none;fill:none;stroke:var(--ink2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.rowlink[aria-expanded=true] .chev{transform:rotate(180deg)}
 
 #app{max-width:520px;margin:0 auto;padding:14px 16px 150px;display:flex;flex-direction:column;gap:12px;min-width:0}
 #app.enter{animation:enter .2s ease-out}
@@ -102,7 +107,7 @@ ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .btns.fill > *{flex:1}
 .addrow{border:1.5px dashed var(--line);background:transparent;border-radius:var(--r1);padding:12px;font-weight:700;color:var(--accent);min-height:48px}
 
-input[type=number],input[type=text],input[type=date],input[type=time],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px;font-size:max(1rem,16px)}
+input[type=number],input[type=text],input[type=date],input[type=time],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px;font-size:max(var(--t3),16px)}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weight:600;color:var(--ink2);flex:1;min-width:0}
 .grid2{display:grid;gap:10px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
 .grid3{display:grid;gap:8px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr))}
@@ -119,7 +124,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weig
 .stp{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) var(--tap);border:1px solid var(--line);border-radius:var(--r1);overflow:hidden;background:var(--bg)}
 .stp button{border:0;background:transparent;font-size:var(--t4);font-weight:700;color:var(--accent);height:46px;padding:0}
 .stp button:active{background:var(--line)}
-.stp input{border:0;background:transparent;text-align:center;padding:0;font-weight:700;font-size:var(--t3);width:100%;min-height:46px;border-radius:0;-moz-appearance:textfield}
+.stp input{border:0;background:transparent;text-align:center;padding:0;font-weight:700;font-size:max(var(--t3),16px);width:100%;min-height:46px;border-radius:0;-moz-appearance:textfield}
+.stp input::placeholder{color:var(--ink2);font-weight:400;font-size:var(--t2)}
 .stp input::-webkit-outer-spin-button,.stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .setok{width:44px;height:44px;border-radius:50%;justify-self:center;border:2px solid var(--ink2);background:transparent;display:grid;place-items:center;padding:0}
 .setok svg{width:22px;height:22px;stroke:var(--ink2);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.35}
@@ -187,9 +193,23 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 #tabs{position:fixed;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5}
 #tabs div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;max-width:520px}
 #tabs button{border:0;background:transparent;padding:8px 0 10px;font-size:var(--t1);font-weight:700;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px}
-#tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#tabs button.on{color:var(--accent)}
-#tabs button.on svg{stroke-width:2.4}
+#tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;box-sizing:content-box;padding:3px 14px;margin:-3px 0;border-radius:var(--rf)}
+#tabs button.on{color:var(--ink)}
+#tabs button.on svg{stroke-width:2.4;color:var(--area)}
+#tabs .t-today,.v-today{--area:var(--plan)}
+#tabs .t-study,.v-study{--area:var(--study)}
+#tabs .t-gym,.v-gym{--area:var(--train)}
+#tabs .t-food,.v-food{--area:var(--eat)}
+#tabs .t-progress{--area:var(--ink)}
+/* Each area's top card is tinted with its colour, and the open tab's icon sits on a pill of it (the contrast tests
+   check text and icons at these amounts). Older browsers without color-mix keep plain cards. */
+@supports (color:color-mix(in srgb,red 50%,blue)){
+#tabs button.on svg{background:color-mix(in srgb,var(--area) 10%,var(--card))}
+#app:is(.v-today,.v-study,.v-gym,.v-food) .card.top{--surface:color-mix(in srgb,var(--area) 12%,var(--card));background:var(--surface);border-color:color-mix(in srgb,var(--area) 28%,var(--line))}
+#app .card.top .pweek .pv{background:var(--surface)}
+}
+/* Boxes inside a tinted card stand out as white (or dark) panels rather than disappearing into the tint. */
+#app .card.top :is(.tip,.hint){background:var(--card)}
 #rest{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:6;display:none;justify-content:center;padding:0 12px;pointer-events:none}
 #rest.on{display:flex}
 #rest .box{pointer-events:auto;width:100%;max-width:496px;background:var(--ink);color:var(--bg);border-radius:var(--r2);padding:10px 12px;display:flex;align-items:center;gap:10px;position:relative;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -297,21 +317,20 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
   #sheet .in{border-radius:var(--r2);max-height:90%}
 }
 .dline .dmid{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:12px;text-align:center}
-.hint.row1 .link{min-width:var(--tap);justify-content:center}
+.hint.row1 .btn{flex:none}
 .chip:has(.x){padding-right:0;display:inline-flex;align-items:center}
 .chip .x{min-width:var(--tap);min-height:42px;margin:-8px 0;padding:0}
 
 h1.h2{font-size:var(--t5)}
 h2.h3{font-size:var(--t1);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);font-family:var(--body)}
-.linkrow{display:flex;justify-content:space-between;gap:var(--sp3);flex-wrap:wrap;margin:-8px 0}
 td.r{white-space:nowrap}
 .stack{display:flex;flex-direction:column;gap:var(--sp3)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 
 /* ---------- Settings button (the initial at the top) ---------- */
 .tbr{display:flex;align-items:center;gap:8px;flex:none}
-.me{width:44px;height:44px;border-radius:50%;border:0;padding:0;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:var(--t3);display:grid;place-items:center;flex:none}
-.me.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.me{width:44px;height:44px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle closest-side,var(--accent) 81%,transparent 82%);color:var(--accent-ink);font-weight:800;font-size:var(--t3);display:grid;place-items:center;flex:none}
+.me.on{background:radial-gradient(circle closest-side,var(--accent) 72%,transparent 73% 84%,var(--accent) 85% 99%,transparent 100%)}
 .me svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 
 /* ---------- rings: the day ring (four parts) and the small ring per day ---------- */
@@ -324,7 +343,7 @@ td.r{white-space:nowrap}
 .dayring .val{transition:stroke-dasharray .3s}
 .dayring.big{width:156px;height:156px}
 .dayring .mid{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;align-items:baseline}
-.dayring .mid b{font-family:var(--display);font-size:2.5rem;line-height:1;letter-spacing:-.03em}
+.dayring .mid b{font-family:var(--display);font-size:calc(2.5rem*var(--fs));line-height:1;letter-spacing:-.03em}
 .dayring .mid span{font-size:var(--t4);color:var(--ink2);font-weight:700}
 .dayring .mid small{flex-basis:100%;text-align:center;color:var(--ink2);font-size:var(--t2)}
 .ringkey{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -338,6 +357,7 @@ td.r{white-space:nowrap}
 .miniring .val{stroke:var(--accent);stroke-linecap:round}
 .miniring.future .trk{stroke-dasharray:2.5 3}
 .dayb .miniring{width:22px;height:22px}
+.miniring .val{transition:stroke-dasharray .3s}
 @media (prefers-reduced-motion:reduce){.dayring .val{transition:none}}
 
 /* ---------- Home ---------- */
@@ -459,3 +479,11 @@ td.r{white-space:nowrap}
 .todaybar.on{visibility:visible;opacity:1;transform:none}
 .todaybar .in{max-width:520px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:10px}
 @media (prefers-reduced-motion:reduce){.todaybar{transition:none}}
+@media (prefers-reduced-motion:reduce){.miniring .val,.planbar b,.rowlink .chev{transition:none}}
+/* iPhones: follow the phone's text size (Settings, Display, Text Size). Touch screens only: on a Mac the same rule
+   makes text smaller. iOS starts at 17 px, so --fs brings the default back to 16. */
+@media (pointer:coarse){@supports (font:-apple-system-body){
+  /* biome-ignore lint/a11y/useGenericFontNames: a system keyword for the phone's text size, not a font; body sets the font */
+  html{font:-apple-system-body}
+  :root{--fs:.9412}
+}}

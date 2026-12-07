@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, fmtS, MN, pad, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { dayCounts, phase, planShape, streak, weekNo } from '../lib/plan.ts';
 import { readDay } from '../lib/docs.ts';
-import { lighterIn } from '../../shared/model/defaults.ts';
 import { go, ui } from '../lib/ui.ts';
 import { account } from '../lib/sync.ts';
 import { MiniRing } from './Rings.tsx';
@@ -24,7 +23,7 @@ export function TopBar(): ReactNode {
   const w = weekNo(ui.date),
     ph = phase(w),
     shape = planShape(),
-    cur = Math.min(Math.max(w, 0), shape.weeks + 1),
+    done = Math.min(Math.max(w, 0), shape.weeks) / shape.weeks,
     sk = streak();
   return (
     <div className="in">
@@ -48,24 +47,25 @@ export function TopBar(): ReactNode {
           </button>
         </span>
       </div>
-      <div className="strip" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${shape.weeks}, 1fr)` }}>
-        {Array.from({ length: shape.weeks }, (_, i) => i + 1).map((i) => (
-          <span
-            key={i}
-            className={(i < cur ? 'past' : i === cur ? 'now' : '') + (lighterIn(i, shape) ? ' light' : '')}
-          />
-        ))}
-      </div>
+      <span className="planbar" aria-hidden="true">
+        <b style={{ width: `${Math.round(done * 1000) / 10}%` }} />
+      </span>
     </div>
   );
 }
 
-/** The seven days of the week, in the page so it scrolls away. Each day shows how much of it is done. */
+/**
+ * The seven days of the week, in the page so it scrolls away. Each day shows how much of it is done. The arrows at
+ * its ends change week, and "Back to today" appears only when you are looking at another day.
+ */
 export function DayStrip(): ReactNode {
   const ws = wkStart(ui.date),
     t = today();
   return (
     <nav className="daynav" aria-label="Choose a day">
+      <button type="button" className="nav" onClick={() => shiftDay(-7)} aria-label="Previous week">
+        ‹
+      </button>
       <div className="days">
         {Array.from({ length: 7 }, (_, i) => addD(ws, i)).map((d) => {
           const c = dayCounts(d),
@@ -91,37 +91,38 @@ export function DayStrip(): ReactNode {
           );
         })}
       </div>
-      <DateLine week />
+      <button type="button" className="nav" onClick={() => shiftDay(7)} aria-label="Next week">
+        ›
+      </button>
+      {ui.date === t ? null : (
+        <button type="button" className="chip today-back" onClick={() => shiftDay(0)}>
+          Back to today
+        </button>
+      )}
     </nav>
   );
 }
 
-/** One line with the chosen date, and a way back to today. Used alone on Gym, where space is tight. */
-export function DateLine({ arrows, week }: { arrows?: boolean; week?: boolean }): ReactNode {
-  const t = today(),
-    n = week ? 7 : 1,
-    unit = week ? 'week' : 'day';
-  const nav = arrows || week;
+/** One line with the chosen date, arrows for the day before and after, and a way back to today. Used on Train,
+ *  which has no day strip. */
+export function DateLine(): ReactNode {
+  const t = today();
   return (
     <div className="dline">
-      {nav ? (
-        <button type="button" className="nav" onClick={() => shiftDay(-n)} aria-label={`Previous ${unit}`}>
-          ‹
-        </button>
-      ) : null}
+      <button type="button" className="nav" onClick={() => shiftDay(-1)} aria-label="Previous day">
+        ‹
+      </button>
       <span className="dmid">
         <b>{ui.date === t ? `Today · ${fmtD(ui.date)}` : `${dayFull(dow(ui.date))} ${fmtS(ui.date)}`}</b>
         {ui.date === t ? null : (
-          <button type="button" className="link" onClick={() => shiftDay(0)}>
+          <button type="button" className="chip" onClick={() => shiftDay(0)}>
             Back to today
           </button>
         )}
       </span>
-      {nav ? (
-        <button type="button" className="nav" onClick={() => shiftDay(n)} aria-label={`Next ${unit}`}>
-          ›
-        </button>
-      ) : null}
+      <button type="button" className="nav" onClick={() => shiftDay(1)} aria-label="Next day">
+        ›
+      </button>
     </div>
   );
 }

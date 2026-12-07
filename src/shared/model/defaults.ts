@@ -92,6 +92,7 @@ export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; t
       train: '#e0662f',
       eat: '#2e8a6b',
       move: '#3866d6',
+      study: '#6a4fc7',
     },
   },
   night: {
@@ -112,6 +113,7 @@ export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; t
       train: '#f08a5d',
       eat: '#4cc29a',
       move: '#6f95f2',
+      study: '#a993f5',
     },
   },
   sage: {
@@ -132,6 +134,7 @@ export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; t
       train: '#b86d22',
       eat: '#9c7a22',
       move: '#4a73c9',
+      study: '#7254b8',
     },
   },
   ocean: {
@@ -152,6 +155,7 @@ export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; t
       train: '#f4a259',
       eat: '#5fd3a5',
       move: '#b49cff',
+      study: '#f08cbc',
     },
   },
 };

@@ -24,7 +24,7 @@ import { cfg, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import { reminders, type StarterItem } from '../lib/reminders.ts';
 import * as A from '../lib/actions.ts';
-import { Acc, Bar, InfoRow, MoreIcon, SaveOnLeave, TickBox, TickRow } from '../components/ui.tsx';
+import { Acc, Bar, InfoRow, MoreIcon, RowLink, SaveOnLeave, TickBox, TickRow } from '../components/ui.tsx';
 import { SyncBar } from '../components/SyncBar.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
 import { DayRing, MiniRing, RingKey } from '../components/Rings.tsx';
@@ -155,8 +155,7 @@ function Hero({ d, rec }: { d: string; rec: Day }): ReactNode {
       </button>
     );
   return (
-    <section className="card hero todayhero" aria-labelledby="day-h">
-      <span className="eyebrow">{isToday ? `Today · ${fmtD(d)}` : dayFull(dow(d))}</span>
+    <section className="card hero todayhero top" aria-labelledby="day-h">
       <h1 id="day-h">{isToday ? greeting(n.getHours()) : fmtD(d)}</h1>
       <div className="ringrow">
         <DayRing c={c} big when={isToday ? 'today' : `on ${fmtD(d)}`} />
@@ -252,7 +251,7 @@ function SwipeHint(): ReactNode {
   return (
     <p className="hint row1">
       <span>Swipe left or right anywhere to change day.</span>
-      <button type="button" className="link" onClick={() => toggleOpen('td-hint', true)}>
+      <button type="button" className="btn sm ghost" onClick={() => toggleOpen('td-hint', true)}>
         Got it
       </button>
     </p>
@@ -549,15 +548,9 @@ export function Today(): ReactNode {
         </ul>
         {done.length ? (
           <>
-            <button
-              type="button"
-              ref={showRef}
-              className="link self-start"
-              aria-expanded={showDone}
-              onClick={() => toggleOpen('td-done', showDone)}
-            >
+            <RowLink btnRef={showRef} expanded={showDone} onClick={() => toggleOpen('td-done', showDone)}>
               {showDone ? 'Hide done' : `Show done (${done.length})`}
-            </button>
+            </RowLink>
             {showDone ? (
               // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
               <ul className="rows timeline" role="list" aria-label="Done">
@@ -573,16 +566,14 @@ export function Today(): ReactNode {
             <button type="button" className="addrow" onClick={() => openSheet({ k: 'addItem' })}>
               + Add something to today
             </button>
-            <button
-              type="button"
-              className="link self-start"
+            <RowLink
               onClick={() => {
                 setUi({ editingWeekday: dow(d) });
                 go('more', 'schedule');
               }}
             >
               Change every {dayFull(dow(d))}
-            </button>
+            </RowLink>
           </>
         )}
       </section>

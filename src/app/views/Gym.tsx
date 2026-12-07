@@ -18,7 +18,7 @@ import {
 import { cfg, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
-import { Acc, Bar, Check, SaveOnLeave } from '../components/ui.tsx';
+import { Acc, Bar, Check, RowLink, SaveOnLeave, usePop } from '../components/ui.tsx';
 import type { Exercise, GymLog } from '../../shared/model/types.ts';
 import { DateLine } from '../components/TopBar.tsx';
 import { RestTimer } from '../components/Overlays.tsx';
@@ -103,7 +103,7 @@ function SetRow({
           value={v.w}
           onCommit={(x) => A.typeSet(e.id, i, 'w', num(x))}
           label={`${e.n} set ${i + 1} weight in kg`}
-          placeholder="–"
+          placeholder="kg"
           step="0.5"
         />
         <button type="button" onClick={() => A.stepSet(e.id, i, 'w', 1, current(e, i).w)} aria-label="More weight">
@@ -120,6 +120,7 @@ function SetRow({
           value={v.r}
           onCommit={(x) => A.typeSet(e.id, i, 'r', num(x))}
           label={`${e.n} set ${i + 1} ${unit}`}
+          placeholder={e.u === 'sec' ? 'sec' : 'reps'}
           mode="numeric"
           step="1"
         />
@@ -139,8 +140,15 @@ function SetRow({
   );
 }
 function SetOk({ on, onTap, label }: { on: boolean; onTap: () => void; label: string }): ReactNode {
+  const pop = usePop(on);
   return (
-    <button type="button" className={`setok${on ? ' on' : ''}`} onClick={onTap} aria-pressed={on} aria-label={label}>
+    <button
+      type="button"
+      className={`setok${on ? ' on' : ''}${pop}`}
+      onClick={onTap}
+      aria-pressed={on}
+      aria-label={label}
+    >
       <Check />
     </button>
   );
@@ -247,9 +255,9 @@ function ExCard({
       <Bests e={e} d={d} />
       <div className={`hint${tg.up ? ' up' : ''}`}>{tg.txt}</div>
       {lt}
-      <button type="button" className="link self-start" onClick={() => toggleOpen('howto', how)} aria-expanded={how}>
+      <RowLink expanded={how} onClick={() => toggleOpen('howto', how)}>
         {how ? 'Hide form tips' : 'Show form tips and warm-up'}
-      </button>
+      </RowLink>
       {how ? (
         <>
           {meta(e).cue ? <small>{meta(e).cue}</small> : null}
@@ -336,8 +344,8 @@ function Done({ g, d, exs }: { g: GymLog; d: string; exs: Exercise[] }): ReactNo
     max = Math.max(1, ...hist.map((h) => h.kg));
   return (
     <>
-      <DateLine arrows />
-      <section className="card donecard" aria-labelledby="done-h">
+      <DateLine />
+      <section className="card donecard top" aria-labelledby="done-h">
         <h2 id="done-h" className="exn">
           Workout done
         </h2>
@@ -412,7 +420,7 @@ function Done({ g, d, exs }: { g: GymLog; d: string; exs: Exercise[] }): ReactNo
       <button type="button" className="btn wide" onClick={() => go('today')}>
         Back to Today
       </button>
-      <button type="button" className="link self-start" onClick={A.toggleGymDone}>
+      <button type="button" className="btn wide ghost" onClick={A.toggleGymDone}>
         Not finished? Carry on
       </button>
     </>
@@ -538,8 +546,8 @@ export function Gym(): ReactNode {
       mn = W[sg.choice]?.mins;
     return (
       <>
-        <DateLine arrows />
-        <section className="card">
+        <DateLine />
+        <section className="card top">
           <div className="head">
             <span className="eyebrow">{g?.choice === 'none' ? 'Rest day. Next up' : 'Next up'}</span>
             <span className="muted num">
@@ -567,8 +575,8 @@ export function Gym(): ReactNode {
   if (g.choice === CLASS_ID) {
     return (
       <>
-        <DateLine arrows />
-        <section className="card">
+        <DateLine />
+        <section className="card top">
           <div className="mrow">
             <div className="lbl">
               <span className="eyebrow">Today</span>
@@ -605,8 +613,8 @@ export function Gym(): ReactNode {
   if (g.done) return <Done g={g} d={d} exs={exs} />;
   return (
     <>
-      <DateLine arrows />
-      <section className="card">
+      <DateLine />
+      <section className="card top">
         <div className="head">
           <h2>{W[g.choice]?.name}</h2>
           <WorkoutClock d={d} />
@@ -633,11 +641,11 @@ export function Gym(): ReactNode {
             ))}
           </div>
         )}
-        <div className="linkrow">
-          <button type="button" className="link" onClick={() => setUi({ gymShowAll: !ui.gymShowAll })}>
+        <div className="btns fill">
+          <button type="button" className="btn sm ghost" onClick={() => setUi({ gymShowAll: !ui.gymShowAll })}>
             {ui.gymShowAll ? 'One exercise at a time' : 'Show whole workout'}
           </button>
-          <button type="button" className="link" onClick={() => openSheet({ k: 'changeSession' })}>
+          <button type="button" className="btn sm ghost" onClick={() => openSheet({ k: 'changeSession' })}>
             Change or cancel
           </button>
         </div>

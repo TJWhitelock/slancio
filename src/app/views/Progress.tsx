@@ -27,7 +27,7 @@ import {
   type Range,
 } from '../lib/stats.ts';
 import * as A from '../lib/actions.ts';
-import { Bar, Chips, Empty, FormError, Input, SaveOnLeave } from '../components/ui.tsx';
+import { Bar, Chips, Empty, FormError, Input, RowLink, SaveOnLeave } from '../components/ui.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
 import { BarChart, LineChart } from '../components/Charts.tsx';
 import { useState } from 'react';
@@ -289,14 +289,9 @@ function Stats(): ReactNode {
                 ))}
               </ul>
               {lifts.length > 6 ? (
-                <button
-                  type="button"
-                  className="link self-start"
-                  aria-expanded={showAll}
-                  onClick={() => toggleOpen('pg-lifts', showAll)}
-                >
+                <RowLink expanded={showAll} onClick={() => toggleOpen('pg-lifts', showAll)}>
                   {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
-                </button>
+                </RowLink>
               ) : null}
             </>
           ) : (

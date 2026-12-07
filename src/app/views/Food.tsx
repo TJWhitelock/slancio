@@ -23,7 +23,7 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
     top = Math.max(w.target * 1.25, ...w.days.map((x) => x.v ?? 0), 1),
     h = (v: number): string => `${Math.round((v / top) * PLOT)}px`;
   return (
-    <section className="card" aria-labelledby="pw-h">
+    <section className="card top" aria-labelledby="pw-h">
       <div className="row1">
         <h2 id="pw-h">Protein this week</h2>
         {w.target > 0 ? <span className="muted num">{w.target} g a day</span> : null}

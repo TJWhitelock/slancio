@@ -177,6 +177,6 @@ test('Study always acts on today, even if Today was left on another day', async 
   await page.getByRole('button', { name: 'Next week' }).click();
   await page.click('#tabs button:has-text("Study")');
   await page.click('#tabs button:has-text("Today")');
-  await expect(page.locator('.dline')).toContainText('Today ·');
+  await expect(page.locator('.daynav .dayb.tdy')).toHaveAttribute('aria-current', 'date');
   await page.context().close();
 });
