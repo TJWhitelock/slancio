@@ -3,7 +3,7 @@
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
 import { addD, today } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
-import type { Accent, DocName, Kind, NumSetting, Off, Slot } from '../../shared/model/types.ts';
+import type { DocName, Kind, Look, NumSetting, Off, Slot } from '../../shared/model/types.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
 import * as files from './changes/files.ts';
@@ -202,7 +202,8 @@ export const setNumSetting = (k: NumSetting, raw: string): void => plan.setNumSe
 export const setDateSetting = (k: 'start' | 'exam', raw: string): void => plan.setDateSetting(k, raw);
 export const setTextSetting = (k: 'goal' | 'className', raw: string): void => plan.setTextSetting(k, raw);
 export const setPick = (weekday: number, s: Slot, v: string): void => plan.setPick(weekday, s, v);
-export const setAccent = (a: Accent): void => plan.setAccent(a);
+export const setLook = (l: Look): void => plan.setLook(l);
+export const setMatchPhone = (on: boolean): void => plan.setMatchPhone(on);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);

@@ -54,7 +54,7 @@ export function TrainingStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer;
       </div>
       <small>
         You start with three general workouts (two lower body, one upper body). You can change every exercise later in
-        More.
+        Settings.
       </small>
       {nav}
     </section>
@@ -122,7 +122,7 @@ export function FoodStep({
       <DayPicker label="Weigh-in days" value={a.weighDays} onChange={(v) => set('weighDays', v)} />
       <Input label="Your goal, in your words" value={a.goal} onChange={(v) => set('goal', v)} max={200} />
       <small>
-        These are starting points you can change any time in More. They are not medical advice. If you have a health
+        These are starting points you can change any time in Settings. They are not medical advice. If you have a health
         condition, check your targets with your GP or a dietitian.
       </small>
       {nav}
@@ -137,7 +137,7 @@ export function CheckStep({ a, nav }: { a: SetupAnswers; nav: ReactNode }): Reac
   return (
     <section className="card">
       <h1 className="h2">Check your plan</h1>
-      <small>This is the week you will start with. Everything can be changed later in More.</small>
+      <small>This is the week you will start with. Everything can be changed later in Settings.</small>
       {WEEK.map((d) => (
         <div className="preview" key={d}>
           <b>{dayFull(d)}</b>

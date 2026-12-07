@@ -156,7 +156,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await mode(a, 'down');
   await a.click('button:has-text("Had this") >> nth=0');
   await a.waitForTimeout(2500);
-  await tab(a, 'More');
+  await tab(a, 'Settings');
   await a.click('text=Backup and restore');
   check('offline status is shown', (await a.innerText('#syncnote')).includes('Offline'));
   await mode(a, 'ok');
@@ -186,22 +186,30 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   );
 
   // More: editors and sheets.
-  await tab(a, 'More');
+  await tab(a, 'Settings');
   await a.click('text=Daily schedule');
   await a.click('ul.rows li.row > button.rowbtn >> nth=0');
   await a.keyboard.press('Escape');
   await a.waitForTimeout(200);
   check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
-  await a.click('text=‹ More');
-  await a.click('text=Look and Today screen');
-  await a.click('button[aria-label="teal"]');
+  await a.click('text=‹ Settings');
+  const bg = async () =>
+    (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).trim();
+  await a.click('button[aria-label^="Night palette"]');
   await a.waitForTimeout(200);
-  check(
-    'the accent colour changes',
-    (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'))).trim() ===
-      '#0f6b6b',
-  );
-  await a.click('button[aria-label="plum"]');
+  check('picking the Night palette turns the app dark', (await bg()) === '#0f0e12');
+  await a.reload();
+  await a.locator('#tabs').waitFor();
+  check('the chosen palette survives a reload', (await bg()) === '#0f0e12');
+  await tab(a, 'Settings');
+  await a.click('button[aria-label^="Berry palette"]');
+  await a.waitForTimeout(200);
+  check('picking Berry turns it light again', (await bg()) === '#f5f3ee');
+  const sw = a.locator('button[role="switch"]:has-text("Match my phone")');
+  check('Match my phone is an on/off switch, on by default', (await sw.getAttribute('aria-checked')) === 'true');
+  await sw.click();
+  check('Match my phone turns off', (await sw.getAttribute('aria-checked')) === 'false');
+  await sw.click();
 
   // Injection: hostile text shows as text and never runs.
   const evil = '<img src=x onerror="window.__pwned=1">';
@@ -265,7 +273,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   check("switching back loads Alex's data from her account", (await a.innerText('#app')).includes(evil));
 
   // Sam deletes all his data.
-  await tab(t, 'More');
+  await tab(t, 'Settings');
   await t.click('text=Backup and restore');
   await t.click('button:has-text("Delete all my data")');
   check(
@@ -281,7 +289,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   );
 
   // Export her profile, then sign out.
-  await tab(a, 'More');
+  await tab(a, 'Settings');
   await a.click('text=Backup and restore');
   const [dl] = await Promise.all([a.waitForEvent('download'), a.click('text=Export my profile')]);
   const path = await dl.path();

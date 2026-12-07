@@ -29,7 +29,7 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
         {priv ? (
           <small>
             It is kept at Cloudflare until you delete it, and this phone keeps a copy. There are no adverts or trackers.
-            You can download or delete everything at any time in More, then Backup and restore.
+            You can download or delete everything at any time in Settings, then Backup and restore.
           </small>
         ) : null}
         {account ? <small>Signed in as {account}</small> : null}

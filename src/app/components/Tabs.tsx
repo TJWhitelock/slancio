@@ -21,7 +21,7 @@ const TABS: { t: Tab; l: string; icon: ReactNode }[] = [
   { t: 'progress', l: 'Progress', icon: <path d="M5 20V11M11 20V5M17 20v-6M21 20H3" /> },
   {
     t: 'more',
-    l: 'More',
+    l: 'Settings',
     icon: (
       <>
         <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />

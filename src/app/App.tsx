@@ -4,7 +4,7 @@ import { hasPlan } from './lib/docs.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
 import { setUi, toast, ui } from './lib/ui.ts';
-import { applyAccent } from './lib/theme.ts';
+import { applyLook } from './lib/theme.ts';
 import { TopBar, showDays } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
 import { Sheet } from './components/sheets/index.tsx';
@@ -18,11 +18,11 @@ import { More } from './views/more/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
 const VIEWS = { today: Today, gym: Gym, food: Food, progress: Progress, more: More } as const;
-const TITLES = { today: 'Today', gym: 'Gym', food: 'Food', progress: 'Progress', more: 'More' } as const;
+const TITLES = { today: 'Today', gym: 'Gym', food: 'Food', progress: 'Progress', more: 'Settings' } as const;
 
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
-  applyAccent();
+  applyLook();
   const touch = useRef({ x: 0, y: 0, t: 0 });
   const title = !booted
     ? 'Loading'

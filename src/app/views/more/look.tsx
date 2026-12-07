@@ -1,42 +1,22 @@
-// More: Colour and which habits show on Today.
+// Settings: which habits show on Today.
 import type { ReactNode } from 'react';
-import { ACC } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
 import { TickRow } from '../../components/ui.tsx';
-import { isDark } from '../../lib/theme.ts';
-import type { Accent } from '../../../shared/model/types.ts';
 
 import { Back } from './parts.tsx';
 
 export function Look(): ReactNode {
   const c = cfg(),
     s = c.settings,
-    sh = s.show,
-    dark = isDark();
+    sh = s.show;
   const tg = (k: string, l: string, d: string) => (
     <TickRow key={k} on={sh[k] !== false} onTap={() => A.toggleShow(k)} label={l} sub={d} />
   );
   return (
     <>
       <Back />
-      <h1>Look and Today screen</h1>
-      <section className="card">
-        <h2>Colour</h2>
-        <div className="btns">
-          {(Object.keys(ACC) as Accent[]).map((k) => (
-            <button
-              type="button"
-              key={k}
-              className={`sw${s.accent === k ? ' on' : ''}`}
-              style={{ background: ACC[k][dark ? 'd' : 'l'][0] }}
-              onClick={() => A.setAccent(k)}
-              aria-label={k}
-              aria-pressed={s.accent === k}
-            />
-          ))}
-        </div>
-      </section>
+      <h1>Today screen</h1>
       <section className="card">
         <h2>Show on Today</h2>
         <ul className="rows">

@@ -3,7 +3,8 @@ import type { MonthName } from '../limits.ts';
 export type { DocName, MonthName } from '../limits.ts';
 export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-export type Accent = 'plum' | 'teal' | 'indigo' | 'rust';
+/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). */
+export type Look = 'berry' | 'night' | 'sage' | 'ocean';
 export type Off = 'Holiday' | 'Social event' | 'Sick day';
 
 export interface Block {
@@ -76,7 +77,9 @@ export interface Settings extends Record<NumSetting, number> {
   start: string;
   exam: string;
   weighDays: number[];
-  accent: Accent;
+  look: Look;
+  /** When on, a light palette turns into its dark partner while the phone is in dark mode. */
+  matchPhone: boolean;
   show: Record<string, boolean>;
   goal: string;
   className: string;
