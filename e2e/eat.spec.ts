@@ -1,4 +1,4 @@
-// Eat: protein through the week, today's five bars, meals as a list with a round "Had this" tick, and a menu.
+// Eat: protein through the week, today's five bars, meals as a list with the same round tick as Today, and a menu.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 
@@ -29,21 +29,22 @@ test('Eat shows protein this week and all five of today’s bars', async ({ brow
   expect(await week.locator('.pweek li').count()).toBe(7);
   await expect(week).toContainText(/On target \d+ of \d+ days?|\d+(\.\d)? g so far today|Nothing logged yet this week/);
   const today = page.getByRole('region', { name: 'Today’s totals' });
+  await today.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
   for (const l of ['Protein', 'Calories', 'Carbs', 'Fat', 'Fibre'])
     await expect(today.getByText(l, { exact: true })).toBeVisible();
   await page.context().close();
 });
 
-test('meals are a list with a round Had this tick and a menu', async ({ browser, baseURL }) => {
+test('meals are a list with a round tick and a menu', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const plan = page.getByRole('region', { name: 'Your plan today' });
-  const had = plan.getByRole('button', { name: /^Had this/ }).first();
+  const had = plan.locator('ul.meals li.row > button.rowbtn').first();
   // Start from a meal not yet had, even if an earlier run stopped part-way.
   if ((await had.getAttribute('aria-pressed')) === 'true') await had.click();
   await expect(had).toHaveAttribute('aria-pressed', 'false');
   // Each tick names its meal for screen readers.
-  await expect(had).toHaveAccessibleName(/^Had this: \w/);
+  await expect(had).toHaveAccessibleName(/^(Breakfast|Lunch|Snack|Dinner)/);
   const protein = page.locator('.macro[data-k="p"] .v');
   const before = await protein.innerText();
   await had.click();

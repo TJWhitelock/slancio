@@ -13,7 +13,11 @@ export const DIRTY = `${LS}dirty`; // which days (or the whole document) changed
 export const SEEN = `${LS}seen`; // when the server last confirmed this phone's sign-in
 /** When each recent workout started and finished on this phone (clock.ts). Not a document and never synced. */
 export const CLOCK = `${LS}clock`;
-export const BOOKKEEPING: ReadonlySet<string> = new Set([PEND, WHO, SV, DIRTY, SEEN, CLOCK]);
+/** The reminder times this phone last saved (notify.ts). Not a document and never synced. */
+export const REMIND = `${LS}reminders`;
+/** What has been ticked off on this week's shopping list (shopping.tsx). Not a document and never synced. */
+export const SHOP = `${LS}shop`;
+export const BOOKKEEPING: ReadonlySet<string> = new Set([PEND, WHO, SV, DIRTY, SEEN, CLOCK, REMIND, SHOP]);
 
 export function lsGet(k: string): string | null {
   try {

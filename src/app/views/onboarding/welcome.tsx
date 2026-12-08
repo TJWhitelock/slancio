@@ -38,7 +38,7 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
   ) : (
     <section className="card welcome">
       <Logo size={64} />
-      <h1>Welcome to Slancio</h1>
+      <h1 tabIndex={-1}>Welcome to Slancio</h1>
       <p className="m0">Your training, food and study in one daily plan.</p>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="preview3" role="list">
@@ -61,13 +61,9 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
         Build my plan
       </button>
       <small className="center">About two minutes. You choose what to track.</small>
-      <button type="button" className="btn ghost self-center" onClick={() => setImporting(true)}>
+      <button type="button" className="quiet self-center" onClick={() => setImporting(true)}>
         Import a profile file
       </button>
-      <small className="center">
-        Other people who use Slancio can't see your plan. The person who runs it has admin access to the database for
-        support. No adverts or trackers.
-      </small>
       <RowLink expanded={priv} onClick={() => setPriv(!priv)}>
         How your data is handled
       </RowLink>
@@ -77,6 +73,10 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
           can download or delete everything at any time in Settings, then Backup and restore.
         </small>
       ) : null}
+      <small className="center">
+        Other people who use Slancio can't see your plan. The person who runs it has admin access to the database for
+        support. No adverts or trackers.
+      </small>
       {account ? <small className="center">Signed in as {account}</small> : null}
     </section>
   );

@@ -257,11 +257,14 @@ export function LineChart({
 export function BarChart({
   items,
   unit,
+  fmt,
   target,
   label,
 }: {
   items: { l: string; v: number }[];
   unit: string;
+  /** How a value is written in the tooltip and the table (the axis keeps `unit`): e.g. hours as "1 h 15 min". */
+  fmt?: (v: number) => string;
   target?: number;
   label: string;
 }): ReactNode {
@@ -286,7 +289,7 @@ export function BarChart({
     </>
   );
   return (
-    <Frame sc={sc} xl={xl} tip={tip} label={label} rows={items.map((it) => [it.l, `${it.v}${unit}`])}>
+    <Frame sc={sc} xl={xl} tip={tip} label={label} rows={items.map((it) => [it.l, fmt ? fmt(it.v) : `${it.v}${unit}`])}>
       {items.map((it, i) => {
         const x = PL + i * w + (w - bw) / 2,
           y = yAt(it.v),
@@ -312,7 +315,11 @@ export function BarChart({
                 setTip(
                   tip?.text.startsWith(`${it.l}:`)
                     ? null
-                    : { x: x + bw / 2, y: Math.max(PT + 30, y), text: `${it.l}: ${it.v}${unit}` },
+                    : {
+                        x: x + bw / 2,
+                        y: Math.max(PT + 30, y),
+                        text: `${it.l}: ${fmt ? fmt(it.v) : `${it.v}${unit}`}`,
+                      },
                 )
               }
             />

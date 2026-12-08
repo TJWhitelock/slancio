@@ -22,8 +22,6 @@ function contrast(a: [number, number, number], b: [number, number, number]): num
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number];
   return (x + 0.05) / (y + 0.05);
 }
-/** The top card's colour: the card with TINT of the area colour mixed in (CSS color-mix in srgb). */
-const TINT = 0.12;
 /** The tab pill behind the open tab's icon: PILL of the area colour over the tab bar (a card). */
 const PILL = 0.1;
 const mixAt = (f: number, area: string, card: string): [number, number, number] => {
@@ -31,7 +29,6 @@ const mixAt = (f: number, area: string, card: string): [number, number, number] 
     c = rgb(card);
   return [0, 1, 2].map((i) => Math.round((a[i] ?? 0) * f + (c[i] ?? 0) * (1 - f))) as [number, number, number];
 };
-const mix = (area: string, card: string): [number, number, number] => mixAt(TINT, area, card);
 
 describe('area colours', () => {
   it('every palette has a Study colour', () => {
@@ -60,26 +57,15 @@ describe('area colours', () => {
       }
     }
   });
-  it('text on a tinted top card still passes 4.5:1, in every palette and area', () => {
-    for (const k of ALL) {
-      const t = LOOKS[k].tokens;
-      for (const a of AREAS) {
-        const bg = mix(t[a] ?? '', t.card ?? '');
-        for (const fg of ['ink', 'ink2', 'accent'] as const)
-          expect(contrast(rgb(t[fg] ?? ''), bg), `${k}: ${fg} on a ${a} card`).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  });
 });
 
 const css = readFileSync(new URL('../src/app/styles.css', import.meta.url), 'utf8');
 
 describe('styles', () => {
-  it('tints top cards and the tab pill by the amounts the contrast tests check', () => {
-    expect(css).toContain(`color-mix(in srgb,var(--area) ${TINT * 100}%,var(--card))`);
+  it('draws the tab pill by the amount the contrast test checks', () => {
     expect(css).toContain(`color-mix(in srgb,var(--area) ${PILL * 100}%,var(--card))`);
   });
-  it('uses color-mix only where the browser supports it, so older phones keep plain cards', () => {
+  it('uses color-mix only where the browser supports it, so older phones keep a plain tab pill', () => {
     const outside = css.replace(
       /@supports \(color:color-mix\(in srgb,red 50%,blue\)\)\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,
       '',

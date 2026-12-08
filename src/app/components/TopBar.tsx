@@ -1,11 +1,12 @@
 import { type ReactNode, useEffect } from 'react';
-import { addD, dayFull, dayName, dow, fmtD, fmtS, MN, pad, pd, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, dow, MN, pad, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { dayCounts, phase, planShape, streak, weekNo } from '../lib/plan.ts';
 import { readDay } from '../lib/docs.ts';
-import { go, ui } from '../lib/ui.ts';
+import { go, toast, ui } from '../lib/ui.ts';
 import { account } from '../lib/sync.ts';
 import { MiniRing } from './Rings.tsx';
 import { goDay, shiftDay } from '../lib/actions.ts';
+import { ChevronLeft, ChevronRight } from './icons.tsx';
 
 /** Screens where you can move between days (and swipe to do it). */
 export const showDays = (): boolean =>
@@ -35,7 +36,15 @@ export function TopBar(): ReactNode {
           </span>
         </p>
         <span className="tbr">
-          {sk >= 2 ? <span className="pill n">{sk}-day streak</span> : null}
+          {sk >= 2 ? (
+            <button
+              type="button"
+              className="pill n streak"
+              onClick={() => toast('One rest day a week is built in, and days off pause it.', undefined, 6000)}
+            >
+              {sk}-day streak
+            </button>
+          ) : null}
           <button
             type="button"
             className={`me${ui.tab === 'more' ? ' on' : ''}`}
@@ -56,18 +65,18 @@ export function TopBar(): ReactNode {
 
 /**
  * Changing the day redraws the screen, which would drop keyboard focus to the top of the page. A button that changes
- * the day notes where focus should land, and the strip (or Train's date line) puts it there once it is drawn again.
+ * the day notes where focus should land, and the strip puts it there once it is drawn again.
  */
 let refocus: string | null = null;
-function useRefocus(): void {
+export function useRefocus(): void {
   useEffect(() => {
     if (!refocus) return;
     document.querySelector<HTMLElement>(refocus)?.focus();
     refocus = null;
   });
 }
-const DAY = '.daynav .dayb[aria-current="date"]';
-const then = (to: string, act: () => void) => (): void => {
+export const DAY = '.daynav .dayb[aria-current="date"]';
+export const refocusThen = (to: string, act: () => void) => (): void => {
   refocus = to;
   act();
 };
@@ -85,10 +94,10 @@ export function DayStrip(): ReactNode {
       <button
         type="button"
         className="nav"
-        onClick={then('.daynav [aria-label="Previous week"]', () => shiftDay(-7))}
+        onClick={refocusThen('.daynav [aria-label="Previous week"]', () => shiftDay(-7))}
         aria-label="Previous week"
       >
-        ‹
+        <ChevronLeft />
       </button>
       <div className="days">
         {Array.from({ length: 7 }, (_, i) => addD(ws, i)).map((d) => {
@@ -100,7 +109,7 @@ export function DayStrip(): ReactNode {
               type="button"
               key={d}
               className={`dayb${d === ui.date ? ' on' : ''}${d === t ? ' tdy' : ''}`}
-              onClick={then(DAY, () => goDay(d))}
+              onClick={refocusThen(DAY, () => goDay(d))}
               aria-current={d === ui.date ? 'date' : undefined}
             >
               <span className="dl">{dayName(dow(d))}</span>
@@ -118,51 +127,16 @@ export function DayStrip(): ReactNode {
       <button
         type="button"
         className="nav"
-        onClick={then('.daynav [aria-label="Next week"]', () => shiftDay(7))}
+        onClick={refocusThen('.daynav [aria-label="Next week"]', () => shiftDay(7))}
         aria-label="Next week"
       >
-        ›
+        <ChevronRight />
       </button>
       {ui.date === t ? null : (
-        <button type="button" className="chip today-back" onClick={then(DAY, () => shiftDay(0))}>
+        <button type="button" className="chip today-back" onClick={refocusThen(DAY, () => shiftDay(0))}>
           Back to today
         </button>
       )}
     </nav>
-  );
-}
-
-/** One line with the chosen date, arrows for the day before and after, and a way back to today. Used on Train,
- *  which has no day strip. */
-export function DateLine(): ReactNode {
-  const t = today();
-  useRefocus();
-  return (
-    <div className="dline">
-      <button
-        type="button"
-        className="nav"
-        onClick={then('.dline [aria-label="Previous day"]', () => shiftDay(-1))}
-        aria-label="Previous day"
-      >
-        ‹
-      </button>
-      <span className="dmid">
-        <b>{ui.date === t ? `Today · ${fmtD(ui.date)}` : `${dayFull(dow(ui.date))} ${fmtS(ui.date)}`}</b>
-        {ui.date === t ? null : (
-          <button type="button" className="chip" onClick={then('.dline [aria-label="Next day"]', () => shiftDay(0))}>
-            Back to today
-          </button>
-        )}
-      </span>
-      <button
-        type="button"
-        className="nav"
-        onClick={then('.dline [aria-label="Next day"]', () => shiftDay(1))}
-        aria-label="Next day"
-      >
-        ›
-      </button>
-    </div>
   );
 }

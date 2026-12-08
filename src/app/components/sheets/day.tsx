@@ -1,6 +1,6 @@
 // Sheets for the day on screen: a day off, a schedule block or an extra, moving study, and adding things.
 import { useState, type ReactNode } from 'react';
-import { addD, dayFull, dow, fmtD, hrs, num, today, wkStart } from '../../../shared/model/dates.ts';
+import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../../shared/model/dates.ts';
 import { KINDS, OFFS } from '../../../shared/model/defaults.ts';
 import type { Kind } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
@@ -8,7 +8,7 @@ import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder } from '../../lib/plan.ts';
 import { openSheet, ui } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
-import { TimeField } from '../pickers.tsx';
+import { ChoiceField, TimeField } from '../pickers.tsx';
 import { Cancel, KindSelect } from './parts.tsx';
 
 export function DayOffSheet(): ReactNode {
@@ -179,10 +179,10 @@ export function AddStudySheet({ log = false }: { log?: boolean }): ReactNode {
       <h2>
         {log ? 'Log study for' : 'Add study to'} {fmtD(ui.date)}
       </h2>
-      <div className="btns fill">
+      <div className="grid2">
         {[30, 60, 90, 120].map((m) => (
           <button type="button" key={m} className="btn ghost" onClick={() => A.addStudy(m, isDone)}>
-            {hrs(m)} h
+            {hm(m)}
           </button>
         ))}
       </div>
@@ -202,7 +202,7 @@ function StudyTime({ id, cur, full }: { id: string; cur: number; full: number })
     <section className="studytime" aria-labelledby={`st-${id}`}>
       <h3 id={`st-${id}`}>How long did you study?</h3>
       <p className="m0 num">
-        Logged: <b>{cur} min</b>
+        Logged: <b>{hm(cur)}</b>
       </p>
       <div className="btns fill">
         <button
@@ -275,13 +275,15 @@ export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode 
         />
       ) : null}
       {fixed ? null : (
-        <label className="f">
-          When
-          <select value={weekly ? 'weekly' : 'once'} onChange={(ev) => setWeekly(ev.target.value === 'weekly')}>
-            <option value="once">Just {fmtD(ui.date)}</option>
-            <option value="weekly">Every {dayFull(dow(ui.date))}</option>
-          </select>
-        </label>
+        <ChoiceField
+          label="When"
+          value={weekly ? 'weekly' : 'once'}
+          items={[
+            { v: 'once', l: `Just ${fmtD(ui.date)}` },
+            { v: 'weekly', l: `Every ${dayFull(dow(ui.date))}` },
+          ]}
+          onChange={(v) => setWeekly(v === 'weekly')}
+        />
       )}
       <button
         type="button"
@@ -290,6 +292,55 @@ export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode 
       >
         Add it
       </button>
+      <Cancel />
+    </>
+  );
+}
+
+/** The last weight logged on or before `d` (looking back up to a year), for starting the weigh-in box. */
+function lastWeight(d: string): number | null {
+  for (let i = 0; i <= 365; i++) {
+    const w = readDay(addD(d, -i)).w;
+    if (w != null) return w;
+  }
+  return null;
+}
+
+/** The morning weigh-in for day `d`: one box, started from that day's weight or the last one logged, with steps of
+ *  0.1 kg. Used from Today and Progress. */
+export function WeighSheet({ d }: { d: string }): ReactNode {
+  const cur = readDay(d).w;
+  const [v, setV] = useState(() => {
+    const start = cur ?? lastWeight(d);
+    return start != null ? String(start) : '';
+  });
+  const x = num(v);
+  const step = (n: number): void => {
+    if (x != null) setV((Math.round((x + n) * 10) / 10).toFixed(1));
+  };
+  return (
+    <>
+      <h2>Morning weigh-in</h2>
+      <small>
+        {fmtD(d)}. Before eating, after the loo. Only the weekly average counts, so one high day doesn't matter.
+      </small>
+      <Input label="Weight in kg" type="number" step="0.1" mode="decimal" value={v} onChange={setV} />
+      <div className="btns fill">
+        <button type="button" className="btn ghost" disabled={x == null} onClick={() => step(-0.1)}>
+          −0.1 kg
+        </button>
+        <button type="button" className="btn ghost" disabled={x == null} onClick={() => step(0.1)}>
+          +0.1 kg
+        </button>
+      </div>
+      <button type="button" className="btn" onClick={() => A.saveWeighIn(d, x)}>
+        Save
+      </button>
+      {cur != null ? (
+        <button type="button" className="btn danger ghost" onClick={() => A.clearWeighIn(d)}>
+          Clear this weigh-in
+        </button>
+      ) : null}
       <Cancel />
     </>
   );

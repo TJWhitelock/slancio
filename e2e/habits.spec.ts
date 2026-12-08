@@ -1,0 +1,98 @@
+// Your own habits from Settings, logging a counted one on Today, and downloading spreadsheets.
+import { readFile } from 'node:fs/promises';
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { fixtureProfile } from './fixture.ts';
+
+async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const welcome = page.getByText('Import a profile');
+  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
+  if (await welcome.isVisible()) {
+    await welcome.click();
+    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.click('text=Import and start');
+  }
+  await expect(page.locator('#tabs')).toBeVisible();
+  return page;
+}
+async function habitsPage(page: Page): Promise<void> {
+  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Habits/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
+}
+
+test('add a counted habit, log it on Today, change it, and remove it with Undo', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'habits@example.com');
+  await habitsPage(page);
+  await page.getByRole('button', { name: 'Add a habit' }).click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toBeVisible();
+  // A goal is asked for only when it is counted or timed, and a missing one is explained.
+  await expect(sheet.getByLabel('Goal a day')).toHaveCount(0);
+  await sheet.getByLabel('Name').fill('Glasses of water');
+  await sheet.getByRole('radio', { name: 'Count' }).click();
+  // It starts from a suggested goal; a blank one is explained.
+  await expect(sheet.getByLabel('Goal a day')).toHaveValue('8');
+  await sheet.getByLabel('Goal a day').fill('');
+  await sheet.getByRole('button', { name: 'Add habit' }).click();
+  await expect(page.getByRole('alert')).toContainText('Set a goal between 1 and 10,000');
+  await sheet.getByLabel('Goal a day').fill('8');
+  await sheet.getByRole('button', { name: 'Add habit' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Change Glasses of water/ })).toContainText('Goal 8 a day');
+
+  // On Today: a number box, done once it reaches 8.
+  await page.click('#tabs button:has-text("Today")');
+  const box = page.getByLabel(/^Glasses of water, how many\. Goal 8 a day/);
+  await box.fill('5');
+  await box.press('Enter');
+  const row = page.locator('li.row', { has: box });
+  await expect(row).not.toHaveClass(/\bdone\b/);
+  await box.fill('8');
+  await box.press('Enter');
+  await expect(row).toHaveClass(/\bdone\b/);
+
+  // Change it to minutes, then remove it and bring it back.
+  await habitsPage(page);
+  await page.getByRole('button', { name: /^Change Glasses of water/ }).click();
+  await sheet.getByRole('radio', { name: 'Minutes' }).click();
+  await sheet.getByLabel('Goal a day (minutes)').fill('20');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /^Change Glasses of water/ })).toContainText('Goal 20 minutes a day');
+  await page.getByRole('button', { name: /^Change Glasses of water/ }).click();
+  await sheet.getByRole('button', { name: 'Remove habit' }).click();
+  await expect(page.getByRole('button', { name: /^Change Glasses of water/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: /^Change Glasses of water/ })).toBeVisible();
+  // What was logged is still there.
+  await page.click('#tabs button:has-text("Today")');
+  await expect(page.getByLabel(/^Glasses of water, minutes/)).toHaveValue('8');
+  await page.context().close();
+});
+
+test('downloads what has been logged as spreadsheets', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'csv@example.com');
+  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Backup and restore/ }).click();
+  const card = page.locator('section.card', { has: page.getByRole('heading', { name: 'Download as spreadsheets' }) });
+  await expect(card).toBeVisible();
+  for (const [b, name, head] of [
+    ['Lifts', 'lifts', 'date,workout,exercise,set,weight_kg,reps,seconds'],
+    ['Weigh-ins', 'weigh-ins', 'date,weight_kg'],
+    ['Study', 'study', 'date,planned_start,planned_end,what,minutes,subject'],
+    ['Food', 'food', 'date,meal,food,protein_g,carbs_g,fat_g,fibre_g'],
+  ] as const) {
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      card.getByRole('button', { name: b, exact: true }).click(),
+    ]);
+    expect(dl.suggestedFilename()).toMatch(new RegExp(`^slancio-${name}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
+    expect((await readFile(await dl.path(), 'utf8')).split('\r\n')[0]).toContain(head);
+  }
+  await page.context().close();
+});

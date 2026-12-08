@@ -14,11 +14,14 @@ import {
   validTime,
 } from '../lib/pickers.ts';
 import { RadioGrid } from './ui.tsx';
+import { ChevronLeft, ChevronRight } from './icons.tsx';
 
 /** The button that shows a field's value and opens its panel. The label and value are read out together. */
 function FieldButton(p: {
   label: string;
   shown: string;
+  /** Shown greyed, as an empty field. Defaults to when `shown` is "Not set". */
+  unset?: boolean;
   open: boolean;
   panel: string;
   btnRef: React.RefObject<HTMLButtonElement | null>;
@@ -33,7 +36,7 @@ function FieldButton(p: {
         type="button"
         id={`${id}v`}
         ref={p.btnRef}
-        className={`pickbtn${p.shown === 'Not set' ? ' unset' : ''}`}
+        className={`pickbtn${(p.unset ?? p.shown === 'Not set') ? ' unset' : ''}`}
         aria-labelledby={`${id}l ${id}v`}
         aria-expanded={p.open}
         aria-controls={p.open ? p.panel : undefined}
@@ -254,11 +257,11 @@ export function DateField(p: {
         >
           <div className="calh">
             <button type="button" className="nav" aria-label="Previous month" onClick={() => shift(-1)}>
-              ‹
+              <ChevronLeft />
             </button>
             <b>{monthTitle(shown.y, shown.m)}</b>
             <button type="button" className="nav" aria-label="Next month" onClick={() => shift(1)}>
-              ›
+              <ChevronRight />
             </button>
           </div>
           <div className="calw" aria-hidden="true">
@@ -322,6 +325,55 @@ export function DateField(p: {
               Close
             </button>
           </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * One choice from a short list, in place of the phone's dropdown: the field shows the choice, and tapping it opens the
+ * options just below it, like the date and time fields. Arrow keys move the choice and keep the list open; a tap,
+ * Enter or Space picks and closes it; Escape closes it. Options marked `off` show greyed out and can't be picked.
+ */
+export function ChoiceField<T extends string>(p: {
+  label: string;
+  value: T;
+  items: readonly { v: T; l: string; off?: boolean }[];
+  onChange: (v: T) => void;
+}): ReactNode {
+  const pn = usePanel();
+  return (
+    <>
+      <FieldButton
+        label={p.label}
+        shown={p.items.find((x) => x.v === p.value)?.l ?? 'Choose'}
+        unset={!p.items.some((x) => x.v === p.value)}
+        open={pn.open}
+        panel={pn.panel}
+        btnRef={pn.btnRef}
+        onClick={pn.toggle}
+        onClose={pn.close}
+      />
+      {pn.open ? (
+        <div
+          ref={pn.panelRef}
+          className="pick choice"
+          id={pn.panel}
+          // A plain group with no name of its own: the radio group inside already names the field.
+          role="group"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              pn.close();
+            }
+          }}
+          onClick={(e) => {
+            // A tap, Enter or Space on an option picks it (and fires a click); arrow keys pick without one.
+            if ((e.target as Element).closest('[role="radio"]:not([aria-disabled="true"])')) pn.close();
+          }}
+        >
+          <RadioGrid items={p.items} value={p.value} onPick={p.onChange} label={p.label} cols={1} className="optlist" />
         </div>
       ) : null}
     </>

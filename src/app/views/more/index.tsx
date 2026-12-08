@@ -1,5 +1,6 @@
 // Settings (the More tab): the palette, then pages for changing the plan and managing the account.
 import type { ReactNode } from 'react';
+import { ChevronRight } from '../../components/icons.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { go, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -8,6 +9,7 @@ import type { Look as Palette } from '../../../shared/model/types.ts';
 
 import { Targets } from './targets.tsx';
 import { Schedule } from './schedule.tsx';
+import { Programme } from './programme.tsx';
 import { Workouts } from './workouts.tsx';
 import { Meals } from './meals.tsx';
 import { Look } from './look.tsx';
@@ -15,6 +17,9 @@ import { Track } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
 import { Guide } from './guide.tsx';
+import { Notify } from './notify.tsx';
+import { MealPlan } from './mealplan.tsx';
+import { Shopping } from './shopping.tsx';
 
 function NavRow({ k, t, d }: { k: string; t: string; d: string }): ReactNode {
   return (
@@ -23,6 +28,7 @@ function NavRow({ k, t, d }: { k: string; t: string; d: string }): ReactNode {
         <b>{t}</b>
         <small>{d}</small>
       </span>
+      <ChevronRight />
     </button>
   );
 }
@@ -86,6 +92,8 @@ export function More(): ReactNode {
       return <Schedule />;
     case 'workouts':
       return <Workouts />;
+    case 'programme':
+      return <Programme />;
     case 'meals':
       return <Meals />;
     case 'look':
@@ -98,6 +106,12 @@ export function More(): ReactNode {
       return <Guide />;
     case 'privacy':
       return <Privacy />;
+    case 'notify':
+      return <Notify />;
+    case 'mealplan':
+      return <MealPlan />;
+    case 'shopping':
+      return <Shopping />;
     default:
       return (
         <>
@@ -105,7 +119,11 @@ export function More(): ReactNode {
           <Appearance />
           <section className="card navlist">
             <h2>Your plan</h2>
-            <NavRow k="track" t="What you track" d="Training, study, habits and food: switch on what you use" />
+            <NavRow
+              k="track"
+              t="What you track"
+              d="Training, study, habits, weigh-ins, body and food: switch on what you use"
+            />
             <NavRow k="schedule" t="Daily schedule" d="Add, change or remove blocks for each day" />
             <NavRow k="workouts" t="Workouts" d="Exercises, sets, reps and starting weights" />
             <NavRow k="meals" t="Meals" d="Meal options and the default for each day" />
@@ -114,14 +132,15 @@ export function More(): ReactNode {
               t="Targets and dates"
               d={
                 [
-                  s.track.food === 'off' ? '' : `${s.kcal} kcal · ${s.protein} g protein`,
+                  s.track.food === 'off' ? '' : `${s.track.kcal ? `${s.kcal} kcal · ` : ''}${s.protein} g protein`,
                   s.track.study ? `${s.studyMin} h study` : '',
                 ]
                   .filter(Boolean)
                   .join(' · ') || 'Start date and goal'
               }
             />
-            <NavRow k="look" t="Today screen" d="Which habits show on Today" />
+            <NavRow k="look" t="Habits" d="Your own habits, and what shows on Today" />
+            <NavRow k="notify" t="Reminders" d="A notification in the morning and the evening, on this phone" />
           </section>
           <section className="card navlist">
             <h2>Your data</h2>
@@ -132,7 +151,7 @@ export function More(): ReactNode {
             ) : null}
           </section>
           <section className="card">
-            <h2>Reminders in your calendar</h2>
+            <h2>Your week in your calendar</h2>
             <small>
               Saves your timed gym, study and to-do blocks as a calendar file that repeats each week until the plan
               ends. Open it to add them to your phone's calendar, which reminds you 10 minutes before gym and study. If

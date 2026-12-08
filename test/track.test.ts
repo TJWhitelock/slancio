@@ -18,12 +18,13 @@ import { starterItems } from '../src/app/lib/reminders.ts';
 import type { Cfg, Day, Track } from '../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // a Monday: the starter plan has a gym block and a study block
-const ALL: Track = { train: true, study: true, habits: true, food: 'meals' };
+const ALL: Track = { train: true, study: true, habits: true, food: 'meals', weight: true, body: true, kcal: true };
 
 function setup(track: Partial<Track>, days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
   const c = defaultCfg();
   c.settings.start = MON;
-  c.settings.track = { ...ALL, ...track };
+  // Weigh-ins used to come with the habits: a test that turns habits off means both, unless it says otherwise.
+  c.settings.track = { ...ALL, weight: track.habits ?? true, ...track };
   tweak(c);
   const months: Record<string, { t: number; data: Record<string, Day> }> = {};
   for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
@@ -33,7 +34,8 @@ const meal = { id: 'x', n: 'Oats', kcal: 300, p: 20, done: true };
 
 describe('the setting', () => {
   it('starts with everything on and food as meals, so existing plans and backups are unchanged', () => {
-    expect(defaultCfg().settings.track).toEqual(ALL);
+    // New plans start with body measurements off (opt-in); everything else on.
+    expect(defaultCfg().settings.track).toEqual({ ...ALL, body: false });
     const old = defaultCfg() as unknown as { settings: Record<string, unknown> };
     delete old.settings.track;
     expect(cleanCfg(old).settings.track).toEqual(ALL);
@@ -41,7 +43,15 @@ describe('the setting', () => {
   it('keeps what was chosen, and only an exact false switches an area off', () => {
     const c = defaultCfg() as unknown as { settings: Record<string, unknown> };
     c.settings.track = { train: false, study: 'no', habits: 0, food: 'mfp' };
-    expect(cleanCfg(c).settings.track).toEqual({ train: false, study: true, habits: true, food: 'mfp' });
+    expect(cleanCfg(c).settings.track).toEqual({
+      train: false,
+      study: true,
+      habits: true,
+      food: 'mfp',
+      weight: true,
+      body: true,
+      kcal: true,
+    });
     c.settings.track = { food: 'off' };
     expect(cleanCfg(c).settings.track.food).toBe('off');
   });

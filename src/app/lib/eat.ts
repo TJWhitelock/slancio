@@ -82,3 +82,24 @@ export function tipOfDay(d: string, tips: readonly string[]): string | null {
     i = ((diffD(d, '2026-01-05') % n) + n) % n;
   return tips[i] ?? null;
 }
+
+/** The quick protein adds' names: they have their own buttons, so they are never offered again as recent foods. */
+export const QUICK = /^Protein \+\d+ g$/;
+/** The latest different foods logged under "Anything else" in the two weeks before `d`, newest first, at most five:
+ *  for adding again with one tap. Names match whatever their case or spaces. */
+export function recentFoods(d: string): { n: string; kcal: number; p: number }[] {
+  const out: { n: string; kcal: number; p: number }[] = [],
+    seen = new Set<string>();
+  for (let i = 1; i <= 14 && out.length < 5; i++) {
+    const food = readDay(addD(d, -i)).food ?? [];
+    for (let j = food.length - 1; j >= 0 && out.length < 5; j--) {
+      const f = food[j],
+        n = f?.n.trim() ?? '',
+        key = n.toLowerCase();
+      if (!f || !n || QUICK.test(n) || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ n, kcal: f.kcal || 0, p: f.p || 0 });
+    }
+  }
+  return out;
+}

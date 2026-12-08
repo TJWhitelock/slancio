@@ -54,7 +54,8 @@ test('the top shows the plan once and the day once', async ({ browser, baseURL }
   await expect(page.locator('#top .strip')).toHaveCount(0);
   // The day: the strip only. No second date line under it, and no date above the greeting.
   await expect(page.locator('.daynav .dayb[aria-current="date"]')).toBeVisible();
-  await expect(page.locator('.daynav .dline')).toHaveCount(0);
+  await expect(page.locator('.daynav')).toHaveCount(1);
+  for (const n of ['Previous day', 'Next day']) await expect(page.getByRole('button', { name: n })).toHaveCount(0);
   await expect(page.locator('.todayhero')).not.toContainText('Today ·');
   await expect(page.getByRole('button', { name: 'Back to today' })).toHaveCount(0);
   // Week arrows sit at the ends of the strip; away from today, a way back appears.
@@ -69,7 +70,7 @@ test('the top shows the plan once and the day once', async ({ browser, baseURL }
   await page.context().close();
 });
 
-test('each tab and top card takes its area colour', async ({ browser, baseURL }) => {
+test('each tab takes its area colour', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const varOf = (name: string): Promise<string> =>
@@ -81,7 +82,6 @@ test('each tab and top card takes its area colour', async ({ browser, baseURL })
       el.remove();
       return c;
     }, name);
-  const card = await varOf('card');
   for (const [name, area] of [
     ['Today', 'plan'],
     ['Study', 'study'],
@@ -91,21 +91,7 @@ test('each tab and top card takes its area colour', async ({ browser, baseURL })
     await tab(page, name);
     const icon = page.locator('#tabs button[aria-current="page"] svg');
     await expect(icon, name).toHaveCSS('color', await varOf(area));
-    // One tinted card, and it is the first card on the screen.
-    const tinted = await page.evaluate((plain) => {
-      const cards = [...document.querySelectorAll('#app .card')].filter((c) => !c.closest('.card:not(:scope) .card'));
-      return cards.map((c) => getComputedStyle(c).backgroundColor !== plain);
-    }, card);
-    expect(tinted.filter(Boolean).length, `${name}: one tinted card`).toBe(1);
-    expect(tinted[0], `${name}: the top card is the tinted one`).toBe(true);
   }
-  // Progress stays neutral.
-  await tab(page, 'Progress');
-  const anyTint = await page.evaluate(
-    (plain) => [...document.querySelectorAll('#app .card')].some((c) => getComputedStyle(c).backgroundColor !== plain),
-    card,
-  );
-  expect(anyTint, 'Progress has no tinted card').toBe(false);
   await page.context().close();
 });
 

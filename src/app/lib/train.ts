@@ -1,4 +1,5 @@
 // Train: what a session lifted, best sets, new bests and the history of one workout. Pure reads of the store.
+import { knownExercises } from './exercises.ts';
 import { fmtS } from '../../shared/model/dates.ts';
 import type { GymLog } from '../../shared/model/types.ts';
 import { allDays, cfg, readDay } from './docs.ts';
@@ -12,13 +13,7 @@ export function setText(w: number | null | undefined, r: number, u?: 'sec'): str
 }
 
 /** Exercises timed in seconds, across every workout. */
-const timed = (): Set<string> =>
-  new Set(
-    Object.values(cfg().workouts)
-      .flatMap((w) => w.items)
-      .filter((e) => e.u === 'sec')
-      .map((e) => e.id),
-  );
+const timed = (): Set<string> => new Set([...knownExercises()].filter(([, x]) => x.u === 'sec').map(([id]) => id));
 
 /** Kg lifted (weight × reps of every set done; timed holds count as sets but not as kg) and how many sets were done. */
 export function sessionTotals(g: GymLog | undefined): { kg: number; sets: number } {

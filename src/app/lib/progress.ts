@@ -1,9 +1,11 @@
 // Progress: the 7-day weight average, change since week 1, days on plan, lift trends and the one-line summary.
 // Pure reads of the store.
+import { anyHabit } from './habits.ts';
 import { addD, diffD } from '../../shared/model/dates.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
+import { knownExercises } from './exercises.ts';
 import { signed } from './home.ts';
-import { onPlan } from './plan.ts';
+import { onPlan, tracking } from './plan.ts';
 import { exerciseNames, liftSessions, type Pt } from './stats.ts';
 import { setText } from './train.ts';
 
@@ -68,7 +70,7 @@ export function hasAnyData(): boolean {
       Object.values(r.meals ?? {}).some((m) => m?.done) ||
       r.gym?.done ||
       Object.keys(r.gym?.sets ?? {}).length ||
-      Object.values(r.hab ?? {}).some(Boolean) ||
+      anyHabit(r) ||
       r.brisk ||
       r.w ||
       r.mfp ||
@@ -111,12 +113,8 @@ export function liftTrends(
 ): { id: string; name: string; best: string; up: string | null; pts: number[] }[] {
   const names = exerciseNames(),
     sess = liftSessions(),
-    units = new Map(
-      Object.values(cfg().workouts)
-        .flatMap((w) => w.items)
-        .map((e) => [e.id, e.u] as const),
-    );
-  // Lifts no longer in any workout are left out (their names and units are gone with them).
+    units = new Map([...knownExercises()].map(([id, x]) => [id, x.u] as const));
+  // Lifts with no name at all (removed before names were kept, in Phase 17) are left out.
   const ids = Object.keys(names);
   return ids.flatMap((id) => {
     const list = (sess[id] ?? []).filter((x) => x.d >= from && x.d <= to).sort((a, b) => a.d.localeCompare(b.d));
@@ -154,15 +152,20 @@ export function summary(from: string, to: string, r7?: Pt[]): string | null {
     const c = r1(b - a);
     if (c !== 0) parts.push(`${label} ${c < 0 ? 'down' : 'up'} ${Math.abs(c)} ${unit}`);
   };
-  for (const [k, l] of [
-    ['waist', 'waist'],
-    ['hips', 'hips'],
-  ] as const) {
-    const has = ms.filter((m) => m[k] != null);
-    if (has.length > 1) say(l, has[0]?.[k] ?? undefined, has[has.length - 1]?.[k] ?? undefined, 'cm');
+  // Only what the person tracks: measurements with body on, weight with weigh-ins on.
+  const tr = tracking();
+  if (tr.body)
+    for (const [k, l] of [
+      ['waist', 'waist'],
+      ['hips', 'hips'],
+    ] as const) {
+      const has = ms.filter((m) => m[k] != null);
+      if (has.length > 1) say(l, has[0]?.[k] ?? undefined, has[has.length - 1]?.[k] ?? undefined, 'cm');
+    }
+  if (tr.weight) {
+    const w = r7 ?? rolling7(from, to);
+    if (w.length > 1) say('weight', w[0]?.y, w[w.length - 1]?.y, 'kg');
   }
-  const w = r7 ?? rolling7(from, to);
-  if (w.length > 1) say('weight', w[0]?.y, w[w.length - 1]?.y, 'kg');
   if (!parts.length) return null;
   const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   return `${(text ?? '').charAt(0).toUpperCase()}${(text ?? '').slice(1)}.`;

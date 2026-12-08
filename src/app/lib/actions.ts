@@ -1,7 +1,9 @@
 // What a tap does: each action makes a change (in changes/) to the day on screen, then handles the screen:
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
-import { addD, today } from '../../shared/model/dates.ts';
+import type { MealPrefs, Rotation } from '../../shared/model/rotations.ts';
+import * as csv from './csv.ts';
+import { addD, hm, num, today } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import type { DocName, Feel, Kind, Look, NumSetting, Off, Slot } from '../../shared/model/types.ts';
 import { resetClock, startClock, stopClock, unstopClock } from './clock.ts';
@@ -12,8 +14,11 @@ import * as gym from './changes/gym.ts';
 import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
-import { docNames, fingerprint, hasPlan, monthDoc, readDay, resetPlan as resetPlanDoc, snapshot } from './docs.ts';
+import { cfg, docNames, fingerprint, hasPlan, monthDoc, readDay, resetPlan as resetPlanDoc, snapshot } from './docs.ts';
 import { classLabel } from './plan.ts';
+import { QUICK } from './eat.ts';
+import type { Choice, Length, Place } from '../../shared/model/programmes.ts';
+import { running, runs } from './study.ts';
 import { buzz, clearFail, closeSheet, fail, go, setUi, startRest, stopRest, toast, ui } from './ui.ts';
 
 const date = (): string => ui.date;
@@ -88,6 +93,105 @@ export function addStudy(m: number, isDone = false): void {
   day.addStudy(date(), m, isDone);
   closeSheet();
 }
+export const setTaper = (on: boolean): void => plan.setTaper(on);
+/** Sets up a programme's workouts, with Undo (which puts the old workouts back). */
+export function applyProgramme(c: Choice, length: Length, place: Place): boolean {
+  const back = snapshot(['cfg']),
+    o = plan.applyProgramme(c, length, place);
+  if (!o.ok) {
+    fail(o.problem);
+    return false;
+  }
+  toast('Programme set up. Your past workouts are kept.', guarded(back, ['cfg']));
+  go('gym');
+  return true;
+}
+/** Plans a week as normal, busy or away, with Undo. */
+export function planWeek(ws: string, how: plan.WeekPlan): void {
+  // Undo puts back the plan and each of the seven days on its own, so another phone's changes to other days in those
+  // months are left alone, and a month that had no record yet is handled too.
+  // The plan itself changes only when the busy flag does; otherwise it isn't touched, so it isn't part of the Undo.
+  const withCfg = cfg().busy.includes(ws) !== (how === 'busy'),
+    days = Array.from({ length: 7 }, (_, i) => addD(ws, i)),
+    backs = [...(withCfg ? [snapshot(['cfg'])] : []), ...days.map((x) => snapshot([monthDoc(x)], x))],
+    fp = (): string =>
+      [...(withCfg ? [fingerprint(['cfg'])] : []), ...days.map((x) => fingerprint([monthDoc(x)], x))].join('|');
+  plan.planWeek(ws, today(), how);
+  const after = fp();
+  toast(how === 'away' ? 'Marked as away' : how === 'busy' ? 'Planned as a busy week' : 'Back to a normal week', () => {
+    if (fp() !== after) return "It has changed since, so it wasn't put back";
+    for (const b of backs) b();
+    return undefined;
+  });
+}
+/** Marks a week's review as read (on its Sunday). */
+export const markReviewed = (sunday: string): void => day.markReviewed(sunday);
+/** Starts the study timer today, for a study block or extra (`id`) and a subject. */
+export function startStudy(id?: string, sub?: string): void {
+  const t = today();
+  if (running(t)) {
+    toast('A study timer is already running');
+    return;
+  }
+  day.startRun(t, Date.now(), id, sub);
+  closeSheet();
+  buzz();
+}
+/** Stops the study timer (the latest, or the one started on day `on`) and logs the time, with Undo (which puts the
+ *  timer back as it was, still running). */
+export function stopStudy(on?: string): void {
+  const r = on ? runs(today()).find((x) => x.day === on) : running(today());
+  if (!r) return;
+  const names: DocName[] = [monthDoc(r.day)];
+  const back = snapshot(names, r.day);
+  const m = day.stopRun(r.day, Date.now());
+  if (m == null) {
+    toast('That day is full. Remove something added to it, then stop the timer.');
+    return;
+  }
+  buzz();
+  toast(`Logged ${hm(m)} of study`, guarded(back, names, r.day));
+}
+/** Throws a timer away (the latest, or the one started on day `on`), with Undo. */
+export function discardStudy(on?: string): void {
+  const r = on ? runs(today()).find((x) => x.day === on) : running(today());
+  if (!r) return;
+  undoable([monthDoc(r.day)], 'Timer stopped, nothing logged', () => day.discardRun(r.day), r.day);
+}
+/** Changes the subject of the running timer. */
+export function setStudySubject(sub: string): void {
+  const r = running(today());
+  if (r) day.setRunSub(r.day, sub);
+}
+/** Adds a study subject (shows the problem beside the box called `at`). */
+export const addSubject = (n: string, at = 'subject'): boolean => finish(plan.addSubject(n), undefined, at);
+/** Adds a habit, or saves changes to one, from the habit sheet. */
+export const saveHabit = (k: string | null, f: plan.HabitForm): boolean =>
+  finish(k ? plan.editHabit(k, f) : plan.addHabit(f), k ? 'Habit saved' : 'Habit added');
+/** Removes a habit, with Undo. Logged days keep their entries. */
+export function removeHabit(k: string): void {
+  const h = cfg().habits.find((x) => x.k === k);
+  undoable(['cfg'], `Removed ${h?.label ?? 'the habit'}`, () => {
+    plan.removeHabit(k);
+    closeSheet();
+  });
+}
+/** Saves the answers for weeks of meals (as each is changed). */
+export const saveMealPrefs = (p: MealPrefs): void => plan.saveMealPrefs(p);
+/** Uses one of the suggested weeks of meals, with Undo. */
+export function applyWeek(id: Rotation['id']): void {
+  const back = snapshot(['cfg']);
+  const r = plan.applyWeek(id);
+  if (!r.ok) {
+    fail(r.problem);
+    return;
+  }
+  toast('Your week of meals is set. See it on Eat.', guarded(back, ['cfg']));
+}
+/** Removes a subject, with Undo. */
+export function removeSubject(n: string): void {
+  undoable(['cfg'], `Removed ${n}`, () => plan.removeSubject(n));
+}
 /** Corrects how long a ticked study block (or extra study) took. */
 export function setStudyMinutes(id: string, m: number): void {
   if (!day.setStudyMinutes(date(), id, m)) {
@@ -107,7 +211,39 @@ export function setOff(v: Off | ''): void {
 export const togglePeriod = (): void => day.togglePeriod(date());
 export const toggleHabit = (k: string): void => buzzIf(day.toggleHabit(date(), k));
 export const setBrisk = (v: number | null): void => day.setBrisk(date(), v);
+export const setHabitNum = (k: string, v: number | null): void => day.setHabitNum(date(), k, v);
 export const setWeight = (v: number | null): void => day.setWeight(date(), v);
+/** The weight box in Log body: blank clears the day's weigh-in; anything else must be a real weight, or it says so
+ *  and keeps what was there. */
+export function logWeight(raw: string): void {
+  if (!raw.trim()) {
+    clearFail();
+    day.setWeight(date(), null);
+    return;
+  }
+  const v = num(raw);
+  if (v == null || !(v > 20 && v < 300)) {
+    fail(WEIGHT_RANGE, 'weighlog');
+    return;
+  }
+  clearFail();
+  day.setWeight(date(), v);
+}
+/** Saves the weigh-in sheet for day `d`: a weight between 20 and 300 kg, or says what's wrong and keeps it open. */
+const WEIGHT_RANGE = 'Enter your weight in kg: more than 20 and less than 300.';
+export function saveWeighIn(d: string, v: number | null): void {
+  if (v == null || !(v > 20 && v < 300)) {
+    fail(WEIGHT_RANGE);
+    return;
+  }
+  day.setWeight(d, v);
+  closeSheet();
+}
+/** Clears the weigh-in for day `d`, with Undo. */
+export function clearWeighIn(d: string): void {
+  closeSheet();
+  undoable([monthDoc(d)], 'Weigh-in cleared', () => day.setWeight(d, null), d);
+}
 
 /* ----- the weekly schedule ----- */
 export const saveBlock = (
@@ -158,6 +294,15 @@ export function clearMfp(): void {
 }
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
   finish(meals.addFood(date(), n, kcal, p));
+/** One tap on Eat: adds a quick protein amount or a recent food to the day, says so, and offers Undo. */
+export function quickFood(n: string, kcal: number, p: number): void {
+  const d = date(),
+    names: DocName[] = [monthDoc(d)],
+    back = snapshot(names, d);
+  if (!meals.addFood(d, n, kcal, p).ok) return;
+  buzz();
+  toast(`Added ${QUICK.test(n) ? `${p} g protein` : n}`, guarded(back, names, d));
+}
 export function deleteFood(i: number): void {
   const d = date();
   undoable([monthDoc(d)], 'Removed', () => meals.deleteFood(d, i), d);
@@ -302,5 +447,15 @@ export async function saveFile(name: string, text: string, type = 'application/j
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+/** The spreadsheet files on Backup and restore. */
+export type CsvKind = 'lifts' | 'weigh' | 'study' | 'food';
+const CSV: Record<CsvKind, { name: string; text: () => string }> = {
+  lifts: { name: 'lifts', text: csv.liftsCsv },
+  weigh: { name: 'weigh-ins', text: csv.weighCsv },
+  study: { name: 'study', text: csv.studyCsv },
+  food: { name: 'food', text: csv.foodCsv },
+};
+export const saveCsv = (k: CsvKind): void =>
+  void saveFile(`slancio-${CSV[k].name}-${today()}.csv`, CSV[k].text(), 'text/csv');
 export const saveCalendar = (): void =>
   void saveFile('slancio-week.ics', files.calendarText(today(), new Date()), 'text/calendar');

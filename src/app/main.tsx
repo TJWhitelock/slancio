@@ -38,6 +38,8 @@ if (window.top !== window.self) {
       </StrictMode>,
     );
   void pull();
+  // Keeps reminders coming if the browser has renewed this phone's subscription or the phone has changed time zone.
+  setTimeout(() => void import('./lib/notify.ts').then((m) => m.refreshReminders()), 5000);
   // With a signal, "Loading" stays until the server answers (sync.ts gives up after ANSWER_MS).
   if (navigator.onLine === false) bootTimeout();
   window.addEventListener('hashchange', fromHash);

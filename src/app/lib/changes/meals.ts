@@ -58,7 +58,8 @@ export function saveAte(day: string, s: Slot, o: Ate): Outcome {
 }
 /** The day's totals copied from MyFitnessPal. */
 export function saveMfp(day: string, m: Mfp): Outcome {
-  if (m.kcal == null && m.p == null) return refuse('Enter at least calories or protein');
+  if (m.kcal == null && m.p == null)
+    return refuse(cfg().settings.track.kcal ? 'Enter at least calories or protein' : 'Enter the protein');
   editDay(day).mfp = m;
   saveDay(day);
   return done;
@@ -68,7 +69,8 @@ export function clearMfp(day: string): void {
   saveDay(day);
 }
 export function addFood(day: string, n: string, kcal: number | null, p: number | null): Outcome {
-  if (!n.trim() && kcal == null && p == null) return refuse('Enter a name, calories or protein');
+  if (!n.trim() && kcal == null && p == null)
+    return refuse(cfg().settings.track.kcal ? 'Enter a name, calories or protein' : 'Enter a name or the protein');
   (editDay(day).food ??= []).push({ n: n.trim() || 'Other food', kcal: kcal ?? 0, p: p ?? 0 });
   saveDay(day);
   return done;

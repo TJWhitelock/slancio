@@ -29,6 +29,10 @@ export type Sheet =
   /** Something added to the day on screen only. */
   | { k: 'extra' | 'moveStudy'; id: string }
   | { k: 'addItem'; weekday?: number }
+  /** The morning weigh-in for day `d`. */
+  | { k: 'weigh'; d: string }
+  /** One of your own habits, or null to add one. */
+  | { k: 'habit'; id: string | null }
   | { k: 'meal' | 'ate'; slot: Slot }
   /** The exercise or meal option at position i in the workout or meal slot being edited. */
   | { k: 'exercise' | 'mealOption'; i: number }
@@ -49,6 +53,8 @@ export interface Ui {
   editingSlot: Slot;
   morePage: string | null;
   progressView: 'stats' | 'body';
+  /** Today shows one day, or the week as a grid. */
+  todayView: 'day' | 'week';
   gymStep: number;
   gymShowAll: boolean;
 }
@@ -64,6 +70,7 @@ export const ui: Ui = {
   editingSlot: 'breakfast',
   morePage: null,
   progressView: 'stats',
+  todayView: 'day',
   gymStep: 0,
   gymShowAll: false,
 };
@@ -121,7 +128,8 @@ export let toastMsg = '';
 /** When set, the message carries an Undo button that runs this. It may return a message saying why it did nothing. */
 export let toastUndo: (() => string | undefined) | null = null;
 let toastT: ReturnType<typeof setTimeout> | undefined;
-export function toast(m: string, undo?: () => string | undefined): void {
+/** A short message at the bottom. `ms` keeps a longer message up for longer (it defaults to 2.6 s, 7 s with Undo). */
+export function toast(m: string, undo?: () => string | undefined, ms?: number): void {
   toastMsg = m;
   toastUndo = undo ?? null;
   emit();
@@ -132,7 +140,7 @@ export function toast(m: string, undo?: () => string | undefined): void {
       toastUndo = null;
       emit();
     },
-    undo ? 7000 : 2600,
+    ms ?? (undo ? 7000 : 2600),
   );
 }
 export function runUndo(): void {

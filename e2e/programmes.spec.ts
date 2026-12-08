@@ -1,0 +1,97 @@
+// Phase 17, programmes: answer five questions, pick a programme, and Train uses its sessions; Undo puts the old
+// workouts back.
+import { test, expect } from '@playwright/test';
+import { fixtureProfile } from './fixture.ts';
+
+test('pick a programme for two home days with a glute focus, use it, and undo it', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: 'prog@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  const n = new Date();
+  await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0));
+  await page.goto('/');
+  await page.getByText('Import a profile file').click();
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.click('text=Import and start');
+  await expect(page.locator('#tabs')).toBeVisible();
+  // A workout started under the old plan, with nothing logged yet.
+  await page.click('#tabs button:has-text("Train")');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Workouts/ }).click();
+  await expect(page.locator('#app')).toContainText('Your own workouts.');
+  await page.getByRole('button', { name: 'Pick a programme' }).click();
+  await expect(page.getByRole('heading', { name: 'Pick a programme', level: 1 })).toBeVisible();
+  const q = (name: string) => page.getByRole('radiogroup', { name });
+  await q('Days a week you can train').getByRole('radio', { name: '2', exact: true }).click();
+  await q('What you want from training').getByRole('radio', { name: 'Glute focus' }).click();
+  await q('Your experience').getByRole('radio', { name: 'New to lifting' }).click();
+  // New lifters start at 45 minutes or less.
+  await expect(q('How long a session').getByRole('radio', { name: '60 min' })).toHaveAttribute('aria-disabled', 'true');
+  await q('How long a session').getByRole('radio', { name: '30 min' }).click();
+  await q('Where you train')
+    .getByRole('radio', { name: /At home/ })
+    .click();
+  const first = page.locator('.card.prog').first();
+  await expect(first.getByRole('heading')).toHaveText('Glute focus, two days');
+  await expect(first).toContainText('2 sessions a week · about 30 min');
+  await expect(first).toContainText('Glutes A, Glutes B');
+  await expect(first).toContainText('Progress is slower on two days');
+  // New lifters with five days are offered three days and a walking day first, and nothing too demanding.
+  await q('Days a week you can train').getByRole('radio', { name: '5', exact: true }).click();
+  await expect(page.locator('.card.prog').first()).toContainText('Plus two days of brisk walking or cardio.');
+  await expect(page.locator('.card.prog', { hasText: 'Upper, lower, push, pull, legs' })).toHaveCount(0);
+  await q('Days a week you can train').getByRole('radio', { name: '2', exact: true }).click();
+  await first.getByRole('button', { name: 'Use this programme' }).click();
+  await expect(page.locator('#toast')).toContainText('Programme set up');
+  // Train now suggests the programme's first session (not the empty old one), two a week, with home exercises; the
+  // focus is on its name.
+  await expect(page.locator('h2.exn')).toHaveText('Glutes A');
+  await expect(page.locator('h2.exn')).toBeFocused();
+  await expect(page.locator('#app')).toContainText('0 of 2 lifts');
+  // Today agrees: the gym row offers the programme's session, not the old empty one.
+  await page.click('#tabs button:has-text("Today")');
+  await expect(page.locator('ul.timeline')).toContainText('Glutes A');
+  await page.click('#tabs button:has-text("Train")');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await expect(page.locator('#app')).toContainText('Dumbbell hip thrust');
+  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Workouts/ }).click();
+  await expect(page.locator('#app')).toContainText('From the programme Glute focus, two days');
+  // The same programme with different answers can be used again.
+  await page.getByRole('button', { name: 'Pick a programme' }).click();
+  await q('Days a week you can train').getByRole('radio', { name: '2', exact: true }).click();
+  await q('What you want from training').getByRole('radio', { name: 'Glute focus' }).click();
+  await expect(page.locator('.card.prog').first()).toContainText('This is your programme now.');
+  await q('How long a session').getByRole('radio', { name: '45 min' }).click();
+  await page.locator('.card.prog').first().getByRole('button', { name: 'Use with these answers' }).click();
+  await expect(page.locator('#toast')).toContainText('Programme set up');
+  await ctx.close();
+});
+
+test('Undo straight after puts the old workouts back', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: 'prog@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const welcome = page.getByText('Import a profile file');
+  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
+  if (await welcome.isVisible()) {
+    await welcome.click();
+    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.click('text=Import and start');
+  }
+  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Workouts/ }).click();
+  const before = await page.getByRole('group', { name: 'Workout' }).innerText();
+  await page.getByRole('button', { name: 'Pick a programme' }).click();
+  await page.locator('.card.prog').first().getByRole('button', { name: 'Use this programme' }).click();
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Workouts/ }).click();
+  await expect.poll(() => page.getByRole('group', { name: 'Workout' }).innerText()).toBe(before);
+  await expect(page.locator('#app')).not.toContainText('From the programme Three-day');
+  await ctx.close();
+});

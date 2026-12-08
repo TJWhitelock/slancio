@@ -3,6 +3,7 @@
 import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
 import { cleanDoc } from '../shared/model/validate.ts';
 import { json } from './headers.ts';
+import { ensurePushTable } from './push.ts';
 
 export interface Db {
   prepare(sql: string): {
@@ -63,7 +64,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 /* A simple per-person limit. Each Cloudflare server keeps its own count, so this is a brake on runaway or
    abusive use by a signed-in person, not an exact quota. */
-const LIMITS = { read: 60, write: 120, del: 5 } as const;
+const LIMITS = { read: 60, write: 120, del: 5, test: 5 } as const;
 const hits = new Map<string, { n: number; until: number }>();
 export function overLimit(user: string, kind: keyof typeof LIMITS, now = Date.now()): boolean {
   const k = `${kind}:${user}`,
@@ -82,10 +83,13 @@ export interface ApiResult {
   res: Response;
   reason?: string;
 }
-const refuse = (status: number, error: string, reason: string): ApiResult => ({ res: json(status, { error }), reason });
+export const refuse = (status: number, error: string, reason: string): ApiResult => ({
+  res: json(status, { error }),
+  reason,
+});
 
 /** Every change must come from this site and say which account it is for. */
-function checkWrite(request: Request, url: URL, user: string): ApiResult | null {
+export function checkWrite(request: Request, url: URL, user: string): ApiResult | null {
   if (!sameOrigin(request, url)) return refuse(403, 'cross-site request refused', 'cross-site');
   // A save queued on a phone for one person can never land in another person's account,
   // even if someone else has since signed in on that phone.
@@ -138,6 +142,9 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
   if (overLimit(user, 'del')) return refuse(429, 'too many requests', 'rate limit');
   const deleted = await countDocs(db, user);
   await db.prepare('DELETE FROM docs WHERE user = ?').bind(user).run();
+  // Reminders too: nothing is kept that points at this person.
+  await ensurePushTable(db);
+  await db.prepare('DELETE FROM push WHERE user = ?').bind(user).run();
   return { res: json(200, { ok: true, deleted }), reason: 'deleted all data' };
 }
 

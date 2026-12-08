@@ -1,11 +1,13 @@
 // One Today: the whole day as one timeline. Schedule blocks, meals, MyFitnessPal totals and daily habits sit at
 // their times; waking up, work and going to bed are markers. The items that can be ticked are exactly the ones the day
 // ring counts (see dayCounts), so the two always agree. Pure reads of the store.
-import { diffD, dow, today } from '../../shared/model/dates.ts';
+import { habitDone } from './habits.ts';
+import { addD, diffD, dow, hm, today } from '../../shared/model/dates.ts';
 import { SLOTS } from '../../shared/model/defaults.ts';
 import type { Block, Extra, Slot } from '../../shared/model/types.ts';
 import { cfg, readDay } from './docs.ts';
-import { blocksFor, gymSettled, isReminder, isTask, totalsIn } from './plan.ts';
+import { blocksFor, gymSettled, isReminder, isTask, later30, planStart, totalsIn, tracking } from './plan.ts';
+import { studyOn } from './study.ts';
 
 /** When each meal sits on the timeline. */
 export const SLOT_TIME: Record<Slot, string> = { breakfast: '08:00', lunch: '12:30', snack: '16:00', dinner: '19:00' };
@@ -66,15 +68,15 @@ export function timeline(d: string): Item[] {
   }
   timed.sort((p, q) => p.t.localeCompare(q.t));
   // Habits: the weigh-in straight after waking up (or first thing), the rest at the end.
+  if (!rec.off && tr.weight && sh.weigh !== false && s.weighDays.includes(dow(d))) {
+    const wake = timed.findIndex((x) => x.k === 'marker' && /^wake/i.test(x.label)),
+      w: Item = { k: 'habit', key: 'weigh', t: wake >= 0 ? (timed[wake]?.t ?? '') : '', done: !!rec.w };
+    if (wake >= 0) timed.splice(wake + 1, 0, w);
+    else untimed.unshift(w);
+  }
   if (!rec.off && tr.habits) {
-    if (sh.weigh !== false && s.weighDays.includes(dow(d))) {
-      const wake = timed.findIndex((x) => x.k === 'marker' && /^wake/i.test(x.label)),
-        w: Item = { k: 'habit', key: 'weigh', t: wake >= 0 ? (timed[wake]?.t ?? '') : '', done: !!rec.w };
-      if (wake >= 0) timed.splice(wake + 1, 0, w);
-      else untimed.unshift(w);
-    }
     for (const h of cfg().habits)
-      if (sh[h.k] !== false) untimed.push({ k: 'habit', key: h.k, t: '', done: !!rec.hab?.[h.k] });
+      if (sh[h.k] !== false) untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, rec) });
     if (sh.brisk !== false) untimed.push({ k: 'habit', key: 'brisk', t: '', done: !!rec.brisk });
   }
   // The MyFitnessPal item goes last among the untimed: totals are usually entered at the end of the day.
@@ -88,4 +90,53 @@ export function examCountdown(): { days: number; name: string; date: string } | 
   if (!s.exam) return null;
   const days = diffD(s.exam, today());
   return days < 0 ? null : { days, name: s.examName, date: s.exam };
+}
+
+export interface OpenItem {
+  kind: 'base' | 'extra';
+  id: string;
+  label: string;
+  s: string;
+  blockKind: Block['kind'];
+}
+/**
+ * Timed things whose time has passed today but that are not done: what the evening should be about. Markers and
+ * notes, skipped or moved blocks, settled gym sessions and days off are left out. Earliest first.
+ */
+export function stillOpen(d: string, hhmm: string): OpenItem[] {
+  const rec = readDay(d),
+    b = blocksFor(d);
+  if (rec.off) return [];
+  const out: OpenItem[] = [];
+  // Over once its end has passed: no end time counts as 30 minutes; an end before the start runs past midnight, so it
+  // is not over until the day is.
+  const over = (s: string, e: string): boolean => (!e ? later30(s) : e > s ? e : '24:00') <= hhmm;
+  for (const x of b.base) {
+    if (b.skip[x.id] || !x.s || isReminder(x.kind) || x.kind === 'optional') continue;
+    const done = x.kind === 'gym' ? gymSettled(rec.gym) : !!rec.t?.[x.id];
+    if (!done && over(x.s, x.e)) out.push({ kind: 'base', id: x.id, label: x.label, s: x.s, blockKind: x.kind });
+  }
+  for (const x of b.extra)
+    if (!x.done && x.s && !isReminder(x.kind) && x.kind !== 'optional' && over(x.s, x.e))
+      out.push({ kind: 'extra', id: x.id, label: x.label, s: x.s, blockKind: x.kind });
+  return out.sort((p, q) => p.s.localeCompare(q.s));
+}
+
+/** "SQE1 in 42 days · 1 h studied so far", for the top of Today. Null without an exam date, once it has passed, or
+ *  when study is switched off. Study counts from the start of the plan to `d`. */
+export function examLine(d: string): string | null {
+  const s = cfg().settings;
+  if (!s.exam || !tracking().study) return null;
+  const days = diffD(s.exam, d);
+  if (days < 0) return null;
+  let m = 0;
+  for (let x = planStart(); x <= d; x = addD(x, 1)) m += studyOn(x);
+  const name = s.examName.trim();
+  const when =
+    days === 0
+      ? `${name || 'Your exam'} is today`
+      : days === 1
+        ? `${name || 'Your exam'} is tomorrow`
+        : `${name || 'Your exam'} in ${days} days`;
+  return m > 0 ? `${when} · ${hm(m)} studied so far` : when;
 }

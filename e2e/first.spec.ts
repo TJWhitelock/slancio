@@ -21,10 +21,14 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await build.click();
 
   const next = page.getByRole('button', { name: 'Next' });
+  // Four steps whatever is tracked: what to track, the week, the goal and targets, and a check.
+  await expect(page.locator('.strip.steps span')).toHaveCount(4);
   await next.click(); // what to track: everything
-  await next.click(); // your day
-  await next.click(); // training
-  await expect(page.getByRole('heading', { name: 'Your study' })).toBeVisible();
+  // The week: the day, training and study on one screen, each with its own heading under the step's.
+  await expect(page.getByRole('heading', { level: 1, name: 'Your week' })).toBeVisible();
+  for (const h of ['Your day', 'Training', 'Your study'])
+    await expect(page.getByRole('heading', { level: 2, name: h })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Your exam (optional)' })).toBeVisible();
   await expect(page.getByLabel('Study hours a week')).toHaveValue('5');
   await page.getByLabel('Exam name').fill('SQE1');
   // Twelve weeks after the start of this week, less a day.
@@ -36,23 +40,60 @@ test('a new person builds a plan that runs until their exam, and can change its 
   });
   await pickDate(page, 'Exam date', start);
   await next.click();
-  await expect(page.getByRole('heading', { name: 'Your goal' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Goal and targets' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Your goal' })).toBeVisible();
   await page.getByRole('radio', { name: 'Until the exam (12 weeks)' }).click();
   await expect(page.getByRole('radio', { name: 'Until the exam (12 weeks)' })).toHaveAttribute('aria-checked', 'true');
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'Food targets' })).toBeVisible();
+  // Food targets are on the same screen. No numbers are shown as chosen before anything is entered.
+  await expect(page.getByRole('heading', { level: 2, name: 'Food targets' })).toBeVisible();
+  await expect(page.getByText(/^Your targets:/)).toHaveCount(0);
+  await expect(page.getByText(/^If you skip this, you start with/)).toBeVisible();
   // The formula waits for a choice; the numbers are hidden until asked for.
-  await expect(page.getByLabel('Sex (for the formula)')).toHaveValue('');
+  await expect(page.getByRole('button', { name: /^Sex \(for the formula\)/ })).toContainText('Choose');
+  // The calculator: "Choose" looks empty and isn't an option; picking and three numbers give a suggestion.
+  const sex = page.getByRole('button', { name: /^Sex \(for the formula\)/ });
+  await expect(sex).toHaveClass(/\bunset\b/);
+  await sex.click();
+  const sexes = page.getByRole('radiogroup', { name: 'Sex (for the formula)' });
+  await expect(sexes.getByRole('radio', { name: 'Choose' })).toHaveCount(0);
+  await sexes.getByRole('radio', { name: 'Female' }).click();
+  await expect(sex).toContainText('Female');
+  await expect(sex).not.toHaveClass(/\bunset\b/);
+  await page.getByLabel('Age').fill('30');
+  await page.getByLabel('Height (cm)').fill('165');
+  await page.getByLabel('Weight (kg)').fill('62');
+  const week = page.getByRole('button', { name: /^A typical week/ });
+  await week.click();
+  await page.getByRole('radiogroup', { name: 'A typical week' }).getByRole('radio').last().click();
+  await expect(page.getByText(/^Suggested: /)).toBeVisible();
   await expect(page.getByLabel('Calories a day')).toHaveCount(0);
+  // Using the suggestion makes them your targets, and they still say so after going on and coming back.
+  await page.getByRole('button', { name: 'Use these targets' }).click();
+  await expect(page.getByText(/^Your targets:/)).toBeVisible();
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Check your plan' })).toBeFocused();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Goal and targets' })).toBeFocused();
+  await expect(page.getByText(/^Your targets:/)).toBeVisible();
+  await expect(page.getByText(/^If you skip this/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Set my own numbers' }).click();
   await expect(page.getByLabel('Calories a day')).toBeVisible();
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'Daily habits' })).toBeVisible();
+  await expect(page.getByText(/^Your targets:/)).toBeVisible();
+  await expect(page.getByText(/^If you skip this/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Daily habits' })).toBeVisible();
   await next.click();
   await expect(page.getByRole('heading', { name: 'Check your plan' })).toBeVisible();
+  // The week as a grid: a row per day, each written out for screen readers.
+  const days = page.locator('.wgrid-days li');
+  await expect(days).toHaveCount(7);
+  await expect(days.first().locator('.sr')).toContainText(/^Monday: .*Gym session.*Study/);
   await expect(page.getByText(/12 weeks, ending .*, SQE1 on/)).toBeVisible();
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
+  // The week grid's colours stay on the grid: Today's wake-up and work rows look as they always did.
+  const marker = page.locator('li.row.info.k-note').first();
+  await expect(marker).toHaveCSS('opacity', '1');
+  await expect(marker).toHaveCSS('background-image', 'none');
   await expect(page.locator('#top')).toContainText('of 12');
 
   // Settings › Targets: change the length, and the header follows.

@@ -1,5 +1,7 @@
 // Small building blocks shared by every screen.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Minus, Plus } from './icons.tsx';
+import { stepTo } from '../lib/choice.ts';
 import { errAt, errMsg, isOpen, toggleOpen } from '../lib/ui.ts';
 
 export const Check = (): ReactNode => (
@@ -44,17 +46,21 @@ let focusChoice: string | null = null;
  * tab order. `cols` lays the options out in rows; without it they sit in one row.
  */
 export function RadioGrid<T extends string | number>(p: {
-  items: readonly { v: T; l: string }[];
+  /** `off` options are shown but can't be picked, and the arrow keys pass over them. */
+  items: readonly { v: T; l: string; off?: boolean }[];
   value: T | null;
   onPick: (v: T) => void;
   label: string;
   cols?: number;
   className?: string;
+  /** Lay the options out as chips that wrap onto more lines (for many or long options), not a grid. */
+  wrap?: boolean;
 }): ReactNode {
   const ref = useRef<HTMLDivElement>(null),
     n = p.items.length,
     cols = p.cols ?? n,
     at = p.items.findIndex((x) => x.v === p.value),
+    first = p.items.findIndex((x) => !x.off),
     row = cols < n ? cols : 1;
   // After an arrow key picks, focus follows the choice, even when the pick redrew the whole screen.
   useEffect(() => {
@@ -62,8 +68,12 @@ export function RadioGrid<T extends string | number>(p: {
     focusChoice = null;
     ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
   });
-  const move = (i: number): void => {
-    const to = Math.min(n - 1, Math.max(0, i)),
+  const move = (i: number, d: number): void => {
+    const to = stepTo(
+        p.items.map((x) => !!x.off),
+        i,
+        d,
+      ),
       it = p.items[to];
     if (!it) return;
     if (it.v !== p.value) {
@@ -74,10 +84,10 @@ export function RadioGrid<T extends string | number>(p: {
   return (
     <div
       ref={ref}
-      className={p.className ?? 'seg'}
+      className={p.className ?? (p.wrap ? 'chips' : 'seg')}
       role="radiogroup"
       aria-label={p.label}
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+      style={p.wrap ? undefined : { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {p.items.map((it, i) => {
         const on = i === at;
@@ -87,9 +97,12 @@ export function RadioGrid<T extends string | number>(p: {
             role="radio"
             key={String(it.v)}
             aria-checked={on}
-            className={on ? 'on' : ''}
-            tabIndex={on || (at < 0 && i === 0) ? 0 : -1}
-            onClick={() => p.onPick(it.v)}
+            aria-disabled={it.off && !on ? true : undefined}
+            className={`${p.wrap ? 'chip' : ''}${on ? ' on' : ''}`.trim()}
+            tabIndex={on || (at < 0 && i === first) ? 0 : -1}
+            onClick={() => {
+              if (!it.off || on) p.onPick(it.v);
+            }}
             onKeyDown={(e) => {
               // Up and Down move a row in a grid, and one step in a single row (as in any radio group).
               const step: Record<string, number> = {
@@ -103,7 +116,7 @@ export function RadioGrid<T extends string | number>(p: {
               const d = step[e.key];
               if (d === undefined || e.altKey || e.metaKey || e.ctrlKey) return;
               e.preventDefault();
-              move(i + d);
+              move(i, d);
             }}
           >
             {it.l}
@@ -160,7 +173,7 @@ export function TickRow(p: {
         <span className="lbl">
           {p.time ? <span className="time">{p.time}</span> : null}
           <span className="what">{p.label}</span>
-          {p.sub ? <small>{p.sub}</small> : null}
+          {p.sub ? <small className="num">{p.sub}</small> : null}
         </span>
       </button>
       {p.onMenu ? (
@@ -236,6 +249,7 @@ export function Acc(p: {
         >
           <span className="tt">{p.title}</span>
           {p.sum != null ? <span className="sum num">{p.sum}</span> : null}
+          {o ? <Minus /> : <Plus />}
         </button>
       </H>
       {o ? (

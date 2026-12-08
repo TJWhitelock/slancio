@@ -40,15 +40,24 @@ const R = 40,
   // The gap must be wider than the stroke (9), because the round ends of each arc reach 4.5 past it.
   GAP = 14;
 
-/** One arc per part that is switched on, each filling as its part is done. `big` adds the count in the middle. */
-export function DayRing({ c, when = 'today', big = false }: { c: DayCounts; when?: string; big?: boolean }): ReactNode {
+/** One arc per part that is switched on, each filling as its part is done. `count` adds "3/9" in the middle. */
+export function DayRing({
+  c,
+  when = 'today',
+  count = false,
+}: {
+  c: DayCounts;
+  when?: string;
+  /** Show "3/9" in the middle without the "today" line (the compact ring at the top of Today). */
+  count?: boolean;
+}): ReactNode {
   const p = ringParts(c),
     parts = shown(),
     n = parts.length,
     // A single part is one full circle, with no gap.
     SEG = n === 1 ? C : C / n - GAP;
   return (
-    <div className={`dayring${big ? ' big' : ''}`} role="img" aria-label={ringLabel(c, when)}>
+    <div className="dayring" role="img" aria-label={ringLabel(c, when)}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         {parts.map((x, i) => {
           const part = p[x.k],
@@ -74,22 +83,23 @@ export function DayRing({ c, when = 'today', big = false }: { c: DayCounts; when
           );
         })}
       </svg>
-      {big ? (
+      {count ? (
         <span className="mid" aria-hidden="true">
           <b className="num">{c.done}</b>
           <span className="num">/{c.total}</span>
-          <small>{when}</small>
         </span>
       ) : null}
     </div>
   );
 }
 
-/** The key beside the big ring: each part's colour, name and count. */
-export function RingKey({ c }: { c: DayCounts }): ReactNode {
+/** The ring's key: each part's colour, name and count. */
+/** `spoken` when the key is the only place the parts are written out (the top of Today, where it opens from the
+ *  ring); otherwise the ring's own label already says it and the key is hidden from screen readers. */
+export function RingKey({ c, id, spoken = false }: { c: DayCounts; id?: string; spoken?: boolean }): ReactNode {
   const p = ringParts(c);
   return (
-    <ul className="ringkey" aria-hidden="true">
+    <ul className="ringkey" id={id} aria-hidden={spoken ? undefined : true}>
       {shown().map((x) => (
         <li key={x.k} className={`s-${x.k}`}>
           <span className="sw" />

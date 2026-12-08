@@ -52,6 +52,16 @@ globalThis.fetch = (async (u: string | URL | Request, o?: RequestInit) =>
     ? Response.json({ keys: [{ ...jwk, kid: 'k1' }] })
     : realFetch(u, o)) as typeof fetch;
 const b64 = (x: string | Uint8Array) => Buffer.from(x).toString('base64url');
+// Throwaway reminder keys, made fresh each time this runs, so the Reminders page works here. Pushes from here go
+// nowhere useful: the push services need a real site.
+const vapid = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+  'sign',
+])) as CryptoKeyPair;
+const VAPID = {
+  VAPID_PUBLIC: b64(new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey))),
+  VAPID_PRIVATE: (await crypto.subtle.exportKey('jwk', vapid.privateKey)).d ?? '',
+  VAPID_SUBJECT: 'https://localhost.example',
+};
 async function jwt(email: string): Promise<string> {
   const n = Math.floor(Date.now() / 1000),
     h = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })),
@@ -125,6 +135,7 @@ http
         ALLOWED_EMAILS: process.env.SLANCIO_ALLOWED ?? 'you@example.com,friend@example.com',
         DB: db,
         ASSETS,
+        ...VAPID,
       },
     );
     const headers = Object.fromEntries(r.headers);

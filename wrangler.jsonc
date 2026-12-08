@@ -2,7 +2,8 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   // This file is public. It holds no secrets and no account details: the database ids are filled in at deploy time
   // by scripts/deploy-config.ts (from Octopus Deploy variables) into wrangler.deploy.jsonc, which git ignores. The Access
-  // settings and the allowed emails are Worker secrets (read in src/worker/access.ts), set in the Cloudflare dashboard.
+  // settings and the allowed emails are Worker secrets (read in src/worker/access.ts), set in the Cloudflare dashboard,
+  // as are the optional reminder keys (VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT; read in src/worker/push.ts).
   // Until they are set, every request is refused.
   "name": "slancio",
   "main": "src/worker/index.ts",
@@ -21,6 +22,8 @@
   // Worker logs: one line per refused or failed request, with a reason. No emails, no data. Cloudflare's automatic
   // per-request logs are off: they can record request details such as the sign-in token and email.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // Reminders: every 15 minutes the Worker sends any that are due. Without the reminder keys it does nothing.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "env": {
     // Staging: a separate Worker, database and Access app. Every change to main goes here first.
     "staging": {
@@ -34,7 +37,8 @@
         "not_found_handling": "single-page-application"
       },
       "d1_databases": [{ "binding": "DB", "database_name": "slancio-staging", "database_id": "FILLED-IN-AT-DEPLOY" }],
-      "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+      "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+      "triggers": { "crons": ["*/15 * * * *"] }
     }
   }
 }

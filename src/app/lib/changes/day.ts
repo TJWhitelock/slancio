@@ -5,6 +5,8 @@ import type { Block, Kind, Off } from '../../../shared/model/types.ts';
 import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
 import { blockMinutes } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
+import { MAX_EXTRA } from '../../../shared/model/defaults.ts';
+import { MAX_HABIT_NUM } from '../../../shared/model/validate.ts';
 
 const blockOn = (day: string, id: string): Block | undefined =>
   (cfg().schedule[dow(day)] ?? []).find((x) => x.id === id);
@@ -167,6 +169,17 @@ export function toggleHabit(day: string, k: string): boolean {
   saveDay(day);
   return r.hab[k];
 }
+/** Sets a counted or timed habit's number for the day (blank or 0 clears it). */
+export function setHabitNum(day: string, k: string, v: number | null): void {
+  const r = editDay(day);
+  const n = v != null && Number.isFinite(v) ? Math.round(Math.min(MAX_HABIT_NUM, Math.max(0, v))) : 0;
+  if (n > 0) (r.habn ??= {})[k] = n;
+  else if (r.habn) {
+    delete r.habn[k];
+    if (!Object.keys(r.habn).length) delete r.habn;
+  }
+  saveDay(day);
+}
 export function setBrisk(day: string, v: number | null): void {
   const r = editDay(day);
   if (v && v > 0) r.brisk = Math.round(v);
@@ -179,4 +192,86 @@ export function setWeight(day: string, v: number | null): void {
   if (v && v > 20 && v < 300) r.w = Math.round(v * 10) / 10;
   else delete r.w;
   saveDay(day);
+}
+
+/** "HH:MM" for a moment, in the phone's time zone. */
+const hhmm = (ms: number): string => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+/** The longest a single session counts for: a timer forgotten overnight doesn't log a whole night. */
+export const RUN_MAX = 12 * 60;
+
+/** Starts the study timer on a day, for a study block or extra (`id`) and a subject, unless one is already running.
+ *  Returns whether it started. */
+export function startRun(day: string, now: number, id?: string, sub?: string): boolean {
+  if (readDay(day).run) return false;
+  const run: NonNullable<ReturnType<typeof readDay>['run']> = { at: now };
+  if (id) run.id = id;
+  if (sub?.trim()) run.sub = sub.trim().slice(0, 40);
+  editDay(day).run = run;
+  saveDay(day);
+  return true;
+}
+/** Throws away a running timer without logging anything. */
+export function discardRun(day: string): void {
+  if (!readDay(day).run) return;
+  delete editDay(day).run;
+  saveDay(day);
+}
+/**
+ * Stops the study timer on the day it started and logs the time, from 1 minute up to RUN_MAX. Started for a study
+ * block, it ticks that block with the real minutes; for extra study, it marks that done with the real minutes. If
+ * either was ticked while the timer ran, the timer's time replaces what was there, so nothing counts twice. Otherwise
+ * (no block, or the block was skipped or moved) it adds a done study session at the times it ran. Returns the minutes logged, or null if nothing ran or
+ * the day is too full to add a session to (the timer then keeps running).
+ */
+export function stopRun(day: string, now: number): number | null {
+  const run = readDay(day).run;
+  if (!run) return null;
+  const m = Math.min(RUN_MAX, Math.max(1, Math.round((now - run.at) / 60000)));
+  const seen = readDay(day),
+    b = run.id ? blockOn(day, run.id) : undefined,
+    blockOk = !!b && b.kind === 'study' && !seen.skip?.[b.id],
+    xi = run.id ? (seen.extra ?? []).findIndex((e) => e.id === run.id && e.kind === 'study') : -1;
+  if (!blockOk && xi < 0 && (seen.extra ?? []).length >= MAX_EXTRA) return null;
+  const r = editDay(day);
+  delete r.run;
+  const x = xi >= 0 ? r.extra?.[xi] : undefined;
+  if (b && blockOk) {
+    (r.t ??= {})[b.id] = { m, k: 'study', l: b.label, ...(run.sub ? { sub: run.sub } : {}) };
+  } else if (x) {
+    x.done = true;
+    x.mins = m;
+    if (run.sub) x.sub = run.sub;
+  } else {
+    const end = run.at + m * 60000,
+      sameDay = new Date(end).toDateString() === new Date(run.at).toDateString();
+    (r.extra ??= []).push({
+      id: uid(),
+      label: run.sub || 'Study session',
+      mins: m,
+      kind: 'study',
+      s: hhmm(run.at),
+      e: sameDay ? hhmm(end) : '',
+      done: true,
+      ...(run.sub ? { sub: run.sub } : {}),
+    });
+  }
+  saveDay(day);
+  return m;
+}
+/** Changes the subject of the running timer ('' for none). */
+export function setRunSub(day: string, sub: string): void {
+  const run = editDay(day).run;
+  if (!run) return;
+  const v = sub.trim().slice(0, 40);
+  if (v) run.sub = v;
+  else delete run.sub;
+  saveDay(day);
+}
+/** Marks a week's review as read, on that week's Sunday. */
+export function markReviewed(sunday: string): void {
+  editDay(sunday).rv = true;
+  saveDay(sunday);
 }

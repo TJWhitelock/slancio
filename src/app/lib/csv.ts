@@ -1,0 +1,103 @@
+// Spreadsheet (CSV) files of what has been logged: lifts, weigh-ins, study and food. Pure reads of the store.
+// Dates are written YYYY-MM-DD so spreadsheets sort them; text that a spreadsheet could run as a formula is defused.
+import { CLASS_ID, SLOTN, SLOTS } from '../../shared/model/defaults.ts';
+import { allDays, cfg, readDay } from './docs.ts';
+import { knownExercises } from './exercises.ts';
+import { classNoun } from './plan.ts';
+import { dow } from '../../shared/model/dates.ts';
+
+type Cell = string | number | null | undefined;
+
+/** One cell. Text starting with = + - @ or a tab or return gets a leading apostrophe, so a spreadsheet shows it as
+ *  text instead of running it; quotes, commas and new lines are quoted. Numbers are written as they are. */
+export function cell(v: Cell): string {
+  if (v == null) return '';
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+  let t = v;
+  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+/** Rows to a file, with Windows line endings, and a byte-order mark so Excel reads accents and curly quotes as UTF-8. */
+export const BOM = '\uFEFF';
+export const toCsv = (rows: Cell[][]): string => `${BOM}${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+
+/** Every set logged: date, workout, exercise, set number, weight and reps (or seconds for timed exercises). */
+export function liftsCsv(): string {
+  const names = knownExercises(),
+    W = cfg().workouts,
+    rows: Cell[][] = [['date', 'workout', 'exercise', 'set', 'weight_kg', 'reps', 'seconds']];
+  for (const d of allDays()) {
+    const g = readDay(d).gym;
+    if (!g?.choice || g.choice === 'none') continue;
+    const workout = g.choice === CLASS_ID ? classNoun() : (W[g.choice]?.name ?? g.choice);
+    for (const [id, sets] of Object.entries(g.sets ?? {})) {
+      const ex = names.get(id);
+      sets.forEach((s, i) => {
+        if (s.r == null && s.w == null) return;
+        rows.push([
+          d,
+          workout,
+          ex?.n ?? id,
+          i + 1,
+          s.w ?? null,
+          ex?.u === 'sec' ? null : s.r,
+          ex?.u === 'sec' ? s.r : null,
+        ]);
+      });
+    }
+  }
+  return toCsv(rows);
+}
+
+/** Every weigh-in. */
+export function weighCsv(): string {
+  const rows: Cell[][] = [['date', 'weight_kg']];
+  for (const d of allDays()) {
+    const r = readDay(d);
+    if (r.w != null) rows.push([d, r.w]);
+  }
+  return toCsv(rows);
+}
+
+/** Every piece of study done: ticked study blocks and extra study marked done, with the times they were planned
+ *  for. A ticked block's planned times come from the schedule, so they're left blank if the block has since been
+ *  renamed (its times may have changed too). */
+export function studyCsv(): string {
+  const rows: Cell[][] = [['date', 'planned_start', 'planned_end', 'what', 'minutes', 'subject']];
+  for (const d of allDays()) {
+    const r = readDay(d),
+      planned = new Map((cfg().schedule[dow(d)] ?? []).map((b) => [b.id, b]));
+    for (const [id, t] of Object.entries(r.t ?? {}))
+      if (t.k === 'study' && t.m > 0) {
+        const b = planned.get(id),
+          same = b && b.label === t.l;
+        rows.push([d, same ? b.s : '', same ? b.e : '', t.l, t.m, t.sub ?? '']);
+      }
+    for (const e of r.extra ?? [])
+      if (e.done && e.kind === 'study' && e.mins > 0) rows.push([d, e.s, e.e, e.label, e.mins, e.sub ?? '']);
+  }
+  return toCsv(rows);
+}
+
+/** Every meal ticked or logged, quick adds and MyFitnessPal totals. Calories only when they are shown in the app. */
+export function foodCsv(): string {
+  const kcal = cfg().settings.track.kcal;
+  const head: Cell[] = ['date', 'meal', 'food', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'];
+  const rows: Cell[][] = [kcal ? [...head, 'kcal'] : head];
+  const row = (d: string, meal: string, food: string, p: Cell, c: Cell, f: Cell, fi: Cell, k: Cell): void => {
+    const r: Cell[] = [d, meal, food, p, c, f, fi];
+    rows.push(kcal ? [...r, k] : r);
+  };
+  for (const d of allDays()) {
+    const r = readDay(d);
+    for (const s of SLOTS) {
+      const m = r.meals?.[s];
+      // Logged without numbers: blank, not zero.
+      if (m?.done) row(d, SLOTN[s], m.n, m.nomac ? null : m.p, m.c, m.f, m.fi, m.nomac ? null : m.kcal);
+    }
+    for (const x of r.food ?? []) row(d, 'Quick add', x.n, x.p, null, null, null, x.kcal);
+    const t = r.mfp;
+    if (t && (t.kcal != null || t.p != null)) row(d, 'MyFitnessPal totals', 'Day total', t.p, t.c, t.f, t.fi, t.kcal);
+  }
+  return toCsv(rows);
+}

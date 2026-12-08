@@ -4,10 +4,11 @@ import { num } from '../../../shared/model/dates.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blkChoices, classLabel, planShape } from '../../lib/plan.ts';
+import { blkChoices, planShape, cap, classNoun } from '../../lib/plan.ts';
 import { openSheet, ui } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
 import { Cancel } from './parts.tsx';
+import { ChoiceField } from '../pickers.tsx';
 
 /** Switch today's session to another workout or the class, or cancel it. */
 export function ChangeSessionSheet(): ReactNode {
@@ -20,7 +21,7 @@ export function ChangeSessionSheet(): ReactNode {
       {[...c.order.filter((x) => W[x]), CLASS_ID].map((x) => (
         <button type="button" key={x} className={`opt${cur === x ? ' on' : ''}`} onClick={() => A.train(x)}>
           <span className="lbl">
-            <b>{x === CLASS_ID ? `${classLabel()} class` : W[x]?.name}</b>
+            <b>{x === CLASS_ID ? cap(classNoun()) : W[x]?.name}</b>
           </span>
         </button>
       ))}
@@ -76,16 +77,12 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
         {f('step', 'Add when ready (kg)')}
       </div>
       <small>When every set reaches the top of the rep range, the next session adds this much weight.</small>
-      <label className="f">
-        Which weeks
-        <select value={v.blk} onChange={(x) => setV({ ...v, blk: x.target.value })}>
-          {blkChoices(shape).map((o) => (
-            <option key={o.v} value={o.v} disabled={o.off && v.blk !== o.v}>
-              {o.l}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceField
+        label="Which weeks"
+        value={v.blk as '' | '1,3' | '2'}
+        items={blkChoices(shape)}
+        onChange={(x) => setV({ ...v, blk: x })}
+      />
       <Input label="Form cue" value={v.cue} onChange={(x) => setV({ ...v, cue: x })} max={240} />
       <button
         type="button"
@@ -123,8 +120,10 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
     <>
       <h2>Edit meal option</h2>
       <Input label="Meal" value={n} onChange={setN} />
-      <div className="grid2">
-        <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
+      <div className={cfg().settings.track.kcal ? 'grid2' : undefined}>
+        {cfg().settings.track.kcal ? (
+          <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
+        ) : null}
         <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
       </div>
       <button type="button" className="btn" onClick={() => A.saveMealOption(i, n, num(k), num(p))}>
