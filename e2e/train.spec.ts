@@ -44,7 +44,7 @@ test('a workout from start to finish', async ({ browser, baseURL }) => {
   await expect(chips.first()).toHaveAttribute('aria-current', 'step');
 
   // Finish: the finished screen shows what was done.
-  await page.click('text=Show whole workout');
+  await page.click('text=Whole workout');
   await page.getByRole('button', { name: 'Finish workout' }).click();
   await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
   for (const l of ['Time', 'Lifted', 'Sets']) await expect(page.locator('.donestats').getByText(l)).toBeVisible();

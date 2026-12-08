@@ -218,14 +218,14 @@ describe('choosing what you track', () => {
     const { docs, A } = await setup();
     A.setTrack({ train: false });
     A.setTrack({ food: 'mfp' });
-    expect(docs.cfg().settings.track).toEqual({ train: false, study: true, habits: true, food: 'mfp' });
+    expect(docs.cfg().settings.track).toMatchObject({ train: false, study: true, habits: true, food: 'mfp' });
     A.setTrack({ train: true });
     expect(docs.cfg().settings.track.train).toBe(true);
   });
   it('ignores anything that is not a real choice', async () => {
     const { docs, A } = await setup();
     A.setTrack({ food: 'sometimes' as never, study: 'no' as never });
-    expect(docs.cfg().settings.track).toEqual({ train: true, study: true, habits: true, food: 'meals' });
+    expect(docs.cfg().settings.track).toMatchObject({ train: true, study: true, habits: true, food: 'meals' });
   });
 });
 
@@ -245,5 +245,150 @@ describe('plan length and exam name', () => {
     const { docs, A } = await setup();
     A.setTextSetting('examName', `SQE1 ${'x'.repeat(100)}`);
     expect(docs.cfg().settings.examName.length).toBe(60);
+  });
+});
+
+describe('weigh-ins', () => {
+  it('the weigh-in sheet refuses a blank or impossible weight and keeps the one there', async () => {
+    const { docs, ui, A } = await setup({ w: 68.2 });
+    ui.openSheet({ k: 'weigh', d: DAY });
+    for (const v of [null, 725, 20, 300]) {
+      A.saveWeighIn(DAY, v);
+      expect(ui.errMsg).toMatch(/more than 20 and less than 300/);
+      expect(docs.readDay(DAY).w).toBe(68.2);
+      expect(ui.ui.sheet).not.toBeNull();
+    }
+    A.saveWeighIn(DAY, 67.94);
+    expect(docs.readDay(DAY).w).toBe(67.9);
+    expect(ui.ui.sheet).toBeNull();
+  });
+  it('clearing a weigh-in can be undone', async () => {
+    const { docs, ui, A } = await setup({ w: 68.2 });
+    A.clearWeighIn(DAY);
+    expect(docs.readDay(DAY).w).toBeUndefined();
+    ui.runUndo();
+    expect(docs.readDay(DAY).w).toBe(68.2);
+  });
+  it('the Log body box clears when emptied, and refuses a typo instead of deleting', async () => {
+    const { docs, ui, A } = await setup({ w: 68.2 });
+    A.logWeight('725');
+    expect(docs.readDay(DAY).w).toBe(68.2);
+    expect(ui.errAt).toBe('weighlog');
+    A.logWeight('68.5');
+    expect(docs.readDay(DAY).w).toBe(68.5);
+    expect(ui.errMsg).toBe('');
+    A.logWeight(' ');
+    expect(docs.readDay(DAY).w).toBeUndefined();
+  });
+  it('quick food adds say so and can be undone', async () => {
+    const { docs, ui, A } = await setup();
+    A.quickFood('Protein +20 g', 80, 20);
+    expect(ui.toastMsg).toBe('Added 20 g protein');
+    A.quickFood('Shake', 100, 25);
+    expect(ui.toastMsg).toBe('Added Shake');
+    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g', 'Shake']);
+    ui.runUndo();
+    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g']);
+  });
+});
+
+describe('the study timer across midnight and months', () => {
+  it('stops a timer started last month on the day it started, and Undo puts it back running', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-01T00:20:00') });
+    const { docs, ui, A } = await setup();
+    const at = new Date('2026-11-30T23:50:00').getTime();
+    docs._setDocsForTest({
+      cfg: { t: 5, data: defaultCfg() },
+      'm-2026-11': { t: 5, data: { '2026-11-30': { run: { at } } } },
+    });
+    A.stopStudy();
+    expect(ui.toastMsg).toBe('Logged 30 min of study');
+    expect(docs.readDay('2026-11-30').run).toBeUndefined();
+    expect(docs.readDay('2026-11-30').extra?.[0]).toMatchObject({ mins: 30, s: '23:50', e: '' });
+    expect(docs.readDay('2026-12-01').extra ?? []).toEqual([]);
+    ui.runUndo();
+    expect(docs.readDay('2026-11-30').run).toEqual({ at });
+    expect(docs.readDay('2026-11-30').extra ?? []).toEqual([]);
+    vi.useRealTimers();
+  });
+});
+
+describe('timers left running', () => {
+  it('Log it acts on the older timer only, and its Undo puts it back', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-02T10:00:00') });
+    const { docs, ui, A } = await setup();
+    const old = new Date('2026-11-30T19:00:00').getTime(),
+      cur = new Date('2026-12-02T09:30:00').getTime();
+    docs._setDocsForTest({
+      cfg: { t: 5, data: defaultCfg() },
+      'm-2026-11': { t: 5, data: { '2026-11-30': { run: { at: old } } } },
+      'm-2026-12': { t: 5, data: { '2026-12-02': { run: { at: cur } } } },
+    });
+    A.stopStudy('2026-11-30');
+    expect(ui.toastMsg).toBe('Logged 12 h of study'); // forgotten: capped at 12 hours
+    expect(docs.readDay('2026-11-30').run).toBeUndefined();
+    expect(docs.readDay('2026-12-02').run).toEqual({ at: cur });
+    ui.runUndo();
+    expect(docs.readDay('2026-11-30').run).toEqual({ at: old });
+    A.discardStudy('2026-11-30');
+    expect(docs.readDay('2026-11-30').run).toBeUndefined();
+    expect(docs.readDay('2026-11-30').extra ?? []).toEqual([]);
+    expect(docs.readDay('2026-12-02').run).toEqual({ at: cur });
+    vi.useRealTimers();
+  });
+  it('a day too full for a session says so and keeps the timer running', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-02T10:00:00') });
+    const { docs, ui, A } = await setup();
+    const extra = Array.from({ length: 30 }, (_, i) => ({
+      id: `e${i}`,
+      label: 'x',
+      kind: 'routine' as const,
+      mins: 0,
+      s: '',
+      e: '',
+    }));
+    docs._setDocsForTest({
+      cfg: { t: 5, data: defaultCfg() },
+      'm-2026-12': { t: 5, data: { '2026-12-02': { extra, run: { at: new Date('2026-12-02T09:00:00').getTime() } } } },
+    });
+    A.stopStudy();
+    expect(ui.toastMsg).toMatch(/That day is full/);
+    expect(ui.toastUndo).toBeNull();
+    expect(docs.readDay('2026-12-02').run).toBeDefined();
+    vi.useRealTimers();
+  });
+});
+
+describe('planning a week', () => {
+  it('Undo puts back each day, including in a month that had no record before, and leaves other days alone', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-28T09:00:00') });
+    const { docs, ui, A } = await setup();
+    docs._setDocsForTest({
+      cfg: { t: 5, data: defaultCfg() },
+      'm-2026-12': { t: 5, data: { '2026-12-20': { w: 70 } } },
+    });
+    A.planWeek('2026-12-28', 'away');
+    expect(docs.readDay('2026-12-31').off).toBe('Holiday');
+    expect(docs.readDay('2027-01-03').off).toBe('Holiday');
+    docs.editDay('2026-12-20').w = 71; // another day in December changed since (another phone, say)
+    ui.runUndo();
+    expect(docs.readDay('2026-12-31').off).toBeUndefined();
+    expect(docs.readDay('2027-01-03').off).toBeUndefined();
+    expect(docs.readDay('2026-12-20').w).toBe(71);
+    vi.useRealTimers();
+  });
+});
+
+describe('planning a week, Undo after a later change', () => {
+  it("won't put back a week when one of its days has changed since", async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-28T09:00:00') });
+    const { docs, ui, A } = await setup();
+    docs._setDocsForTest({ cfg: { t: 5, data: defaultCfg() } });
+    A.planWeek('2026-12-28', 'away');
+    docs.editDay('2026-12-29').w = 60;
+    ui.runUndo();
+    expect(docs.readDay('2026-12-30').off).toBe('Holiday');
+    expect(ui.toastMsg).toMatch(/changed since/);
+    vi.useRealTimers();
   });
 });

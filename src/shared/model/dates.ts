@@ -37,6 +37,13 @@ export const mins = (s?: string, e?: string): number => {
   return Math.max(0, bh * 60 + bm - ah * 60 - am);
 };
 export const hrs = (m: number): string => String(Math.round(m / 6) / 10);
+/** Minutes as people say them: "45 min", "1 h", "1 h 15 min". */
+export function hm(m: number): string {
+  const t = Math.round(m),
+    h = Math.floor(t / 60),
+    r = t % 60;
+  return h ? (r ? `${h} h ${r} min` : `${h} h`) : `${r} min`;
+}
 export const num = (v: unknown): number | null => {
   const n = parseFloat(String(v));
   return Number.isFinite(n) ? n : null;

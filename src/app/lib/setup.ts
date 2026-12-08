@@ -42,7 +42,7 @@ export interface SetupAnswers {
 
 export function defaultAnswers(): SetupAnswers {
   return {
-    track: { train: true, study: true, habits: true, food: 'meals' },
+    track: { train: true, study: true, habits: true, food: 'meals', weight: true, body: false, kcal: true },
     goal: '',
     weeks: 26,
     exam: '',

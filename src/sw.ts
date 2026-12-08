@@ -66,3 +66,39 @@ self.addEventListener('fetch', (e) => {
     );
   }
 });
+
+// Reminders. The push only says which reminder it is; the words are here, so nothing personal goes through the
+// push service. Tapping one opens Slancio (or brings it to the front).
+const NOTE: Record<string, { title: string; body: string }> = {
+  m: { title: 'Good morning', body: 'Your plan for today is ready.' },
+  e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
+  t: { title: 'Reminders are working', body: 'This is how Slancio will remind you.' },
+};
+self.addEventListener('push', (e) => {
+  let n = { title: 'Slancio', body: 'Time to look at your plan.' }; // if the message can't be read
+  try {
+    const v = (e.data?.json() as { k?: unknown } | undefined)?.k;
+    if (typeof v === 'string' && Object.hasOwn(NOTE, v)) n = NOTE[v] ?? n;
+  } catch {
+    /* browsers require something to be shown for every push, so the plain note above is used */
+  }
+  e.waitUntil(
+    self.registration.showNotification(n.title, {
+      body: n.body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: 'slancio-reminder',
+    }),
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const mine = open.find((c) => new URL(c.url).origin === self.location.origin);
+      if (mine) await mine.focus();
+      else await self.clients.openWindow('/');
+    })(),
+  );
+});

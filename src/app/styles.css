@@ -40,18 +40,16 @@ small,.muted{color:var(--ink2);font-size:var(--t2)}
 .strip span.now{background:var(--accent)}
 .planbar{display:block;height:3px;border-radius:var(--rf);background:var(--line);overflow:hidden}
 .planbar b{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .3s}
-.daynav{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:2px}
-.daynav .nav{min-width:32px;min-height:56px}
+.daynav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:2px}
+.daynav .nav{min-width:44px;min-height:56px}
 .daynav .today-back{grid-column:1/-1;justify-self:center;margin-top:4px}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;align-items:stretch}
 .nav{border:0;background:transparent;font-size:var(--t5);color:var(--ink2);padding:0;min-width:var(--tap);min-height:var(--tap);border-radius:var(--r1)}
 .dayb{border:1px solid transparent;background:transparent;border-radius:var(--r1);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;min-width:0}
 .dayb .dl{font-size:min(var(--t1),3.2vw);font-weight:700;color:var(--ink2)}
-.dayb .dn{font-family:var(--display);font-weight:700;font-size:var(--t3)}
+.dayb .dn{font-family:var(--display);font-weight:700;font-size:min(var(--t3),5.5vw)}
 .dayb.tdy .dn{color:var(--accent)}
 .dayb.on{background:var(--card);border-color:var(--line);box-shadow:0 1px 4px rgba(30,10,40,.08)}
-.dline{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:var(--t2);color:var(--ink2);min-height:var(--tap)}
-.dline b{color:var(--ink);font-family:var(--display)}
 .rowlink{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:var(--tap);padding:10px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:var(--t3);text-align:left}
 .rowlink .chev{width:18px;height:18px;flex:none;fill:none;stroke:var(--ink2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .rowlink[aria-expanded=true] .chev{transform:rotate(180deg)}
@@ -64,11 +62,14 @@ small,.muted{color:var(--ink2);font-size:var(--t2)}
 .note{background:var(--accent-soft);border-radius:var(--r2);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .note.warn{background:var(--warn-soft)}
 .note b{font-family:var(--display)}
+/* A neutral panel for a helper (the food calculator), so it does not read as an alert. */
+.note.plain{background:var(--card);border:1px solid var(--line)}
 .note p{margin:0;font-size:var(--t3)}
 .note ul{margin:0;padding-left:18px;font-size:var(--t2);display:flex;flex-direction:column;gap:4px}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:var(--rf);padding:8px 14px;font-size:var(--t2);font-weight:600;white-space:nowrap;min-height:var(--tap)}
 .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips:not(.scroll) button.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .pill{display:inline-block;border-radius:var(--rf);padding:3px 10px;font-size:var(--t1);font-weight:700;background:var(--good-soft);color:var(--good);white-space:nowrap}
 .pill.w{background:var(--warn-soft);color:var(--warn)}
 .pill.n{background:var(--accent-soft);color:var(--accent)}
@@ -99,15 +100,15 @@ ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .btn{border:0;border-radius:var(--r2);padding:13px 16px;font-weight:700;background:var(--accent);color:var(--accent-ink);min-height:48px;text-align:center}
 .btn:active{transform:scale(.98)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
-.btn.sm,.mini{padding:8px 12px;font-size:var(--t2);border-radius:var(--r1);min-height:var(--tap)}
+.btn.sm,.mini{padding:8px 14px;font-size:var(--t2);border-radius:var(--rf);min-height:var(--tap)}
 .btn.wide{width:100%}
 .btn.danger{color:var(--bad);border-color:var(--line);background:transparent}
 .mini{border:1px solid var(--line);background:transparent;font-weight:600;flex:none}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btns.fill > *{flex:1}
-.addrow{border:1.5px dashed var(--line);background:transparent;border-radius:var(--r1);padding:12px;font-weight:700;color:var(--accent);min-height:48px}
+.addrow{border:0;background:transparent;border-radius:var(--r1);padding:10px 0;font-weight:700;color:var(--accent);min-height:var(--tap);display:inline-flex;align-items:center;gap:8px;align-self:flex-start;text-align:left}
 
-input[type=number],input[type=text],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px;font-size:max(var(--t3),16px)}
+input[type=number],input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r1);padding:11px 10px;min-width:0;width:100%;min-height:44px;font-size:max(var(--t3),16px)}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weight:600;color:var(--ink2);flex:1;min-width:0}
 .grid2{display:grid;gap:10px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));grid-auto-flow:row dense}
 .grid3{display:grid;gap:8px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr))}
@@ -158,8 +159,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .acch-h{margin:0;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none;color:inherit}
 .acch{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:0;margin:0;color:var(--ink);font-family:var(--display);font-weight:700;font-size:var(--t4);min-height:48px;text-align:left;border-radius:var(--r1)}
 .acch .tt{min-width:0}
-.acch::after{content:"+";font-size:var(--t5);color:var(--ink2);flex:none;width:20px;text-align:center}
-.acc.open .acch::after{content:"–"}
+.acch svg.ic,.navrow svg.ic{color:var(--ink2)}
 .acch .sum{margin-left:auto;font-family:var(--body);font-weight:600;font-size:var(--t2);color:var(--ink2);text-align:right}
 .accb{display:flex;flex-direction:column;gap:10px}
 .chev{flex:none;width:20px;text-align:center;color:var(--ink2);font-size:var(--t4);line-height:1.2}
@@ -167,8 +167,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .navrow:first-child{border-top:0}
 .navrow .lbl{flex:1;min-width:0;display:flex;flex-direction:column}
 .navrow .lbl b{font-family:var(--display);font-size:var(--t3)}
-.navrow::after{content:"›";font-size:var(--t5);color:var(--ink2)}
-.back{border:0;background:transparent;color:var(--accent);font-weight:700;padding:0;align-self:flex-start;min-height:var(--tap)}
+.back{border:0;background:transparent;color:var(--accent);font-weight:700;padding:0;align-self:flex-start;min-height:var(--tap);display:inline-flex;align-items:center;gap:4px}
 .edrow{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
 .edrow .l1{display:grid;grid-template-columns:1fr 40px;gap:6px;align-items:center}
 .looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp2);margin-bottom:var(--sp2)}
@@ -196,27 +195,23 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 #tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;box-sizing:content-box;padding:3px 14px;margin:-3px 0;border-radius:var(--rf)}
 #tabs button.on{color:var(--ink)}
 #tabs button.on svg{stroke-width:2.4;color:var(--area)}
-#tabs .t-today,.v-today{--area:var(--plan)}
-#tabs .t-study,.v-study{--area:var(--study)}
-#tabs .t-gym,.v-gym{--area:var(--train)}
-#tabs .t-food,.v-food{--area:var(--eat)}
+#tabs .t-today{--area:var(--plan)}
+#tabs .t-study{--area:var(--study)}
+#tabs .t-gym{--area:var(--train)}
+#tabs .t-food{--area:var(--eat)}
 #tabs .t-progress{--area:var(--ink)}
-/* Each area's top card is tinted with its colour, and the open tab's icon sits on a pill of it (the contrast tests
-   check text and icons at these amounts). Older browsers without color-mix keep plain cards. */
+/* The open tab's icon sits on a faint pill of its area's colour (the contrast tests check icons at this amount). Cards
+   stay neutral: area colour appears only here, in the day ring and in charts. */
 @supports (color:color-mix(in srgb,red 50%,blue)){
 #tabs button.on svg{background:color-mix(in srgb,var(--area) 10%,var(--card))}
-#app:is(.v-today,.v-study,.v-gym,.v-food) .card.top{--surface:color-mix(in srgb,var(--area) 12%,var(--card));background:var(--surface);border-color:color-mix(in srgb,var(--area) 28%,var(--line))}
-#app .card.top .pweek .pv{background:var(--surface)}
 }
-/* Boxes inside a tinted card stand out as white (or dark) panels rather than disappearing into the tint. */
-#app .card.top :is(.tip,.hint){background:var(--card)}
 #rest{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:6;display:none;justify-content:center;padding:0 12px;pointer-events:none}
 #rest.on{display:flex}
 #rest .box{pointer-events:auto;width:100%;max-width:496px;background:var(--ink);color:var(--bg);border-radius:var(--r2);padding:10px 12px;display:flex;align-items:center;gap:10px;position:relative;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 :is(#rest,.restdock) .rb{position:absolute;left:0;bottom:0;height:4px;background:var(--good);transition:width .25s linear}
 :is(#rest,.restdock) .t{font-family:var(--display);font-weight:700;font-size:var(--t5);min-width:62px}
 :is(#rest,.restdock) span{flex:1;font-size:var(--t2);opacity:.8}
-:is(#rest,.restdock) button{border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit;border-radius:var(--r1);padding:8px 10px;font-weight:700;font-size:var(--t2);min-height:var(--tap)}
+:is(#rest,.restdock) button{border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit;border-radius:var(--rf);padding:8px 10px;font-weight:700;font-size:var(--t2);min-height:var(--tap)}
 #sheet{position:fixed;inset:0;background:rgba(20,10,25,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
 #sheet.on{display:flex}
 #sheet .in{background:var(--card);width:100%;max-width:520px;border-radius:var(--r2) var(--r2) 0 0;padding:10px 16px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:86%;overflow:auto;animation:up .22s ease-out}
@@ -255,7 +250,6 @@ html{-webkit-tap-highlight-color:transparent}
 #sheet .in:focus{outline:none}
 .chart text.tiptext{fill:var(--bg);font-size:12px;font-weight:700}
 .chart .hit{cursor:pointer}
-.card.navlist{gap:0}
 #toast.on{display:flex}
 .onboard{padding-top:calc(24px + env(safe-area-inset-top))}
 .welcome{align-items:flex-start}
@@ -264,7 +258,7 @@ html{-webkit-tap-highlight-color:transparent}
 .strip.steps span{height:5px}
 div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t2);font-weight:600;color:var(--ink2);flex:1;min-width:0}
 input[type=file]{font-size:var(--t2);max-width:100%}
-input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--accent);border-radius:var(--r1);padding:9px 12px;margin-right:10px;cursor:pointer}
+input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--accent);border-radius:var(--rf);padding:9px 14px;margin-right:10px;cursor:pointer}
 
 /* Rows as buttons, the Now card, form problems, headlines, the rest timer, checklists. */
 .row:has(> .rowbtn){padding:0}
@@ -280,7 +274,6 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
 .eyebrow,h2.eyebrow{display:block;margin:0;font-family:var(--body);font-size:var(--t1);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .sect{font-size:var(--t4);margin:var(--sp1) 0 calc(-1 * var(--sp1))}
 .tip{margin:0;font-size:var(--t2);background:var(--accent-soft);border-radius:var(--r1);padding:var(--sp2) 10px}
-.hint.row1{display:flex;justify-content:space-between;align-items:center;gap:var(--sp2);margin:0;padding:0 0 0 10px}
 .err{margin:0;background:#fde8e6;color:#8c1d18;border-radius:var(--r1);padding:var(--sp2) var(--sp3);font-weight:600;font-size:var(--t2)}
 :root[data-mode="dark"] .err{background:#4a1e1b;color:#ffd9d4}
 @media (prefers-color-scheme: dark){:root:not([data-mode]) .err{background:#4a1e1b;color:#ffd9d4}}
@@ -302,8 +295,6 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
 .check li::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;border-radius:var(--r1);border:2px solid var(--ink2)}
 .check li.on::before{background:var(--good);border-color:var(--good)}
 .check li.on{color:var(--ink2)}
-.preview{display:flex;flex-direction:column;gap:2px;font-size:var(--t2)}
-.preview b{font-family:var(--display)}
 /* Larger text and wide screens: let rows and grids wrap, and use two columns on a desktop. */
 
 #app > *{min-width:0}
@@ -311,13 +302,11 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
   #top .in,#tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.daynav,.dline,.seg,.back,h1:not(.sr),.hint,.note,.chips,small,.summary){column-span:all}
+  #app > :is(.daynav,.seg,.back,h1:not(.sr),.hint,.note,.chips,small,.summary){column-span:all}
   #app.v-more{columns:1;max-width:640px}
   #sheet{align-items:center}
   #sheet .in{border-radius:var(--r2);max-height:90%}
 }
-.dline .dmid{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:12px;text-align:center}
-.hint.row1 .btn{flex:none}
 .chip:has(.x){padding-right:0;display:inline-flex;align-items:center}
 .chip .x{min-width:var(--tap);min-height:42px;margin:-8px 0;padding:0}
 
@@ -338,14 +327,12 @@ td.r{white-space:nowrap}
 .dayring{position:relative;width:56px;height:56px;flex:none}
 .dayring svg{width:100%;height:100%;display:block}
 .dayring circle{fill:none;stroke:var(--c);stroke-width:9;stroke-linecap:round}
-.dayring .trk{opacity:.2}
-.dayring .none .trk{stroke:var(--line);opacity:1}
+/* Tracks are neutral; colour only shows for what is done. */
+.dayring .trk{stroke:var(--line)}
 .dayring .val{transition:stroke-dasharray .3s}
-.dayring.big{width:156px;height:156px}
 .dayring .mid{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;align-items:baseline}
 .dayring .mid b{font-family:var(--display);font-size:calc(2.5rem*var(--fs));line-height:1;letter-spacing:-.03em}
 .dayring .mid span{font-size:var(--t4);color:var(--ink2);font-weight:700}
-.dayring .mid small{flex-basis:100%;text-align:center;color:var(--ink2);font-size:var(--t2)}
 .ringkey{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0}
 .ringkey li{display:grid;grid-template-columns:12px 1fr;column-gap:8px;align-items:center}
 .ringkey .sw{width:12px;height:12px;border-radius:50%;background:var(--c)}
@@ -415,9 +402,6 @@ td.r{white-space:nowrap}
 .mbar{grid-column:1/-1;height:8px;border-radius:var(--rf);background:var(--line);overflow:hidden}
 .mbar b{display:block;height:100%;border-radius:var(--rf);background:var(--accent)}
 .mbar b.ok{background:var(--eat)}
-.row.meal{align-items:center}
-.hadbtn{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;min-width:var(--tap);min-height:var(--tap);padding:4px;font-size:var(--t1);font-weight:700;color:var(--ink2)}
-.hadbtn[aria-pressed="true"]{color:var(--ink)}
 
 /* ---------- Progress ---------- */
 .summary{margin:0;font-family:var(--display);font-weight:700;font-size:var(--t4);line-height:1.3}
@@ -433,10 +417,9 @@ td.r{white-space:nowrap}
 .dgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(14px,1fr));gap:4px}
 .dgrid li,.dkey i{aspect-ratio:1;border-radius:3px;position:relative}
 .dgrid .on,.dkey .on{background:var(--plan)}
-.dgrid .missed,.dkey .missed{box-shadow:inset 0 0 0 1.5px var(--ink2)}
+.dgrid :is(.missed,.none),.dkey :is(.missed,.none){background:var(--line);box-shadow:inset 0 0 0 1px var(--ink2)}
 .dgrid .today,.dkey .today{box-shadow:inset 0 0 0 2px var(--plan)}
 .dgrid .today::after,.dkey .today::after{content:"";position:absolute;inset:35%;border-radius:50%;background:var(--plan)}
-.dgrid .none,.dkey .none{border:1.5px dashed var(--ink2)}
 .dkey{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--t1);color:var(--ink2)}
 .dkey li{display:flex;align-items:center;gap:6px}
 .dkey i{display:block;width:12px}
@@ -471,7 +454,6 @@ td.r{white-space:nowrap}
 .self-center{align-self:center}
 
 .todayhero h1{margin:0}
-.todayhero .ringrow{display:flex;align-items:center;gap:18px}
 .todayhero .next{display:flex;flex-direction:column;gap:2px}
 .todayhero .next b{font-size:var(--t4);font-family:var(--display)}
 .todayhero .protein{display:flex;flex-direction:column;gap:4px}
@@ -496,6 +478,10 @@ td.r{white-space:nowrap}
 .pickbtn[aria-expanded=true] .chev{transform:rotate(180deg)}
 .pick{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card)}
 .pickh{font-size:var(--t1);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.optlist{display:flex;flex-direction:column;gap:4px}
+.optlist button{min-height:var(--tap);text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--bg);border-radius:var(--r1);color:var(--ink);font-size:var(--t3);font-weight:600}
+.optlist button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.optlist button[aria-disabled=true]{color:var(--ink2);font-weight:400;border-style:dashed;cursor:default}
 .pgrid{display:grid;gap:4px}
 .pgrid button{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:var(--r1);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);padding:0}
 .pgrid button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -507,3 +493,103 @@ td.r{white-space:nowrap}
 .cald button.tdy{box-shadow:inset 0 0 0 2px var(--accent)}
 .cald button.on{background:var(--accent);color:var(--accent-ink)}
 .cald button[aria-disabled=true]{color:var(--ink2);opacity:.5;text-decoration:line-through}
+/* A quiet text button: for a second, less likely choice beside a main button. */
+.quiet{border:0;background:transparent;color:var(--ink2);font-weight:600;font-size:var(--t2);text-decoration:underline;text-underline-offset:3px;min-height:var(--tap);padding:0 8px}
+button.pill.streak{border:0;cursor:pointer;position:relative}
+/* A 44 px tap area around the small pill, without making the header taller. */
+button.pill.streak::before{content:"";position:absolute;inset:-12px -4px}
+/* ---------- The top of Today (Phase 13) ---------- */
+.todayhero .herohead{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.todayhero .herotext{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 10em}
+.todayhero h1{overflow-wrap:anywhere}
+.todayhero .ringbtn{border:0;background:transparent;padding:0;border-radius:50%;flex:none}
+.todayhero .ringbtn .dayring{width:88px;height:88px}
+.todayhero .ringbtn .dayring circle{stroke-width:10}
+.todayhero .ringbtn .dayring .mid b{font-size:calc(1.5rem*var(--fs))}
+.todayhero .ringbtn .dayring .mid span{font-size:var(--t2)}
+.todayhero .examline{margin:0;color:var(--ink2);font-size:var(--t2);font-weight:600}
+.todayhero .ringkey{flex-direction:row;flex-wrap:wrap;gap:6px 14px}
+.todayhero .stillopen .btns{margin-top:6px}
+.chips.sm .chip{padding:6px 12px}
+ul.starter{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.starter li{display:flex;align-items:center;gap:10px}
+ul.starter li.on span{color:var(--ink2);text-decoration:line-through}
+/* ---------- Drawn icons (icons.tsx) ---------- */
+svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.nav svg.ic{width:22px;height:22px;margin:auto}
+.stp button svg.ic{width:18px;height:18px;margin:auto}
+/* Settings menus: lists under small headers, running edge to edge rather than a card per group. Cards stay for
+   summaries and tools. */
+.card.navlist{background:transparent;border:0;border-radius:0;padding:0;gap:0}
+.card.navlist > h2{font-size:var(--t1);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);font-family:var(--body);margin:8px 0 2px}
+.card.navlist > :is(button,.row){border-top:1px solid var(--line)}
+.card.navlist > :last-child{border-bottom:1px solid var(--line)}
+
+/* The study timer and hours by subject. */
+.timer .bigtime{margin:0;font-family:var(--display);font-weight:700;font-size:calc(3rem*var(--fs));line-height:1.1;letter-spacing:-.02em}
+.timer.on{border-color:var(--study,var(--accent))}
+.timer .eyebrow{margin:0}
+.addsub{display:flex;flex-direction:column;gap:8px}
+.subjects{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.subjects .lbl{display:flex;justify-content:space-between;gap:8px;font-size:var(--t2)}
+.banked b{font-family:var(--display)}
+
+/* Pick a programme. */
+.q{display:flex;flex-direction:column;gap:6px}
+.ql{font-size:var(--t2);font-weight:600;color:var(--ink2)}
+.card.prog .muted{color:var(--ink2);font-size:var(--t2)}
+
+/* The week view. */
+.viewseg{max-width:220px;align-self:center}
+.weeknav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.weeknav h1{margin:0;font-size:var(--t4)}
+.weekgrid-wrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.wkarrow{min-width:var(--tap);min-height:var(--tap);border:0;background:transparent;color:var(--ink);display:grid;place-items:center;border-radius:var(--rf)}
+.weekgrid{width:100%;min-width:320px;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-size:var(--t1)}
+.weekgrid th[scope=row]{text-align:left;font-weight:700;color:var(--ink2);width:3.6em;padding:0}
+.weekgrid thead th{padding:0}
+.weekgrid thead button{width:100%;min-height:var(--tap);border:0;background:transparent;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:var(--r1);padding:2px 0}
+.weekgrid thead th.today button{background:var(--accent-soft);color:var(--accent)}
+.weekgrid thead b{font-size:var(--t2);color:var(--ink)}
+.weekgrid td{text-align:center;border-radius:6px;height:34px;padding:0;background:var(--bg);color:var(--ink2);font-weight:600}
+.weekgrid td.full{background:var(--good-soft);color:var(--good)}
+.weekgrid td.part{background:var(--warn-soft);color:var(--warn)}
+.weekgrid td.zero:not(.future){background:var(--bg);color:var(--ink2)}
+.weekgrid td.future{background:transparent;border:1px dashed var(--ink2)}
+.weekgrid td.off{background:transparent;font-style:italic}
+.weekgrid td.study{background:var(--accent-soft);color:var(--accent)}
+.targets{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.targets .lbl{display:flex;justify-content:space-between;gap:8px;font-size:var(--t2)}
+.weekgrid thead td{background:transparent}
+
+/* Set-up: combined steps and the week check. */
+.onboard .part{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.onboard h1 + .part{border-top:0;padding-top:0}
+.onboard .part-h{font-size:var(--t4);font-weight:700;color:var(--ink)}
+.wgrid{display:flex;flex-direction:column;gap:6px}
+.wgrid-hours{display:flex;gap:8px;font-size:var(--t1);color:var(--ink2)}
+.wgrid-hours b{width:2.6rem;flex:none}
+.wgrid-hours span{position:relative;flex:1;height:1.3em}
+.wgrid-hours i{position:absolute;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+.wgrid-hours i:first-child{transform:none}
+.wgrid-hours i:last-child{transform:translateX(-100%)}
+.wgrid-days{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.wgrid-days li{display:flex;align-items:center;gap:8px}
+.wgrid-days b{width:2.6rem;flex:none;font-size:var(--t2)}
+.wgrid-bar{position:relative;flex:1;height:22px;border-radius:6px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.wgrid-bar i{position:absolute;top:3px;bottom:3px;border-radius:4px}
+.wgrid .wk-gym{background:var(--train)}
+.wgrid .wk-study{background:var(--study)}
+.wgrid .wk-routine{background:var(--plan)}
+.wgrid .wk-note{background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--ink2)}
+@supports (color:color-mix(in srgb,red 50%,blue)){.wgrid .wk-note{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink2) 45%,transparent) 0 3px,transparent 3px 6px)}}
+.onboard h1[tabindex="-1"]:focus{outline:none}
+.wgrid-bar i.wk-mark{width:2px;top:0;bottom:0;background:var(--ink);border-radius:1px}
+.wgrid-key i.wk-mark{width:3px;height:14px;background:var(--ink);border-radius:1px}
+.wgrid-key{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--t1);color:var(--ink2)}
+.wgrid-key li{display:flex;align-items:center;gap:6px}
+.wgrid-key i{width:12px;height:12px;border-radius:3px;display:inline-block}
+
+/* Reminders: the time goes under its switch, full width. */
+.row.ntf{flex-direction:column;align-items:stretch;gap:8px}
+.row.ntf .rowbtn{width:100%}

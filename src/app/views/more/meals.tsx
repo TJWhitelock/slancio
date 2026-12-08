@@ -1,22 +1,51 @@
 // More: The meal options editor.
 import type { ReactNode } from 'react';
-import { DN } from '../../../shared/model/dates.ts';
+import { dayFull } from '../../../shared/model/dates.ts';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
-import { openSheet, setUi, ui } from '../../lib/ui.ts';
+import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Chips, EditRow } from '../../components/ui.tsx';
 import type { Slot } from '../../../shared/model/types.ts';
 
 import { Back, WEEK } from './parts.tsx';
+import { Misfits } from './mealplan.tsx';
+import { misfits } from '../../../shared/model/rotations.ts';
+import { ChevronRight, Plus } from '../../components/icons.tsx';
+import { ChoiceField } from '../../components/pickers.tsx';
 
 export function Meals(): ReactNode {
   const c = cfg(),
-    sl = ui.editingSlot;
+    sl = ui.editingSlot,
+    stale = misfits(
+      SLOTS.flatMap((x) => c.meals[x].map((m) => m.id)),
+      c.settings.mealPrefs,
+    );
   return (
     <>
       <Back />
       <h1>Meals</h1>
+      {c.settings.track.food === 'meals' && stale.length ? (
+        <Misfits meals={stale} prefs={c.settings.mealPrefs} />
+      ) : null}
+      {c.settings.track.food === 'meals' ? (
+        <section className="card navlist">
+          <button type="button" className="navrow" onClick={() => go('more', 'mealplan')}>
+            <span className="lbl">
+              <b>Ideas for your week</b>
+              <small>Weeks of meals that fit your diet, budget, time and allergies</small>
+            </span>
+            <ChevronRight />
+          </button>
+          <button type="button" className="navrow" onClick={() => go('more', 'shopping')}>
+            <span className="lbl">
+              <b>Shopping list</b>
+              <small>What this week's meals need</small>
+            </span>
+            <ChevronRight />
+          </button>
+        </section>
+      ) : null}
       <Chips
         items={SLOTS.map((v) => ({ v, l: SLOTN[v].split(' ')[0] ?? v }))}
         value={sl}
@@ -30,7 +59,8 @@ export function Meals(): ReactNode {
             <EditRow key={m.id + i} onTap={() => openSheet({ k: 'mealOption', i })}>
               <span>{m.n}</span>
               <small className="num">
-                About {m.kcal} kcal · {m.p} g protein
+                About {c.settings.track.kcal ? `${m.kcal} kcal · ` : ''}
+                {m.p} g protein
               </small>
             </EditRow>
           ))}
@@ -43,25 +73,21 @@ export function Meals(): ReactNode {
             openSheet({ k: 'mealOption', i });
           }}
         >
-          + Add an option
+          <Plus />
+          Add an option
         </button>
       </section>
       <section className="card">
         <h2>Default for each day</h2>
         <div className="stack">
           {WEEK.map((n) => (
-            <label className="f" key={n}>
-              {DN[n]}
-              <select value={c.picks[n]?.[sl] ?? ''} onChange={(e) => A.setPick(n, sl, e.target.value)}>
-                {c.picks[n]?.[sl] ? null : <option value="">Choose</option>}
-                {c.meals[sl].map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.n}
-                  </option>
-                ))}
-                <option value="out">Eating out</option>
-              </select>
-            </label>
+            <ChoiceField
+              key={n}
+              label={dayFull(n)}
+              value={c.picks[n]?.[sl] ?? ''}
+              items={[...c.meals[sl].map((o) => ({ v: o.id, l: o.n })), { v: 'out', l: 'Eating out' }]}
+              onChange={(v) => A.setPick(n, sl, v)}
+            />
           ))}
         </div>
       </section>

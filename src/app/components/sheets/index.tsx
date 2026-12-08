@@ -3,10 +3,19 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { closeSheet, type Sheet as SheetState, sheetKey, ui } from '../../lib/ui.ts';
 import { FormError } from '../ui.tsx';
 import { BackupSheet, DeleteAllSheet, ResetPlanSheet, RestoreSheet, SignOutSheet } from './account.tsx';
-import { AddItemSheet, AddStudySheet, BlockSheet, DayOffSheet, ExtraSheet, MoveStudySheet } from './day.tsx';
+import {
+  AddItemSheet,
+  AddStudySheet,
+  BlockSheet,
+  DayOffSheet,
+  ExtraSheet,
+  MoveStudySheet,
+  WeighSheet,
+} from './day.tsx';
 import { AteSheet, FoodSheet, MealSheet, MfpSheet } from './food.tsx';
 import { ChangeSessionSheet, ExerciseSheet, MealOptionSheet } from './gym.tsx';
 import { DemoSheet } from './demo.tsx';
+import { HabitSheet } from './habit.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
@@ -37,6 +46,10 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <MealSheet slot={sh.slot} />;
     case 'ate':
       return <AteSheet slot={sh.slot} />;
+    case 'weigh':
+      return <WeighSheet d={sh.d} />;
+    case 'habit':
+      return <HabitSheet k={sh.id} />;
     case 'mfp':
       return <MfpSheet />;
     case 'food':
@@ -79,7 +92,18 @@ export function Sheet(): ReactNode {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      (back.current as HTMLElement | null)?.focus?.();
+      // Back to what opened it; if saving took that away (a first-week card that fills in), the screen's first heading.
+      // Waits a frame, so a screen that keeps focus nearby itself (Today's "Show done") goes first.
+      const el = back.current as HTMLElement | null;
+      if (el?.isConnected) el.focus?.();
+      else
+        requestAnimationFrame(() => {
+          if (document.activeElement && document.activeElement !== document.body) return;
+          const h = document.querySelector<HTMLElement>('#app h1, #app h2');
+          if (!h) return;
+          if (!h.hasAttribute('tabindex')) h.tabIndex = -1;
+          h.focus({ preventScroll: true });
+        });
     };
   }, [open]);
   // A sheet that opens from another (the demo from the exercise editor) takes the focus too.

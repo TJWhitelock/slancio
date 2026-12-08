@@ -14,6 +14,8 @@ export function fixtureProfile(): string {
   if (!lowerA) throw new Error('starter plan has no lowerA');
   lowerA.name = MARK.workout;
   cfg.settings.className = MARK.className;
+  // Like the plans made before body measurements became a choice: they keep them on.
+  cfg.settings.track.body = true;
   for (const [d, blocks] of Object.entries(cfg.schedule))
     blocks.splice(1, 0, { id: `fx${d}`, s: '12:00', e: '12:30', label: MARK.block, kind: 'routine' });
   return JSON.stringify({

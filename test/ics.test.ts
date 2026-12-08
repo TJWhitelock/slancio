@@ -43,7 +43,7 @@ describe('calendar file', () => {
   it('leaves out workouts and study when those are not tracked', () => {
     setup();
     const c = defaultCfgWith();
-    c.settings.track = { train: false, study: false, habits: true, food: 'meals' };
+    c.settings.track = { ...c.settings.track, train: false, study: false, habits: true, food: 'meals' };
     const txt = buildIcs(c, MON, '2027-05-16', new Date(Date.UTC(2026, 10, 21, 9, 0, 0)));
     expect(txt).not.toContain('SUMMARY:Gym');
     expect(txt).not.toContain('SUMMARY:Study');

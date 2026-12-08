@@ -1,10 +1,12 @@
 // More: What is kept, where, and who can see it.
 import type { ReactNode } from 'react';
 import { go } from '../../lib/ui.ts';
+import { hasBloods } from '../../lib/plan.ts';
 
 import { Back } from './parts.tsx';
 
 export function Privacy(): ReactNode {
+  const bloods = hasBloods();
   return (
     <>
       <Back />
@@ -13,8 +15,18 @@ export function Privacy(): ReactNode {
         <h2>What is kept</h2>
         <small>
           Your email address (from sign-in), your plan (schedule, workouts, meals, targets and goal), and what you log:
-          ticks, meals, workouts, weight, brisk minutes, period days if you use that, measurements, the dates you took
-          photos (not the photos), and blood results with any notes.
+          ticks, meals, workouts, weight, brisk minutes, period days if you use that, measurements,{' '}
+          {bloods
+            ? 'the dates you took photos (not the photos), and blood results with any notes'
+            : 'and the dates you took photos (not the photos)'}
+          .
+        </small>
+        <h2>Reminders, if you switch them on</h2>
+        <small>
+          For each phone: the reminder times, the phone's time zone, the dates reminders were last sent, and the address
+          and encryption keys its push service (Apple, Google, Mozilla or Microsoft, depending on the phone) gave it for
+          notifications. The notification itself says only that it is time to look at your plan. It is encrypted, so the
+          push service can see that one was sent and when, but not what it says.
         </small>
         <h2>Where</h2>
         <small>

@@ -29,7 +29,8 @@ export function MealSheet({ slot: sl }: { slot: Slot }): ReactNode {
           <span className="lbl">
             <b>{o.n}</b>
             <small className="num">
-              About {o.kcal} kcal · {o.p} g protein
+              About {cfg().settings.track.kcal ? `${o.kcal} kcal · ` : ''}
+              {o.p} g protein
             </small>
           </span>
         </button>
@@ -109,7 +110,9 @@ export function FoodSheet(): ReactNode {
       <h2>Add food</h2>
       <Input label="What was it" value={n} onChange={setN} placeholder="e.g. latte, restaurant meal" />
       <div className="grid2">
-        <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
+        {cfg().settings.track.kcal ? (
+          <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
+        ) : null}
         <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
       </div>
       <button type="button" className="btn" onClick={() => A.addFood(n, num(k), num(p))}>

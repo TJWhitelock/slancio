@@ -1,6 +1,7 @@
 // Sheets for the account and its data: restore, backup, sign out, delete everything, reset the plan.
 import { useRef, useState, type ReactNode } from 'react';
 import * as A from '../../lib/actions.ts';
+import { hasBloods } from '../../lib/plan.ts';
 import { pendingCount } from '../../lib/journal.ts';
 import { deleteAccountData, signOut } from '../../lib/sync.ts';
 import { fail, toast } from '../../lib/ui.ts';
@@ -105,7 +106,8 @@ export function DeleteAllSheet(): ReactNode {
     <>
       <h2>Delete all my data?</h2>
       <small>
-        This permanently removes your plan, every logged day, your weight, measurements and blood results from your
+        This permanently removes your plan, every logged day,{' '}
+        {hasBloods() ? 'your weight, measurements and blood results' : 'your weight and measurements'} from your
         account, then signs you out. It can't be undone. If you want a copy, save a backup file first.
       </small>
       <Input label="Type DELETE to confirm" value={word} onChange={setWord} max={10} />

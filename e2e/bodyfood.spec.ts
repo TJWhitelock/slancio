@@ -1,0 +1,254 @@
+// Phase 15, body and food by choice: weigh-ins, body measurements and calories each have their own switch; Eat puts
+// meals first with protein up front; quick protein adds; and one weigh-in sheet used from Today and Progress.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { fixtureProfile } from './fixture.ts';
+
+async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  // A Monday: the test plan weighs in on Mondays.
+  const n = new Date();
+  await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0));
+  await page.goto('/');
+  const welcome = page.getByText('Import a profile file');
+  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
+  if (await welcome.isVisible()) {
+    await welcome.click();
+    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.click('text=Import and start');
+  }
+  await expect(page.locator('#tabs')).toBeVisible();
+  return page;
+}
+async function trackPage(page: Page): Promise<void> {
+  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^What you track/ }).click();
+}
+
+test('weigh-ins, body measurements and calories each have a switch', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'switches@example.com');
+  await page.click('#tabs button:has-text("Today")');
+  const weighRow = page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' });
+  await expect(weighRow).toHaveCount(1);
+  await trackPage(page);
+  for (const n of ['Weigh-ins', 'Body measurements and photos', 'Show calories'])
+    await expect(page.getByRole('switch', { name: n })).toBeVisible();
+  await page.getByRole('switch', { name: 'Weigh-ins' }).click();
+  await expect(page.getByRole('switch', { name: 'Weigh-ins' })).toHaveAttribute('aria-checked', 'false');
+  await page.click('#tabs button:has-text("Today")');
+  await expect(weighRow).toHaveCount(0);
+  // Protein only: no calorie numbers on Eat.
+  await trackPage(page);
+  await page.getByRole('switch', { name: 'Show calories' }).click();
+  await page.click('#tabs button:has-text("Eat")');
+  await expect(page.locator('.macro[data-k="kcal"]')).toHaveCount(0);
+  await expect(page.locator('ul.meals')).not.toContainText('kcal');
+  await page.getByRole('button', { name: '+20 g protein' }).click();
+  await expect(page.locator('#app')).not.toContainText('kcal');
+  await page.getByRole('button', { name: 'Add a snack, drink or meal out' }).click();
+  await expect(page.locator('#sheet').getByLabel('Protein (g)')).toBeVisible();
+  await expect(page.locator('#sheet').getByLabel('Calories')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  // …nor in Settings.
+  await page.click('#top button[aria-label="Settings"]');
+  await expect(page.getByRole('button', { name: /^Targets and dates/ })).not.toContainText('kcal');
+  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  await expect(page.getByLabel('Calories a day')).toHaveCount(0);
+  await expect(page.getByLabel('Protein a day (g)')).toBeVisible();
+  // With weigh-ins and measurements both off, Progress has nothing to log about the body, so it doesn't offer it.
+  await trackPage(page);
+  const bodySw = page.getByRole('switch', { name: 'Body measurements and photos' });
+  await expect(bodySw).toHaveAttribute('aria-checked', 'true'); // the test plan predates the switch
+  await bodySw.click();
+  await expect(bodySw).toHaveAttribute('aria-checked', 'false');
+  await page.click('#tabs button:has-text("Progress")');
+  await expect(page.getByRole('radio', { name: 'Log body' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Weight trend' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Waist and hips' })).toHaveCount(0);
+  // Measurements back on: Log body shows them, and no weight box.
+  await trackPage(page);
+  await page.getByRole('switch', { name: 'Body measurements and photos' }).click();
+  await page.click('#tabs button:has-text("Progress")');
+  await page.getByRole('radio', { name: 'Log body' }).click();
+  await expect(page.getByLabel('Waist (cm)')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(0);
+  await page.context().close();
+});
+
+test('Eat puts the meals first, protein up front, and the rest of the macros on request', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'eatorder@example.com');
+  await page.click('#tabs button:has-text("Eat")');
+  const plan = page.getByRole('region', { name: 'Your plan today' });
+  const totals = page.getByRole('region', { name: 'Today’s totals' });
+  const py = (await plan.boundingBox())?.y ?? 0,
+    ty = (await totals.boundingBox())?.y ?? 0;
+  expect(py).toBeLessThan(ty);
+  await expect(totals.locator('.macro[data-k="p"]')).toBeVisible();
+  await expect(totals.locator('.macro[data-k="c"]')).toHaveCount(0);
+  await totals.getByRole('button', { name: /carbs, fat and fibre/ }).click();
+  await expect(totals.locator('.macro[data-k="c"]')).toBeVisible();
+  // One tap adds protein, and it counts straight away.
+  const p = totals.locator('.macro[data-k="p"] .v');
+  const before = await p.innerText();
+  await page.getByRole('button', { name: '+20 g protein' }).click();
+  await expect(p).not.toHaveText(before);
+  await expect(p).toHaveText(/^20\b/);
+  // It says so, with Undo, which takes it off again.
+  await expect(page.locator('#toast')).toContainText('Added 20 g protein');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(p).toHaveText(before);
+  await page.context().close();
+});
+
+test('one weigh-in sheet, from Today and from Progress', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'weighin@example.com');
+  await page.click('#tabs button:has-text("Today")');
+  const row = page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' });
+  await row.getByRole('button').first().click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('heading', { name: 'Morning weigh-in' })).toBeVisible();
+  const box = sheet.getByLabel('Weight in kg');
+  await box.fill('67.5');
+  await sheet.getByRole('button', { name: '+0.1 kg' }).click();
+  await expect(box).toHaveValue('67.6');
+  await sheet.getByRole('button', { name: '−0.1 kg' }).click();
+  await sheet.getByRole('button', { name: '−0.1 kg' }).click();
+  await expect(box).toHaveValue('67.4');
+  await sheet.getByRole('button', { name: '+0.1 kg' }).click();
+  await sheet.getByRole('button', { name: '+0.1 kg' }).click();
+  // A blank or impossible weight is refused, not saved as "no weigh-in"; the steps wait for a number.
+  await box.fill('');
+  await expect(sheet.getByRole('button', { name: '+0.1 kg' })).toBeDisabled();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('more than 20 and less than 300');
+  await box.fill('725');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('alert')).toHaveCount(1); // said once
+  await expect(sheet.getByRole('alert')).toContainText('less than 300');
+  await box.fill('67.6');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  // The row folds into Done: focus stays nearby on "Show done" (not sent up to the top of the page).
+  await expect(page.getByRole('button', { name: /^Show done/ })).toBeFocused();
+  await expect(page.locator('ul.timeline, ul[aria-label="Done"]').first()).toBeVisible();
+  // The next weigh day (Wednesday) starts from the last weight.
+  await page.locator('.daynav .dayb').nth(2).click();
+  await row.getByRole('button').first().click();
+  await expect(sheet.getByLabel('Weight in kg')).toHaveValue('67.6');
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  // Progress uses the same sheet, for today, without changing the day picked on Today.
+  await page.click('#tabs button:has-text("Progress")');
+  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  await expect(page.locator('#sheet').getByLabel('Weight in kg')).toHaveValue('67.6');
+  await expect(page.locator('#sheet')).toContainText('Clear this weigh-in'); // today's own weigh-in
+  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
+  await page.click('#tabs button:has-text("Today")');
+  await expect(page.locator('.daynav .dayb').nth(2)).toHaveAttribute('aria-current', 'date'); // still Wednesday
+  await page.context().close();
+});
+
+test('clearing a weigh-in can be undone, and saving from the first-week card keeps focus on the page', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'firstweigh@example.com');
+  await page.click('#tabs button:has-text("Progress")');
+  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByLabel('Weight in kg').fill('70.2');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  // The first-week card has gone (there is data now); focus lands on a heading, not lost to the page.
+  await expect.poll(() => page.evaluate(() => /^H[12]$/.test(document.activeElement?.tagName ?? ''))).toBe(true);
+  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  await expect(sheet.getByLabel('Weight in kg')).toHaveValue('70.2');
+  await sheet.getByRole('button', { name: 'Clear this weigh-in' }).click();
+  await expect(page.locator('#toast')).toContainText('Weigh-in cleared');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  await expect(sheet.getByLabel('Weight in kg')).toHaveValue('70.2');
+  await expect(sheet.getByRole('button', { name: 'Clear this weigh-in' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  // Log body refuses a typo rather than deleting the weigh-in.
+  await page.getByRole('radio', { name: 'Log body' }).click();
+  const lb = page.getByLabel(/^Weight on .* in kg$/);
+  await lb.fill('725');
+  await lb.blur();
+  await expect(page.getByRole('alert')).toContainText('less than 300');
+  await page.getByRole('radio', { name: 'Charts' }).click();
+  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  await expect(sheet.getByLabel('Weight in kg')).toHaveValue('70.2');
+  await page.context().close();
+});
+
+test('set-up: weigh-ins without daily habits get their own part, and protein only shows no calories', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: 'setupweigh@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build my plan' }).click();
+  for (const n of ['Training', 'Study', 'Daily habits', 'Show calories'])
+    await page.getByRole('switch', { name: n }).click();
+  const next = page.getByRole('button', { name: 'Next' });
+  await next.click(); // the week
+  await expect(page.getByRole('heading', { level: 2, name: 'Training' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Your study' })).toHaveCount(0);
+  await next.click(); // goal and targets
+  await expect(page.getByRole('heading', { name: 'Your goal' })).toBeVisible();
+  await page.getByRole('radio').first().click();
+  await expect(page.getByRole('heading', { name: 'Food targets' })).toBeVisible();
+  await expect(page.locator('#app')).not.toContainText('kcal');
+  await page.getByRole('button', { name: 'Set my own numbers' }).click();
+  await expect(page.getByLabel('Calories a day')).toHaveCount(0);
+  await expect(page.getByLabel('Protein a day (g)')).toBeVisible();
+  // The calculator, filled in, suggests protein and says nothing about calories.
+  await page.getByRole('button', { name: /^Sex/ }).click();
+  await page.getByRole('radio', { name: 'Female' }).click();
+  await page.getByLabel('Age').fill('30');
+  await page.getByLabel('Height (cm)').fill('165');
+  await page.getByLabel('Weight (kg)').fill('62');
+  await expect(page.getByText(/^Suggested: /)).toBeVisible();
+  await expect(page.locator('#app')).not.toContainText('kcal');
+  await expect(page.locator('#app')).not.toContainText('resting estimate');
+  await expect(page.getByRole('heading', { name: 'Weigh-ins' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Weigh-in days' })).toBeVisible();
+  await expect(page.getByLabel(/^Steps a day/)).toHaveCount(0);
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Check your plan' })).toBeVisible();
+  await expect(page.locator('#app')).not.toContainText('kcal');
+  await ctx.close();
+});
+
+test('in MyFitnessPal mode, Eat starts with the totals, and quick adds go once totals are in', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'mfporder@example.com');
+  await trackPage(page);
+  await page.getByLabel('MyFitnessPal totals').check();
+  await page.click('#tabs button:has-text("Eat")');
+  const plan = page.getByRole('region', { name: 'Your plan today' });
+  const totals = page.getByRole('region', { name: 'Today’s totals' });
+  expect((await totals.boundingBox())?.y ?? 0).toBeLessThan((await plan.boundingBox())?.y ?? 0);
+  await expect(page.getByRole('button', { name: '+20 g protein' })).toBeVisible();
+  await totals.getByRole('button', { name: 'Enter MyFitnessPal totals' }).click();
+  await page.locator('#sheet').getByLabel('Protein (g)').fill('110');
+  await page.locator('#sheet').getByRole('button', { name: 'Save totals' }).click();
+  await expect(page.getByRole('button', { name: '+20 g protein' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add a snack, drink or meal out' })).toHaveCount(0);
+  await expect(page.locator('#app')).toContainText("food added here isn't counted");
+  await page.context().close();
+});

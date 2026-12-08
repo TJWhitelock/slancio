@@ -106,7 +106,7 @@ test('from the exercise editor, the demo goes back to the editor, and is hidden 
 test('the whole-workout view has How to do it for each open exercise', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.getByRole('button', { name: 'Show whole workout' }).click();
+  await page.getByRole('button', { name: 'Whole workout' }).click();
   const first = page.locator('section.card.acc.open').first();
   const name = (await first.locator('.acch .tt').innerText()).replace(/^\d+\.\s*/, '').trim();
   await first.getByRole('button', { name: `How to do it: ${name}` }).click();

@@ -3,8 +3,10 @@ import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import { KINDS } from '../../../shared/model/defaults.ts';
 import type { Kind } from '../../../shared/model/types.ts';
+import { cfg } from '../../lib/docs.ts';
 import { closeSheet } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
+import { ChoiceField } from '../pickers.tsx';
 
 export const Cancel = ({ l = 'Cancel' }: { l?: string }): ReactNode => (
   <button type="button" className="btn ghost" onClick={closeSheet}>
@@ -21,16 +23,7 @@ export const KindSelect = ({
   onChange: (k: Kind) => void;
   kinds: Kind[];
 }): ReactNode => (
-  <label className="f">
-    Type
-    <select value={value} onChange={(e) => onChange(e.target.value as Kind)}>
-      {kinds.map((k) => (
-        <option key={k} value={k}>
-          {KINDS[k]}
-        </option>
-      ))}
-    </select>
-  </label>
+  <ChoiceField label="Type" value={value} items={kinds.map((k) => ({ v: k, l: KINDS[k] }))} onChange={onChange} />
 );
 
 /** The five macro boxes, as typed text. */
@@ -49,13 +42,14 @@ export const macroNums = (o: MacroText) => ({
   f: num(o.f),
   fi: num(o.fi),
 });
+/** The macro boxes. Calories are left out when they're switched off; any number already there is kept as it is. */
 export function MacroFields({ v, set }: { v: MacroText; set: (v: MacroText) => void }): ReactNode {
   const f = (k: keyof MacroText, l: string) => (
     <Input type="number" key={k} label={l} value={v[k]} onChange={(x) => set({ ...v, [k]: x })} mode="numeric" />
   );
   return (
     <div className="grid2">
-      {f('kcal', 'Calories')}
+      {cfg().settings.track.kcal ? f('kcal', 'Calories') : null}
       {f('p', 'Protein (g)')}
       {f('c', 'Carbs (g)')}
       {f('f', 'Fat (g)')}

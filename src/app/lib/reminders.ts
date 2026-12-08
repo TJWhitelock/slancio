@@ -43,7 +43,7 @@ export function starterItems(): StarterItem[] {
       l: 'Start a workout from the Train tab',
       on: days.some((d) => !!readDay(d).gym?.choice && readDay(d).gym?.choice !== 'none'),
     });
-  if (t.habits) out.push({ l: 'Add your first weigh-in', on: days.some((d) => !!readDay(d).w) });
+  if (t.weight) out.push({ l: 'Add your first weigh-in', on: days.some((d) => !!readDay(d).w) });
   return out;
 }
 
@@ -57,8 +57,11 @@ export function reminders(today: string, showStarter: boolean): Reminder[] {
   }
   const lastM = lastMeasure(),
     lastP = lastPhoto();
-  if (w >= 1 && (!lastM || diffD(today, lastM) >= MEASURE_EVERY)) out.push({ k: 'meas', first: !lastM });
-  if (w >= 1 && (!lastP || diffD(today, lastP) >= PHOTO_EVERY)) out.push({ k: 'photo', first: !lastP });
+  // Measurements and photos only for someone who chose to track their body that way.
+  if (tracking().body) {
+    if (w >= 1 && (!lastM || diffD(today, lastM) >= MEASURE_EVERY)) out.push({ k: 'meas', first: !lastM });
+    if (w >= 1 && (!lastP || diffD(today, lastP) >= PHOTO_EVERY)) out.push({ k: 'photo', first: !lastP });
+  }
   const dismissed = body().checks;
   for (const card of cfg().cards)
     if (w >= card.from && w <= card.to && !dismissed[card.k]) out.push({ k: 'card', card });

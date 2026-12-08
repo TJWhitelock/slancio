@@ -1,4 +1,5 @@
 import type { MonthName } from '../limits.ts';
+import type { MealPrefs } from './prefs.ts';
 
 export type { DocName, MonthName } from '../limits.ts';
 export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
@@ -40,10 +41,16 @@ export interface MealOpt {
   kcal: number;
   p: number;
 }
+/** How a habit is logged: ticked (the default), counted (glasses of water), or in minutes (reading). */
+export type HabitType = 'tick' | 'count' | 'mins';
 export interface Habit {
   k: string;
   label: string;
   sub: string;
+  /** Left out for a tick. */
+  t?: 'count' | 'mins';
+  /** For a count or minutes: the day's goal. Reaching it counts as done. */
+  goal?: number;
 }
 export interface Pair {
   t: string;
@@ -81,6 +88,12 @@ export interface Track {
   study: boolean;
   habits: boolean;
   food: FoodTrack;
+  /** Weigh-ins, on their own switch (they used to come with the habits). */
+  weight: boolean;
+  /** Body measurements (waist, hips) and progress photos: reminders, and the measurements on Progress. */
+  body: boolean;
+  /** Calories shown beside protein. Off is protein-only: no calorie numbers or target anywhere. */
+  kcal: boolean;
 }
 export interface Settings extends Record<NumSetting, number> {
   start: string;
@@ -93,10 +106,20 @@ export interface Settings extends Record<NumSetting, number> {
   look: Look;
   /** When on, a light palette turns into its dark partner while the phone is in dark mode. */
   matchPhone: boolean;
+  /** The programme the workouts came from (its id), or '' for the person's own, and the answers it was built with. */
+  prog: string;
+  progLen: 30 | 45 | 60;
+  progPlace: 'gym' | 'home';
+  /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights, more study. */
+  taper: boolean;
   show: Record<string, boolean>;
   track: Track;
   goal: string;
   className: string;
+  /** What the person studies, for tagging study sessions (e.g. "Contract law"). Up to 12. */
+  subjects: string[];
+  /** The answers used to suggest weeks of meals: diet, budget, cooking time, foods to avoid and allergens. */
+  mealPrefs: MealPrefs;
 }
 export interface Copy {
   rules: Pair[];
@@ -118,6 +141,10 @@ export interface Cfg {
   flags: { bloods: boolean };
   copy: Copy;
   cards: Card[];
+  /** Exercises no longer in any workout (after a programme replaced them), kept so their history still has names. */
+  retired: Record<string, { n: string; u?: 'sec' }>;
+  /** Weeks planned as busy (their Mondays): a workout fewer and half the study target. */
+  busy: string[];
 }
 
 export interface Meas {
@@ -163,6 +190,8 @@ export interface Extra {
   done?: boolean;
   from?: string;
   src?: string;
+  /** The study subject, for study. */
+  sub?: string;
 }
 export interface SetLog {
   w?: number | null;
@@ -193,6 +222,14 @@ export interface Tick {
   m: number;
   k: Kind;
   l: string;
+  /** The study subject, when a study block was ticked by the timer with one chosen. */
+  sub?: string;
+}
+/** A study session timer that is running: when it started (ms since 1970), the study block it is for, the subject. */
+export interface Run {
+  at: number;
+  id?: string;
+  sub?: string;
 }
 export interface Day {
   t?: Record<string, Tick>;
@@ -202,12 +239,17 @@ export interface Day {
   skip?: Record<string, { to: string }>;
   off?: Off;
   period?: boolean;
+  /** On a Sunday: that week's review has been read. */
+  rv?: boolean;
   w?: number;
   brisk?: number;
   hab?: Record<string, boolean>;
+  /** Counts and minutes for habits that are counted or timed, by habit. */
+  habn?: Record<string, number>;
   gym?: GymLog;
   food?: Food[];
   mfp?: Mfp;
+  run?: Run;
 }
 export type Month = Record<string, Day>;
 

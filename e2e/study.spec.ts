@@ -42,17 +42,17 @@ test('correct the time of a ticked study block', async ({ browser, baseURL }) =>
   await sheet.getByRole('button', { name: 'Save the time' }).click();
   await expect(sheet).toContainText('Logged: 45 min');
   await sheet.getByRole('button', { name: '+15 min' }).click();
-  await expect(sheet).toContainText('Logged: 60 min');
+  await expect(sheet).toContainText('Logged: 1 h');
   // Nonsense is refused, with a message beside the form.
   await sheet.getByLabel('Or type the minutes').fill('0');
   await sheet.getByRole('button', { name: 'Save the time' }).click();
   await expect(sheet.getByText('Enter between 1 minute and 24 hours')).toHaveCount(1); // shown once, not twice
-  await expect(sheet).toContainText('Logged: 60 min');
+  await expect(sheet).toContainText('Logged: 1 h');
   await sheet.getByRole('button', { name: '−15 min' }).click();
   await expect(sheet).toContainText('Logged: 45 min');
   await page.keyboard.press('Escape');
   // Today shows the corrected time, not the block's planned hour.
-  await expect(row).toContainText('0.8 h');
+  await expect(row).toContainText('45 min');
   await tickBtn.click(); // untick, for the next run
   await page.context().close();
 });
@@ -62,7 +62,7 @@ test('the Study tab shows this week and this month', async ({ browser, baseURL }
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Study")');
   const card = page.getByRole('region', { name: 'This week' });
-  await expect(card).toContainText(/\d+(\.\d)? of \d+(\.\d)? h/);
+  await expect(card).toContainText(/(\d+ h|\d+ min|\d+ h \d+ min) of \d+(\.\d)? h/);
   await expect(card).toContainText('This month');
   await expect(page.getByRole('heading', { name: 'Hours by week' })).toBeVisible();
   await page.context().close();

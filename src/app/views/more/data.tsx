@@ -2,11 +2,19 @@
 import type { ReactNode } from 'react';
 import { today } from '../../../shared/model/dates.ts';
 import { account } from '../../lib/sync.ts';
+import { hasBloods } from '../../lib/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { SyncNote } from '../../components/SyncBar.tsx';
 
 import { Back } from './parts.tsx';
+
+const SHEETS: { k: A.CsvKind; l: string }[] = [
+  { k: 'lifts', l: 'Lifts' },
+  { k: 'weigh', l: 'Weigh-ins' },
+  { k: 'study', l: 'Study' },
+  { k: 'food', l: 'Food' },
+];
 
 export function Data(): ReactNode {
   return (
@@ -32,9 +40,24 @@ export function Data(): ReactNode {
           Restore a backup or import a profile
         </button>
         <small>
-          A backup file holds your health data (weight, measurements, blood results) as plain text. Keep it somewhere
-          private, and don't send it by email.
+          A backup file holds your health data (weight, measurements{hasBloods() ? ', blood results' : ''}) as plain
+          text. Keep it somewhere private, and don't send it by email.
         </small>
+      </section>
+      <section className="card">
+        <h2>Download as spreadsheets</h2>
+        <small>
+          What you've logged, as CSV files that open in Excel, Numbers or Google Sheets. Your plan isn't included: use a
+          backup for that.
+        </small>
+        <div className="grid2">
+          {SHEETS.map((x) => (
+            <button key={x.k} type="button" className="btn ghost" onClick={() => A.saveCsv(x.k)}>
+              {x.l}
+            </button>
+          ))}
+        </div>
+        <small>Like a backup, these hold health data. Keep them somewhere private.</small>
       </section>
       <section className="card">
         <h2>Share my plan as a profile</h2>

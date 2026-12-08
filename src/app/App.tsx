@@ -112,14 +112,17 @@ export function App(): ReactNode {
     if (t) touch.current = { x: t.clientX, y: t.clientY, t: Date.now() };
   };
   const onEnd = (e: TouchEvent): void => {
+    // Only the day strip takes a swipe (a week at a time), so nothing else on the page, such as the exercise chips,
+    // fights it.
     if (ui.sheet || !showDays()) return;
-    if ((e.target as Element).closest('.scroll,.exnav,.restdock,input,select,textarea,.chart,#tabs,#rest')) return;
+    const on = (e.target as Element).closest('.daynav');
+    if (!on) return;
     const t = e.changedTouches[0];
     if (!t) return;
     const dx = t.clientX - touch.current.x,
       dy = t.clientY - touch.current.y;
     if (Date.now() - touch.current.t < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 40)
-      setUi({ date: addD(ui.date, dx < 0 ? 1 : -1), gymStep: 0 });
+      setUi({ date: addD(ui.date, dx < 0 ? 7 : -7), gymStep: 0 });
   };
   const viewKey = `${ui.tab}|${ui.morePage ?? ''}|${ui.progressView}|${showDays() ? ui.date : ''}|${ui.gymStep}`;
   return (

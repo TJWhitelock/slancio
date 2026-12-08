@@ -1,4 +1,5 @@
 import { today, wkStart } from './dates.ts';
+import { DEFAULT_PREFS } from './prefs.ts';
 import type { Block, Cfg, Exercise, Kind, Look, Slot } from './types.ts';
 
 /** A plan's shape. The standard plan is 26 weeks in three blocks: the first two weeks settle in, and the last week of
@@ -42,6 +43,8 @@ export const KINDS: Record<Kind, string> = {
   free: 'Free time',
 };
 export const OFFS = ['Holiday', 'Social event', 'Sick day'] as const;
+/** The most things one day can hold under "added for today". */
+export const MAX_EXTRA = 30;
 export const MAC = {
   p: ['Protein', 'protein', ' g'],
   kcal: ['Calories', 'kcal', ' kcal'],
@@ -201,6 +204,8 @@ export function defaultCfg(): Cfg {
       pilates: 1,
       exam: '',
       examName: '',
+      subjects: [],
+      mealPrefs: { ...DEFAULT_PREFS, allergens: [] },
       weeks: 26,
       weighDays: [1, 3, 5],
       carbs: 250,
@@ -209,8 +214,12 @@ export function defaultCfg(): Cfg {
       brisk: 150,
       look: 'berry',
       matchPhone: true,
+      taper: true,
+      prog: '',
+      progLen: 45,
+      progPlace: 'gym',
       show: { steps: true, brisk: true, weigh: true, period: false },
-      track: { train: true, study: true, habits: true, food: 'meals' },
+      track: { train: true, study: true, habits: true, food: 'meals', weight: true, body: false, kcal: true },
       goal: '',
       className: 'Class',
     },
@@ -300,6 +309,8 @@ export function defaultCfg(): Cfg {
     flags: { bloods: false },
     copy: { rules: [], guide: [], foodTips: [], tipsTitle: '', kcalNote: '', classNote: '' },
     cards: [],
+    retired: {},
+    busy: [],
   };
 }
 
@@ -350,6 +361,83 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
   curl: { rest: SM, cue: 'Elbows pinned to your sides. Lower slowly.' },
   deadbug: { rest: SM, cue: 'Press your lower back into the floor. Lower the opposite arm and leg slowly.' },
   plank: { rest: SM, cue: 'Elbows under shoulders, squeeze your glutes, and hold a straight line.' },
+  // Exercises the programmes add.
+  bench: {
+    rest: BIG,
+    warm: true,
+    cue: 'Shoulder blades squeezed back, feet planted. Lower to mid-chest and press up.',
+  },
+  dbbench: {
+    rest: BIG,
+    warm: true,
+    cue: 'Shoulder blades back. Lower the dumbbells to chest level with elbows at about 45 degrees.',
+  },
+  gobletsquat: {
+    rest: BIG,
+    warm: true,
+    cue: 'Hold the dumbbell at your chest, elbows in. Sit down between your hips with a tall chest.',
+  },
+  dbrdl: {
+    rest: BIG,
+    warm: true,
+    cue: 'Push your hips back with soft knees, dumbbells close to your legs, back flat.',
+  },
+  dbhipthrust: {
+    rest: BIG,
+    warm: true,
+    cue: 'Dumbbell on your hips, chin tucked. Drive up until your body is straight and pause.',
+  },
+  bhipthrust: {
+    rest: BIG,
+    warm: true,
+    cue: 'Most of the weight on the front leg; the back foot only steadies you. Pause at the top.',
+  },
+  slhipthrust: { rest: SM, cue: 'One foot down, the other knee up. Drive through the heel and keep the hips level.' },
+  inclinedb: { rest: BIG, cue: 'Bench at a low incline. Lower with control to the upper chest and press up together.' },
+  pullup: { rest: BIG, cue: 'Start from a dead hang, pull your chest towards the bar, and lower all the way.' },
+  csrow: { rest: SM, cue: 'Chest on an incline bench. Pull your elbows back past your body and squeeze.' },
+  dip: { rest: BIG, cue: 'Lean slightly forward and lower until your upper arms are level, then press up.' },
+  cgdbbench: { rest: BIG, cue: 'Dumbbells touching and elbows tucked in. Lower to your chest and press up.' },
+  legpresshigh: {
+    rest: BIG,
+    cue: 'Feet high on the platform. Lower until your hips start to tuck, then push through your heels.',
+  },
+  legcurl: { rest: SM, cue: 'Hips pressed down. Curl your heels towards you and lower slowly.' },
+  seatedlegcurl: { rest: SM, cue: 'Pad just above your ankles. Curl down fully and control the way back.' },
+  towelcurl: {
+    rest: SM,
+    cue: 'Hips up in a bridge. Slide your heels in on the towels without letting your hips drop.',
+  },
+  slrdl: { rest: SM, cue: 'Hinge on one leg with the other leg straight behind you. Keep your hips square.' },
+  calf: { rest: SM, cue: 'Full stretch at the bottom, pause at the top, no bouncing.' },
+  slcalf: { rest: SM, cue: 'On a step, one foot. Lower your heel all the way, then rise as high as you can.' },
+  pushdown: { rest: SM, cue: 'Elbows at your sides. Push down until your arms are straight and control the return.' },
+  ohext: { rest: SM, cue: 'Elbows pointing up and close in. Lower behind your head and extend.' },
+  reardelt: { rest: SM, cue: 'Hinge forward with a flat back. Lift the dumbbells out to the sides with soft elbows.' },
+  splitsquat: { rest: SM, cue: 'Split stance. Lower the back knee towards the floor and push through the front foot.' },
+  hammer: { rest: SM, cue: 'Thumbs up and elbows at your sides. Lower slowly.' },
+  sideplank: { rest: SM, cue: 'Elbow under your shoulder, hips lifted, body in a straight line.' },
+  walklunge: { rest: SM, cue: 'Long steps, upright body. The back knee comes close to the floor each step.' },
+  stepup: { rest: SM, cue: 'Whole foot on the box. Push through that heel and step down slowly.' },
+  legext: { rest: SM, cue: 'Straighten your legs fully, pause, and lower with control.' },
+  hegoblet: { rest: SM, cue: 'Heels on a small plate or wedge. Squat deep with your knees travelling forward.' },
+  sideabd: { rest: SM, cue: 'Lying on your side, lift the top leg slightly back and up. Do not roll backwards.' },
+  goodmorning: {
+    rest: SM,
+    cue: 'A light dumbbell at your chest. Hinge at the hips with a flat back, then stand tall.',
+  },
+  fly: { rest: SM, cue: 'Soft elbows. Bring your hands together in a wide arc and control the return.' },
+  dbfly: { rest: SM, cue: 'Soft elbows. Open your arms wide until you feel a stretch, then bring them together.' },
+  dbrdllight: {
+    rest: SM,
+    cue: 'A lighter dumbbell Romanian deadlift: hips back, soft knees, squeeze your glutes to stand.',
+  },
+  pullorpull: {
+    rest: BIG,
+    warm: true,
+    cue: 'Pull your elbows down to your sides and your chest towards the bar. Lower all the way.',
+  },
+  pullthrough: { rest: SM, cue: 'Face away from the cable. Hinge back, then drive your hips forward and squeeze.' },
 };
 export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } {
   const m = META[e.id];

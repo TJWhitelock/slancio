@@ -68,7 +68,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     (await db(a)).some((r) => r.user === alex && r.name === 'cfg'),
   );
   check('her plan is on screen', (await a.innerText('#app')).includes(MARK.block));
-  await a.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
+  await a.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
   await a.waitForTimeout(1700);
   check(
     'ticking a row saves a day to her account',
@@ -86,14 +86,10 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   );
   await t.click('text=Build my plan');
   check('set-up starts by asking what to track', (await t.locator('text=What do you want to track?').count()) === 1);
-  await t.click('button:has-text("Next")');
-  await t.click('button:has-text("Next")');
+  await t.click('button:has-text("Next")'); // to Your week
   await t.fill('input[placeholder="e.g. Reformer Pilates"]', 'Spin');
-  await t.click('button:has-text("Next")');
-  await t.fill('input[type=number] >> nth=0', '5');
-  await t.click('button:has-text("Next")'); // to Your goal
-  await t.click('button:has-text("Next")'); // to Food targets
-  await t.click('button:has-text("Next")'); // to Daily habits
+  await t.getByLabel('Study hours a week').fill('5');
+  await t.click('button:has-text("Next")'); // to Goal and targets
   await t.click('button:has-text("Next")'); // to Check your plan
   check('set-up shows a plan preview before creating it', (await t.locator('text=Check your plan').count()) === 1);
   await t.click('text=Create my plan');
@@ -134,14 +130,14 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     };
     await showYesterday(bp);
     await bp.waitForTimeout(300);
-    // Done things fold away, so count them from "Your day".
+    // Done things fold away, so count them from the sticky bar (always in the page).
     const doneOf = async (p: Page): Promise<number> =>
-      Number((await p.locator('#yd-h').locator('xpath=..').locator('small').innerText()).match(/^(\d+)/)?.[1] ?? -1);
+      Number(((await p.locator('.todaybar b').textContent()) ?? '').match(/^(\d+)/)?.[1] ?? -1);
     const bBefore = await doneOf(bp);
-    await bp.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
+    await bp.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
     await bp.waitForTimeout(2600);
     const aBefore = await doneOf(a);
-    await a.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
+    await a.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
     await a.waitForTimeout(3500);
     await a.reload();
     await a.waitForTimeout(1500);
@@ -157,7 +153,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await tab(a, 'Train');
   check('the gym screen shows her workout', (await a.innerText('#app')).includes(MARK.workout));
   await a.click('button:has-text("Start workout")');
-  await a.click('button:has-text("+") >> nth=0');
+  await a.getByRole('button', { name: 'More weight' }).first().click();
   await a.click('button[aria-label="Set 1 done"]');
   await a.waitForTimeout(400);
   check(
@@ -165,11 +161,11 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     (await a.locator('section.card .restdock').count()) === 1,
   );
   await a.click('.restdock button:has-text("Skip")');
-  await a.click('text=Show whole workout');
+  await a.click('text=Whole workout');
 
   // Food, offline and then back online.
   await tab(a, 'Eat');
-  const firstMeal = (p: Page) => p.getByRole('button', { name: /^Had this/ }).first();
+  const firstMeal = (p: Page) => p.locator('ul.meals li.row > button.rowbtn').first();
   if ((await firstMeal(a).getAttribute('aria-pressed')) === 'true') await firstMeal(a).click(); // start from not had
   await expect(firstMeal(a)).toHaveAttribute('aria-pressed', 'false');
   await mode(a, 'down');
@@ -208,7 +204,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.keyboard.press('Escape');
   await a.waitForTimeout(200);
   check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
-  await a.click('text=‹ Settings');
+  await a.locator('button.back').click();
   const bg = async () =>
     (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).trim();
   await a.click('button[aria-label^="Night palette"]');
@@ -230,7 +226,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   // Injection: hostile text shows as text and never runs.
   const evil = '<img src=x onerror="window.__pwned=1">';
   await tab(a, 'Today');
-  await a.click('text=+ Add something');
+  await a.getByRole('button', { name: 'Add something to today' }).click();
   await a.fill('label:has-text("What is it") input', evil);
   await a.click('button:has-text("Add it")');
   await a.waitForTimeout(2500);
@@ -248,7 +244,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('#toast button:has-text("Undo")');
   await a.waitForTimeout(300);
   check('removing something offers Undo, and Undo puts it back', gone && (await a.innerText('#app')).includes(evil));
-  await a.click('text=+ Add something');
+  await a.getByRole('button', { name: 'Add something to today' }).click();
   await a.click('button:has-text("Add it")');
   await a.waitForTimeout(200);
   check(

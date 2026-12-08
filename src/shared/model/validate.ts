@@ -3,12 +3,15 @@
 // so a damaged or malicious file cannot put code or odd values into the app.
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
-import { KINDS, LOOKS, OFFS, SLOTS, defaultCfg } from './defaults.ts';
+import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
+import { PROGRAMMES } from './programmes.ts';
+import { cleanPrefs } from './prefs.ts';
 import {
   NUM_SETTINGS,
   type Look,
   type AnyStored,
   type Block,
+  type Habit,
   type Body,
   type Card,
   type Cfg,
@@ -33,6 +36,8 @@ const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
 const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
 
+/** A study subject: text only, trimmed, at most 40 characters ('' if none). */
+const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
 export const cleanText = (v: unknown, n = 120): string =>
   (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '')
     // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point of this line
@@ -49,6 +54,11 @@ export const cleanTime = (v: unknown): string =>
 export const cleanDate = (v: unknown): string | null =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && iso(pd(v)) === v ? v : null;
 export const asObject = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
+/** The highest goal a counted or timed habit can have, and the most a day can log for one. */
+export const MAX_HABIT_GOAL = 10_000;
+export const MAX_HABIT_NUM = 100_000;
+/** Keys the built-in daily items use on Today, so a habit can't take one. */
+const RESERVED_HABIT = new Set(['brisk', 'weigh', 'period']);
 export const asList = (v: unknown, n: number): unknown[] => (Array.isArray(v) ? v.slice(0, n) : []);
 const cleanKind = (v: unknown): Kind => (typeof v === 'string' && own(KINDS, v) ? (v as Kind) : 'routine');
 
@@ -91,18 +101,33 @@ export function cleanCfg(raw: unknown): Cfg {
         ? (OLD_COLOURS[s.accent] as Look)
         : 'berry';
   st.matchPhone = s.matchPhone !== false;
+  st.taper = s.taper !== false;
+  st.prog = typeof s.prog === 'string' && own(PROGRAMMES, s.prog) ? s.prog : '';
+  st.progLen = s.progLen === 30 || s.progLen === 60 ? s.progLen : 45;
+  st.progPlace = s.progPlace === 'home' ? 'home' : 'gym';
   st.goal = cleanText(s.goal, 200);
   st.className = cleanText(s.className, 30) || 'Class';
+  // Each subject once, whatever its case (the first spelling wins).
+  st.subjects = asList(s.subjects, 30)
+    .map(cleanSub)
+    .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
+    .slice(0, 12);
+  st.mealPrefs = cleanPrefs(s.mealPrefs);
   st.show = {};
   const sh = asObject(s.show);
   for (const k of Object.keys(sh).slice(0, 30)) if (cleanId(k)) st.show[k] = sh[k] !== false;
   // Missing or strange: everything on, food as meals, so plans from before this setting are unchanged.
   const tr = asObject(s.track);
+  const habitsOn = tr.habits !== false;
   st.track = {
     train: tr.train !== false,
     study: tr.study !== false,
-    habits: tr.habits !== false,
+    habits: habitsOn,
     food: tr.food === 'mfp' || tr.food === 'off' ? tr.food : 'meals',
+    // Added later: a plan from before keeps what it had (weigh-ins came with the habits; measurements were always on).
+    weight: typeof tr.weight === 'boolean' ? tr.weight : habitsOn,
+    body: tr.body !== false,
+    kcal: tr.kcal !== false,
   };
 
   const schedule: Record<number, Block[]> = {};
@@ -188,9 +213,17 @@ export function cleanCfg(raw: unknown): Cfg {
   const habits = asList(c.habits, 12)
     .map((x) => {
       const h = asObject(x);
-      return { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
+      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
+      // A count or minutes habit keeps a whole-number goal of 1 to 10,000; anything else is a tick.
+      if (h.t === 'count' || h.t === 'mins') {
+        out.t = h.t;
+        out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
+      }
+      return out;
     })
-    .filter((h) => h.k && h.label);
+    // Never one of the built-in daily items' keys; then each key once (the first valid one wins).
+    .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))
+    .filter((h, i, a) => a.findIndex((x) => x.k === h.k) === i);
   const cp = asObject(c.copy);
   const pair = (a: unknown): Pair[] =>
     asList(a, 12)
@@ -222,6 +255,15 @@ export function cleanCfg(raw: unknown): Cfg {
     for (const list of Object.values(schedule))
       for (const b of list)
         if ((b.label === 'Wake up' || b.label === 'Go to bed') && !b.e && b.kind === 'routine') b.kind = 'note';
+  // Names of exercises no longer in a workout, for their history: up to 120, short names only.
+  const retired: Cfg['retired'] = {},
+    rt = asObject(c.retired);
+  for (const k of Object.keys(rt).slice(0, 120)) {
+    const id = cleanId(k),
+      x = asObject(rt[k]),
+      n = cleanText(x.n, 80).trim();
+    if (id && n) retired[id] = x.u === 'sec' ? { n, u: 'sec' } : { n };
+  }
   return {
     v: 4,
     settings: st,
@@ -243,6 +285,17 @@ export function cleanCfg(raw: unknown): Cfg {
       classNote: cleanText(cp.classNote, 200),
     },
     cards,
+    retired,
+    // Busy weeks: Mondays only, each once, the latest 60.
+    busy: [
+      ...new Set(
+        asList(c.busy, 200)
+          .map(cleanDate)
+          .filter((x): x is string => !!x && new Date(`${x}T12:00:00`).getDay() === 1),
+      ),
+    ]
+      .sort()
+      .slice(-60),
   };
 }
 
@@ -284,7 +337,10 @@ export function cleanDay(raw: unknown): Day {
     o.t = {};
     for (const k of tk) {
       const x = asObject(t[k]);
-      if (cleanId(k)) o.t[k] = { m: cleanNum(x.m, 0, 1440) ?? 0, k: cleanKind(x.k), l: cleanText(x.l, 80) };
+      if (!cleanId(k)) continue;
+      o.t[k] = { m: cleanNum(x.m, 0, 1440) ?? 0, k: cleanKind(x.k), l: cleanText(x.l, 80) };
+      const sub = cleanSub(x.sub);
+      if (sub) o.t[k].sub = sub;
     }
   }
   const ml = asObject(r.meals);
@@ -310,7 +366,7 @@ export function cleanDay(raw: unknown): Day {
     const v = pk[sl] === 'out' ? 'out' : cleanId(pk[sl]);
     if (v) (o.pick ??= {})[sl] = v;
   }
-  const ex = asList(r.extra, 30);
+  const ex = asList(r.extra, MAX_EXTRA);
   if (ex.length) {
     o.extra = ex.map((y) => {
       const x = asObject(y);
@@ -327,6 +383,8 @@ export function cleanDay(raw: unknown): Day {
       if (f) q.from = f;
       const sr = cleanId(x.src);
       if (sr) q.src = sr;
+      const sub = cleanSub(x.sub);
+      if (sub) q.sub = sub;
       return q;
     });
   }
@@ -338,6 +396,17 @@ export function cleanDay(raw: unknown): Day {
   }
   if (typeof r.off === 'string' && (OFFS as readonly string[]).includes(r.off)) o.off = r.off as Off;
   if (r.period === true) o.period = true;
+  if (r.rv === true) o.rv = true;
+  // A running study timer: a start time between 2020 and 2100.
+  const run = asObject(r.run),
+    at = run.at;
+  if (typeof at === 'number' && at >= 1577836800000 && at <= 4102444800000) {
+    o.run = { at: Math.round(at) };
+    const id = cleanId(run.id),
+      sub = cleanSub(run.sub);
+    if (id) o.run.id = id;
+    if (sub) o.run.sub = sub;
+  }
   const w = cleanNum(r.w, 20, 300);
   if (w) o.w = w;
   const br = cleanNum(r.brisk, 0, 1440);
@@ -347,6 +416,12 @@ export function cleanDay(raw: unknown): Day {
   if (hk.length) {
     o.hab = {};
     for (const k of hk) if (cleanId(k) && hb[k] === true) o.hab[k] = true;
+  }
+  const hn = asObject(r.habn),
+    nk = Object.keys(hn).slice(0, 30);
+  for (const k of nk) {
+    const v = Math.round(cleanNum(hn[k], 0, MAX_HABIT_NUM) ?? 0);
+    if (cleanId(k) && v > 0) (o.habn ??= {})[k] = v;
   }
   if (r.gym && typeof r.gym === 'object') {
     const g = asObject(r.gym),

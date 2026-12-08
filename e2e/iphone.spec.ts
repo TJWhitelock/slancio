@@ -128,18 +128,20 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, true);
   // Check it really is showing a dark palette, so this test can't quietly end up testing a light one.
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn').first().click();
+  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
   // Done things fold away: open them to see the tick.
   await page.getByRole('button', { name: /^Show done/ }).click();
   expect(await tickContrast(page, '.tick.on')).toBeGreaterThanOrEqual(4.5);
   // The meal tick on Eat.
   await page.click('#tabs button:has-text("Eat")');
-  const had = page.getByRole('button', { name: /^Had this/ }).first();
+  const had = page.locator('ul.meals li.row > button.rowbtn').first();
   if ((await had.getAttribute('aria-pressed')) === 'true') await had.click(); // start from not had
   await expect(had).toHaveAttribute('aria-pressed', 'false');
   await had.click();
   await expect(had).toHaveAttribute('aria-pressed', 'true');
-  expect(await tickContrast(page, '.hadbtn[aria-pressed="true"] .tick.on')).toBeGreaterThanOrEqual(4.5);
+  expect(
+    await tickContrast(page, 'ul.meals li.row > button.rowbtn[aria-pressed="true"] .tick.on'),
+  ).toBeGreaterThanOrEqual(4.5);
   await had.click(); // put it back
   await page.context().close();
 });

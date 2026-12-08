@@ -1,0 +1,225 @@
+// Reminder notifications on this phone: one in the morning and one in the evening, sent by the server at the times
+// chosen. Each phone is set up on its own, and the notification says nothing from the plan.
+import { lsDel, lsPut, readJson, REMIND } from './storage.ts';
+import { account } from './sync.ts';
+
+export type Reminders = { morning: string | null; evening: string | null };
+export type ReminderState =
+  | { k: 'loading' }
+  | { k: 'unsupported' } // this browser can't show web notifications
+  | { k: 'install' } // iPhone or iPad: only works from the Home Screen
+  | { k: 'off-site' } // this Slancio has no reminder keys
+  | { k: 'blocked' } // notifications are switched off for this site
+  | { k: 'error' } // couldn't find out where reminders stand
+  | ({ k: 'ready' } & Reminders);
+/** What saving can come back with, besides a new state: the prompt was dismissed, or the save didn't reach the server. */
+export type SaveResult = ReminderState | { k: 'dismissed' } | { k: 'not-saved' };
+
+export const MORNING = '07:30',
+  EVENING = '21:00';
+/** What this phone last saved, so it can be sent again if the browser renews its subscription or the phone moves time
+ *  zone. Cleared on sign-out with everything else. */
+const SAVED = REMIND;
+
+const iOS = (): boolean =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const fromHome = (): boolean =>
+  matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+const tz = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** What this browser can do, before asking the server anything. */
+export function support(): 'ok' | 'unsupported' | 'install' {
+  const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (can) return 'ok';
+  return iOS() && !fromHome() ? 'install' : 'unsupported';
+}
+
+async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (method !== 'GET') {
+    headers['X-Slancio-Account'] = account;
+    headers['Content-Type'] = 'application/json';
+  }
+  return fetch(path, {
+    method,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'manual',
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+const fromB64u = (s: string): Uint8Array<ArrayBuffer> => {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+};
+/** True if the subscription was made with this site key (it changes if the keys are ever replaced). */
+function sameKey(sub: PushSubscription, key: string): boolean {
+  const had = sub.options?.applicationServerKey;
+  if (!had) return true; // the browser doesn't say, so assume it is
+  const a = new Uint8Array(had),
+    b = fromB64u(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+/** Forgets a subscription on the server and in the browser. If the server can't be reached, the push service will
+ *  answer the next reminder with "gone", and the server then removes it itself. */
+async function drop(sub: PushSubscription): Promise<void> {
+  await call('DELETE', '/api/push', { endpoint: sub.endpoint }).catch(() => undefined);
+  await sub.unsubscribe();
+}
+
+/** Found once, so a tap can go straight to the permission prompt without waiting on the network first. */
+let key: string | null | undefined, reg: ServiceWorkerRegistration | null | undefined;
+/** The phone's push registration. Gives up after a few seconds if the offline helper isn't running. */
+async function registration(): Promise<ServiceWorkerRegistration | null> {
+  reg ??= await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((ok) => setTimeout(() => ok(null), 5000)),
+  ]);
+  return reg;
+}
+async function siteKey(): Promise<string | null | 'error'> {
+  if (key !== undefined) return key;
+  try {
+    const r = await call('GET', '/api/push/key');
+    if (r.status === 404) return (key = null);
+    if (!r.ok) return 'error';
+    const v = (await r.json()) as { key?: unknown };
+    return typeof v.key === 'string' ? (key = v.key) : 'error';
+  } catch {
+    return 'error';
+  }
+}
+
+/** Where reminders stand on this phone. */
+export async function loadReminders(): Promise<ReminderState> {
+  const s = support();
+  if (s !== 'ok') return { k: s };
+  const k = await siteKey();
+  if (k === null) return { k: 'off-site' };
+  if (k === 'error') return { k: 'error' };
+  if (Notification.permission === 'denied') return { k: 'blocked' };
+  const r = await registration();
+  if (!r) return { k: 'unsupported' };
+  const sub = await r.pushManager.getSubscription();
+  if (!sub || !sameKey(sub, k)) return { k: 'ready', morning: null, evening: null };
+  try {
+    const res = await call('POST', '/api/push/get', { endpoint: sub.endpoint });
+    if (!res.ok) return { k: 'error' };
+    const v = (await res.json()) as Partial<Reminders> & { sub?: null };
+    return { k: 'ready', morning: v.morning ?? null, evening: v.evening ?? null };
+  } catch {
+    return { k: 'error' };
+  }
+}
+
+/** Sends this phone's subscription and times to the server, and remembers what was sent. */
+async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
+  const keys = sub.toJSON().keys ?? {},
+    zone = tz();
+  const r = await call('PUT', '/api/push', {
+    endpoint: sub.endpoint,
+    keys: { p256dh: keys.p256dh, auth: keys.auth },
+    tz: zone,
+    ...want,
+  });
+  if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, ...want }));
+  return r.ok;
+}
+
+/** Switches reminders on, off, or changes their times. Both off forgets this phone. Call it straight from a tap: the
+ *  permission prompt comes first, because browsers only allow it during the tap. */
+export async function saveReminders(want: Reminders): Promise<SaveResult> {
+  const on = !!(want.morning || want.evening);
+  if (on && Notification.permission !== 'granted') {
+    const p = await Notification.requestPermission();
+    if (p === 'denied') return { k: 'blocked' };
+    if (p !== 'granted') return { k: 'dismissed' };
+  }
+  const k = await siteKey();
+  if (k === null) return { k: 'off-site' };
+  if (k === 'error') return { k: 'not-saved' };
+  const r = await registration();
+  if (!r) return { k: 'unsupported' };
+  try {
+    let sub = await r.pushManager.getSubscription();
+    if (!on) {
+      if (sub) {
+        if (!(await call('DELETE', '/api/push', { endpoint: sub.endpoint })).ok) return { k: 'not-saved' };
+        await sub.unsubscribe();
+      }
+      lsDel(SAVED);
+      return { k: 'ready', morning: null, evening: null };
+    }
+    // Made with keys this site no longer uses: the push services would refuse it, so start again.
+    if (sub && !sameKey(sub, k)) {
+      await drop(sub);
+      sub = null;
+    }
+    sub ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
+    return (await send(sub, want)) ? { k: 'ready', ...want } : { k: 'not-saved' };
+  } catch {
+    return { k: 'not-saved' };
+  }
+}
+
+/** Sends a test reminder to this phone now. True if the push service took it. */
+export async function testReminder(): Promise<boolean> {
+  const sub = await (await registration())?.pushManager.getSubscription();
+  if (!sub) return false;
+  try {
+    return (await call('POST', '/api/push/test', { endpoint: sub.endpoint })).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** When the app opens: if this phone had reminders on, send them again when the browser has renewed its subscription
+ *  or the phone is in a different time zone, so they keep coming. Quiet: it never asks for anything. */
+export async function refreshReminders(): Promise<void> {
+  const was = readJson(SAVED);
+  if (!account || was.account !== account || support() !== 'ok' || Notification.permission !== 'granted') return;
+  const want: Reminders = {
+    morning: typeof was.morning === 'string' ? was.morning : null,
+    evening: typeof was.evening === 'string' ? was.evening : null,
+  };
+  if (!want.morning && !want.evening) return;
+  try {
+    const k = await siteKey(),
+      r = await registration();
+    if (typeof k !== 'string' || k === 'error' || !r) return;
+    let sub = await r.pushManager.getSubscription();
+    if (sub && !sameKey(sub, k)) {
+      await drop(sub);
+      sub = null;
+    }
+    sub ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
+    if (sub.endpoint !== was.endpoint || tz() !== was.tz) await send(sub, want);
+  } catch {
+    /* tried again next time the app opens */
+  }
+}
+
+/** On signing out: stop this phone's reminders, so the next person to use it doesn't get them. */
+export async function forgetThisPhone(): Promise<void> {
+  try {
+    if (support() !== 'ok') return;
+    const sub = await (await registration())?.pushManager.getSubscription();
+    if (sub) await drop(sub);
+  } catch {
+    /* signing out carries on regardless */
+  }
+}
+
+/** When someone else turns out to be signed in on this phone: stop the previous person's reminders here. The server
+ *  can't be told (that person is no longer signed in), so it forgets them when the push service says they're gone. */
+export async function unsubscribeOnly(): Promise<void> {
+  try {
+    if (support() !== 'ok') return;
+    await (await (await registration())?.pushManager.getSubscription())?.unsubscribe();
+  } catch {
+    /* nothing more to do */
+  }
+}

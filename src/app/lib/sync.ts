@@ -199,6 +199,8 @@ async function load(): Promise<void> {
     if (user && user !== account) {
       // A different person is signed in on this phone (or the copy's owner is unknown): drop it before showing anything.
       forgetPhoneCopy();
+      // And the previous person's reminders, so they don't arrive for the new one.
+      if (account) void import('./notify.ts').then((m) => m.unsubscribeOnly());
       account = user;
       lsPut(WHO, user);
     }
@@ -335,6 +337,11 @@ export async function deleteAccountData(): Promise<boolean> {
   return true;
 }
 export async function signOut(): Promise<void> {
+  // Stop this phone's reminders first (while still signed in), giving up after a few seconds.
+  await Promise.race([
+    import('./notify.ts').then((m) => m.forgetThisPhone()),
+    new Promise((ok) => setTimeout(ok, 3000)),
+  ]).catch(() => undefined);
   lsClear();
   try {
     for (const k of await caches.keys()) await caches.delete(k);

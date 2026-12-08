@@ -1,0 +1,171 @@
+// More: reminder notifications on this phone, in the morning and the evening.
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { TimeField } from '../../components/pickers.tsx';
+import {
+  EVENING,
+  loadReminders,
+  MORNING,
+  type Reminders,
+  type ReminderState,
+  type SaveResult,
+  saveReminders,
+  testReminder,
+} from '../../lib/notify.ts';
+import { toast } from '../../lib/ui.ts';
+
+import { Back } from './parts.tsx';
+
+const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
+  unsupported: 'This browser can’t show reminders. Try Slancio in Chrome, Edge, Firefox or Safari.',
+  install:
+    'On iPhone and iPad, reminders only work once Slancio is on your Home Screen. In Safari, tap Share, then Add to Home Screen, then open Slancio from there and come back to this page.',
+  'off-site': 'Reminders are not set up on this Slancio yet. The person who runs it can switch them on.',
+  blocked:
+    'Notifications are switched off for Slancio on this phone. Allow them in your phone’s or browser’s settings for this site, then come back to this page.',
+  error: 'Couldn’t reach Slancio to check your reminders. Check your signal and try again.',
+};
+
+const ROWS: { k: keyof Reminders; t: string; d: string; at: string }[] = [
+  { k: 'morning', t: 'Morning', d: 'Your plan for today is ready', at: MORNING },
+  { k: 'evening', t: 'Evening', d: 'A minute to tick off today?', at: EVENING },
+];
+
+export function Notify(): ReactNode {
+  const [st, setSt] = useState<ReminderState>({ k: 'loading' }),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadReminders().then((s) => live && setSt(s));
+    return () => {
+      live = false;
+    };
+  }, []);
+  // Saves go one at a time, newest wins: the screen shows a change at once, and picking the hour and then the minutes
+  // quickly can't send an older time after a newer one.
+  const last = useRef<Extract<ReminderState, { k: 'ready' }> | null>(null),
+    want = useRef<Reminders | null>(null),
+    running = useRef(false);
+  const save = async (next: Reminders) => {
+    if (st.k === 'ready' && !running.current) last.current = st;
+    want.current = next;
+    setSt({ k: 'ready', ...next });
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    let r: SaveResult = { k: 'not-saved' },
+      sent: Reminders | null = null;
+    while (want.current && want.current !== sent) {
+      sent = want.current;
+      r = await saveReminders(sent);
+      if (r.k !== 'ready') break;
+      last.current = r; // what the server now holds, to go back to if a later save fails
+    }
+    running.current = false;
+    setBusy(false);
+    want.current = null;
+    if (r.k === 'dismissed' || r.k === 'not-saved') {
+      // Nothing changed: put the switches back as they were.
+      if (last.current) setSt(last.current);
+      toast(
+        r.k === 'dismissed'
+          ? 'Notifications weren’t allowed, so reminders are still off. Switch one on to be asked again.'
+          : 'Couldn’t save your reminders. Check your signal and try again.',
+      );
+      return;
+    }
+    setSt(r);
+    if (r.k === 'ready') {
+      last.current = r;
+      toast(r.morning || r.evening ? 'Reminders saved.' : 'Reminders are off on this phone.');
+    }
+  };
+  const ready = st.k === 'ready' ? st : null;
+  return (
+    <>
+      <Back />
+      <h1>Reminders</h1>
+      <section className="card">
+        <small>
+          A notification on this phone, once in the morning and once in the evening. It only says it is time to look at
+          your plan: nothing from your plan goes into it. Each phone is set up on its own.
+        </small>
+        {st.k === 'loading' ? (
+          <p className="muted" role="status">
+            Checking this phone…
+          </p>
+        ) : ready ? (
+          <>
+            <ul className="rows">
+              {ROWS.map((r) => {
+                const at = ready[r.k];
+                return (
+                  <li className="row ntf" key={r.k}>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      role="switch"
+                      aria-checked={!!at}
+                      aria-labelledby={`ntf-${r.k}`}
+                      aria-describedby={`ntf-${r.k}-d`}
+                      aria-busy={busy}
+                      onClick={() =>
+                        void save({ morning: ready.morning, evening: ready.evening, [r.k]: at ? null : r.at })
+                      }
+                    >
+                      <span className="lbl">
+                        <b id={`ntf-${r.k}`}>{r.t} reminder</b>
+                        <small id={`ntf-${r.k}-d`}>“{r.d}”</small>
+                      </span>
+                      <span className={`switch${at ? ' on' : ''}`} aria-hidden="true" />
+                    </button>
+                    {at ? (
+                      <TimeField
+                        label={`${r.t} reminder time`}
+                        value={at}
+                        onChange={(v) => void save({ morning: ready.morning, evening: ready.evening, [r.k]: v })}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            {ready.morning || ready.evening ? (
+              <>
+                <small>It can arrive up to 15 minutes after the time you pick.</small>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    const ok = await testReminder();
+                    setBusy(false);
+                    toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
+                  }}
+                >
+                  Send a test
+                </button>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p role="status">{WHY[st.k as keyof typeof WHY]}</p>
+            {st.k === 'error' ? (
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  setSt({ k: 'loading' });
+                  void loadReminders().then(setSt);
+                }}
+              >
+                Try again
+              </button>
+            ) : null}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

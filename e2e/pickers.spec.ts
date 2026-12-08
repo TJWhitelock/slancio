@@ -40,7 +40,7 @@ test('a time is picked by tapping, by keyboard, and cleared', async ({ browser, 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Today")');
-  await page.getByRole('button', { name: '+ Add something to today' }).click();
+  await page.getByRole('button', { name: 'Add something to today' }).click();
   const field = page.getByRole('button', { name: /^Start \(optional\)/ });
   await expect(field).toContainText('Not set');
   // Tapping: 24-hour hours and 5-minute steps.
@@ -205,9 +205,9 @@ test('keyboard focus stays on the day strip when the day changes', async ({ brow
   await page.getByRole('button', { name: 'Back to today' }).focus();
   await page.keyboard.press('Enter');
   await expect(strip.locator('.dayb.tdy')).toBeFocused();
-  // Train has no strip: its day arrows keep focus too.
+  // Train has the same strip, and the same focus behaviour.
   await page.click('#tabs button:has-text("Train")');
-  const next = page.locator('.dline').getByRole('button', { name: 'Next day' });
+  const next = page.locator('.daynav').getByRole('button', { name: 'Next week' });
   await next.focus();
   await page.keyboard.press('Enter');
   await expect(next).toBeFocused();

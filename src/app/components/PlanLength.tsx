@@ -28,7 +28,7 @@ export function PlanLength({
   return (
     <div className="f">
       <span aria-hidden="true">How long is your plan?</span>
-      <RadioGrid items={items} value={weeks} onPick={onPick} label="How long is your plan?" cols={2} />
+      <RadioGrid items={items} value={weeks} onPick={onPick} label="How long is your plan?" wrap />
       <small>
         Ends {fmtD(planEndFrom(start, weeks))}.{ex && ex !== weeks ? ` Your exam is now ${ex} weeks away.` : ''}
       </small>

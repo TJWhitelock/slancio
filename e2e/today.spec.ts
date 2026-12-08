@@ -33,9 +33,12 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   const page = await open(browser, baseURL);
   await page.goto('/'); // a fresh visit, not straight after set-up
   await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)$/);
-  // The ring says what it shows, in words.
-  await expect(page.getByRole('img', { name: /^\d+ of \d+ done today/ })).toBeVisible();
+  // Day one greets with "Start here"; after that, the time of day.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Start here|Good (morning|afternoon|evening))$/);
+  // The ring says what it shows, in words, and its key opens on tap.
+  const ringBtn = page.getByRole('button', { name: /^\d+ of \d+ done today/ });
+  await expect(ringBtn).toBeVisible();
+  await ringBtn.click();
   for (const part of ['Plan', 'Train', 'Eat', 'Move'])
     await expect(page.locator('.ringkey').getByText(part)).toBeVisible();
   // Monday of this week: meals sit among the blocks, and waking up is a marker, not a tick.
@@ -47,10 +50,15 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   expect(at('Greek yoghurt')).toBeGreaterThan(at('Wake up'));
   expect(at('Stir-fry')).toBeGreaterThan(at('Greek yoghurt'));
   await expect(tl.locator('li.row', { hasText: 'Wake up' }).locator('button.rowbtn')).toHaveCount(0);
-  // The count on "Your day" is the ring's count.
-  const ring = await page.getByRole('img', { name: /^\d+ of \d+ done/ }).getAttribute('aria-label');
-  const head = await page.locator('#yd-h').locator('xpath=..').locator('small').innerText();
-  expect(ring?.match(/^(\d+ of \d+)/)?.[1]).toBe(head.match(/^(\d+ of \d+)/)?.[1]);
+  // The sticky bar's count is the ring's count (once day one is over, the ring is the top card's button).
+  await tl.locator('li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+  const ring = await page.locator('.todayhero .ringbtn').getAttribute('aria-label');
+  const bar = await page.locator('.todaybar b').textContent();
+  expect(ring?.match(/^(\d+ of \d+)/)?.[1]).toBe(bar?.match(/^(\d+ of \d+)/)?.[1]);
+  // Put it back for the other tests on this account: done things fold away, so open the fold first.
+  await page.getByRole('button', { name: /^Show done/ }).click();
+  await page.locator('ul[aria-label="Done"] li.row > button.rowbtn').first().click();
+  await expect(page.getByRole('button', { name: /^(Show|Hide) done/ })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -98,7 +106,7 @@ test('ticks are round, a sensible size and never crossed out, and done things fo
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Today")');
-  const first = page.locator('ul.timeline').first().locator('li.row:not(.done) > button.rowbtn').first();
+  const first = page.locator('ul.timeline').first().locator('li.row:not(.done) > button.rowbtn[aria-pressed]').first();
   const what = (await first.locator('.what').innerText()).trim();
   await first.click();
   // It leaves the list and is counted under "Show done", and the keyboard focus goes there rather than being lost.

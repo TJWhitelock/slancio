@@ -34,7 +34,12 @@ async function setSwitch(page: Page, name: string, on: boolean): Promise<void> {
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
 const tabNames = (page: Page) => page.locator('#tabs button').allInnerTexts();
-const ringKey = (page: Page) => page.locator('ul.ringkey li b').allInnerTexts();
+/** The ring's parts, from its key (which opens when the ring is tapped). */
+async function ringKey(page: Page): Promise<string[]> {
+  const ring = page.locator('.todayhero .ringbtn');
+  if ((await ring.getAttribute('aria-expanded')) !== 'true') await ring.click();
+  return page.locator('ul.ringkey li b').allInnerTexts();
+}
 
 test('switching training off hides the Train tab, the workout and its part of the ring; on brings them back', async ({
   browser,
@@ -140,39 +145,42 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
     expect(g.tops).toBe(1);
     expect(g.gap).toBeLessThanOrEqual(1);
   };
-  // Everything on: what to track, your day, training, study, goal, food, habits, check.
-  await fitsOneLine(8);
+  // Four steps whatever is switched on or off, filling the bar on one line.
+  await fitsOneLine(4);
   await setSwitch(page, 'Training', false);
   await setSwitch(page, 'Daily habits', false);
   await page.getByLabel('Don’t track food').check();
-  // Training off: five steps. Study off too: four. Each still fills the bar on one line.
-  await fitsOneLine(5);
-  await setSwitch(page, 'Study', false);
+  await setSwitch(page, 'Weigh-ins', false);
   await fitsOneLine(4);
-  await setSwitch(page, 'Study', true);
-  await fitsOneLine(5);
   const next = page.getByRole('button', { name: 'Next' });
-  await next.click(); // to Your day
-  await expect(page.getByRole('heading', { name: 'Your day' })).toBeVisible();
-  await next.click(); // Training is skipped: straight to Study
+  await next.click(); // to Your week
+  await expect(page.getByRole('heading', { level: 1, name: 'Your week' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your study' })).toBeVisible();
-  // Going back and switching training on brings its step back; switching it off again skips it again.
+  // Training is left out of the week while it is off, and comes back when it is switched on again.
+  await expect(page.getByRole('heading', { name: 'Training' })).toHaveCount(0);
   const back = page.getByRole('button', { name: 'Back' });
-  await back.click();
   await back.click();
   await setSwitch(page, 'Training', true);
   await next.click();
-  await next.click();
   await expect(page.getByRole('heading', { name: 'Training' })).toBeVisible();
-  await back.click();
   await back.click();
   await setSwitch(page, 'Training', false);
   await next.click();
+  await expect(page.getByRole('heading', { name: 'Training' })).toHaveCount(0);
+  // The same for study.
+  await back.click();
+  await setSwitch(page, 'Study', false);
   await next.click();
-  await expect(page.getByRole('heading', { name: 'Your study' })).toBeVisible();
-  await page.locator('input[type=number]').first().fill('10');
+  await expect(page.getByRole('heading', { name: 'Your study' })).toHaveCount(0);
+  await back.click();
+  await setSwitch(page, 'Study', true);
+  await next.click();
+  await page.getByLabel('Study hours a week').fill('10');
   await next.click();
   await expect(page.getByRole('heading', { name: 'Your goal' })).toBeVisible();
+  // Food and habits are off: the goal is all this step asks.
+  await expect(page.getByRole('heading', { name: 'Food targets' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^(Daily habits|Weigh-ins)$/ })).toHaveCount(0);
   await expect(page.getByLabel('Calories a day')).toHaveCount(0);
   await next.click();
   await expect(page.getByRole('heading', { name: 'Check your plan' })).toBeVisible();

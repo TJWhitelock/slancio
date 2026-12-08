@@ -4,6 +4,7 @@ import { reminders, MEASURE_EVERY } from '../src/app/lib/reminders.ts';
 import { change, macroBars, rangeStart, targets, totals, weeksIn, weightSeries } from '../src/app/lib/stats.ts';
 import type { Body, Day } from '../src/shared/model/types.ts';
 import { MON, useDocs } from './fixtures.ts';
+import type { Cfg } from '../src/shared/model/types.ts';
 
 const days: Record<string, Day> = {
   '2026-11-16': {
@@ -71,13 +72,17 @@ describe('ranges and series', () => {
 
 describe('Today reminders', () => {
   const log = (meas: Body['meas'], photos: string[] = []): Body => ({ meas, photos, bloods: [], checks: {} });
+  // Measurements and photos are opt-in (off for new plans); these tests switch them on.
+  const bodyOn = (c: Cfg): void => {
+    c.settings.track.body = true;
+  };
   it('asks for starting measurements and photos, and the getting-started list early on', () => {
-    useDocs();
+    useDocs({}, bodyOn);
     expect(reminders('2026-11-18', true).map((r) => r.k)).toEqual(['start', 'meas', 'photo']);
     expect(reminders('2026-11-18', false).map((r) => r.k)).toEqual(['meas', 'photo']);
   });
   it(`asks for measurements again ${MEASURE_EVERY} days after the last ones`, () => {
-    useDocs({}, undefined, log([{ d: MON, waist: 70, hips: 95 }], [MON]));
+    useDocs({}, bodyOn, log([{ d: MON, waist: 70, hips: 95 }], [MON]));
     expect(reminders('2026-11-29', false).map((r) => r.k)).toEqual([]);
     expect(reminders('2026-11-30', false)).toEqual([{ k: 'meas', first: false }]);
   });

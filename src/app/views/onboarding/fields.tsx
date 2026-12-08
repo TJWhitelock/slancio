@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import { ACTIVITY, AIM, suggestTargets, type Activity, type Aim, type BodyIn } from '../../lib/setup.ts';
+import { ChoiceField } from '../../components/pickers.tsx';
 
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
@@ -80,29 +81,27 @@ export function Num({
 /** Optional: work out starting food targets from height, weight, age and activity. Nothing typed here is saved. */
 export function Suggest({
   onUse,
+  kcal = true,
 }: {
   onUse: (v: { kcal: number; protein: number; carbs: number; fat: number; fibre: number }) => void;
+  /** Calories shown: off for protein only, when the sum still runs but only its grams are shown. */
+  kcal?: boolean;
 }): ReactNode {
   const [b, setB] = useState<BodyIn>({ sex: '', age: 0, height: 0, weight: 0, activity: 'light', aim: 'keep' });
   const r = suggestTargets(b);
   const sel = <K extends 'sex' | 'activity' | 'aim'>(k: K, label: string, opts: [BodyIn[K], string][]) => (
-    <label className="f">
-      {label}
-      <select value={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.value })}>
-        {opts.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-    </label>
+    <ChoiceField
+      label={label}
+      value={String(b[k])}
+      items={opts.map(([v, l]) => ({ v: String(v), l }))}
+      onChange={(v) => setB({ ...b, [k]: v as BodyIn[K] })}
+    />
   );
   return (
-    <div className="note">
+    <div className="note plain">
       <b>Not sure what to put? Work it out from a few details</b>
       <div className="grid2">
         {sel('sex', 'Sex (for the formula)', [
-          ['', 'Choose'],
           ['female', 'Female'],
           ['male', 'Male'],
           ['unsaid', 'Prefer not to say'],
@@ -131,15 +130,22 @@ export function Suggest({
       {r ? (
         <>
           <p className="num">
-            Suggested: <b>{r.kcal} kcal</b>, <b>{r.protein} g protein</b>, {r.carbs} g carbs, {r.fat} g fat, {r.fibre} g
-            fibre a day.
+            Suggested: {kcal ? <b>{r.kcal} kcal, </b> : null}
+            <b>{r.protein} g protein</b>, {r.carbs} g carbs, {r.fat} g fat, {r.fibre} g fibre a day.
           </p>
-          <small>
-            Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest ({r.bmr} kcal),
-            multiplied for your activity ({r.tdee} kcal). Calories are never set below the resting estimate. Protein is
-            about 1.6 g per kg of body weight, a common target when lifting weights. These numbers are used only for
-            this sum and are not saved. It is an estimate, not medical advice.
-          </small>
+          {kcal ? (
+            <small>
+              Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest ({r.bmr} kcal),
+              multiplied for your activity ({r.tdee} kcal). Calories are never set below the resting estimate. Protein
+              is about 1.6 g per kg of body weight, a common target when lifting weights. These numbers are used only
+              for this sum and are not saved. It is an estimate, not medical advice.
+            </small>
+          ) : (
+            <small>
+              Protein is about 1.6 g per kg of body weight, a common target when lifting weights. These numbers are used
+              only for this sum and are not saved. It is an estimate, not medical advice.
+            </small>
+          )}
           <button type="button" className="btn sm self-start" onClick={() => onUse(r)}>
             Use these targets
           </button>

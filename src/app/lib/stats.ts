@@ -1,5 +1,6 @@
 // The numbers on the Progress screen for a time range: totals against targets, and the series for each chart.
 // Pure reads of the documents; nothing here changes data. Chart x values are days since the range starts.
+import { knownExercises } from './exercises.ts';
 import { addD, diffD, earlier, fmtS, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey } from '../../shared/model/defaults.ts';
 import type { Meas } from '../../shared/model/types.ts';
@@ -135,7 +136,7 @@ export function liftSessions(): Record<string, Session[]> {
 /** Exercise names by id, across every workout. */
 export function exerciseNames(): Record<string, string> {
   const names: Record<string, string> = {};
-  for (const w of Object.values(cfg().workouts)) for (const e of w.items) names[e.id] = e.n;
+  for (const [id, x] of knownExercises()) names[id] = x.n;
   return names;
 }
 

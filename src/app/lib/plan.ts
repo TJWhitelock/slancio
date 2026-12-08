@@ -1,6 +1,19 @@
 // Plan logic: weeks and blocks, what to train next, weight targets, daily ticks, weekly totals.
 // Pure reads of the store; nothing here changes data.
-import { addD, dayName, diffD, dow, fmtS, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
+import { anyHabit, habitDone } from './habits.ts';
+import {
+  addD,
+  dayName,
+  diffD,
+  dow,
+  earlier,
+  fmtS,
+  later,
+  mins,
+  pad,
+  today,
+  wkStart,
+} from '../../shared/model/dates.ts';
 import { CLASS_ID, SLOTS, blockIn, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import type { Block, Exercise, Extra, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
@@ -9,6 +22,24 @@ import type { Block, Exercise, Extra, GymLog, Kind, Mfp, SetLog, Slot, Track } f
 export const PROTEIN_OK = 0.9;
 
 export const classLabel = (): string => cfg().settings.className || 'Class';
+/** Whether to mention blood results in privacy, backup and delete wording: the feature is on, or some are stored. */
+export const hasBloods = (): boolean => cfg().flags.bloods || body().bloods.length > 0;
+/** "barre class" → "Barre class". */
+export const cap = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
+/** The class's own name, or '' when it has none ('Class' is the name a plan gets when none was given). */
+const className = (): string => {
+  const n = cfg().settings.className;
+  return n && n !== 'Class' ? n : '';
+};
+/** "Barre class", or "class" when it has no name: for "Log Barre class", "Log class". */
+export const classNoun = (): string => (className() ? `${className()} class` : 'class');
+/** "Barre classes", or "classes": for "1 of 2 classes". */
+export const classesNoun = (): string => (className() ? `${className()} classes` : 'classes');
+/** "Barre classes a week", or "Classes a week" when the class has no name. */
+export const classesLabel = (): string => {
+  const n = cfg().settings.className;
+  return n && n !== 'Class' ? `${n} classes a week` : 'Classes a week';
+};
 export const blockMinutes = (b: Block): number => mins(b.s, b.e) || b.m || 0;
 export const planStart = (): string => wkStart(cfg().settings.start || today());
 export const weekNo = (d: string): number => Math.floor(diffD(d, planStart()) / 7) + 1;
@@ -160,10 +191,83 @@ export function foodTotals(d: string): Totals {
   return { kcal, p, ...x, any, mfp: false, est };
 }
 
+/** The day's gym record as Train and Today should show it: a workout started from one since replaced by a programme,
+ *  with nothing logged yet, counts as not started, so the new programme's session is offered instead of an empty one. */
+export function activeGym(d: string): GymLog | undefined {
+  const g = readDay(d).gym;
+  if (
+    g &&
+    !g.done &&
+    g.choice &&
+    g.choice !== 'none' &&
+    g.choice !== CLASS_ID &&
+    !cfg().workouts[g.choice] &&
+    !Object.values(g.sets ?? {}).some((x) => x.some((y) => (y.r ?? 0) > 0))
+  )
+    return undefined;
+  return g;
+}
+/** A workout was done that day: any finished session that isn't the class or a rest day, including one from
+ *  workouts since replaced by a programme. */
 export const liftDone = (d: string): boolean => {
   const g = readDay(d).gym;
-  return !!(g?.done && cfg().workouts[g.choice]);
+  return !!(g?.done && g.choice && g.choice !== 'none' && g.choice !== CLASS_ID);
 };
+
+/* ----- the exam fortnight ----- */
+/** Easing is on: an exam date, the setting on, and training tracked. */
+const easing = (): boolean => {
+  const s = cfg().settings;
+  return s.taper && !!s.exam && s.track.train;
+};
+/** The days from two weeks before the exam up to the exam itself, when easing is on: how many days to go (0 on exam
+ *  day), or null outside them. */
+export function examFortnight(d: string): number | null {
+  if (!easing()) return null;
+  const n = diffD(cfg().settings.exam, d);
+  return n >= 0 && n <= 13 ? n : null;
+}
+/** A week eased for the exam: at least four of its days are in the exam fortnight (the overlap of the week with the
+ *  fourteen days up to the exam). */
+export function taperWeek(d: string): boolean {
+  if (!easing()) return false;
+  const ws = wkStart(d),
+    exam = cfg().settings.exam,
+    from = addD(exam, -13),
+    a = later(ws, from),
+    b = earlier(addD(ws, 6), exam);
+  return a <= b && diffD(b, a) + 1 >= 4;
+}
+/** How long a gym session is planned for, in minutes: the average of the gym blocks in the week, or an hour. */
+export function sessionMinutes(): number {
+  const ms = Object.values(cfg().schedule)
+    .flat()
+    .filter((b) => b.kind === 'gym')
+    .map(blockMinutes)
+    .filter((m) => m > 0);
+  return ms.length ? Math.round(ms.reduce((a, b) => a + b, 0) / ms.length) : 60;
+}
+/** The study minutes an exam week gains from its dropped session (0 in other weeks). */
+export function freedStudy(d: string): number {
+  if (!taperWeek(d)) return 0;
+  const ws = wkStart(d);
+  let avail = 0;
+  for (let i = 0; i < 7; i++) {
+    const x = addD(ws, i);
+    if (!readDay(x).off && (cfg().schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
+  }
+  return liftPlan(d, avail, true).freed;
+}
+/** Lifts for the week out of the days with a gym slot, one fewer in an exam week (never below one), and the study
+ *  minutes that frees up. Pass `eased` when the caller already knows the week is an exam week. */
+export function liftPlan(d: string, avail: number, eased = taperWeek(d)): { lifts: number; freed: number } {
+  const base = Math.min(cfg().settings.lifts, avail);
+  // A busy week also drops one (not a second one in an exam week), but its time isn't moved to study.
+  if (!(eased || busyWeek(d)) || base <= 1) return { lifts: base, freed: 0 };
+  return { lifts: base - 1, freed: eased ? sessionMinutes() : 0 };
+}
+/** A week planned as busy: a workout fewer and half the study target. */
+export const busyWeek = (d: string): boolean => cfg().busy.includes(wkStart(d));
 
 export interface WeekStats {
   ws: string;
@@ -187,12 +291,16 @@ export function weekStats(d: string): WeekStats {
     classes = 0,
     prot = 0,
     avail = 0,
-    brisk = 0;
+    brisk = 0,
+    openToExam = 0;
   for (let i = 0; i < 7; i++) {
     const x = addD(ws, i),
       rec = readDay(x);
     if (rec.off) off++;
-    else if ((cfg().schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
+    else {
+      if (!s.exam || x <= s.exam) openToExam++;
+      if ((cfg().schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
+    }
     for (const t of Object.values(rec.t ?? {})) if (t.k === 'study') study += t.m || 0;
     for (const e of rec.extra ?? []) if (e.done && e.kind === 'study') study += e.mins || 0;
     if (liftDone(x)) lifts++;
@@ -200,9 +308,14 @@ export function weekStats(d: string): WeekStats {
     if (s.protein > 0 && foodTotals(x).p >= s.protein * PROTEIN_OK) prot++;
     brisk += rec.brisk || 0;
   }
-  const liftTarget = Math.min(s.lifts, avail),
-    classTarget = Math.min(s.pilates, Math.max(0, avail - liftTarget));
-  const studyTarget = Math.round(((s.studyMin * (7 - off)) / 7) * 2) / 2;
+  // An exam week: a lift fewer, and the session's time added to study (only if there is a study target to add to).
+  const lp = liftPlan(d, avail),
+    liftTarget = lp.lifts,
+    classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail))),
+    // The freed time is due in full on the days up to the exam that aren't off (as in the daily figures); days off
+    // only scale the ordinary target.
+    freedHours = s.studyMin > 0 && openToExam > 0 ? lp.freed / 60 : 0;
+  const studyTarget = Math.round((((busyWeek(d) ? 0.5 : 1) * s.studyMin * (7 - off)) / 7 + freedHours) * 2) / 2;
   const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5;
   return { ws, study, studyTarget, off, lifts, liftTarget, classes, classTarget, prot, brisk, briskTarget };
 }
@@ -251,7 +364,7 @@ export function exFor(key: string, d: string): Exercise[] {
   const ph = phase(weekNo(d));
   return w.items
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
-    .map((e) => ({ ...e, sets: ph.light ? Math.max(1, e.sets - 1) : e.sets }));
+    .map((e) => ({ ...e, sets: ph.light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets }));
 }
 
 export interface Target {
@@ -271,6 +384,14 @@ export function target(e: Exercise, d: string): Target {
   const w = Math.max(...last.sets.map((s) => s.w || 0)) || null;
   const all = last.sets.length >= e.sets && last.sets.every((s) => (s.r ?? 0) >= e.hi);
   const lt = `Last time: ${last.sets.map((s) => (s.w ? `${s.w} kg × ` : '') + s.r).join(', ')}`;
+  // In the exam fortnight the weights hold: keep what was lifted, no increases.
+  if (examFortnight(d) != null)
+    return {
+      w,
+      txt: w ? `Keep ${w} kg: exam fortnight, no increases` : 'Same as last time: exam fortnight',
+      up: false,
+      lt,
+    };
   if (all && w && e.step > 0) return { w: w + e.step, txt: `Add weight today: ${w + e.step} kg`, up: true, lt };
   if (all) return { w, txt: 'You hit every rep. Add a rep or use a stronger band.', up: true, lt };
   return { w, txt: `${w ? `Stay at ${w} kg and ` : ''}aim for more reps`, up: false, lt };
@@ -365,13 +486,13 @@ export function dayCounts(d: string): DayCounts {
     for (const h of tr.habits ? cfg().habits : []) {
       if (sh[h.k] === false) continue;
       habits.total++;
-      if (rec.hab?.[h.k]) habits.done++;
+      if (habitDone(h, rec)) habits.done++;
     }
     if (tr.habits && sh.brisk !== false) {
       habits.total++;
       if (rec.brisk) habits.done++;
     }
-    if (tr.habits && sh.weigh !== false && s.weighDays.includes(dow(d))) {
+    if (tr.weight && sh.weigh !== false && s.weighDays.includes(dow(d))) {
       habits.total++;
       if (rec.w) habits.done++;
     }
@@ -417,7 +538,8 @@ export function activeParts(t: Track = tracking()): PartKey[] {
   const out: PartKey[] = ['plan'];
   if (t.train) out.push('train');
   if (t.food !== 'off') out.push('eat');
-  if (t.habits) out.push('move');
+  // Move holds the habits and the weigh-in, so it shows when either is on.
+  if (t.habits || t.weight) out.push('move');
   return out;
 }
 
@@ -430,7 +552,11 @@ export function onPlan(d: string): boolean | null {
 export type WeekDayState = 'on' | 'missed' | 'today' | 'future' | 'before';
 /** This week so far. Days before today count either way; today counts only once it is on plan, so the number never
  *  drops just because the day isn't finished yet. Days before the plan started are left out. */
-export function weekOnPlan(d: string): {
+export function weekOnPlan(
+  d: string,
+  /** The day to treat as today (by default `d`): days before it count either way, it counts once on plan. */
+  now = d,
+): {
   on: number;
   of: number;
   days: { d: string; f: number; state: WeekDayState }[];
@@ -443,13 +569,13 @@ export function weekOnPlan(d: string): {
       c = dayCounts(x),
       f = readDay(x).off ? 1 : c.total ? c.done / c.total : 0;
     let state: WeekDayState;
-    if (x > d) state = 'future';
+    if (x > now) state = 'future';
     else if (start && x < start) state = 'before';
     else {
       const p = onPlan(x);
-      if (x === d) state = p ? 'on' : 'today';
+      if (x === now) state = p ? 'on' : 'today';
       else state = p ? 'on' : 'missed';
-      if (p !== null && (x < d || p)) of++;
+      if (p !== null && (x < now || p)) of++;
       if (p) on++;
     }
     return { d: x, f: Math.min(1, f), state };
@@ -466,7 +592,7 @@ function anyActivity(d: string): boolean {
     (t.food === 'meals' && r.meals && SLOTS.some((s) => r.meals?.[s]?.done)) ||
     (t.food === 'mfp' && totalsIn(r.mfp)) ||
     (t.train && r.gym?.done) ||
-    (t.habits && r.hab && Object.values(r.hab).some(Boolean)) ||
+    (t.habits && anyHabit(r)) ||
     (r.extra ?? []).some((e) => e.done && !hiddenKind(e.kind, t))
   );
 }
@@ -560,7 +686,7 @@ export interface NowItem {
   current: boolean;
 }
 /** "07:00" → "07:30" (never past "24:00"). */
-const later30 = (hhmm: string): string => {
+export const later30 = (hhmm: string): string => {
   const m = Math.min(24 * 60, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 30);
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 };

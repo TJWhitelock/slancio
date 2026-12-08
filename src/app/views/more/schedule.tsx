@@ -9,11 +9,15 @@ import * as A from '../../lib/actions.ts';
 import { Chips, EditRow } from '../../components/ui.tsx';
 
 import { Back, WEEK } from './parts.tsx';
+import { Plus } from '../../components/icons.tsx';
+import { ChoiceField } from '../../components/pickers.tsx';
 
 export function Schedule(): ReactNode {
   const c = cfg(),
     day = ui.editingWeekday;
   const [copyTo, setCopyTo] = useState<number>(WEEK.find((x) => x !== day) ?? 0);
+  // Never the day being edited: when that day is picked above, the copy goes to the next other day instead.
+  const to = copyTo === day ? (WEEK.find((x) => x !== day) ?? 0) : copyTo;
   const list = (c.schedule[day] ?? []).slice().sort((p, q) => (p.s || 'zz').localeCompare(q.s || 'zz'));
   return (
     <>
@@ -42,21 +46,18 @@ export function Schedule(): ReactNode {
           )}
         </ul>
         <button type="button" className="addrow" onClick={() => openSheet({ k: 'addItem', weekday: day })}>
-          + Add a block to every {dayFull(day)}
+          <Plus />
+          Add a block to every {dayFull(day)}
         </button>
       </section>
       <section className="card">
-        <label className="f">
-          Copy {dayFull(day)}'s schedule to
-          <select value={copyTo} onChange={(e) => setCopyTo(Number(e.target.value))}>
-            {WEEK.filter((x) => x !== day).map((x) => (
-              <option key={x} value={x}>
-                {DN[x]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="btn ghost" onClick={() => A.copySchedule(day, copyTo)}>
+        <ChoiceField
+          label={`Copy ${dayFull(day)}'s schedule to`}
+          value={String(to)}
+          items={WEEK.filter((x) => x !== day).map((x) => ({ v: String(x), l: dayFull(x) }))}
+          onChange={(v) => setCopyTo(Number(v))}
+        />
+        <button type="button" className="btn ghost" onClick={() => A.copySchedule(day, to)}>
           Copy it
         </button>
         <small>Tap a block to change it. Changes apply from now on, and past ticks keep their hours.</small>

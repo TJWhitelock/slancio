@@ -1,8 +1,11 @@
-// Settings: which habits show on Today.
+// Settings: your habits (add, change, remove) and which daily items show on Today.
 import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
-import { TickRow } from '../../components/ui.tsx';
+import { EditRow, TickRow } from '../../components/ui.tsx';
+import { goalText } from '../../lib/habits.ts';
+import { MAX_HABITS } from '../../lib/changes/plan.ts';
+import { openSheet } from '../../lib/ui.ts';
 
 import { Back } from './parts.tsx';
 
@@ -16,14 +19,45 @@ export function Look(): ReactNode {
   return (
     <>
       <Back />
-      <h1>Today screen</h1>
+      <h1>Habits</h1>
+      <section className="card">
+        <h2>Your habits</h2>
+        {c.settings.track.habits ? (
+          <>
+            {c.habits.length ? (
+              <ul className="rows">
+                {c.habits.map((h) => (
+                  <EditRow key={h.k} onTap={() => openSheet({ k: 'habit', id: h.k })}>
+                    <b>
+                      <span className="sr">Change </span>
+                      {h.label}
+                    </b>
+                    <small>{[goalText(h) || 'Tick when done', h.sub].filter(Boolean).join('. ')}</small>
+                  </EditRow>
+                ))}
+              </ul>
+            ) : (
+              <small>No habits yet.</small>
+            )}
+            {c.habits.length < MAX_HABITS ? (
+              <button type="button" className="btn ghost" onClick={() => openSheet({ k: 'habit', id: null })}>
+                Add a habit
+              </button>
+            ) : (
+              <small>You have {MAX_HABITS} habits, the most you can have.</small>
+            )}
+          </>
+        ) : (
+          <small>Daily habits are switched off. Switch them on in What you track to add your own.</small>
+        )}
+      </section>
       <section className="card">
         <h2>Show on Today</h2>
         <ul className="rows">
-          {c.habits.map((h) => tg(h.k, h.label, h.sub))}
-          {tg('brisk', 'Brisk minutes', 'Walking or cardio for your heart')}
-          {tg('weigh', 'Weigh-in', 'On your weigh-in days')}
-          {tg('period', 'Period button', 'Explains weight jumps on the chart')}
+          {c.settings.track.habits ? c.habits.map((h) => tg(h.k, h.label, h.sub)) : null}
+          {c.settings.track.habits ? tg('brisk', 'Brisk minutes', 'Walking or cardio for your heart') : null}
+          {c.settings.track.weight ? tg('weigh', 'Weigh-in', 'On your weigh-in days') : null}
+          {c.settings.track.weight ? tg('period', 'Period button', 'Explains weight jumps on the chart') : null}
         </ul>
         <small>Hidden items stop counting towards your daily ticks.</small>
       </section>

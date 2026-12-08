@@ -29,10 +29,8 @@ test('Progress: range, summary, and each section', async ({ browser, baseURL }) 
   const fresh = page.getByRole('heading', { name: 'Your progress starts here' });
   await expect(fresh).toBeVisible();
   await page.getByRole('button', { name: 'Add a weigh-in' }).click();
-  const w = page.getByLabel(/^Weight on .* in kg$/).first();
-  await w.fill('67.5');
-  await w.blur();
-  await page.click('.seg button:has-text("Charts")');
+  await page.locator('#sheet').getByLabel('Weight in kg').fill('67.5');
+  await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
   const range = page.getByRole('radiogroup', { name: 'Time range' }).getByRole('radio');
   expect((await range.allInnerTexts()).map((x) => x.trim())).toEqual(['Month', '3 months', 'All']);
   await expect(page.locator('.summary')).toBeVisible();

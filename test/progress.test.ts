@@ -11,6 +11,7 @@ import type { Cfg, Day, Meas } from '../src/shared/model/types.ts';
 function setup(days: Record<string, Day> = {}, meas: Meas[] = [], tweak: (c: Cfg) => void = () => {}) {
   const c = defaultCfg();
   c.settings.start = '2026-11-02';
+  c.settings.track.body = true; // these tests use measurements, which new plans have off
   tweak(c);
   const months: Record<string, { t: number; data: Record<string, Day> }> = {};
   for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;

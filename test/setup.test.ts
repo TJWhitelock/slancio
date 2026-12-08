@@ -45,14 +45,22 @@ describe('setup for a new person', () => {
 describe('choosing what to track during set-up', () => {
   const kindsAll = (c: ReturnType<typeof buildPlan>) => Object.values(c.schedule).flatMap((d) => d.map((b) => b.kind));
   it('tracks everything, with food as meals, unless told otherwise', () => {
-    expect(defaultAnswers().track).toEqual({ train: true, study: true, habits: true, food: 'meals' });
+    expect(defaultAnswers().track).toEqual({
+      train: true,
+      study: true,
+      habits: true,
+      food: 'meals',
+      weight: true,
+      body: false,
+      kcal: true,
+    });
     expect(buildPlan(defaultAnswers()).settings.track).toEqual(defaultAnswers().track);
   });
   it('adds no workouts when training is off, and no study when study is off', () => {
     const a = {
       ...defaultAnswers(),
       studyHours: 6,
-      track: { train: false, study: false, habits: true, food: 'meals' as const },
+      track: { ...defaultAnswers().track, train: false, study: false, habits: true, food: 'meals' as const },
     };
     const c = buildPlan(a);
     expect(kindsAll(c)).not.toContain('gym');
@@ -64,7 +72,14 @@ describe('choosing what to track during set-up', () => {
     const a = {
       ...defaultAnswers(),
       studyHours: 10,
-      track: { train: false, study: true, habits: false, food: 'off' as const },
+      track: {
+        ...defaultAnswers().track,
+        train: false,
+        study: true,
+        habits: false,
+        food: 'off' as const,
+        weight: false,
+      },
     };
     const c = buildPlan(a);
     expect(kindsAll(c)).toContain('study');

@@ -6,6 +6,9 @@ import {
   exDone,
   exFor,
   lastSets,
+  activeGym,
+  examFortnight,
+  freedStudy,
   phase,
   setVals,
   setsDone,
@@ -14,17 +17,22 @@ import {
   weekNo,
   weekStats,
   type Target,
+  cap,
+  classNoun,
+  classesNoun,
 } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { Acc, Bar, Check, RadioGrid, RowLink, SaveOnLeave, usePop } from '../components/ui.tsx';
 import type { Exercise, GymLog } from '../../shared/model/types.ts';
-import { DateLine } from '../components/TopBar.tsx';
+import { DayStrip } from '../components/TopBar.tsx';
+import { holdScreen } from '../lib/wake.ts';
 import { RestTimer } from '../components/Overlays.tsx';
 import { bestBefore, newBests, sessionTotals, setText, workoutHistory } from '../lib/train.ts';
 import { clockOf, elapsed } from '../lib/clock.ts';
 import type { Feel } from '../../shared/model/types.ts';
+import { Minus, Plus } from '../components/icons.tsx';
 
 const FEEL: Record<Feel, string> = { easy: 'Easy', right: 'Just right', hard: 'Hard' };
 
@@ -95,7 +103,7 @@ function SetRow({
       <span className="n">{i + 1}</span>
       <span className="stp">
         <button type="button" onClick={() => A.stepSet(e.id, i, 'w', -1, current(e, i).w)} aria-label="Less weight">
-          −
+          <Minus />
         </button>
         <SaveOnLeave
           hideLabel
@@ -107,12 +115,12 @@ function SetRow({
           step="0.5"
         />
         <button type="button" onClick={() => A.stepSet(e.id, i, 'w', 1, current(e, i).w)} aria-label="More weight">
-          +
+          <Plus />
         </button>
       </span>
       <span className="stp">
         <button type="button" onClick={() => A.stepSet(e.id, i, 'r', -1, current(e, i).r)} aria-label="Fewer">
-          −
+          <Minus />
         </button>
         <SaveOnLeave
           hideLabel
@@ -125,7 +133,7 @@ function SetRow({
           step="1"
         />
         <button type="button" onClick={() => A.stepSet(e.id, i, 'r', 1, current(e, i).r)} aria-label="More">
-          +
+          <Plus />
         </button>
       </span>
       <SetOk
@@ -139,6 +147,38 @@ function SetRow({
     </div>
   );
 }
+/** The plan's advice for this week (settling in), shown where training happens. */
+function PhaseTip({ d }: { d: string }): ReactNode {
+  const ph = phase(weekNo(d)),
+    ex = examFortnight(d);
+  if (d !== today()) return null;
+  // The two weeks before the exam come first: they change the week's training.
+  if (ex != null)
+    return (
+      <p className="tip">
+        <b>{ex === 0 ? 'Exam day. ' : `Exam in ${ex} ${ex === 1 ? 'day' : 'days'}. `}</b>
+        {freedStudy(d) > 0
+          ? 'One session fewer this week and one set fewer of each, at the same weights. The time goes to study.'
+          : 'One set fewer of each, at the same weights, to keep you fresh for the exam.'}
+      </p>
+    );
+  // A lighter week is already explained on the workout card itself.
+  if (!ph.tip) return null;
+  return (
+    <p className="tip">
+      <b>{ph.name}. </b>
+      {ph.tip}
+    </p>
+  );
+}
+
+/** Keeps the screen on while today's workout is open (see lib/wake.ts). A workout opened on a past day doesn't. */
+function KeepAwake({ d }: { d: string }): null {
+  const on = d === today();
+  useEffect(() => (on ? holdScreen() : undefined), [on]);
+  return null;
+}
+
 function SetOk({ on, onTap, label }: { on: boolean; onTap: () => void; label: string }): ReactNode {
   const pop = usePop(on);
   return (
@@ -344,8 +384,8 @@ function Done({ g, d, exs }: { g: GymLog; d: string; exs: Exercise[] }): ReactNo
     max = Math.max(1, ...hist.map((h) => h.kg));
   return (
     <>
-      <DateLine />
-      <section className="card donecard top" aria-labelledby="done-h">
+      <DayStrip />
+      <section className="card donecard" aria-labelledby="done-h">
         <h2 id="done-h" className="exn">
           Workout done
         </h2>
@@ -476,7 +516,7 @@ function Plans({ openKey }: { openKey: string }): ReactNode {
                           ) : null}
                         </span>
                         <span className="chev" aria-hidden="true">
-                          {o ? '–' : '+'}
+                          {o ? <Minus /> : <Plus />}
                         </span>
                       </button>
                     </li>
@@ -527,8 +567,8 @@ function Rules(): ReactNode {
 
 export function Gym(): ReactNode {
   const d = ui.date,
-    g = readDay(d).gym,
     W = cfg().workouts,
+    g = activeGym(d),
     ph = phase(weekNo(d)),
     st = weekStats(d);
   const others = (cur: string) =>
@@ -540,27 +580,29 @@ export function Gym(): ReactNode {
 
   if (!g || g.choice === 'none' || !g.choice) {
     const sg = suggestion(d),
-      nm = sg.choice === CLASS_ID ? `${classLabel()} class` : (W[sg.choice]?.name ?? ''),
+      nm = sg.choice === CLASS_ID ? cap(classNoun()) : (W[sg.choice]?.name ?? ''),
       mn = W[sg.choice]?.mins;
     return (
       <>
-        <DateLine />
-        <section className="card top">
+        <DayStrip />
+        <PhaseTip d={d} />
+        <section className="card">
           <div className="head">
             <span className="eyebrow">{g?.choice === 'none' ? 'Rest day. Next up' : 'Next up'}</span>
             <span className="muted num">
               {st.lifts} of {st.liftTarget} lifts
-              {cfg().settings.pilates > 0 ? ` · ${st.classes} of ${st.classTarget} ${classLabel()}` : ''}
+              {cfg().settings.pilates > 0 ? ` · ${st.classes} of ${st.classTarget} ${classesNoun()}` : ''}
             </span>
           </div>
           <h2 className="exn">{nm}</h2>
           <small>
             {mn ? `About ${mn} minutes. ` : ''}
             {ph.name}.{ph.light ? ' One fewer set of everything this week.' : ''}
+            {freedStudy(d) > 0 ? ' Exam fortnight: a session fewer this week.' : ''}
             {sg.warn ? ` ${sg.warn}` : ''}
           </small>
           <button type="button" className="btn wide" onClick={() => A.train(sg.choice)}>
-            {sg.choice === CLASS_ID ? `Log ${classLabel()} class` : 'Start workout'}
+            {sg.choice === CLASS_ID ? `Log ${classNoun()}` : 'Start workout'}
           </button>
           <h3>Or do a different one</h3>
           <div className="chips">{others(sg.choice)}</div>
@@ -573,12 +615,13 @@ export function Gym(): ReactNode {
   if (g.choice === CLASS_ID) {
     return (
       <>
-        <DateLine />
-        <section className="card top">
+        <DayStrip />
+        <PhaseTip d={d} />
+        <section className="card">
           <div className="mrow">
             <div className="lbl">
               <span className="eyebrow">Today</span>
-              <h2 className="big">{classLabel()} class</h2>
+              <h2 className="big">{cap(classNoun())}</h2>
               <small>{cfg().copy.classNote || 'Counts towards your sessions this week.'}</small>
             </div>
             <button
@@ -611,10 +654,12 @@ export function Gym(): ReactNode {
   if (g.done) return <Done g={g} d={d} exs={exs} />;
   return (
     <>
-      <DateLine />
-      <section className="card top">
+      <DayStrip />
+      <KeepAwake d={d} />
+      <PhaseTip d={d} />
+      <section className="card">
         <div className="head">
-          <h2>{W[g.choice]?.name}</h2>
+          <h2>{W[g.choice]?.name ?? 'Workout'}</h2>
           <WorkoutClock d={d} />
         </div>
         <small className="muted num">
@@ -641,7 +686,7 @@ export function Gym(): ReactNode {
         )}
         <div className="btns fill">
           <button type="button" className="btn sm ghost" onClick={() => setUi({ gymShowAll: !ui.gymShowAll })}>
-            {ui.gymShowAll ? 'One exercise at a time' : 'Show whole workout'}
+            {ui.gymShowAll ? 'One at a time' : 'Whole workout'}
           </button>
           <button type="button" className="btn sm ghost" onClick={() => openSheet({ k: 'changeSession' })}>
             Change or cancel

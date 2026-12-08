@@ -10,7 +10,7 @@ import { buildPlan, defaultAnswers } from '../src/app/lib/setup.ts';
 import type { Cfg, Day, Track } from '../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // Monday: wake, work, gym, study and bed in the starter plan; a weigh-in day
-const ALL: Track = { train: true, study: true, habits: true, food: 'meals' };
+const ALL: Track = { train: true, study: true, habits: true, food: 'meals', weight: true, body: true, kcal: true };
 function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
   const c = defaultCfg();
   c.settings.start = MON;
@@ -114,7 +114,7 @@ describe('the timeline', () => {
   });
   it('follows what is tracked', () => {
     const tr = (t: Partial<Track>) => (c: Cfg) => {
-      c.settings.track = { ...ALL, ...t };
+      c.settings.track = { ...ALL, weight: t.habits ?? true, ...t };
     };
     setup({}, tr({ food: 'off', habits: false, train: false }));
     expect(timeline(MON).some((x) => x.k === 'meal' || x.k === 'habit' || x.k === 'mfp')).toBe(false);

@@ -5,10 +5,12 @@ import * as A from '../../lib/actions.ts';
 import type { FoodTrack, Track as TrackSetting } from '../../../shared/model/types.ts';
 import { Back } from './parts.tsx';
 
-const AREAS: { k: 'train' | 'study' | 'habits'; t: string; d: string }[] = [
+const AREAS: { k: 'train' | 'study' | 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
   { k: 'train', t: 'Training', d: 'Workouts, classes and the Train tab' },
   { k: 'study', t: 'Study', d: 'Study blocks, hours and targets' },
-  { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and weigh-ins' },
+  { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
+  { k: 'weight', t: 'Weigh-ins', d: 'A morning weigh-in on your weigh days, and the weight trend' },
+  { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every two weeks, and reminders for photos' },
 ];
 export const FOOD: { k: FoodTrack; t: string; d: string }[] = [
   { k: 'meals', t: 'Tick meals', d: 'Tick each meal from your plan, or log what you had' },
@@ -53,6 +55,27 @@ export function TrackChoices({ t, set }: { t: TrackSetting; set: (p: Partial<Tra
           </label>
         ))}
       </fieldset>
+      {t.food === 'off' ? null : (
+        <ul className="rows">
+          <li className="row">
+            <button
+              type="button"
+              className="rowbtn"
+              role="switch"
+              aria-checked={t.kcal}
+              aria-labelledby="trk-kcal"
+              aria-describedby="trk-kcal-d"
+              onClick={() => set({ kcal: !t.kcal })}
+            >
+              <span className="lbl">
+                <b id="trk-kcal">Show calories</b>
+                <small id="trk-kcal-d">Off for protein only: no calorie numbers or target anywhere</small>
+              </span>
+              <span className={`switch${t.kcal ? ' on' : ''}`} aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+      )}
     </>
   );
 }
