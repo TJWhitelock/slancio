@@ -81,7 +81,14 @@ describe('styles', () => {
     expect(css).not.toMatch(/#tabs button\.on svg\{[^}]*background/);
   });
   it('labels the tabs at 11/600 in ink-2, with an ink label and an accent icon on the open tab', () => {
-    expect(css).toMatch(/#tabs button\{[^}]*font-size:var\(--t-over\)[^}]*font-weight:600;color:var\(--ink2\)/);
+    expect(css).toMatch(
+      /#tabs button\{[^}]*font-size:min\(var\(--t-over\),3\.4vw\)[^}]*font-weight:600;color:var\(--ink2\)/,
+    );
+    // Wide system fonts (e.g. DejaVu in a Linux codespace) at very large text: labels, day numbers and tile labels are
+    // capped by the screen width and the columns can shrink, so nothing pushes the page sideways or splits a word.
+    expect(css).toMatch(/#tabs div\{[^}]*grid-auto-columns:minmax\(0,1fr\)/);
+    expect(css).toMatch(/\.dayb \.dn\{[^}]*font-size:min\(var\(--t-head\),4\.6vw\)/);
+    expect(css).toMatch(/\.figs dt\{font-size:min\(var\(--t-cap\),5cqi\)/);
     expect(css).toMatch(/#tabs button\.on\{color:var\(--ink\)\}/);
     expect(css).toMatch(/#tabs button\.on svg\{[^}]*color:var\(--accent\)/);
     // No per-tab area colours left in the bar.
