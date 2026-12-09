@@ -1,5 +1,5 @@
 // The data changes behind every tap, tested without a screen: each takes the day it changes.
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as body from '../src/app/lib/changes/body.ts';
 import * as day from '../src/app/lib/changes/day.ts';
 import * as files from '../src/app/lib/changes/files.ts';
@@ -93,8 +93,45 @@ describe('gym', () => {
   });
   it('fills a new weight into the later sets that are not done yet', () => {
     gym.train(MON, 'lowerA');
-    gym.stepSet(MON, 'hipthrust', 0, 'w', 1, 40);
-    expect(readDay(MON).gym?.sets?.hipthrust?.map((s) => s.w)).toEqual([42.5, 42.5, 42.5]);
+    gym.toggleSet(MON, 'hipthrust', 2, 8, 40);
+    gym.typeSet(MON, 'hipthrust', 0, 'w', 42.5);
+    // The done third set keeps the weight it was done at.
+    expect(readDay(MON).gym?.sets?.hipthrust?.map((s) => s.w)).toEqual([42.5, 42.5, 40]);
+    // Cleared, the sets that followed it clear too; a set given its own weight keeps it.
+    gym.typeSet(MON, 'hipthrust', 0, 'w', null);
+    expect(readDay(MON).gym?.sets?.hipthrust?.map((s) => s.w)).toEqual([null, null, 40]);
+    gym.toggleSet(MON, 'hipthrust', 2, 8, 40); // set 3 undone: still to do, with its own 40 kg
+    gym.typeSet(MON, 'hipthrust', 1, 'w', 45);
+    gym.typeSet(MON, 'hipthrust', 0, 'w', 50);
+    expect(readDay(MON).gym?.sets?.hipthrust?.map((s) => s.w)).toEqual([50, 45, 40]);
+  });
+  it('carries a finished set forward: its weight and reps go into the next set not yet filled in', () => {
+    gym.train(MON, 'lowerA');
+    gym.toggleSet(MON, 'hipthrust', 0, 10, 42.5);
+    expect(readDay(MON).gym?.sets?.hipthrust?.[1]).toEqual({ w: 42.5, pr: 10 });
+    // A set with its own numbers keeps them.
+    gym.typeSet(MON, 'hipthrust', 2, 'r', 6);
+    gym.typeSet(MON, 'hipthrust', 2, 'w', 45);
+    gym.toggleSet(MON, 'hipthrust', 1, 9, 42.5);
+    expect(readDay(MON).gym?.sets?.hipthrust?.[2]).toEqual({ w: 45, pr: 6, t: 1 });
+    // Never past the last set, and never into a set already done.
+    gym.toggleSet(MON, 'hipthrust', 2, 6, 45);
+    expect(readDay(MON).gym?.sets?.hipthrust).toHaveLength(3);
+    gym.toggleSet(MON, 'hipthrust', 0, 10, 42.5); // undone
+    gym.toggleSet(MON, 'hipthrust', 0, 12, 50); // done again: set 2 is done, so it is left alone
+    expect(readDay(MON).gym?.sets?.hipthrust?.[1]).toEqual({ w: 42.5, r: 9 });
+  });
+  it("puts last time's set into a set with one tap, but never changes a set already done", () => {
+    gym.train(MON, 'lowerA');
+    gym.fillSet(MON, 'hipthrust', 1, 40, 9);
+    expect(readDay(MON).gym?.sets?.hipthrust?.[1]).toEqual({ w: 40, pr: 9, t: 1 });
+    gym.toggleSet(MON, 'hipthrust', 1, 9, 40);
+    gym.fillSet(MON, 'hipthrust', 1, 30, 12);
+    expect(readDay(MON).gym?.sets?.hipthrust?.[1]).toEqual({ w: 40, r: 9, t: 1 });
+    // Nothing to fill on a day with no workout chosen.
+    gym.train(MON, '');
+    gym.fillSet(MON, 'hipthrust', 0, 40, 9);
+    expect(readDay(MON).gym).toBeUndefined();
   });
   it('needs reps before a set is done, then says how long to rest', () => {
     gym.train(MON, 'lowerA');
@@ -141,6 +178,33 @@ describe('the plan', () => {
     expect(cfg().settings).toMatchObject({ kcal: 2000, protein: 100 });
     plan.setNumSetting('kcal', '1850');
     expect(cfg().settings.kcal).toBe(1850);
+  });
+  it('saves the exam and the plan dates once, and not at all when nothing changed (F review r1a #7)', () => {
+    // With the clock at 0, each save moves the plan's stamp on by exactly one, so the stamp counts the saves.
+    vi.useFakeTimers({ now: 0 });
+    try {
+      const t0 = allDocs().cfg?.t ?? 0,
+        saves = (): number => (allDocs().cfg?.t ?? 0) - t0,
+        s = cfg().settings;
+      plan.saveExam(s.examName, s.exam);
+      plan.savePlan(s.start, s.weeks);
+      expect(saves()).toBe(0);
+      plan.saveExam('Finals', '2027-01-20');
+      expect(saves()).toBe(1);
+      expect(cfg().settings).toMatchObject({ examName: 'Finals', exam: '2027-01-20' });
+      plan.savePlan(s.start, 12);
+      expect(saves()).toBe(2);
+      expect(cfg().settings.weeks).toBe(12);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('ignores a target above the most the validator keeps (F review r1b #3)', () => {
+    plan.setNumSetting('protein', '5000');
+    plan.setNumSetting('lifts', '15');
+    expect(cfg().settings).toMatchObject({ protein: 100, lifts: 3 });
+    plan.setNumSetting('protein', '1000');
+    expect(cfg().settings.protein).toBe(1000);
   });
   it('lets the exam date be cleared but not the start date', () => {
     plan.setDateSetting('exam', '2027-01-20');

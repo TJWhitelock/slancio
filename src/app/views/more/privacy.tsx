@@ -3,14 +3,13 @@ import type { ReactNode } from 'react';
 import { go } from '../../lib/ui.ts';
 import { hasBloods } from '../../lib/plan.ts';
 
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
 
 export function Privacy(): ReactNode {
   const bloods = hasBloods();
   return (
     <>
-      <Back />
-      <h1>Your data and privacy</h1>
+      <NavBar title="Privacy" />
       <section className="card">
         <h2>What is kept</h2>
         <small>
@@ -45,11 +44,11 @@ export function Privacy(): ReactNode {
         <small>Until you delete it.</small>
         <h2>Your choices</h2>
         <small>
-          Download everything as a backup file, or delete everything, in Backup and restore. Slancio is general
-          guidance, not medical advice.
+          Download everything as a backup file, or delete everything, in Backup and export. Slancio is general guidance,
+          not medical advice.
         </small>
-        <button type="button" className="btn ghost" onClick={() => go('more', 'data')}>
-          Go to Backup and restore
+        <button type="button" className="btn tonal" onClick={() => go('more', 'data')}>
+          Go to Backup and export
         </button>
       </section>
     </>

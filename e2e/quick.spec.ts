@@ -44,10 +44,11 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   const page = await ctx.newPage();
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Build my plan' })).toBeVisible({ timeout: 15000 });
-  // The profile file is a quiet text button, not a second big button.
+  // The profile file is a quiet text button, not a second big button: no ground behind it.
   const link = page.getByRole('button', { name: 'Import a profile file' });
   await expect(link).toBeVisible();
-  expect(await link.evaluate((el) => el.classList.contains('btn'))).toBe(false);
+  expect(await link.evaluate((el) => el.classList.contains('text'))).toBe(true);
+  expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   // The admin-access line stays visible (honesty first), but comes last, after "How your data is handled".
   const admin = page.getByText(/admin access/);
   await expect(admin).toBeVisible();
@@ -63,7 +64,7 @@ test('swiping changes the week on the day strip, on Today and Train, and nothing
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, USER, true);
   await page.click('#tabs button:has-text("Today")');
-  const chosen = page.locator('.daynav .dayb[aria-current="date"]');
+  const chosen = page.locator('.daynav .dayb[aria-current="true"]');
   const label = async (): Promise<string> => (await chosen.locator('.sr').textContent()) ?? '';
   const iso = (n: number): Promise<string> =>
     page.evaluate((k) => {
@@ -85,7 +86,7 @@ test('swiping changes the week on the day strip, on Today and Train, and nothing
   // Train has the same strip, and swiping it moves a week too.
   await page.click('#tabs button:has-text("Train")');
   await swipe(page, '.daynav .days', -150);
-  await expect(page.locator('.daynav .dayb[aria-current="date"]')).toContainText(await iso(7));
+  await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText(await iso(7));
   await page.context().close();
 });
 
@@ -93,7 +94,7 @@ test('week arrows are full size, and the streak explains itself', async ({ brows
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Today")');
-  for (const n of ['Previous week', 'Next week']) {
+  for (const n of ['Last week', 'Next week']) {
     const b = await page.locator('.daynav').getByRole('button', { name: n }).boundingBox();
     expect(b?.width ?? 0, n).toBeGreaterThanOrEqual(44);
     expect(b?.height ?? 0, n).toBeGreaterThanOrEqual(44);
@@ -102,7 +103,7 @@ test('week arrows are full size, and the streak explains itself', async ({ brows
   const tick = (): Promise<void> =>
     page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
   const isMonday = await page.evaluate(() => new Date().getDay() === 1);
-  if (isMonday) await page.locator('.daynav').getByRole('button', { name: 'Previous week' }).click();
+  if (isMonday) await page.locator('.daynav').getByRole('button', { name: 'Last week' }).click();
   const yday = await page.evaluate(() => {
     const d = new Date();
     d.setDate(d.getDate() - 1);
@@ -122,7 +123,7 @@ test('week arrows are full size, and the streak explains itself', async ({ brows
   // The visible pill is small, but its tap area is full size.
   const tapH = await pill.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    const b = getComputedStyle(el, '::before');
+    const b = getComputedStyle(el, '::after');
     return r.height + Number.parseFloat(b.top) * -1 + Number.parseFloat(b.bottom) * -1;
   });
   expect(tapH).toBeGreaterThanOrEqual(44);
@@ -203,6 +204,7 @@ test('missed days look the same as days with nothing planned, and can still be s
   expect(look.same).toBe(true);
   expect(look.ring).not.toBe('none'); // an outline, so the square shows on dark palettes too
   await page.click('#tabs button:has-text("Progress")');
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Trends' }).click();
   const key = page.locator('.dkey');
   if ((await key.count()) > 0) await expect(key).toHaveText(/On plan\s*Today\s*Other days/);
   await page.context().close();
@@ -236,17 +238,53 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
   }
   await expect(page.locator('#tabs')).toBeVisible();
   await page.click('#tabs button:has-text("Train")');
-  const start = page.getByRole('button', { name: 'Start workout' }),
-    chip = page.locator('.chips button'),
-    going = page.getByRole('button', { name: 'Set 1 done' });
-  await expect(start.or(chip).or(going).first()).toBeVisible();
+  const start = page.locator('#app').getByRole('button', { name: 'Start workout' }),
+    resume = page.locator('#app').getByRole('button', { name: 'Resume workout' }),
+    going = page.locator('#app.v-workout');
+  await expect(start.or(resume).first()).toBeVisible();
   if (await start.isVisible())
     expect(await page.evaluate(() => (window as unknown as { wl: string[] }).wl.length)).toBe(0); // not on "Next up"
-  if (await start.isVisible()) await start.click();
-  else if (!(await going.first().isVisible())) await chip.first().click();
-  await expect(going.first()).toBeVisible();
+  await ((await start.isVisible()) ? start : resume).click();
+  await expect(going).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as { wl: string[] }).wl.at(-1))).toBe('on');
-  await page.click('#tabs button:has-text("Today")');
+  // Minimised, the screen may sleep again.
+  await page.getByRole('button', { name: 'Minimise workout' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { wl: string[] }).wl.at(-1))).toBe('off');
   await ctx.close();
+});
+
+test('a number typed on one day and left by swiping the strip stays on that day', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'saveday@example.com', true);
+  await page.click('#tabs button:has-text("Today")');
+  const box = page.getByLabel('Brisk walking minutes');
+  await box.fill('33');
+  await expect(box).toBeFocused();
+  // Still typing (no blur): the strip moves a week on, and the box for today goes away with what was typed.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await swipe(page, '.daynav .days', -150);
+  await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+  await expect(page.getByLabel('Brisk walking minutes')).toHaveValue('');
+  await page.getByRole('button', { name: 'Back to today' }).click();
+  await expect(page.getByLabel('Brisk walking minutes')).toHaveValue('33');
+  await page.context().close();
+});
+
+test('a weight typed in the Body log and left by swiping the strip stays on its own day', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'saveweigh@example.com', true);
+  await page.goto('/#progress/body');
+  const box = page.getByLabel(/^Weight on .* in kg$/);
+  await box.fill('64.3');
+  await expect(box).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await swipe(page, '.daynav .days', -150);
+  await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+  await expect(page.getByLabel(/^Weight on .* in kg$/)).toHaveValue('');
+  await page.getByRole('button', { name: 'Back to today' }).click();
+  await expect(page.getByLabel(/^Weight on .* in kg$/)).toHaveValue('64.3');
+  await page.context().close();
 });

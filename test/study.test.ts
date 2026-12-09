@@ -4,8 +4,8 @@ import { _setDocsForTest, allDays, readDay } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { addStudy, saveExtra, setStudyMinutes, tick } from '../src/app/lib/changes/day.ts';
 import { weekStats } from '../src/app/lib/plan.ts';
-import { addD } from '../src/shared/model/dates.ts';
-import { monthStudy, studyOn } from '../src/app/lib/study.ts';
+import { addD, wkStart } from '../src/shared/model/dates.ts';
+import { banked, monthStudy, studyOn } from '../src/app/lib/study.ts';
 import type { Cfg, Day } from '../src/shared/model/types.ts';
 
 function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
@@ -89,28 +89,30 @@ describe('the month target', () => {
     });
     expect(monthStudy('2026-12-10').done).toBe(75);
   });
-  it('says how far behind or ahead you are for the month so far', () => {
-    const id = studyId(defaultCfg());
-    setup({ '2026-12-01': { t: { [id]: { m: 120, k: 'study', l: 'Study' } } } });
-    // On 10 December, the 7 weekdays before it are due (7 × 84 min), and 2 h are done.
-    expect(monthStudy('2026-12-10').behind).toBe(7 * 84 - 120);
-    setup({ '2026-12-01': { t: { [id]: { m: 720, k: 'study', l: 'Study' } } } });
-    expect(monthStudy('2026-12-10').behind).toBe(0);
-  });
-  it('has no target and nothing behind when there is no study target', () => {
+  it('has no target when there is no study target', () => {
     setup({}, (c) => {
       c.settings.studyMin = 0;
     });
-    expect(monthStudy('2026-12-10')).toMatchObject({ target: 0, behind: 0 });
+    expect(monthStudy('2026-12-10')).toMatchObject({ target: 0 });
+  });
+  it('no longer works out how far behind you are: Study never says "behind" (G review r1b #5)', () => {
+    setup();
+    expect(monthStudy('2026-12-10')).not.toHaveProperty('behind');
+    expect(banked('2026-12-10')).not.toHaveProperty('ahead');
   });
 });
 
-describe('behind, fairly', () => {
+// What is due before a day (banked's `due`, from the plan's start) is fair: following the plan exactly, it never
+// exceeds what is done.
+const late = (d: string): number => banked(d).due - banked(d).done;
+describe('study due, fairly', () => {
   const ids = (c: Cfg, w: number) => (c.schedule[w] ?? []).find((b) => b.kind === 'study')?.id ?? '';
   it('is not behind when following the starter plan exactly (5 h a week, study on weekdays)', () => {
     const c = defaultCfg();
     const days: Record<string, Day> = {};
+    // The plan counts from its first Monday, 30 November.
     for (const [d, w] of [
+      ['2026-11-30', 1],
       ['2026-12-01', 2],
       ['2026-12-02', 3],
       ['2026-12-03', 4],
@@ -119,9 +121,10 @@ describe('behind, fairly', () => {
       days[d] = { t: { [ids(c, w)]: { m: 60, k: 'study', l: 'Study' } } };
     setup(days, (x) => {
       x.settings.studyMin = 5;
+      x.settings.start = '2026-12-01';
     });
-    expect(monthStudy('2026-12-06').behind).toBe(0); // Sunday
-    expect(monthStudy('2026-12-07').behind).toBe(0); // Monday morning, before today's block
+    expect(late('2026-12-06')).toBeLessThanOrEqual(0); // Sunday
+    expect(late('2026-12-07')).toBeLessThanOrEqual(0); // Monday morning, before today's block
   });
   it('is never behind when following the plan exactly, in months starting on any weekday', () => {
     const c = defaultCfg();
@@ -129,27 +132,28 @@ describe('behind, fairly', () => {
     // Apr 2027 Thu, Jun 2027 Tue, Sep 2027 Wed, Aug 2027 Sun).
     for (const month of ['2026-08', '2026-10', '2027-01', '2027-02', '2027-04', '2027-06', '2027-08', '2027-09']) {
       const days: Record<string, Day> = {};
-      let d = `${month}-01`;
-      const late: string[] = [];
-      while (d.slice(0, 7) === month) {
+      // From the plan's first day: the Monday of the week the month starts in.
+      let d = wkStart(`${month}-01`);
+      const behind: string[] = [];
+      while (d.slice(0, 7) <= month) {
         // Each morning, before that day's block, everything planned so far is done.
         setup(days, (x) => {
-          x.settings.start = '2026-01-01';
+          x.settings.start = `${month}-01`;
           x.settings.studyMin = 5;
         });
-        if (monthStudy(d).behind > 0) late.push(d);
+        if (late(d) > 0) behind.push(d);
         const id = ids(c, new Date(`${d}T12:00:00`).getDay());
         if (id) days[d] = { t: { [id]: { m: 60, k: 'study', l: 'Study' } } };
         d = addD(d, 1);
       }
-      expect(late, month).toEqual([]);
+      expect(behind, month).toEqual([]);
     }
   });
-  it('is less behind for days off', () => {
+  it('is less for days off', () => {
     setup();
-    const plain = monthStudy('2026-12-10').behind;
+    const plain = banked('2026-12-10').due;
     setup({ '2026-12-02': { off: 'Holiday' }, '2026-12-03': { off: 'Sick day' } });
-    expect(monthStudy('2026-12-10').behind).toBe(plain - 2 * 84); // 2 and 3 December are weekdays
+    expect(banked('2026-12-10').due).toBe(plain - 2 * 84); // 2 and 3 December are weekdays
   });
   it('finds the end of short months', () => {
     setup({}, (c) => {

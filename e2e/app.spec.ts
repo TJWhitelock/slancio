@@ -3,13 +3,18 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
+import { addToToday } from './shell.ts';
 
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
 const mode = (page: Page, m: 'ok' | 'down' | 'expired') => page.request.post('/__mode', { data: m });
-// Settings is the round initial button at the top; everything else is a tab.
-const tab = (page: Page, t: string) =>
-  page.click(t === 'Settings' ? '#top button[aria-label="Settings"]' : `#tabs button:has-text("${t}")`);
+// Settings is the round initial button at the top of each tab; everything else is a tab.
+// Settings covers the tab bar, so going to a tab from Settings closes it first (Escape, as Done does).
+const tab = async (page: Page, t: string): Promise<void> => {
+  if (t === 'Settings') return page.click('button[aria-label="Settings"]');
+  if (!(await page.locator('#tabs').count())) await page.keyboard.press('Escape');
+  await page.click(`#tabs button:has-text("${t}")`);
+};
 const check = (name: string, ok: boolean) => expect.soft(ok, name).toBe(true);
 
 async function phone(
@@ -85,9 +90,11 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     (await t.locator('text=Welcome to Slancio').count()) === 1,
   );
   await t.click('text=Build my plan');
-  check('set-up starts by asking what to track', (await t.locator('text=What do you want to track?').count()) === 1);
-  await t.click('button:has-text("Next")'); // to Your week
-  await t.fill('input[placeholder="e.g. Reformer Pilates"]', 'Spin');
+  check('set-up starts by asking what to track', (await t.locator('text=What to track').count()) === 1);
+  await t.click('button:has-text("Next")'); // to Your day
+  await t.click('button:has-text("Next")'); // to Training
+  await t.fill('input[placeholder="e.g. Pilates"]', 'Spin');
+  await t.click('button:has-text("Next")'); // to Your study
   await t.getByLabel('Study hours a week').fill('5');
   await t.click('button:has-text("Next")'); // to Goal and targets
   await t.click('button:has-text("Next")'); // to Check your plan
@@ -96,7 +103,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await t.waitForTimeout(1800);
   await tab(t, 'Today');
   const tomText = await t.innerText('body');
-  check('the set-up screens create a plan', (await t.locator('#tabs').count()) === 1 && tomText.includes('Your day'));
+  check('the set-up screens create a plan', (await t.locator('#tabs').count()) === 1 && tomText.includes('Schedule'));
   check("Sam does not see any of Alex's plan", !Object.values(MARK).some((m) => tomText.includes(m)));
   check(
     "Sam's plan is stored under Sam only",
@@ -125,14 +132,14 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
         .first();
     // Weeks start on Monday, so on a Monday yesterday is in last week's strip: step back a week first.
     const showYesterday = async (p: Page): Promise<void> => {
-      if (td.getDay() === 1) await p.getByRole('button', { name: 'Previous week' }).first().click();
+      if (td.getDay() === 1) await p.getByRole('button', { name: 'Last week' }).first().click();
       await yBtn(p).click();
     };
     await showYesterday(bp);
     await bp.waitForTimeout(300);
-    // Done things fold away, so count them from the sticky bar (always in the page).
+    // The day's done count, as the ring in the hero says it.
     const doneOf = async (p: Page): Promise<number> =>
-      Number(((await p.locator('.todaybar b').textContent()) ?? '').match(/^(\d+)/)?.[1] ?? -1);
+      Number(((await p.locator('.todayhero .ringbtn').getAttribute('aria-label')) ?? '').match(/^(\d+)/)?.[1] ?? -1);
     const bBefore = await doneOf(bp);
     await bp.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
     await bp.waitForTimeout(2600);
@@ -153,15 +160,17 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await tab(a, 'Train');
   check('the gym screen shows her workout', (await a.innerText('#app')).includes(MARK.workout));
   await a.click('button:has-text("Start workout")');
-  await a.getByRole('button', { name: 'More weight' }).first().click();
+  const kg1 = a.getByLabel(/ set 1 weight in kg$/);
+  await kg1.fill('20');
+  await kg1.press('Enter');
   await a.click('button[aria-label="Set 1 done"]');
   await a.waitForTimeout(400);
   check(
-    'logging a set starts the rest timer, inside the exercise card',
-    (await a.locator('section.card .restdock').count()) === 1,
+    'logging a set starts the rest timer, in the workout dock',
+    (await a.locator('#app.v-workout .wdock .rest').count()) === 1,
   );
-  await a.click('.restdock button:has-text("Skip")');
-  await a.click('text=Whole workout');
+  await a.click('.wdock button:has-text("Skip")');
+  await a.getByRole('button', { name: 'Minimise workout' }).click();
 
   // Food, offline and then back online.
   await tab(a, 'Eat');
@@ -172,7 +181,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await firstMeal(a).click();
   await a.waitForTimeout(2500);
   await tab(a, 'Settings');
-  await a.click('text=Backup and restore');
+  await a.click('text=Backup and export');
   check('offline status is shown', (await a.innerText('#syncnote')).includes('Offline'));
   await mode(a, 'ok');
   await a.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -188,47 +197,55 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
 
   // Progress and body log.
   await tab(a, 'Progress');
-  await a.click('.seg button:has-text("Log body")');
+  await a.click('.seg button:has-text("Trends")');
+  await a.click('button[aria-label="Log body"] >> nth=0');
+  await a.click('#sheet button:has-text("Measurements, photos")');
   await a.fill('input[aria-label^="Weight on"]', '58.4');
   await a.press('input[aria-label^="Weight on"]', 'Enter');
   await a.fill('label:has-text("Waist (cm)") input', '70');
   await a.click('button:has-text("Save for") >> nth=0');
-  await a.click('.seg button:has-text("Charts")');
+  await a.click('button[aria-label="Back to Progress"]');
   await a.waitForTimeout(300);
   check('weight shows on the chart', (await a.locator('.chart svg[aria-label="Weight trend"]').count()) === 1);
 
   // More: editors and sheets.
   await tab(a, 'Settings');
-  await a.click('text=Daily schedule');
+  await a.getByRole('button', { name: /^Schedule/ }).click();
   await a.click('ul.rows li.row > button.rowbtn >> nth=0');
   await a.keyboard.press('Escape');
   await a.waitForTimeout(200);
   check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
-  await a.locator('button.back').click();
+  await a.getByRole('button', { name: 'Back to Settings' }).click();
   const bg = async () =>
     (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).trim();
-  await a.click('button[aria-label^="Night palette"]');
+  // Appearance: Theme (Auto, Light, Dark) and Accent, on their own page.
+  await a.getByRole('button', { name: /^Appearance/ }).click();
+  const theme = (n: string) => a.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: n });
+  check(
+    'the theme is Auto (follow the phone) by default',
+    (await theme('Auto').getAttribute('aria-checked')) === 'true',
+  );
+  await theme('Dark').click();
   await a.waitForTimeout(200);
-  check('picking the Night palette turns the app dark', (await bg()) === '#0f0e12');
+  check('picking Dark turns the app dark', (await bg()) === '#0e0d10');
   await a.reload();
-  await a.locator('#tabs').waitFor();
-  check('the chosen palette survives a reload', (await bg()) === '#0f0e12');
-  await tab(a, 'Settings');
-  await a.click('button[aria-label^="Berry palette"]');
+  // A reload stays on the page (its address is #more/appearance).
+  await a.getByRole('heading', { name: 'Appearance', level: 1 }).waitFor();
+  check('the chosen theme survives a reload', (await bg()) === '#0e0d10');
+  await theme('Light').click();
   await a.waitForTimeout(200);
-  check('picking Berry turns it light again', (await bg()) === '#f5f3ee');
-  const sw = a.locator('button[role="switch"]:has-text("Match my phone")');
-  check('Match my phone is an on/off switch, on by default', (await sw.getAttribute('aria-checked')) === 'true');
-  await sw.click();
-  check('Match my phone turns off', (await sw.getAttribute('aria-checked')) === 'false');
-  await sw.click();
+  check('picking Light turns it light again', (await bg()) === '#f6f4ef');
+  await theme('Auto').click();
+  check('Auto can be picked again', (await theme('Auto').getAttribute('aria-checked')) === 'true');
+  await a.getByRole('button', { name: 'Back to Settings' }).click();
 
   // Injection: hostile text shows as text and never runs.
   const evil = '<img src=x onerror="window.__pwned=1">';
+  await a.getByRole('button', { name: 'Done' }).click();
   await tab(a, 'Today');
-  await a.getByRole('button', { name: 'Add something to today' }).click();
+  await addToToday(a);
   await a.fill('label:has-text("What is it") input', evil);
-  await a.click('button:has-text("Add it")');
+  await a.locator('#sheet .shead').getByRole('button', { name: 'Add', exact: true }).click();
   await a.waitForTimeout(2500);
   check(
     'hostile text is shown as plain text and does not run',
@@ -244,8 +261,8 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('#toast button:has-text("Undo")');
   await a.waitForTimeout(300);
   check('removing something offers Undo, and Undo puts it back', gone && (await a.innerText('#app')).includes(evil));
-  await a.getByRole('button', { name: 'Add something to today' }).click();
-  await a.click('button:has-text("Add it")');
+  await addToToday(a);
+  await a.locator('#sheet .shead').getByRole('button', { name: 'Add', exact: true }).click();
   await a.waitForTimeout(200);
   check(
     'a form problem is shown inside the form and announced',
@@ -286,7 +303,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
 
   // Sam deletes all his data.
   await tab(t, 'Settings');
-  await t.click('text=Backup and restore');
+  await t.click('text=Backup and export');
   await t.click('button:has-text("Delete all my data")');
   check(
     'deleting needs the word DELETE typed first',
@@ -302,7 +319,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
 
   // Export her profile, then sign out.
   await tab(a, 'Settings');
-  await a.click('text=Backup and restore');
+  await a.click('text=Backup and export');
   const [dl] = await Promise.all([a.waitForEvent('download'), a.click('text=Export my profile')]);
   const path = await dl.path();
   const { readFile } = await import('node:fs/promises');
@@ -311,7 +328,9 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     'the exported profile holds the plan only, no logged days',
     prof.kind === 'setup' && Object.keys(prof.docs).join() === 'cfg',
   );
-  await a.click('button:has-text("Sign out") >> nth=0');
+  // Sign out is a row on the Settings hub.
+  await a.getByRole('button', { name: 'Back to Settings' }).click();
+  await a.getByRole('button', { name: 'Sign out' }).click();
   await Promise.all([a.waitForNavigation(), a.click('#sheet button:has-text("Sign out")')]);
   const st = await ca.storageState();
   const mine = st.origins.flatMap((o) => o.localStorage.map((i) => i.name)).filter((n) => n.startsWith('plantracker'));

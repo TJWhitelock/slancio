@@ -88,9 +88,9 @@ describe('the exam line', () => {
     if (!study) throw new Error('no study block');
     setup({ [MON]: { t: { [study.id]: { m: 60, k: 'study', l: 'Study' } } } }, (x) => {
       x.settings.exam = '2026-12-29';
-      x.settings.examName = 'SQE1';
+      x.settings.examName = 'Practice Exam';
     });
-    expect(examLine('2026-11-17')).toBe('SQE1 in 42 days · 1 h studied so far');
+    expect(examLine('2026-11-17')).toBe('Practice Exam in 42 days · 1 h studied so far');
   });
   it('names it "Your exam" without a name, says "tomorrow" and "today", drops a zero, and is empty without a date', () => {
     setup({}, (x) => {
@@ -98,6 +98,8 @@ describe('the exam line', () => {
     });
     expect(examLine('2026-11-17')).toBe('Your exam is tomorrow'); // nothing studied yet: no "0 min" clause
     expect(examLine('2026-11-18')).toBe('Your exam is today');
+    // Under ten days, in words (G review r1a #5).
+    expect(examLine('2026-11-13')).toBe('Your exam in five days');
     expect(examLine('2026-11-19')).toBeNull();
     setup();
     expect(examLine('2026-11-17')).toBeNull();

@@ -75,7 +75,7 @@ function SubjectField({
       ) : null}
       {adding ? (
         <div className="addsub">
-          <Input label="New subject" value={name} onChange={setName} placeholder="e.g. Contract law" max={40} />
+          <Input label="New subject" value={name} onChange={setName} placeholder="e.g. Subject A" max={40} />
           <FormError at="subject-t" />
           <div className="btns">
             <button
@@ -92,13 +92,13 @@ function SubjectField({
             >
               Add
             </button>
-            <button type="button" className="btn sm ghost" onClick={() => setAdding(false)}>
+            <button type="button" className="btn sm tonal" onClick={() => setAdding(false)}>
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className="addrow" onClick={() => setAdding(true)}>
+        <button type="button" className="btn text sm self-start addsubj" onClick={() => setAdding(true)}>
           <Plus />
           Add a subject
         </button>
@@ -107,7 +107,10 @@ function SubjectField({
   );
 }
 
-/** The timer card at the top of the Study tab. */
+/**
+ * The Study tab's hero (design review 3.3): the timer as its one big figure, the subject, and the one button. Running,
+ * it counts up, with Stop and log; the time is kept if the app closes, and Today's hero can stop it too.
+ */
 export function StudyTimer(): ReactNode {
   const t = today(),
     all = runs(t),
@@ -136,7 +139,7 @@ export function StudyTimer(): ReactNode {
   const now = Date.now(),
     capped = (x: Running): string => (now - x.at > RUN_MAX * 60000 ? ' (12 h, the most a session logs)' : '');
   const strays = stray.map((x) => (
-    <div className="note warn" key={x.day}>
+    <div className="callout warn" key={x.day}>
       <p className="m0">
         <b>A study timer from {startedAt(x)} is still running.</b>
       </p>
@@ -153,7 +156,7 @@ export function StudyTimer(): ReactNode {
         </button>
         <button
           type="button"
-          className="btn sm ghost"
+          className="btn sm tonal"
           onClick={() => {
             A.discardStudy(x.day);
             main.current?.focus({ preventScroll: true });
@@ -171,8 +174,8 @@ export function StudyTimer(): ReactNode {
         : undefined,
       what = r.sub || (item?.k === 'block' ? item.b.label : item?.k === 'extra' ? item.x.label : '');
     return (
-      <section className="card timer on" aria-labelledby="tm-h">
-        <h2 id="tm-h" className="eyebrow">
+      <section className="card hero tabhero timer on" aria-labelledby="tm-h">
+        <h2 id="tm-h" className="over hl">
           Studying{what ? ` · ${what}` : ''}
         </h2>
         <p className="bigtime num" role="timer" aria-live="off">
@@ -180,36 +183,39 @@ export function StudyTimer(): ReactNode {
           {runText(now - r.at)}
         </p>
         {long || r.day !== t ? (
-          <p className="m0">
-            Started {startedAt(r)}.
-            {long ? ' A session logs 12 hours at most; you can correct the time afterwards in its ⋯ menu.' : ''}
+          <p className="hsub">
+            Started {startedAt(r)}.{long ? ' A session logs 12 hours at most; you can correct it afterwards.' : ''}
           </p>
         ) : null}
         <SubjectField value={r.sub ?? ''} onChange={(v) => A.setStudySubject(v)} keepGone />
-        <button type="button" className="btn" ref={main} onClick={mine(() => A.stopStudy())}>
-          Stop and log
-        </button>
-        <button type="button" className="btn ghost" onClick={mine(() => A.discardStudy())}>
-          Stop without logging
-        </button>
-        <small>The time is kept if you close the app. You can stop it from Today too.</small>
+        <div className="btns fill">
+          <button type="button" className="btn" ref={main} onClick={mine(() => A.stopStudy())}>
+            Stop and log
+          </button>
+          <button type="button" className="btn tonal" onClick={mine(() => A.discardStudy())}>
+            Stop without logging
+          </button>
+        </div>
         {strays}
       </section>
     );
   }
   const next = nextStudy(t);
   return (
-    <section className="card timer" aria-labelledby="tm-h">
-      <h2 id="tm-h">Study timer</h2>
+    <section className="card hero tabhero timer" aria-labelledby="tm-h">
+      <h2 id="tm-h" className="over hl">
+        Study timer
+      </h2>
+      <p className="bigtime num">
+        <span className="sr">Not started: </span>0:00
+      </p>
+      <p className="hsub">
+        {next ? `Counts towards ${next.label}${next.s ? ` at ${next.s}` : ''}` : 'Counts as extra study today'}
+      </p>
       <SubjectField value={sub} onChange={setSub} />
-      <button type="button" className="btn" ref={main} onClick={mine(() => A.startStudy(next?.id, sub))}>
+      <button type="button" className="btn wide" ref={main} onClick={mine(() => A.startStudy(next?.id, sub))}>
         Start the study timer
       </button>
-      <small>
-        {next
-          ? `Counts towards ${next.label}${next.s ? ` at ${next.s}` : ''}, with the time you really studied.`
-          : 'Counts as extra study today, with the time you really studied.'}
-      </small>
     </section>
   );
 }

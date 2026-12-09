@@ -8,6 +8,7 @@ import type { Block, Extra, Slot } from '../../shared/model/types.ts';
 import { cfg, readDay } from './docs.ts';
 import { blocksFor, gymSettled, isReminder, isTask, later30, planStart, totalsIn, tracking } from './plan.ts';
 import { studyOn } from './study.ts';
+import { words } from './words.ts';
 
 /** When each meal sits on the timeline. */
 export const SLOT_TIME: Record<Slot, string> = { breakfast: '08:00', lunch: '12:30', snack: '16:00', dinner: '19:00' };
@@ -84,6 +85,24 @@ export function timeline(d: string): Item[] {
   return [...timed, ...untimed];
 }
 
+/**
+ * Today's list in two parts: the schedule (everything with a time, then what has none, such as the MyFitnessPal
+ * totals) and the daily habits that have no time of their own. A weigh-in placed after waking up stays in the schedule.
+ */
+export function splitDay(items: Item[]): { schedule: Item[]; habits: Item[] } {
+  const loose = (x: Item): boolean => x.k === 'habit' && !x.t;
+  return { schedule: items.filter((x) => !loose(x)), habits: items.filter(loose) };
+}
+
+/**
+ * Where the "now" line goes in the schedule: under everything that has started by `hhmm` and above the first thing
+ * still to come. Items with no time come last, so the line never goes below them.
+ */
+export function nowAt(items: Item[], hhmm: string): number {
+  const i = items.findIndex((x) => !x.t || x.t > hhmm);
+  return i < 0 ? items.length : i;
+}
+
 /** Days until the exam (0 on the day), with its name; null without an exam date or once it has passed. */
 export function examCountdown(): { days: number; name: string; date: string } | null {
   const s = cfg().settings;
@@ -122,7 +141,7 @@ export function stillOpen(d: string, hhmm: string): OpenItem[] {
   return out.sort((p, q) => p.s.localeCompare(q.s));
 }
 
-/** "SQE1 in 42 days · 1 h studied so far", for the top of Today. Null without an exam date, once it has passed, or
+/** "Practice Exam in 42 days · 1 h studied so far", for the top of Today. Null without an exam date, once it has passed, or
  *  when study is switched off. Study counts from the start of the plan to `d`. */
 export function examLine(d: string): string | null {
   const s = cfg().settings;
@@ -137,6 +156,6 @@ export function examLine(d: string): string | null {
       ? `${name || 'Your exam'} is today`
       : days === 1
         ? `${name || 'Your exam'} is tomorrow`
-        : `${name || 'Your exam'} in ${days} days`;
+        : `${name || 'Your exam'} in ${words(days)} days`;
   return m > 0 ? `${when} · ${hm(m)} studied so far` : when;
 }

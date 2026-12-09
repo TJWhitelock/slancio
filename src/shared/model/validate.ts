@@ -62,25 +62,27 @@ const RESERVED_HABIT = new Set(['brisk', 'weigh', 'period']);
 export const asList = (v: unknown, n: number): unknown[] => (Array.isArray(v) ? v.slice(0, n) : []);
 const cleanKind = (v: unknown): Kind => (typeof v === 'string' && own(KINDS, v) ? (v as Kind) : 'routine');
 
+/** The most each number setting can be: anything larger is not kept. Settings' sheets say so before saving. */
+export const SETTING_MAX: Record<(typeof NUM_SETTINGS)[number], number> = {
+  kcal: 20000,
+  protein: 1000,
+  studyMin: 168,
+  steps: 200000,
+  lifts: 14,
+  pilates: 14,
+  carbs: 2000,
+  fat: 1000,
+  fibre: 500,
+  brisk: 10080,
+};
+
 export function cleanCfg(raw: unknown): Cfg {
   const c = asObject(raw),
     d = defaultCfg(),
     s = asObject(c.settings);
   const st = { ...d.settings };
-  const ranges: Record<(typeof NUM_SETTINGS)[number], number> = {
-    kcal: 20000,
-    protein: 1000,
-    studyMin: 168,
-    steps: 200000,
-    lifts: 14,
-    pilates: 14,
-    carbs: 2000,
-    fat: 1000,
-    fibre: 500,
-    brisk: 10080,
-  };
   for (const k of NUM_SETTINGS) {
-    const v = cleanNum(s[k], 0, ranges[k]);
+    const v = cleanNum(s[k], 0, SETTING_MAX[k]);
     st[k] = v ?? d.settings[k];
   }
   st.start = cleanDate(s.start) ?? d.settings.start;
@@ -445,6 +447,7 @@ export function cleanDay(raw: unknown): Day {
             if (rr) q.r = Math.round(rr);
             const pr = cleanNum(x.pr, 0, 3600);
             if (pr != null) q.pr = pr;
+            if (x.t === 1) q.t = 1;
             return q;
           });
         }

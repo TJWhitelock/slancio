@@ -29,7 +29,7 @@ export const CLASS_ID = 'pilates';
 
 export const SLOTS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const SLOTN: Record<Slot, string> = {
-  breakfast: 'Breakfast or brunch',
+  breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
   snack: 'Snack',
@@ -39,7 +39,7 @@ export const KINDS: Record<Kind, string> = {
   study: 'Study (counts towards hours)',
   gym: 'Gym',
   optional: 'Nice to do',
-  note: 'Just a reminder',
+  note: 'Note',
   free: 'Free time',
 };
 export const OFFS = ['Holiday', 'Social event', 'Sick day'] as const;
@@ -56,115 +56,137 @@ export type MacKey = keyof typeof MAC;
 
 // Colour palettes. Each sets every colour the app uses; plan, train, eat and move are the day ring's four parts.
 // Plain #rrggbb only (test/look.test.ts checks this and the 4.5:1 contrast of text and buttons).
+// Values are the design review's "Quiet Ledger" roles (section 3.2). Surfaces are told apart by colour steps, not
+// outlines: bg (page) → surface (lists, tiles, sheets) → fill (inputs, tonal buttons) → fill-2 (pressed, tracks).
+// card is kept as another name for surface so older rules keep working. ink-3 is for non-text marks only. bar is the
+// tab bar and dock colour (the page colour; styles.css makes it see-through where the browser can). The old unused
+// chart colours s1 and s2 are gone: --s1…--s12 are now the spacing steps.
 const LIGHT_STATUS = {
   good: '#1f7a4d',
   'on-good': '#ffffff',
-  'good-soft': '#dff1e7',
+  'good-soft': '#e0f1e7',
   warn: '#8f5200',
-  'warn-soft': '#fbecd2',
+  'warn-soft': '#fbeed6',
   bad: '#b3261e',
-  s1: '#2a78d6',
-  s2: '#eb6834',
 };
 const DARK_STATUS = {
   good: '#5fce94',
   'on-good': '#0b2a1a',
-  'good-soft': '#1d3a2b',
+  'good-soft': '#1b3628',
   warn: '#f0b354',
-  'warn-soft': '#40301a',
+  'warn-soft': '#3b2c17',
   bad: '#ffb4ab',
-  s1: '#3987e5',
-  s2: '#d95926',
 };
+const LIGHT = {
+  bg: '#f6f4ef',
+  surface: '#ffffff',
+  card: '#ffffff',
+  fill: '#efece5',
+  'fill-2': '#e6e2d9',
+  ink: '#17151a',
+  ink2: '#5f5b66',
+  'ink-3': '#86818c',
+  line: '#e6e2d9',
+  bar: '#f6f4ef',
+  ...LIGHT_STATUS,
+  train: '#c9541f',
+  eat: '#2a7f62',
+  move: '#2f5bc7',
+  study: '#5d45b8',
+};
+const DARK = {
+  bg: '#0e0d10',
+  surface: '#19171d',
+  card: '#19171d',
+  fill: '#24212a',
+  'fill-2': '#2e2b35',
+  ink: '#f4f2f7',
+  ink2: '#b3aebd',
+  'ink-3': '#7e7989',
+  line: '#2a2730',
+  bar: '#0e0d10',
+  ...DARK_STATUS,
+  train: '#f08a5d',
+  eat: '#4cc29a',
+  move: '#6f95f2',
+  study: '#a993f5',
+};
+// Two accents (Berry and Sage), each with a light and a dark palette over the same neutrals. The stored names are the
+// old palette names: Night is Berry dark and Ocean is Sage dark (Settings → Appearance shows Theme and Accent).
 export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; tokens: Record<string, string> }> = {
   berry: {
     name: 'Berry',
     dark: false,
     partner: 'night',
-    tokens: {
-      bg: '#f5f3ee',
-      card: '#ffffff',
-      ink: '#15141a',
-      ink2: '#5e5a66',
-      line: '#e7e3db',
-      accent: '#b0275f',
-      'accent-ink': '#ffffff',
-      'accent-soft': '#f3dce6',
-      ...LIGHT_STATUS,
-      plan: '#b0275f',
-      train: '#e0662f',
-      eat: '#2e8a6b',
-      move: '#3866d6',
-      study: '#6a4fc7',
-    },
+    tokens: { ...LIGHT, accent: '#a8235a', 'accent-ink': '#ffffff', 'accent-soft': '#f6e3eb', plan: '#a8235a' },
   },
   night: {
     name: 'Night',
     dark: true,
     partner: 'berry',
-    tokens: {
-      bg: '#0f0e12',
-      card: '#1b1920',
-      ink: '#f4f2f7',
-      ink2: '#b3aebd',
-      line: '#2a2730',
-      accent: '#e66a9b',
-      'accent-ink': '#14060c',
-      'accent-soft': '#3a1f2c',
-      ...DARK_STATUS,
-      plan: '#e66a9b',
-      train: '#f08a5d',
-      eat: '#4cc29a',
-      move: '#6f95f2',
-      study: '#a993f5',
-    },
+    tokens: { ...DARK, accent: '#f07aa6', 'accent-ink': '#1a0710', 'accent-soft': '#3a1f2c', plan: '#f07aa6' },
   },
   sage: {
     name: 'Sage',
     dark: false,
     partner: 'ocean',
+    // A mustard eat: the green accent is also the day ring's plan part, and the two must not look alike. Train moves
+    // from orange to red, so it stays a different colour from the mustard.
     tokens: {
-      bg: '#f1f3ee',
-      card: '#ffffff',
-      ink: '#141a16',
-      ink2: '#55605a',
-      line: '#dfe4dc',
+      ...LIGHT,
       accent: '#2f6b4f',
       'accent-ink': '#ffffff',
-      'accent-soft': '#dcebe2',
-      ...LIGHT_STATUS,
+      'accent-soft': '#e1efe7',
       plan: '#2f6b4f',
-      train: '#b86d22',
+      train: '#b8322a',
       eat: '#9c7a22',
-      move: '#4a73c9',
-      study: '#7254b8',
+      // Done is teal, not green, so a ticked row never looks like the green accent (F review r1a #5).
+      good: '#0a6b7a',
+      'good-soft': '#dcedf0',
     },
   },
   ocean: {
     name: 'Ocean',
     dark: true,
     partner: 'sage',
+    // Sage dark (review 3.2). As in Sage light, eat is mustard and train red, so neither looks like the green plan part.
     tokens: {
-      bg: '#0b1220',
-      card: '#131c2e',
-      ink: '#eef3fa',
-      ink2: '#a9b5c8',
-      line: '#1f2a40',
-      accent: '#4fa3f7',
-      'accent-ink': '#06121f',
-      'accent-soft': '#16304d',
-      ...DARK_STATUS,
-      plan: '#4fa3f7',
-      train: '#f4a259',
-      eat: '#5fd3a5',
-      move: '#b49cff',
-      study: '#f08cbc',
+      ...DARK,
+      accent: '#6fcf9c',
+      'accent-ink': '#0b2a1a',
+      'accent-soft': '#1c3327',
+      plan: '#6fcf9c',
+      train: '#f07a70',
+      eat: '#d6b34e',
+      good: '#4cc9dc',
+      'good-soft': '#13353b',
     },
   },
 };
 /** The palette to show: a light palette turns into its dark partner when Match my phone is on and the phone is dark. */
 export function effectiveLook(look: Look, matchPhone: boolean, phoneDark: boolean): Look {
   return matchPhone && phoneDark && !LOOKS[look].dark ? LOOKS[look].partner : look;
+}
+
+/** Settings → Appearance: Auto follows the phone. */
+export type Theme = 'auto' | 'light' | 'dark';
+export type Accent = 'berry' | 'sage';
+/**
+ * The theme and accent a saved look stands for. A dark palette (Night, Ocean) was dark whatever the phone did, even
+ * with Match my phone on, so it reads as Dark; a light one reads as Auto with Match my phone on, and Light without.
+ */
+export function appearanceOf(look: Look, matchPhone: boolean): { theme: Theme; accent: Accent } {
+  return {
+    theme: LOOKS[look].dark ? 'dark' : matchPhone ? 'auto' : 'light',
+    accent: look === 'sage' || look === 'ocean' ? 'sage' : 'berry',
+  };
+}
+/** What to save for a theme and accent: the same two fields as before, so older apps and backups read it too. */
+export function lookFor(theme: Theme, accent: Accent): { look: Look; matchPhone: boolean } {
+  const light: Look = accent === 'sage' ? 'sage' : 'berry';
+  return theme === 'dark'
+    ? { look: LOOKS[light].partner, matchPhone: false }
+    : { look: light, matchPhone: theme === 'auto' };
 }
 
 // The general starter plan used by the setup screens. A personal plan arrives in a profile file.

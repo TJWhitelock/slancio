@@ -1,13 +1,13 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { addD, clone, num, uid } from '../../../shared/model/dates.ts';
 import type { Exercise, Habit, HabitType, Kind, Look, NumSetting, Slot, Track } from '../../../shared/model/types.ts';
-import { cleanDate, cleanText, MAX_HABIT_GOAL } from '../../../shared/model/validate.ts';
+import { cleanDate, cleanText, MAX_HABIT_GOAL, SETTING_MAX } from '../../../shared/model/validate.ts';
 import { cfg, readDay, save } from '../docs.ts';
 import { setOff } from './day.ts';
 import { buildProgramme, type Choice, type Length, type Place } from '../../../shared/model/programmes.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
-import { SLOTS } from '../../../shared/model/defaults.ts';
+import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
 
 /* ----- the weekly schedule (weekday 0 is Sunday) ----- */
 export function saveBlock(
@@ -42,7 +42,7 @@ export function copySchedule(from: number, to: number): void {
 /** Ignores anything that is not a number of 0 or more. */
 export function setNumSetting(k: NumSetting, raw: string): void {
   const v = num(raw);
-  if (v == null || v < 0) return;
+  if (v == null || v < 0 || v > SETTING_MAX[k]) return;
   cfg().settings[k] = v;
   save('cfg');
 }
@@ -58,6 +58,26 @@ export function setTextSetting(k: 'goal' | 'className' | 'examName', raw: string
   cfg().settings[k] = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
   save('cfg');
 }
+/** The exam sheet's Save: the name and the date (which can be cleared) in one save, and none when nothing changed. */
+export function saveExam(name: string, rawDate: string): void {
+  const s = cfg().settings,
+    n = cleanText(name, 60),
+    d = cleanDate(rawDate) ?? '';
+  if (n === s.examName && d === s.exam) return;
+  s.examName = n;
+  s.exam = d;
+  save('cfg');
+}
+/** The plan sheet's Save: the start date and the length in one save, and none when nothing changed. */
+export function savePlan(rawStart: string, weeks: number): void {
+  const s = cfg().settings,
+    st = cleanDate(rawStart) ?? s.start,
+    w = Number.isFinite(weeks) ? Math.min(52, Math.max(4, Math.round(weeks))) : s.weeks;
+  if (st === s.start && w === s.weeks) return;
+  s.start = st;
+  s.weeks = w;
+  save('cfg');
+}
 /** How long the plan runs: whole weeks from 4 to 52. */
 export function setPlanWeeks(n: number): void {
   if (!Number.isFinite(n)) return;
@@ -69,16 +89,16 @@ export function setPick(weekday: number, s: Slot, v: string): void {
   (cfg().picks[weekday] ??= {})[s] = v;
   save('cfg');
 }
-export function setLook(l: Look): void {
-  cfg().settings.look = l;
+/** Settings → Appearance: the palette and whether it follows the phone, saved together (see lookFor). */
+export function setAppearance(a: { look: Look; matchPhone: boolean }): void {
+  const s = cfg().settings;
+  if (!Object.hasOwn(LOOKS, a.look)) return;
+  s.look = a.look;
+  s.matchPhone = a.matchPhone === true;
   save('cfg');
 }
 export function setTaper(on: boolean): void {
   cfg().settings.taper = on;
-  save('cfg');
-}
-export function setMatchPhone(on: boolean): void {
-  cfg().settings.matchPhone = on;
   save('cfg');
 }
 /** Switches areas on or off (training, study, habits) or changes how food is tracked. Anything that isn't a real

@@ -10,10 +10,11 @@ import {
   type SaveResult,
   saveReminders,
   testReminder,
+  watchReminders,
 } from '../../lib/notify.ts';
 import { toast } from '../../lib/ui.ts';
 
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
 
 const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   unsupported: 'This browser can’t show reminders. Try Slancio in Chrome, Edge, Firefox or Safari.',
@@ -35,9 +36,13 @@ export function Notify(): ReactNode {
     [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    void loadReminders().then((s) => live && setSt(s));
+    const load = (): void => void loadReminders().then((s) => live && setSt(s));
+    load();
+    // Opened straight after a reload, the app may send the reminders again a moment later: read them afresh then.
+    const stop = watchReminders(load);
     return () => {
       live = false;
+      stop();
     };
   }, []);
   // Saves go one at a time, newest wins: the screen shows a change at once, and picking the hour and then the minutes
@@ -82,8 +87,7 @@ export function Notify(): ReactNode {
   const ready = st.k === 'ready' ? st : null;
   return (
     <>
-      <Back />
-      <h1>Reminders</h1>
+      <NavBar title="Reminders" />
       <section className="card">
         <small>
           A notification on this phone, once in the morning and once in the evening. It only says it is time to look at
@@ -120,6 +124,7 @@ export function Notify(): ReactNode {
                     </button>
                     {at ? (
                       <TimeField
+                        lazy
                         label={`${r.t} reminder time`}
                         value={at}
                         onChange={(v) => void save({ morning: ready.morning, evening: ready.evening, [r.k]: v })}
@@ -134,7 +139,7 @@ export function Notify(): ReactNode {
                 <small>It can arrive up to 15 minutes after the time you pick.</small>
                 <button
                   type="button"
-                  className="btn ghost"
+                  className="btn tonal"
                   disabled={busy}
                   onClick={async () => {
                     setBusy(true);
@@ -154,7 +159,7 @@ export function Notify(): ReactNode {
             {st.k === 'error' ? (
               <button
                 type="button"
-                className="btn ghost"
+                className="btn tonal"
                 onClick={() => {
                   setSt({ k: 'loading' });
                   void loadReminders().then(setSt);

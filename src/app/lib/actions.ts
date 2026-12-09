@@ -6,7 +6,7 @@ import * as csv from './csv.ts';
 import { addD, hm, num, today } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import type { DocName, Feel, Kind, Look, NumSetting, Off, Slot } from '../../shared/model/types.ts';
-import { resetClock, startClock, stopClock, unstopClock } from './clock.ts';
+import { clockOf, resetClock, setClock, startClock, stopClock, unstopClock } from './clock.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
 import * as files from './changes/files.ts';
@@ -15,11 +15,24 @@ import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
 import { cfg, docNames, fingerprint, hasPlan, monthDoc, readDay, resetPlan as resetPlanDoc, snapshot } from './docs.ts';
-import { classLabel } from './plan.ts';
+import { activeGym, classLabel, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
 import type { Choice, Length, Place } from '../../shared/model/programmes.ts';
 import { running, runs } from './study.ts';
-import { buzz, clearFail, closeSheet, fail, go, setUi, startRest, stopRest, toast, ui } from './ui.ts';
+import {
+  buzz,
+  clearFail,
+  closeSheet,
+  fail,
+  go,
+  markFinished,
+  openWorkout,
+  setUi,
+  startRest,
+  stopRest,
+  toast,
+  ui,
+} from './ui.ts';
 
 const date = (): string => ui.date;
 export { MAX_FILE } from './changes/files.ts';
@@ -52,8 +65,10 @@ function finish(o: Outcome, message?: string, at = 'sheet'): boolean {
   if (message) toast(message);
   return true;
 }
+/** The short buzz for ticking something (design review 3.5). Only these actions buzz for a tick. */
+export const TICK_BUZZ = 10;
 const buzzIf = (on: boolean | null): void => {
-  if (on) buzz();
+  if (on) buzz(TICK_BUZZ);
 };
 
 /* ----- moving between days ----- */
@@ -210,15 +225,17 @@ export function setOff(v: Off | ''): void {
 }
 export const togglePeriod = (): void => day.togglePeriod(date());
 export const toggleHabit = (k: string): void => buzzIf(day.toggleHabit(date(), k));
-export const setBrisk = (v: number | null): void => day.setBrisk(date(), v);
-export const setHabitNum = (k: string, v: number | null): void => day.setHabitNum(date(), k, v);
+// A box saves on leaving, which can come after the day on screen has changed (a swipe while typing), so the boxes
+// pass the day they were drawn for (`d`), and the value never lands on another day.
+export const setBrisk = (v: number | null, d = date()): void => day.setBrisk(d, v);
+export const setHabitNum = (k: string, v: number | null, d = date()): void => day.setHabitNum(d, k, v);
 export const setWeight = (v: number | null): void => day.setWeight(date(), v);
 /** The weight box in Log body: blank clears the day's weigh-in; anything else must be a real weight, or it says so
  *  and keeps what was there. */
-export function logWeight(raw: string): void {
+export function logWeight(raw: string, d = date()): void {
   if (!raw.trim()) {
     clearFail();
-    day.setWeight(date(), null);
+    day.setWeight(d, null);
     return;
   }
   const v = num(raw);
@@ -227,7 +244,7 @@ export function logWeight(raw: string): void {
     return;
   }
   clearFail();
-  day.setWeight(date(), v);
+  day.setWeight(d, v);
 }
 /** Saves the weigh-in sheet for day `d`: a weight between 20 and 300 kg, or says what's wrong and keeps it open. */
 const WEIGHT_RANGE = 'Enter your weight in kg: more than 20 and less than 300.';
@@ -289,8 +306,16 @@ export function saveAte(s: Slot, o: meals.Ate): boolean {
 export const saveMfp = (m: Parameters<typeof meals.saveMfp>[1]): boolean =>
   finish(meals.saveMfp(date(), m), 'Totals saved');
 export function clearMfp(): void {
-  meals.clearMfp(date());
-  closeSheet();
+  const d = date();
+  undoable(
+    [monthDoc(d)],
+    'Totals cleared',
+    () => {
+      meals.clearMfp(d);
+      closeSheet();
+    },
+    d,
+  );
 }
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
   finish(meals.addFood(date(), n, kcal, p));
@@ -309,42 +334,128 @@ export function deleteFood(i: number): void {
 }
 
 /* ----- gym ----- */
+/** Whether any set of the day's workout is done or has a weight typed in (what clearing the workout would lose). */
+export const setsLogged = (d = date()): boolean => setsIn(readDay(d).gym);
 export function train(choice: string): void {
+  // A workout (or the class) starts, or changes to another, only on today. On any other day only clearing it and "not
+  // training" go through; the screens offer nothing else there, so this is the last line of defence.
+  if (choice && choice !== 'none' && date() !== today()) {
+    toast('A workout can only be started on the day');
+    return;
+  }
   stopRest();
   setUi({ sheet: null, gymStep: 0 });
+  const d = date(),
+    had = readDay(d).gym,
+    changed = (had?.choice ?? '') !== choice;
+  // Changing a chosen session (another workout, none, or no workout) loses its sets and its clock: offer Undo, which
+  // puts both back exactly as they were. Leaving "not training" with nothing logged loses nothing, so there is no Undo;
+  // nor does replacing a workout from an old programme that was never begun (Today and Train don't show it).
+  const names: DocName[] = [monthDoc(d)],
+    lose = !!activeGym(d)?.choice && changed && (had?.choice !== 'none' || setsIn(had)),
+    back = lose ? snapshot(names, d) : null,
+    clock = clockOf(d);
   // A different workout (or none) starts the clock afresh.
-  if ((readDay(date()).gym?.choice ?? '') !== choice) resetClock(date());
-  gym.train(date(), choice);
+  if (changed) resetClock(d);
+  gym.train(d, choice);
   // The workout clock runs on this phone from the moment a workout is started today.
-  if (choice && choice !== 'none' && choice !== CLASS_ID && date() === today()) startClock(date());
-  // A workout opens the Gym screen. The class is just logged, unless it was chosen on Today.
-  if (choice && choice !== 'none' && (choice !== CLASS_ID || ui.tab === 'today')) go('gym');
+  if (isWorkout(choice) && date() === today()) startClock(date());
+  // A workout opens workout mode. The class is just logged, unless it was chosen on Today (then Train shows it). No
+  // workout (or not training) leaves workout mode for Train.
+  if (isWorkout(choice)) openWorkout();
+  else if (choice === CLASS_ID ? ui.tab === 'today' : ui.workout) go('gym');
+  if (back)
+    toast(
+      choice === 'none'
+        ? 'Not training today'
+        : choice
+          ? `Changed to ${choice === CLASS_ID ? classLabel() : (cfg().workouts[choice]?.name ?? 'another workout')}`
+          : 'Workout cleared',
+      guarded(
+        () => {
+          back();
+          setClock(d, clock);
+        },
+        names,
+        d,
+      ),
+    );
+}
+/** Opens the day's workout full screen when it has one under way (the "Workout in progress" bar, Train, Today);
+ *  otherwise Train. The bar always means today's. */
+export function resumeWorkout(d = today()): void {
+  if (d !== date()) setUi({ date: d, gymStep: 0 });
+  if (workoutUnderWay(d)) openWorkout();
+  else go('gym');
 }
 export function toggleGymDone(): void {
-  const done = gym.toggleGymDone(date());
-  // Only today's clock: finishing (or carrying on with) an older day must not stamp a time days later.
-  if (date() === today()) {
-    if (done) stopClock(date());
-    else if (done === false) unstopClock(date());
+  const was = readDay(date()).gym;
+  // Nothing is ticked off before its day (the class can be set for a day to come by older versions).
+  if (was && !was.done && date() > today()) {
+    toast('This can be ticked off on the day');
+    return;
   }
+  const d = date(),
+    names: DocName[] = [monthDoc(d)],
+    // Finishing a workout can be undone (review E r1a #1): the day and its clock as they were.
+    back = was && !was.done && isWorkout(was.choice) ? snapshot(names, d) : null,
+    clock = clockOf(d);
+  const done = gym.toggleGymDone(d);
+  // Only today's clock: finishing (or carrying on with) an older day must not stamp a time days later.
+  if (d === today()) {
+    if (done) stopClock(d);
+    else if (done === false) unstopClock(d);
+  }
+  const choice = readDay(d).gym?.choice;
+  // Not finished after all: back into the workout. Finished: out of workout mode, to the summary on Train.
+  if (done === false && isWorkout(choice)) openWorkout();
   if (!done) return;
+  // The summary counts its figures up, this once.
+  if (isWorkout(choice)) markFinished(d);
+  if (ui.workout) go('gym');
   stopRest();
   buzz([30, 40, 30]);
-  toast(readDay(date()).gym?.choice === CLASS_ID ? `${classLabel()} class logged` : 'Workout logged. Well done.');
+  if (choice === CLASS_ID || !back) {
+    toast(choice === CLASS_ID ? `${classLabel()} class logged` : 'Workout saved');
+    return;
+  }
+  toast(
+    'Workout saved',
+    guarded(
+      () => {
+        back();
+        setClock(d, clock);
+        // Back into the workout, where it was left.
+        if (date() === d) openWorkout();
+      },
+      names,
+      d,
+    ),
+  );
+}
+/** Sets are logged on the day or after it, never before (a workout chosen ahead by an older version is only planned). */
+function setsToday(d = date()): boolean {
+  if (d <= today()) return true;
+  toast('Sets can be logged on the day');
+  return false;
 }
 export const setFeel = (feel: Feel): void => gym.setFeel(date(), feel);
-export const stepSet = (ex: string, i: number, k: 'w' | 'r', dir: 1 | -1, current: number | null): void =>
-  gym.stepSet(date(), ex, i, k, dir, current);
-export const typeSet = (ex: string, i: number, k: 'w' | 'r', v: number | null): void =>
-  gym.typeSet(date(), ex, i, k, v);
+/** Last time's set, put into this set in one tap. */
+export function fillSet(ex: string, i: number, w: number | null, reps: number): void {
+  if (setsToday()) gym.fillSet(date(), ex, i, w, reps);
+}
+export function typeSet(ex: string, i: number, k: 'w' | 'r', v: number | null, d = date()): void {
+  if (setsToday(d)) gym.typeSet(d, ex, i, k, v);
+}
 export function toggleSet(ex: string, i: number, reps: number | null, weight: number | null): void {
+  if (!setsToday()) return;
   const r = gym.toggleSet(date(), ex, i, reps, weight);
   if (!r.ok) {
     toast(r.problem);
     return;
   }
   if (r.done) {
-    buzz();
+    buzz(TICK_BUZZ);
     if (date() === today()) startClock(date()); // in case the workout was started on another phone
   }
   if (r.rest) startRest(r.rest);
@@ -375,9 +486,10 @@ export const setNumSetting = (k: NumSetting, raw: string): void => plan.setNumSe
 export const setDateSetting = (k: 'start' | 'exam', raw: string): void => plan.setDateSetting(k, raw);
 export const setTextSetting = (k: 'goal' | 'className' | 'examName', raw: string): void => plan.setTextSetting(k, raw);
 export const setPlanWeeks = (n: number): void => plan.setPlanWeeks(n);
+export const saveExam = (name: string, date: string): void => plan.saveExam(name, date);
+export const savePlan = (start: string, weeks: number): void => plan.savePlan(start, weeks);
 export const setPick = (weekday: number, s: Slot, v: string): void => plan.setPick(weekday, s, v);
-export const setLook = (l: Look): void => plan.setLook(l);
-export const setMatchPhone = (on: boolean): void => plan.setMatchPhone(on);
+export const setAppearance = (a: { look: Look; matchPhone: boolean }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
 export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
 
@@ -447,7 +559,7 @@ export async function saveFile(name: string, text: string, type = 'application/j
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
-/** The spreadsheet files on Backup and restore. */
+/** The spreadsheet files on Backup and export. */
 export type CsvKind = 'lifts' | 'weigh' | 'study' | 'food';
 const CSV: Record<CsvKind, { name: string; text: () => string }> = {
   lifts: { name: 'lifts', text: csv.liftsCsv },

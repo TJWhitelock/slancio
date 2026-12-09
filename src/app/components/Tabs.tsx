@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { tabShown } from '../lib/plan.ts';
 import { go, type Tab, ui } from '../lib/ui.ts';
 
-/** The five sections, less any switched off. Settings is not a tab: it opens from the initial button at the top. */
+/** The five sections, less any switched off. Settings is not a tab: it opens over them from the initial button at the
+ *  top of each tab, and the bar is hidden while it is open. */
 const TABS: { t: Tab; l: string; icon: ReactNode }[] = [
   { t: 'today', l: 'Today', icon: <path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5" /> },
   {
@@ -21,6 +22,11 @@ const TABS: { t: Tab; l: string; icon: ReactNode }[] = [
   { t: 'progress', l: 'Progress', icon: <path d="M5 20V11M11 20V5M17 20v-6M21 20H3" /> },
 ];
 
+function toTop(): void {
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+}
+
 export function Tabs(): ReactNode {
   return (
     <nav id="tabs" aria-label="Sections">
@@ -31,7 +37,8 @@ export function Tabs(): ReactNode {
             key={x.t}
             className={`t-${x.t}${ui.tab === x.t ? ' on' : ''}`}
             aria-current={ui.tab === x.t ? 'page' : undefined}
-            onClick={() => go(x.t)}
+            // The tab you are on again: back to its top, as tab bars do.
+            onClick={() => (ui.tab === x.t ? toTop() : go(x.t))}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               {x.icon}

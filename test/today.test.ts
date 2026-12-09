@@ -5,7 +5,7 @@ import { _setDocsForTest } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../src/shared/model/validate.ts';
 import { dayCounts, tabShown } from '../src/app/lib/plan.ts';
-import { countable, examCountdown, SLOT_TIME, timeline } from '../src/app/lib/today.ts';
+import { countable, examCountdown, nowAt, SLOT_TIME, splitDay, timeline } from '../src/app/lib/today.ts';
 import { buildPlan, defaultAnswers } from '../src/app/lib/setup.ts';
 import type { Cfg, Day, Track } from '../src/shared/model/types.ts';
 
@@ -153,6 +153,41 @@ describe('the timeline', () => {
   });
 });
 
+describe('Today in two parts, with a line for now', () => {
+  it('keeps every timed item in the schedule and moves only the untimed habits under Habits', () => {
+    setup();
+    const items = timeline(MON),
+      { schedule, habits } = splitDay(items);
+    expect(schedule.length + habits.length).toBe(items.length);
+    expect(habits.length).toBeGreaterThan(0);
+    expect(habits.every((x) => x.k === 'habit' && !x.t)).toBe(true);
+    // The weigh-in sits after waking up, so it stays in the schedule; brisk walking has no time, so it goes.
+    expect(schedule.some((x) => x.k === 'habit' && x.key === 'weigh')).toBe(true);
+    expect(habits.some((x) => x.k === 'habit' && x.key === 'brisk')).toBe(true);
+    // The order within each part is the timeline's.
+    expect(schedule).toEqual(items.filter((x) => !habits.includes(x)));
+  });
+  it('draws the now line under what has started and above what is still to come', () => {
+    setup();
+    const { schedule } = splitDay(timeline(MON)),
+      times = schedule.map((x) => x.t);
+    const at = (hhmm: string): [string | undefined, string | undefined] => {
+      const i = nowAt(schedule, hhmm);
+      return [times[i - 1], times[i]];
+    };
+    // Lunch is at 12:30 and the gym at 18:00 on Monday in the starter plan.
+    expect(at('15:10')).toEqual(['12:30', '16:00']);
+    // Something starting at this very minute has started.
+    expect(at('18:00')).toEqual(['18:00', '19:00']);
+    // Before anything, at the top; after everything timed, above the untimed items.
+    expect(nowAt(schedule, '00:00')).toBe(0);
+    const late = nowAt(schedule, '23:59');
+    expect(schedule.slice(0, late).every((x) => x.t)).toBe(true);
+    expect(schedule.slice(late).every((x) => !x.t)).toBe(true);
+    expect(nowAt([], '12:00')).toBe(0);
+  });
+});
+
 describe('the Study tab', () => {
   it('shows only while study is tracked', () => {
     setup();
@@ -168,9 +203,9 @@ describe('the Study tab', () => {
     vi.setSystemTime(new Date('2026-11-16T12:00:00'));
     setup({}, (c) => {
       c.settings.exam = '2026-12-27';
-      c.settings.examName = 'SQE1';
+      c.settings.examName = 'Practice Exam';
     });
-    expect(examCountdown()).toEqual({ days: 41, name: 'SQE1', date: '2026-12-27' });
+    expect(examCountdown()).toEqual({ days: 41, name: 'Practice Exam', date: '2026-12-27' });
     setup({}, (c) => {
       c.settings.exam = '2026-11-16';
     });

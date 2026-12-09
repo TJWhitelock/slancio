@@ -173,8 +173,8 @@ export interface Suggested {
 /** Common multipliers for how active a typical week is, applied to resting energy. */
 export const ACTIVITY: Record<Activity, { x: number; l: string }> = {
   low: { x: 1.2, l: 'Mostly sitting, little exercise' },
-  light: { x: 1.375, l: 'Some walking, exercise 1 to 3 days' },
-  moderate: { x: 1.55, l: 'On your feet a lot, or exercise 3 to 5 days' },
+  light: { x: 1.375, l: 'Some walking, exercise one to three days' },
+  moderate: { x: 1.55, l: 'On your feet a lot, or exercise three to five days' },
   high: { x: 1.725, l: 'Physical job, or hard exercise most days' },
 };
 export const AIM: Record<Aim, { x: number; l: string }> = {

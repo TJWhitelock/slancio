@@ -1,7 +1,8 @@
 // Phase 17, programmes: answer five questions, pick a programme, and Train uses its sessions; Undo puts the old
-// workouts back.
+// workouts back. Since Phase F, Pick a programme opens from the Programme row on Train.
 import { test, expect } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { toTab } from './shell.ts';
 
 test('pick a programme for two home days with a glute focus, use it, and undo it', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
@@ -16,12 +17,10 @@ test('pick a programme for two home days with a glute focus, use it, and undo it
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   // A workout started under the old plan, with nothing logged yet.
-  await page.click('#tabs button:has-text("Train")');
+  await toTab(page, 'Train');
   await page.getByRole('button', { name: 'Start workout' }).click();
-  await page.click('#top button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Workouts/ }).click();
-  await expect(page.locator('#app')).toContainText('Your own workouts.');
-  await page.getByRole('button', { name: 'Pick a programme' }).click();
+  await page.getByRole('button', { name: 'Minimise workout' }).click();
+  await page.getByRole('button', { name: 'Programme, Your own' }).click();
   await expect(page.getByRole('heading', { name: 'Pick a programme', level: 1 })).toBeVisible();
   const q = (name: string) => page.getByRole('radiogroup', { name });
   await q('Days a week you can train').getByRole('radio', { name: '2', exact: true }).click();
@@ -51,16 +50,14 @@ test('pick a programme for two home days with a glute focus, use it, and undo it
   await expect(page.locator('h2.exn')).toBeFocused();
   await expect(page.locator('#app')).toContainText('0 of 2 lifts');
   // Today agrees: the gym row offers the programme's session, not the old empty one.
-  await page.click('#tabs button:has-text("Today")');
+  await toTab(page, 'Today');
   await expect(page.locator('ul.timeline')).toContainText('Glutes A');
-  await page.click('#tabs button:has-text("Train")');
+  await toTab(page, 'Train');
   await page.getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app')).toContainText('Dumbbell hip thrust');
-  await page.click('#top button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Workouts/ }).click();
-  await expect(page.locator('#app')).toContainText('From the programme Glute focus, two days');
+  await page.getByRole('button', { name: 'Minimise workout' }).click();
   // The same programme with different answers can be used again.
-  await page.getByRole('button', { name: 'Pick a programme' }).click();
+  await page.getByRole('button', { name: 'Programme, Glute focus, two days' }).click();
   await q('Days a week you can train').getByRole('radio', { name: '2', exact: true }).click();
   await q('What you want from training').getByRole('radio', { name: 'Glute focus' }).click();
   await expect(page.locator('.card.prog').first()).toContainText('This is your programme now.');
@@ -83,15 +80,20 @@ test('Undo straight after puts the old workouts back', async ({ browser, baseURL
     await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
     await page.click('text=Import and start');
   }
-  await page.click('#top button[aria-label="Settings"]');
+  await page.click('button[aria-label="Settings"]');
   await page.getByRole('button', { name: /^Workouts/ }).click();
-  const before = await page.getByRole('group', { name: 'Workout' }).innerText();
-  await page.getByRole('button', { name: 'Pick a programme' }).click();
+  const before = await page.getByRole('radiogroup', { name: 'Workout' }).innerText();
+  await toTab(page, 'Train');
+  const row = page.getByRole('button', { name: /^Programme/ }),
+    was = (await row.innerText()).trim();
+  await row.click();
   await page.locator('.card.prog').first().getByRole('button', { name: 'Use this programme' }).click();
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await page.click('#top button[aria-label="Settings"]');
+  await page.click('button[aria-label="Settings"]');
   await page.getByRole('button', { name: /^Workouts/ }).click();
-  await expect.poll(() => page.getByRole('group', { name: 'Workout' }).innerText()).toBe(before);
-  await expect(page.locator('#app')).not.toContainText('From the programme Three-day');
+  await expect.poll(() => page.getByRole('radiogroup', { name: 'Workout' }).innerText()).toBe(before);
+  // Train's row names the programme from before, too.
+  await toTab(page, 'Train');
+  await expect.poll(async () => (await row.innerText()).trim()).toBe(was);
   await ctx.close();
 });

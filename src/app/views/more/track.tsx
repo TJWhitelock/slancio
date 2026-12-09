@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
 import type { FoodTrack, Track as TrackSetting } from '../../../shared/model/types.ts';
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
 
 const AREAS: { k: 'train' | 'study' | 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
   { k: 'train', t: 'Training', d: 'Workouts, classes and the Train tab' },
@@ -46,7 +46,7 @@ export function TrackChoices({ t, set }: { t: TrackSetting; set: (p: Partial<Tra
       <fieldset className="opts">
         <legend>Food</legend>
         {FOOD.map((f) => (
-          <label key={f.k} className={`opt${t.food === f.k ? ' on' : ''}`}>
+          <label key={f.k} className="row">
             <input type="radio" name="track-food" checked={t.food === f.k} onChange={() => set({ food: f.k })} />
             <span className="lbl">
               <b>{f.t}</b>
@@ -83,8 +83,7 @@ export function TrackChoices({ t, set }: { t: TrackSetting; set: (p: Partial<Tra
 export function Track(): ReactNode {
   return (
     <>
-      <Back />
-      <h1>What you track</h1>
+      <NavBar title="What you track" />
       <section className="card">
         <TrackChoices t={cfg().settings.track} set={A.setTrack} />
         <small>

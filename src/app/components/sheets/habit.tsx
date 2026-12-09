@@ -5,7 +5,8 @@ import type { HabitType } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { Input, RadioGrid } from '../ui.tsx';
-import { Cancel } from './parts.tsx';
+import { SheetPage } from './frame.tsx';
+import { Gone } from './parts.tsx';
 
 const TYPES: { v: HabitType; l: string }[] = [
   { v: 'tick', l: 'Tick' },
@@ -25,12 +26,15 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
     [sub, setSub] = useState(h?.sub ?? ''),
     [t, setT] = useState<HabitType>(h?.t ?? 'tick'),
     [goal, setGoal] = useState(h?.goal != null ? String(h.goal) : '');
-  if (k && !h) return <Cancel l="Close" />;
+  if (k && !h) return <Gone />;
   return (
-    <>
-      <h2>{h ? 'Change habit' : 'Add a habit'}</h2>
+    <SheetPage
+      title={h ? 'Change habit' : 'Add a habit'}
+      save={{ l: h ? 'Save' : 'Add', on: () => A.saveHabit(k, { label, sub, t, goal: num(goal) }) }}
+      size="full"
+    >
       <Input label="Name" value={label} onChange={setLabel} max={60} />
-      <Input label="Note (optional)" value={sub} onChange={setSub} max={160} />
+      <Input label="Note" value={sub} onChange={setSub} max={160} />
       <div className="q">
         <span className="ql" aria-hidden="true">
           How you log it
@@ -59,15 +63,11 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
         />
       ) : null}
       {h ? <small>Changing how it's logged or the goal also changes how past days count.</small> : null}
-      <button type="button" className="btn" onClick={() => A.saveHabit(k, { label, sub, t, goal: num(goal) })}>
-        {h ? 'Save' : 'Add habit'}
-      </button>
       {h ? (
-        <button type="button" className="btn danger ghost" onClick={() => A.removeHabit(h.k)}>
+        <button type="button" className="btn text bad" onClick={() => A.removeHabit(h.k)}>
           Remove habit
         </button>
       ) : null}
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }

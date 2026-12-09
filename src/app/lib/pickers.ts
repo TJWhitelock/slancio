@@ -1,6 +1,6 @@
 // The date and time pickers' working parts, kept apart from the screen so they can be tested: UK wording, weeks that
-// start on Monday, 24-hour times in 5-minute steps, and which dates can be picked.
-import { addD, dayFull, earlier, iso, MN, pad, pd, today } from '../../shared/model/dates.ts';
+// start on Monday, real 24-hour times, and which dates can be picked.
+import { addD, dayFull, earlier, iso, MN, pd, today } from '../../shared/model/dates.ts';
 
 const MONTHS = [
   'January',
@@ -26,6 +26,11 @@ export function fieldDate(s: string): string {
 export function spokenDate(s: string): string {
   const d = pd(s);
   return `${dayFull(d.getDay())} ${d.getDate()} ${MONTHS[d.getMonth()] ?? ''} ${d.getFullYear()}`;
+}
+/** "Tuesday 8 December", the day a screen is about, above its title. */
+export function longDate(s: string): string {
+  const d = pd(s);
+  return `${dayFull(d.getDay())} ${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}`;
 }
 /** "December 2026". Month is 0 to 11. */
 export const monthTitle = (y: number, m: number): string => `${MONTHS[m] ?? ''} ${y}`;
@@ -56,15 +61,3 @@ export function dateLimits(kind: 'start' | 'exam', current: string): { min: stri
 
 /** A real 24-hour "HH:MM" time. */
 export const validTime = (v: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-
-/** Minutes to offer: every 5, plus the minute already set when it is not one of them, so it still shows as chosen. */
-export function minuteChoices(v: string): number[] {
-  const steps = Array.from({ length: 12 }, (_, i) => i * 5);
-  const m = validTime(v) ? Number(v.slice(3)) : null;
-  return m == null || steps.includes(m) ? steps : [...steps, m].sort((a, b) => a - b);
-}
-/** The time with a new hour, keeping the minutes (or :00 when there was no time). */
-export const setHour = (v: string, h: number): string => `${pad(h)}:${validTime(v) ? v.slice(3) : '00'}`;
-/** The time with new minutes, keeping the hour (or `hour`, the current hour on screen, when there was no time). */
-export const setMinute = (v: string, m: number, hour: number): string =>
-  `${validTime(v) ? v.slice(0, 2) : pad(hour)}:${pad(m)}`;

@@ -1,4 +1,4 @@
-// More → Meals → Shopping list: what this week's planned meals need, grouped by aisle, to tick off while shopping.
+// Eat → Shopping list: what this week's planned meals need, grouped by aisle, to tick off while shopping.
 import { type ReactNode, useState } from 'react';
 import { fmtD, today } from '../../../shared/model/dates.ts';
 import { AISLE_NAME } from '../../../shared/model/meals.ts';
@@ -7,7 +7,7 @@ import { amountText, listText, shoppingList } from '../../lib/shopping.ts';
 import { readJson, lsPut, SHOP } from '../../lib/storage.ts';
 import { toast } from '../../lib/ui.ts';
 
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
 
 /** What has been ticked off, kept on this phone for the week the list is for. */
 function ticked(from: string): Set<string> {
@@ -45,8 +45,7 @@ export function Shopping(): ReactNode {
   };
   return (
     <>
-      <Back to="meals" label="Meals" />
-      <h1>Shopping list</h1>
+      <NavBar title="Shopping list" />
       <small>
         For {fmtD(l.from)} to {fmtD(l.to)}: the {l.meals} meal{l.meals === 1 ? '' : 's'} planned this week, leaving out
         days off and meals out. Amounts are for one person and approximate. If you have an allergy, check the label of
@@ -86,7 +85,7 @@ export function Shopping(): ReactNode {
               </ul>
             </section>
           ) : null}
-          <button type="button" className="btn ghost" onClick={() => void copy()}>
+          <button type="button" className="btn tonal" onClick={() => void copy()}>
             Copy or share the list
           </button>
           <details className="card">

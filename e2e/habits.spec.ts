@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { toTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -19,7 +20,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   return page;
 }
 async function habitsPage(page: Page): Promise<void> {
-  await page.click('#top button[aria-label="Settings"]');
+  await page.click('button[aria-label="Settings"]');
   await page.getByRole('button', { name: /^Habits/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
 }
@@ -38,15 +39,15 @@ test('add a counted habit, log it on Today, change it, and remove it with Undo',
   // It starts from a suggested goal; a blank one is explained.
   await expect(sheet.getByLabel('Goal a day')).toHaveValue('8');
   await sheet.getByLabel('Goal a day').fill('');
-  await sheet.getByRole('button', { name: 'Add habit' }).click();
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Set a goal between 1 and 10,000');
   await sheet.getByLabel('Goal a day').fill('8');
-  await sheet.getByRole('button', { name: 'Add habit' }).click();
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Change Glasses of water/ })).toContainText('Goal 8 a day');
 
   // On Today: a number box, done once it reaches 8.
-  await page.click('#tabs button:has-text("Today")');
+  await toTab(page, 'Today');
   const box = page.getByLabel(/^Glasses of water, how many\. Goal 8 a day/);
   await box.fill('5');
   await box.press('Enter');
@@ -69,7 +70,7 @@ test('add a counted habit, log it on Today, change it, and remove it with Undo',
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: /^Change Glasses of water/ })).toBeVisible();
   // What was logged is still there.
-  await page.click('#tabs button:has-text("Today")');
+  await toTab(page, 'Today');
   await expect(page.getByLabel(/^Glasses of water, minutes/)).toHaveValue('8');
   await page.context().close();
 });
@@ -77,9 +78,9 @@ test('add a counted habit, log it on Today, change it, and remove it with Undo',
 test('downloads what has been logged as spreadsheets', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'csv@example.com');
-  await page.click('#top button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Backup and restore/ }).click();
-  const card = page.locator('section.card', { has: page.getByRole('heading', { name: 'Download as spreadsheets' }) });
+  await page.click('button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Backup and export/ }).click();
+  const card = page.getByRole('region', { name: 'Download as spreadsheets' });
   await expect(card).toBeVisible();
   for (const [b, name, head] of [
     ['Lifts', 'lifts', 'date,workout,exercise,set,weight_kg,reps,seconds'],
@@ -89,7 +90,7 @@ test('downloads what has been logged as spreadsheets', async ({ browser, baseURL
   ] as const) {
     const [dl] = await Promise.all([
       page.waitForEvent('download'),
-      card.getByRole('button', { name: b, exact: true }).click(),
+      card.getByRole('button', { name: `Download ${b.toLowerCase()} as a spreadsheet`, exact: true }).click(),
     ]);
     expect(dl.suggestedFilename()).toMatch(new RegExp(`^slancio-${name}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
     expect((await readFile(await dl.path(), 'utf8')).split('\r\n')[0]).toContain(head);

@@ -2,13 +2,12 @@
 import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
 
 export function Guide(): ReactNode {
   return (
     <>
-      <Back />
-      <h1>The plan in one page</h1>
+      <NavBar title="The plan in one page" />
       <section className="card">
         <ul className="rows">
           {cfg().copy.guide.map((x, i) => (

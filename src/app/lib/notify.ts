@@ -176,6 +176,16 @@ export async function testReminder(): Promise<boolean> {
   }
 }
 
+/** The Reminders page, if it is open: told when the app has sent the reminders again by itself (below), so a page
+ *  opened before that (straight after a reload) shows them as they now are. */
+const watchers = new Set<() => void>();
+export function watchReminders(f: () => void): () => void {
+  watchers.add(f);
+  return () => {
+    watchers.delete(f);
+  };
+}
+
 /** When the app opens: if this phone had reminders on, send them again when the browser has renewed its subscription
  *  or the phone is in a different time zone, so they keep coming. Quiet: it never asks for anything. */
 export async function refreshReminders(): Promise<void> {
@@ -196,7 +206,7 @@ export async function refreshReminders(): Promise<void> {
       sub = null;
     }
     sub ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
-    if (sub.endpoint !== was.endpoint || tz() !== was.tz) await send(sub, want);
+    if ((sub.endpoint !== was.endpoint || tz() !== was.tz) && (await send(sub, want))) for (const f of watchers) f();
   } catch {
     /* tried again next time the app opens */
   }

@@ -6,7 +6,7 @@ import { pendingCount } from '../../lib/journal.ts';
 import { deleteAccountData, signOut } from '../../lib/sync.ts';
 import { fail, toast } from '../../lib/ui.ts';
 import { FilePick, Input } from '../ui.tsx';
-import { Cancel } from './parts.tsx';
+import { SheetPage } from './frame.tsx';
 
 export function RestoreSheet(): ReactNode {
   const [txt, setTxt] = useState('');
@@ -23,8 +23,7 @@ export function RestoreSheet(): ReactNode {
     else toast('Choose a file or paste the text');
   };
   return (
-    <>
-      <h2>Restore a backup</h2>
+    <SheetPage title="Restore a backup" save={{ l: 'Restore', on: go }}>
       <small>
         Choose your setup file or a backup file, or paste its text. A setup file changes only your plan. A backup
         replaces everything, on every device you use.
@@ -37,11 +36,7 @@ export function RestoreSheet(): ReactNode {
         onChange={(e) => setTxt(e.target.value)}
         aria-label="Backup text"
       />
-      <button type="button" className="btn" onClick={go}>
-        Restore
-      </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -56,24 +51,19 @@ export function BackupSheet({ text }: { text: string }): ReactNode {
     else manual();
   };
   return (
-    <>
-      <h2>Your backup</h2>
+    <SheetPage title="Your backup" done>
       <small>Copy this text and keep it somewhere safe, such as a note or an email to yourself.</small>
       <textarea ref={ta} rows={6} readOnly value={text} aria-label="Backup text" />
-      <div className="btns fill">
-        <button type="button" className="btn" onClick={copy}>
-          Copy
-        </button>
-      </div>
-      <Cancel l="Close" />
-    </>
+      <button type="button" className="btn" onClick={copy}>
+        Copy
+      </button>
+    </SheetPage>
   );
 }
 
 export function SignOutSheet(): ReactNode {
   return (
-    <>
-      <h2>Sign out?</h2>
+    <SheetPage title="Sign out">
       <small>
         {pendingCount() ? (
           <>
@@ -82,11 +72,10 @@ export function SignOutSheet(): ReactNode {
         ) : null}
         This phone's copy is removed. Your account keeps everything.
       </small>
-      <button type="button" className="btn" onClick={() => void signOut()}>
+      <button type="button" className="btn text bad" onClick={() => void signOut()}>
         Sign out
       </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -103,34 +92,30 @@ export function DeleteAllSheet(): ReactNode {
     }
   };
   return (
-    <>
-      <h2>Delete all my data?</h2>
+    <SheetPage title="Delete all data">
       <small>
         This permanently removes your plan, every logged day,{' '}
         {hasBloods() ? 'your weight, measurements and blood results' : 'your weight and measurements'} from your
         account, then signs you out. It can't be undone. If you want a copy, save a backup file first.
       </small>
       <Input label="Type DELETE to confirm" value={word} onChange={setWord} max={10} />
-      <button type="button" className="btn danger" disabled={!ok || busy} onClick={() => void go()}>
+      <button type="button" className="btn text bad" disabled={!ok || busy} onClick={() => void go()}>
         {busy ? 'Deleting…' : 'Delete everything'}
       </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
 export function ResetPlanSheet(): ReactNode {
   return (
-    <>
-      <h2>Reset the plan settings?</h2>
+    <SheetPage title="Reset plan">
       <small>
         Everything goes back to the blank starter plan. Your history stays. Restore your setup file afterwards to get
         your own plan back.
       </small>
-      <button type="button" className="btn danger" onClick={A.resetPlan}>
+      <button type="button" className="btn text bad" onClick={A.resetPlan}>
         Reset
       </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }

@@ -1,6 +1,7 @@
 // Weeks of meals from preferences, using one with Undo, and the week's shopping list.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { toTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -21,10 +22,10 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
 test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'mealweek@example.com');
-  await page.click('#top button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Meals/ }).click();
-  await page.getByRole('button', { name: /^Ideas for your week/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Ideas for your week' })).toBeVisible();
+  // Meal ideas are on Eat, under the day's meals.
+  await toTab(page, 'Eat');
+  await page.getByRole('button', { name: 'Meal ideas', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
   await page.getByRole('radio', { name: 'Vegetarian' }).click();
   const peanuts = page.getByRole('button', { name: 'Peanuts', exact: true });
   await peanuts.click();
@@ -36,11 +37,9 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   expect(await weeks.count()).toBeGreaterThanOrEqual(2);
   for (const w of await weeks.all()) await expect(w).not.toContainText(/chicken|beef|turkey|salmon|tuna|prawn|peanut/i);
   await expect(page.getByText(/always check the label of everything you buy/)).toBeVisible();
-  // The answers are kept.
+  // The answers are kept, and a reload stays on the page.
   await page.reload();
-  await page.click('#top button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Meals/ }).click();
-  await page.getByRole('button', { name: /^Ideas for your week/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Peanuts', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
@@ -50,27 +49,25 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   await first.getByRole('button', { name: 'Use this week' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Your week of meals is set' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await page.click('#tabs button:has-text("Eat")');
-  await expect(page.locator('#mp-h').locator('..')).not.toContainText(lunch[0] ?? 'x');
-  await page.click('#top button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Meals/ }).click();
-  await page.getByRole('button', { name: /^Ideas for your week/ }).click();
+  await toTab(page, 'Eat');
+  await expect(page.locator('section:has(#mp-h)')).not.toContainText(lunch[0] ?? 'x');
+  await page.getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await weeks.first().getByRole('button', { name: 'Use this week' }).click();
-  await page.click('#tabs button:has-text("Eat")');
-  await expect(page.locator('#mp-h').locator('..')).toContainText(
+  await toTab(page, 'Eat');
+  await expect(page.locator('section:has(#mp-h)')).toContainText(
     new RegExp(lunch.map((x) => x.replace(/[()]/g, '.')).join('|')),
   );
 
   // The shopping list: grouped by aisle, and ticks are kept on this phone.
-  await page.getByRole('button', { name: 'Shopping list for this week' }).click();
+  await page.getByRole('button', { name: /^Shopping list/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Fruit and veg' })).toBeVisible();
   const row = page.locator('main li.row').first();
   const name = (await row.innerText()).split('\n')[0] ?? '';
   await row.getByRole('button').first().click();
+  // A reload stays on the list, and the tick is still there.
   await page.reload();
-  await page.click('#tabs button:has-text("Eat")');
-  await page.getByRole('button', { name: 'Shopping list for this week' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeVisible();
   await expect(page.locator('main li.row', { hasText: name }).first()).toHaveClass(/\bdone\b/);
   await page.context().close();
 });

@@ -1,30 +1,55 @@
-// The set-up questions: four steps (what to track, the week, the goal and targets, and a check). The week and the
-// goal steps are made of parts, one per area, and the parts for areas switched off are left out.
-import { useState, type ReactNode } from 'react';
+// The set-up questions: what to track, your day, training, study, the goal and targets, and a check. The training
+// and study steps, and the parts of the goal step, are left out for areas switched off.
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { dayFull, fmtD } from '../../../shared/model/dates.ts';
+import { words } from '../../lib/words.ts';
 import { buildPlan, defaultAnswers, planEndFrom, type SetupAnswers } from '../../lib/setup.ts';
 import type { Block } from '../../../shared/model/types.ts';
 import { timeOf } from '../../lib/plan.ts';
 import { pos, span } from '../../lib/weekgrid.ts';
 import { toast } from '../../lib/ui.ts';
 import { Input } from '../../components/ui.tsx';
+import { InfoButton } from '../../components/sheets/about.tsx';
 import { DateField, TimeField } from '../../components/pickers.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 
 import { DayPicker, Num, Suggest, WEEK } from './fields.tsx';
 import { TrackChoices } from '../more/track.tsx';
-import { PlanLength } from '../../components/PlanLength.tsx';
+import { PlanLengthField } from '../../components/PlanLength.tsx';
 
 export type SetAnswer = <K extends keyof SetupAnswers>(k: K, v: SetupAnswers[K]) => void;
+
+/** Which step this is ("Step 2 of 5"), for the step's heading. */
+export const StepNo = createContext('');
+/**
+ * A step's heading, focused on arrival. It starts with "Step 2 of 5: " for screen readers, as the focus lands on it
+ * and passes over the step bar (G review r1a #2).
+ */
+function StepTitle({ children }: { children: ReactNode }): ReactNode {
+  const n = useContext(StepNo);
+  return (
+    <h1 className="h2" tabIndex={-1}>
+      {n ? <span className="sr">{n}: </span> : null}
+      {children}
+    </h1>
+  );
+}
 
 /** A heading inside a part. */
 const Sub = ({ children }: { children: ReactNode }): ReactNode => <h3>{children}</h3>;
 
 /** A part of a combined step: its own heading under the step's, and no buttons. */
-function Part({ title, children }: { title: string; children: ReactNode }): ReactNode {
+function Part({ title, info, children }: { title: string; info?: ReactNode; children: ReactNode }): ReactNode {
   return (
     <div className="part">
-      <h2 className="part-h">{title}</h2>
+      {info ? (
+        <div className="infoline">
+          <h2 className="part-h">{title}</h2>
+          {info}
+        </div>
+      ) : (
+        <h2 className="part-h">{title}</h2>
+      )}
       {children}
     </div>
   );
@@ -42,19 +67,29 @@ export function TrackStep({
 }): ReactNode {
   return (
     <section className="card">
-      <h1 className="h2" tabIndex={-1}>
-        What do you want to track?
-      </h1>
-      <small>Switch on only what you use. You can change this any time in Settings.</small>
+      <StepTitle>What to track</StepTitle>
+      <small>Switch on only what you use. You can change this any time.</small>
       <TrackChoices t={a.track} set={(p) => setA((o) => ({ ...o, track: { ...o.track, ...p } }))} />
       {nav}
     </section>
   );
 }
 
-function DayPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
+/** A step of its own: a card with the step's heading (focused on arrival) and the Back and Next buttons. */
+function StepCard({ title, children, nav }: { title: string; children: ReactNode; nav: ReactNode }): ReactNode {
   return (
-    <Part title="Your day">
+    <section className="card">
+      <StepTitle>{title}</StepTitle>
+      {children}
+      {nav}
+    </section>
+  );
+}
+
+/** Your day: waking, bedtime and work. */
+export function DayStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav: ReactNode }): ReactNode {
+  return (
+    <StepCard title="Your day" nav={nav}>
       <div className="grid2">
         <TimeField label="Wake up" value={a.wake} onChange={(v) => set('wake', v)} />
         <TimeField label="Go to bed" value={a.bed} onChange={(v) => set('bed', v)} />
@@ -65,43 +100,41 @@ function DayPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
         <TimeField label="Work ends" value={a.workEnd} onChange={(v) => set('workEnd', v)} />
       </div>
       <small>Work shows on your schedule for planning. It never needs ticking.</small>
-    </Part>
+    </StepCard>
   );
 }
 
-function TrainingPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
+/** Training, while it is tracked: the days you could go, when, and how often. */
+export function TrainingStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav: ReactNode }): ReactNode {
   return (
-    <Part title="Training">
+    <StepCard title="Training" nav={nav}>
       <DayPicker label="Days you could go to the gym" value={a.gymDays} onChange={(v) => set('gymDays', v)} />
-      <small>These are the days you could go, not the days you must. Pick more days than you need.</small>
       <div className="grid2">
         <TimeField label="Weekday time" value={a.gymWeekday} onChange={(v) => set('gymWeekday', v)} />
         <TimeField label="Weekend time" value={a.gymWeekend} onChange={(v) => set('gymWeekend', v)} />
         <Num label="Session length (min)" value={a.gymMins} onChange={(v) => set('gymMins', v)} max={240} />
         <Num label="Weights sessions a week" value={a.lifts} onChange={(v) => set('lifts', Math.round(v))} max={7} />
       </div>
-      <Sub>A regular class (optional)</Sub>
+      <Sub>A regular class</Sub>
       <div className="grid2">
         <Input
           label="Class name"
           value={a.className}
           onChange={(v) => set('className', v)}
-          placeholder="e.g. Reformer Pilates"
+          placeholder="e.g. Pilates"
           max={30}
         />
         <Num label="Classes a week" value={a.classes} onChange={(v) => set('classes', Math.round(v))} max={7} />
       </div>
-      <small>
-        You start with three general workouts (two lower body, one upper body). Afterwards you can change every
-        exercise, or pick a ready-made programme, in Settings, then Workouts.
-      </small>
-    </Part>
+      <small>Pick more days than you need: these are the days you could go, not the days you must.</small>
+    </StepCard>
   );
 }
 
-function StudyPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
+/** Study, while it is tracked: hours a week, when, and an exam. Study is about time, not content. */
+export function StudyStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav: ReactNode }): ReactNode {
   return (
-    <Part title="Your study">
+    <StepCard title="Your study" nav={nav}>
       <Num label="Study hours a week" value={a.studyHours} onChange={(v) => set('studyHours', v)} step="0.5" max={80} />
       {a.studyHours > 0 ? (
         <>
@@ -110,13 +143,13 @@ function StudyPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
           <small>Your hours are split across these days. You can move or add study blocks any time.</small>
         </>
       ) : null}
-      <Sub>Your exam (optional)</Sub>
-      <div className="grid2">
+      <Sub>Your exam</Sub>
+      <div className="fieldstack">
         <Input
           label="Exam name"
           value={a.examName}
           onChange={(v) => set('examName', v)}
-          placeholder="e.g. SQE1"
+          placeholder="e.g. Practice Exam"
           max={60}
         />
         <DateField
@@ -127,8 +160,7 @@ function StudyPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
           {...dateLimits('exam', a.exam)}
         />
       </div>
-      <small>With a date, your plan can run until the exam.</small>
-    </Part>
+    </StepCard>
   );
 }
 
@@ -141,7 +173,7 @@ function GoalPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
         value={a.goal}
         onChange={(v) => set('goal', v)}
         max={200}
-        placeholder="e.g. Pass SQE1 and get stronger"
+        placeholder="e.g. Get stronger, study steadily"
       />
       <DateField
         label="Plan start date"
@@ -149,7 +181,12 @@ function GoalPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode {
         onChange={(v) => set('start', v)}
         {...dateLimits('start', a.start)}
       />
-      <PlanLength weeks={a.weeks} start={a.start} exam={a.track.study ? a.exam : ''} onPick={(w) => set('weeks', w)} />
+      <PlanLengthField
+        weeks={a.weeks}
+        start={a.start}
+        exam={a.track.study ? a.exam : ''}
+        onPick={(w) => set('weeks', w)}
+      />
     </Part>
   );
 }
@@ -186,10 +223,10 @@ function FoodPart({
           <b>{a.protein} g protein</b> a day, {a.carbs} g carbs, {a.fat} g fat, {a.fibre} g fibre.
         </p>
       ) : (
-        <small className="num">
-          If you skip this, you start with {a.track.kcal ? `${a.kcal} kcal and ` : ''}
-          {a.protein} g protein a day, and can change it any time in Settings.
-        </small>
+        <p className="m0 num">
+          Starting targets: {a.track.kcal ? `${a.kcal} kcal and ` : ''}
+          {a.protein} g protein a day
+        </p>
       )}
       <button type="button" className="chip self-start" aria-expanded={own} onClick={() => setOwn(!own)}>
         {own ? 'Hide the numbers' : 'Set my own numbers'}
@@ -206,8 +243,8 @@ function FoodPart({
         </div>
       ) : null}
       <small>
-        These are starting points you can change any time in Settings. They are not medical advice. If you have a health
-        condition, check your targets with your GP or a dietitian.
+        Starting points you can change any time, not medical advice. With a health condition, check your targets with
+        your GP or a dietitian.
       </small>
     </Part>
   );
@@ -218,44 +255,30 @@ function HabitsPart({ a, set }: { a: SetupAnswers; set: SetAnswer }): ReactNode 
   const h = a.track.habits,
     w = a.track.weight;
   return (
-    <Part title={h ? 'Daily habits' : 'Weigh-ins'}>
+    <Part
+      title={h ? 'Daily habits' : 'Weigh-ins'}
+      info={
+        <InfoButton
+          title={h ? 'About daily habits' : 'About weigh-ins'}
+          lines={[
+            h ? 'Set steps a day to 0 to leave steps out.' : '',
+            w ? 'Only the weekly average weight counts, so a single day never matters.' : '',
+          ].filter(Boolean)}
+        />
+      }
+    >
       {h ? (
         <div className="grid2">
-          <Num
-            label="Steps a day (0 to hide)"
-            value={a.steps}
-            onChange={(v) => set('steps', Math.round(v))}
-            max={200000}
-          />
+          <Num label="Steps a day" value={a.steps} onChange={(v) => set('steps', Math.round(v))} max={200000} />
           <Num label="Brisk minutes a week" value={a.brisk} onChange={(v) => set('brisk', Math.round(v))} max={10080} />
         </div>
       ) : null}
-      {w ? (
-        <>
-          <DayPicker label="Weigh-in days" value={a.weighDays} onChange={(v) => set('weighDays', v)} />
-          <small>Only the weekly average weight counts, so a single day never matters.</small>
-        </>
-      ) : null}
+      {w ? <DayPicker label="Weigh-in days" value={a.weighDays} onChange={(v) => set('weighDays', v)} /> : null}
     </Part>
   );
 }
 
-/** Step 2: the shape of the week. The day, then training and study when they are switched on. */
-export function WeekStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav: ReactNode }): ReactNode {
-  return (
-    <section className="card">
-      <h1 className="h2" tabIndex={-1}>
-        Your week
-      </h1>
-      <DayPart a={a} set={set} />
-      {a.track.train ? <TrainingPart a={a} set={set} /> : null}
-      {a.track.study ? <StudyPart a={a} set={set} /> : null}
-      {nav}
-    </section>
-  );
-}
-
-/** Step 3: the goal and plan length, then food targets and daily habits when they are switched on. */
+/** The goal and plan length, then food targets and daily habits when they are switched on. */
 export function PlanStep({
   a,
   set,
@@ -269,9 +292,7 @@ export function PlanStep({
 }): ReactNode {
   return (
     <section className="card">
-      <h1 className="h2" tabIndex={-1}>
-        Goal and targets
-      </h1>
+      <StepTitle>Goal and targets</StepTitle>
       <GoalPart a={a} set={set} />
       {a.track.food !== 'off' ? <FoodPart a={a} set={set} setA={setA} /> : null}
       {a.track.habits || a.track.weight ? <HabitsPart a={a} set={set} /> : null}
@@ -357,19 +378,17 @@ export function CheckStep({ a, nav }: { a: SetupAnswers; nav: ReactNode }): Reac
     s = plan.settings,
     tr = s.track;
   const week = [
-    tr.train ? `${s.lifts} weights sessions` : '',
+    tr.train ? `${words(s.lifts)} weights ${s.lifts === 1 ? 'session' : 'sessions'}` : '',
     tr.train && s.pilates
-      ? `${s.pilates} ${s.className && s.className !== 'Class' ? `${s.className} classes` : 'classes'}`
+      ? `${words(s.pilates)} ${s.className && s.className !== 'Class' ? `${s.className} ` : ''}${s.pilates === 1 ? 'class' : 'classes'}`
       : '',
     tr.study && s.studyMin ? `${s.studyMin} h study` : '',
     tr.habits && s.brisk ? `${s.brisk} brisk minutes` : '',
   ].filter(Boolean);
   return (
     <section className="card">
-      <h1 className="h2" tabIndex={-1}>
-        Check your plan
-      </h1>
-      <small>This is the week you will start with. Everything can be changed later in Settings.</small>
+      <StepTitle>Check your plan</StepTitle>
+      <small>The week you start with. You can change any of it later.</small>
       <WeekGrid schedule={plan.schedule} />
       {week.length ? <p className="m0 num">Each week: {week.join(', ')}.</p> : null}
       <p className="m0 num">

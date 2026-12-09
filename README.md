@@ -29,7 +29,7 @@ Until its settings are filled in, the site refuses all visitors. If a setting is
 | Code scanning | CodeQL (security queries) on every pull request, and the OpenSSF Scorecard weekly |
 | Release pipeline | Protected `main` (pull requests, signed commits, passing checks); one build with signed provenance, verified before each deploy; staging first; production only after approval; deploy tokens limited to one Worker each |
 
-**Who can see what:** Strangers see nothing. Each person sees only their own data. **You, as the account owner,** can read stored data through the Cloudflare dashboard, and the app says so on the welcome screen and in **Settings → Your data and privacy**. If people want their data hidden even from you, ask Claude to add passphrase encryption. The catch is that a forgotten passphrase means the data can't be recovered.
+**Who can see what:** Strangers see nothing. Each person sees only their own data. **You, as the account owner,** can read stored data through the Cloudflare dashboard, and the app says so on the welcome screen and in **Settings → Privacy**. If people want their data hidden even from you, ask Claude to add passphrase encryption. The catch is that a forgotten passphrase means the data can't be recovered.
 
 **Offline copy:** The app and each person's latest data are kept on their phone so it works with no signal. That copy is protected by the phone's own lock. It is removed on sign-out, and after 14 days without reaching the server (unless it holds unsaved changes).
 

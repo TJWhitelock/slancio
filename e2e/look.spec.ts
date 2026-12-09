@@ -3,6 +3,7 @@
 // no tick animation when the phone asks for reduced motion.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { toWorkout } from './shell.ts';
 
 const USER = 'look@example.com';
 
@@ -32,45 +33,41 @@ async function open(browser: Browser, baseURL: string, reduced = false): Promise
   return page;
 }
 const tab = (p: Page, name: string): Promise<void> => p.click(`#tabs button:has-text("${name}")`);
-/** Opens today's workout on Train, whether or not an earlier test already started it. */
-async function startWorkout(p: Page): Promise<void> {
-  await tab(p, 'Train');
-  const start = p.getByRole('button', { name: 'Start workout' }),
-    chip = p.locator('.chips button'),
-    going = p.getByRole('button', { name: 'Set 1 done' });
-  await expect(start.or(chip).or(going).first()).toBeVisible();
-  if (await going.first().isVisible()) return;
-  if (await start.isVisible()) await start.click();
-  else await chip.first().click();
-  await expect(going.first()).toBeVisible();
-}
+/** Opens today's workout full screen, whether or not an earlier test already started it. */
+const startWorkout = toWorkout;
 
 test('the top shows the plan once and the day once', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await tab(page, 'Today');
-  // The plan: words and one thin line, not a dash per week.
-  await expect(page.locator('#top .planbar')).toBeVisible();
-  await expect(page.locator('#top .strip')).toHaveCount(0);
+  // No global header, plan bar or week strip: each tab has its own title, and the plan is words in Today's overline.
+  await expect(page.locator('#top, .planbar, .strip')).toHaveCount(0);
+  await expect(page.locator('.pagehead')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1, name: 'Today', exact: true })).toBeVisible();
+  await expect(page.locator('.pagehead .over')).toHaveText(/^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ · Week \d+ of \d+$/);
+  // Nothing sticks to the top as the page scrolls.
+  await page.evaluate(() => window.scrollTo(0, 400));
+  expect(await page.locator('.pagehead').evaluate((h) => h.getBoundingClientRect().bottom)).toBeLessThan(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
   // The day: the strip only. No second date line under it, and no date above the greeting.
-  await expect(page.locator('.daynav .dayb[aria-current="date"]')).toBeVisible();
+  await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeVisible();
   await expect(page.locator('.daynav')).toHaveCount(1);
   for (const n of ['Previous day', 'Next day']) await expect(page.getByRole('button', { name: n })).toHaveCount(0);
   await expect(page.locator('.todayhero')).not.toContainText('Today ·');
   await expect(page.getByRole('button', { name: 'Back to today' })).toHaveCount(0);
-  // Week arrows sit at the ends of the strip; away from today, a way back appears.
+  // Week arrows sit under the strip; away from today, a way back appears between them.
   await page.locator('.daynav').getByRole('button', { name: 'Next week' }).click();
   const back = page.getByRole('button', { name: 'Back to today' });
   await expect(back).toBeVisible();
-  // A button, not a text link: it has an edge.
-  expect(await back.evaluate((el) => getComputedStyle(el).borderTopWidth)).not.toBe('0px');
+  // A button, not a text link: it sits on a fill.
+  expect(await back.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await back.click();
-  await expect(page.locator('.daynav .dayb.tdy')).toHaveAttribute('aria-current', 'date');
+  await expect(page.locator('.daynav .dayb.tdy')).toHaveAttribute('aria-current', 'true');
   await expect(back).toHaveCount(0);
   await page.context().close();
 });
 
-test('each tab takes its area colour', async ({ browser, baseURL }) => {
+test('the open tab has an ink label and an accent icon, whichever tab it is', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const varOf = (name: string): Promise<string> =>
@@ -82,16 +79,97 @@ test('each tab takes its area colour', async ({ browser, baseURL }) => {
       el.remove();
       return c;
     }, name);
-  for (const [name, area] of [
-    ['Today', 'plan'],
-    ['Study', 'study'],
-    ['Train', 'train'],
-    ['Eat', 'eat'],
+  const accent = await varOf('accent'),
+    ink = await varOf('ink');
+  for (const name of ['Today', 'Study', 'Train', 'Eat', 'Progress']) {
+    await tab(page, name);
+    const on = page.locator('#tabs button[aria-current="page"]');
+    await expect(on.locator('svg'), name).toHaveCSS('color', accent);
+    await expect(on, name).toHaveCSS('color', ink);
+  }
+  await page.context().close();
+});
+
+test('each tab has its own large title, and a see-through tab bar with plain labels', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL);
+  for (const [name, over] of [
+    ['Today', / · Week \d+ of \d+$/],
+    ['Study', /^Week \d+ of \d+$/],
+    ['Train', /^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+$/],
+    ['Eat', /^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+$/],
+    ['Progress', /^Week \d+ of \d+$/],
   ] as const) {
     await tab(page, name);
-    const icon = page.locator('#tabs button[aria-current="page"] svg');
-    await expect(icon, name).toHaveCSS('color', await varOf(area));
+    const h1 = page.getByRole('heading', { level: 1 });
+    await expect(h1, name).toHaveText(name);
+    await expect(h1, name).toHaveCSS('font-size', '28px');
+    await expect(h1, name).toHaveCSS('font-weight', '700');
+    await expect(page.locator('.pagehead .over'), name).toHaveText(over);
+    // The initial: a 40px circle with no ring, in a 44px button at the end of the title row.
+    const me = page.locator('.pagehead button[aria-label="Settings"]');
+    const box = await me.boundingBox();
+    expect(Math.round(box?.width ?? 0), name).toBe(44);
+    expect(await me.evaluate((b) => getComputedStyle(b).backgroundImage), name).toMatch(/radial-gradient/);
   }
+  const bar = page.locator('#tabs');
+  expect(await bar.evaluate((b) => getComputedStyle(b).backdropFilter)).toContain('blur(20px)');
+  expect(await bar.evaluate((b) => getComputedStyle(b).backgroundColor)).toMatch(/[ ,] ?0\.86\)$/);
+  // A hairline: half a pixel, which a screen of one pixel per point draws as one.
+  expect(await bar.evaluate((b) => Number.parseFloat(getComputedStyle(b).borderTopWidth))).toBeLessThanOrEqual(1);
+  const on = page.locator('#tabs button[aria-current="page"]'),
+    off = page.locator('#tabs button:not([aria-current])').first();
+  const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+  await expect(on).toHaveCSS('color', ink);
+  await expect(on).toHaveCSS('font-size', '11px');
+  await expect(off).not.toHaveCSS('color', ink);
+  // No tinted pill behind the open tab's icon.
+  await expect(on.locator('svg')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  for (const b of await page.locator('#tabs button').all())
+    expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.context().close();
+});
+
+test('at very large text sizes, paired buttons wrap inside their card and nothing scrolls sideways', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL);
+  const big = async (where: string): Promise<void> => {
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '40px';
+    });
+    await page.waitForTimeout(100);
+    // Measured once the page has finished sliding in (a pushed page starts 24px to the right).
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over, `${where}: sideways scroll`).toBeLessThanOrEqual(1);
+    // Each paired button stays inside the card it sits in.
+    const spill = await page.locator('#app .btns.fill > *').evaluateAll((els) =>
+      els
+        .filter((e) => {
+          const r = e.getBoundingClientRect(),
+            c = (e.closest('.card') ?? document.getElementById('app'))?.getBoundingClientRect();
+          return !!c && (r.right > c.right + 0.5 || r.left < c.left - 0.5);
+        })
+        .map((e) => e.textContent),
+    );
+    expect(spill, `${where}: buttons out of their card`).toEqual([]);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+  };
+  await startWorkout(page);
+  await big('Workout');
+  await page.getByRole('button', { name: 'Minimise workout' }).click();
+  await big('Train');
+  await page.click('button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Backup and export/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Backup and export' })).toBeVisible();
+  // Measured with the longest sync badge there is once saved (it was flaky: "Saving…" fits, this one did not wrap).
+  await expect(page.locator('#syncnote .badge')).toHaveText('Saved to your account');
+  await big('Backup and export');
   await page.context().close();
 });
 
@@ -135,42 +213,160 @@ test('ticks do not animate when the phone asks for reduced motion', async ({ bro
   const page = await open(browser, baseURL, true);
   await startWorkout(page);
   const set = page.getByRole('button', { name: 'Set 1 done' }).first();
-  // The pop class itself does nothing when the phone asks for reduced motion.
-  expect(
-    await set.evaluate((el) => {
-      el.classList.add('pop');
-      const a = getComputedStyle(el).animationName;
-      el.classList.remove('pop');
-      return a;
-    }),
-  ).toBe('none');
+  if ((await set.getAttribute('aria-pressed')) !== 'true') await set.click();
+  await expect(set).toHaveAttribute('aria-pressed', 'true');
+  // It fills and the check is there at once: no drawing, no bounce.
+  const look = await set.evaluate((el) => {
+    const p = el.querySelector('path') as Element;
+    return [
+      getComputedStyle(p).transitionDuration,
+      getComputedStyle(p).strokeDashoffset,
+      getComputedStyle(el).animationName,
+    ];
+  });
+  expect(look).toEqual(['0s', '0px', 'none']);
+  await set.click();
   await page.context().close();
 });
 
-test('ticks pop when motion is allowed', async ({ browser, baseURL }) => {
+test('set ticks fill and draw their check when motion is allowed', async ({ browser, baseURL }) => {
   // The other half of the reduced-motion check, so a missing animation can't pass it by accident.
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await startWorkout(page);
   const set = page.getByRole('button', { name: 'Set 1 done' }).first();
   if ((await set.getAttribute('aria-pressed')) === 'true') await set.click();
-  // Watch the button's classes, so a short pop can't be missed however slow the machine is.
-  await set.evaluate((el) => {
-    const w = window as unknown as { popped?: boolean };
-    w.popped = false;
-    new MutationObserver(() => {
-      if (el.classList.contains('pop')) w.popped = true;
-    }).observe(el, { attributes: true, attributeFilter: ['class'] });
-  });
+  const path = set.locator('path');
+  expect(await path.evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe('1px');
   await set.click();
   await expect(set).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => page.evaluate(() => (window as unknown as { popped?: boolean }).popped)).toBe(true);
-  expect(
-    await set.evaluate((el) => {
-      el.classList.add('pop');
-      return getComputedStyle(el).animationName;
-    }),
-  ).toBe('pop');
+  expect(await path.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.2s');
+  await expect.poll(() => path.evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe('0px');
+  // The square kind, 44px, for set rows; no bounce.
+  const box = await set.boundingBox();
+  expect(Math.round(box?.width ?? 0)).toBe(44);
+  expect(await set.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   await set.click();
+  await page.context().close();
+});
+
+test('Quiet Ledger surfaces and type, light and dark (redesign A)', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL);
+  const color = (v: string): Promise<string> =>
+    page.evaluate((n) => {
+      const el = document.createElement('i');
+      el.style.color = n;
+      document.body.append(el);
+      const c = getComputedStyle(el).color;
+      el.remove();
+      return c;
+    }, v);
+  for (const dark of [false, true]) {
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+    await expect(page.locator('html')).toHaveAttribute('data-mode', dark ? 'dark' : 'light');
+    await tab(page, 'Today');
+    const m = dark ? 'dark' : 'light';
+    // A 20px page gutter; cards 16px inside, 18px corners, no outline, on a different colour from the page.
+    const app = await page.locator('#app').evaluate((e) => getComputedStyle(e).paddingLeft);
+    expect(app, m).toBe('20px');
+    // Cards and grouped lists (the schedule, the habits) alike.
+    const cards = await page.locator('#app .card:not(.hero):not(.navlist), #app .group').evaluateAll((els) =>
+      els.map((e) => {
+        const s = getComputedStyle(e);
+        return {
+          border: s.borderTopWidth,
+          radius: s.borderTopLeftRadius,
+          pad: s.paddingLeft,
+          bg: s.backgroundColor,
+          shadow: s.boxShadow,
+        };
+      }),
+    );
+    expect(cards.length, m).toBeGreaterThan(0);
+    const page_ = await color('var(--bg)');
+    for (const c of cards)
+      expect(c, m).toEqual({ border: '0px', radius: '18px', pad: '16px', bg: c.bg, shadow: 'none' });
+    expect(
+      cards.every((c) => c.bg !== page_),
+      `${m}: cards stand apart from the page by colour`,
+    ).toBe(true);
+    // The hero alone has the resting shadow.
+    const hero = await page.locator('.todayhero').evaluate((e) => getComputedStyle(e).boxShadow);
+    expect(hero, m).not.toBe('none');
+    // One font: headings use the same family as the body, and card headings are 17px at 600.
+    const fonts = await page.evaluate(() => ({
+      body: getComputedStyle(document.body).fontFamily,
+      h1: getComputedStyle(document.querySelector('#app h1') as Element).fontFamily,
+    }));
+    expect(fonts.h1, m).toBe(fonts.body);
+    expect(fonts.body, m).not.toContain('ui-rounded');
+    const h2 = await page
+      .locator('#app .secth h2, #app .card:not(.hero) > .head h2, #app .card:not(.hero) > h2')
+      .first()
+      .evaluate((e) => {
+        const s = getComputedStyle(e);
+        return [s.fontSize, s.fontWeight];
+      });
+    expect(h2, m).toEqual(['17px', '600']);
+    // The add button is ink, not berry.
+    const add = page.getByRole('button', { name: 'Add to today' });
+    await expect(add, m).toHaveCSS('background-color', await color('var(--ink)'));
+    // Rows are at least 52px tall.
+    const rows = await page
+      .locator('#app li.row:not(.plain)')
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    expect(Math.min(...rows), m).toBeGreaterThanOrEqual(52);
+  }
+  await page.context().close();
+});
+
+test('paired buttons keep their labels on one line at phone width', async ({ browser, baseURL }) => {
+  // "Choose another" and "Not training today" share a row on Train; neither label should wrap or be cut off at 390px.
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL);
+  // Today's workout (started by an earlier test, or now) cancelled, so Train offers a new one.
+  await startWorkout(page);
+  await page.getByRole('button', { name: 'More for this workout' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Cancel workout' }).click();
+  // With sets logged it asks first, in a step (its back chevron shows); with none it cancels at once. Wait for one
+  // or the other rather than for a fixed time.
+  const step = page.locator('#sheet').getByRole('button', { name: /^Back to / }),
+    card = page.locator('.traincard');
+  await expect(step.or(card)).toBeVisible();
+  if (await step.isVisible())
+    await page.locator('#sheet .sbody:not([hidden])').getByRole('button', { name: 'Cancel workout' }).click();
+  await expect(page.locator('#app.v-workout')).toHaveCount(0);
+  await expect(page.locator('.traincard').getByRole('button', { name: 'Choose another' })).toBeVisible();
+  const btns = page.locator('#app .btns.fill > button:visible');
+  expect(await btns.count()).toBeGreaterThan(1);
+  const sizes = await btns.evaluateAll((els) =>
+    els.map((e) => ({
+      label: e.textContent,
+      top: Math.round(e.getBoundingClientRect().top),
+      width: Math.round(e.getBoundingClientRect().width),
+      height: Math.round(e.getBoundingClientRect().height),
+      cut: e.scrollWidth > e.clientWidth,
+      // The width the label needs on one line.
+      natural: (() => {
+        const b = e as HTMLElement,
+          was = b.style.cssText;
+        b.style.cssText = `${was};flex:none;width:max-content;min-width:0`;
+        const w = Math.round(b.getBoundingClientRect().width);
+        b.style.cssText = was;
+        return w;
+      })(),
+    })),
+  );
+  for (const s of sizes) {
+    expect(s.cut, `${s.label} cut off`).toBe(false);
+    expect(s.height, `${s.label} on one line`).toBeLessThanOrEqual(50);
+  }
+  // Buttons that share a line share it equally, unless a label needs more than its half: then that button is just
+  // as wide as its label, and no wider.
+  for (const a of sizes)
+    for (const b of sizes)
+      if (a.top === b.top && a.width > b.width + 1)
+        expect(a.width - a.natural, `${a.label} wider than ${b.label} only for its label`).toBeLessThanOrEqual(1);
   await page.context().close();
 });

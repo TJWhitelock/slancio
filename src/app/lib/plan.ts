@@ -191,6 +191,13 @@ export function foodTotals(d: string): Totals {
   return { kcal, p, ...x, any, mfp: false, est };
 }
 
+/** Whether a workout record has anything logged: a set done or a weight typed in. Clearing it would lose these. */
+export const setsIn = (g: GymLog | undefined): boolean =>
+  Object.values(g?.sets ?? {}).some((a) => a.some((x) => !!x && ((x.r ?? 0) > 0 || x.w != null)));
+
+/** A workout key: not the class, not "not training" (none), not nothing. */
+export const isWorkout = (choice: string | undefined): boolean => !!choice && choice !== 'none' && choice !== CLASS_ID;
+
 /** The day's gym record as Train and Today should show it: a workout started from one since replaced by a programme,
  *  with nothing logged yet, counts as not started, so the new programme's session is offered instead of an empty one. */
 export function activeGym(d: string): GymLog | undefined {
@@ -198,20 +205,27 @@ export function activeGym(d: string): GymLog | undefined {
   if (
     g &&
     !g.done &&
-    g.choice &&
-    g.choice !== 'none' &&
-    g.choice !== CLASS_ID &&
+    isWorkout(g.choice) &&
     !cfg().workouts[g.choice] &&
-    !Object.values(g.sets ?? {}).some((x) => x.some((y) => (y.r ?? 0) > 0))
+    // The same test as setsLogged, so a typed weight is never dropped without asking.
+    !setsIn(g)
   )
     return undefined;
   return g;
+}
+/** The day's workout while it is under way: chosen (a workout, not the class or a rest day) and not finished yet.
+ *  This is what workout mode shows, and what the "Workout in progress" bar is about on today. Never on a day still
+ *  to come: a workout starts only on its day (one chosen ahead by an older version is only planned). */
+export function workoutUnderWay(d: string): GymLog | undefined {
+  if (d > today()) return undefined;
+  const g = activeGym(d);
+  return g && !g.done && isWorkout(g.choice) ? g : undefined;
 }
 /** A workout was done that day: any finished session that isn't the class or a rest day, including one from
  *  workouts since replaced by a programme. */
 export const liftDone = (d: string): boolean => {
   const g = readDay(d).gym;
-  return !!(g?.done && g.choice && g.choice !== 'none' && g.choice !== CLASS_ID);
+  return !!g?.done && isWorkout(g.choice);
 };
 
 /* ----- the exam fortnight ----- */
@@ -260,10 +274,15 @@ export function freedStudy(d: string): number {
 }
 /** Lifts for the week out of the days with a gym slot, one fewer in an exam week (never below one), and the study
  *  minutes that frees up. Pass `eased` when the caller already knows the week is an exam week. */
-export function liftPlan(d: string, avail: number, eased = taperWeek(d)): { lifts: number; freed: number } {
+export function liftPlan(
+  d: string,
+  avail: number,
+  eased = taperWeek(d),
+  busy = busyWeek(d),
+): { lifts: number; freed: number } {
   const base = Math.min(cfg().settings.lifts, avail);
   // A busy week also drops one (not a second one in an exam week), but its time isn't moved to study.
-  if (!(eased || busyWeek(d)) || base <= 1) return { lifts: base, freed: 0 };
+  if (!(eased || busy) || base <= 1) return { lifts: base, freed: 0 };
   return { lifts: base - 1, freed: eased ? sessionMinutes() : 0 };
 }
 /** A week planned as busy: a workout fewer and half the study target. */
@@ -282,7 +301,8 @@ export interface WeekStats {
   brisk: number;
   briskTarget: number;
 }
-export function weekStats(d: string): WeekStats {
+/** The week's figures and targets. `busy` asks what they would be with the week planned as busy (or not). */
+export function weekStats(d: string, busy = busyWeek(d)): WeekStats {
   const ws = wkStart(d),
     s = cfg().settings;
   let study = 0,
@@ -309,13 +329,13 @@ export function weekStats(d: string): WeekStats {
     brisk += rec.brisk || 0;
   }
   // An exam week: a lift fewer, and the session's time added to study (only if there is a study target to add to).
-  const lp = liftPlan(d, avail),
+  const lp = liftPlan(d, avail, taperWeek(d), busy),
     liftTarget = lp.lifts,
     classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail))),
     // The freed time is due in full on the days up to the exam that aren't off (as in the daily figures); days off
     // only scale the ordinary target.
     freedHours = s.studyMin > 0 && openToExam > 0 ? lp.freed / 60 : 0;
-  const studyTarget = Math.round((((busyWeek(d) ? 0.5 : 1) * s.studyMin * (7 - off)) / 7 + freedHours) * 2) / 2;
+  const studyTarget = Math.round((((busy ? 0.5 : 1) * s.studyMin * (7 - off)) / 7 + freedHours) * 2) / 2;
   const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5;
   return { ws, study, studyTarget, off, lifts, liftTarget, classes, classTarget, prot, brisk, briskTarget };
 }

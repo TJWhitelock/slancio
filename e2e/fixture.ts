@@ -26,3 +26,72 @@ export function fixtureProfile(): string {
     docs: { cfg: { t: 1, data: cfg } },
   });
 }
+
+/**
+ * A made-up backup with a month of logs ending yesterday (study with two made-up subjects, workouts, food, weigh-ins,
+ * brisk minutes and measurements), for screens that need data. `today` is the browser's today, as YYYY-MM-DD.
+ */
+export function fixtureBackup(today: string): string {
+  const day = (n: number): string => {
+    const [y = 0, m = 1, d = 1] = today.split('-').map(Number);
+    const x = new Date(Date.UTC(y, m - 1, d + n));
+    return x.toISOString().slice(0, 10);
+  };
+  const dow = (d: string): number => new Date(`${d}T12:00:00Z`).getUTCDay();
+  const c = defaultCfg();
+  const monday = day(-((dow(today) + 6) % 7));
+  const [my = 0, mm = 1, md = 1] = monday.split('-').map(Number);
+  c.settings.start = new Date(Date.UTC(my, mm - 1, md - 28)).toISOString().slice(0, 10);
+  c.settings.subjects = ['Subject A', 'Subject B'];
+  c.settings.examName = 'Practice Exam';
+  c.settings.exam = day(60);
+  c.settings.track.body = true;
+  const months: Record<string, { t: number; data: Record<string, unknown> }> = {};
+  const rot = ['lowerA', 'upper', 'lowerB'] as const;
+  let g = 0;
+  for (let i = 30; i >= 1; i--) {
+    const d = day(-i),
+      rec: Record<string, unknown> = {},
+      ticks: Record<string, unknown> = {};
+    for (const b of c.schedule[dow(d)] ?? []) {
+      if (b.kind === 'study' && i % 5 !== 2)
+        ticks[b.id] = { m: 45 + (i % 4) * 10, k: 'study', l: b.label, sub: i % 3 ? 'Subject A' : 'Subject B' };
+      if (b.kind === 'gym' && i % 6 !== 1) {
+        const id = rot[g++ % 3] ?? 'lowerA',
+          w = c.workouts[id];
+        const sets: Record<string, unknown[]> = {};
+        for (const it of w?.items ?? [])
+          sets[it.id] = [0, 1, 2].map(() => ({ w: 20 + Math.round((30 - i) / 3) * 2.5, r: 8 }));
+        rec.gym = { choice: id, done: true, sets };
+      }
+    }
+    if (Object.keys(ticks).length) rec.t = ticks;
+    rec.food = [
+      { n: 'Greek yoghurt', kcal: 180, p: 20 },
+      { n: 'Lentil soup', kcal: 320, p: 18 + (i % 5) * 6 },
+      ...(i % 2 ? [{ n: 'Tofu stir fry', kcal: 520, p: 34 }] : []),
+    ];
+    if ([1, 3, 5].includes(dow(d))) rec.w = Math.round((68.4 - (30 - i) * 0.04 + ((i * 7) % 5) * 0.1) * 10) / 10;
+    rec.brisk = 15 + (i % 4) * 5;
+    (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = rec;
+  }
+  const body = {
+    t: 1,
+    data: {
+      meas: [
+        { d: day(-28), waist: 74, hips: 98 },
+        { d: day(-14), waist: 73.5, hips: 97.6 },
+        { d: day(-1), waist: 72.8, hips: 97.4 },
+      ],
+      photos: [],
+      bloods: [],
+      checks: {},
+    },
+  };
+  return JSON.stringify({
+    app: 'plan-tracker',
+    v: 1,
+    exported: today,
+    docs: { cfg: { t: 1, data: c }, body, ...months },
+  });
+}

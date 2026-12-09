@@ -1,14 +1,16 @@
-// More: The workout editor.
+// Settings → Workouts: the exercises in each workout. Pick the workout (rows with a check), then tap an exercise to
+// change it, or add one. Picking a ready-made programme lives on Train now; a row here goes there too.
 import type { ReactNode } from 'react';
 import { blkText, blockRanges, weeksText } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { PROGRAMMES } from '../../../shared/model/programmes.ts';
 import * as A from '../../lib/actions.ts';
-import { Chips, EditRow } from '../../components/ui.tsx';
+import { ChoiceRows, EditRow, RowBtn } from '../../components/ui.tsx';
 
-import { Back } from './parts.tsx';
-import { Plus } from '../../components/icons.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
+import { Clipboard, Plus } from '../../components/icons.tsx';
+import { Group, Tile } from './parts.tsx';
 
 export function Workouts(): ReactNode {
   const c = cfg(),
@@ -17,30 +19,36 @@ export function Workouts(): ReactNode {
   const w = c.workouts[edW];
   return (
     <>
-      <Back />
-      <h1>Workouts</h1>
-      <section className="card">
-        <p className="m0">
-          {PROGRAMMES[c.settings.prog] ? (
-            <>
-              From the programme <b>{PROGRAMMES[c.settings.prog]?.name}</b>, with any changes you have made.
-            </>
-          ) : (
-            'Your own workouts. A ready-made programme can replace them, built from published training research.'
-          )}
-        </p>
-        <button type="button" className="btn ghost self-start" onClick={() => go('more', 'programme')}>
-          Pick a programme
-        </button>
-      </section>
-      <Chips
-        items={keys.map((k) => ({ v: k, l: c.workouts[k]?.name ?? k }))}
-        value={edW}
-        onPick={(v) => setUi({ editingWorkout: v })}
-        label="Workout"
-      />
-      <section className="card">
-        <ul className="rows">
+      <NavBar title="Workouts" />
+      <Group id="wk-prog">
+        <RowBtn
+          title="Programme"
+          value={<span className="clip">{PROGRAMMES[c.settings.prog]?.name ?? 'Your own'}</span>}
+          lead={
+            <Tile>
+              <Clipboard />
+            </Tile>
+          }
+          chevron
+          opener="page-programme"
+          onClick={() => go('more', 'programme')}
+        />
+      </Group>
+      <ChoiceRows label="Workout" className="group">
+        {keys.map((k) => (
+          <RowBtn
+            key={k}
+            title={c.workouts[k]?.name ?? k}
+            checked={k === edW}
+            onClick={() => setUi({ editingWorkout: k })}
+          />
+        ))}
+      </ChoiceRows>
+      <section className="sgroup" aria-labelledby="wx-h">
+        <h2 className="over" id="wx-h">
+          {w?.name ?? 'Exercises'}
+        </h2>
+        <ul className="rows group">
           {(w?.items ?? []).map((e, i) => (
             <EditRow
               key={e.id + i}
@@ -58,22 +66,27 @@ export function Workouts(): ReactNode {
               </small>
             </EditRow>
           ))}
+          <li className="row">
+            <button
+              type="button"
+              className="rowbtn"
+              onClick={() => {
+                setUi({ editingWorkout: edW });
+                const i = A.addExercise();
+                if (i >= 0) openSheet({ k: 'exercise', i });
+              }}
+            >
+              <span className="lead">
+                <Plus />
+              </span>
+              <span className="lbl">
+                <span className="what">Add an exercise</span>
+              </span>
+            </button>
+          </li>
         </ul>
-        <button
-          type="button"
-          className="addrow"
-          onClick={() => {
-            setUi({ editingWorkout: edW });
-            const i = A.addExercise();
-            if (i >= 0) openSheet({ k: 'exercise', i });
-          }}
-        >
-          <Plus />
-          Add an exercise
-        </button>
       </section>
-      <small>
-        Tap an exercise to change it.{' '}
+      <small className="foot">
         {blockRanges()
           .map((r, i) => `Block ${i + 1} is ${weeksText(r)}.`)
           .join(' ')}

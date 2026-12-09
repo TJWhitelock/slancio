@@ -1,35 +1,119 @@
 // Sheets for training and for editing the plan's workouts and meal options.
 import { useState, type ReactNode } from 'react';
-import { num } from '../../../shared/model/dates.ts';
+import { num, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blkChoices, planShape, cap, classNoun } from '../../lib/plan.ts';
-import { openSheet, ui } from '../../lib/ui.ts';
-import { Input } from '../ui.tsx';
-import { Cancel } from './parts.tsx';
+import { blkChoices, planShape, cap, classNoun, exFor, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
+import { warmText } from '../../lib/train.ts';
+import { closeSheet, go, openSheet, setUi, ui } from '../../lib/ui.ts';
+import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
+import { SheetPage, Step } from './frame.tsx';
+import { ClearsSets, Gone } from './parts.tsx';
 import { ChoiceField } from '../pickers.tsx';
 
-/** Switch today's session to another workout or the class, or cancel it. */
+/** Switch today's session to another workout or the class, or have no workout today. Either loses the sets logged,
+ *  so with sets logged it asks first; it can be undone either way. */
 export function ChangeSessionSheet(): ReactNode {
   const c = cfg(),
     W = c.workouts,
-    cur = readDay(ui.date).gym?.choice;
+    cur = readDay(ui.date).gym?.choice,
+    // A workout changes only on today; on another day it can only be taken off.
+    on = ui.date === today(),
+    none = on ? 'No workout today' : 'No workout this day',
+    // The choice waiting to be confirmed: a workout, or '' for no workout that day.
+    [ask, setAsk] = useState<string | null>(null);
+  const pick = (x: string): void => {
+    if (x !== cur && A.setsLogged()) setAsk(x);
+    else A.train(x);
+  };
   return (
-    <>
-      <h2>Change this session</h2>
-      {[...c.order.filter((x) => W[x]), CLASS_ID].map((x) => (
-        <button type="button" key={x} className={`opt${cur === x ? ' on' : ''}`} onClick={() => A.train(x)}>
-          <span className="lbl">
-            <b>{x === CLASS_ID ? cap(classNoun()) : W[x]?.name}</b>
-          </span>
-        </button>
-      ))}
-      <button type="button" className="btn danger ghost" onClick={() => A.train('')}>
-        Cancel this session
+    <SheetPage title={on ? 'Choose another workout' : 'Cancel workout'}>
+      {on ? (
+        <ChoiceRows label="Choose another workout">
+          {[...c.order.filter((x) => W[x]), CLASS_ID].map((x) => (
+            <RowBtn
+              key={x}
+              title={x === CLASS_ID ? cap(classNoun()) : (W[x]?.name ?? '')}
+              checked={cur === x}
+              onClick={() => pick(x)}
+            />
+          ))}
+        </ChoiceRows>
+      ) : null}
+      <button type="button" className="btn text bad" onClick={() => pick('')}>
+        {none}
       </button>
-      <Cancel l="Close" />
-    </>
+      <Step open={ask !== null} title={ask ? 'Different workout' : none} onBack={() => setAsk(null)}>
+        <ClearsSets />
+        <button type="button" className="btn text bad" onClick={() => A.train(ask ?? '')}>
+          {ask ? 'Switch workout' : none}
+        </button>
+      </Step>
+    </SheetPage>
+  );
+}
+
+/** Finish with sets still to do: it asks first ("Finish with 2 of 17 sets?"), as finishing counts the workout. */
+export function FinishSheet(): ReactNode {
+  const g = workoutUnderWay(ui.date);
+  if (!g) return <Gone />;
+  const exs = exFor(g.choice, ui.date),
+    done = exs.reduce((n, e) => n + setsDone(e, g), 0),
+    planned = exs.reduce((n, e) => n + e.sets, 0);
+  return (
+    <SheetPage title={`Finish with ${done} of ${planned} sets?`} cancel={false}>
+      <button type="button" className="btn" onClick={A.toggleGymDone}>
+        Finish
+      </button>
+      <button type="button" className="btn tonal" onClick={closeSheet}>
+        Keep going
+      </button>
+    </SheetPage>
+  );
+}
+
+/**
+ * Workout mode's "···": the form tips and warm-up for the exercise on screen, editing the workout's exercises, swapping
+ * it for another (on today only, as a workout changes only on its day) and cancelling it (on any day), which asks
+ * first when sets are logged. Either can be undone.
+ */
+export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
+  const g = readDay(ui.date).gym,
+    e = g ? exFor(g.choice, ui.date).find((x) => x.id === id) : undefined,
+    [step, setStep] = useState<'' | 'tips' | 'cancel'>('');
+  if (!g || !e) return <Gone />;
+  const cue = meta(e).cue,
+    warm = warmText(e, target(e, ui.date).w);
+  return (
+    <SheetPage title={cfg().workouts[g.choice]?.name ?? 'Workout'}>
+      <div className="list">
+        <RowBtn title="Form tips and warm-up" meta={e.n} chevron onClick={() => setStep('tips')} />
+        <RowBtn
+          title="Edit exercises"
+          chevron
+          onClick={() => {
+            setUi({ editingWorkout: g.choice });
+            go('more', 'workouts');
+          }}
+        />
+        {ui.date === today() ? (
+          <RowBtn title="Swap workout" chevron onClick={() => openSheet({ k: 'changeSession' })} />
+        ) : null}
+        <RowBtn title="Cancel workout" bad onClick={() => (A.setsLogged() ? setStep('cancel') : A.train(''))} />
+      </div>
+      <Step open={step === 'tips'} title="Form tips and warm-up" onBack={() => setStep('')}>
+        {cue ? <p className="m0">{cue}</p> : null}
+        {warm ? <p className="m0 num">{warm}</p> : null}
+        {cue || warm ? null : <p className="m0">No tips for this one.</p>}
+      </Step>
+      <Step open={step === 'cancel'} title="Cancel workout" onBack={() => setStep('')}>
+        <ClearsSets />
+        <button type="button" className="btn text bad" onClick={() => A.train('')}>
+          Cancel workout
+        </button>
+      </Step>
+    </SheetPage>
   );
 }
 
@@ -50,17 +134,28 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
   const [v, setV] = useState(start);
   // Leaving for the demo would lose unsaved edits, so the button shows only while nothing has changed.
   const edited = (Object.keys(start) as (keyof typeof start)[]).some((k) => v[k] !== start[k]);
-  if (!e) return <Cancel l="Close" />;
+  if (!e) return <Gone />;
   const f = (k: 'sets' | 'lo' | 'hi' | 'w' | 'step', l: string) => (
     <Input type="number" key={k} label={l} value={v[k]} onChange={(x) => setV({ ...v, [k]: x })} step="0.5" />
   );
+  const save = (): void => {
+    A.saveExercise(i, {
+      n: v.n,
+      sets: num(v.sets),
+      lo: num(v.lo),
+      hi: num(v.hi),
+      w: num(v.w),
+      step: num(v.step),
+      blk: v.blk,
+      cue: v.cue,
+    });
+  };
   return (
-    <>
-      <h2>Edit exercise</h2>
+    <SheetPage title="Edit exercise" save={{ l: 'Save', on: save }} size="full">
       {edited ? null : (
         <button
           type="button"
-          className="chip self-start"
+          className="btn tonal sm self-start"
           onClick={() => openSheet({ k: 'demo', id: e.id, name: e.n, cue: meta(e).cue, back: { k: 'exercise', i } })}
         >
           How to do it
@@ -84,29 +179,10 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
         onChange={(x) => setV({ ...v, blk: x })}
       />
       <Input label="Form cue" value={v.cue} onChange={(x) => setV({ ...v, cue: x })} max={240} />
-      <button
-        type="button"
-        className="btn"
-        onClick={() =>
-          A.saveExercise(i, {
-            n: v.n,
-            sets: num(v.sets),
-            lo: num(v.lo),
-            hi: num(v.hi),
-            w: num(v.w),
-            step: num(v.step),
-            blk: v.blk,
-            cue: v.cue,
-          })
-        }
-      >
-        Save
-      </button>
-      <button type="button" className="btn danger ghost" onClick={() => A.deleteExercise(i)}>
+      <button type="button" className="btn text bad" onClick={() => A.deleteExercise(i)}>
         Delete exercise
       </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -115,10 +191,9 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
   const [n, setN] = useState(m?.n ?? ''),
     [k, setK] = useState(String(m?.kcal ?? '')),
     [p, setP] = useState(String(m?.p ?? ''));
-  if (!m) return <Cancel l="Close" />;
+  if (!m) return <Gone />;
   return (
-    <>
-      <h2>Edit meal option</h2>
+    <SheetPage title="Edit meal option" save={{ l: 'Save', on: () => A.saveMealOption(i, n, num(k), num(p)) }}>
       <Input label="Meal" value={n} onChange={setN} />
       <div className={cfg().settings.track.kcal ? 'grid2' : undefined}>
         {cfg().settings.track.kcal ? (
@@ -126,13 +201,9 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
         ) : null}
         <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
       </div>
-      <button type="button" className="btn" onClick={() => A.saveMealOption(i, n, num(k), num(p))}>
-        Save
-      </button>
-      <button type="button" className="btn danger ghost" onClick={() => A.deleteMealOption(i)}>
+      <button type="button" className="btn text bad" onClick={() => A.deleteMealOption(i)}>
         Delete option
       </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }

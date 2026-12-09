@@ -95,15 +95,15 @@ describe('the new settings', () => {
       expect(cleanCfg(c).settings.weeks, String(v)).toBe(want);
     }
     const c = raw();
-    c.settings.examName = 'SQE1 '.repeat(40);
+    c.settings.examName = 'Practice Exam '.repeat(40);
     expect(cleanCfg(c).settings.examName.length).toBeLessThanOrEqual(60);
   });
 });
 
 describe('set-up', () => {
   it('saves the exam, its name and the plan length', () => {
-    const c = buildPlan({ ...defaultAnswers(), weeks: 12, exam: '2027-02-07', examName: 'SQE1' });
-    expect([c.settings.weeks, c.settings.exam, c.settings.examName]).toEqual([12, '2027-02-07', 'SQE1']);
+    const c = buildPlan({ ...defaultAnswers(), weeks: 12, exam: '2027-02-07', examName: 'Practice Exam' });
+    expect([c.settings.weeks, c.settings.exam, c.settings.examName]).toEqual([12, '2027-02-07', 'Practice Exam']);
     expect(cleanCfg(c)).toEqual(c);
   });
   it('starts with study at 5 hours a week, so switching study on gives a real plan', () => {

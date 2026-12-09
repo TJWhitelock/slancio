@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { demoFor, videoUrl, type Demo } from '../../../shared/content/demos.ts';
 import { blendPose, joints, REP_MS, repAt } from '../../../shared/content/figure.ts';
 import { frameFor, repShapes, shapes, type Shape } from '../../../shared/content/draw.ts';
-import { closeSheet, openSheet, type Sheet } from '../../lib/ui.ts';
+import { openSheet, type Sheet } from '../../lib/ui.ts';
+import { ChevronLeft } from '../icons.tsx';
+import { SheetPage } from './frame.tsx';
 
 /** The rep plays this many times, then stops: a still screen is easier to read, and Play starts it again. */
 const LOOPS = 3;
@@ -92,7 +94,7 @@ function Moving({ d, label }: { d: Demo; label: string }): ReactNode {
       </div>
       <div className="demo-row">
         <small>{d.hold ? 'Hold this position, breathing steadily.' : 'One rep, slowly.'}</small>
-        <button type="button" className="chip" onClick={() => setPlaying(!playing)}>
+        <button type="button" className="btn tonal sm" onClick={() => setPlaying(!playing)}>
           {playing ? 'Pause' : 'Play'}
         </button>
       </div>
@@ -113,8 +115,18 @@ export function DemoSheet({
 }): ReactNode {
   const d = demoFor(id);
   return (
-    <>
-      <h2>{name}</h2>
+    <SheetPage
+      title={name}
+      done
+      size="full"
+      lead={
+        back ? (
+          <button type="button" className="iconbtn" aria-label="Back to the exercise" onClick={() => openSheet(back)}>
+            <ChevronLeft />
+          </button>
+        ) : undefined
+      }
+    >
       {d ? (
         <>
           <Moving d={d} label={name} />
@@ -132,12 +144,9 @@ export function DemoSheet({
         <p className="m0">There’s no drawing for this exercise yet.</p>
       )}
       {cue ? <small>{cue}</small> : null}
-      <a className="btn ghost" href={videoUrl(name)} target="_blank" rel="noopener noreferrer">
-        Watch a video (opens YouTube)
+      <a className="btn tonal" href={videoUrl(name)} target="_blank" rel="noopener noreferrer">
+        Watch a video
       </a>
-      <button type="button" className="btn ghost" onClick={() => (back ? openSheet(back) : closeSheet())}>
-        {back ? 'Back to the exercise' : 'Close'}
-      </button>
-    </>
+    </SheetPage>
   );
 }
