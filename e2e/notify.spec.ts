@@ -89,7 +89,7 @@ async function open(browser: Browser, baseURL: string, user: string, o: { ua?: s
   return page;
 }
 async function reminders(page: Page): Promise<void> {
-  await page.click('#top button[aria-label="Settings"]');
+  await page.click('button[aria-label="Settings"]');
   await page.getByRole('button', { name: /^Reminders/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
 }
@@ -107,18 +107,18 @@ test('reminders: on, a new time, kept on the server, and off again', async ({ br
   await morning.click();
   await expect(morning).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('status').filter({ hasText: 'Reminders saved.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Morning reminder time/ })).toContainText('07:30');
+  await expect(page.getByLabel('Morning reminder time')).toHaveValue('07:30');
   // Subscribed with the site's key, for notifications that are always shown.
   expect(await page.evaluate(() => (window as unknown as { __push: string[] }).__push)).toEqual(['subscribe true 65']);
   await pickTime(page, 'Morning reminder time', '08:15');
   await evening.click();
   await expect(evening).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
-  // Coming back reads the times from the server.
+  // Coming back reads the times from the server (a reload stays on the page).
   await page.reload();
-  await reminders(page);
-  await expect(page.getByRole('button', { name: /^Morning reminder time/ })).toContainText('08:15');
-  await expect(page.getByRole('button', { name: /^Evening reminder time/ })).toContainText('21:00');
+  await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
+  await expect(page.getByLabel('Morning reminder time')).toHaveValue('08:15');
+  await expect(page.getByLabel('Evening reminder time')).toHaveValue('21:00');
   // A test goes to the push service; from here it can't arrive, and the page says so.
   await page.getByRole('button', { name: 'Send a test' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Couldn’t send a test|Test sent/ })).toBeVisible();
@@ -128,6 +128,40 @@ test('reminders: on, a new time, kept on the server, and off again', async ({ br
   await evening.click();
   await expect(page.getByRole('status').filter({ hasText: 'Reminders are off on this phone.' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __push: string[] }).__push)).toContain('unsubscribe');
+  await page.context().close();
+});
+
+test('a new reminder time is kept when leaving the page straight away, and a cleared box puts the time back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifyback@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const morning = page.getByRole('switch', { name: 'Morning reminder' }),
+    time = page.getByLabel('Morning reminder time');
+  if ((await morning.getAttribute('aria-checked')) !== 'true') await morning.click();
+  await expect(time).toHaveValue('07:30');
+  // Turned to 08:45 and then straight back (the phone's back gesture: the box is never left first).
+  await time.fill('08:45');
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await page.getByRole('button', { name: /^Reminders/ }).click();
+  await expect(time).toHaveValue('08:45');
+  // And kept on the server.
+  await page.reload();
+  await expect(time).toHaveValue('08:45');
+  // A morning reminder needs a time: emptied and left, the box shows the saved time again.
+  await time.fill('');
+  await time.blur();
+  await expect(time).toHaveValue('08:45');
+  // Enter saves too.
+  await time.fill('09:05');
+  await time.press('Enter');
+  await page.reload();
+  await expect(time).toHaveValue('09:05');
   await page.context().close();
 });
 
@@ -201,7 +235,7 @@ test('reminders keep coming when the browser renews the subscription, and nothin
   const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'), { timeout: 10000 });
   await page.reload();
   expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ morning: '07:30', evening: null });
-  await reminders(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Morning reminder' })).toHaveAttribute('aria-checked', 'true');
   await page.context().close();
 });
@@ -229,9 +263,8 @@ test('signing out stops this phone’s reminders first', async ({ browser, baseU
   const page = await open(browser, baseURL, 'notifyout@example.com');
   await switchOnMorning(page);
   const calls = pushCalls(page);
-  await page.click('#top button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Backup and restore/ }).click();
-  await page.click('button:has-text("Sign out") >> nth=0');
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await Promise.all([page.waitForURL(/cdn-cgi\/access\/logout/), page.click('#sheet button:has-text("Sign out")')]);
   expect(calls).toEqual(['DELETE /api/push']);
   await page.context().close();

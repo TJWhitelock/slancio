@@ -1,16 +1,18 @@
-import { type ReactNode, useEffect } from 'react';
-import { addD, dayName, dow, MN, pad, pd, today, wkStart } from '../../shared/model/dates.ts';
-import { dayCounts, phase, planShape, streak, weekNo } from '../lib/plan.ts';
+import { type KeyboardEvent, type ReactNode, useEffect } from 'react';
+import { addD, dayName, dow, pd, today, wkStart } from '../../shared/model/dates.ts';
+import { dayCounts, planShape, streak, weekNo } from '../lib/plan.ts';
 import { readDay } from '../lib/docs.ts';
-import { go, toast, ui } from '../lib/ui.ts';
+import { longDate } from '../lib/pickers.ts';
+import { go, TAB_TITLES, toast, ui } from '../lib/ui.ts';
 import { account } from '../lib/sync.ts';
-import { MiniRing } from './Rings.tsx';
 import { goDay, shiftDay } from '../lib/actions.ts';
 import { ChevronLeft, ChevronRight } from './icons.tsx';
 
 /** Screens where you can move between days (and swipe to do it). */
 export const showDays = (): boolean =>
-  ui.tab === 'today' || ui.tab === 'gym' || ui.tab === 'food' || (ui.tab === 'progress' && ui.progressView === 'body');
+  // The Body log page (over Progress) has the day strip too.
+  (ui.settings && ui.morePage === 'body') ||
+  (!ui.settings && !ui.workout && (ui.tab === 'today' || ui.tab === 'gym' || ui.tab === 'food'));
 
 const MeIcon = (): ReactNode => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -19,47 +21,53 @@ const MeIcon = (): ReactNode => (
   </svg>
 );
 
-/** The slim sticky header: which week of the plan you are in, and your streak. */
-export function TopBar(): ReactNode {
+/** The small line above each tab's title: the day it shows, the week of the plan, or both on Today. */
+export function overline(): string {
   const w = weekNo(ui.date),
-    ph = phase(w),
-    shape = planShape(),
-    done = Math.min(Math.max(w, 0), shape.weeks) / shape.weeks,
-    sk = streak();
+    n = planShape().weeks,
+    week = w < 1 ? `Before week 1 of ${n}` : `Week ${Math.min(w, n)} of ${n}`;
+  switch (ui.tab) {
+    case 'today':
+      return `${longDate(ui.date)} · ${week}`;
+    case 'gym':
+    case 'food':
+      return longDate(ui.date);
+    default:
+      return week;
+  }
+}
+
+/**
+ * The top of each tab: a small line about the day or week, the tab's name as a large title, and the initial button
+ * that opens Settings. It scrolls away with the page; nothing is stuck to the top.
+ */
+export function PageHead(): ReactNode {
+  const sk = ui.tab === 'today' ? streak() : 0;
   return (
-    <div className="in">
-      <div className="tb1">
-        <p className="wk">
-          <b className="num">Week {w < 1 ? '–' : pad(Math.min(w, shape.weeks))}</b>
-          <span className="of">
-            of {shape.weeks} · <b>{ph.name}</b>
-          </span>
-        </p>
-        <span className="tbr">
-          {sk >= 2 ? (
-            <button
-              type="button"
-              className="pill n streak"
-              onClick={() => toast('One rest day a week is built in, and days off pause it.', undefined, 6000)}
-            >
-              {sk}-day streak
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className={`me${ui.tab === 'more' ? ' on' : ''}`}
-            aria-label="Settings"
-            aria-current={ui.tab === 'more' ? 'page' : undefined}
-            onClick={() => go('more')}
-          >
-            {/^[a-z0-9]/i.test(account) ? account.slice(0, 1).toUpperCase() : <MeIcon />}
-          </button>
-        </span>
+    <header className="pagehead">
+      <div className="pht">
+        <p className="over">{overline()}</p>
+        <h1>{TAB_TITLES[ui.tab]}</h1>
       </div>
-      <span className="planbar" aria-hidden="true">
-        <b style={{ width: `${Math.round(done * 1000) / 10}%` }} />
-      </span>
-    </div>
+      {sk >= 2 ? (
+        <button
+          type="button"
+          className="badge accent streak"
+          onClick={() => toast('One rest day a week is built in, and days off pause it.', undefined, 6000)}
+        >
+          {sk}-day streak
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="me"
+        aria-label="Settings"
+        // Settings covers this button while open; Done, in the same corner, or Escape closes it again.
+        onClick={() => go('more')}
+      >
+        {/^[a-z0-9]/i.test(account) ? account.slice(0, 1).toUpperCase() : <MeIcon />}
+      </button>
+    </header>
   );
 }
 
@@ -75,68 +83,114 @@ export function useRefocus(): void {
     refocus = null;
   });
 }
-export const DAY = '.daynav .dayb[aria-current="date"]';
+/** The chosen day in the week strip (aria-current="true": "date" would say it is today, which it may not be). */
+export const DAY = '.daynav .dayb[aria-current="true"]';
 export const refocusThen = (to: string, act: () => void) => (): void => {
   refocus = to;
   act();
 };
 
+/** A day's progress drawn round its date in the week strip: a green arc that closes once everything is done. */
+function DayArc({ f }: { f: number }): ReactNode {
+  const r = 17,
+    c = 2 * Math.PI * r;
+  return (
+    <svg className="dayarc" viewBox="0 0 38 38" aria-hidden="true">
+      <circle
+        cx="19"
+        cy="19"
+        r={r}
+        strokeDasharray={`${(c * f).toFixed(2)} ${c.toFixed(2)}`}
+        strokeOpacity={f > 0 ? 1 : 0}
+        transform="rotate(-90 19 19)"
+      />
+    </svg>
+  );
+}
+
 /**
- * The seven days of the week, in the page so it scrolls away. Each day shows how much of it is done. The arrows at
- * its ends change week, and "Back to today" appears only when you are looking at another day.
+ * The week strip: seven days across the width, in the page so it scrolls away. Each date has an arc for how much of
+ * the day is done (a day off counts as complete). Swipe it to change week; the arrow keys move a day (past Monday or
+ * Sunday into the next week) and Home and End go to the ends of the week. Every day is still a Tab stop. Under it, the
+ * week buttons ("Last week", "Next week", for anyone who can't swipe) and "Back to today" when another day is showing.
  */
 export function DayStrip(): ReactNode {
   const ws = wkStart(ui.date),
     t = today();
   useRefocus();
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const to =
+      e.key === 'ArrowLeft'
+        ? addD(ui.date, -1)
+        : e.key === 'ArrowRight'
+          ? addD(ui.date, 1)
+          : e.key === 'Home'
+            ? ws
+            : e.key === 'End'
+              ? addD(ws, 6)
+              : null;
+    if (!to) return;
+    e.preventDefault();
+    refocusThen(DAY, () => goDay(to))();
+  };
   return (
     <nav className="daynav" aria-label="Choose a day">
-      <button
-        type="button"
-        className="nav"
-        onClick={refocusThen('.daynav [aria-label="Previous week"]', () => shiftDay(-7))}
-        aria-label="Previous week"
-      >
-        <ChevronLeft />
-      </button>
-      <div className="days">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys only add to the day buttons inside, each a real button */}
+      <div className="days" onKeyDown={onKey}>
         {Array.from({ length: 7 }, (_, i) => addD(ws, i)).map((d) => {
           const c = dayCounts(d),
-            pct = c.total ? Math.round((c.done / c.total) * 100) : 0,
-            dt = pd(d);
+            off = !!readDay(d).off,
+            f = off ? 1 : c.total ? c.done / c.total : 0,
+            dt = pd(d),
+            full = f >= 1,
+            // What the arc shows, said in words: how much is done (or planned, for a day to come), or a day off.
+            said = off
+              ? ', day off'
+              : !c.total
+                ? ''
+                : d > t
+                  ? `, ${c.total} planned`
+                  : `, ${c.done} of ${c.total} done`;
           return (
             <button
               type="button"
               key={d}
-              className={`dayb${d === ui.date ? ' on' : ''}${d === t ? ' tdy' : ''}`}
+              className={`dayb${d === ui.date ? ' on' : ''}${d === t ? ' tdy' : ''}${d > t ? ' fut' : ''}${full ? ' full' : ''}`}
               onClick={refocusThen(DAY, () => goDay(d))}
-              aria-current={d === ui.date ? 'date' : undefined}
+              aria-current={d === ui.date ? 'true' : undefined}
             >
-              <span className="dl">{dayName(dow(d))}</span>
-              <span className="dn num">{dt.getDate()}</span>
-              <span className="sr">
-                {' '}
-                {MN[dt.getMonth()]}
-                {d === t ? ', today' : ''}
+              <span className="dl" aria-hidden="true">
+                {dayName(dow(d)).slice(0, 1)}
               </span>
-              <MiniRing f={readDay(d).off ? 1 : pct / 100} future={d > t} />
+              <span className="dc" aria-hidden="true">
+                <DayArc f={d > t ? 0 : f} />
+                <span className="dn num">{dt.getDate()}</span>
+              </span>
+              <span className="sr">
+                {longDate(d)}
+                {d === t ? ', today' : ''}
+                {said}
+              </span>
             </button>
           );
         })}
       </div>
-      <button
-        type="button"
-        className="nav"
-        onClick={refocusThen('.daynav [aria-label="Next week"]', () => shiftDay(7))}
-        aria-label="Next week"
-      >
-        <ChevronRight />
-      </button>
-      {ui.date === t ? null : (
-        <button type="button" className="chip today-back" onClick={refocusThen(DAY, () => shiftDay(0))}>
-          Back to today
+      <div className="weekbar">
+        <button type="button" className="wkbtn wk-prev" onClick={refocusThen('.daynav .wk-prev', () => shiftDay(-7))}>
+          <ChevronLeft />
+          Last week
         </button>
-      )}
+        {ui.date === t ? null : (
+          <button type="button" className="btn tonal sm today-back" onClick={refocusThen(DAY, () => shiftDay(0))}>
+            Back to today
+          </button>
+        )}
+        <button type="button" className="wkbtn wk-next" onClick={refocusThen('.daynav .wk-next', () => shiftDay(7))}>
+          Next week
+          <ChevronRight />
+        </button>
+      </div>
     </nav>
   );
 }

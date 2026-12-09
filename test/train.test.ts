@@ -3,7 +3,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { _setDocsForTest } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
-import { bestBefore, newBests, sessionTotals, setText, workoutHistory } from '../src/app/lib/train.ts';
+import {
+  bestBefore,
+  lastLine,
+  newBests,
+  nextTodo,
+  restNext,
+  sessionTotals,
+  setText,
+  workoutHistory,
+} from '../src/app/lib/train.ts';
 import { clockOf, elapsed, resetClock, startClock, stopClock, unstopClock } from '../src/app/lib/clock.ts';
 import { BOOKKEEPING, CLOCK } from '../src/app/lib/storage.ts';
 import { setFeel, train } from '../src/app/lib/changes/gym.ts';
@@ -19,6 +28,27 @@ function setup(days: Record<string, Day> = {}) {
   _setDocsForTest({ cfg: { t: 1, data: c }, ...months });
 }
 const upper = (sets: GymLog['sets'], done = true): Day => ({ gym: { choice: 'upper', done, sets } });
+
+describe('last time, as one line', () => {
+  it('names the weight once when every set had the same, and each set when they differed', () => {
+    expect(
+      lastLine([
+        { w: 40, r: 10 },
+        { w: 40, r: 10 },
+        { w: 40, r: 9 },
+      ]),
+    ).toBe('40 kg × 10, 10, 9');
+    expect(
+      lastLine([
+        { w: 40, r: 10 },
+        { w: 42.5, r: 8 },
+      ]),
+    ).toBe('40 kg × 10, 42.5 kg × 8');
+    expect(lastLine([{ w: null, r: 12 }, { r: 10 }])).toBe('12, 10 reps');
+    expect(lastLine([{ r: 30 }, { r: 25 }], 'sec')).toBe('30, 25 s');
+    expect(lastLine([{ w: 5, r: 30 }], 'sec')).toBe('5 kg × 30 s');
+  });
+});
 
 describe('what a session lifted', () => {
   it('adds up kg × reps for every set done, and counts the sets', () => {
@@ -211,5 +241,31 @@ describe('how it felt, when the workout changes', () => {
     expect(readDay('2026-12-07').gym?.feel).toBe('easy');
     train('2026-12-07', 'lowerA');
     expect(readDay('2026-12-07').gym?.feel).toBeUndefined();
+  });
+});
+
+describe('what comes after a rest, and where the dock goes next (review E r1a #8)', () => {
+  const exs = defaultCfg().workouts.upper?.items ?? [];
+  const done = (n: number) => Array.from({ length: n }, () => ({ w: 20, r: 10 }));
+  it('the next set of this exercise first', () => {
+    const g: GymLog = { choice: 'upper', sets: { latpull: done(1) } };
+    expect(restNext(exs, g, 0)).toBe('set 2 of 3');
+  });
+  it('then the next exercise not done yet, wherever it is, and the dock goes there too', () => {
+    // Exercise 1 (latpull) done, exercise 2 (bbrow) done: after a rest on exercise 1, the next to do is seated row.
+    const g: GymLog = { choice: 'upper', sets: { latpull: done(3), bbrow: done(3) } };
+    expect(restNext(exs, g, 0)).toBe('Seated row');
+    expect(nextTodo(exs, g, 0)).toBe(2);
+    // On the last exercise with an earlier one open: the earlier one, not "finish".
+    const last = exs.length - 1,
+      all: GymLog = { choice: 'upper', sets: Object.fromEntries(exs.map((e) => [e.id, done(e.sets)])) };
+    delete all.sets?.bbrow;
+    expect(nextTodo(exs, all, last)).toBe(1);
+    expect(restNext(exs, all, last)).toBe('Bent-over row');
+  });
+  it('finish once everything else is done', () => {
+    const g: GymLog = { choice: 'upper', sets: Object.fromEntries(exs.map((e) => [e.id, done(e.sets)])) };
+    expect(nextTodo(exs, g, 0)).toBeUndefined();
+    expect(restNext(exs, g, 0)).toBe('finish');
   });
 });

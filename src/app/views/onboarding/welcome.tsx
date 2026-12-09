@@ -61,7 +61,7 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
         Build my plan
       </button>
       <small className="center">About two minutes. You choose what to track.</small>
-      <button type="button" className="quiet self-center" onClick={() => setImporting(true)}>
+      <button type="button" className="btn text sm self-center" onClick={() => setImporting(true)}>
         Import a profile file
       </button>
       <RowLink expanded={priv} onClick={() => setPriv(!priv)}>
@@ -70,7 +70,7 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
       {priv ? (
         <small>
           Your plan is stored with Cloudflare until you delete it, and this phone keeps a copy so it works offline. You
-          can download or delete everything at any time in Settings, then Backup and restore.
+          can download or delete everything at any time, under Backup and export.
         </small>
       ) : null}
       <small className="center">
@@ -120,7 +120,7 @@ function ImportBox({ onBack }: { onBack: () => void }): ReactNode {
       <button type="button" className="btn" onClick={run}>
         Import and start
       </button>
-      <button type="button" className="btn ghost" onClick={onBack}>
+      <button type="button" className="btn tonal" onClick={onBack}>
         Back
       </button>
     </section>

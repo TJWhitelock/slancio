@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import { ACTIVITY, AIM, suggestTargets, type Activity, type Aim, type BodyIn } from '../../lib/setup.ts';
 import { ChoiceField } from '../../components/pickers.tsx';
+import { InfoButton } from '../../components/sheets/about.tsx';
 
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
@@ -78,6 +79,19 @@ export function Num({
   );
 }
 
+/** What the calculator does, for its info button: the formula (with the figures, once it has them), and that nothing
+ *  typed into it is kept. */
+function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): string[] {
+  return [
+    'Fill in age, height and weight to see a suggestion. Sex is used only for the formula.',
+    kcal
+      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, multiplied for your activity${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate.`
+      : '',
+    'Protein is about 1.6 g per kg of body weight, a common target when lifting weights.',
+    'These numbers are used only for this sum and are not saved. It is an estimate, not medical advice.',
+  ].filter(Boolean);
+}
+
 /** Optional: work out starting food targets from height, weight, age and activity. Nothing typed here is saved. */
 export function Suggest({
   onUse,
@@ -98,10 +112,13 @@ export function Suggest({
     />
   );
   return (
-    <div className="note plain">
-      <b>Not sure what to put? Work it out from a few details</b>
+    <div className="callout">
+      <div className="infoline">
+        <b>Work it out from a few details</b>
+        <InfoButton title="How this is worked out" lines={howWorkedOut(kcal, r)} />
+      </div>
       <div className="grid2">
-        {sel('sex', 'Sex (for the formula)', [
+        {sel('sex', 'Sex', [
           ['female', 'Female'],
           ['male', 'Male'],
           ['unsaid', 'Prefer not to say'],
@@ -133,26 +150,11 @@ export function Suggest({
             Suggested: {kcal ? <b>{r.kcal} kcal, </b> : null}
             <b>{r.protein} g protein</b>, {r.carbs} g carbs, {r.fat} g fat, {r.fibre} g fibre a day.
           </p>
-          {kcal ? (
-            <small>
-              Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest ({r.bmr} kcal),
-              multiplied for your activity ({r.tdee} kcal). Calories are never set below the resting estimate. Protein
-              is about 1.6 g per kg of body weight, a common target when lifting weights. These numbers are used only
-              for this sum and are not saved. It is an estimate, not medical advice.
-            </small>
-          ) : (
-            <small>
-              Protein is about 1.6 g per kg of body weight, a common target when lifting weights. These numbers are used
-              only for this sum and are not saved. It is an estimate, not medical advice.
-            </small>
-          )}
           <button type="button" className="btn sm self-start" onClick={() => onUse(r)}>
             Use these targets
           </button>
         </>
-      ) : (
-        <small>Fill in age, height and weight to see a suggestion.</small>
-      )}
+      ) : null}
     </div>
   );
 }

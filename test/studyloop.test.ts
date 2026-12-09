@@ -36,13 +36,13 @@ function setup(days: Record<string, Day> = {}, set: (c: ReturnType<typeof defaul
 describe('the study timer', () => {
   it('started from a study block, ticks that block with the real minutes and the subject', () => {
     setup();
-    expect(startRun(MON, at(MON, '19:30'), 'mon-study', 'Contract law')).toBe(true);
-    expect(readDay(MON).run).toMatchObject({ id: 'mon-study', sub: 'Contract law' });
+    expect(startRun(MON, at(MON, '19:30'), 'mon-study', 'Subject A')).toBe(true);
+    expect(readDay(MON).run).toMatchObject({ id: 'mon-study', sub: 'Subject A' });
     expect(startRun(MON, at(MON, '19:31'))).toBe(false); // one at a time
     expect(stopRun(MON, at(MON, '20:12'))).toBe(42);
     const r = readDay(MON);
     expect(r.run).toBeUndefined();
-    expect(r.t?.['mon-study']).toEqual({ m: 42, k: 'study', l: 'Study', sub: 'Contract law' });
+    expect(r.t?.['mon-study']).toEqual({ m: 42, k: 'study', l: 'Study', sub: 'Subject A' });
     expect(studyOn(MON)).toBe(42);
   });
   it('with no block, adds a done session at the times it ran', () => {
@@ -53,16 +53,16 @@ describe('the study timer', () => {
     expect(x).toMatchObject({ label: 'Study session', mins: 24, kind: 'study', s: '21:00', e: '21:24', done: true });
     expect(readDay(MON).t?.['mon-study']?.m).toBe(60); // the ticked block is left as it was
     expect(studyOn(MON)).toBe(84);
-    startRun(MON, at(MON, '22:00'), undefined, 'Tort');
+    startRun(MON, at(MON, '22:00'), undefined, 'Subject B');
     stopRun(MON, at(MON, '22:30'));
-    expect(readDay(MON).extra?.[1]).toMatchObject({ label: 'Tort', sub: 'Tort', mins: 30 });
+    expect(readDay(MON).extra?.[1]).toMatchObject({ label: 'Subject B', sub: 'Subject B', mins: 30 });
   });
   it("if the block was ticked while the timer ran, the timer's time replaces it, so nothing counts twice", () => {
     setup();
-    startRun(MON, at(MON, '19:30'), 'mon-study', 'Tort');
+    startRun(MON, at(MON, '19:30'), 'mon-study', 'Subject B');
     editTick();
     expect(stopRun(MON, at(MON, '20:10'))).toBe(40);
-    expect(readDay(MON).t?.['mon-study']).toEqual({ m: 40, k: 'study', l: 'Study', sub: 'Tort' });
+    expect(readDay(MON).t?.['mon-study']).toEqual({ m: 40, k: 'study', l: 'Study', sub: 'Subject B' });
     expect(readDay(MON).extra ?? []).toEqual([]);
     expect(studyOn(MON)).toBe(40);
   });
@@ -158,25 +158,32 @@ describe('the study timer', () => {
 describe('saved data', () => {
   it('keeps a running timer and study subjects, and drops junk', () => {
     const d = cleanDay({
-      run: { at: at(MON, '19:30'), id: 'mon-study', sub: ' Contract law ', x: 1 },
-      t: { 'mon-study': { m: 30, k: 'study', l: 'Study', sub: 'Tort' } },
-      extra: [{ id: 'x1', label: 'S', kind: 'study', mins: 20, s: '', e: '', done: true, sub: 'Land' }],
+      run: { at: at(MON, '19:30'), id: 'mon-study', sub: ' Subject A ', x: 1 },
+      t: { 'mon-study': { m: 30, k: 'study', l: 'Study', sub: 'Subject B' } },
+      extra: [{ id: 'x1', label: 'S', kind: 'study', mins: 20, s: '', e: '', done: true, sub: 'Subject C' }],
     });
-    expect(d.run).toEqual({ at: at(MON, '19:30'), id: 'mon-study', sub: 'Contract law' });
-    expect(d.t?.['mon-study']?.sub).toBe('Tort');
-    expect(d.extra?.[0]?.sub).toBe('Land');
+    expect(d.run).toEqual({ at: at(MON, '19:30'), id: 'mon-study', sub: 'Subject A' });
+    expect(d.t?.['mon-study']?.sub).toBe('Subject B');
+    expect(d.extra?.[0]?.sub).toBe('Subject C');
     expect(cleanDay({ run: { at: 'soon' } }).run).toBeUndefined();
     expect(cleanDay({ run: { at: 5 } }).run).toBeUndefined();
     expect(cleanDay({ t: { a: { m: 1, k: 'study', l: 'S', sub: 7 } } }).t?.a).toEqual({ m: 1, k: 'study', l: 'S' });
   });
   it('keeps up to twelve distinct subjects in settings, and older plans have none', () => {
     const c = defaultCfg() as unknown as { settings: Record<string, unknown> };
-    c.settings.subjects = ['Contract', 'Contract', 'contract', '', 5, ...Array.from({ length: 20 }, (_, i) => `S${i}`)];
+    c.settings.subjects = [
+      'Subject D',
+      'Subject D',
+      'subject d',
+      '',
+      5,
+      ...Array.from({ length: 20 }, (_, i) => `S${i}`),
+    ];
     const s = cleanCfg(c).settings.subjects;
-    expect(s[0]).toBe('Contract');
+    expect(s[0]).toBe('Subject D');
     expect(s).not.toContain('');
     expect(new Set(s.map((x) => x.toLowerCase())).size).toBe(s.length);
-    expect(s).not.toContain('contract');
+    expect(s).not.toContain('subject d');
     expect(s.length).toBeLessThanOrEqual(12);
     delete c.settings.subjects;
     expect(cleanCfg(c).settings.subjects).toEqual([]);
@@ -199,7 +206,6 @@ describe('hours banked and by subject', () => {
     const b = banked('2026-11-19'); // Thursday: Mon, Tue and Wed were due
     expect(b.done).toBe(150);
     expect(b.due).toBe(180);
-    expect(b.ahead).toBe(-30);
     expect(b.total).toBe(600); // ten weekdays up to the exam
     expect(b.to).toBe('2026-11-27');
     cfg().settings.exam = '';
@@ -217,18 +223,18 @@ describe('hours banked and by subject', () => {
   it('adds up study by subject, most first, with study that has none grouped together', () => {
     setup({
       [MON]: {
-        t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Tort' } },
+        t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Subject B' } },
         extra: [
-          { id: 'a', label: 'Contract', kind: 'study', mins: 90, s: '', e: '', done: true, sub: 'Contract' },
+          { id: 'a', label: 'Subject D', kind: 'study', mins: 90, s: '', e: '', done: true, sub: 'Subject D' },
           { id: 'b', label: 'Later', kind: 'study', mins: 30, s: '', e: '' }, // not done: doesn't count
           { id: 'c', label: 'Extra study', kind: 'study', mins: 20, s: '', e: '', done: true },
         ],
       },
-      '2026-11-18': { t: { 'wed-study': { m: 45, k: 'study', l: 'Study', sub: 'Tort' } } },
+      '2026-11-18': { t: { 'wed-study': { m: 45, k: 'study', l: 'Study', sub: 'Subject B' } } },
     });
     expect(bySubject(MON, '2026-11-22')).toEqual([
-      { sub: 'Tort', m: 105 },
-      { sub: 'Contract', m: 90 },
+      { sub: 'Subject B', m: 105 },
+      { sub: 'Subject D', m: 90 },
       { sub: '', m: 20 },
     ]);
   });
@@ -236,40 +242,40 @@ describe('hours banked and by subject', () => {
 
 describe('subjects', () => {
   it('adds each subject once, up to twelve, and removing one keeps its past hours', () => {
-    setup({ [MON]: { t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Tort' } } } });
-    expect(addSubject('  Tort ').ok).toBe(true);
-    expect(addSubject('tort').ok).toBe(false);
+    setup({ [MON]: { t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Subject B' } } } });
+    expect(addSubject('  Subject B ').ok).toBe(true);
+    expect(addSubject('subject b').ok).toBe(false);
     expect(addSubject('   ').ok).toBe(false);
     for (let i = 0; i < 11; i++) addSubject(`S${i}`);
     expect(cfg().settings.subjects).toHaveLength(12);
     expect(addSubject('One more').ok).toBe(false);
-    removeSubject('Tort');
-    expect(cfg().settings.subjects).not.toContain('Tort');
-    expect(bySubject(MON, MON)).toEqual([{ sub: 'Tort', m: 60 }]);
+    removeSubject('Subject B');
+    expect(cfg().settings.subjects).not.toContain('Subject B');
+    expect(bySubject(MON, MON)).toEqual([{ sub: 'Subject B', m: 60 }]);
   });
   it('the running timer can change subject, or have none', () => {
     setup();
     startRun(MON, at(MON, '19:30'));
-    setRunSub(MON, 'Land');
-    expect(readDay(MON).run?.sub).toBe('Land');
+    setRunSub(MON, 'Subject C');
+    expect(readDay(MON).run?.sub).toBe('Subject C');
     setRunSub(MON, ' ');
     expect(readDay(MON).run?.sub).toBeUndefined();
   });
   it('starts the next session with the subject studied last, if it is still on the list', () => {
     setup(
       {
-        [MON]: { t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Tort' } } },
+        [MON]: { t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Subject B' } } },
         '2026-11-17': {
-          extra: [{ id: 'a', label: 'L', kind: 'study', mins: 30, s: '', e: '', done: true, sub: 'Land' }],
+          extra: [{ id: 'a', label: 'L', kind: 'study', mins: 30, s: '', e: '', done: true, sub: 'Subject C' }],
         },
       },
       (c) => {
-        c.settings.subjects = ['Tort', 'Land'];
+        c.settings.subjects = ['Subject B', 'Subject C'];
       },
     );
-    expect(lastSubject('2026-11-18')).toBe('Land');
-    cfg().settings.subjects = ['Tort'];
-    expect(lastSubject('2026-11-18')).toBe('Tort');
+    expect(lastSubject('2026-11-18')).toBe('Subject C');
+    cfg().settings.subjects = ['Subject B'];
+    expect(lastSubject('2026-11-18')).toBe('Subject B');
     cfg().settings.subjects = [];
     expect(lastSubject('2026-11-18')).toBe('');
   });

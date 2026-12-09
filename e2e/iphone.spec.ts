@@ -2,6 +2,7 @@
 // what is happening now, week-1 notes folded, and wording that follows the plan's own settings.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
+import { toTab } from './shell.ts';
 
 const USER = 'phone@example.com';
 
@@ -35,7 +36,7 @@ async function phone(browser: Browser, baseURL: string, dark = false): Promise<P
   }
   await expect(page.locator('#tabs')).toBeVisible();
   // These checks are about Today and the screens from it.
-  await page.click('#tabs button:has-text("Today")');
+  await toTab(page, 'Today');
   return page;
 }
 
@@ -56,7 +57,7 @@ async function expectFieldsBigEnough(page: Page): Promise<void> {
 test('form fields are at least 16 px, so iPhone does not zoom in on them', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL);
-  await page.click('#tabs button:has-text("Eat")');
+  await toTab(page, 'Eat');
   // "I had something else" is in each meal's menu.
   await page
     .getByRole('button', { name: /^Change / })
@@ -70,6 +71,8 @@ test('form fields are at least 16 px, so iPhone does not zoom in on them', async
     .getByRole('button', { name: /Targets/ })
     .first()
     .click();
+  // Targets are rows now; each opens a sheet with its one field.
+  await page.getByRole('button', { name: /^Protein a day/ }).click();
   await expectFieldsBigEnough(page);
   await page.context().close();
 });
@@ -94,7 +97,7 @@ const tickContrast = (page: Page, selector: string): Promise<number> =>
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
 
-test('Match my phone shows Night on a dark phone, and Berry when it is turned off', async ({ browser, baseURL }) => {
+test('Auto shows Berry dark on a dark phone, and Light keeps Berry light', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, true);
   const look = () =>
@@ -103,22 +106,24 @@ test('Match my phone shows Night on a dark phone, and Berry when it is turned of
       mode: document.documentElement.getAttribute('data-mode'),
       bar: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute('content')),
     }));
-  expect(await look()).toEqual({ bg: '#0f0e12', mode: 'dark', bar: ['#0f0e12', '#0f0e12'] });
+  expect(await look()).toEqual({ bg: '#0e0d10', mode: 'dark', bar: ['#0e0d10', '#0e0d10'] });
   // When the plan was last saved to the account, so each switch change can be waited for before going on.
   const saved = async (): Promise<number> =>
     ((await (await page.request.get('/__db')).json()) as { user: string; name: string; t: number }[]).find(
       (r) => r.user === USER && r.name === 'cfg',
     )?.t ?? 0;
-  await page.click('#top button[aria-label="Settings"]');
-  const sw = page.locator('button[role="switch"]:has-text("Match my phone")');
+  await page.click('button[aria-label="Settings"]');
+  await page.getByRole('button', { name: /^Appearance/ }).click();
+  const theme = (n: string) => page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: n });
+  await expect(theme('Auto')).toHaveAttribute('aria-checked', 'true');
   let t = await saved();
-  await sw.click();
-  await expect.poll(async () => (await look()).bg).toBe('#f5f3ee');
+  await theme('Light').click();
+  await expect.poll(async () => (await look()).bg).toBe('#f6f4ef');
   expect((await look()).mode).toBe('light');
   await expect.poll(saved, { timeout: 10000 }).not.toBe(t);
   t = await saved();
-  await sw.click(); // back on, as the other tests on this account expect
-  await expect.poll(async () => (await look()).bg).toBe('#0f0e12');
+  await theme('Auto').click(); // back to Auto, as the other tests on this account expect
+  await expect.poll(async () => (await look()).bg).toBe('#0e0d10');
   await expect.poll(saved, { timeout: 10000 }).not.toBe(t);
   await page.context().close();
 });
@@ -129,11 +134,10 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   // Check it really is showing a dark palette, so this test can't quietly end up testing a light one.
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
   await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
-  // Done things fold away: open them to see the tick.
-  await page.getByRole('button', { name: /^Show done/ }).click();
-  expect(await tickContrast(page, '.tick.on')).toBeGreaterThanOrEqual(4.5);
+  // The ticked row stays in place, so its tick is right there (once its 120ms fill has run).
+  await expect.poll(() => tickContrast(page, 'ul.timeline li.row.done .tick.on')).toBeGreaterThanOrEqual(4.5);
   // The meal tick on Eat.
-  await page.click('#tabs button:has-text("Eat")');
+  await toTab(page, 'Eat');
   const had = page.locator('ul.meals li.row > button.rowbtn').first();
   if ((await had.getAttribute('aria-pressed')) === 'true') await had.click(); // start from not had
   await expect(had).toHaveAttribute('aria-pressed', 'false');
@@ -177,15 +181,16 @@ test('week-1 notes start folded', async ({ browser, baseURL }) => {
 test('"not training today" follows the lifts-a-week setting', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL);
-  // Monday has a gym session in the test profile.
-  await page.locator('.dayb').first().click();
-  await page
-    .getByRole('button', { name: /^More for Gym session/ })
-    .first()
-    .click();
+  // On a Monday, which has a gym session in the test profile (a workout's menu is for its own day).
+  const n = new Date();
+  await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 10, 0));
+  await page.reload();
+  // The row's menu: a right click (or a press and hold) on the workout row.
+  await page.locator('ul.timeline li.row.gym button.rowbtn').click({ button: 'right' });
   await page.locator('#sheet').getByRole('button', { name: 'Not training today' }).click();
-  await page.getByRole('button', { name: /^Show done/ }).click();
-  await expect(page.getByText('Any 2 days a week works.')).toBeVisible();
-  await page.getByRole('list', { name: 'Done' }).getByRole('button', { name: 'Undo' }).click(); // put it back
+  // The row stays in place, done, saying so, with its own Undo.
+  const row = page.locator('ul.timeline li.row.done', { hasText: 'Not training today' });
+  await expect(row.getByText('Any two days a week works.')).toBeVisible();
+  await row.getByRole('button', { name: 'Undo' }).click(); // put it back
   await page.context().close();
 });

@@ -6,15 +6,18 @@ import {
   activeParts,
   cap,
   classesNoun,
+  classNoun,
   type Count,
   dayCounts,
   onPlan,
   type PartKey,
   ringParts,
+  tracking,
   weekOnPlan,
   weekStats,
 } from './plan.ts';
 import { studyOn } from './study.ts';
+import { words } from './words.ts';
 
 export interface WeekDay {
   d: string;
@@ -92,10 +95,17 @@ export interface Review {
 }
 const ratio = (x: Target): number => (x.of > 0 ? x.done / x.of : 0);
 const WIN: Record<string, (x: Target) => string> = {
-  lifts: (x) => (x.done >= x.of ? `All ${x.of} workouts done.` : `${x.done} of ${x.of} workouts done.`),
-  class: (x) => `${x.done} of ${x.of} ${classesNoun()} done.`,
+  lifts: (x) =>
+    x.done >= x.of
+      ? x.of === 1
+        ? 'Workout done.'
+        : x.of === 2
+          ? 'Both workouts done.'
+          : `All ${words(x.of)} workouts done.`
+      : `${cap(words(x.done))} of ${words(x.of)} ${x.of === 1 ? 'workout' : 'workouts'} done.`,
+  class: (x) => `${cap(words(x.done))} of ${words(x.of)} ${x.of === 1 ? classNoun() : classesNoun()} done.`,
   study: (x) => `${hm(x.done)} of study banked.`,
-  protein: (x) => `Protein on target on ${x.done} ${x.done === 1 ? 'day' : 'days'}.`,
+  protein: (x) => `Protein on target on ${words(x.done)} ${x.done === 1 ? 'day' : 'days'}.`,
   brisk: (x) => `${x.done} brisk minutes.`,
 };
 const TIP: Record<string, string> = {
@@ -136,4 +146,23 @@ export function review(t: string, hour: number): Review | null {
     win: best ? (WIN[best.k]?.(best) ?? null) : null,
     tip: worst && worst !== best ? (TIP[worst.k] ?? null) : null,
   };
+}
+
+/**
+ * What busy and away mean for the week of `d`, said in the option itself (review L6): the week's own targets planned
+ * as normal and as busy (from weekStats, so an exam week's lighter training and extra study show too).
+ */
+export function weekChoices(d: string): { v: 'normal' | 'busy' | 'away'; l: string; meta: string }[] {
+  const tr = tracking(),
+    lifts = (n: number): string => (tr.train ? `${n} ${n === 1 ? 'workout' : 'workouts'}` : ''),
+    study = (m: number): string => (tr.study && m > 0 ? `${hm(m).replace(/ h (\d+) min$/, ' h $1')} study` : ''),
+    both = (busy: boolean): string => {
+      const st = weekStats(d, busy);
+      return [lifts(st.liftTarget), study(st.studyTarget * 60)].filter(Boolean).join(' · ');
+    };
+  return [
+    { v: 'normal', l: 'Normal', meta: both(false) || 'Your usual week' },
+    { v: 'busy', l: 'Busy', meta: both(true) || 'A lighter week' },
+    { v: 'away', l: 'Away', meta: 'Days off from today' },
+  ];
 }

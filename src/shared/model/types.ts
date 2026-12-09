@@ -98,7 +98,7 @@ export interface Track {
 export interface Settings extends Record<NumSetting, number> {
   start: string;
   exam: string;
-  /** What the exam is called, e.g. "SQE1". */
+  /** What the exam is called, e.g. "Practice Exam". */
   examName: string;
   /** How long the plan runs, in weeks (4 to 52). */
   weeks: number;
@@ -116,7 +116,7 @@ export interface Settings extends Record<NumSetting, number> {
   track: Track;
   goal: string;
   className: string;
-  /** What the person studies, for tagging study sessions (e.g. "Contract law"). Up to 12. */
+  /** What the person studies, for tagging study sessions (e.g. "Subject A"). Up to 12. */
   subjects: string[];
   /** The answers used to suggest weeks of meals: diet, budget, cooking time, foods to avoid and allergens. */
   mealPrefs: MealPrefs;
@@ -197,6 +197,8 @@ export interface SetLog {
   w?: number | null;
   r?: number;
   pr?: number | null;
+  /** The weight was set for this set itself (typed, or last time's tapped in), so it doesn't follow earlier sets. */
+  t?: 1;
 }
 /** How a workout felt, asked on the finished screen. */
 export type Feel = 'easy' | 'right' | 'hard';

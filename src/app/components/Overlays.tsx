@@ -1,59 +1,215 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { pad } from '../../shared/model/dates.ts';
-import { addRest, buzz, rest, runUndo, stopRest, toast, toastMsg, toastUndo, ui } from '../lib/ui.ts';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { today } from '../../shared/model/dates.ts';
+import { resumeWorkout } from '../lib/actions.ts';
+import { clockText, elapsed } from '../lib/clock.ts';
+import { cfg } from '../lib/docs.ts';
+import { exFor, workoutUnderWay } from '../lib/plan.ts';
+import { restNext } from '../lib/train.ts';
+import { addRest, buzz, holdToast, rest, runUndo, stopRest, toast, toastMsg, toastUndo, ui } from '../lib/ui.ts';
+import { ChevronUp } from './icons.tsx';
+
+/** Seconds of rest left. */
+const restLeft = (): number => Math.max(0, Math.ceil((rest.end - Date.now()) / 1000));
+
+/** What comes next in today's workout, from the exercise on screen ("set 2 of 3", the next exercise, "finish"). */
+function nextNow(): string {
+  const g = workoutUnderWay(today());
+  if (!g) return 'finish';
+  const exs = exFor(g.choice, today());
+  return restNext(exs, g, Math.max(0, Math.min(ui.gymStep, exs.length - 1)));
+}
 
 /**
- * The rest countdown. During a workout shown one exercise at a time it sits inside the exercise card (docked);
- * everywhere else it floats above the tabs.
+ * The rest timer is about to go (Skip, or its time is up). The button that had the focus goes with it, so the focus
+ * moves to what comes next: the set to do now (its tick), or the dock's button. Focus elsewhere is left alone.
  */
-export function RestTimer({ docked, next }: { docked?: boolean; next?: string }): ReactNode {
-  const [, tick] = useState(0);
-  const inCard = ui.tab === 'gym' && !ui.gymShowAll;
-  const on = rest.end > 0 && (docked ? inCard : !inCard);
+function endRest(): void {
+  const a = typeof document === 'undefined' ? null : document.activeElement;
+  const had = !!a?.closest?.('.wdock .rest');
+  stopRest();
+  if (!had) return;
+  requestAnimationFrame(() =>
+    (
+      document.querySelector<HTMLElement>('.setr.cur .tick') ?? document.querySelector<HTMLElement>('.wdock .btn')
+    )?.focus(),
+  );
+}
+
+/** Whether the phone asks for reduced motion. */
+const reducedMotion = (): boolean => {
+  try {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+};
+/** Ends the rest when its time is up, wherever the app is (workout mode, minimised, Settings): a buzz and a message. */
+export function RestWatch(): null {
+  const on = rest.end > 0;
   useEffect(() => {
     if (!on) return undefined;
     const t = setInterval(() => {
-      if (Date.now() >= rest.end) {
-        stopRest();
+      if (rest.end && Date.now() >= rest.end) {
+        const next = nextNow();
+        endRest();
         buzz([120, 80, 120]);
-        toast('Rest over. Next set.');
-      } else tick((n) => n + 1);
+        // The dock pulses once (design review 3.5), in workout mode; a skipped rest doesn't, and nor does anything with
+        // reduced motion (H r1 #7): the buzz and the message say it.
+        if (!reducedMotion())
+          document.querySelector('.wdock')?.animate([{ opacity: 1 }, { opacity: 0.6 }, { opacity: 1 }], {
+            duration: 400,
+            easing: 'ease-in-out',
+          });
+        toast(next === 'finish' ? 'Rest over' : `Rest over. Next: ${next}`);
+      }
     }, 250);
     return () => clearInterval(t);
   }, [on]);
+  return null;
+}
+
+/**
+ * The rest countdown, in workout mode's dock at the bottom of the screen: part of the layout, so it never covers the
+ * next set. `next` says what comes after it ("set 2 of 3", the next exercise).
+ */
+export function RestTimer({ next }: { next: string }): ReactNode {
+  const [, tick] = useState(0);
+  const on = rest.end > 0;
+  useEffect(() => {
+    if (!on) return undefined;
+    const t = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(t);
+  }, [on]);
   if (!on) return null;
-  const left = Math.max(0, Math.ceil((rest.end - Date.now()) / 1000));
+  const left = restLeft();
   return (
-    <div
-      id={docked ? undefined : 'rest'}
-      className={docked ? 'restdock' : 'on'}
-      role="timer"
-      aria-live="off"
-      aria-label="Rest timer"
-    >
-      <div className="box">
-        <b className="t num">
-          {Math.floor(left / 60)}:{pad(left % 60)}
-        </b>
-        <span>{next ? `Next: ${next}` : 'Rest, then next set'}</span>
-        <button type="button" onClick={() => addRest(30)}>
+    <div className="rest" role="timer" aria-live="off" aria-label="Rest timer">
+      <b className="t num">{clockText(left)}</b>
+      <span className="lbl">
+        Rest
+        <br />
+        then {next}
+      </span>
+      <span className="ctl">
+        <button type="button" onClick={() => addRest(30)} aria-label="Add 30 seconds">
           +30 s
         </button>
-        <button type="button" onClick={stopRest}>
+        <button type="button" onClick={endRest}>
           Skip
         </button>
-        <i className="rb" style={{ width: `${Math.min(100, (left / rest.total) * 100)}%` }} />
-      </div>
+      </span>
+      <i className="rb" style={{ width: `${Math.min(100, (left / rest.total) * 100)}%` }} />
     </div>
   );
 }
 
-export function Toast(): ReactNode {
+/**
+ * The slim "Workout in progress" bar over the tabs while today's workout is minimised: its name and clock (or the rest
+ * left), and a tap goes back into it.
+ */
+export function WorkoutBar(): ReactNode {
+  const [, tick] = useState(0),
+    t = today(),
+    g = workoutUnderWay(t);
+  useEffect(() => {
+    if (!g) return undefined;
+    const i = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(i);
+  }, [g]);
+  if (!g) return null;
+  const name = cfg().workouts[g.choice]?.name ?? 'Workout',
+    s = elapsed(t);
   return (
-    <div id="toast" className={toastMsg ? 'on' : ''} role="status">
-      {toastMsg ? <span>{toastMsg}</span> : null}
+    <div id="wip">
+      <button type="button" onClick={() => resumeWorkout()} aria-label={`Workout in progress: ${name}. Open it`}>
+        <span className="wipt">
+          <span className="cap">Workout in progress</span>
+          <b>{name}</b>
+        </span>
+        <span className="wipc num">
+          {rest.end > 0 ? `Rest ${clockText(restLeft())}` : s != null ? clockText(s) : ''}
+        </span>
+        <ChevronUp />
+      </button>
+    </div>
+  );
+}
+
+/** Where the toast goes while a sheet is open: just above the sheet's top edge, never over its buttons. */
+function aboveSheet(toast: HTMLElement | null): CSSProperties | undefined {
+  const box = document.querySelector<HTMLElement>('#sheet .in');
+  if (!box || !toast) return undefined;
+  // Where the sheet comes to rest: its slide-in or a drag moves it only for a moment.
+  const y = new DOMMatrixReadOnly(getComputedStyle(box).transform).m42,
+    top = box.getBoundingClientRect().top - y,
+    room = top - 8 - toast.offsetHeight;
+  // A full-height sheet leaves no room above it: the toast sits at the very top, narrow enough to clear the
+  // sheet's header buttons at either end.
+  if (room < 8) return { top: 'calc(env(safe-area-inset-top) + 4px)', bottom: 'auto', maxWidth: 'calc(100% - 208px)' };
+  return { bottom: `${window.innerHeight - top + 8}px` };
+}
+
+export function Toast(): ReactNode {
+  const ref = useRef<HTMLDivElement>(null),
+    // The last message, kept on screen while it fades out.
+    [last, setLast] = useState(''),
+    [pos, setPos] = useState<CSSProperties | undefined>(undefined);
+  const sheet = !!ui.sheet,
+    now = toastMsg;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toastMsg lives in ui.ts and changes; each new value counts
+  useEffect(() => {
+    if (now) {
+      setLast(now);
+      return undefined;
+    }
+    const t = setTimeout(() => setLast(''), 120);
+    return () => clearTimeout(t);
+  }, [now]);
+  const msg = now || last,
+    out = !now && !!last;
+  // Placed again for each message, which can change the toast's height.
+  useLayoutEffect(() => {
+    if (!sheet || !msg) {
+      setPos(undefined);
+      return undefined;
+    }
+    const place = (): void => setPos(aboveSheet(ref.current));
+    place();
+    // Again if the sheet changes height (a step, a message in the form).
+    const box = document.querySelector('#sheet .in');
+    const ob = typeof ResizeObserver === 'undefined' || !box ? null : new ResizeObserver(place);
+    if (box) ob?.observe(box);
+    return () => ob?.disconnect();
+  }, [sheet, msg]);
+  // Ctrl+Z (Cmd+Z on a Mac) runs the Undo on show, from anywhere; not inside a box being typed in, where it undoes
+  // the typing.
+  const can = !!(now && toastUndo);
+  useEffect(() => {
+    if (!can) return undefined;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      if ((e.target as Element | null)?.closest?.('input, textarea')) return;
+      e.preventDefault();
+      runUndo();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [can]);
+  return (
+    <div
+      id="toast"
+      ref={ref}
+      className={toastMsg ? 'on' : out ? 'out' : ''}
+      role="status"
+      style={pos}
+      onMouseEnter={() => holdToast(true)}
+      onMouseLeave={() => holdToast(false)}
+      onFocus={() => holdToast(true)}
+      onBlur={() => holdToast(false)}
+    >
+      {msg ? <span>{msg}</span> : null}
       {toastMsg && toastUndo ? (
-        <button type="button" onClick={runUndo}>
+        <button type="button" onClick={runUndo} aria-keyshortcuts="Control+Z Meta+Z">
           Undo
         </button>
       ) : null}

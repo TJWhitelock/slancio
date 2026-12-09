@@ -27,25 +27,33 @@ test('Eat shows protein this week and all five of today’s bars', async ({ brow
   const week = page.getByRole('region', { name: 'Protein this week' });
   await expect(week).toBeVisible();
   expect(await week.locator('.pweek li').count()).toBe(7);
-  await expect(week).toContainText(/On target \d+ of \d+ days?|\d+(\.\d)? g so far today|Nothing logged yet this week/);
-  const today = page.getByRole('region', { name: 'Today’s totals' });
-  await today.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
-  for (const l of ['Protein', 'Calories', 'Carbs', 'Fat', 'Fibre'])
-    await expect(today.getByText(l, { exact: true })).toBeVisible();
+  // A week with nothing logged yet shows a faint example and one line (Phase G); otherwise how it is going.
+  await expect(week.locator('.sample').or(week.locator('.pwline'))).toBeVisible();
+  if (await week.locator('.pwline').count())
+    await expect(week).toContainText(/On target \d+ of \d+ days?|\d+(\.\d)? g so far today/);
+  else await expect(week).toContainText('Each day’s protein shows here as you log it.');
+  // Protein and calories in the hero, carbs, fat and fibre as tiles on request: all five, each with its bar.
+  const hero = page.getByRole('region', { name: 'Protein today' });
+  await expect(hero).toContainText('Protein today');
+  await expect(hero).toContainText(/\d+ of \d+ kcal/);
+  await expect(hero.locator('.herobar')).toBeVisible();
+  await page.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
+  for (const l of ['Carbs', 'Fat', 'Fibre'])
+    await expect(page.locator('#app dl.figs dt').getByText(l, { exact: true })).toBeVisible();
   await page.context().close();
 });
 
 test('meals are a list with a round tick and a menu', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  const plan = page.getByRole('region', { name: 'Your plan today' });
+  const plan = page.getByRole('region', { name: 'Meals today' });
   const had = plan.locator('ul.meals li.row > button.rowbtn').first();
   // Start from a meal not yet had, even if an earlier run stopped part-way.
   if ((await had.getAttribute('aria-pressed')) === 'true') await had.click();
   await expect(had).toHaveAttribute('aria-pressed', 'false');
   // Each tick names its meal for screen readers.
   await expect(had).toHaveAccessibleName(/^(Breakfast|Lunch|Snack|Dinner)/);
-  const protein = page.locator('.macro[data-k="p"] .v');
+  const protein = page.getByRole('region', { name: 'Protein today' }).getByRole('heading', { level: 2 });
   const before = await protein.innerText();
   await had.click();
   await expect(had).toHaveAttribute('aria-pressed', 'true');
@@ -54,7 +62,7 @@ test('meals are a list with a round tick and a menu', async ({ browser, baseURL 
   expect(size).toEqual({ w: 24, r: '50%' });
   // Today's protein bar changes once a meal is had, and the week line mentions today.
   await expect(protein).not.toHaveText(before);
-  await expect(page.getByRole('region', { name: 'Protein this week' })).not.toContainText('Nothing logged yet');
+  await expect(page.getByRole('region', { name: 'Protein this week' }).locator('.sample')).toHaveCount(0);
   // The menu keeps "I had something else" and swapping.
   await plan
     .getByRole('button', { name: /^Change / })

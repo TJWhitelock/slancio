@@ -19,14 +19,16 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   }
   await expect(page.locator('#tabs')).toBeVisible();
   await page.click('#tabs button:has-text("Progress")');
+  // Progress opens on the week; the charts are under Trends.
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Trends' }).click();
   return page;
 }
 
 test('Progress: range, summary, and each section', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  // A brand-new account sees what will appear, then the charts once something is logged.
-  const fresh = page.getByRole('heading', { name: 'Your progress starts here' });
+  // A brand-new account sees a faint example of what will appear, then the charts once something is logged.
+  const fresh = page.getByRole('heading', { name: 'Nothing to chart yet' });
   await expect(fresh).toBeVisible();
   await page.getByRole('button', { name: 'Add a weigh-in' }).click();
   await page.locator('#sheet').getByLabel('Weight in kg').fill('67.5');
@@ -35,16 +37,18 @@ test('Progress: range, summary, and each section', async ({ browser, baseURL }) 
   expect((await range.allInnerTexts()).map((x) => x.trim())).toEqual(['Month', '3 months', 'All']);
   await expect(page.locator('.summary')).toBeVisible();
   for (const h of ['Weight trend', 'Waist and hips', 'Lifts', 'Days on plan'])
-    await expect(page.getByRole('heading', { name: h, level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
   // Days on plan: one square per day, each with words for screen readers, and a count.
   const grid = page.getByRole('list', { name: 'Each day' });
   const n = await grid.getByRole('listitem').count();
   expect(n).toBeGreaterThan(0);
   await expect(grid.getByRole('listitem').last()).toContainText(/today|on plan|not on plan|nothing planned/);
-  await expect(page.locator('.planline')).toContainText(/\d+ of \d+ days?|Nothing to count yet/);
-  // The weekly tile leads with days on plan, not a streak.
-  await expect(page.locator('.tile', { hasText: 'This week' })).toContainText(/\d+ of \d+ days on plan/);
-  await expect(page.locator('.tile', { hasText: /^Streak/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Days on plan' })).toContainText(
+    /\d+ of \d+ days?|Nothing to count yet/,
+  );
+  // The hero leads with this week's days on plan, not a streak (Phase G: it was a tile).
+  await expect(page.getByRole('region', { name: 'This week', exact: true })).toContainText(/\d+ of \d+ days on plan/);
+  await expect(page.locator('#app dl.figs dt', { hasText: /^Streak/ })).toHaveCount(0);
   await expect(page.locator('.chart svg[aria-label="Weight trend"]')).toBeVisible();
   await page.context().close();
 });

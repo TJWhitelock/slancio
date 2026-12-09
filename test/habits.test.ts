@@ -176,7 +176,7 @@ describe('spreadsheet downloads', () => {
               odd: [{ w: 10, r: 8 }],
             },
           },
-          t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Contract law' } },
+          t: { 'mon-study': { m: 60, k: 'study', l: 'Study', sub: 'Subject A' } },
           extra: [{ id: 'x', label: 'Flashcards', kind: 'study', mins: 15, s: '', e: '', done: true }],
           meals: {
             breakfast: { id: 'oats', n: 'Oats, berries', kcal: 400, p: 25, done: true },
@@ -209,11 +209,11 @@ describe('spreadsheet downloads', () => {
     // Weigh-ins only: period days are left out of a plain file on purpose.
     expect(weighCsv()).toBe(`${BOM}date,weight_kg\r\n${MON},70.2\r\n`);
     expect(studyCsv()).toBe(
-      `${BOM}date,planned_start,planned_end,what,minutes,subject\r\n${MON},19:30,20:30,Study,60,Contract law\r\n${MON},,,Flashcards,15,\r\n`,
+      `${BOM}date,planned_start,planned_end,what,minutes,subject\r\n${MON},19:30,20:30,Study,60,Subject A\r\n${MON},,,Flashcards,15,\r\n`,
     );
     expect(foodCsv().slice(1).split('\r\n')).toEqual([
       'date,meal,food,protein_g,carbs_g,fat_g,fibre_g,kcal',
-      `${MON},Breakfast or brunch,"Oats, berries",25,,,,400`,
+      `${MON},Breakfast,"Oats, berries",25,,,,400`,
       `${MON},Lunch,Café lunch,,,,,`,
       `${MON},Quick add,'=cmd,10,,,,100`,
       '',

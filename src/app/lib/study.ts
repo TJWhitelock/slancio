@@ -45,36 +45,29 @@ function dueOn(d: string): number {
   return base + (upTo > 0 ? (planned(dow(d)) * freed) / upTo : freed / days);
 }
 
-/** The month that holds `d`: minutes done, the month's target in minutes (each day's due study, less days off and days
- *  before the plan started), and how many minutes behind. "Behind" is fair: only days before `d` are due (today isn't
- *  over), and study done up to and including `d` counts. */
-export function monthStudy(d: string): { done: number; target: number; behind: number; from: string; to: string } {
+/** The month that holds `d`: minutes done, and the month's target in minutes (each day's due study, less days off and
+ *  days before the plan started). Study never says how far behind you are, so neither does this. */
+export function monthStudy(d: string): { done: number; target: number; from: string; to: string } {
   const s = cfg().settings,
     from = `${d.slice(0, 7)}-01`;
   let to = from;
   while (addD(to, 1).slice(0, 7) === from.slice(0, 7)) to = addD(to, 1);
   let done = 0,
-    doneSoFar = 0,
-    target = 0,
-    due = 0;
+    target = 0;
   for (let x = from; x <= to; x = addD(x, 1)) {
-    const m = studyOn(x);
-    done += m;
-    if (x <= d) doneSoFar += m;
+    done += studyOn(x);
     if ((s.start && x < s.start) || readDay(x).off) continue;
-    const share = dueOn(x);
-    target += share;
-    if (x < d) due += share;
+    target += dueOn(x);
   }
-  return { done, target: Math.round(target), behind: Math.max(0, Math.round(due - doneSoFar)), from, to };
+  return { done, target: Math.round(target), from, to };
 }
 
 /**
  * Study banked over the whole plan, up to the exam (or the plan's end if there is no exam, or the exam is after it):
  * minutes done so far, minutes that were due before `d`, and the minutes due in all. Days off and days before the
- * plan don't count. `ahead` is done less due (negative when behind).
+ * plan don't count. (Only the banked line uses it; it never says "behind".)
  */
-export function banked(d: string): { done: number; due: number; total: number; ahead: number; to: string } {
+export function banked(d: string): { done: number; due: number; total: number; to: string } {
   const s = cfg().settings,
     from = planStart(),
     end = planEnd(),
@@ -89,7 +82,7 @@ export function banked(d: string): { done: number; due: number; total: number; a
     total += share;
     if (x < d) due += share;
   }
-  return { done, due: Math.round(due), total: Math.round(total), ahead: Math.round(done - due), to };
+  return { done, due: Math.round(due), total: Math.round(total), to };
 }
 
 /** Study minutes by subject from `from` to `to`, most first. Study without a subject is grouped as "". */

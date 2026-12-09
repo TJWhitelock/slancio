@@ -1,18 +1,19 @@
-// More: The meal options editor.
+// Settings → Meals: the options for each meal (segmented by meal), and which one is planned on each weekday (a row
+// per day; picking opens a sheet). Meal ideas and the shopping list live on Eat now.
 import type { ReactNode } from 'react';
 import { dayFull } from '../../../shared/model/dates.ts';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
-import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
+import { openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
-import { Chips, EditRow } from '../../components/ui.tsx';
+import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import type { Slot } from '../../../shared/model/types.ts';
 
-import { Back, WEEK } from './parts.tsx';
+import { Group, WEEK } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
 import { Misfits } from './mealplan.tsx';
 import { misfits } from '../../../shared/model/rotations.ts';
-import { ChevronRight, Plus } from '../../components/icons.tsx';
-import { ChoiceField } from '../../components/pickers.tsx';
+import { Plus } from '../../components/icons.tsx';
 
 export function Meals(): ReactNode {
   const c = cfg(),
@@ -21,40 +22,25 @@ export function Meals(): ReactNode {
       SLOTS.flatMap((x) => c.meals[x].map((m) => m.id)),
       c.settings.mealPrefs,
     );
+  const name = (id: string): string => (id === 'out' ? 'Eating out' : (c.meals[sl].find((o) => o.id === id)?.n ?? ''));
   return (
     <>
-      <Back />
-      <h1>Meals</h1>
+      <NavBar title="Meals" />
       {c.settings.track.food === 'meals' && stale.length ? (
         <Misfits meals={stale} prefs={c.settings.mealPrefs} />
       ) : null}
-      {c.settings.track.food === 'meals' ? (
-        <section className="card navlist">
-          <button type="button" className="navrow" onClick={() => go('more', 'mealplan')}>
-            <span className="lbl">
-              <b>Ideas for your week</b>
-              <small>Weeks of meals that fit your diet, budget, time and allergies</small>
-            </span>
-            <ChevronRight />
-          </button>
-          <button type="button" className="navrow" onClick={() => go('more', 'shopping')}>
-            <span className="lbl">
-              <b>Shopping list</b>
-              <small>What this week's meals need</small>
-            </span>
-            <ChevronRight />
-          </button>
-        </section>
-      ) : null}
-      <Chips
+      <RadioGrid
         items={SLOTS.map((v) => ({ v, l: SLOTN[v].split(' ')[0] ?? v }))}
         value={sl}
         onPick={(v: Slot) => setUi({ editingSlot: v })}
         label="Meal"
+        cols={2}
       />
-      <section className="card">
-        <h2>Options</h2>
-        <ul className="rows">
+      <section className="sgroup" aria-labelledby="mo-h">
+        <h2 className="over" id="mo-h">
+          Options
+        </h2>
+        <ul className="rows group">
           {c.meals[sl].map((m, i) => (
             <EditRow key={m.id + i} onTap={() => openSheet({ k: 'mealOption', i })}>
               <span>{m.n}</span>
@@ -64,33 +50,38 @@ export function Meals(): ReactNode {
               </small>
             </EditRow>
           ))}
+          <li className="row">
+            <button
+              type="button"
+              className="rowbtn"
+              onClick={() => {
+                const i = A.addMealOption();
+                openSheet({ k: 'mealOption', i });
+              }}
+            >
+              <span className="lead">
+                <Plus />
+              </span>
+              <span className="lbl">
+                <span className="what">Add an option</span>
+              </span>
+            </button>
+          </li>
         </ul>
-        <button
-          type="button"
-          className="addrow"
-          onClick={() => {
-            const i = A.addMealOption();
-            openSheet({ k: 'mealOption', i });
-          }}
-        >
-          <Plus />
-          Add an option
-        </button>
       </section>
-      <section className="card">
-        <h2>Default for each day</h2>
-        <div className="stack">
-          {WEEK.map((n) => (
-            <ChoiceField
-              key={n}
-              label={dayFull(n)}
-              value={c.picks[n]?.[sl] ?? ''}
-              items={[...c.meals[sl].map((o) => ({ v: o.id, l: o.n })), { v: 'out', l: 'Eating out' }]}
-              onChange={(v) => A.setPick(n, sl, v)}
-            />
-          ))}
-        </div>
-      </section>
+      <Group id="md-h" title="Default for each day">
+        {WEEK.map((n) => (
+          <RowBtn
+            key={n}
+            title={dayFull(n)}
+            value={<span className="clip">{name(c.picks[n]?.[sl] ?? '') || 'Choose'}</span>}
+            chevron
+            haspopup
+            opener={`pick-${n}`}
+            onClick={() => openSheet({ k: 'mealPick', weekday: n, slot: sl })}
+          />
+        ))}
+      </Group>
     </>
   );
 }

@@ -1,4 +1,4 @@
-// More → Meals → Ideas for your week: preferences, then up to three weeks of meals that fit them.
+// Eat → Meal ideas: preferences, then up to three weeks of meals that fit them.
 import type { ReactNode } from 'react';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen, type LibMeal } from '../../../shared/model/meals.ts';
@@ -14,7 +14,8 @@ import { Input, RadioGrid } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
+import { Choices } from './parts.tsx';
 
 const DIETS: { v: Diet; l: string }[] = [
   { v: 'any', l: 'Anything' },
@@ -49,7 +50,7 @@ export function Misfits({ meals, prefs }: { meals: LibMeal[]; prefs: MealPrefs }
   const why = (x: LibMeal) => x.allergens.filter((a) => prefs.allergens.includes(a));
   const sorted = [...meals].sort((a, b) => why(b).length - why(a).length);
   return (
-    <div className="note warn" role="status">
+    <div className="callout warn" role="status">
       <p className="m0">Some of your meals don't fit your answers for meal ideas:</p>
       <ul className="m0">
         {sorted.map((x) => (
@@ -63,7 +64,7 @@ export function Misfits({ meals, prefs }: { meals: LibMeal[]; prefs: MealPrefs }
           </li>
         ))}
       </ul>
-      <p className="m0">Use a new week from Ideas for your week, or change them under Meals.</p>
+      <p className="m0">Pick a new week in Meal ideas, or change them under Meals.</p>
     </div>
   );
 }
@@ -76,12 +77,11 @@ export function MealPlan(): ReactNode {
   if (s.track.food !== 'meals')
     return (
       <>
-        <Back to="meals" label="Meals" />
-        <h1>Ideas for your week</h1>
+        <NavBar title="Meal ideas" />
         <section className="card">
           <small>
-            Ideas for your week are for planning meals. They aren't used when food is tracked as MyFitnessPal totals or
-            switched off. You can change that in What you track.
+            Meal ideas are for planning meals. They aren't used when food is tracked as MyFitnessPal totals or switched
+            off. You can change that in What you track.
           </small>
         </section>
       </>
@@ -96,8 +96,7 @@ export function MealPlan(): ReactNode {
     set({ allergens: p.allergens.includes(a) ? p.allergens.filter((x) => x !== a) : [...p.allergens, a] });
   return (
     <>
-      <Back to="meals" label="Meals" />
-      <h1>Ideas for your week</h1>
+      <NavBar title="Meal ideas" />
       <small>
         Answer a few questions and pick a week of meals that fits, aiming for your {s.protein} g of protein a day. You
         can change any meal afterwards.
@@ -105,16 +104,16 @@ export function MealPlan(): ReactNode {
       <section className="card">
         <h2>What suits you</h2>
         <Q label="What you eat">
-          <RadioGrid label="What you eat" items={DIETS} value={p.diet} onPick={(v) => set({ diet: v })} wrap />
+          <Choices label="What you eat" items={DIETS} value={p.diet} onPick={(v) => set({ diet: v })} />
         </Q>
         <Q label="Budget">
           <RadioGrid label="Budget" items={BUDGETS} value={p.budget} onPick={(v) => set({ budget: v })} />
         </Q>
         <Q label="Time to cook">
-          <RadioGrid label="Time to cook" items={TIMES} value={p.time} onPick={(v) => set({ time: v })} wrap />
+          <Choices label="Time to cook" items={TIMES} value={p.time} onPick={(v) => set({ time: v })} />
         </Q>
         <Input
-          label="Foods to leave out (optional)"
+          label="Foods to leave out"
           value={p.avoid}
           onChange={(v) => set({ avoid: v })}
           max={200}
@@ -149,7 +148,7 @@ export function MealPlan(): ReactNode {
       {list.length ? (
         <>
           {empty.length ? (
-            <p className="note" role="status">
+            <p className="callout" role="status">
               Nothing fits for {empty.map((x) => SLOTN[x].toLowerCase()).join(' or ')}, so those options stay as they
               are.
             </p>
@@ -170,7 +169,7 @@ export function MealPlan(): ReactNode {
                     About {avg} g of protein a day{short}, at least {low} g on every day.
                   </p>
                 ) : (
-                  <p className="note warn">
+                  <p className="callout warn">
                     About {avg} g of protein a day{short}. Some days come to {low} g, up to {gap} g under your{' '}
                     {s.protein} g.{' '}
                     {gap <= 25

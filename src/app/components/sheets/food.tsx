@@ -7,52 +7,51 @@ import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { mealFor } from '../../lib/plan.ts';
 import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
-import { Input } from '../ui.tsx';
-import { Cancel, MacroFields, macroNums, macroText } from './parts.tsx';
+import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
+import { SheetPage } from './frame.tsx';
+import { MacroFields, macroNums, macroText } from './parts.tsx';
 
+/**
+ * A meal row's menu: what you actually had, or a different suggestion, for today only. The options themselves are
+ * changed in Settings, a step further away, so nothing changes every day from here in one tap.
+ */
 export function MealSheet({ slot: sl }: { slot: Slot }): ReactNode {
-  const cur = mealFor(ui.date, sl);
+  const cur = mealFor(ui.date, sl),
+    noun = SLOTN[sl].toLowerCase();
   return (
-    <>
-      <h2>{SLOTN[sl]}</h2>
-      <button type="button" className="btn" onClick={() => openSheet({ k: 'ate', slot: sl })}>
-        I had something else
-      </button>
-      <h3>Or change the suggestion</h3>
-      {cfg().meals[sl].map((o) => (
-        <button
-          type="button"
-          key={o.id}
-          className={`opt${o.id === cur.id ? ' on' : ''}`}
-          onClick={() => A.pickMeal(sl, o.id)}
-        >
-          <span className="lbl">
-            <b>{o.n}</b>
-            <small className="num">
-              About {cfg().settings.track.kcal ? `${o.kcal} kcal · ` : ''}
-              {o.p} g protein
-            </small>
-          </span>
-        </button>
-      ))}
-      <button type="button" className={`opt${cur.out ? ' on' : ''}`} onClick={() => A.pickMeal(sl, 'out')}>
-        <span className="lbl">
-          <b>Eating out</b>
-          <small>Protein-first dish, no skipped meals</small>
-        </span>
-      </button>
-      <button
-        type="button"
-        className="btn ghost"
-        onClick={() => {
-          setUi({ editingSlot: sl, sheet: null });
-          go('more', 'meals');
-        }}
-      >
-        Edit these options
-      </button>
-      <Cancel l="Close" />
-    </>
+    <SheetPage title={SLOTN[sl]} done size="full">
+      <div className="list">
+        <RowBtn title="I had something else" chevron onClick={() => openSheet({ k: 'ate', slot: sl })} />
+      </div>
+      <h3>Today</h3>
+      <ChoiceRows label={`${SLOTN[sl]} today`}>
+        {cfg().meals[sl].map((o) => (
+          <RowBtn
+            key={o.id}
+            title={o.n}
+            meta={`About ${cfg().settings.track.kcal ? `${o.kcal} kcal · ` : ''}${o.p} g protein`}
+            checked={o.id === cur.id && !cur.out}
+            onClick={() => A.pickMeal(sl, o.id)}
+          />
+        ))}
+        <RowBtn
+          title="Eating out"
+          meta="Protein-first dish, no skipped meals"
+          checked={!!cur.out}
+          onClick={() => A.pickMeal(sl, 'out')}
+        />
+      </ChoiceRows>
+      <div className="list">
+        <RowBtn
+          title={`Edit ${noun} options…`}
+          chevron
+          onClick={() => {
+            setUi({ editingSlot: sl, sheet: null });
+            go('more', 'meals');
+          }}
+        />
+      </div>
+    </SheetPage>
   );
 }
 
@@ -60,20 +59,15 @@ export function MfpSheet(): ReactNode {
   const cur = readDay(ui.date).mfp;
   const [v, setV] = useState(macroText(cur ?? {}));
   return (
-    <>
-      <h2>MyFitnessPal totals</h2>
+    <SheetPage title="MyFitnessPal totals" save={{ l: 'Save', on: () => A.saveMfp(macroNums(v)) }} size="full">
       <small>Copy the day's totals from MyFitnessPal. They replace the estimates for {fmtD(ui.date)}.</small>
       <MacroFields v={v} set={setV} />
-      <button type="button" className="btn" onClick={() => A.saveMfp(macroNums(v))}>
-        Save totals
-      </button>
       {cur ? (
-        <button type="button" className="btn danger ghost" onClick={A.clearMfp}>
+        <button type="button" className="btn text bad" onClick={A.clearMfp}>
           Clear totals
         </button>
       ) : null}
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -84,20 +78,22 @@ export function AteSheet({ slot: sl }: { slot: Slot }): ReactNode {
     [v, setV] = useState(macroText(m && !m.nomac ? m : {})),
     [keep, setKeep] = useState(false);
   return (
-    <>
-      <h2>{SLOTN[sl]}: what did you have?</h2>
+    <SheetPage
+      title="What you had"
+      save={{ l: 'Save', on: () => A.saveAte(sl, { n, ...macroNums(v), keep }) }}
+      size="full"
+    >
+      <p className="over">{SLOTN[sl]}</p>
       <Input label="What you ate" value={n} onChange={setN} placeholder="e.g. Pesto pasta with halloumi" />
-      <h3>Macros, if you want to add them</h3>
+      <h3>Macros</h3>
       <MacroFields v={v} set={setV} />
-      <label className="cbx">
-        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Save this as one of my{' '}
-        {(SLOTN[sl].split(' ')[0] ?? '').toLowerCase()} options
+      <label className="row cbx">
+        <span className="lbl">
+          <span className="what">Save this as one of my {SLOTN[sl].toLowerCase()} options</span>
+        </span>
+        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
       </label>
-      <button type="button" className="btn" onClick={() => A.saveAte(sl, { n, ...macroNums(v), keep })}>
-        Save and tick
-      </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -106,8 +102,7 @@ export function FoodSheet(): ReactNode {
     [k, setK] = useState(''),
     [p, setP] = useState('');
   return (
-    <>
-      <h2>Add food</h2>
+    <SheetPage title="Add food" save={{ l: 'Add', on: () => A.addFood(n, num(k), num(p)) }}>
       <Input label="What was it" value={n} onChange={setN} placeholder="e.g. latte, restaurant meal" />
       <div className="grid2">
         {cfg().settings.track.kcal ? (
@@ -115,10 +110,6 @@ export function FoodSheet(): ReactNode {
         ) : null}
         <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
       </div>
-      <button type="button" className="btn" onClick={() => A.addFood(n, num(k), num(p))}>
-        Add it
-      </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }

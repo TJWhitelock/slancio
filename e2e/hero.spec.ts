@@ -1,8 +1,9 @@
-// Phase 13, Today properly: a compact top card that says what is still open late in the day, the exam line, a single
-// count, a neutral ring at zero, and "Start here" on day one.
+// Today's hero (Phase 13, redesigned in D): one card about the next thing to do, with its button; what is still open
+// late in the day; the exam line; a single count; a neutral ring at zero; and "Start here" on day one.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
-import { pickDate } from './pick.ts';
+import { fixtureProfile, MARK } from './fixture.ts';
+import { toTab } from './shell.ts';
+import { setExamDate } from './pick.ts';
 
 /** Monday of this week at a given time. */
 function monday(h: number, m: number): Date {
@@ -38,9 +39,12 @@ test('day one starts with "Start here" and the getting-started list, until the f
   const hero = page.locator('.todayhero');
   await expect(hero.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await expect(hero.getByText('Tick something on your schedule')).toBeVisible();
-  // Tick the first thing on the timeline; the greeting and the day take over.
+  // Tick the first thing on the timeline; the day takes over: at 12:15 on Monday, the reading block is on now.
   await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
-  await expect(hero.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(hero.getByRole('heading', { level: 2 })).toHaveText(MARK.block);
+  await expect(hero.locator('.over')).toHaveText('Now · 12:00–12:30');
+  await expect(hero.getByRole('button', { name: 'Mark as done' })).toBeVisible();
+  await expect(hero.getByRole('heading', { name: 'Start here' })).toHaveCount(0);
   await expect(hero.getByText('Tick something on your schedule')).toHaveCount(0);
   await page.context().close();
 });
@@ -53,28 +57,29 @@ test('late in the day, the top card says what is still open, one thing at a time
   const page = await open(browser, baseURL, 'late@example.com', [12, 15]);
   await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
   // An exam date, so the top card has its fullest set of lines.
-  await page.click('#top button[aria-label="Settings"]');
+  await page.click('button[aria-label="Settings"]');
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   const exam = new Date(monday(12, 0).getTime() + 40 * 864e5);
-  await pickDate(
+  await setExamDate(
     page,
-    'Exam date',
     `${exam.getFullYear()}-${String(exam.getMonth() + 1).padStart(2, '0')}-${String(exam.getDate()).padStart(2, '0')}`,
   );
   await page.clock.setFixedTime(monday(23, 0));
   await page.reload();
-  await page.click('#tabs button:has-text("Today")');
+  await toTab(page, 'Today');
   const hero = page.locator('.todayhero');
-  await expect(hero).toContainText('Still open');
-  await expect(hero.locator('.stillopen > b')).toHaveText('Fixtureblock Reading');
-  await expect(hero.locator('.stillopen')).toContainText('Also: Gym session, Study');
+  await expect(hero.locator('.over')).toHaveText('Still open · 12:00');
+  await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Fixtureblock Reading');
+  await expect(hero.locator('.also')).toHaveText('Also open: Gym session, Study');
   await expect(hero.locator('.examline')).toContainText(/in \d+ days/);
   await expect(hero).not.toContainText('Nothing else is timed today');
   // It fits in under half the screen, with every line showing.
   expect((await hero.boundingBox())?.height ?? 999).toBeLessThan(844 * 0.5);
-  // Mark the first as done; the next becomes the subject, with its own button.
+  // Mark the first as done; the next becomes the subject (the workout, under the block's name), with its own button.
   await hero.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(hero.locator('.stillopen > b')).toHaveText('Gym session');
+  await expect(hero.getByRole('heading', { level: 2 })).toHaveText(MARK.workout);
+  // The default block name is not repeated under the workout's own name.
+  await expect(hero.locator('.hsub').first()).not.toContainText('Gym session');
   await expect(hero.getByRole('button', { name: 'Start workout' })).toBeVisible();
   await expect(hero.getByRole('button', { name: 'Skip or change' })).toBeVisible();
   await page.context().close();
@@ -88,23 +93,35 @@ test('what is happening now keeps its place when something earlier is still open
   await page.clock.setFixedTime(monday(18, 15));
   await page.reload();
   const hero = page.locator('.todayhero');
-  await expect(hero.locator('.stillopen')).toContainText('Fixtureblock Reading');
-  await expect(hero.locator('.next:not(.stillopen)')).toContainText('Now');
-  await expect(hero.locator('.next:not(.stillopen)')).toContainText('Gym session');
-  await expect(hero.getByRole('button', { name: 'Start workout' }).last()).toBeVisible();
+  await expect(hero.locator('.over')).toHaveText('Now · 18:00–19:00');
+  await expect(hero.getByRole('heading', { level: 2 })).toHaveText(MARK.workout);
+  await expect(hero.getByRole('button', { name: 'Skip or change' })).toBeVisible();
+  await expect(hero.locator('.also')).toHaveText('Still open: Fixtureblock Reading');
+  await expect(hero.getByRole('button', { name: 'Start workout' })).toBeVisible();
+  // The row the card is about is marked in the schedule.
+  await expect(page.locator('ul.timeline li.row.next')).toHaveCount(1);
+  // The row the card is about has the same name as the card.
+  await expect(page.locator('ul.timeline li.row.next .what')).toHaveText(MARK.workout);
   await page.context().close();
 });
 
-test('day off is at the foot of "Your day", and a day off clears the top card', async ({ browser, baseURL }) => {
+test('day off is a row under the day, and a day off clears the top card, kindly', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dayoff@example.com', [23, 0]);
   await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
-  const day = page.locator('section[aria-labelledby="yd-h"]');
-  await day.getByRole('button', { name: 'Day off' }).click();
-  await page.locator('#sheet').getByRole('button', { name: 'Sick day' }).click();
+  // A row with the day off as its value (no single-choice chip), under the schedule and the habits.
+  const rows = page.locator('.dayrows');
+  await expect(rows.locator('.chip')).toHaveCount(0);
+  await rows.getByRole('button', { name: 'Day off', exact: true }).click();
+  await page.locator('#sheet').getByRole('radio', { name: 'Sick day' }).click();
+  await page.keyboard.press('Escape');
+  await expect(rows.getByRole('button', { name: 'Day off: Sick day' })).toContainText('Sick day');
   const hero = page.locator('.todayhero');
-  await expect(hero).toContainText('Day off: Sick day.');
+  await expect(hero.locator('.over')).toHaveText('Day off');
+  await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Sick day');
+  await expect(hero).toContainText('Nothing needs doing today');
   await expect(hero).not.toContainText('Still open');
+  await expect(hero).not.toContainText(/streak|missed|behind/i);
   await page.context().close();
 });
 
@@ -113,8 +130,8 @@ test('one count, a neutral ring at zero, and the ring explains itself on tap', a
   const page = await open(browser, baseURL, 'count@example.com', [12, 15]);
   await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
   const hero = page.locator('.todayhero');
-  // "Your day" no longer repeats the count.
-  await expect(page.locator('section[aria-labelledby="yd-h"] .head')).not.toContainText(/\d+ of \d+ done/);
+  // The schedule's heading does not repeat the count.
+  await expect(page.locator('section[aria-labelledby="yd-h"] .secth')).not.toContainText(/\d+ of \d+ done/);
   // The tracks are neutral: no pale colours before anything is done.
   const trk = hero.locator('.dayring .trk').first();
   const stroke = await trk.evaluate((el) => getComputedStyle(el).stroke);

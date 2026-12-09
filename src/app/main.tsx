@@ -4,30 +4,15 @@ import { App } from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { emit } from './lib/events.ts';
 import { bootTimeout, loadPhoneCopy, pull, pushAll } from './lib/sync.ts';
-import { setUi, type Tab } from './lib/ui.ts';
+import { followHash, hashOf, onPop, startHistory, ui } from './lib/ui.ts';
 import { applyLook } from './lib/theme.ts';
 import './styles.css';
-
-const TABS: readonly Tab[] = ['today', 'study', 'gym', 'food', 'progress', 'more'];
-function fromHash(): void {
-  const h = location.hash.replace('#', '');
-  if (h === 'body') setUi({ tab: 'progress', progressView: 'body' });
-  // Home and Today are one screen now; old links to Home open Today.
-  else if (h === 'home') {
-    setUi({ tab: 'today' });
-    try {
-      history.replaceState(null, '', '#today');
-    } catch {
-      /* ignore */
-    }
-  } else if ((TABS as readonly string[]).includes(h)) setUi({ tab: h as Tab });
-}
 
 if (window.top !== window.self) {
   document.body.textContent = 'This page cannot be shown inside another site.';
 } else {
   loadPhoneCopy();
-  fromHash();
+  startHistory();
   const root = document.getElementById('root');
   if (root)
     createRoot(root).render(
@@ -42,7 +27,14 @@ if (window.top !== window.self) {
   setTimeout(() => void import('./lib/notify.ts').then((m) => m.refreshReminders()), 5000);
   // With a signal, "Loading" stays until the server answers (sync.ts gives up after ANSWER_MS).
   if (navigator.onLine === false) bootTimeout();
-  window.addEventListener('hashchange', fromHash);
+  window.addEventListener('popstate', onPop);
+  // A link or a typed address that changes only the hash: popstate has usually handled it already.
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== hashOf(ui)) {
+      followHash();
+      emit();
+    }
+  });
   window.addEventListener('online', () => void pull());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void pushAll(true);

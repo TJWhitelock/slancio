@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { addD, fmtD, fmtS, hm, num, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
-import { classLabel, streak, tracking, weekOnPlan, weeklyAvg } from '../lib/plan.ts';
+import { cap, classLabel, tracking, weekOnPlan, weeklyAvg } from '../lib/plan.ts';
 import { body, cfg, readDay } from '../lib/docs.ts';
-import { isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openSheet, setUi, showProgress, toggleOpen, ui } from '../lib/ui.ts';
 import {
   daysOnPlan,
   hasAnyData,
@@ -27,15 +27,35 @@ import {
   type Range,
 } from '../lib/stats.ts';
 import * as A from '../lib/actions.ts';
-import { Bar, Chips, Empty, FormError, Input, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
+import { Empty, FormError, Input, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
-import { BarChart, LineChart } from '../components/Charts.tsx';
-import { useState } from 'react';
+import { BarChart, GHOST_WEEKS, Ghost, LineChart, NumberTiles, type NumTile } from '../components/Charts.tsx';
+import { Week } from './Week.tsx';
+import { NavBar } from '../components/NavBar.tsx';
+import { Plus } from '../components/icons.tsx';
+import { InfoButton } from '../components/sheets/about.tsx';
 
+// The week comes first (it moved here from Today), then Trends. Logging the body is a + on the body charts and in
+// Today's + button, opening the Body log page (review N2, F review r1a #3).
 const SHOW = [
-  { v: 'stats', l: 'Charts' },
-  { v: 'body', l: 'Log body' },
+  { v: 'week', l: 'Week' },
+  { v: 'stats', l: 'Trends' },
 ] as const;
+
+/** The + on a body chart: a weigh-in, or the Body log page with measurements, photos and blood results. */
+function LogBody(): ReactNode {
+  return (
+    <button
+      type="button"
+      className="iconbtn"
+      aria-label="Log body"
+      aria-haspopup="dialog"
+      onClick={() => openSheet({ k: 'body' })}
+    >
+      <Plus />
+    </button>
+  );
+}
 const RANGES: { v: Range; l: string }[] = [
   { v: '1m', l: 'Month' },
   { v: '3m', l: '3 months' },
@@ -68,40 +88,42 @@ const PLAN_WORDS: Record<PlanDayState, string> = {
   before: 'before your plan started',
 };
 
-/** Before anything is logged: what Progress will show, instead of a page of empty charts. */
+/** Made-up points for the faint example a new person sees: a weight trend easing down, nobody's real data. */
+const GHOST_WEIGHT = [68.6, 68.5, 68.6, 68.3, 68.2, 68.2, 67.9, 67.8, 67.8, 67.6].map((y, x) => ({ x: x * 3, y }));
+
+/** Before anything is logged (review L8): faint example charts, one kind line and one action, not a page of empty boxes. */
 function FirstWeek(): ReactNode {
   const s = cfg().settings,
     tr = s.track;
-  const items = [
-    tr.weight ? 'your weight trend, from the weekly average' : '',
-    tr.train ? 'your lifts going up' : '',
-    tr.study ? 'study hours against your target' : '',
-    tr.food !== 'off' ? 'protein day by day' : '',
-    'which days you stayed on plan',
-  ].filter(Boolean);
   return (
     <>
       {s.goal ? (
-        <div className="note goal">
-          <span className="eyebrow">Your goal</span>
+        <div className="callout goal">
+          <span className="over">Your goal</span>
           <b>{s.goal}</b>
         </div>
       ) : null}
-      <section className="card" aria-labelledby="first-h">
-        <h2 id="first-h">Your progress starts here</h2>
-        <p className="m0">
-          After your first few days you will see {items.join(', ').replace(/, ([^,]*)$/, ' and $1')}.
-        </p>
-        <small>
-          {tr.weight && tr.body
-            ? 'Tick things on Today, or add a weigh-in or measurements under Log body, and this page fills in.'
-            : tr.weight
-              ? 'Tick things on Today, or add a weigh-in, and this page fills in.'
-              : tr.body
-                ? 'Tick things on Today, or add measurements under Log body, and this page fills in.'
-                : 'Tick things on Today and this page fills in.'}
-        </small>
-        {tracking().weight ? <WeighButton /> : null}
+      <section className="tsec tight" aria-labelledby="first-h">
+        <div className="secth">
+          <h2 id="first-h">Nothing to chart yet</h2>
+        </div>
+        <div className="surf">
+          <Ghost
+            line="Tick things on Today and your trends fill in here."
+            action={
+              // The weigh-in is the hero's button, just above.
+              <button type="button" className="btn sm tonal" onClick={() => go('today')}>
+                Go to Today
+              </button>
+            }
+          >
+            {tr.weight ? (
+              <LineChart label="Example" series={[{ pts: GHOST_WEIGHT }]} unit=" kg" fmtX={() => ''} minSpan={2} />
+            ) : (
+              <BarChart label="Example" items={GHOST_WEEKS} unit="" />
+            )}
+          </Ghost>
+        </div>
       </section>
     </>
   );
@@ -112,13 +134,64 @@ function WeighButton(): ReactNode {
   return (
     <button
       type="button"
-      className="btn sm ghost self-start"
+      className="btn wide"
       aria-haspopup="dialog"
       onClick={() => openSheet({ k: 'weigh', d: today() })}
     >
       Add a weigh-in
     </button>
   );
+}
+
+/** A chart's section: a heading on the page ground (with an optional figure beside it) over a plain surface. */
+function Sec(p: { id: string; title: string; cnt?: ReactNode; action?: ReactNode; children: ReactNode }): ReactNode {
+  return (
+    <section className="tsec" aria-labelledby={p.id}>
+      <div className="secth">
+        <h2 id={p.id}>{p.title}</h2>
+        {p.cnt ? <span className="cnt num">{p.cnt}</span> : null}
+        {p.action}
+      </div>
+      <div className="surf">{p.children}</div>
+    </section>
+  );
+}
+
+/**
+ * Progress's hero, above its segments (one per tab, like Today's): how this week is going in days on plan, the one
+ * line saying what counts, and the one button, a weigh-in.
+ */
+function ProgressHero(): ReactNode {
+  const t = today(),
+    wop = weekOnPlan(t);
+  return (
+    <section className="card hero tabhero" aria-labelledby="ph-o">
+      <div className="herotext">
+        <p id="ph-o" className="over hl">
+          This week
+        </p>
+        {/* A new person's first days are not counted against them: nothing is logged yet. */}
+        <h2 className="daytitle num">
+          {wop.of && hasAnyData() ? `${wop.on} of ${wop.of} days on plan` : 'Nothing to count yet'}
+        </h2>
+        <p className="hsub">A day counts when most of it is done, or it’s a day off.</p>
+      </div>
+      {tracking().weight ? <WeighButton /> : null}
+    </section>
+  );
+}
+
+/** What Trends' charts mean, for its info button: one line for each chart on show. */
+function aboutTrends(): string[] {
+  const tr = cfg().settings.track;
+  return [
+    'Targets count only the days you’ve been on the plan.',
+    tr.weight ? 'Weight trend: dots are weigh-ins; the line is the seven-day average, which is what counts.' : '',
+    tr.body ? 'Waist and hips: the change since your first measurement, in cm.' : '',
+    tr.train ? 'Lifts: the best set in this period, and the change since its first session.' : '',
+    tr.food !== 'off' ? 'Food by week: the dashed line is your target. Averages count only days with food logged.' : '',
+    tr.habits ? 'Brisk minutes: the dashed line is your weekly target, for a healthy heart.' : '',
+  ].filter(Boolean);
 }
 
 function Stats(): ReactNode {
@@ -137,9 +210,7 @@ function Stats(): ReactNode {
     lifts = liftTrends(from, t),
     showAll = isOpen('pg-lifts'),
     dop = daysOnPlan(from, t),
-    summ = summary(from, t, r7),
-    wop = weekOnPlan(t),
-    sk = streak();
+    summ = summary(from, t, r7);
   const { all } = measureSeries();
   const f0 = all[0],
     f1 = all[all.length - 1];
@@ -148,85 +219,76 @@ function Stats(): ReactNode {
     M = MAC[mk],
     pb = macroBars(weeks, mk),
     tgt = s[M[1]];
-  const tile = (l: string, shown: string, v: number, target: number, u = ''): ReactNode => (
-    <div className="tile" key={l}>
-      <span className="eyebrow">{l}</span>
-      <div className="v num">
-        {shown}
-        {target > 0 ? <small> of {u === ' h' ? hm(Math.round(target * 12) * 5) : `${target}${u}`}</small> : null}
-      </div>
-      {target > 0 ? <Bar v={v} t={target} /> : null}
-    </div>
-  );
+  const tile = (k: string, l: string, shown: string, v: number, target: number, area: string, u = ''): NumTile => ({
+    k,
+    l,
+    v: shown,
+    area,
+    ...(target > 0
+      ? { of: `/ ${u === ' h' ? hm(Math.round(target * 12) * 5) : `${target}${u}`}`, f: v / target, ok: v >= target }
+      : {}),
+  });
+  const tiles: NumTile[] = [
+    ...(tr.train ? [tile('lifts', 'Workouts', String(tot.lifts), tot.lifts, tg.lifts, 'train')] : []),
+    ...(tr.train && s.pilates > 0
+      ? [tile('classes', cap(classLabel()), String(tot.classes), tot.classes, tg.classes, 'train')]
+      : []),
+    ...(tr.study ? [tile('study', 'Study', hm(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')] : []),
+    ...(tr.food === 'off'
+      ? []
+      : [
+          {
+            k: 'protein',
+            l: 'Protein days',
+            v: String(tot.proteinDays),
+            of: `/ ${tot.loggedDays} logged`,
+            area: 'eat',
+          },
+        ]),
+    ...(tr.habits ? [tile('brisk', 'Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk, 'move')] : []),
+    { k: 'ticks', l: 'Ticked off', v: String(tot.ticks), area: 'plan' },
+  ];
   const wch = r7.length > 1 ? change(r7[0]?.y, r7[r7.length - 1]?.y, ' kg') : null;
   return (
     <>
       {s.goal ? (
-        <div className="note goal">
-          <span className="eyebrow">Your goal</span>
+        <div className="callout goal">
+          <span className="over">Your goal</span>
           <b>{s.goal}</b>
         </div>
       ) : null}
       <RadioGrid items={RANGES} value={ui.range} onPick={(v) => setUi({ range: v })} label="Time range" />
-      <small>
-        {fmtS(from)} to {fmtS(t)}
-      </small>
-      <p className="summary">{summ ?? 'Keep logging, and what is changing shows here.'}</p>
-      <div className="tiles">
-        {tr.train ? tile('Lifts done', String(tot.lifts), tot.lifts, tg.lifts) : null}
-        {tr.train && s.pilates > 0 ? tile(classLabel(), String(tot.classes), tot.classes, tg.classes) : null}
-        {tr.study ? tile('Study', hm(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, ' h') : null}
-        {tr.food === 'off' ? null : (
-          <div className="tile">
-            <span className="eyebrow">Protein on target</span>
-            <div className="v num">
-              {tot.proteinDays}
-              <small> of {tot.loggedDays} days logged</small>
-            </div>
-          </div>
-        )}
-        {tr.habits ? tile('Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk) : null}
-        <div className="tile">
-          <span className="eyebrow">This week</span>
-          <div className="v num">
-            {wop.on}
-            <small> of {wop.of} days on plan</small>
-          </div>
-          {/* A streak shows once it means something: two days or more (one rest day a week never breaks it). */}
-          {sk >= 2 ? <small className="num">{sk}-day streak</small> : null}
-        </div>
+      <p className="summary">
+        {summ ?? 'What’s changing shows here as you log.'}{' '}
+        <small className="num">
+          {fmtS(from)} to {fmtS(t)}
+        </small>
+      </p>
+      <NumberTiles tiles={tiles} label="This period" />
+      {/* The hero's line is the screen's one helper line; how the figures and charts are counted is behind this. */}
+      <div className="infoline end">
+        <InfoButton title="About these charts" lines={aboutTrends()} />
       </div>
-      <small>
-        Targets are your weekly targets, counted only for the days in this period you have been using the plan, up to
-        today.
-      </small>
+      {/* Phase J slot: the logbook (good weeks, momentum, stamps) goes here, under the figures. */}
       {tr.weight ? (
-        <section className="card">
-          <h2>Weight trend</h2>
-          {wch ? <p className="headline num">{wch}</p> : null}
+        <Sec id="wt-h" title="Weight trend" cnt={wch} action={<LogBody />}>
           {r7.length ? (
-            <>
-              <LineChart
-                label="Weight trend"
-                series={[{ pts: wd, dots: true }, { pts: r7 }]}
-                unit=" kg"
-                fmtX={fx}
-                minSpan={4}
-              />
-              <small>Dots are single weigh-ins. The line is the 7-day average, which is what counts.</small>
-            </>
+            <LineChart
+              label="Weight trend"
+              series={[{ pts: wd, dots: true }, { pts: r7 }]}
+              unit=" kg"
+              fmtX={fx}
+              minSpan={4}
+            />
           ) : (
-            <Empty>No weigh-ins in this period yet.</Empty>
+            <Empty>Weigh-ins in this period show here.</Empty>
           )}
-          <WeighButton />
-        </section>
+        </Sec>
       ) : null}
       {tr.body ? (
-        <section className="card">
-          <h2>Waist and hips</h2>
+        <Sec id="wh-h" title="Waist and hips" action={<LogBody />}>
           {sf.waist.length || sf.hips.length ? (
             <>
-              <small>Change since your first measurement, in cm.</small>
               <LineChart
                 label="Waist and hips, change since week 1"
                 series={[
@@ -243,12 +305,11 @@ function Stats(): ReactNode {
                   {sf.ratio.now !== sf.ratio.was
                     ? `, ${sf.ratio.now < sf.ratio.was ? 'down' : 'up'} from ${sf.ratio.was.toFixed(2)}`
                     : ''}
-                  .
                 </small>
               ) : null}
             </>
           ) : (
-            <Empty>No measurements in this period yet.</Empty>
+            <Empty>Measurements in this period show here.</Empty>
           )}
           {all.length > 1 && f0 && f1 ? (
             <table>
@@ -280,14 +341,12 @@ function Stats(): ReactNode {
               </tbody>
             </table>
           ) : null}
-        </section>
+        </Sec>
       ) : null}
       {tr.train ? (
-        <section className="card" aria-labelledby="lifts-h">
-          <h2 id="lifts-h">Lifts</h2>
+        <Sec id="lifts-h" title="Lifts">
           {lifts.length ? (
             <>
-              <small>Best set in this period, and the change from its first session to its latest.</small>
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
               <ul className="lifts" role="list">
                 {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
@@ -318,15 +377,15 @@ function Stats(): ReactNode {
               ) : null}
             </>
           ) : (
-            <Empty>No lifts logged in this period yet.</Empty>
+            <Empty>Lifts you log in this period show here.</Empty>
           )}
-        </section>
+        </Sec>
       ) : null}
-      <section className="card" aria-labelledby="dop-h">
-        <h2 id="dop-h">Days on plan</h2>
-        <p className="planline">
-          {dop.of ? `${dop.on} of ${dop.of} ${dop.of === 1 ? 'day' : 'days'}` : 'Nothing to count yet'}
-        </p>
+      <Sec
+        id="dop-h"
+        title="Days on plan"
+        cnt={dop.of ? `${dop.on} of ${dop.of} ${dop.of === 1 ? 'day' : 'days'}` : 'Nothing to count yet'}
+      >
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ol className="dgrid" aria-label="Each day" role="list">
           {dop.days
@@ -350,62 +409,49 @@ function Stats(): ReactNode {
             <i className="missed" /> Other days
           </li>
         </ul>
-        <small>A day is on plan when at least 80% of it is done, or it is a day off.</small>
-      </section>
+      </Sec>
       {tr.food !== 'off' ? (
-        <section className="card">
-          <h2>{M[0]}, daily average by week</h2>
-          <Chips
-            items={(Object.keys(MAC) as MacKey[])
-              .filter((k) => k !== 'kcal' || tr.kcal)
-              .map((k) => ({ v: k, l: MAC[k][0] }))}
-            value={mk}
-            onPick={(v) => setUi({ macro: v })}
-            label="Macro"
-          />
+        <Sec id="mac-h" title={`${M[0]}, daily average by week`}>
+          {/* A box of its own, so a narrow phone or large text can put the five choices on two rows. */}
+          <div className="macbox">
+            <RadioGrid
+              items={(Object.keys(MAC) as MacKey[])
+                .filter((k) => k !== 'kcal' || tr.kcal)
+                .map((k) => ({ v: k, l: MAC[k][0] }))}
+              value={mk}
+              onPick={(v) => setUi({ macro: v })}
+              label="Macro"
+              className="seg sm"
+            />
+          </div>
           {pb.some((x) => x.v > 0) ? (
-            <>
-              <BarChart label={M[0]} items={pb} unit={M[2]} target={tgt} />
-              <small>
-                The dashed line is your target of {tgt}
-                {M[2]}. Averages count only days with food logged.
-              </small>
-            </>
+            <BarChart label={M[0]} items={pb} unit={M[2]} target={tgt} />
           ) : (
             <Empty>
               {mk === 'p' || mk === 'kcal'
-                ? 'No food logged in this period yet.'
+                ? 'Food you log in this period shows here.'
                 : tr.food === 'mfp'
-                  ? 'Enter MyFitnessPal totals on the Eat tab to see this.'
-                  : 'Add macros when you log what you ate to see this.'}
+                  ? 'Shows here once your MyFitnessPal totals include it.'
+                  : 'Shows here once what you log includes it.'}
             </Empty>
           )}
-        </section>
+        </Sec>
       ) : null}
       {tr.habits ? (
-        <section className="card">
-          <h2>Brisk minutes by week</h2>
+        <Sec id="bb-h" title="Brisk minutes by week">
           {bb.some((x) => x.v > 0) ? (
-            <>
-              <BarChart label="Brisk minutes by week" items={bb} unit=" min" target={s.brisk} />
-              <small>The dashed line is your {s.brisk} minute target for a healthy heart.</small>
-            </>
+            <BarChart label="Brisk minutes by week" items={bb} unit=" min" target={s.brisk} />
           ) : (
-            <Empty>No brisk minutes logged in this period yet.</Empty>
+            <Empty>Brisk minutes in this period show here.</Empty>
           )}
-        </section>
+        </Sec>
       ) : null}
-      <section className="card">
-        <h2>Ticks</h2>
-        <p className="m0">
-          <b className="num">{tot.ticks}</b> schedule items ticked in this period.
-        </p>
-      </section>
     </>
   );
 }
 
-function BodyLog(): ReactNode {
+/** The Body log page (#progress/body): the day's weight, measurements, photos and blood results, with their history. */
+export function BodyLog(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
     b = body(),
@@ -416,189 +462,212 @@ function BodyLog(): ReactNode {
   const [bl, setBl] = useState(blank);
   return (
     <>
+      <NavBar title="Body log" />
       <DayStrip />
       {tracking().weight ? (
-        <section className="card">
-          <h2>Weight</h2>
-          {/* biome-ignore lint/a11y/noLabelWithoutControl: NumField renders the input inside this label */}
-          <label className="f">
-            Weight on {fmtD(d)} (kg)
-            <SaveOnLeave
-              hideLabel
-              type="number"
-              key={`wb${d}`}
-              value={rec.w}
-              onCommit={(v) => A.logWeight(String(v ?? ''))}
-              label={`Weight on ${fmtD(d)} in kg`}
-              step="0.1"
-            />
-          </label>
-          <FormError at="weighlog" />
-          {rec.w ? (
-            <small className="num">
-              {rec.w} kg is {stlb(rec.w)}
-            </small>
-          ) : null}
-          {wa.length ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>Week of</th>
-                  <th className="r">Average</th>
-                  <th className="r">Weigh-ins</th>
-                </tr>
-              </thead>
-              <tbody>
-                {wa.map((x) => (
-                  <tr key={x.d}>
-                    <td>{fmtS(x.d)}</td>
-                    <td className="r">{x.v.toFixed(1)} kg</td>
-                    <td className="r">{x.n}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <Empty>Weekly averages appear after your first weigh-in.</Empty>
-          )}
-          <small>Single days swing with salt, sleep and hormones. Compare weekly averages only.</small>
-        </section>
-      ) : null}
-      {tracking().body ? (
-        <section className="card">
-          <h2>Measurements</h2>
-          <small>Every 2 weeks. Waist at the navel, hips at the widest point.</small>
-          <div className="grid2">
-            <Input type="number" label="Waist (cm)" value={waist} onChange={setWaist} step="0.5" />
-            <Input type="number" label="Hips (cm)" value={hips} onChange={setHips} step="0.5" />
+        <section className="tsec">
+          <div className="secth">
+            <h2>Weight</h2>
           </div>
-          <FormError at="meas" />
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              if (A.addMeasure(num(waist), num(hips))) {
-                setWaist('');
-                setHips('');
-              }
-            }}
-          >
-            Save for {fmtS(d)}
-          </button>
-          {b.meas.length ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th className="r">Waist</th>
-                  <th className="r">Hips</th>
-                  <th>
-                    <span className="sr">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {b.meas
-                  .slice()
-                  .reverse()
-                  .map((x) => (
+          <div className="surf">
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: NumField renders the input inside this label */}
+            <label className="f">
+              Weight on {fmtD(d)} (kg)
+              <SaveOnLeave
+                hideLabel
+                type="number"
+                key={`wb${d}`}
+                value={rec.w}
+                onCommit={(v) => A.logWeight(String(v ?? ''), d)}
+                label={`Weight on ${fmtD(d)} in kg`}
+                step="0.1"
+              />
+            </label>
+            <FormError at="weighlog" />
+            {rec.w ? (
+              <small className="num">
+                {rec.w} kg is {stlb(rec.w)}
+              </small>
+            ) : null}
+            {wa.length ? (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Week of</th>
+                    <th className="r">Average</th>
+                    <th className="r">Weigh-ins</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {wa.map((x) => (
                     <tr key={x.d}>
                       <td>{fmtS(x.d)}</td>
-                      <td className="r">{x.waist ?? '–'}</td>
-                      <td className="r">{x.hips ?? '–'}</td>
-                      <td className="r">
-                        <button
-                          type="button"
-                          className="x"
-                          onClick={() => A.deleteMeasure(x.d)}
-                          aria-label={`Remove measurements for ${fmtS(x.d)}`}
-                        >
-                          ×
-                        </button>
-                      </td>
+                      <td className="r">{x.v.toFixed(1)} kg</td>
+                      <td className="r">{x.n}</td>
                     </tr>
                   ))}
-              </tbody>
-            </table>
-          ) : null}
+                </tbody>
+              </table>
+            ) : (
+              <Empty>Weekly averages appear after your first weigh-in.</Empty>
+            )}
+            <small>Single days swing with salt, sleep and hormones. Compare weekly averages only.</small>
+          </div>
         </section>
       ) : null}
       {tracking().body ? (
-        <section className="card">
-          <h2>Photos</h2>
-          <small>Every 4 weeks, same light and clothes. They stay in your phone's album.</small>
-          <button type="button" className="btn ghost" onClick={A.logPhotos}>
-            I took photos on {fmtS(d)}
-          </button>
-          {b.photos.length ? (
-            <div className="chips">
-              {b.photos.map((p) => (
-                <span key={p} className="chip">
-                  {fmtS(p)}{' '}
-                  <button
-                    type="button"
-                    className="x"
-                    onClick={() => A.deletePhoto(p)}
-                    aria-label={`Remove photos for ${fmtS(p)}`}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-      {cfg().flags.bloods ? (
-        <section className="card">
-          <h2>Blood results</h2>
-          <small>Record what the GP gives you. Leave blanks for anything not tested.</small>
-          <div className="grid2">
-            <Input type="number" label="Ferritin" value={bl.f} onChange={(v) => setBl({ ...bl, f: v })} />
-            <Input type="number" label="Haemoglobin" value={bl.h} onChange={(v) => setBl({ ...bl, h: v })} />
-            <Input type="number" label="B12" value={bl.b} onChange={(v) => setBl({ ...bl, b: v })} />
-            <Input type="number" label="Vitamin D" value={bl.v} onChange={(v) => setBl({ ...bl, v })} />
+        <section className="tsec">
+          <div className="secth">
+            <h2>Measurements</h2>
           </div>
-          <label className="f">
-            Notes (GP advice, supplement dose)
-            <input type="text" maxLength={300} value={bl.n} onChange={(e) => setBl({ ...bl, n: e.target.value })} />
-          </label>
-          <FormError at="blood" />
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              if (A.addBlood({ f: num(bl.f), h: num(bl.h), b: num(bl.b), v: num(bl.v), n: bl.n })) setBl(blank);
-            }}
-          >
-            Save for {fmtS(d)}
-          </button>
-          {b.bloods.length ? (
-            <div className="scroll">
+          <div className="surf">
+            <small>Every two weeks. Waist at the navel, hips at the widest point.</small>
+            <div className="grid2">
+              <Input type="number" label="Waist (cm)" value={waist} onChange={setWaist} step="0.5" />
+              <Input type="number" label="Hips (cm)" value={hips} onChange={setHips} step="0.5" />
+            </div>
+            <FormError at="meas" />
+            <button
+              type="button"
+              className="btn tonal"
+              onClick={() => {
+                if (A.addMeasure(num(waist), num(hips))) {
+                  setWaist('');
+                  setHips('');
+                }
+              }}
+            >
+              Save for {fmtS(d)}
+            </button>
+            {b.meas.length ? (
               <table>
                 <thead>
                   <tr>
                     <th>Date</th>
-                    <th className="r">Ferr.</th>
-                    <th className="r">Hb</th>
-                    <th className="r">B12</th>
-                    <th className="r">Vit D</th>
+                    <th className="r">Waist</th>
+                    <th className="r">Hips</th>
                     <th>
                       <span className="sr">Remove</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {b.bloods
-                    .map((x, i) => ({ x, i }))
+                  {b.meas
+                    .slice()
                     .reverse()
-                    .map(({ x, i }) => (
-                      <BloodRows key={x.d + i} x={x} onDelete={() => A.deleteBlood(i)} />
+                    .map((x) => (
+                      <tr key={x.d}>
+                        <td>{fmtS(x.d)}</td>
+                        <td className="r">{x.waist ?? '–'}</td>
+                        <td className="r">{x.hips ?? '–'}</td>
+                        <td className="r">
+                          <button
+                            type="button"
+                            className="iconbtn x"
+                            onClick={() => A.deleteMeasure(x.d)}
+                            aria-label={`Remove measurements for ${fmtS(x.d)}`}
+                          >
+                            ×
+                          </button>
+                        </td>
+                      </tr>
                     ))}
                 </tbody>
               </table>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+      {tracking().body ? (
+        <section className="tsec">
+          <div className="secth">
+            <h2>Photos</h2>
+          </div>
+          <div className="surf">
+            <small>Every four weeks, same light and clothes. They stay in your phone's album.</small>
+            <button type="button" className="btn tonal" onClick={A.logPhotos}>
+              I took photos on {fmtS(d)}
+            </button>
+            {b.photos.length ? (
+              <div className="chips">
+                {b.photos.map((p) => (
+                  <span key={p} className="chip">
+                    {fmtS(p)}{' '}
+                    <button
+                      type="button"
+                      className="iconbtn x"
+                      onClick={() => A.deletePhoto(p)}
+                      aria-label={`Remove photos for ${fmtS(p)}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+      {cfg().flags.bloods ? (
+        <section className="tsec">
+          <div className="secth">
+            <h2>Blood results</h2>
+          </div>
+          <div className="surf">
+            <small>Record what the GP gives you. Leave blanks for anything not tested.</small>
+            <div className="grid2">
+              <Input type="number" label="Ferritin" value={bl.f} onChange={(v) => setBl({ ...bl, f: v })} />
+              <Input type="number" label="Haemoglobin" value={bl.h} onChange={(v) => setBl({ ...bl, h: v })} />
+              <Input type="number" label="B12" value={bl.b} onChange={(v) => setBl({ ...bl, b: v })} />
+              <Input type="number" label="Vitamin D" value={bl.v} onChange={(v) => setBl({ ...bl, v })} />
             </div>
-          ) : null}
+            <label className="f">
+              Notes
+              <input
+                type="text"
+                maxLength={300}
+                placeholder="GP advice, supplement dose"
+                value={bl.n}
+                onChange={(e) => setBl({ ...bl, n: e.target.value })}
+              />
+            </label>
+            <FormError at="blood" />
+            <button
+              type="button"
+              className="btn tonal"
+              onClick={() => {
+                if (A.addBlood({ f: num(bl.f), h: num(bl.h), b: num(bl.b), v: num(bl.v), n: bl.n })) setBl(blank);
+              }}
+            >
+              Save for {fmtS(d)}
+            </button>
+            {b.bloods.length ? (
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th className="r">Ferr.</th>
+                      <th className="r">Hb</th>
+                      <th className="r">B12</th>
+                      <th className="r">Vit D</th>
+                      <th>
+                        <span className="sr">Remove</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.bloods
+                      .map((x, i) => ({ x, i }))
+                      .reverse()
+                      .map(({ x, i }) => (
+                        <BloodRows key={x.d + i} x={x} onDelete={() => A.deleteBlood(i)} />
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </div>
         </section>
       ) : null}
     </>
@@ -614,7 +683,7 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
         <td className="r">{x.b ?? '–'}</td>
         <td className="r">{x.v ?? '–'}</td>
         <td className="r">
-          <button type="button" className="x" onClick={onDelete} aria-label={`Remove results for ${fmtS(x.d)}`}>
+          <button type="button" className="iconbtn x" onClick={onDelete} aria-label={`Remove results for ${fmtS(x.d)}`}>
             ×
           </button>
         </td>
@@ -631,20 +700,12 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
 }
 
 export function Progress(): ReactNode {
-  // Nothing to log about the body when weigh-ins and measurements are off and blood tests aren't part of the plan.
-  const t = tracking(),
-    log = t.weight || t.body || cfg().flags.bloods;
+  const view = ui.progressView;
   return (
     <>
-      {log ? (
-        <RadioGrid
-          items={SHOW}
-          value={ui.progressView === 'body' ? 'body' : 'stats'}
-          onPick={(v) => setUi({ progressView: v })}
-          label="Show"
-        />
-      ) : null}
-      {log && ui.progressView === 'body' ? <BodyLog /> : <Stats />}
+      <ProgressHero />
+      <RadioGrid items={SHOW} value={view} onPick={showProgress} label="Show" />
+      {view === 'week' ? <Week /> : <Stats />}
     </>
   );
 }

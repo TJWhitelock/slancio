@@ -20,8 +20,9 @@ describe('neutral surfaces', () => {
     expect(css).not.toMatch(/\.card\.top\{[^}]*var\(--area\)/);
     expect(css).not.toMatch(/--surface:color-mix\(in srgb,var\(--area\)/);
   });
-  it('keeps the area colour for the open tab icon', () => {
-    expect(css).toMatch(/#tabs button\.on svg\{[^}]*color:var\(--area\)/);
+  it('gives the open tab icon the accent, as the design review (3.2) says, not an area colour', () => {
+    expect(css).toMatch(/#tabs button\.on svg\{[^}]*color:var\(--accent\)/);
+    expect(css).not.toContain('var(--area)');
   });
 });
 
@@ -29,10 +30,11 @@ describe('one choice field', () => {
   it('uses no phone dropdowns (select)', () => {
     expect(files.filter((x) => /<select\b/.test(x.src)).map((x) => x.f)).toEqual([]);
   });
-  it('styles the option list: full-size taps, and the current choice filled', () => {
-    expect(css).toMatch(/\.optlist button\{[^}]*min-height:var\(--tap\)/);
-    expect(css).toMatch(/\.optlist button\.on\{[^}]*background:var\(--accent\)/);
-    expect(css).toMatch(/\.optlist button\[aria-disabled=true\]\{[^}]*border-style:dashed/);
+  it('styles the option list as rows: full-size taps, the current choice ticked, the unpickable ones grey', () => {
+    // Redesign C: rows (52px) with a check at the end of the chosen one, rather than filled boxes.
+    expect(css).toMatch(/\.optlist button\{[^}]*min-height:52px/);
+    expect(css).toMatch(/\.optlist button\.on::after\{[^}]*border:solid var\(--accent\)/);
+    expect(css).toMatch(/\.optlist button\[aria-disabled=true\]\{[^}]*color:var\(--ink2\)/);
   });
   it('arrow keys pass over options that cannot be picked', () => {
     const off = [false, false, true];
@@ -51,10 +53,12 @@ describe('one button shape per size', () => {
     const m = css.match(new RegExp(`(?:^|\\})${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`, 'm'));
     return m?.[1] ?? '';
   };
-  it('makes small buttons and chips pills, and big buttons one rounded shape', () => {
-    expect(rule('.btn')).toContain('border-radius:var(--r2)');
-    expect(rule('.btn.sm,.mini')).toContain('border-radius:var(--rf)');
-    expect(rule('.chip')).toContain('border-radius:var(--rf)');
+  it('gives every button one rounded shape, and only chips the pill', () => {
+    // Redesign A: buttons take the 12px control corner (the review's --r-ctl), not the 18px card corner. Redesign C:
+    // small buttons too (spec 3.2, Button: radius 12); chips are the pill (--r-full).
+    expect(rule('.btn')).toContain('border-radius:var(--r-ctl)');
+    expect(rule('.btn.sm')).not.toContain('border-radius');
+    expect(rule('.chip')).toContain('border-radius:var(--r-full)');
   });
   it('has no dashed "+ Add" buttons, a wireframe convention', () => {
     expect(css).not.toMatch(/\.addrow\{[^}]*dashed/);

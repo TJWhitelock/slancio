@@ -4,15 +4,23 @@ import { buildPlan, defaultAnswers, type SetupAnswers } from '../../lib/setup.ts
 import { setPlan } from '../../lib/docs.ts';
 import { go } from '../../lib/ui.ts';
 
-import { CheckStep, PlanStep, type SetAnswer, TrackStep, WeekStep } from './steps.tsx';
+import { CheckStep, DayStep, PlanStep, type SetAnswer, StepNo, StudyStep, TrackStep, TrainingStep } from './steps.tsx';
 import { Welcome } from './welcome.tsx';
 
 export function Onboarding(): ReactNode {
   const [step, setStep] = useState(0);
   const [a, setA] = useState<SetupAnswers>(defaultAnswers);
   const set: SetAnswer = (k, v) => setA((o) => ({ ...o, [k]: v }));
-  // Four steps: what to track, the week, the goal and targets, and a check. Parts for areas switched off are left out.
-  const order = ['track', 'week', 'plan', 'check'] as const;
+  // What to track, your day, training, study, the goal and targets, and a check. The training and study steps are
+  // left out while their area is switched off (design review L7: the old "Your week" step was three screens long).
+  const order = [
+    'track',
+    'day',
+    ...(a.track.train ? (['train'] as const) : []),
+    ...(a.track.study ? (['study'] as const) : []),
+    'plan',
+    'check',
+  ] as const;
   const STEPS = order.length,
     at = order[step - 1];
   // On a step change: back to the top, and focus on the new step's heading so it is read out and Tab carries on from
@@ -30,7 +38,7 @@ export function Onboarding(): ReactNode {
   };
   const nav = (
     <div className="btns fill">
-      <button type="button" className="btn ghost" onClick={() => goTo(step - 1)}>
+      <button type="button" className="btn tonal" onClick={() => goTo(step - 1)}>
         Back
       </button>
       {step < STEPS ? (
@@ -54,7 +62,7 @@ export function Onboarding(): ReactNode {
   const progress =
     step > 0 ? (
       <div
-        className="strip steps"
+        className="stepbar"
         role="img"
         aria-label={`Step ${step} of ${STEPS}`}
         style={{ gridTemplateColumns: `repeat(${STEPS}, 1fr)` }}
@@ -70,8 +78,12 @@ export function Onboarding(): ReactNode {
       <Welcome onStart={() => goTo(1)} />
     ) : at === 'track' ? (
       <TrackStep a={a} setA={setA} nav={nav} />
-    ) : at === 'week' ? (
-      <WeekStep a={a} set={set} nav={nav} />
+    ) : at === 'day' ? (
+      <DayStep a={a} set={set} nav={nav} />
+    ) : at === 'train' ? (
+      <TrainingStep a={a} set={set} nav={nav} />
+    ) : at === 'study' ? (
+      <StudyStep a={a} set={set} nav={nav} />
     ) : at === 'plan' ? (
       <PlanStep a={a} set={set} setA={setA} nav={nav} />
     ) : (
@@ -80,7 +92,7 @@ export function Onboarding(): ReactNode {
   return (
     <main id="app" className="onboard">
       {progress}
-      {body}
+      <StepNo.Provider value={step > 0 ? `Step ${step} of ${STEPS}` : ''}>{body}</StepNo.Provider>
     </main>
   );
 }

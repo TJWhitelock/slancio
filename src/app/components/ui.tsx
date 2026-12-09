@@ -1,14 +1,27 @@
 // Small building blocks shared by every screen.
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Minus, Plus } from './icons.tsx';
+import {
+  type CSSProperties,
+  isValidElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { ChevronRight, Minus, Plus } from './icons.tsx';
 import { stepTo } from '../lib/choice.ts';
 import { errAt, errMsg, isOpen, toggleOpen } from '../lib/ui.ts';
+import { type SwipeSpec, useSwipe } from './swipe.tsx';
 
+/** A check mark. Its length is 1 (pathLength), so a tick can draw it in with stroke-dashoffset. */
 export const Check = (): ReactNode => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
+    <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} />
   </svg>
 );
+/** A 30px icon tile at the start of a row (review V9). */
+export const Tile = ({ children }: { children: ReactNode }): ReactNode => <span className="itile">{children}</span>;
 export const MoreIcon = (): ReactNode => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
     <circle cx="5" cy="12" r="1.8" />
@@ -16,6 +29,114 @@ export const MoreIcon = (): ReactNode => (
     <circle cx="19" cy="12" r="1.8" />
   </svg>
 );
+
+/**
+ * One row of a list, as a button: a leading tick, icon tile or time; the title with an optional line under it; and at
+ * the end a value, a chevron (it opens something) or a check (the chosen one of a set, inside ChoiceRows). 52px tall,
+ * 60 with a second line. `bad` is for a destructive action (in red). `opener` is the key focus comes back to (see
+ * noteOpener in ui.ts).
+ */
+/** The plain text of a row's title or value: a string, a number, or an element (a clipped span) holding one. */
+function plain(n: ReactNode): string | null {
+  if (typeof n === 'string' || typeof n === 'number') return String(n);
+  if (isValidElement<{ children?: ReactNode }>(n)) return plain(n.props.children);
+  return null;
+}
+/** A row's name with a pause before its value, so screen readers say "Habits, 1 habit", not "Habits 1 habit". */
+function spoken(title: ReactNode, value: ReactNode): string | undefined {
+  const t = plain(title),
+    v = value == null ? null : plain(value);
+  return t != null && v != null ? `${t}, ${v}` : undefined;
+}
+
+export function RowBtn(p: {
+  title: ReactNode;
+  meta?: ReactNode;
+  lead?: ReactNode;
+  value?: ReactNode;
+  chevron?: boolean;
+  /** One of a set of choices (in ChoiceRows): a radio, checked when it is the current one, with a check at the end. */
+  checked?: boolean;
+  bad?: boolean;
+  onClick: () => void;
+  className?: string;
+  label?: string;
+  opener?: string;
+  haspopup?: boolean;
+  btnRef?: RefObject<HTMLButtonElement | null>;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      ref={p.btnRef}
+      className={`row rowb${p.bad ? ' bad' : ''}${p.className ? ` ${p.className}` : ''}`}
+      onClick={p.onClick}
+      aria-label={p.label ?? (p.meta ? undefined : spoken(p.title, p.value))}
+      {...(p.checked === undefined ? {} : { role: 'radio', 'aria-checked': p.checked })}
+      aria-haspopup={p.haspopup ? 'dialog' : undefined}
+      data-opener={p.opener}
+    >
+      {p.lead ? <span className="lead">{p.lead}</span> : null}
+      <span className="lbl">
+        <span className="what">{p.title}</span>
+        {p.meta ? <small>{p.meta}</small> : null}
+      </span>
+      {p.value != null ? <span className="val num">{p.value}</span> : null}
+      {p.checked ? (
+        <span className="mark">
+          <Check />
+        </span>
+      ) : null}
+      {p.chevron ? <ChevronRight /> : null}
+    </button>
+  );
+}
+
+/**
+ * A set of choice rows (RowBtn with `checked`) read out as one group of radios, named `label`. Each choice acts at
+ * once when picked, so the arrow keys only move the focus between them (picking stays a tap, Enter or Space).
+ */
+export function ChoiceRows({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  /** More classes for the list (`group` draws it as a grouped list on a page). */
+  className?: string;
+}): ReactNode {
+  const ref = useRef<HTMLDivElement>(null);
+  // One tab stop for the group, as for any radio group: the checked choice, or the first when none is.
+  useLayoutEffect(() => {
+    const all = [...(ref.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])],
+      on = all.find((r) => r.getAttribute('aria-checked') === 'true') ?? all[0];
+    for (const r of all) r.tabIndex = r === on ? 0 : -1;
+  });
+  return (
+    <div
+      ref={ref}
+      className={className ? `list ${className}` : 'list'}
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(e) => {
+        const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+        if (!d) return;
+        const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')],
+          at = all.indexOf(document.activeElement as HTMLElement);
+        if (at < 0) return;
+        e.preventDefault();
+        const to = all[(at + d + all.length) % all.length];
+        if (!to) return;
+        // The tab stop moves with the focus.
+        for (const r of all) r.tabIndex = r === to ? 0 : -1;
+        to.focus();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * A full-width row that opens something (with ›) or shows and hides something (with a chevron that turns), in place
@@ -28,8 +149,10 @@ export function RowLink(p: {
   btnRef?: RefObject<HTMLButtonElement | null>;
 }): ReactNode {
   return (
-    <button type="button" ref={p.btnRef} className="rowlink" onClick={p.onClick} aria-expanded={p.expanded}>
-      <span>{p.children}</span>
+    <button type="button" ref={p.btnRef} className="row rowb rowlink" onClick={p.onClick} aria-expanded={p.expanded}>
+      <span className="lbl">
+        <span className="what">{p.children}</span>
+      </span>
       <svg className="chev" viewBox="0 0 24 24" aria-hidden="true">
         <path d={p.expanded === undefined ? 'M9 6l6 6-6 6' : 'M6 9l6 6 6-6'} />
       </svg>
@@ -46,8 +169,9 @@ let focusChoice: string | null = null;
  * tab order. `cols` lays the options out in rows; without it they sit in one row.
  */
 export function RadioGrid<T extends string | number>(p: {
-  /** `off` options are shown but can't be picked, and the arrow keys pass over them. */
-  items: readonly { v: T; l: string; off?: boolean }[];
+  /** `off` options are shown but can't be picked, and the arrow keys pass over them. `aria`, when given, is read out
+   *  instead of `l` (Schedule's "Wed" is read as "Wednesday"). */
+  items: readonly { v: T; l: string; off?: boolean; aria?: string }[];
   value: T | null;
   onPick: (v: T) => void;
   label: string;
@@ -81,13 +205,24 @@ export function RadioGrid<T extends string | number>(p: {
       p.onPick(it.v);
     } else ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[to]?.focus();
   };
+  const cls = p.className ?? (p.wrap ? 'chips' : 'seg'),
+    // A segmented control in one row has a thumb that slides to the choice (see .seg in styles.css).
+    thumb = cls.split(' ').includes('seg') && row === 1 && at >= 0;
   return (
     <div
       ref={ref}
-      className={p.className ?? (p.wrap ? 'chips' : 'seg')}
+      className={`${cls}${thumb ? ' thumb' : ''}`}
       role="radiogroup"
       aria-label={p.label}
-      style={p.wrap ? undefined : { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+      style={
+        p.wrap
+          ? undefined
+          : ({
+              gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+              '--n': n,
+              '--at': Math.max(0, at),
+            } as CSSProperties)
+      }
     >
       {p.items.map((it, i) => {
         const on = i === at;
@@ -118,6 +253,7 @@ export function RadioGrid<T extends string | number>(p: {
               e.preventDefault();
               move(i, d);
             }}
+            aria-label={it.aria}
           >
             {it.l}
           </button>
@@ -127,86 +263,112 @@ export function RadioGrid<T extends string | number>(p: {
   );
 }
 
-/** Adds a little bounce the moment something is ticked. */
-export function usePop(on: boolean): string {
-  const prev = useRef(on);
-  const [pop, setPop] = useState(false);
-  useEffect(() => {
-    if (on && !prev.current) {
-      setPop(true);
-      const t = setTimeout(() => setPop(false), 320);
-      prev.current = on;
-      return () => clearTimeout(t);
-    }
-    prev.current = on;
-    return undefined;
-  }, [on]);
-  return pop ? ' pop' : '';
-}
-
-export function TickBox({ on, variant }: { on: boolean; variant?: 'dashed' | 'dotted' }): ReactNode {
-  const pop = usePop(on);
+/**
+ * The tick: a 24px ring that fills green with a check that draws itself (styles.css, .tick). `sq` is the 44px square
+ * kind for set rows. Dashed is a workout not started yet; dotted, something skipped or moved.
+ */
+export function TickBox({ on, variant, sq }: { on: boolean; variant?: 'dashed' | 'dotted'; sq?: boolean }): ReactNode {
   return (
-    <span className={`tick${on ? ' on' : ''}${variant ? ` ${variant}` : ''}${pop}`} aria-hidden="true">
+    <span className={`tick${sq ? ' sq' : ''}${on ? ' on' : ''}${variant ? ` ${variant}` : ''}`} aria-hidden="true">
       <Check />
     </span>
   );
 }
 
+/** Today's time column: the start time in a schedule row (blank for something with no time). */
+export const At = ({ at }: { at?: string }): ReactNode => (at == null ? null : <span className="at num">{at}</span>);
+/** The line under a row's title, with an 8px dot in the area's colour when it belongs to one. */
+export const Meta = ({ sub, area }: { sub?: ReactNode; area?: string }): ReactNode =>
+  sub ? (
+    <small className="num">
+      {area ? <i className={`tag s-${area}`} aria-hidden="true" /> : null}
+      {sub}
+    </small>
+  ) : null;
+
 /**
  * A schedule row. The tick and the words are one real button (so screen readers hear "Wake up, toggle button, pressed"),
- * and the menu is a separate button beside it rather than nested inside.
+ * and the menu is a separate button beside it rather than nested inside. In Today's schedule, `at` puts the start time
+ * in a column of its own before the tick, and `area` adds the area's dot to the line under the title.
  */
 export function TickRow(p: {
   on: boolean;
   onTap: () => void;
   time?: string;
+  at?: string;
   label: string;
-  sub?: string;
+  sub?: ReactNode;
+  area?: string;
   onMenu?: () => void;
   menuLabel?: string;
+  className?: string;
+  /** Today's schedule: what a swipe does (swipe.tsx). Each of its actions is also in the menu. */
+  swipe?: SwipeSpec;
 }): ReactNode {
+  const sw = useSwipe(p.swipe);
   return (
-    <li className={`row${p.on ? ' done' : ''}`}>
+    <li className={`row${p.on ? ' done' : ''}${p.className ? ` ${p.className}` : ''}${sw.cls}`} {...sw.li}>
       <button type="button" className="rowbtn" onClick={p.onTap} aria-pressed={p.on}>
+        <At at={p.at} />
         <TickBox on={p.on} />
         <span className="lbl">
           {p.time ? <span className="time">{p.time}</span> : null}
           <span className="what">{p.label}</span>
-          {p.sub ? <small className="num">{p.sub}</small> : null}
+          <Meta sub={p.sub} area={p.area} />
         </span>
       </button>
       {p.onMenu ? (
-        <button type="button" className="dots" onClick={p.onMenu} aria-label={p.menuLabel ?? `Options for ${p.label}`}>
+        <button
+          type="button"
+          className="iconbtn dots"
+          onClick={p.onMenu}
+          aria-haspopup="dialog"
+          aria-label={p.menuLabel ?? `Options for ${p.label}`}
+        >
           <MoreIcon />
         </button>
       ) : null}
+      {sw.trays}
     </li>
   );
 }
 
-/** A row that is shown but never ticked: a reminder or a spare slot. */
+/**
+ * A row that is shown but never ticked: a reminder or a spare slot. It has no "···": with `onMenu`, the whole row is a
+ * button that opens its menu (design review: notes have no tick or menu of their own).
+ */
 export function InfoRow(p: {
   time?: string;
+  at?: string;
   label: string;
   sub?: string;
   onMenu?: () => void;
-  menuLabel?: string;
   kind: 'note' | 'free';
+  className?: string;
+  swipe?: SwipeSpec;
 }): ReactNode {
-  return (
-    <li className={`row info k-${p.kind}`}>
+  const sw = useSwipe(p.swipe);
+  const body = (
+    <>
+      <At at={p.at} />
       <span className="dot" aria-hidden="true" />
       <span className="lbl">
         {p.time ? <span className="time">{p.time}</span> : null}
         <span className="what">{p.label}</span>
         {p.sub ? <small>{p.sub}</small> : null}
       </span>
+    </>
+  );
+  return (
+    <li className={`row info k-${p.kind}${p.className ? ` ${p.className}` : ''}${sw.cls}`} {...sw.li}>
       {p.onMenu ? (
-        <button type="button" className="dots" onClick={p.onMenu} aria-label={p.menuLabel ?? `Options for ${p.label}`}>
-          <MoreIcon />
+        <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={p.onMenu}>
+          {body}
         </button>
-      ) : null}
+      ) : (
+        body
+      )}
+      {sw.trays}
     </li>
   );
 }
@@ -217,7 +379,7 @@ export function EditRow(p: { onTap: () => void; children: ReactNode; className?:
     <li className={`row ${p.className ?? ''}`}>
       <button type="button" className="rowbtn" onClick={p.onTap} aria-label={p.label}>
         <span className="lbl">{p.children}</span>
-        <span className="dots" aria-hidden="true">
+        <span className="iconbtn dots" aria-hidden="true">
           <MoreIcon />
         </span>
       </button>
@@ -317,6 +479,17 @@ export function SaveOnLeave(p: {
   useEffect(() => {
     if (!editing.current) setTxt(shown);
   }, [shown]);
+  // The box can go while it is being typed in, with no blur first (Android's back with the keyboard up, a page
+  // change): what was typed is saved then too. The latest values are read from a ref, as the cleanup runs once.
+  const live = useRef({ txt, shown, onCommit: p.onCommit });
+  live.current = { txt, shown, onCommit: p.onCommit };
+  useEffect(
+    () => () => {
+      const l = live.current;
+      if (editing.current && l.txt !== l.shown) l.onCommit(l.txt);
+    },
+    [],
+  );
   const isNum = p.type === 'number';
   const input = (
     <input
@@ -420,7 +593,7 @@ export function FilePick({
         aria-label={label}
         onChange={(e) => setName(e.target.files?.[0]?.name ?? '')}
       />
-      <span className="btn ghost" aria-hidden="true">
+      <span className="btn tonal" aria-hidden="true">
         Choose file
       </span>
       <span className="fname" aria-hidden="true">

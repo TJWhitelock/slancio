@@ -1,37 +1,39 @@
-// More: The weekly schedule editor.
-import { useState, type ReactNode } from 'react';
+// Settings → Schedule: the weekly schedule editor. Pick a weekday (segmented), tap a block to change it, add one, or
+// copy the whole day to another (a sheet).
+import type { ReactNode } from 'react';
 import { DN, dayFull } from '../../../shared/model/dates.ts';
 import { KINDS } from '../../../shared/model/defaults.ts';
 import { timeOf } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { openSheet, setUi, ui } from '../../lib/ui.ts';
-import * as A from '../../lib/actions.ts';
-import { Chips, EditRow } from '../../components/ui.tsx';
+import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
 
-import { Back, WEEK } from './parts.tsx';
-import { Plus } from '../../components/icons.tsx';
-import { ChoiceField } from '../../components/pickers.tsx';
+import { WEEK } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
+import { Copy, Plus } from '../../components/icons.tsx';
 
 export function Schedule(): ReactNode {
   const c = cfg(),
     day = ui.editingWeekday;
-  const [copyTo, setCopyTo] = useState<number>(WEEK.find((x) => x !== day) ?? 0);
-  // Never the day being edited: when that day is picked above, the copy goes to the next other day instead.
-  const to = copyTo === day ? (WEEK.find((x) => x !== day) ?? 0) : copyTo;
   const list = (c.schedule[day] ?? []).slice().sort((p, q) => (p.s || 'zz').localeCompare(q.s || 'zz'));
   return (
     <>
-      <Back />
-      <h1>Daily schedule</h1>
-      <Chips
-        items={WEEK.map((v) => ({ v, l: DN[v] }))}
-        value={day}
-        onPick={(v) => setUi({ editingWeekday: v })}
-        label="Day"
-        scroll
-      />
-      <section className="card">
-        <ul className="rows">
+      <NavBar title="Schedule" />
+      {/* Measured, so on a small phone or with large text the days go two rows of 44px buttons (styles.css). */}
+      <div className="daysbox">
+        <RadioGrid
+          items={WEEK.map((v) => ({ v, l: DN[v] ?? '', aria: dayFull(v) }))}
+          value={day}
+          onPick={(v) => setUi({ editingWeekday: v })}
+          label="Day"
+          className="seg days"
+        />
+      </div>
+      <section className="sgroup" aria-labelledby="sch-h">
+        <h2 className="over" id="sch-h">
+          Every {dayFull(day)}
+        </h2>
+        <ul className="rows group">
           {list.length ? (
             list.map((b) => (
               <EditRow key={b.id} onTap={() => openSheet({ k: 'block', id: b.id, weekday: day })}>
@@ -42,26 +44,31 @@ export function Schedule(): ReactNode {
               </EditRow>
             ))
           ) : (
-            <li className="empty">Nothing on this day yet.</li>
+            <li className="row empty">Nothing on this day yet.</li>
           )}
+          <li className="row">
+            <button type="button" className="rowbtn" onClick={() => openSheet({ k: 'addItem', weekday: day })}>
+              <span className="lead">
+                <Plus />
+              </span>
+              <span className="lbl">
+                <span className="what">Add a block to every {dayFull(day)}</span>
+              </span>
+            </button>
+          </li>
         </ul>
-        <button type="button" className="addrow" onClick={() => openSheet({ k: 'addItem', weekday: day })}>
-          <Plus />
-          Add a block to every {dayFull(day)}
-        </button>
       </section>
-      <section className="card">
-        <ChoiceField
-          label={`Copy ${dayFull(day)}'s schedule to`}
-          value={String(to)}
-          items={WEEK.filter((x) => x !== day).map((x) => ({ v: String(x), l: dayFull(x) }))}
-          onChange={(v) => setCopyTo(Number(v))}
+      <div className="list group">
+        <RowBtn
+          title={`Copy ${dayFull(day)} to another day`}
+          lead={<Copy />}
+          chevron
+          haspopup
+          opener="copy-day"
+          onClick={() => openSheet({ k: 'copyDay', weekday: day })}
         />
-        <button type="button" className="btn ghost" onClick={() => A.copySchedule(day, to)}>
-          Copy it
-        </button>
-        <small>Tap a block to change it. Changes apply from now on, and past ticks keep their hours.</small>
-      </section>
+      </div>
+      <small className="foot">Changes apply from now on, and past ticks keep their hours.</small>
     </>
   );
 }

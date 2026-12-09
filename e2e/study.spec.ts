@@ -28,14 +28,13 @@ test('correct the time of a ticked study block', async ({ browser, baseURL }) =>
   await page.locator('.daynav .dayb').first().click();
   const row = page.locator('li.row', { has: page.locator('.what', { hasText: /^Study$/ }) }).first();
   const tickBtn = row.locator('button.rowbtn');
-  // Done things fold away on Today: show them, so the block stays in view whether or not it was already ticked.
-  const showDone = page.getByRole('button', { name: /^Show done/ });
-  if (await showDone.isVisible()) await showDone.click();
+  // Done rows stay where they are, so the block is in view whether or not it was already ticked.
   if ((await tickBtn.getAttribute('aria-pressed')) !== 'true') await tickBtn.click();
-  if (await showDone.isVisible()) await showDone.click();
   await expect(tickBtn).toHaveAttribute('aria-pressed', 'true');
   await row.locator('button.dots').click();
   const sheet = page.locator('#sheet');
+  // The row's menu shows the time logged, and opens it as a step.
+  await sheet.getByRole('button', { name: /^Time studied/ }).click();
   await expect(sheet.getByRole('heading', { name: 'How long did you study?' })).toBeVisible();
   // Type a time, then nudge it.
   await sheet.getByLabel('Or type the minutes').fill('45');
@@ -50,7 +49,11 @@ test('correct the time of a ticked study block', async ({ browser, baseURL }) =>
   await expect(sheet).toContainText('Logged: 1 h');
   await sheet.getByRole('button', { name: '−15 min' }).click();
   await expect(sheet).toContainText('Logged: 45 min');
+  // Escape goes back from the step to the menu, which shows the new time; again, and the menu closes.
   await page.keyboard.press('Escape');
+  await expect(sheet.getByRole('button', { name: /^Time studied/ })).toContainText('45 min');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
   // Today shows the corrected time, not the block's planned hour.
   await expect(row).toContainText('45 min');
   await tickBtn.click(); // untick, for the next run
@@ -61,9 +64,10 @@ test('the Study tab shows this week and this month', async ({ browser, baseURL }
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Study")');
-  const card = page.getByRole('region', { name: 'This week' });
-  await expect(card).toContainText(/(\d+ h|\d+ min|\d+ h \d+ min) of \d+(\.\d)? h/);
-  await expect(card).toContainText('This month');
+  // Number tiles under the timer (Phase G): this week and this month against the target.
+  const tiles = page.locator('#app dl.figs[aria-label="Study hours"]');
+  await expect(tiles.locator('div', { hasText: 'This week' })).toContainText(/(\d+ h|\d+ min|\d+ h \d+)\s*\/ \d+( h)?/);
+  await expect(tiles).toContainText('This month');
   await expect(page.getByRole('heading', { name: 'Hours by week' })).toBeVisible();
   await page.context().close();
 });
@@ -76,7 +80,7 @@ test('log study time for a day, and it counts straight away', async ({ browser, 
   const sheet = page.locator('#sheet');
   await expect(sheet.getByRole('heading', { level: 2 })).toContainText('Log study for');
   await sheet.getByLabel('Or type the minutes').fill('25');
-  await sheet.getByRole('button', { name: 'Log 25 min' }).click();
+  await sheet.getByRole('button', { name: 'Log', exact: true }).click();
   const row = page.locator('li.row', { has: page.locator('.what', { hasText: 'Extra study' }) }).last();
   await expect(row.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
   // Tidy up for the next run.

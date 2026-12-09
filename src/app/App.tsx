@@ -1,34 +1,28 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react';
 import { addD } from '../shared/model/dates.ts';
 import { hasPlan } from './lib/docs.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
-import { setUi, toast, ui } from './lib/ui.ts';
-import { tabShown } from './lib/plan.ts';
+import { closeSettings, focusAfter, PAGES, scrollFor, setUi, TAB_TITLES, toast, ui, where } from './lib/ui.ts';
+import { tabShown, workoutUnderWay } from './lib/plan.ts';
 import { applyLook } from './lib/theme.ts';
-import { TopBar, showDays } from './components/TopBar.tsx';
+import { PageHead, showDays } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
 import { Sheet } from './components/sheets/index.tsx';
-import { RestTimer, Toast } from './components/Overlays.tsx';
+import { RestWatch, Toast, WorkoutBar } from './components/Overlays.tsx';
 import { Logo } from './components/Logo.tsx';
 import { Study } from './views/Study.tsx';
 import { Today } from './views/Today.tsx';
-import { Gym } from './views/Gym.tsx';
+import { Train } from './views/train/Home.tsx';
+import { Workout } from './views/train/Workout.tsx';
 import { Food } from './views/Food.tsx';
 import { Progress } from './views/Progress.tsx';
 import { More } from './views/more/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
-// The tabs keep their old ids (gym, food) so saved links and the last-open tab still work.
-const VIEWS = { today: Today, study: Study, gym: Gym, food: Food, progress: Progress, more: More } as const;
-const TITLES = {
-  study: 'Study',
-  today: 'Today',
-  gym: 'Train',
-  food: 'Eat',
-  progress: 'Progress',
-  more: 'Settings',
-} as const;
+// The tabs keep their old ids (gym, food) so saved links and the last-open tab still work. Settings is not one of
+// them: it is drawn over the tabs (below).
+const VIEWS = { today: Today, study: Study, gym: Train, food: Food, progress: Progress } as const;
 
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
@@ -36,7 +30,7 @@ export function App(): ReactNode {
   if (booted && hasPlan() && !tabShown(ui.tab)) {
     ui.tab = 'today';
     try {
-      history.replaceState(null, '', '#today');
+      if (!ui.settings) history.replaceState(history.state, '', '#today');
     } catch {
       /* ignore */
     }
@@ -49,10 +43,53 @@ export function App(): ReactNode {
       ? confirmed
         ? 'Set up'
         : "Can't reach your account"
-      : (TITLES[ui.tab] ?? 'Today');
+      : ui.settings
+        ? ((ui.morePage && PAGES[ui.morePage]) ?? 'Settings')
+        : ui.workout
+          ? 'Workout'
+          : TAB_TITLES[ui.tab];
   useEffect(() => {
     document.title = `${title} · Slancio`;
   }, [title]);
+  // Each screen comes back where it was scrolled to; a page opened afresh starts at its top.
+  const at = where(),
+    was = useRef(at),
+    moved = useRef({ at, key: '', anim: '' });
+  useLayoutEffect(() => {
+    try {
+      window.scrollTo(0, scrollFor(at));
+    } catch {
+      /* ignore */
+    }
+  }, [at]);
+  // Opening Settings or one of its pages puts the focus on its title, so a screen reader starts there; closing one
+  // puts it back on the button that opened it (or the initial button). See focusAfter in ui.ts.
+  useEffect(() => {
+    const from = was.current;
+    was.current = at;
+    if (from !== at) focusAfter(at, from)?.focus({ preventScroll: true });
+  }, [at]);
+  // Workout mode needs a workout under way on the day shown. With none (finished on another phone, an old address,
+  // a reload after it was cleared, a day still to come) it is Train instead: drawn as Train at once, and the state and
+  // the address put right after drawing, not during it.
+  const staleWorkout = booted && hasPlan() && ui.workout && !workoutUnderWay(ui.date);
+  useEffect(() => {
+    if (!staleWorkout) return;
+    try {
+      if (!ui.settings) history.replaceState(history.state, '', `#${ui.tab}`);
+    } catch {
+      /* ignore */
+    }
+    setUi({ workout: false });
+  }, [staleWorkout]);
+  // Escape closes Settings, unless a sheet is open over it (Escape closes that first).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && ui.settings && !ui.sheet) closeSettings();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // Until the server has confirmed who is signed in (or there is no signal), show nothing personal.
   if (!booted) {
@@ -102,11 +139,14 @@ export function App(): ReactNode {
     return (
       <>
         <Onboarding />
+        {/* For the set-up's date fields, whose calendar opens in a sheet. */}
+        <Sheet />
         <Toast />
       </>
     );
 
-  const View = VIEWS[ui.tab] ?? Today;
+  const inWorkout = ui.workout && !ui.settings && !staleWorkout;
+  const View = VIEWS[ui.tab];
   const onStart = (e: TouchEvent): void => {
     const t = e.touches[0];
     if (t) touch.current = { x: t.clientX, y: t.clientY, t: Date.now() };
@@ -124,18 +164,58 @@ export function App(): ReactNode {
     if (Date.now() - touch.current.t < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 40)
       setUi({ date: addD(ui.date, dx < 0 ? 7 : -7), gymStep: 0 });
   };
-  const viewKey = `${ui.tab}|${ui.morePage ?? ''}|${ui.progressView}|${showDays() ? ui.date : ''}|${ui.gymStep}`;
+  const viewKey = `${at}|${ui.progressView}|${showDays() ? ui.date : ''}|${ui.gymStep}`;
+  // How the new screen comes in (styles.css): a page pushed on slides in from the right, going back slides in from the
+  // left, and a tab fades in. A new day or exercise on the same screen is drawn afresh without moving.
+  if (moved.current.key !== viewKey) {
+    const depth = (w: string): number => (w.startsWith('more/') ? (w === 'more/' ? 1 : 2) : 0),
+      a = depth(moved.current.at),
+      b = depth(at);
+    moved.current = {
+      at,
+      key: viewKey,
+      anim: moved.current.at === at ? '' : b > a ? 'fwd' : b < a ? 'bwd' : 'fade',
+    };
+  }
+  // A screen drawn without a slide (a new day) ends any slide cut short by it.
+  if (!moved.current.anim) document.documentElement.classList.remove('moving');
+  // Settings is a layer over the tabs: it takes the whole screen (no tab bar) until Done, Back or Escape. Workout mode
+  // is another, until it is minimised or finished.
   return (
     <>
-      <header id="top">
-        <TopBar />
-      </header>
-      <main id="app" className={`enter v-${ui.tab}`} key={viewKey} onTouchStart={onStart} onTouchEnd={onEnd}>
-        {ui.tab === 'more' || ui.tab === 'today' ? null : <h1 className="sr">{TITLES[ui.tab]}</h1>}
-        <View />
+      <main
+        id="app"
+        className={`${moved.current.anim} v-${ui.settings ? 'more' : inWorkout ? 'workout' : ui.tab}`.trim()}
+        key={viewKey}
+        // While a page slides in from the side, the screen must not scroll sideways (styles.css, html.moving).
+        onAnimationStart={(e) => {
+          if (e.target === e.currentTarget) document.documentElement.classList.add('moving');
+        }}
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget) document.documentElement.classList.remove('moving');
+        }}
+        onTouchStart={onStart}
+        onTouchEnd={onEnd}
+      >
+        {ui.settings ? (
+          <More />
+        ) : inWorkout ? (
+          <Workout />
+        ) : (
+          <>
+            <PageHead />
+            <View />
+          </>
+        )}
       </main>
-      <RestTimer />
-      <Tabs />
+      <RestWatch />
+      {/* Settings and workout mode take the whole screen: no tab bar. */}
+      {ui.settings || inWorkout ? null : (
+        <>
+          <WorkoutBar />
+          <Tabs />
+        </>
+      )}
       <Sheet />
       <Toast />
     </>

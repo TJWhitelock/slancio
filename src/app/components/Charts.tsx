@@ -1,6 +1,6 @@
 // Small, dependency-free SVG charts. Tap a point or bar to see its value.
 import { placeLabels } from './chartLabels.ts';
-import { useState, type ReactNode } from 'react';
+import { type CSSProperties, useState, type ReactNode } from 'react';
 
 const VW = 328,
   VH = 176,
@@ -83,17 +83,21 @@ function Frame({
           </g>
         ) : null}
       </svg>
-      <table className="sr">
-        <caption>{label}</caption>
-        <tbody>
-          {rows.map(([k, v], i) => (
-            <tr key={i}>
-              <th scope="row">{k}</th>
-              <td>{v}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* The table is for screen readers only. It sits in a 1px box: a table ignores its own width, and a wide one
+          would let the page scroll sideways on a narrow phone. */}
+      <div className="sr">
+        <table>
+          <caption>{label}</caption>
+          <tbody>
+            {rows.map(([k, v], i) => (
+              <tr key={i}>
+                <th scope="row">{k}</th>
+                <td>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -341,3 +345,86 @@ export function BarChart({
     </Frame>
   );
 }
+
+/** One figure in a strip of number tiles: a label, the figure, what it is out of, and a thin bar in the area's colour. */
+export interface NumTile {
+  k: string;
+  l: string;
+  v: string;
+  /** What it is out of, or its unit: "/ 100 g", "min". */
+  of?: string;
+  /** How full the bar is (0 to 1); no bar without it. */
+  f?: number;
+  /** The target is met: the bar's colour stays, the figure reads as done. */
+  ok?: boolean;
+  /** The area colour of the bar: plan, train, eat, move or study. */
+  area?: string;
+}
+
+/**
+ * Number tiles (design review 3.2, "Tile / stat strip"): label 13, figure 20/700, an optional 3px bar. Up to three sit
+ * in one strip split by hairlines; more wrap into a grid of separate tiles. Today's figures, Study, Eat and Progress
+ * all use these.
+ */
+export function NumberTiles({
+  tiles,
+  label,
+  stack = false,
+}: {
+  tiles: NumTile[];
+  label?: string;
+  /** What a figure is out of goes on its own line, so the tiles keep their height as the figures change. */
+  stack?: boolean;
+}): ReactNode {
+  if (!tiles.length) return null;
+  const wrap = tiles.length > 3;
+  return (
+    <dl
+      className={`figs${wrap ? ' wrap' : ''}${stack ? ' stack' : ''}`}
+      aria-label={label}
+      style={wrap ? undefined : { gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
+    >
+      {tiles.map((t) => (
+        <div key={t.k} className={`s-${t.area ?? t.k}${t.ok ? ' ok' : ''}`}>
+          <dt>{t.l}</dt>
+          <dd className="num">
+            <b>{t.v}</b> {t.of ? <small>{t.of}</small> : null}
+            {t.f == null ? null : (
+              <i aria-hidden="true" style={{ '--p': `${Math.min(100, Math.round(t.f * 100))}%` } as CSSProperties} />
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * An empty state (review L8): a faint example of what fills in here (hidden from screen readers, and inert), one kind
+ * line, and one action. Never an empty box, never worded as something missing.
+ */
+export function Ghost({
+  line,
+  action,
+  children,
+}: {
+  line: string;
+  action?: ReactNode;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <div className="sample">
+      <div className="sampleart" aria-hidden="true" inert>
+        {children}
+      </div>
+      <p>{line}</p>
+      {action}
+    </div>
+  );
+}
+
+/** Made-up weekly figures for the faint examples: a gentle rise, nobody's real data. */
+export const GHOST_WEEKS = ['1', '2', '3', '4', '5', '6', '7', '8'].map((l, i) => ({
+  l,
+  v: [3, 4, 3.5, 5, 4.5, 5.5, 5, 6][i] ?? 0,
+}));

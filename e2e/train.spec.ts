@@ -1,6 +1,7 @@
-// Train: a whole workout from start to the finished screen, with the timer, exercise chips and "How did it feel?".
+// Train: a whole workout from start to the finished screen, with the timer, the list of exercises and "How did it feel?".
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { finishWorkout, toWorkout } from './shell.ts';
 
 const USER = 'train@example.com';
 
@@ -23,33 +24,35 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
 test('a workout from start to finish', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Train")');
-  // Start a lifting workout (the suggestion may be the class, so pick a workout chip if needed).
-  const start = page.getByRole('button', { name: 'Start workout' });
-  await expect(start.or(page.locator('.chips button')).first()).toBeVisible();
-  if (await start.isVisible()) await start.click();
-  else await page.locator('.chips button').first().click();
+  await toWorkout(page);
 
-  // While training: a running clock, and the exercises as named chips.
-  await expect(page.locator('.wclock')).toContainText(/Workout time: \d+:\d\d/);
-  const chips = page.getByRole('group', { name: 'Exercises' }).getByRole('button');
-  expect(await chips.count()).toBeGreaterThan(1);
-  await expect(chips.first()).toHaveAttribute('aria-current', 'step');
-  expect((await chips.nth(1).innerText()).trim().length).toBeGreaterThan(3); // a name, not just a number
+  // While training: a running clock in the workout's own bar, which exercise this is, and the rest named in a list.
+  await expect(page.locator('.wbar .wclock')).toContainText(/Workout time: \d+:\d\d/);
+  await expect(page.locator('.pips')).toHaveAttribute('aria-label', /^Exercise 1 of \d+, \d+ done$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\S{3,}/); // a name, not just a number
+  const next = page.locator('.upnext').getByRole('button');
+  expect(await next.count()).toBeGreaterThan(1);
+  expect((await next.first().innerText()).trim().length).toBeGreaterThan(3);
 
-  // Log a set: its round tick turns on, and the rest timer says what comes next.
+  // Log a set: its tick turns on, and the rest timer in the dock says what comes next.
   await page.getByRole('button', { name: 'Set 1 done' }).click();
   await expect(page.getByRole('button', { name: 'Set 1 done' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.restdock')).toContainText('Next:');
-  await expect(chips.first()).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('.wdock .rest')).toContainText('then set 2 of');
+  await expect(page.locator('.pips')).toHaveAttribute('aria-label', /^Exercise 1 of /);
+
+  // Another exercise from the list, and back.
+  const second = (await next.first().innerText()).split('\n')[0]?.trim() ?? '';
+  await next.first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(second);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
   // Finish: the finished screen shows what was done.
-  await page.click('text=Whole workout');
-  await page.getByRole('button', { name: 'Finish workout' }).click();
+  // Sets are still to do, so it asks first.
+  await finishWorkout(page);
   await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
-  for (const l of ['Time', 'Lifted', 'Sets']) await expect(page.locator('.donestats').getByText(l)).toBeVisible();
-  await expect(page.locator('.donestats')).toContainText('1 of');
-  await expect(page.locator('.donestats')).toContainText(/\d+ min/); // started and finished on this phone
+  for (const l of ['Sets', 'New bests', 'Volume']) await expect(page.locator('.donestats').getByText(l)).toBeVisible();
+  await expect(page.locator('.donestats div', { hasText: 'Sets' }).locator('dd')).toHaveText('1');
+  await expect(page.locator('.donecard')).toContainText(/\d+ min/); // started and finished on this phone
 
   // How did it feel: one answer at a time, and it is saved.
   const feel = page.getByRole('radiogroup', { name: 'How did it feel?' });
@@ -78,8 +81,9 @@ test('a workout from start to finish', async ({ browser, baseURL }) => {
     page.getByRole('radiogroup', { name: 'How did it feel?' }).getByRole('radio', { name: 'Hard' }),
   ).toHaveAttribute('aria-checked', 'true');
 
-  // Not finished after all: back to the workout.
+  // Not finished after all: back to the workout, full screen.
   await page.getByRole('button', { name: 'Not finished? Carry on' }).click();
   await expect(page.getByRole('heading', { name: 'Workout done' })).toHaveCount(0);
+  await expect(page.locator('#app.v-workout')).toBeVisible();
   await page.context().close();
 });

@@ -1,6 +1,6 @@
 // What a tap does: changes that lose what someone typed, or overwrite the plan, offer Undo, and Undo puts back
 // exactly what was there.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import type { Cfg, Day } from '../src/shared/model/types.ts';
 
@@ -102,6 +102,157 @@ describe('undo for changes that would lose something', () => {
     A.toggleMeal('lunch'); // tick the planned lunch
     A.toggleMeal('lunch'); // and untick it
     expect(ui.toastUndo).toBeNull();
+  });
+});
+
+describe('a workout starts only on today', () => {
+  it('on another day it neither starts nor changes, but clearing and "not training" still work', async () => {
+    // DAY is in the past here (the real clock is not faked).
+    const { docs, ui, A } = await setup();
+    A.train('upper');
+    expect(docs.readDay(DAY).gym).toBeUndefined();
+    expect(ui.toastMsg).toBe('A workout can only be started on the day');
+    const { CLASS_ID } = await import('../src/shared/model/defaults.ts');
+    A.train(CLASS_ID);
+    expect(docs.readDay(DAY).gym).toBeUndefined();
+    A.train('none');
+    expect(docs.readDay(DAY).gym?.choice).toBe('none');
+    A.train('');
+    expect(docs.readDay(DAY).gym?.choice ?? '').toBe('');
+  });
+  it('on a day still to come it does not start either', async () => {
+    const { docs, ui, A } = await setup();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // The day before DAY: DAY is tomorrow.
+      vi.setSystemTime(new Date(2026, 10, 19, 12, 0));
+      A.train('upper');
+      expect(docs.readDay(DAY).gym).toBeUndefined();
+      expect(ui.toastMsg).toBe('A workout can only be started on the day');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('keeps a past workout and its sets as they were when another is asked for', async () => {
+    const { docs, A } = await setup({ gym: { choice: 'upper', sets: { 0: [{ w: 40, r: 8 }] } } });
+    A.train('lowerA');
+    expect(docs.readDay(DAY).gym).toMatchObject({ choice: 'upper', sets: { 0: [{ w: 40, r: 8 }] } });
+  });
+});
+
+describe('workout mode', () => {
+  it('opens for a workout started today, closes to Train when it is finished, and opens again to carry on', async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'today' });
+    A.train('upper');
+    expect(ui.ui).toMatchObject({ workout: true, tab: 'gym' });
+    A.toggleGymDone();
+    expect(ui.ui).toMatchObject({ workout: false, tab: 'gym' });
+    expect(ui.toastMsg).toBe('Workout saved');
+    A.toggleGymDone();
+    expect(ui.ui.workout).toBe(true);
+    // Clearing the workout, or not training after all, leaves workout mode.
+    A.train('none');
+    expect(ui.ui.workout).toBe(false);
+  });
+  it('does not open for the class, which is just logged', async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    const { CLASS_ID } = await import('../src/shared/model/defaults.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train(CLASS_ID);
+    expect(ui.ui.workout).toBe(false);
+  });
+  it('minimising goes back to the tabs and keeps the workout, its sets and its clock', async () => {
+    const { docs, ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train('upper');
+    A.toggleSet('latpull', 0, 10, 25);
+    ui.closeWorkout();
+    expect(ui.ui.workout).toBe(false);
+    expect(docs.readDay(today()).gym).toMatchObject({ choice: 'upper', done: false });
+    expect(docs.readDay(today()).gym?.sets?.latpull?.[0]).toEqual({ w: 25, r: 10 });
+    expect(JSON.parse(localStorage.getItem('plantracker:clock') ?? '{}')[today()]?.s).toBeTypeOf('number');
+    A.resumeWorkout();
+    expect(ui.ui).toMatchObject({ workout: true, tab: 'gym', date: today() });
+  });
+  it('nothing is ticked off on a day still to come', async () => {
+    const { docs, ui, A } = await setup();
+    const { addD, today } = await import('../src/shared/model/dates.ts');
+    const { CLASS_ID } = await import('../src/shared/model/defaults.ts');
+    const next = addD(today(), 1);
+    // A class set for a day to come (kept from before the rule): it can't be ticked off yet.
+    docs.editDay(next).gym = { choice: CLASS_ID, done: false };
+    ui.setUi({ date: next });
+    A.toggleGymDone();
+    expect(docs.readDay(next).gym?.done).toBe(false);
+    expect(ui.toastMsg).toBe('This can be ticked off on the day');
+  });
+});
+
+describe('changing the session says what happened, and offers Undo only when something is lost', () => {
+  // These change the session, which happens only on today: DAY is today here.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: new Date(`${DAY}T12:00:00`) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('a workout chosen with nothing logged: switching still offers Undo (the choice is lost)', async () => {
+    const { ui, A } = await setup({ gym: { choice: 'upper' } });
+    A.train('lowerA');
+    expect(ui.toastUndo).not.toBeNull();
+  });
+  it('a workout from an old programme, never begun: replacing it loses nothing, so no Undo', async () => {
+    const { docs, ui, A } = await setup({ gym: { choice: 'oldone' } });
+    A.train('upper');
+    expect(docs.readDay(DAY).gym?.choice).toBe('upper');
+    expect(ui.toastUndo).toBeNull();
+  });
+  it('a workout with sets logged: Undo, and the toast names the new workout', async () => {
+    const { docs, ui, A } = await setup({ gym: { choice: 'upper', sets: { 0: [{ w: 40, r: 8 }] } } });
+    A.train('lowerA');
+    expect(ui.toastMsg).toBe(`Changed to ${docs.cfg().workouts.lowerA?.name}`);
+    expect(ui.toastUndo).not.toBeNull();
+    ui.runUndo();
+    expect(docs.readDay(DAY).gym).toMatchObject({ choice: 'upper', sets: { 0: [{ w: 40, r: 8 }] } });
+  });
+  it('not training, then a workout after all: nothing is lost, so no Undo and no toast', async () => {
+    const { ui, A } = await setup({ gym: { choice: 'none' } });
+    A.train('upper');
+    expect(ui.toastUndo).toBeNull();
+    expect(ui.toastMsg).toBe('');
+  });
+  it('undoing "not training" from its row clears the choice, which loses nothing either', async () => {
+    const { ui, A } = await setup({ gym: { choice: 'none' } });
+    A.train('');
+    expect(ui.toastUndo).toBeNull();
+    expect(ui.toastMsg).toBe('');
+  });
+  it('clearing a workout says so', async () => {
+    const { ui, A } = await setup({ gym: { choice: 'upper', sets: { 0: [{ w: 40 }] } } });
+    A.train('');
+    expect(ui.toastMsg).toBe('Workout cleared');
+    expect(ui.toastUndo).not.toBeNull();
+  });
+});
+
+describe('a workout from before a new programme', () => {
+  it('still shows when only a weight was typed, so starting another never drops it unasked', async () => {
+    const { docs, A } = await setup({ gym: { choice: 'oldone', sets: { 0: [{ w: 40 }] } } });
+    const plan = await import('../src/app/lib/plan.ts');
+    // The weight counts as logged, both for asking first and for what Today and Train show.
+    expect(A.setsLogged(DAY)).toBe(true);
+    expect(plan.activeGym(DAY)?.choice).toBe('oldone');
+    // With nothing typed at all it counts as not started, as before.
+    docs._setDocsForTest({
+      cfg: { t: 5, data: docs.cfg() },
+      'm-2026-11': { t: 6, data: { [DAY]: { gym: { choice: 'oldone', sets: { 0: [{ w: null }] } } } } },
+    });
+    expect(A.setsLogged(DAY)).toBe(false);
+    expect(plan.activeGym(DAY)).toBeUndefined();
   });
 });
 
@@ -243,7 +394,7 @@ describe('plan length and exam name', () => {
   });
   it('keeps the exam name short', async () => {
     const { docs, A } = await setup();
-    A.setTextSetting('examName', `SQE1 ${'x'.repeat(100)}`);
+    A.setTextSetting('examName', `Practice Exam ${'x'.repeat(100)}`);
     expect(docs.cfg().settings.examName.length).toBe(60);
   });
 });
@@ -390,5 +541,141 @@ describe('planning a week, Undo after a later change', () => {
     expect(docs.readDay('2026-12-30').off).toBe('Holiday');
     expect(ui.toastMsg).toMatch(/changed since/);
     vi.useRealTimers();
+  });
+});
+
+describe('Phase E review: sets only on the day, Undo on finishing, typed weights kept, rest and place kept', () => {
+  it('a workout on a day still to come (kept from older versions) is not under way, and its sets refuse changes', async () => {
+    const { docs, ui, A } = await setup();
+    const { addD, today } = await import('../src/shared/model/dates.ts');
+    const plan = await import('../src/app/lib/plan.ts');
+    const next = addD(today(), 2);
+    docs.editDay(next).gym = { choice: 'upper', done: false, sets: {} };
+    ui.setUi({ date: next });
+    expect(plan.workoutUnderWay(next)).toBeUndefined();
+    A.toggleSet('latpull', 0, 10, 25);
+    expect(ui.toastMsg).toBe('Sets can be logged on the day');
+    A.typeSet('latpull', 0, 'w', 30);
+    A.fillSet('latpull', 0, 30, 10);
+    expect(docs.readDay(next).gym?.sets ?? {}).toEqual({});
+    // Taking it off still works (clearing is allowed on any day).
+    A.train('');
+    expect(docs.readDay(next).gym).toBeUndefined();
+    // Today's is under way as usual.
+    ui.setUi({ date: today() });
+    A.train('upper');
+    expect(plan.workoutUnderWay(today())?.choice).toBe('upper');
+  });
+  it('finishing a workout offers Undo, which puts it back under way with its clock running', async () => {
+    const { docs, ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train('upper');
+    A.toggleSet('latpull', 0, 10, 25);
+    A.toggleGymDone();
+    expect(docs.readDay(today()).gym?.done).toBe(true);
+    expect(ui.toastMsg).toBe('Workout saved');
+    expect(ui.toastUndo).not.toBeNull();
+    const clock = () => JSON.parse(localStorage.getItem('plantracker:clock') ?? '{}')[today()];
+    expect(clock()?.e).toBeTypeOf('number');
+    ui.runUndo();
+    expect(docs.readDay(today()).gym).toMatchObject({ choice: 'upper' });
+    expect(docs.readDay(today()).gym?.done ?? false).toBe(false);
+    expect(docs.readDay(today()).gym?.sets?.latpull?.[0]).toMatchObject({ w: 25, r: 10 });
+    expect(clock()?.e).toBeUndefined();
+    expect(ui.ui.workout).toBe(true);
+  });
+  it('the class logged has no Undo toast of its own (it is a tick)', async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    const { CLASS_ID } = await import('../src/shared/model/defaults.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train(CLASS_ID);
+    A.toggleGymDone();
+    expect(ui.toastUndo).toBeNull();
+  });
+  it('a weight typed into a later set is its own: a new weight in an earlier set never overwrites it', async () => {
+    const { docs, ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train('upper');
+    A.typeSet('latpull', 0, 'w', 40);
+    const w = () => (docs.readDay(today()).gym?.sets?.latpull ?? []).map((x) => x.w);
+    expect(w()).toEqual([40, 40, 40]);
+    // Set 3 typed by hand, the same as before.
+    A.typeSet('latpull', 2, 'w', 40);
+    A.typeSet('latpull', 0, 'w', 45);
+    expect(w()).toEqual([45, 45, 40]);
+    // The flag is stored data: it survives the validator.
+    const { cleanDay } = await import('../src/shared/model/validate.ts');
+    const back = cleanDay(JSON.parse(JSON.stringify(docs.readDay(today()))));
+    expect(back.gym?.sets?.latpull?.[2]).toMatchObject({ w: 40, t: 1 });
+    expect(back.gym?.sets?.latpull?.[1]?.t).toBeUndefined();
+  });
+  it('the rest countdown is kept on this phone with the clock, and comes back after a reload', async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train('upper');
+    A.toggleSet('latpull', 0, 10, 25);
+    expect(ui.rest.end).toBeGreaterThan(Date.now());
+    const end = ui.rest.end;
+    expect(JSON.parse(localStorage.getItem('plantracker:clock') ?? '{}')[today()]?.rest).toMatchObject({ end });
+    // A reload: the modules start again, with this phone's storage.
+    vi.resetModules();
+    const ui2 = await import('../src/app/lib/ui.ts');
+    expect(ui2.rest.end).toBe(end);
+    ui2.stopRest();
+    expect(JSON.parse(localStorage.getItem('plantracker:clock') ?? '{}')[today()]?.rest).toBeUndefined();
+  });
+  it("the exercise on screen in today's workout is kept too", async () => {
+    const { ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train('upper');
+    ui.setUi({ gymStep: 3 });
+    vi.resetModules();
+    const ui2 = await import('../src/app/lib/ui.ts');
+    expect(ui2.ui.gymStep).toBe(3);
+  });
+  it('a habit number and brisk minutes land on the day passed in, not the day on screen (E r3 #2)', async () => {
+    const { docs, ui, A } = await setup();
+    const { addD, today } = await import('../src/shared/model/dates.ts');
+    const t = today(),
+      other = addD(t, 7);
+    ui.setUi({ date: other });
+    A.setBrisk(25, t);
+    A.setHabitNum('water', 3, t);
+    expect(docs.readDay(t)).toMatchObject({ brisk: 25, habn: { water: 3 } });
+    expect(docs.readDay(other).brisk).toBeUndefined();
+    expect(docs.readDay(other).habn).toBeUndefined();
+  });
+  it('looking at another day and coming back keeps the exercise on screen (E r2 #3)', async () => {
+    const { ui, A } = await setup();
+    const { addD, today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train('upper');
+    ui.setUi({ gymStep: 3 });
+    A.goDay(addD(today(), -1));
+    A.shiftDay(0);
+    expect(ui.ui.gymStep).toBe(3);
+    A.resumeWorkout(addD(today(), -2));
+    A.resumeWorkout();
+    expect(ui.ui.gymStep).toBe(3);
+    vi.resetModules();
+    const ui2 = await import('../src/app/lib/ui.ts');
+    expect(ui2.ui.gymStep).toBe(3);
+  });
+  it('a typed weight cleared again loses its typed flag, so it follows earlier sets once more (E r2 #2)', async () => {
+    const { docs, ui, A } = await setup();
+    const { today } = await import('../src/shared/model/dates.ts');
+    ui.setUi({ date: today(), tab: 'gym' });
+    A.train('upper');
+    A.typeSet('latpull', 2, 'w', 40);
+    A.typeSet('latpull', 2, 'w', null);
+    const sets = () => docs.readDay(today()).gym?.sets?.latpull ?? [];
+    expect(sets()[2]?.t).toBeUndefined();
+    A.typeSet('latpull', 0, 'w', 45);
+    expect(sets().map((x) => x.w)).toEqual([45, 45, 45]);
   });
 });

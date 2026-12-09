@@ -4,14 +4,18 @@ import { num } from '../../../shared/model/dates.ts';
 import { KINDS } from '../../../shared/model/defaults.ts';
 import type { Kind } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
-import { closeSheet } from '../../lib/ui.ts';
 import { Input } from '../ui.tsx';
 import { ChoiceField } from '../pickers.tsx';
+import { SheetPage } from './frame.tsx';
 
-export const Cancel = ({ l = 'Cancel' }: { l?: string }): ReactNode => (
-  <button type="button" className="btn ghost" onClick={closeSheet}>
-    {l}
-  </button>
+/** What a confirm step says before the day's workout goes with sets logged in it. */
+export const ClearsSets = (): ReactNode => <p className="m0">This clears the sets you logged.</p>;
+
+/** What a sheet shows when the thing it was opened for has gone (deleted on another phone, say). */
+export const Gone = (): ReactNode => (
+  <SheetPage title="Nothing here" done>
+    <small>This has been removed.</small>
+  </SheetPage>
 );
 
 export const KindSelect = ({

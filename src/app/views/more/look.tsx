@@ -7,7 +7,7 @@ import { goalText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
 
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
 
 export function Look(): ReactNode {
   const c = cfg(),
@@ -18,8 +18,7 @@ export function Look(): ReactNode {
   );
   return (
     <>
-      <Back />
-      <h1>Habits</h1>
+      <NavBar title="Habits" />
       <section className="card">
         <h2>Your habits</h2>
         {c.settings.track.habits ? (
@@ -40,7 +39,7 @@ export function Look(): ReactNode {
               <small>No habits yet.</small>
             )}
             {c.habits.length < MAX_HABITS ? (
-              <button type="button" className="btn ghost" onClick={() => openSheet({ k: 'habit', id: null })}>
+              <button type="button" className="btn tonal" onClick={() => openSheet({ k: 'habit', id: null })}>
                 Add a habit
               </button>
             ) : (

@@ -47,36 +47,42 @@ function setsFor(day: string, ex: string, i: number): SetLog[] {
   while (a.length <= i) a.push({});
   return a;
 }
-/** The − and + buttons on a set's weight (k = 'w') or reps (k = 'r'). A new weight also fills the later sets
- *  that are not done yet. Reps on a set not yet done are a plan ("pr"), not a result. */
-export function stepSet(day: string, ex: string, i: number, k: 'w' | 'r', dir: 1 | -1, current: number | null): void {
-  const r = editDay(day);
-  if (!r.gym) return;
-  const e = exFor(r.gym.choice, day).find((x) => x.id === ex);
-  const step = k === 'w' ? (e && e.step > 0 ? e.step : 2.5) : e?.u === 'sec' ? 5 : 1;
-  const v = Math.max(0, Math.round(((current ?? 0) + step * dir) * 100) / 100);
+/** A number typed into a set's weight or reps box. Reps on a set not yet done are a plan ("pr"), not a result.
+ *  A new weight also goes into the later sets that are not done yet, so it is typed once for the exercise. */
+export function typeSet(day: string, ex: string, i: number, k: 'w' | 'r', v: number | null): void {
+  const g = editDay(day).gym;
+  if (!g) return;
   const a = setsFor(day, ex, i),
     s = a[i] as SetLog;
   if (k === 'w') {
+    const was = s.w ?? null;
     s.w = v;
-    const n = e ? e.sets : a.length;
-    for (let j = i + 1; j < n; j++) {
-      while (a.length <= j) a.push({});
-      const o = a[j] as SetLog;
-      if (!((o.r ?? 0) > 0)) o.w = v;
-    }
-  } else if ((s.r ?? 0) > 0) s.r = Math.max(1, v);
-  else s.pr = v;
-  saveDay(day);
-}
-/** A number typed into a set's weight or reps box. */
-export function typeSet(day: string, ex: string, i: number, k: 'w' | 'r', v: number | null): void {
-  if (!editDay(day).gym) return;
-  const s = setsFor(day, ex, i)[i] as SetLog;
-  if (k === 'w') s.w = v;
-  else if ((s.r ?? 0) > 0) {
+    // Typed here by hand: a weight typed later into an earlier set never overwrites it. Cleared again, the set
+    // follows earlier sets once more.
+    if (v == null) delete s.t;
+    else s.t = 1;
+    // The later sets still to do follow it: those with no weight yet, or the weight this set had (filled from it
+    // before). One given a weight of its own (typed, or last time's tapped in) keeps it, even if it is the same.
+    const e = exFor(g.choice, day).find((x) => x.id === ex);
+    if (e)
+      for (let j = i + 1; j < e.sets; j++) {
+        while (a.length <= j) a.push({});
+        const o = a[j] as SetLog;
+        if (!((o.r ?? 0) > 0) && !o.t && (o.w == null || o.w === was)) o.w = v;
+      }
+  } else if ((s.r ?? 0) > 0) {
     if (v && v > 0) s.r = Math.round(v);
   } else s.pr = v;
+  saveDay(day);
+}
+/** Last time's numbers put into a set not yet done, in one tap (the "Last" column of the set table). */
+export function fillSet(day: string, ex: string, i: number, w: number | null, reps: number): void {
+  if (!editDay(day).gym) return;
+  const s = setsFor(day, ex, i)[i] as SetLog;
+  if ((s.r ?? 0) > 0) return;
+  s.w = w;
+  s.t = 1;
+  s.pr = reps;
   saveDay(day);
 }
 export type SetToggle =
@@ -98,10 +104,19 @@ export function toggleSet(day: string, ex: string, i: number, reps: number | nul
   s.r = Math.round(reps);
   if (weight != null) s.w = weight;
   delete s.pr;
-  saveDay(day);
-  // Rest before the next set, unless this finished the last exercise.
   const exs = exFor(r.gym.choice, day),
     e = exs.find((x) => x.id === ex),
     lastEx = exs[exs.length - 1]?.id === ex;
+  // Carried forward: the next set, if it isn't done and has no numbers of its own yet, starts from this one.
+  if (e && i + 1 < e.sets) {
+    const a = setsFor(day, ex, i + 1),
+      nx = a[i + 1] as SetLog;
+    if (!((nx.r ?? 0) > 0)) {
+      if (nx.w == null && s.w != null) nx.w = s.w;
+      if (nx.pr == null) nx.pr = s.r;
+    }
+  }
+  saveDay(day);
+  // Rest before the next set, unless this finished the last exercise.
   return { ok: true, done: true, rest: e && !(lastEx && exDone(e, r.gym)) ? restSeconds(e) : null };
 }

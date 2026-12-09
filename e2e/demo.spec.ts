@@ -2,6 +2,7 @@
 // motion), the key points, and a plain link to videos.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { toWorkout } from './shell.ts';
 
 const USER = 'demo@example.com';
 
@@ -21,25 +22,16 @@ async function open(browser: Browser, baseURL: string, reduced = false): Promise
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await page.click('#tabs button:has-text("Train")');
-  // Into a lifting workout (the suggestion may be the class).
-  // A workout may already be under way from an earlier run; otherwise start one.
-  const start = page.getByRole('button', { name: 'Start workout' }),
-    going = page.getByRole('group', { name: 'Exercises' });
-  await expect(going.or(start).or(page.locator('.chips button')).first()).toBeVisible();
-  if (!(await going.isVisible())) {
-    if (await start.isVisible()) await start.click();
-    else await page.locator('.chips button').first().click();
-  }
-  await expect(going).toBeVisible();
+  // Into a lifting workout, full screen (one may already be under way from an earlier run).
+  await toWorkout(page);
   return page;
 }
 
 test('How to do it shows a moving figure, the key points and a video link', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  const name = (await page.locator('h2.exn').first().innerText()).trim();
-  await page.getByRole('button', { name: 'How to do it' }).click();
+  const name = (await page.getByRole('heading', { level: 1 }).innerText()).trim();
+  await page.getByRole('button', { name: `How to do it: ${name}` }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(name);
   const fig = sheet.getByRole('img', { name: `${name}: one rep, start to finish` });
@@ -75,7 +67,7 @@ test('How to do it shows a moving figure, the key points and a video link', asyn
   expect(await link.getAttribute('href')).toMatch(/^https:\/\/www\.youtube\.com\/results\?search_query=/);
   expect(await link.getAttribute('rel')).toContain('noopener');
   expect(await link.getAttribute('target')).toBe('_blank');
-  await sheet.getByRole('button', { name: 'Close' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
   await page.context().close();
 });
@@ -86,7 +78,8 @@ test('from the exercise editor, the demo goes back to the editor, and is hidden 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#top button[aria-label="Settings"]');
+  await page.getByRole('button', { name: 'Minimise workout' }).click();
+  await page.click('button[aria-label="Settings"]');
   await page.getByRole('button', { name: /^Workouts/ }).click();
   await page.locator('.rows button').first().click();
   const sheet = page.locator('#sheet');
@@ -103,13 +96,13 @@ test('from the exercise editor, the demo goes back to the editor, and is hidden 
   await page.context().close();
 });
 
-test('the whole-workout view has How to do it for each open exercise', async ({ browser, baseURL }) => {
+test('every exercise has its own How to do it, named for it', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.getByRole('button', { name: 'Whole workout' }).click();
-  const first = page.locator('section.card.acc.open').first();
-  const name = (await first.locator('.acch .tt').innerText()).replace(/^\d+\.\s*/, '').trim();
-  await first.getByRole('button', { name: `How to do it: ${name}` }).click();
+  // Another exercise, from the list under the set table.
+  await page.locator('.upnext').getByRole('button').first().click();
+  const name = (await page.getByRole('heading', { level: 1 }).innerText()).trim();
+  await page.getByRole('button', { name: `How to do it: ${name}` }).click();
   await expect(page.locator('#sheet').getByRole('heading', { level: 2 })).toHaveText(name);
   await page.context().close();
 });

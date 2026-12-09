@@ -23,5 +23,5 @@ export function applyLook(): void {
   root.setAttribute('data-mode', L.dark ? 'dark' : 'light');
   // Both status-bar tags (light and dark phone) take the palette's background once the app has chosen it.
   for (const m of document.querySelectorAll('meta[name="theme-color"]'))
-    m.setAttribute('content', L.tokens.bg ?? '#f5f3ee');
+    m.setAttribute('content', L.tokens.bg ?? '#f6f4ef');
 }

@@ -1,11 +1,16 @@
-// Bottom sheets: every edit form opens here. Escape or tapping outside closes them.
-import { useEffect, useRef, type ReactNode } from 'react';
+// Bottom sheets: every edit form, menu and picker opens here (the frame is in frame.tsx). Escape, tapping outside,
+// dragging it down or the phone's Back closes them.
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { closeSheet, type Sheet as SheetState, sheetKey, ui } from '../../lib/ui.ts';
-import { FormError } from '../ui.tsx';
+import { trapTab, useDragToClose } from './frame.tsx';
 import { BackupSheet, DeleteAllSheet, ResetPlanSheet, RestoreSheet, SignOutSheet } from './account.tsx';
 import {
   AddItemSheet,
+  AddSheet,
   AddStudySheet,
+  BlockMenuSheet,
+  BodySheet,
+  DeleteBlockSheet,
   BlockSheet,
   DayOffSheet,
   ExtraSheet,
@@ -13,16 +18,45 @@ import {
   WeighSheet,
 } from './day.tsx';
 import { AteSheet, FoodSheet, MealSheet, MfpSheet } from './food.tsx';
-import { ChangeSessionSheet, ExerciseSheet, MealOptionSheet } from './gym.tsx';
+import { ChangeSessionSheet, ExerciseSheet, FinishSheet, MealOptionSheet, WorkoutMenuSheet } from './gym.tsx';
+import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { HabitSheet } from './habit.tsx';
+import { PickSheet } from '../pickers.tsx';
+import {
+  CalendarSheet,
+  CopyDaySheet,
+  ExamSheet,
+  MealPickSheet,
+  PlanSheet,
+  SettingSheet,
+  SubjectSheet,
+} from './settings.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
+    case 'add':
+      return <AddSheet />;
     case 'dayOff':
       return <DayOffSheet />;
     case 'block':
       return <BlockSheet id={sh.id} {...(sh.weekday != null ? { weekday: sh.weekday } : {})} />;
+    case 'blockMenu':
+      return <BlockMenuSheet id={sh.id} />;
+    case 'setting':
+      return <SettingSheet k={sh.key} />;
+    case 'plan':
+      return <PlanSheet />;
+    case 'exam':
+      return <ExamSheet />;
+    case 'subject':
+      return <SubjectSheet />;
+    case 'calendar':
+      return <CalendarSheet />;
+    case 'copyDay':
+      return <CopyDaySheet weekday={sh.weekday} />;
+    case 'mealPick':
+      return <MealPickSheet weekday={sh.weekday} slot={sh.slot} />;
     case 'extra':
       return <ExtraSheet id={sh.id} />;
     case 'moveStudy':
@@ -56,6 +90,10 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <FoodSheet />;
     case 'changeSession':
       return <ChangeSessionSheet />;
+    case 'finish':
+      return <FinishSheet />;
+    case 'workoutMenu':
+      return <WorkoutMenuSheet id={sh.id} />;
     case 'exercise':
       return <ExerciseSheet i={sh.i} />;
     case 'mealOption':
@@ -70,6 +108,14 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <DeleteAllSheet />;
     case 'resetPlan':
       return <ResetPlanSheet />;
+    case 'body':
+      return <BodySheet />;
+    case 'deleteBlock':
+      return <DeleteBlockSheet id={sh.id} />;
+    case 'pick':
+      return <PickSheet id={sh.id} />;
+    case 'about':
+      return <AboutSheet title={sh.title} lines={sh.lines} />;
     default: {
       const unhandled: never = sh; // every kind of sheet is handled above
       return unhandled;
@@ -77,23 +123,51 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   }
 }
 
+/**
+ * However a sheet closes (Cancel, Save, Escape, Back, a drag), it is gone from the app at once, and a still copy of it
+ * slides away (fades, with reduced motion) and is then removed. The copy is hidden from screen readers and takes no
+ * taps.
+ */
+function slideAway(node: HTMLElement | null): void {
+  if (!node || typeof document === 'undefined') return;
+  const ghost = node.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute('id');
+  for (const el of ghost.querySelectorAll('[id]')) el.removeAttribute('id');
+  ghost.classList.add('out');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  document.body.append(ghost);
+  const done = (): void => ghost.remove();
+  ghost.querySelector('.in')?.addEventListener('animationend', done, { once: true });
+  // In case no animation runs at all.
+  setTimeout(done, 400);
+}
+
 export function Sheet(): ReactNode {
   const sh = ui.sheet,
     box = useRef<HTMLDivElement>(null),
+    scrim = useRef<HTMLDivElement>(null),
     back = useRef<Element | null>(null);
   const open = !!sh;
+  const drag = useDragToClose(box, scrim);
   useEffect(() => {
     if (!open) return undefined;
+    const node = scrim.current;
     back.current = document.activeElement;
     box.current?.focus();
+    // The page behind stays still while the sheet is open (the sheet's own body still scrolls).
+    document.documentElement.classList.add('locked');
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeSheet();
+      else trapTab(e, box.current);
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.documentElement.classList.remove('locked');
+      slideAway(node);
       // Back to what opened it; if saving took that away (a first-week card that fills in), the screen's first heading.
-      // Waits a frame, so a screen that keeps focus nearby itself (Today's "Show done") goes first.
+      // Waits a frame, so a screen that keeps the focus nearby itself goes first.
       const el = back.current as HTMLElement | null;
       if (el?.isConnected) el.focus?.();
       else
@@ -111,18 +185,15 @@ export function Sheet(): ReactNode {
   useEffect(() => {
     if (key) box.current?.focus();
   }, [key]);
-  useEffect(() => {
-    // Every sheet starts with a heading; that heading names the dialog for screen readers.
-    const h = box.current?.querySelector('h2');
-    if (h) h.id = 'sheet-title';
-  });
   if (!sh) return null;
-  // The key changes with the sheet, so a different sheet starts with fresh form state.
+  // The key changes with the sheet, so a different sheet starts with fresh form state (in the same panel, so it does
+  // not slide up again).
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tapping outside is a pointer shortcut; Escape (above) and the Cancel button close it from the keyboard
     <div
       id="sheet"
-      className="on"
+      className="sheet on"
+      ref={scrim}
       onClick={(e) => {
         if (e.target === e.currentTarget) closeSheet();
       }}
@@ -134,10 +205,12 @@ export function Sheet(): ReactNode {
         aria-modal="true"
         aria-labelledby="sheet-title"
         tabIndex={-1}
-        key={key}
+        {...drag}
       >
-        <FormError />
-        <SheetBody sh={sh} />
+        <div className="grab" aria-hidden="true" />
+        <Fragment key={key}>
+          <SheetBody sh={sh} />
+        </Fragment>
       </div>
     </div>
   );

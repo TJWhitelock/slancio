@@ -1,19 +1,9 @@
-// Phase 11b: the date and time pickers work in UK style (Monday first, 24-hour), keep times that are not on a
-// 5-minute step, and limit dates sensibly. The phone's own date and time boxes are gone.
+// Phase 11b: the date picker works in UK style (Monday first) and limits dates sensibly. Redesign C: times use the
+// phone's own time box (it hands back "HH:MM", which the app prints in 24-hour form); dates keep the calendar.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  dateLimits,
-  fieldDate,
-  minuteChoices,
-  monthGrid,
-  monthTitle,
-  setHour,
-  setMinute,
-  spokenDate,
-  validTime,
-} from '../src/app/lib/pickers.ts';
+import { dateLimits, fieldDate, monthGrid, monthTitle, spokenDate, validTime } from '../src/app/lib/pickers.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -53,17 +43,6 @@ describe('times, 24-hour', () => {
     for (const ok of ['00:00', '07:05', '23:59']) expect(validTime(ok), ok).toBe(true);
     for (const bad of ['', '7:05', '24:00', '12:60', '12:5', 'noon']) expect(validTime(bad), bad).toBe(false);
   });
-  it('offers minutes in 5-minute steps, plus an odd minute already set so it still shows as chosen', () => {
-    expect(minuteChoices('')).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
-    expect(minuteChoices('07:12')).toEqual([0, 5, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
-    expect(minuteChoices('07:15')).toHaveLength(12);
-  });
-  it('changes the hour or the minute and keeps the other', () => {
-    expect(setHour('', 7)).toBe('07:00');
-    expect(setHour('07:12', 18)).toBe('18:12');
-    expect(setMinute('07:12', 30, 9)).toBe('07:30');
-    expect(setMinute('', 45, 9)).toBe('09:45'); // no time yet: the hour given (the current hour on screen)
-  });
 });
 
 /** Every .tsx file under src/app. */
@@ -74,10 +53,19 @@ function tsx(dir: string): string[] {
   });
 }
 
-describe('no phone date or time boxes', () => {
-  it('uses the pickers everywhere instead of type="date" and type="time"', () => {
+describe("the phone's time box, our calendar", () => {
+  it("uses the phone's time box only in the time field, and never the phone's date box", () => {
     const app = new URL('../src/app', import.meta.url).pathname;
-    const found = tsx(app).filter((f) => /type="(date|time)"|type=\{?'(date|time)'/.test(readFileSync(f, 'utf8')));
-    expect(found.map((f) => f.slice(app.length + 1))).toEqual([]);
+    const time = tsx(app).filter((f) => /type="time"|type=\{?'time'/.test(readFileSync(f, 'utf8')));
+    expect(time.map((f) => f.slice(app.length + 1))).toEqual(['components/pickers.tsx']);
+    const date = tsx(app).filter((f) => /type="date"|type=\{?'date'/.test(readFileSync(f, 'utf8')));
+    expect(date).toEqual([]);
+  });
+});
+
+describe('date fields', () => {
+  it('keeps no field in a module variable written while drawing', () => {
+    const src = readFileSync(new URL('../src/app/components/pickers.tsx', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/^let /m);
   });
 });

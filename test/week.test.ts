@@ -83,7 +83,7 @@ describe('the weekly review', () => {
   it('picks the best-kept target as the win and the weakest as the tip', () => {
     seed({ [MON]: { gym: { choice: 'lowerA', done: true } }, '2026-11-18': { gym: { choice: 'upper', done: true } } });
     const r = review('2026-11-23', 9);
-    expect(r?.win).toBe('All 2 workouts done.');
+    expect(r?.win).toBe('Both workouts done.');
     // Nothing else was done: the weakest is days on plan (0 of 7), the first listed among the zeros.
     expect(r?.tip).toBe('Make next week a little lighter: switch off or remove what you keep skipping.');
   });
@@ -207,6 +207,13 @@ describe('review and plan details', () => {
     });
     expect(review('2026-11-23', 9)?.win).toBeNull(); // 1 of 3 workouts isn't a win
   });
+  it('says one workout of one plainly (G review r1a #6)', () => {
+    seed({ [MON]: { gym: { choice: 'lowerA', done: true } } }, (c) => {
+      c.settings.lifts = 1;
+      c.settings.pilates = 0;
+    });
+    expect(review('2026-11-23', 9)?.win).toBe('Workout done.');
+  });
   it('names the class the way the plan does', () => {
     seed({ [MON]: { gym: { choice: 'pilates', done: true } } }, (c) => {
       c.settings.className = 'Barre';
@@ -214,7 +221,7 @@ describe('review and plan details', () => {
       c.settings.lifts = 2;
     });
     expect(weekTargets(MON, '2026-12-01').find((x) => x.k === 'class')?.label).toBe('Barre classes');
-    expect(review('2026-11-23', 9)?.win).toBe('1 of 1 Barre classes done.');
+    expect(review('2026-11-23', 9)?.win).toBe('One of one Barre class done.');
   });
   it('a week still to come has nothing to count yet', () => {
     seed();

@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LOOKS, effectiveLook } from '../src/shared/model/defaults.ts';
+import { LOOKS, appearanceOf, effectiveLook, lookFor } from '../src/shared/model/defaults.ts';
 import { cleanCfg, cleanDocs } from '../src/shared/model/validate.ts';
 import type { Look } from '../src/shared/model/types.ts';
+import PRE_F from './looks-pre-f.json';
 
 const ALL: Look[] = ['berry', 'night', 'sage', 'ocean'];
 
@@ -42,9 +43,93 @@ describe('palettes', () => {
         ['accent', 'bg'],
         ['accent-ink', 'accent'],
         ['accent', 'accent-soft'],
+        // Redesign A: the new surfaces carry text too (inputs and tonal buttons on fill, lists on surface).
+        ['ink', 'surface'],
+        ['ink', 'fill'],
+        ['ink2', 'surface'],
+        ['ink2', 'fill'],
+        ['accent', 'surface'],
+        ['on-good', 'good'],
+        ['good', 'good-soft'],
+        ['warn', 'warn-soft'],
+        ['bad', 'surface'],
       ] as const)
         expect(contrast(t[fg] ?? '', t[bg] ?? ''), `${k}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+  it('gives the Quiet Ledger colour roles to every palette, with card kept as another name for surface', () => {
+    for (const k of ALL) {
+      const t = LOOKS[k].tokens;
+      for (const r of ['surface', 'fill', 'fill-2', 'ink-3', 'bar'])
+        expect(t[r], `${k} ${r}`).toMatch(/^#[0-9a-f]{6}$/);
+      expect(t.card, k).toBe(t.surface);
+    }
+  });
+  it('keeps the faint ink (chevrons, empty rings) 3:1 from the page and the surface; it is never used for text', () => {
+    for (const k of ALL) {
+      const t = LOOKS[k].tokens;
+      for (const bg of ['bg', 'surface', 'fill'] as const)
+        expect(contrast(t['ink-3'] ?? '', t[bg] ?? ''), `${k}: ink-3 on ${bg}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('separates surfaces by colour steps, not outlines: page, then surface, then fill, then fill-2', () => {
+    for (const k of ALL) {
+      const t = LOOKS[k].tokens;
+      const [bg, surface, fill, fill2] = (['bg', 'surface', 'fill', 'fill-2'] as const).map((n) => lum(t[n] ?? ''));
+      if (LOOKS[k].dark) {
+        // Dark: each layer is a step lighter than the one under it.
+        expect(surface, `${k}: surface above bg`).toBeGreaterThan(bg ?? 1);
+        expect(fill, `${k}: fill above surface`).toBeGreaterThan(surface ?? 1);
+        expect(fill2, `${k}: fill-2 above fill`).toBeGreaterThan(fill ?? 1);
+      } else {
+        // Light: white surfaces on a warm page; fills sit a step darker than the page.
+        expect(surface, `${k}: surface lighter than bg`).toBeGreaterThan(bg ?? 1);
+        expect(fill, `${k}: fill darker than bg`).toBeLessThan(bg ?? 0);
+        expect(fill2, `${k}: fill-2 darker than fill`).toBeLessThan(fill ?? 0);
+      }
+    }
+  });
+  it('keeps the four parts of the day ring (plan, train, eat, move) clearly different hues from each other', () => {
+    // Hue in degrees on the colour wheel; 30° apart reads as a different colour, not a shade of the same one.
+    const hue = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [
+        number,
+        number,
+        number,
+      ];
+      const hi = Math.max(r, g, b),
+        d = hi - Math.min(r, g, b);
+      if (!d) return 0;
+      const h = hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    const apart = (a: string, b: string): number => {
+      const d = Math.abs(hue(a) - hue(b));
+      return Math.min(d, 360 - d);
+    };
+    const parts = ['plan', 'train', 'eat', 'move'] as const;
+    for (const k of ALL) {
+      const t = LOOKS[k].tokens;
+      for (const [i, a] of parts.entries())
+        for (const b of parts.slice(i + 1))
+          expect(apart(t[a] ?? '', t[b] ?? ''), `${k}: ${a} vs ${b}`).toBeGreaterThanOrEqual(30);
+    }
+  });
+  it('uses the review values: Berry and Night as specified, Sage and Ocean the same neutrals', () => {
+    expect(LOOKS.berry.tokens).toMatchObject({ bg: '#f6f4ef', surface: '#ffffff', fill: '#efece5', ink: '#17151a' });
+    expect(LOOKS.berry.tokens).toMatchObject({ ink2: '#5f5b66', accent: '#a8235a', 'accent-soft': '#f6e3eb' });
+    expect(LOOKS.night.tokens).toMatchObject({ bg: '#0e0d10', surface: '#19171d', fill: '#24212a', ink: '#f4f2f7' });
+    expect(LOOKS.night.tokens).toMatchObject({ accent: '#f07aa6', 'accent-ink': '#1a0710', 'accent-soft': '#3a1f2c' });
+    // Accents and area colours may differ (Sage needs a non-green eat), and Sage's done colour is teal (F r1a #5);
+    // everything else is shared.
+    const own = ['accent', 'accent-ink', 'accent-soft', 'plan', 'train', 'eat', 'move', 'study', 'good', 'good-soft'];
+    const neutral = (t: Record<string, string>): Record<string, string> =>
+      Object.fromEntries(Object.entries(t).filter(([n]) => !own.includes(n)));
+    expect(neutral(LOOKS.sage.tokens)).toEqual(neutral(LOOKS.berry.tokens));
+    expect(neutral(LOOKS.ocean.tokens)).toEqual(neutral(LOOKS.night.tokens));
+    expect(LOOKS.sage.tokens).toMatchObject({ accent: '#2f6b4f', 'accent-soft': '#e1efe7' });
+    // Phase F: Ocean is Sage's dark side now (the review's Sage dark values), no longer blue.
+    expect(LOOKS.ocean.tokens).toMatchObject({ accent: '#6fcf9c', 'accent-ink': '#0b2a1a', 'accent-soft': '#1c3327' });
   });
   it('makes the day ring colours stand out 3:1 from the card and the page, in every palette', () => {
     for (const k of ALL) {
@@ -71,6 +156,10 @@ describe('start-up colours in styles.css', () => {
   });
   it('paints Night first on a dark phone', () => {
     expect(Object.keys(dark).length).toBeGreaterThan(10);
+    for (const r of ['surface', 'fill', 'fill-2', 'ink-3', 'bar']) {
+      expect(light[r], `light ${r}`).toBe(LOOKS.berry.tokens[r]);
+      expect(dark[r], `dark ${r}`).toBe(LOOKS.night.tokens[r]);
+    }
     for (const [k, v] of Object.entries(dark)) if (k in LOOKS.night.tokens) expect(v, k).toBe(LOOKS.night.tokens[k]);
   });
 });
@@ -148,7 +237,7 @@ describe('saved setting', () => {
     for (const matchPhone of [true, 'no', 0, null, undefined])
       expect(cleanCfg({ settings: { matchPhone } }).settings.matchPhone).toBe(true);
   });
-  it('loads an old profile file (plum colour, the shape Meha has) as Berry', () => {
+  it('loads an old profile file (plum colour, the shape an early tester had) as Berry', () => {
     // Made-up file in the old format; a real person's profile never goes in the repo.
     const file = {
       app: 'plan-tracker',
@@ -159,5 +248,93 @@ describe('saved setting', () => {
     const s = cleanDocs(file.docs).cfg?.data.settings;
     expect(s?.look).toBe('berry');
     expect(s?.matchPhone).toBe(true);
+  });
+});
+
+describe('Appearance: Theme (Auto, Light, Dark) and Accent (Berry, Sage)', () => {
+  // Phase F replaces the four palettes and "Match my phone" with two choices, stored in the same two fields.
+  const STORED: [Look, boolean][] = ALL.flatMap((l) => [true, false].map((m) => [l, m] as [Look, boolean]));
+  it('reads every saved look as a theme and an accent', () => {
+    expect(appearanceOf('berry', true)).toEqual({ theme: 'auto', accent: 'berry' });
+    expect(appearanceOf('berry', false)).toEqual({ theme: 'light', accent: 'berry' });
+    expect(appearanceOf('night', false)).toEqual({ theme: 'dark', accent: 'berry' });
+    expect(appearanceOf('sage', true)).toEqual({ theme: 'auto', accent: 'sage' });
+    expect(appearanceOf('sage', false)).toEqual({ theme: 'light', accent: 'sage' });
+    expect(appearanceOf('ocean', false)).toEqual({ theme: 'dark', accent: 'sage' });
+    // A dark palette with Match my phone on was always dark, whatever the phone: it stays Dark, not Auto.
+    expect(appearanceOf('night', true)).toEqual({ theme: 'dark', accent: 'berry' });
+    expect(appearanceOf('ocean', true)).toEqual({ theme: 'dark', accent: 'sage' });
+  });
+  it('maps every saved look and Match my phone to the palette it showed, on a light and a dark phone', () => {
+    for (const [look, match] of STORED) {
+      const a = appearanceOf(look, match),
+        w = lookFor(a.theme, a.accent);
+      for (const phoneDark of [false, true]) {
+        const before = LOOKS[effectiveLook(look, match, phoneDark)].tokens,
+          after = LOOKS[effectiveLook(w.look, w.matchPhone, phoneDark)].tokens;
+        expect(after, `${look} ${match} ${phoneDark}`).toEqual(before);
+      }
+    }
+  });
+  it('saves each choice so that it reads back the same', () => {
+    for (const theme of ['auto', 'light', 'dark'] as const)
+      for (const accent of ['berry', 'sage'] as const) {
+        const w = lookFor(theme, accent);
+        expect(appearanceOf(w.look, w.matchPhone), `${theme} ${accent}`).toEqual({ theme, accent });
+        // Only values the validator already accepts are stored.
+        expect(cleanCfg({ settings: w }).settings).toMatchObject(w);
+      }
+  });
+  it('follows the phone on Auto, and ignores it on Light and Dark', () => {
+    const shown = (theme: 'auto' | 'light' | 'dark', accent: 'berry' | 'sage', phoneDark: boolean): Look => {
+      const w = lookFor(theme, accent);
+      return effectiveLook(w.look, w.matchPhone, phoneDark);
+    };
+    expect([shown('auto', 'berry', false), shown('auto', 'berry', true)]).toEqual(['berry', 'night']);
+    expect([shown('auto', 'sage', false), shown('auto', 'sage', true)]).toEqual(['sage', 'ocean']);
+    expect([shown('light', 'berry', true), shown('dark', 'berry', false)]).toEqual(['berry', 'night']);
+    expect([shown('light', 'sage', true), shown('dark', 'sage', false)]).toEqual(['sage', 'ocean']);
+  });
+  it('keeps the colours from before Phase F: Berry and Night exactly, Sage but for its teal done colour', () => {
+    // Frozen copy of the palettes at 5139385 (Phase E). Phase F's two deliberate changes, both approved: Ocean became
+    // Sage dark (the review's spec), and Sage's done colour moved to teal (F review r1a #5).
+    const GOOD = ['good', 'good-soft', 'on-good'];
+    const pre = PRE_F as unknown as typeof LOOKS;
+    expect(LOOKS.berry.tokens).toEqual(pre.berry.tokens);
+    expect(LOOKS.night.tokens).toEqual(pre.night.tokens);
+    const butGood = (t: Record<string, string>): Record<string, string> =>
+      Object.fromEntries(Object.entries(t).filter(([k]) => !GOOD.includes(k)));
+    expect(butGood(LOOKS.sage.tokens)).toEqual(butGood(pre.sage.tokens));
+    expect(LOOKS.ocean.tokens).not.toEqual(pre.ocean.tokens);
+    // Ocean is Sage dark: the night neutrals, the Sage dark accent, and the same teal done colour as Sage dark.
+    expect(LOOKS.ocean.tokens).toMatchObject({ accent: '#6fcf9c', 'accent-ink': '#0b2a1a', 'accent-soft': '#1c3327' });
+    for (const k of ['bg', 'surface', 'fill', 'ink', 'ink2', 'line'])
+      expect(LOOKS.ocean.tokens[k], k).toBe(pre.night.tokens[k]);
+  });
+  it('tells done apart from the accent in every palette: at least 35° apart in hue (F review r2 #3)', () => {
+    const hue = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [
+        number,
+        number,
+        number,
+      ];
+      const mx = Math.max(r, g, b),
+        mn = Math.min(r, g, b),
+        d = mx - mn;
+      if (!d) return 0;
+      const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    for (const k of ALL) {
+      const a = hue(LOOKS[k].tokens.accent ?? ''),
+        g = hue(LOOKS[k].tokens.good ?? ''),
+        apart = Math.min(Math.abs(a - g), 360 - Math.abs(a - g));
+      expect(apart, k).toBeGreaterThanOrEqual(35);
+    }
+  });
+  it('gives Sage dark the Sage accent and Berry dark the Berry accent', () => {
+    expect(LOOKS.ocean.tokens.accent).toBe('#6fcf9c');
+    expect(LOOKS.ocean.tokens.plan).toBe(LOOKS.ocean.tokens.accent);
+    expect(LOOKS.night.tokens.accent).toBe('#f07aa6');
   });
 });

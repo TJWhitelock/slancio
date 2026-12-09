@@ -1,4 +1,5 @@
-// Test helpers for the date and time pickers: they pick the way a person does, by tapping.
+// Test helpers for the date and time fields. Dates are picked the way a person does, by tapping the calendar (a step
+// in a sheet, or just below its field on a set-up page). Times are typed into the phone's own time box.
 import { expect, type Page } from '@playwright/test';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -41,18 +42,23 @@ export async function pickDate(page: Page, label: string, iso: string): Promise<
   await expect(cal).toHaveCount(0);
 }
 
-/** Opens the time field with this label and taps the hour and the minute. */
+/** On Settings → Targets and dates: sets the exam's date in the Exam sheet (the calendar is a step in it) and saves. */
+export async function setExamDate(page: Page, iso: string): Promise<void> {
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Exam,/ })
+    .click();
+  await pickDate(page, 'Exam date', iso);
+  await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+}
+
+/** Types "HH:MM" into the time box with this label (the phone's own; a person turns its wheel). */
 export async function pickTime(page: Page, label: string, hhmm: string): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).click();
-  const box = page.getByRole('group', { name: `${label}: choose a time` });
-  await box
-    .getByRole('radiogroup', { name: 'Hour' })
-    .getByRole('radio', { name: hhmm.slice(0, 2), exact: true })
-    .click();
-  await box
-    .getByRole('radiogroup', { name: 'Minutes' })
-    .getByRole('radio', { name: hhmm.slice(3), exact: true })
-    .click();
-  await box.getByRole('button', { name: 'Done' }).click();
-  await expect(box).toHaveCount(0);
+  const box = page.getByLabel(label, { exact: true });
+  await expect(box).toHaveAttribute('type', 'time');
+  await box.fill(hhmm);
+  await expect(box).toHaveValue(hhmm);
+  // Done with it: a time saved as it changes (a reminder) is saved on leaving the box.
+  await box.blur();
 }

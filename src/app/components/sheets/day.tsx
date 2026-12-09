@@ -1,36 +1,84 @@
-// Sheets for the day on screen: a day off, a schedule block or an extra, moving study, and adding things.
+// Sheets for the day on screen: a day off, a schedule row's menu, a schedule block or an extra, moving study, and
+// adding things.
 import { useState, type ReactNode } from 'react';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../../shared/model/dates.ts';
 import { KINDS, OFFS } from '../../../shared/model/defaults.ts';
-import type { Kind } from '../../../shared/model/types.ts';
+import type { Block, Kind } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blockMinutes, hiddenKind, isReminder } from '../../lib/plan.ts';
-import { openSheet, ui } from '../../lib/ui.ts';
-import { Input } from '../ui.tsx';
+import { blockMinutes, hiddenKind, isReminder, tracking } from '../../lib/plan.ts';
+import { closeSheet, go, openSheet, type Sheet, ui } from '../../lib/ui.ts';
+import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import { ChoiceField, TimeField } from '../pickers.tsx';
-import { Cancel, KindSelect } from './parts.tsx';
+import { SheetPage, Step } from './frame.tsx';
+import { ClearsSets, Gone, KindSelect } from './parts.tsx';
+
+/**
+ * The ways of adding to day `d`, for Today's add button: something to do (not on a day off, where nothing is), food
+ * (or the MyFitnessPal totals), a weigh-in and study time, each only while its area is tracked, and only up to today.
+ */
+/** A way of adding: a sheet of its own, or (the body log) a page. */
+type AddPath = { l: string; meta?: string } & ({ to: Sheet } | { page: string });
+export function addPaths(d: string): AddPath[] {
+  const tr = tracking(),
+    rec = readDay(d),
+    todo: AddPath[] = rec.off ? [] : [{ l: 'To-do', meta: 'Just this day, or every week', to: { k: 'addItem' } }];
+  // A day to come has had no food, weigh-in or study yet: only something to do can be added to it.
+  if (d > today()) return todo;
+  return [
+    ...todo,
+    ...(tr.food === 'meals' ? [{ l: 'Food', meta: 'A snack, drink or meal out', to: { k: 'food' } as Sheet }] : []),
+    ...(tr.food === 'mfp' ? [{ l: 'Food', meta: 'MyFitnessPal totals', to: { k: 'mfp' } as Sheet }] : []),
+    ...(tr.weight ? [{ l: 'Weigh-in', to: { k: 'weigh', d } as Sheet }] : []),
+    ...(tr.body || cfg().flags.bloods
+      ? [{ l: 'Body log', meta: 'Measurements, photos and blood results', page: 'body' }]
+      : []),
+    ...(tr.study ? [{ l: 'Study time', to: { k: 'logStudy' } as Sheet }] : []),
+  ];
+}
+
+/** Today's add button opens this: one row per way of adding to the day, each opening its own sheet in its place. */
+export function AddSheet(): ReactNode {
+  const d = ui.date;
+  return (
+    <SheetPage title={d === today() ? 'Add to today' : `Add to ${fmtD(d)}`} done>
+      <div className="list">
+        {addPaths(d).map((x) => (
+          <RowBtn
+            key={x.l}
+            title={x.l}
+            meta={x.meta}
+            chevron
+            onClick={() => {
+              if ('to' in x) openSheet(x.to);
+              else {
+                closeSheet();
+                go('more', x.page);
+              }
+            }}
+          />
+        ))}
+      </div>
+    </SheetPage>
+  );
+}
 
 export function DayOffSheet(): ReactNode {
   const cur = readDay(ui.date).off;
   return (
-    <>
-      <h2>Day off on {fmtD(ui.date)}</h2>
+    <SheetPage title={`Day off on ${fmtD(ui.date)}`} done>
       <small>Nothing is required on a day off, and this week's study and gym targets shrink to match.</small>
-      {OFFS.map((t) => (
-        <button type="button" key={t} className={`opt${cur === t ? ' on' : ''}`} onClick={() => A.setOff(t)}>
-          <span className="lbl">
-            <b>{t}</b>
-          </span>
-        </button>
-      ))}
+      <ChoiceRows label={`Day off on ${fmtD(ui.date)}`}>
+        {OFFS.map((t) => (
+          <RowBtn key={t} title={t} checked={cur === t} onClick={() => A.setOff(t)} />
+        ))}
+      </ChoiceRows>
       {cur ? (
-        <button type="button" className="btn ghost" onClick={() => A.setOff('')}>
-          Not a day off after all
-        </button>
+        <div className="list">
+          <RowBtn title="Not a day off after all" onClick={() => A.setOff('')} />
+        </div>
       ) : null}
-      <Cancel l="Close" />
-    </>
+    </SheetPage>
   );
 }
 
@@ -56,72 +104,128 @@ export function ExtraSheet({ id }: { id: string }): ReactNode {
   const [label, setLabel] = useState(extra?.label ?? ''),
     [s, setS] = useState(extra?.s ?? ''),
     [e, setE] = useState(extra?.e ?? '');
-  if (!extra) return <Cancel l="Close" />;
+  if (!extra) return <Gone />;
   return (
-    <>
-      <h2>Edit this item</h2>
+    <SheetPage
+      title="Edit this item"
+      save={{ l: 'Save', on: () => A.saveExtra(extra.id, { label, s, e }) }}
+      size="full"
+    >
       {extra.kind === 'study' && extra.done ? <StudyTime id={extra.id} cur={extra.mins} full={0} /> : null}
       <Input label="Name" value={label} onChange={setLabel} max={80} />
       <Times s={s} e={e} setS={setS} setE={setE} startOptional />
-      <button type="button" className="btn" onClick={() => A.saveExtra(extra.id, { label, s, e })}>
-        Save
-      </button>
-      <button type="button" className="btn danger ghost" onClick={() => A.removeExtra(extra.id)}>
+      <button type="button" className="btn text bad" onClick={() => A.removeExtra(extra.id)}>
         Remove from today
       </button>
-      <Cancel />
+    </SheetPage>
+  );
+}
+
+/**
+ * The "···" menu of a schedule row on Today. Everything here is about today only, except "Edit every Tuesday…",
+ * which opens the weekly block's editor, and Delete, which asks first: nothing changes every week in one tap.
+ */
+export function BlockMenuSheet({ id }: { id: string }): ReactNode {
+  const day = dow(ui.date),
+    block = (cfg().schedule[day] ?? []).find((x) => x.id === id),
+    [step, setStep] = useState<'' | 'time' | 'delete' | 'rest'>('');
+  if (!block) return <Gone />;
+  const rec = readDay(ui.date),
+    DAY = dayFull(day),
+    tickable = block.kind !== 'gym' && !isReminder(block.kind),
+    studied = block.kind === 'study' ? rec.t?.[block.id] : undefined,
+    // Said of the day it is about: "today" only on today.
+    rest = ui.date === today() ? 'Not training today' : 'No workout this day';
+  return (
+    <SheetPage title={block.label}>
+      <div className="list">
+        {studied ? <RowBtn title="Time studied" value={hm(studied.m)} chevron onClick={() => setStep('time')} /> : null}
+        {block.kind === 'gym' ? (
+          <>
+            {/* A workout starts only on today: another day's menu offers no other one to start. */}
+            {ui.date === today() ? (
+              <RowBtn title="Different workout today" chevron onClick={() => openSheet({ k: 'changeSession' })} />
+            ) : null}
+            <RowBtn
+              title={rest}
+              // Sets already logged would go: ask first.
+              onClick={() => (A.setsLogged() ? setStep('rest') : A.train('none'))}
+            />
+          </>
+        ) : null}
+        {tickable ? <RowBtn title="Skip today" onClick={() => A.skipToday(block.id)} /> : null}
+        {tickable && block.kind === 'study' ? (
+          <RowBtn
+            title="Move today"
+            meta="To another day this week"
+            chevron
+            onClick={() => openSheet({ k: 'moveStudy', id: block.id })}
+          />
+        ) : null}
+        <RowBtn title={`Edit ${DAY}s…`} chevron onClick={() => openSheet({ k: 'block', id: block.id, weekday: day })} />
+        <RowBtn title="Delete" bad onClick={() => setStep('delete')} />
+      </div>
+      <Step open={step === 'time'} title="Time studied" onBack={() => setStep('')}>
+        <StudyTime id={block.id} cur={studied?.m ?? 0} full={blockMinutes(block)} />
+      </Step>
+      <Step open={step === 'rest'} title={rest} onBack={() => setStep('')}>
+        <ClearsSets />
+        <button type="button" className="btn text bad" onClick={() => A.train('none')}>
+          {rest}
+        </button>
+      </Step>
+      <Step open={step === 'delete'} title="Delete" onBack={() => setStep('')}>
+        <DeleteBody block={block} day={day} />
+      </Step>
+    </SheetPage>
+  );
+}
+
+/** What Delete says before a block comes off every week, and the button that does it (with Undo after). */
+function DeleteBody({ block, day }: { block: Block; day: number }): ReactNode {
+  const tickable = block.kind !== 'gym' && !isReminder(block.kind),
+    DAY = dayFull(day);
+  return (
+    <>
+      <p className="m0">
+        “{block.label}” comes off every {DAY}.{tickable ? ' To leave it out just today, skip it instead.' : ''}
+      </p>
+      <button type="button" className="btn text bad" onClick={() => A.deleteBlock(day, block.id)}>
+        {`Delete from every ${DAY}`}
+      </button>
     </>
   );
 }
 
-/** A block of the weekly schedule. From Today it can also be skipped or moved for just that day;
- *  from the schedule editor (weekday given) it only edits the weekly schedule. */
+/** Delete from a row's swipe: the same question as the row menu's Delete, in a sheet of its own (Cancel keeps it). */
+export function DeleteBlockSheet({ id }: { id: string }): ReactNode {
+  const day = dow(ui.date),
+    block = (cfg().schedule[day] ?? []).find((x) => x.id === id);
+  if (!block) return <Gone />;
+  return (
+    <SheetPage title="Delete">
+      <DeleteBody block={block} day={day} />
+    </SheetPage>
+  );
+}
+
+/** A block of the weekly schedule, for every week on its weekday (from the row menu, or the schedule editor). */
 export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): ReactNode {
-  const fixed = weekday != null,
-    day = weekday ?? dow(ui.date);
+  const day = weekday ?? dow(ui.date);
   const block = (cfg().schedule[day] ?? []).find((x) => x.id === id);
   const [label, setLabel] = useState(block?.label ?? ''),
     [s, setS] = useState(block?.s ?? ''),
     [e, setE] = useState(block?.e ?? '');
   const [kind, setKind] = useState<Kind>(block?.kind ?? 'routine');
-  if (!block) return <Cancel l="Close" />;
-  const tickable = block.kind !== 'gym' && !isReminder(block.kind),
-    DAY = `every ${dayFull(day)}`;
+  if (!block) return <Gone />;
+  const DAY = `every ${dayFull(day)}`;
   return (
-    <>
-      <h2>{block.label}</h2>
-      {!fixed && block.kind === 'study' && readDay(ui.date).t?.[block.id] ? (
-        <StudyTime id={block.id} cur={readDay(ui.date).t?.[block.id]?.m ?? 0} full={blockMinutes(block)} />
-      ) : null}
-      {!fixed && block.kind === 'gym' ? (
-        <>
-          {/* Every choice about today's session in one place. */}
-          <div className="btns fill">
-            <button type="button" className="btn ghost" onClick={() => openSheet({ k: 'changeSession' })}>
-              Do a different workout
-            </button>
-            <button type="button" className="btn ghost" onClick={() => A.train('none')}>
-              Not training today
-            </button>
-          </div>
-          <h3>Change it every {dayFull(day)}</h3>
-        </>
-      ) : null}
-      {!fixed && tickable ? (
-        <>
-          <div className="btns fill">
-            {block.kind === 'study' ? (
-              <button type="button" className="btn ghost" onClick={() => openSheet({ k: 'moveStudy', id: block.id })}>
-                Move to another day
-              </button>
-            ) : null}
-            <button type="button" className="btn ghost" onClick={() => A.skipToday(block.id)}>
-              Skip just today
-            </button>
-          </div>
-          <h3>Change it every {dayFull(day)}</h3>
-        </>
-      ) : null}
+    <SheetPage
+      title={block.label}
+      save={{ l: 'Save', on: () => A.saveBlock(day, block.id, { label, s, e, kind }) }}
+      size="full"
+    >
+      <p className="over">Changes {DAY}</p>
       <Input label="Name" value={label} onChange={setLabel} max={80} />
       <Times s={s} e={e} setS={setS} setE={setE} startOptional />
       <KindSelect
@@ -129,14 +233,10 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
         onChange={setKind}
         kinds={(Object.keys(KINDS) as Kind[]).filter((k) => k === kind || !hiddenKind(k))}
       />
-      <button type="button" className="btn" onClick={() => A.saveBlock(day, block.id, { label, s, e, kind })}>
-        Save for {DAY}
-      </button>
-      <button type="button" className="btn danger ghost" onClick={() => A.deleteBlock(day, block.id)}>
+      <button type="button" className="btn text bad" onClick={() => A.deleteBlock(day, block.id)}>
         {`Delete from ${DAY}`}
       </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -148,25 +248,17 @@ export function MoveStudySheet({ id }: { id: string }): ReactNode {
     if (x !== ui.date && x >= today() && !readDay(x).off) opts.push(x);
   }
   return (
-    <>
-      <h2>Move this study block</h2>
+    <SheetPage title="Move this study block">
       <small>It stays on this week's list until it is done.</small>
-      {opts.length ? (
-        opts.map((x) => (
-          <button type="button" key={x} className="opt" onClick={() => A.moveStudy(id, x)}>
-            <span className="lbl">
-              <b>{fmtD(x)}</b>
-            </span>
-          </button>
-        ))
-      ) : (
-        <small>No days left this week.</small>
-      )}
-      <button type="button" className="btn ghost" onClick={() => A.moveStudy(id, '')}>
-        Skip it without moving
-      </button>
-      <Cancel />
-    </>
+      <div className="list">
+        {opts.length ? (
+          opts.map((x) => <RowBtn key={x} title={fmtD(x)} onClick={() => A.moveStudy(id, x)} />)
+        ) : (
+          <small>No days left this week.</small>
+        )}
+        <RowBtn title="Skip it without moving" onClick={() => A.moveStudy(id, '')} />
+      </div>
+    </SheetPage>
   );
 }
 
@@ -175,23 +267,19 @@ export function AddStudySheet({ log = false }: { log?: boolean }): ReactNode {
   const [v, setV] = useState('');
   const isDone = log && ui.date <= today();
   return (
-    <>
-      <h2>
-        {log ? 'Log study for' : 'Add study to'} {fmtD(ui.date)}
-      </h2>
+    <SheetPage
+      title={`${log ? 'Log study for' : 'Add study to'} ${fmtD(ui.date)}`}
+      save={{ l: log ? 'Log' : 'Add', on: () => A.addStudy(Number(v), isDone), off: !v.trim() }}
+    >
       <div className="grid2">
         {[30, 60, 90, 120].map((m) => (
-          <button type="button" key={m} className="btn ghost" onClick={() => A.addStudy(m, isDone)}>
+          <button type="button" key={m} className="btn tonal" onClick={() => A.addStudy(m, isDone)}>
             {hm(m)}
           </button>
         ))}
       </div>
       <Input label="Or type the minutes" type="number" mode="numeric" step="1" value={v} onChange={setV} />
-      <button type="button" className="btn" onClick={() => A.addStudy(Number(v), isDone)} disabled={!v.trim()}>
-        {log ? 'Log' : 'Add'} {v.trim() && Number(v) >= 1 ? `${Math.round(Number(v))} min` : 'study'}
-      </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -207,7 +295,7 @@ function StudyTime({ id, cur, full }: { id: string; cur: number; full: number })
       <div className="btns fill">
         <button
           type="button"
-          className="btn ghost"
+          className="btn tonal"
           disabled={cur <= 15}
           onClick={() => A.setStudyMinutes(id, cur - 15)}
         >
@@ -215,14 +303,14 @@ function StudyTime({ id, cur, full }: { id: string; cur: number; full: number })
         </button>
         <button
           type="button"
-          className="btn ghost"
+          className="btn tonal"
           disabled={cur + 15 > 1440}
           onClick={() => A.setStudyMinutes(id, cur + 15)}
         >
           +15 min
         </button>
         {full > 0 && full !== cur ? (
-          <button type="button" className="btn ghost" onClick={() => A.setStudyMinutes(id, full)}>
+          <button type="button" className="btn tonal" onClick={() => A.setStudyMinutes(id, full)}>
             Full block ({full} min)
           </button>
         ) : null}
@@ -251,8 +339,14 @@ export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode 
       : (['routine', 'optional', 'study'] as const)
   ).filter((k) => !hiddenKind(k));
   return (
-    <>
-      <h2>{fixed ? `Add a block to every ${dayFull(day)}` : 'Add to your day'}</h2>
+    <SheetPage
+      title={fixed ? `Add a block to every ${dayFull(day)}` : 'Add to your day'}
+      save={{
+        l: 'Add',
+        on: () => A.addItem({ label, s, e, kind, mins: num(m), weekly, ...(fixed ? { day } : {}) }),
+      }}
+      size="full"
+    >
       <Input
         label="What is it"
         value={label}
@@ -261,8 +355,8 @@ export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode 
         max={80}
       />
       <div className="grid2">
-        <TimeField label="Start (optional)" value={s} onChange={setS} optional />
-        <TimeField label="End (optional)" value={e} onChange={setE} optional />
+        <TimeField label="Start" value={s} onChange={setS} optional />
+        <TimeField label="End" value={e} onChange={setE} optional />
       </div>
       <KindSelect value={kind} onChange={setKind} kinds={kinds} />
       {kind === 'study' ? (
@@ -285,15 +379,7 @@ export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode 
           onChange={(v) => setWeekly(v === 'weekly')}
         />
       )}
-      <button
-        type="button"
-        className="btn"
-        onClick={() => A.addItem({ label, s, e, kind, mins: num(m), weekly, ...(fixed ? { day } : {}) })}
-      >
-        Add it
-      </button>
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }
 
@@ -304,6 +390,28 @@ function lastWeight(d: string): number | null {
     if (w != null) return w;
   }
   return null;
+}
+
+/** Logging the body: today's weigh-in, or the Body log page for measurements, photos and blood results. */
+export function BodySheet(): ReactNode {
+  const tr = tracking(),
+    more = tr.body || cfg().flags.bloods;
+  return (
+    <SheetPage title="Log body" done>
+      <div className="list">
+        {tr.weight ? <RowBtn title="Weigh-in" chevron onClick={() => openSheet({ k: 'weigh', d: today() })} /> : null}
+        <RowBtn
+          title={more ? 'Measurements, photos and blood results' : 'Body log'}
+          meta={more ? undefined : 'Every weigh-in, by week'}
+          chevron
+          onClick={() => {
+            closeSheet();
+            go('more', 'body');
+          }}
+        />
+      </div>
+    </SheetPage>
+  );
 }
 
 /** The morning weigh-in for day `d`: one box, started from that day's weight or the last one logged, with steps of
@@ -319,29 +427,24 @@ export function WeighSheet({ d }: { d: string }): ReactNode {
     if (x != null) setV((Math.round((x + n) * 10) / 10).toFixed(1));
   };
   return (
-    <>
-      <h2>Morning weigh-in</h2>
+    <SheetPage title="Morning weigh-in" save={{ l: 'Save', on: () => A.saveWeighIn(d, x) }}>
       <small>
         {fmtD(d)}. Before eating, after the loo. Only the weekly average counts, so one high day doesn't matter.
       </small>
       <Input label="Weight in kg" type="number" step="0.1" mode="decimal" value={v} onChange={setV} />
       <div className="btns fill">
-        <button type="button" className="btn ghost" disabled={x == null} onClick={() => step(-0.1)}>
+        <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(-0.1)}>
           −0.1 kg
         </button>
-        <button type="button" className="btn ghost" disabled={x == null} onClick={() => step(0.1)}>
+        <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(0.1)}>
           +0.1 kg
         </button>
       </div>
-      <button type="button" className="btn" onClick={() => A.saveWeighIn(d, x)}>
-        Save
-      </button>
       {cur != null ? (
-        <button type="button" className="btn danger ghost" onClick={() => A.clearWeighIn(d)}>
+        <button type="button" className="btn text bad" onClick={() => A.clearWeighIn(d)}>
           Clear this weigh-in
         </button>
       ) : null}
-      <Cancel />
-    </>
+    </SheetPage>
   );
 }

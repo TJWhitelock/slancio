@@ -1,4 +1,4 @@
-// More: pick a training programme by days, goal, experience, session length and gym or home. Using one replaces the
+// Train → Pick a programme: pick a training programme by days, goal, experience, session length and gym or home. Using one replaces the
 // workouts with its sessions (with Undo); everything already logged is kept.
 import { useState, type ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
@@ -16,7 +16,9 @@ import {
   type Level,
   type Place,
 } from '../../../shared/model/programmes.ts';
-import { Back } from './parts.tsx';
+import { NavBar } from '../../components/NavBar.tsx';
+import { Choices } from './parts.tsx';
+import { words } from '../../lib/words.ts';
 
 const GOALS: { v: Goal; l: string }[] = [
   { v: 'general', l: 'Strength and fitness' },
@@ -87,7 +89,7 @@ function Option({
           {slots === 0
             ? 'Your schedule has no gym slots yet.'
             : `Your schedule has gym slots on ${slots} ${slots === 1 ? 'day' : 'days'}.`}{' '}
-          Add more in Daily schedule to fit {c.lifts} sessions a week.
+          Add gym days to your schedule to fit {words(c.lifts)} sessions a week.
         </small>
       ) : null}
       {current ? (
@@ -97,7 +99,7 @@ function Option({
       ) : (
         <button
           type="button"
-          className="btn ghost"
+          className="btn tonal"
           onClick={() => {
             if (!A.applyProgramme(c, length, place)) return;
             // Train opens with the programme's first session: put the focus on its name.
@@ -129,8 +131,7 @@ export function Programme(): ReactNode {
     length = lengthFor(level, asked);
   return (
     <>
-      <Back to="workouts" label="Workouts" />
-      <h1>Pick a programme</h1>
+      <NavBar title="Pick a programme" />
       <p className="m0">
         Answer five questions and pick a starting programme. You can change any exercise afterwards, as with your own
         workouts.
@@ -150,10 +151,10 @@ export function Programme(): ReactNode {
           />
         </Q>
         <Q label="What you want from training">
-          <RadioGrid label="What you want from training" items={GOALS} value={goal} onPick={setGoal} wrap />
+          <Choices label="What you want from training" items={GOALS} value={goal} onPick={setGoal} />
         </Q>
         <Q label="Your experience">
-          <RadioGrid label="Your experience" items={LEVELS} value={level} onPick={setLevel} wrap />
+          <Choices label="Your experience" items={LEVELS} value={level} onPick={setLevel} />
         </Q>
         <Q label="How long a session">
           <RadioGrid
@@ -165,7 +166,7 @@ export function Programme(): ReactNode {
           {level === 'new' ? <small>New to lifting: sessions stay at 45 minutes or less to start.</small> : null}
         </Q>
         <Q label="Where you train">
-          <RadioGrid
+          <Choices
             label="Where you train"
             items={[
               { v: 'gym' as const, l: 'At a gym' },
@@ -173,7 +174,6 @@ export function Programme(): ReactNode {
             ]}
             value={place}
             onPick={setPlace}
-            wrap
           />
         </Q>
       </section>
