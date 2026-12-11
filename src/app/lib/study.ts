@@ -1,8 +1,9 @@
 // Study: the month's target and hours, and how far behind the month is so far.
 // Pure reads of the store.
-import { addD, dow, wkStart } from '../../shared/model/dates.ts';
+import { addD } from '../../shared/model/dates.ts';
 import { cfg, readDay } from './docs.ts';
-import { blockMinutes, busyWeek, freedStudy, planEnd, planStart } from './plan.ts';
+import { examOn, studyDueOn } from './dated.ts';
+import { planEnd, planStart } from './plan.ts';
 
 /** Study minutes done on a day: ticked study blocks (at the time recorded) and extra study marked done. */
 export function studyOn(d: string): number {
@@ -13,37 +14,9 @@ export function studyOn(d: string): number {
   return m;
 }
 
-/** How much study each day is due, in minutes, from the plan itself: each weekday gets its own planned study time,
- *  scaled so a week adds up to the weekly target. With no study in the plan, the target is spread evenly over 7 days.
- *  In an exam week, the time a dropped session frees is due on top, only on the days up to the exam that aren't off. */
-function dueOn(d: string): number {
-  const c = cfg(),
-    s = c.settings;
-  if (!(s.studyMin > 0)) return 0;
-  // A busy week halves the ordinary target.
-  const week = s.studyMin * 60 * (busyWeek(d) ? 0.5 : 1);
-  const planned = (w: number): number =>
-    (c.schedule[w] ?? []).filter((b) => b.kind === 'study').reduce((m, b) => m + blockMinutes(b), 0);
-  const perWeek = [0, 1, 2, 3, 4, 5, 6].reduce((m, w) => m + planned(w), 0);
-  const base = perWeek > 0 ? (planned(dow(d)) * week) / perWeek : week / 7;
-  // An exam week's freed session time is due only on the days up to the exam, shared like the rest of the week's.
-  const freed = freedStudy(d);
-  if (!freed) return base;
-  const ws = wkStart(d),
-    last = s.exam && s.exam < addD(ws, 6) ? s.exam : addD(ws, 6);
-  if (d > last) return base;
-  let upTo = 0,
-    days = 0;
-  // Days off aren't due, so they don't take a share.
-  if (readDay(d).off) return base;
-  for (let x = ws; x <= last; x = addD(x, 1)) {
-    if (readDay(x).off) continue;
-    upTo += planned(dow(x));
-    days++;
-  }
-  if (!days) return base;
-  return base + (upTo > 0 ? (planned(dow(d)) * freed) / upTo : freed / days);
-}
+/** How much study each day is due, in minutes: the week's target shared over the plan in effect on each day (Phase I,
+ *  dated.ts studyDueOn), so a later change to the plan never moves a day already gone. */
+const dueOn = (d: string): number => studyDueOn(d);
 
 /** The month that holds `d`: minutes done, and the month's target in minutes (each day's due study, less days off and
  *  days before the plan started). Study never says how far behind you are, so neither does this. */
@@ -62,16 +35,26 @@ export function monthStudy(d: string): { done: number; target: number; from: str
   return { done, target: Math.round(target), from, to };
 }
 
+/** Every minute studied from the plan's start up to and including `d`: Study's "Since you started" while there is no
+ *  exam (an ongoing plan has no whole-plan total to count towards, r1a #5). */
+export function studiedSince(d: string): number {
+  let done = 0;
+  for (let x = planStart(); x <= d; x = addD(x, 1)) done += studyOn(x);
+  return done;
+}
+
 /**
- * Study banked over the whole plan, up to the exam (or the plan's end if there is no exam, or the exam is after it):
- * minutes done so far, minutes that were due before `d`, and the minutes due in all. Days off and days before the
- * plan don't count. (Only the banked line uses it; it never says "behind".)
+ * Study banked up to the exam (or the old plan length's end if there is no exam): minutes done so far, minutes that were
+ * due before `d`, and the minutes due in all. Days off and days before the plan don't count. The end is the exam as
+ * the plan has it on `d` (I-int r4 #1), wherever the old length ended, as the length no longer ends anything (Phase K,
+ * r1a #5). (Only the banked line uses it; it never says "behind".)
  */
 export function banked(d: string): { done: number; due: number; total: number; to: string } {
-  const s = cfg().settings,
+  // Phase L5: the exam that matters on `d` across the study plans (L5 r1 #2), as the exam fortnight reads it.
+  const exam = examOn(d).exam,
     from = planStart(),
     end = planEnd(),
-    to = s.exam && s.exam >= from && s.exam <= end ? s.exam : end;
+    to = exam && exam >= from ? exam : end;
   let done = 0,
     due = 0,
     total = 0;
@@ -104,6 +87,9 @@ export interface Running {
   at: number;
   id?: string;
   sub?: string;
+  /** Phase L5: the study plan it is for, and 25/5 mode (only the study parts count). */
+  p?: string;
+  pom?: 1;
 }
 /** Every study timer still running in the week up to `t`, latest first. Usually one; more only when one was left
  *  running and another started (on another phone, or after an Undo). */

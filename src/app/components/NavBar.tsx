@@ -5,19 +5,30 @@ import type { ReactNode } from 'react';
 import { back, backTitle, closeSettings } from '../lib/ui.ts';
 import { ChevronLeft } from './icons.tsx';
 
-export function NavBar({ title, trailing }: { title: string; trailing?: ReactNode }): ReactNode {
+export function NavBar({
+  title,
+  trailing,
+  backText = false,
+}: {
+  title: string;
+  trailing?: ReactNode;
+  /** Says where Back goes beside the chevron ("‹ You"), as the design's Settings does (L1 r1a #16). */
+  backText?: boolean;
+}): ReactNode {
+  const to = backTitle();
   return (
     <header className="navbar">
       <button
         type="button"
-        className="iconbtn"
-        aria-label={`Back to ${backTitle()}`}
+        className={backText ? 'iconbtn backtext' : 'iconbtn'}
+        aria-label={`Back to ${to}`}
         // The second click of a double tap (detail 2) would go back a second page.
         onClick={(e) => {
           if (e.detail < 2) back();
         }}
       >
         <ChevronLeft />
+        {backText ? <span aria-hidden="true">{to}</span> : null}
       </button>
       <h1 tabIndex={-1}>{title}</h1>
       <span className="trail">{trailing}</span>
@@ -25,22 +36,18 @@ export function NavBar({ title, trailing }: { title: string; trailing?: ReactNod
   );
 }
 
-/** The top of Settings itself: Done at the end (where the initial button was), then the large title. */
+/** The top of Settings itself (opened from You, Phase L1): back to You, the title, and Done at the end, which closes
+ *  the whole layer. */
 export function SettingsBar(): ReactNode {
   return (
-    <>
-      <header className="navbar">
-        <span />
-        <span />
-        <span className="trail">
-          <button type="button" className="textbtn" onClick={closeSettings}>
-            Done
-          </button>
-        </span>
-      </header>
-      <h1 className="title1" tabIndex={-1}>
-        Settings
-      </h1>
-    </>
+    <NavBar
+      title="Settings"
+      backText
+      trailing={
+        <button type="button" className="textbtn" onClick={closeSettings}>
+          Done
+        </button>
+      }
+    />
   );
 }

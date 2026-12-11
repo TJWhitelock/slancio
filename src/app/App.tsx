@@ -1,11 +1,28 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react';
-import { addD } from '../shared/model/dates.ts';
-import { hasPlan } from './lib/docs.ts';
+import { addD, today } from '../shared/model/dates.ts';
+import { cfg, hasPlan } from './lib/docs.ts';
+import { areaOfTab, areaOn, needsSetup } from './lib/areas.ts';
+import { AreaSetup } from './views/setup/AreaSetup.tsx';
+import { ensureMigrated } from './lib/changes/goals.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
-import { closeSettings, focusAfter, PAGES, scrollFor, setUi, TAB_TITLES, toast, ui, where } from './lib/ui.ts';
+import {
+  closeSettings,
+  DAY_PAGES,
+  focusAfter,
+  PAGES,
+  scrollFor,
+  setUi,
+  TAB_PAGES,
+  TAB_TITLES,
+  toast,
+  ui,
+  where,
+} from './lib/ui.ts';
+import { dayPageShown, firstDay } from './lib/dated.ts';
 import { tabShown, workoutUnderWay } from './lib/plan.ts';
 import { applyLook } from './lib/theme.ts';
+import { stepOf } from './lib/clock.ts';
 import { PageHead, showDays } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
 import { Sheet } from './components/sheets/index.tsx';
@@ -16,24 +33,47 @@ import { Today } from './views/Today.tsx';
 import { Train } from './views/train/Home.tsx';
 import { Workout } from './views/train/Workout.tsx';
 import { Food } from './views/Food.tsx';
-import { Progress } from './views/Progress.tsx';
 import { More } from './views/more/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
-// The tabs keep their old ids (gym, food) so saved links and the last-open tab still work. Settings is not one of
-// them: it is drawn over the tabs (below).
-const VIEWS = { today: Today, study: Study, gym: Train, food: Food, progress: Progress } as const;
+// The tabs keep their old ids (gym for Exercise, food for Diet) so saved state still reads. You and Settings are not
+// among them: they are drawn over the tabs (below). Progress is no longer a tab (Phase L1): its parts went to the areas'
+// tabs and to You.
+const VIEWS = { today: Today, study: Study, gym: Train, food: Food } as const;
 
+/** Whether the page on show belongs to an area that is on: a tab's page needs its tab, and a day page its area on that
+ *  day (a day gone by keeps what it tracked). Pages of You and Settings always show. */
+function pageShown(): boolean {
+  const p = ui.morePage ?? '',
+    day = Object.hasOwn(DAY_PAGES, p) ? DAY_PAGES[p] : undefined,
+    home = Object.hasOwn(TAB_PAGES, p) ? TAB_PAGES[p] : undefined;
+  if (day) return dayPageShown(day, ui.date);
+  // Plan week is the Planner's (Phase L2).
+  if (p === 'planweek' && !areaOn('planner')) return false;
+  return !home || tabShown(home.tab);
+}
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
-  // A tab for an area that has been switched off (or a saved link to one) lands on Today instead.
-  if (booted && hasPlan() && !tabShown(ui.tab)) {
+  // A tab for an area that has been switched off (or a saved link to one) lands on Today instead. So does a page of
+  // such a tab (#exercise/programme, #diet/ideas; L1 r1b #7), and a day page for a day that didn't track its area.
+  if (booted && hasPlan() && (!tabShown(ui.tab) || (ui.settings && !pageShown()))) {
     ui.tab = 'today';
+    if (ui.settings && !pageShown()) {
+      // A day before the plan began has nothing to show: Today opens on today instead.
+      if (Object.hasOwn(DAY_PAGES, ui.morePage ?? '') && ui.date < firstDay()) ui.date = today();
+      Object.assign(ui, { settings: false, morePage: null });
+    }
     try {
       if (!ui.settings) history.replaceState(history.state, '', '#today');
     } catch {
       /* ignore */
     }
+  }
+  // Exercise and Diet are about today (Phase L1): only Today moves between days. A day chosen on Today is put back to
+  // today on the way in (and at midnight), so their buttons and figures are always today's.
+  if (!ui.settings && !ui.workout && (ui.tab === 'gym' || ui.tab === 'food') && ui.date !== today()) {
+    ui.date = today();
+    ui.gymStep = stepOf(ui.date) ?? 0;
   }
   applyLook();
   const touch = useRef({ x: 0, y: 0, t: 0 });
@@ -82,6 +122,13 @@ export function App(): ReactNode {
     }
     setUi({ workout: false });
   }, [staleWorkout]);
+  // Phase K: a plan from before goals (or a backup or setup file from then) moves over to them once, after drawing. Only
+  // once the server has confirmed the account in this visit: moving a stale copy on a phone that is offline would
+  // later replace a newer plan saved on another device. Until then the plan reads as if moved today.
+  const needsGoals = booted && confirmed && hasPlan() && cfg().goals === undefined;
+  useEffect(() => {
+    if (needsGoals) ensureMigrated();
+  }, [needsGoals]);
   // Escape closes Settings, unless a sheet is open over it (Escape closes that first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -146,7 +193,9 @@ export function App(): ReactNode {
     );
 
   const inWorkout = ui.workout && !ui.settings && !staleWorkout;
-  const View = VIEWS[ui.tab];
+  const View = VIEWS[ui.tab],
+    tabArea = areaOfTab(ui.tab),
+    setupArea = tabArea && needsSetup(tabArea) ? tabArea : null;
   const onStart = (e: TouchEvent): void => {
     const t = e.touches[0];
     if (t) touch.current = { x: t.clientX, y: t.clientY, t: Date.now() };
@@ -164,11 +213,19 @@ export function App(): ReactNode {
     if (Date.now() - touch.current.t < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 40)
       setUi({ date: addD(ui.date, dx < 0 ? 7 : -7), gymStep: 0 });
   };
-  const viewKey = `${at}|${ui.progressView}|${showDays() ? ui.date : ''}|${ui.gymStep}`;
+  const viewKey = `${at}|${showDays() ? ui.date : ''}|${ui.gymStep}`;
   // How the new screen comes in (styles.css): a page pushed on slides in from the right, going back slides in from the
   // left, and a tab fades in. A new day or exercise on the same screen is drawn afresh without moving.
   if (moved.current.key !== viewKey) {
-    const depth = (w: string): number => (w.startsWith('more/') ? (w === 'more/' ? 1 : 2) : 0),
+    // You is the layer's first page, then Settings and You's pages, then Settings' pages.
+    const depth = (w: string): number =>
+        !w.startsWith('more/')
+          ? 0
+          : w === 'more/you'
+            ? 1
+            : w === 'more/' || /^more\/(week|trends|body|logbook)/.test(w)
+              ? 2
+              : 3,
       a = depth(moved.current.at),
       b = depth(at);
     moved.current = {
@@ -204,7 +261,8 @@ export function App(): ReactNode {
         ) : (
           <>
             <PageHead />
-            <View />
+            {/* Phase L2: an area chosen at the start is set up in place the first time its tab is opened. */}
+            {setupArea ? <AreaSetup area={setupArea} /> : <View />}
           </>
         )}
       </main>

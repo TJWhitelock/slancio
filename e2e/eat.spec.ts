@@ -17,7 +17,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await page.click('#tabs button:has-text("Eat")');
+  await page.click('#tabs button:has-text("Diet")');
   return page;
 }
 
@@ -43,34 +43,59 @@ test('Eat shows protein this week and all five of today’s bars', async ({ brow
   await page.context().close();
 });
 
-test('meals are a list with a round tick and a menu', async ({ browser, baseURL }) => {
+test('meals are a list of ideas with a round tick: logging the idea counts, a shuffle never logs', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const plan = page.getByRole('region', { name: 'Meals today' });
-  const had = plan.locator('ul.meals li.row > button.rowbtn').first();
+  const row = plan.locator('ul.meals li.row').first(),
+    rowBtn = row.locator('button.rowbtn'),
+    sheet = page.locator('#sheet');
   // Start from a meal not yet had, even if an earlier run stopped part-way.
-  if ((await had.getAttribute('aria-pressed')) === 'true') await had.click();
-  await expect(had).toHaveAttribute('aria-pressed', 'false');
-  // Each tick names its meal for screen readers.
-  await expect(had).toHaveAccessibleName(/^(Breakfast|Lunch|Snack|Dinner)/);
+  if (await row.evaluate((li) => li.classList.contains('done'))) {
+    await rowBtn.click();
+    await sheet.getByRole('button', { name: 'Not had after all' }).click();
+  }
+  // Each row names its meal, says it isn't logged yet, and has an idea; its button is named by its meal for screen
+  // readers (I-int r1b #9).
+  await expect(row.locator('.what')).toHaveText(/^(Breakfast|Lunch|Snack|Dinner) · not logged yet$/);
+  await expect(rowBtn).toHaveAccessibleName(/^(Breakfast|Lunch|Snack|Dinner)/);
+  await expect(row).toContainText('Idea: ');
   const protein = page.getByRole('region', { name: 'Protein today' }).getByRole('heading', { level: 2 });
   const before = await protein.innerText();
-  await had.click();
-  await expect(had).toHaveAttribute('aria-pressed', 'true');
-  const tick = had.locator('.tick');
+  // A shuffle changes the idea and logs nothing.
+  const idea = (await row.locator('small').innerText()).trim();
+  await row.getByRole('button', { name: /^Another idea for / }).click();
+  await expect(row.locator('small')).not.toHaveText(idea);
+  // The new idea is read out to screen readers (I-int r1a #4).
+  await expect(row.getByRole('status')).toHaveText(/^Idea: \S/);
+  // On another day nothing is read out until a shuffle there (I-int r2 #7). Diet shows today only (Phase L1), so
+  // another day's meals are on Today: a day to come when the week has one, as it has ideas too.
+  await expect(page.locator('.daynav')).toHaveCount(0);
+  await page.click('#tabs button:has-text("Today")');
+  const strip = page.locator('.daynav'),
+    other = strip.locator((await strip.locator('.dayb.fut').count()) ? '.dayb.fut' : '.dayb:not(.tdy)').first();
+  await other.click();
+  await expect(other).toHaveAttribute('aria-current', 'true');
+  for (const st of await page.locator('ul.timeline [role="status"]').all()) await expect(st).toHaveText('');
+  await page.click('#tabs button:has-text("Diet")');
+  await expect(row).not.toHaveClass(/\bdone\b/);
+  await expect(protein).toHaveText(before);
+  // "I had the idea" logs it: the row is ticked (a round tick) and today's protein moves.
+  const shown = (await row.locator('small').innerText()).replace(/^Idea: /, '').split(' · ')[0] ?? '';
+  await rowBtn.click();
+  await sheet.getByRole('button', { name: /^I had the idea/ }).click();
+  await expect(row).toHaveClass(/\bdone\b/);
+  await expect(row.locator('.what')).toHaveText(shown);
+  const tick = row.locator('.tick');
   const size = await tick.evaluate((t) => ({ w: (t as HTMLElement).offsetWidth, r: getComputedStyle(t).borderRadius }));
   expect(size).toEqual({ w: 24, r: '50%' });
-  // Today's protein bar changes once a meal is had, and the week line mentions today.
   await expect(protein).not.toHaveText(before);
   await expect(page.getByRole('region', { name: 'Protein this week' }).locator('.sample')).toHaveCount(0);
-  // The menu keeps "I had something else" and swapping.
-  await plan
-    .getByRole('button', { name: /^Change / })
-    .first()
-    .click();
-  await expect(page.locator('#sheet')).toContainText('I had something else');
-  await page.keyboard.press('Escape');
-  await had.click(); // put it back
-  await expect(had).toHaveAttribute('aria-pressed', 'false');
+  // Undo takes it off again; so does "Not had after all".
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(row).not.toHaveClass(/\bdone\b/);
   await page.context().close();
 });

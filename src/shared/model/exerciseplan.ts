@@ -1,0 +1,383 @@
+// Phase L4, changes to the exercise plan and reading it on a date. Every change is pure: it takes the plan (cfg) and
+// today, and hands back the new plan with its dated history recorded (history.ts withHistory), so the change applies
+// from today and the days before keep the split, "Your own" and cardio plan they had (the owner's rule: the past never
+// changes). The app stores the result (app/lib/exercise.ts).
+import { addD, clone, diffD, dow, wkStart } from './dates.ts';
+import { DEFAULT_CADENCE, type Cadence } from './cadence.ts';
+import {
+  type CardioPlan,
+  type CardioWeek,
+  cleanCardio,
+  clashes,
+  type Clash,
+  type LegsDay,
+  type Longest,
+  freezeSession,
+  type Planned,
+  thawSession,
+  weekPlan,
+} from './cardio.ts';
+import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
+import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
+import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
+import type { Level, Place } from './programmes.ts';
+import { type Aim, buildSplit, heavyLegs, type SplitKey, SPLITS, splitForDays } from './splits.ts';
+import type { Cfg, Exercise, Workout } from './types.ts';
+
+export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
+
+/** The exercise plan as it is now; null when none is stored yet or it is another version (readOnly). */
+export const exerciseOf = (cfg: Cfg): { plan: ExercisePlan | null; readOnly: boolean } => loadExercise(cfg.exercise);
+/** The exercise plan in effect on a date: the one as it was then, through the dated history. */
+export function exerciseOn(cfg: Cfg, d: string): ExercisePlan | null {
+  const p = loadExercise(versionOn(cfg, d).exercise).plan,
+    f = ledgerExercise(cfg, d);
+  if (!f) return p;
+  // A frozen day: the split it had, from the ledger (its cardio sessions and easier week are read there too).
+  const out: ExercisePlan = { ...(p ?? { v: 1 }) },
+    split = f.split == null ? undefined : (cleanPart('split', f.split) as SplitChoice | undefined);
+  if (split) out.split = split;
+  else delete out.split;
+  return out;
+}
+
+/** What a change says when the exercise plan was saved by a newer version of the app: it is never saved over. */
+export const EXERCISE_READ_ONLY =
+  'Your exercise plan was saved by a newer version of Slancio. Update the app to change it.';
+
+/** The plan with the exercise plan changed (from today) and anything else the change makes, its history recorded. */
+function store(cfg: Cfg, today: string, edit: (p: ExercisePlan, next: Cfg) => string | null): PlanChange {
+  const { plan, readOnly } = exerciseOf(cfg);
+  if (readOnly) return { ok: false, problem: EXERCISE_READ_ONLY };
+  const next = clone(cfg) as Cfg,
+    p: ExercisePlan = plan ? clone(plan) : { v: 1 };
+  const problem = edit(p, next);
+  if (problem) return { ok: false, problem };
+  next.exercise = p;
+  return { ok: true, cfg: withHistory(cfg, next, today) };
+}
+
+/** Exercises leaving the plan keep their names (cfg.retired), so their history still reads properly, as Pick a
+ *  programme does (changes/plan.ts retire). At most 120 are kept. */
+function retire(next: Cfg, leaving: readonly Exercise[], keep: ReadonlySet<string>): void {
+  const r = next.retired;
+  for (const id of keep) delete r[id];
+  for (const e of leaving)
+    if (!keep.has(e.id) && (r[e.id] || Object.keys(r).length < 120))
+      r[e.id] = e.u === 'sec' ? { n: e.n, u: 'sec' } : { n: e.n };
+}
+/** Puts workouts into the plan in the shape Pick a programme writes them: the workouts, their order and how many a
+ *  week (a dated target). The programme's id is cleared: the split is in cfg.exercise. */
+function putWorkouts(
+  next: Cfg,
+  w: { workouts: Record<string, Workout>; order: string[]; lifts: number },
+  place: Place,
+) {
+  retire(
+    next,
+    Object.values(next.workouts).flatMap((x) => x.items),
+    new Set(Object.values(w.workouts).flatMap((x) => x.items.map((e) => e.id))),
+  );
+  next.workouts = clone(w.workouts);
+  next.order = [...w.order];
+  next.settings.lifts = w.lifts;
+  next.settings.prog = '';
+  next.settings.progPlace = place;
+}
+
+export interface SplitSpec {
+  id: SplitKey | 'own';
+  aim?: Aim;
+  level?: Level;
+  place?: Place;
+  /** The weekdays, in session order; the split's usual ones when left out. */
+  weekdays?: number[];
+  cadence?: Cadence;
+  /** For "own": the split as edited. Without it, "own" starts from the split chosen before (or Full body 3). */
+  own?: OwnSplit;
+}
+/**
+ * Uses a split from today: a prebuilt one's workouts as built for the person, or "Your own" split's, written into the
+ * plan as Pick a programme writes them (exercises leaving keep their names), with the choice stored. The weekly
+ * workouts target is dated, as everything the counts read is. The build-and-easier cycle starts this week when the
+ * split changes, and carries on when only its details do.
+ */
+export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChange {
+  return store(cfg, today, (p, next) => {
+    const aim = spec.aim ?? p.split?.aim ?? 'general',
+      level = spec.level ?? p.split?.level ?? 'some',
+      place = spec.place ?? p.split?.place ?? 'gym';
+    let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
+    if (spec.id === 'own') {
+      const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
+      if (!own) return 'Start your own split from one of the ready-made ones.';
+      const bad = check(own);
+      if (bad) return bad;
+      p.own = own;
+      const w = toWorkouts(own);
+      // As many weekdays as days: the usual ones of the prebuilt split for that many days (r1 #3).
+      built = { ...w, weekdays: [...(SPLITS[splitForDays(w.lifts)]?.weekdays ?? [])].slice(0, w.lifts) };
+    } else {
+      const b = buildSplit(spec.id, { aim, level, place });
+      if (!b) return 'That split is not available.';
+      built = b;
+    }
+    const same = p.split?.id === spec.id;
+    // The weekdays: as asked, else the ones chosen before (when there are still as many days), else the usual ones.
+    // Always one a session (r1 #3), so the cardio rules see every gym day.
+    const asked = spec.weekdays;
+    if (
+      asked &&
+      (asked.length !== built.lifts ||
+        new Set(asked).size !== asked.length ||
+        asked.some((d) => !Number.isInteger(d) || d < 0 || d > 6))
+    )
+      return `Pick ${built.lifts} different days.`;
+    const weekdays =
+      asked ??
+      (same && p.split?.weekdays.length === built.lifts ? p.split.weekdays : built.weekdays.slice(0, built.lifts));
+    p.split = {
+      id: spec.id,
+      aim,
+      level,
+      place,
+      weekdays: [...weekdays],
+      from: same && p.split ? p.split.from : wkStart(today),
+      cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
+    } satisfies SplitChoice;
+    putWorkouts(next, built, place);
+    return null;
+  });
+}
+/** Saves "Your own" split as edited. When it is the split in use, its workouts go into the plan from today too. */
+export function saveOwn(cfg: Cfg, own: OwnSplit, today: string): PlanChange {
+  const c = cleanOwn(own);
+  if (!c) return { ok: false, problem: 'Your split needs at least one day.' };
+  const bad = check(c);
+  if (bad) return { ok: false, problem: bad };
+  if (exerciseOf(cfg).plan?.split?.id === 'own') return chooseSplit(cfg, { id: 'own', own: c }, today);
+  return store(cfg, today, (p) => {
+    p.own = c;
+    return null;
+  });
+}
+/** Changes the easier-week cadence (3 + 1, 4 + 1 or 5 + 1) of the gym split, from today. */
+export function setGymCadence(cfg: Cfg, cadence: Cadence, today: string): PlanChange {
+  return store(cfg, today, (p) => {
+    if (!p.split) return 'Choose a split first.';
+    p.split.cadence = cadence;
+    return null;
+  });
+}
+/** Saves the cardio plan from today, or stops it (null): days before keep the sessions they had. */
+export function saveCardio(cfg: Cfg, cardio: CardioPlan | null, today: string): PlanChange {
+  return store(cfg, today, (p) => {
+    if (cardio === null) {
+      delete p.cardio;
+      return null;
+    }
+    const c = cleanCardio(cardio);
+    if (!c) return 'Check the cardio plan.';
+    p.cardio = c;
+    return null;
+  });
+}
+
+/* ---------- reading ---------- */
+/** The heavy legs days of a split: the weekdays whose session can be one with a squat, hinge, leg press or lunge. With
+ *  two sessions taking turns over three days (Full body 3), a weekday counts when either session can fall on it. */
+export function legsDays(plan: ExercisePlan | null): LegsDay[] {
+  const s = plan?.split;
+  if (!s?.weekdays.length) return [];
+  let sessions: (readonly { id: string }[])[] = [];
+  if (s.id === 'own') sessions = (plan?.own?.days ?? []).map((d) => d.items);
+  else {
+    const b = buildSplit(s.id, { place: s.place });
+    sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
+  }
+  if (!sessions.length) return [];
+  const n = sessions.length,
+    days = s.weekdays,
+    out: LegsDay[] = [];
+  days.forEach((day, i) => {
+    // Over enough weeks each position takes every session that the rotation brings to it.
+    const can = new Set<number>();
+    for (let w = 0; w < n; w++) can.add((w * days.length + i) % n);
+    if ([...can].some((k) => heavyLegs(sessions[k] ?? []))) out.push({ day });
+  });
+  return out;
+}
+/** The cardio plan on its calendar: with a gym split, the split's start and easier-week cadence, so the gym and
+ *  cardio share one set of easier weeks (r1 #9). */
+export function cardioCalendar(p: ExercisePlan): CardioPlan | null {
+  if (!p.cardio) return null;
+  return p.split ? { ...p.cardio, from: p.split.from, cadence: p.split.cadence } : p.cardio;
+}
+/** A clash across a mid-week change, with the session it is about and its date: ids can repeat within a week across
+ *  a change (plan A's c1 and plan B's c1), so the session itself is carried, and lists and cards key it by date:id. */
+export type CrossClash = Clash & { date: string; session: Planned };
+/** A cardio week as the days of it had it: `changed` is the day the latest plan in it took effect, when that was
+ *  mid-week, and `across` what each later plan's fixed sessions break next to the days before it (this week only). */
+export interface DatedWeek extends CardioWeek {
+  changed?: string;
+  across: CrossClash[];
+}
+/** The fixed sessions of a plan that started mid-week, next to a key session of the days before (consecutive dates). */
+function crossClashes(mine: readonly Planned[], before: readonly Planned[]): CrossClash[] {
+  const out: CrossClash[] = [];
+  for (const s of mine) {
+    if (!s.fixed || !s.key) continue;
+    const o = before.find((x) => x.key && Math.abs(diffD(x.date, s.date)) === 1);
+    if (o)
+      out.push({
+        kind: 'back-to-back',
+        id: s.id,
+        day: s.day,
+        other: o.day,
+        otherId: o.id,
+        moveTo: null,
+        canEase: s.act !== 'class',
+        date: s.date,
+        session: s,
+      });
+  }
+  return out;
+}
+/** The easier-week calendar a plan sets: the gym split's, else the cardio plan's; null with neither. */
+function calendarOf(p: ExercisePlan | null): { from: string; cadence: Cadence } | null {
+  if (p?.split) return { from: p.split.from, cadence: p.split.cadence };
+  return p?.cardio ? { from: p.cardio.from, cadence: p.cardio.cadence } : null;
+}
+/**
+ * The cardio week a date is in, Monday to Sunday, each day from the plan in effect that day. When the plan changed
+ * during the week, the days before the change keep the sessions they had, and the new plan works out the rest of the
+ * week around them as if they were fixed, so every rule and the hard budget hold across the change and the past never
+ * changes (r1 #1). A week frozen into the history's ledger reads what it had when frozen (r1 #4). Null when no cardio
+ * plan was in place on any of its days.
+ */
+export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedWeek | null {
+  const monday = wkStart(d),
+    dates = Array.from({ length: 7 }, (_, i) => addD(monday, i));
+  if (ledgerExercise(cfg, monday)) {
+    const sessions = dates.flatMap((x) => (ledgerExercise(cfg, x)?.cardio ?? []).map((f) => thawSession(f, x)));
+    return sessions.length
+      ? summed(
+          monday,
+          0,
+          0,
+          sessions.some((s) => s.easier),
+          sessions,
+          [],
+        )
+      : null;
+  }
+  const plans = dates.map((x) => exerciseOn(cfg, x)),
+    keys = plans.map((p) => JSON.stringify(p ?? null)),
+    // The week is easier or not as its Monday planned it (r2 #1), for every part of it, as easierOn reads the gym.
+    monCal = calendarOf(plans[0] ?? null),
+    // Each day's heavy legs, from that day's own plan (r2 #2).
+    legsOf = dates.map((x, i) => legsDays(plans[i] ?? null).some((l) => l.day === dow(x)));
+  let sessions: Planned[] = [],
+    across: CrossClash[] = [],
+    last: CardioWeek | null = null,
+    changed: string | undefined;
+  for (let a = 0; a < 7; ) {
+    let b = a;
+    while (b + 1 < 7 && keys[b + 1] === keys[a]) b++;
+    const p = plans[a] ?? null,
+      own = p ? cardioCalendar(p) : null,
+      cardio = own && monCal ? { ...own, ...monCal } : own,
+      start = dates[a] as string,
+      end = dates[b] as string;
+    if (a > 0) changed = start;
+    if (p && cardio) {
+      const w = weekPlan({
+          plan: cardio,
+          date: start,
+          // The days before the change: the legs they had; the rest: this plan's.
+          legs: [
+            ...dates.slice(0, a).flatMap((x, i) => (legsOf[i] ? [{ day: dow(x) }] : [])),
+            ...legsDays(p).filter((l) => !dates.slice(0, a).some((x) => dow(x) === l.day)),
+          ],
+          longest,
+          locked: sessions,
+          closed: dates.slice(0, a).map((x) => dow(x)),
+        }),
+        mine = w.sessions.filter((s) => s.date >= start && s.date <= end);
+      across = [...across, ...crossClashes(mine, sessions)];
+      sessions = [...sessions, ...mine];
+      last = w;
+    }
+    a = b + 1;
+  }
+  if (!last) return null;
+  const out = summed(monday, last.block, last.week, last.easier, sessions, across);
+  if (changed) out.changed = changed;
+  return out;
+}
+function summed(
+  monday: string,
+  block: number,
+  week: number,
+  easier: boolean,
+  sessions: Planned[],
+  across: CrossClash[],
+): DatedWeek {
+  const totals = sessions.reduce(
+    (t, s) => ({ mins: t.mins + (s.mins ?? 0), km: Math.round((t.km + (s.km ?? 0)) * 10) / 10 }),
+    { mins: 0, km: 0 },
+  );
+  return { monday, block, week, easier, sessions, hard: sessions.filter((s) => s.hard).length, totals, across };
+}
+/** The cardio sessions planned on a day, as the day had them, so a change (or compacting the history) never rewrites
+ *  past days. */
+export function cardioOn(cfg: Cfg, d: string, longest: Longest | null): Planned[] {
+  const f = ledgerExercise(cfg, d);
+  if (f) return f.cardio.map((x) => thawSession(x, d));
+  return (cardioWeek(cfg, d, longest)?.sessions ?? []).filter((s) => s.date === d);
+}
+/** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
+export function easierOn(cfg: Cfg, d: string): boolean {
+  const f = ledgerExercise(cfg, d);
+  if (f) return f.easier;
+  // One rule everywhere (r2 #1): a week is easier or not as its Monday planned it, so a change mid-week applies from
+  // the next week, and the screens, the coach and the frozen ledger (by Monday) always agree.
+  const m = wkStart(d);
+  return easierGymWeek(exerciseOn(cfg, m), m);
+}
+/** What compacting the history freezes for each day (history.ts Judge.exercise): its cardio sessions, whether its
+ *  week was an easier gym week, and the split chosen. Reads the plan given, history and all; each week is worked out
+ *  once. */
+export function exerciseJudge(cfg: Cfg, longestOf: (d: string) => Longest | null): NonNullable<Judge['exercise']> {
+  const weeks = new Map<string, DatedWeek | null>();
+  return (d) => {
+    const m = wkStart(d);
+    if (!weeks.has(m)) weeks.set(m, cardioWeek(cfg, m, longestOf(m)));
+    const f = ledgerExercise(cfg, d),
+      cardio = f ? f.cardio : (weeks.get(m)?.sessions ?? []).filter((s) => s.date === d).map(freezeSession);
+    return { cardio, easier: easierOn(cfg, d), split: exerciseOn(cfg, d)?.split ?? null };
+  };
+}
+/** The plan without its gym split from today (Pick a programme, or the coach's days card, r1 #5): no easier weeks or
+ *  legs days from a split it no longer follows. Unchanged when there is none. */
+export function clearSplit(cfg: Cfg, today: string): PlanChange {
+  if (!exerciseOf(cfg).plan?.split) return { ok: true, cfg };
+  return store(cfg, today, (p) => {
+    delete p.split;
+    return null;
+  });
+}
+/** The same, on a plan being changed in place (the caller dates the change). Says whether it removed one. */
+export function dropSplit(next: Cfg): boolean {
+  const { plan } = exerciseOf(next);
+  if (!plan?.split) return false;
+  const c = clone(plan);
+  delete c.split;
+  next.exercise = c;
+  return true;
+}
+/** What the cardio plan's fixed sessions break now, with the legs days of the split now. */
+export function cardioClashes(cfg: Cfg): Clash[] {
+  const p = exerciseOf(cfg).plan;
+  return p?.cardio ? clashes(p.cardio, legsDays(p)) : [];
+}

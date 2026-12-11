@@ -1,0 +1,564 @@
+// What an older version of the app, still cached on a phone, drops when it saves (L6 r1 #5, L5 r1 #14, unified at
+// the L4-L6 integration). Its own cleaning throws away what it doesn't know: saved over the account's copy, that would
+// undo a newer device's choices (an exercise split gone, study plans gone, a Pescatarian plan read as Vegetarian again,
+// meal reminders gone, cardio sessions and meal tick times gone).
+//
+// One mechanism for all of it: every save carries the format it was written in (`fmt`, a whole number; FMT is this
+// version's). Each thing a later version owns is listed with the format that introduced it (`since`). A save whose
+// format is below that cannot know it, so the stored copy's is carried forward in its place: by the Worker before it
+// cleans a save (api.ts putDoc), and by the app when this phone's own copy was last written by an older version
+// (docs.ts, sync.ts). A save at or above it is taken as it is, so a deliberate change made on a newer app always wins,
+// a removal included (undoing the first study plan change leaves no plans; clearing every reminder leaves none).
+// Format levels:
+// - 0: no marker at all. The production app (0f26c2c) is the only older app in the wild, and it predates all of the
+//   redesign, so a save with no format knows none of it.
+// - 1 (FMT_I): what the redesign's phases A to K added (no app of theirs ever shipped, so none sends 1 to 3): the plan's
+//   dated history and its ledger, goals, the coach's store, the trainer's answers, rewards, the meal ideas'
+//   preferences, the festive looks, a meal option's allergens, a skip's plan and a set's own weight.
+// - 4 (Phase L4): the exercise plan, an exercise's own rest, and cardio logs.
+// - 5 (Phase L5; L5's own marker `plans: 1` is read as 5): study plans, the 25/5 timer, and which plan a study block,
+//   tick, extra or timer is for, with a tick's real start and finish.
+// - 6 (Phase L6): diet type, meal times, what a meal option has, and meal tick times and the calorie note.
+// - 7 (Phase L2, built after L4 to L6): the display name and the set-up state (areas still to set up, Planner on).
+// - 8 (Phase L3): the work hours (dated), how food was tracked before Diet was switched off (set-up's `food`), and on
+//   a day: a workout's real start and finish, when a cardio session was done, and things planned at another time that
+//   day only.
+//
+// A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
+// against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
+// (basePlan). The same happens when the combined history would be over its size budget.
+//
+// The past never changes: for a dated key, its entries in the plan's history (and its part of the ledger) come from
+// the stored copy too, so the days gone by read exactly as before. Everything else in the save is the older app's
+// own, as it sent it, dated as it dated it.
+//
+// The app never carries over a change the person made on this version before the account's copy was seen, offline or
+// across a restart (L6 r2 #1, docs.ts): for a dated key they changed, only its past is carried (`changed`).
+// One exception, by design (int r1 nit 5): a key set offline and set back, the same day, to the value cleaning filled
+// in counts as unchanged (the day's changes merge into one, which then holds nothing for it), so the account's value
+// is taken, as after Undo. Only a key the older copy lacked is recorded at all: one it has, its app knew. A copy
+// with no history of its own (the production app's) starts from the account's history instead (basePlan), its
+// changes, the person's offline ones included, dated from the day it is combined.
+//
+// Decided (L6 r2 #3, the coordinator): the stored diet wins over an older app's save. An older app's answers sheet
+// can set its answers' diet, but that save is below the diet's format, so the stored diet type is carried forward and
+// the older app's diet answer is ignored (validate.ts makes the answers follow the diet type). Rare and transient: it
+// lasts only until that phone updates. The same holds for the study plans (integration): once stored, they win over
+// an older app's single study target and exam, which are worked out again from the plans (studyMirrors, settleStudy).
+import type { DocName } from '../limits.ts';
+import { addD } from './dates.ts';
+import { type DatedCfg, MAX_HISTORY_BYTES, stable, versionOn, withHistory } from './history.ts';
+import { plansStored, withStudyPlans } from './studyplans.ts';
+import type { Cfg } from './types.ts';
+import { cleanCfg, cleanDoc } from './validate.ts';
+
+/** The format this version writes with every save (and with this phone's copy of each document). */
+export const FMT = 8;
+/** The formats that introduced what is carried. */
+export const FMT_I = 1,
+  FMT_L4 = 4,
+  FMT_L5 = 5,
+  FMT_L6 = 6,
+  FMT_L2 = 7,
+  FMT_L3 = 8;
+/** The highest format a save may claim (anything above is junk, read as no format). */
+const FMT_MAX = 1000;
+
+/** A plan key a later version owns: where it is (`path`: on the plan, in settings, or deeper); `dated`: kept in the
+ *  plan's history (and `ledger`: its part of the ledger, for days compacted away). `top`: on the plan itself. */
+export interface Owned {
+  k: string;
+  since: number;
+  path: readonly string[];
+  dated?: true;
+  top?: true;
+  ledger?: string;
+}
+const top = (k: string, since: number, more: Partial<Owned> = {}): Owned => ({
+  k,
+  since,
+  path: [k],
+  top: true,
+  ...more,
+});
+const set = (k: string, since: number, more: Partial<Owned> = {}): Owned => ({
+  k,
+  since,
+  path: ['settings', k],
+  ...more,
+});
+/** The plan keys later versions own, each with the format that introduced it. */
+export const OWNED: readonly Owned[] = [
+  top('goals', FMT_I),
+  top('coach', FMT_I),
+  top('trainer', FMT_I),
+  top('rewards', FMT_I),
+  { k: 'ideas', since: FMT_I, path: ['settings', 'mealPrefs', 'ideas'] },
+  top('exercise', FMT_L4, { dated: true, ledger: 'ex' }),
+  set('studyPlans', FMT_L5, { dated: true, ledger: 'examRefs' }),
+  set('pom', FMT_L5),
+  set('diet', FMT_L6, { dated: true }),
+  set('mealTimes', FMT_L6),
+  set('name', FMT_L2),
+  set('setup', FMT_L2),
+  set('work', FMT_L3, { dated: true }),
+];
+/** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
+ *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
+ *  name), what it has (L6), an exercise's own rest (same id, L4), a study block's plan (same id and kind, L5), how food
+ *  was tracked before Diet was switched off (set-up's `food`, L3; the format-7 app keeps set-up without it). And the
+ *  plan's history itself, which a save below format 1 doesn't have (basePlan). */
+export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
+  { k: 'history', since: FMT_I },
+  { k: 'look', since: FMT_I },
+  { k: 'meal.allergens', since: FMT_I },
+  { k: 'meal.has', since: FMT_L6 },
+  { k: 'exercise.rest', since: FMT_L4 },
+  { k: 'block.p', since: FMT_L5 },
+  { k: 'setup.food', since: FMT_L3 },
+];
+/** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
+export const OWNED_MEAL: readonly { k: string; since: number }[] = [
+  { k: 'at', since: FMT_L6 },
+  { k: 'nokcal', since: FMT_L6 },
+];
+/** Fields of a day later versions own, kept for a day saved without them: its cardio sessions (L4); a skip's plan
+ *  (same skip, same day moved to); a set's own weight (same set, same weight and reps); a tick's plan and real times
+ *  (same tick, same kind and minutes, L5); an extra's plan (same id and kind, L5); a running timer's plan, 25/5 mode
+ *  and what it was started on (same start, L5). */
+export const OWNED_DAY: readonly { k: string; since: number }[] = [
+  { k: 'skip.plan', since: FMT_I },
+  { k: 'set.t', since: FMT_I },
+  { k: 'cardio', since: FMT_L4 },
+  { k: 'tick', since: FMT_L5 },
+  { k: 'extra.p', since: FMT_L5 },
+  { k: 'run', since: FMT_L5 },
+  { k: 'gym.time', since: FMT_L3 },
+  { k: 'cardio.at', since: FMT_L3 },
+  { k: 'day.at', since: FMT_L3 },
+];
+/** The most one carried value may take (well above what any of them needs). */
+export const MAX_CARRY_BYTES = 50_000;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+const small = (v: unknown): boolean => {
+  try {
+    return JSON.stringify(v).length <= MAX_CARRY_BYTES;
+  } catch {
+    return false;
+  }
+};
+const owned = (k: string): Owned | undefined => OWNED.find((o) => o.k === k);
+const isMonth = (name: unknown): boolean => typeof name === 'string' && name.startsWith('m-');
+
+/**
+ * The format a save (or this phone's stored copy) was written in: `fmt` when it is a whole number from 1 up; L5's
+ * `plans: 1` as format 5; anything else (none, junk: '6', 6.5, -1, null, an object) as 0, an older app's, so nothing
+ * the account holds can be dropped by a save that can't say what it knows.
+ */
+export function saveFmt(v: unknown): number {
+  if (!isObj(v)) return 0;
+  const f = v.fmt;
+  if (typeof f === 'number' && Number.isInteger(f) && f >= 1 && f <= FMT_MAX) return f;
+  return v.plans === 1 ? FMT_L5 : 0;
+}
+/** What a save of this format can't know, for a document: the plan's keys, or a month's fields (days and meals). */
+export function unknownTo(name: DocName | string, fmt: number): string[] {
+  if (name === 'cfg') return [...OWNED, ...OWNED_ITEMS].filter((o) => fmt < o.since).map((o) => o.k);
+  if (isMonth(name)) return [...OWNED_DAY, ...OWNED_MEAL].filter((o) => fmt < o.since).map((o) => o.k);
+  return [];
+}
+/** Whether a save may need the stored copy to carry anything (so the Worker reads and parses it only then). */
+export const needsStored = (name: DocName | string, fmt: number): boolean => unknownTo(name, fmt).length > 0;
+
+/** An owned plan key's value (undefined: not there). */
+export function ownedValue(c: unknown, k: string): unknown {
+  let at: unknown = c;
+  for (const p of owned(k)?.path ?? ['settings', k]) at = isObj(at) ? at[p] : undefined;
+  return at;
+}
+/** Puts an owned plan key's value in place (on a copy made along the way, so the plan given is never changed). */
+function putOwned(c: Obj, k: string, v: unknown): void {
+  const path = owned(k)?.path ?? ['settings', k];
+  let at = c;
+  for (const p of path.slice(0, -1)) {
+    const next = isObj(at[p]) ? { ...(at[p] as Obj) } : {};
+    at[p] = next;
+    at = next;
+  }
+  at[path[path.length - 1] as string] = v;
+}
+/** Whether a change's "before" holds an owned dated key. */
+export function beforeHas(before: unknown, k: string): boolean {
+  if (!isObj(before)) return false;
+  if (owned(k)?.top) return Object.hasOwn(before, k);
+  return isObj(before.settings) && Object.hasOwn(before.settings, k);
+}
+
+/**
+ * A save (a document's data, before cleaning) with what it can't know carried forward from the stored copy (cleaned,
+ * as stored): for the plan, each owned key in `keys` (the stored value, or none when the stored copy has none) with,
+ * for a dated one, its entries in the history and its part of the ledger; for a month, each day's `keys` fields (a day
+ * saved without its cardio sessions gets the stored ones), and each logged meal's when the same meal (same slot, name
+ * and numbers) is saved without them. The save given is never changed; junk in, junk out (the caller cleans the
+ * result). `keys` defaults to everything (a save with no format).
+ */
+export function carryForward(
+  name: DocName | string,
+  incoming: unknown,
+  stored: unknown,
+  keys: readonly string[] = unknownTo(name, 0),
+  changed: Readonly<Record<string, string>> = {},
+): unknown {
+  if (!isObj(incoming) || !isObj(stored)) return incoming;
+  if (name === 'cfg') return carryPlan(incoming, stored, keys, changed);
+  if (isMonth(name)) return carryMonth(incoming, stored, keys);
+  return incoming;
+}
+
+/** `changed`: dated keys the app's older copy lacked but the person has changed since on this version (sync.ts), with
+ *  the value cleaning had filled in (as stable JSON). Their live value stays the person's; their past is still the
+ *  account's: its history entries from before the person's first change come back, and the filled-in value recorded
+ *  as "before" that change is put right to what the account had on the day before it. */
+function carryPlan(
+  incoming: Obj,
+  stored: Obj,
+  keys: readonly string[],
+  changed: Readonly<Record<string, string>>,
+): Obj {
+  const now = keys.filter((k) => owned(k)),
+    past = Object.keys(changed).filter((k) => owned(k)?.dated && !now.includes(k));
+  const items = keys.some((k) => OWNED_ITEMS.some((o) => o.k === k));
+  if ((!now.length && !past.length && !items) || !isObj(incoming.settings) || !isObj(stored.settings)) return incoming;
+  const out = { ...incoming, settings: { ...incoming.settings } } as Obj & { settings: Obj };
+  for (const k of now) {
+    const v = ownedValue(stored, k);
+    // None stored (the account never had it): the save's own is left as it is.
+    if (v !== undefined && small(v)) putOwned(out, k, copy(v));
+  }
+  carryItems(out, stored, keys);
+  // A save below format 1 has no history of its own: the caller starts it from the stored one (basePlan).
+  if (keys.includes('history')) {
+    delete out.history;
+    return out;
+  }
+  const dated = [...now.filter((k) => owned(k)?.dated), ...past];
+  if (dated.length) {
+    const fake: Record<string, string> = {};
+    for (const k of past) fake[k] = changed[k] as string;
+    const h = carryHistory(incoming.history, stored, dated, now, fake);
+    // Over the history's budget (null): none here, so the caller starts from the stored one, the past kept whole.
+    if (h === null) delete out.history;
+    else if (h !== undefined) out.history = h;
+  }
+  return out;
+}
+
+/** The items' owned parts (OWNED_ITEMS), put back where the same item comes back without them. */
+function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly string[]): void {
+  const st = isObj(stored.settings) ? stored.settings : {};
+  // The production app reads a festive look as the default (berry): the look unlocked stays.
+  if (keys.includes('look') && (st.look === 'festive' || st.look === 'festiveDark') && out.settings.look === 'berry')
+    out.settings.look = st.look;
+  const meal = ['meal.allergens', 'meal.has'].filter((k) => keys.includes(k)),
+    fields = (k: string): string[] => (k === 'meal.allergens' ? ['allergens', 'none'] : ['has']);
+  if (meal.length && isObj(out.meals) && isObj(stored.meals)) {
+    const meals = (out.meals = { ...out.meals });
+    for (const [slot, list] of Object.entries(meals)) {
+      const was = (stored.meals as Obj)[slot];
+      if (!Array.isArray(list) || !Array.isArray(was)) continue;
+      meals[slot] = list.map((m) => {
+        const o = was.find((x) => isObj(x) && isObj(m) && x.id === m.id && x.n === m.n);
+        if (!isObj(m) || !isObj(o)) return m;
+        const add = meal.flatMap(fields).filter((f) => !Object.hasOwn(m, f) && Object.hasOwn(o, f) && small(o[f]));
+        return add.length ? { ...m, ...Object.fromEntries(add.map((f) => [f, copy(o[f])])) } : m;
+      });
+    }
+  }
+  if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
+    const ws = (out.workouts = { ...out.workouts });
+    for (const [k, w] of Object.entries(ws)) {
+      const was = (stored.workouts as Obj)[k];
+      if (!isObj(w) || !Array.isArray(w.items) || !isObj(was) || !Array.isArray(was.items)) continue;
+      ws[k] = {
+        ...w,
+        items: w.items.map((e) => {
+          const o = (was.items as unknown[]).find((x) => isObj(x) && isObj(e) && x.id === e.id);
+          return isObj(e) && isObj(o) && !Object.hasOwn(e, 'rest') && typeof o.rest === 'number'
+            ? { ...e, rest: o.rest }
+            : e;
+        }),
+      };
+    }
+  }
+  // How food was tracked when Diet was switched off: set-up saved again without it (format 7 cleans it away).
+  if (keys.includes('setup.food') && isObj(out.settings.setup) && isObj(st.setup)) {
+    const food = st.setup.food;
+    if (!Object.hasOwn(out.settings.setup, 'food') && typeof food === 'string')
+      out.settings.setup = { ...out.settings.setup, food };
+  }
+  if (keys.includes('block.p') && isObj(out.schedule) && isObj(stored.schedule)) {
+    const sc = (out.schedule = { ...out.schedule });
+    for (const [w, list] of Object.entries(sc)) {
+      const was = (stored.schedule as Obj)[w];
+      if (!Array.isArray(list) || !Array.isArray(was)) continue;
+      sc[w] = list.map((b) => {
+        const o = was.find((x) => isObj(x) && isObj(b) && x.id === b.id && x.kind === b.kind);
+        return isObj(b) && isObj(o) && !Object.hasOwn(b, 'p') && typeof o.p === 'string' ? { ...b, p: o.p } : b;
+      });
+    }
+  }
+}
+
+type Change = { on: string; before: Obj & { settings?: Obj } };
+const changesOf = (h: unknown): Change[] | null =>
+  isObj(h) && h.v === 1 && Array.isArray(h.changes)
+    ? (h.changes.filter((c) => isObj(c) && typeof c.on === 'string' && isObj(c.before)) as Change[])
+    : null;
+/** A change's "before" of an owned key, and putting one there. */
+const beforeOf = (b: Change['before'], k: string): unknown =>
+  owned(k)?.top ? b[k] : isObj(b.settings) ? b.settings[k] : undefined;
+function setBefore(b: Change['before'], k: string, v: unknown): void {
+  if (owned(k)?.top) b[k] = v;
+  else (b.settings ??= {})[k] = v;
+}
+function dropBefore(b: Change['before'], k: string): void {
+  if (owned(k)?.top) delete b[k];
+  else if (isObj(b.settings)) {
+    delete b.settings[k];
+    if (!Object.keys(b.settings).length) delete b.settings;
+  }
+}
+/** The filled-in value a change recorded as "before" (the exercise plan's is kept whole when there was none). */
+const recorded = (b: Change['before'], k: string): unknown => {
+  const v = beforeOf(b, k);
+  return owned(k)?.top ? (isObj(v) && Object.hasOwn(v, 'whole') ? (v.whole ?? null) : undefined) : (v ?? null);
+};
+/** The account's value of a key on a date, as its plan's history has it (null for none). */
+function accountOn(stored: Obj, k: string, d: string): unknown {
+  try {
+    const v = versionOn(stored as unknown as Cfg, d);
+    return (owned(k)?.top ? v.exercise : (v.settings as unknown as Obj)[k]) ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The incoming history with the stored history's entries for the dated keys: for `replace` (a save that can't know
+ * them), its own entries go and the stored ones take their place, into the change of the same day or as a change of
+ * their own in date order; for the `fake` keys (changed by the person since), only the stored entries up to their first
+ * change, whose filled-in "before" is put right. The ledger's parts for those keys come from the stored copy too.
+ * Undefined to leave the history as it is.
+ */
+function carryHistory(
+  incoming: unknown,
+  stored: Obj,
+  keys: readonly string[],
+  replace: readonly string[],
+  fake: Readonly<Record<string, string>>,
+): unknown | null {
+  // A history of another version is left as the save has it; none at all: the caller starts from the stored one.
+  if (!changesOf(incoming)) return undefined;
+  const old = changesOf(stored.history) ?? [],
+    out = copy(isObj(incoming) ? incoming : { v: 1, changes: [] }) as { v: 1; changes: Change[]; ledger?: unknown };
+  out.changes = changesOf(out) ?? [];
+  for (const c of out.changes) for (const k of replace) dropBefore(c.before, k);
+  // The person's first change of each changed key made here (the earliest in this copy's history: the older copy had
+  // none), found before the account's entries are put in. The account's entries from then on are not this copy's past.
+  const first = new Map<string, Change>();
+  for (const k of Object.keys(fake)) {
+    const c = out.changes
+      .filter((x) => beforeHas(x.before, k))
+      .reduce<Change | undefined>((a, x) => (!a || x.on < a.on ? x : a), undefined);
+    if (c) first.set(k, c);
+  }
+  for (const k of keys) {
+    const until = first.get(k)?.on;
+    for (const o of old) {
+      if (!beforeHas(o.before, k) || (until !== undefined && o.on > until)) continue;
+      let at = out.changes.find((c) => c.on === o.on);
+      if (!at) {
+        at = { on: o.on, before: {} };
+        out.changes.push(at);
+      }
+      if (!beforeHas(at.before, k)) setBefore(at.before, k, copy(beforeOf(o.before, k)));
+    }
+  }
+  // That first change recorded the filled-in value as "before": the account's value on the day before it was the real
+  // one.
+  for (const [k, c] of first) {
+    if (stable(recorded(c.before, k)) !== fake[k]) continue;
+    const real = accountOn(stored, k, addD(c.on, -1));
+    if (real === undefined) continue;
+    setBefore(c.before, k, owned(k)?.top ? { whole: copy(real) } : copy(real));
+  }
+  out.changes = out.changes.filter((c) => Object.keys(c.before).length);
+  out.changes.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+  // The ledger's parts for these keys (what days compacted away read from them) are the account's.
+  const ledger = isObj(stored.history) ? stored.history.ledger : undefined;
+  if (isObj(out.ledger) && isObj(ledger))
+    for (const k of keys) {
+      const part = owned(k)?.ledger;
+      if (!part) continue;
+      if (Object.hasOwn(ledger, part) && small(ledger[part])) out.ledger[part] = copy(ledger[part]);
+      else if (replace.includes(k)) delete out.ledger[part];
+    }
+  return JSON.stringify(out).length <= MAX_HISTORY_BYTES ? out : null;
+}
+
+const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
+  const has = (k: string): boolean => keys.includes(k),
+    mealKeys = OWNED_MEAL.filter((o) => has(o.k)).map((o) => o.k);
+  if (!OWNED_DAY.some((o) => has(o.k)) && !mealKeys.length) return incoming;
+  let out: Obj | null = null;
+  const edit = (d: string): Obj => {
+    out ??= { ...incoming };
+    if (out[d] === incoming[d]) out[d] = { ...(incoming[d] as Obj) };
+    return out[d] as Obj;
+  };
+  /** Fields of `o` that `m` lacks, to add. */
+  const missing = (m: Obj, o: Obj, fs: readonly string[]): string[] =>
+    fs.filter((f) => !Object.hasOwn(m, f) && Object.hasOwn(o, f) && small(o[f]));
+  const withFields = (m: Obj, o: Obj, fs: readonly string[]): Obj => ({
+    ...m,
+    ...Object.fromEntries(fs.map((f) => [f, copy(o[f])])),
+  });
+  for (const [d, day] of Object.entries(incoming)) {
+    const was = stored[d];
+    if (!isObj(day) || !isObj(was)) continue;
+    // Phase L4's cardio sessions: a save that can't know them never removed them.
+    if (has('cardio') && !Object.hasOwn(day, 'cardio') && Object.hasOwn(was, 'cardio') && small(was.cardio))
+      edit(d).cardio = copy(was.cardio);
+    // A tick's plan and real times (L5): the same tick, of the same kind and minutes, saved again without them.
+    if (has('tick') && isObj(day.t) && isObj(was.t)) {
+      let t: Obj | null = null;
+      for (const [id, x] of Object.entries(day.t)) {
+        const o = was.t[id];
+        if (!isObj(x) || !isObj(o) || x.k !== o.k || x.m !== o.m) continue;
+        const add = missing(x, o, ['p', 's', 'e']);
+        if (add.length) (t ??= { ...day.t })[id] = withFields(x, o, add);
+      }
+      if (t) edit(d).t = t;
+    }
+    // An extra's plan (L5): the same extra (id and kind) saved again without it.
+    if (has('extra.p') && Array.isArray(day.extra) && Array.isArray(was.extra)) {
+      let changed = false;
+      const list = day.extra.map((x) => {
+        const o = (was.extra as unknown[]).find((y) => isObj(y) && isObj(x) && y.id === x.id && y.kind === x.kind);
+        if (!isObj(x) || !isObj(o) || !missing(x, o, ['p']).length) return x;
+        changed = true;
+        return withFields(x, o, ['p']);
+      });
+      if (changed) edit(d).extra = list;
+    }
+    // A skip the plan made (Phase I): the same skip, to the same day, saved again without it.
+    if (has('skip.plan') && isObj(day.skip) && isObj(was.skip)) {
+      let sk: Obj | null = null;
+      for (const [id, x] of Object.entries(day.skip)) {
+        const o = was.skip[id];
+        if (isObj(x) && isObj(o) && x.to === o.to && missing(x, o, ['plan']).length)
+          (sk ??= { ...day.skip })[id] = withFields(x, o, ['plan']);
+      }
+      if (sk) edit(d).skip = sk;
+    }
+    // A running timer's plan, 25/5 mode and what it was started on (L5): the same timer (same start).
+    if (has('run') && isObj(day.run) && isObj(was.run) && day.run.at === was.run.at) {
+      const add = missing(day.run, was.run, ['p', 'pom', 'had']);
+      if (add.length) edit(d).run = withFields(day.run, was.run, add);
+    }
+    // Phase L3: a workout's real start and finish: the same workout (same choice) saved again without them.
+    if (has('gym.time') && isObj(day.gym) && isObj(was.gym) && day.gym.choice === was.gym.choice) {
+      const add = missing(day.gym, was.gym, ['s', 'e']);
+      if (add.length) edit(d).gym = withFields((edit(d).gym as Obj | undefined) ?? day.gym, was.gym, add);
+    }
+    // Phase L3: when a cardio session was done: the same session (same id) saved again without it.
+    if (has('cardio.at') && Array.isArray(day.cardio) && Array.isArray(was.cardio)) {
+      let changed = false;
+      const list = day.cardio.map((x) => {
+        const o = (was.cardio as unknown[]).find((y) => isObj(y) && isObj(x) && y.id === x.id);
+        if (!isObj(x) || !isObj(o) || !missing(x, o, ['at']).length) return x;
+        changed = true;
+        return withFields(x, o, ['at']);
+      });
+      if (changed) edit(d).cardio = list;
+    }
+    // Phase L3: things planned at another time that day only: a day saved without them never moved them back.
+    if (has('day.at') && !Object.hasOwn(day, 'at') && isObj(was.at) && small(was.at)) edit(d).at = copy(was.at);
+    // A set's own weight (typed, or last time's tapped in): the same set, with the same weight and reps.
+    if (has('set.t') && isObj(day.gym) && isObj(day.gym.sets) && isObj(was.gym) && isObj(was.gym.sets)) {
+      let sets: Obj | null = null;
+      for (const [ex, list] of Object.entries(day.gym.sets)) {
+        const old = (was.gym.sets as Obj)[ex];
+        if (!Array.isArray(list) || !Array.isArray(old)) continue;
+        let hit = false;
+        const next = list.map((x, i) => {
+          const o = old[i];
+          if (!isObj(x) || !isObj(o) || x.w !== o.w || x.r !== o.r || !missing(x, o, ['t']).length) return x;
+          hit = true;
+          return withFields(x, o, ['t']);
+        });
+        if (hit) (sets ??= { ...day.gym.sets })[ex] = next;
+      }
+      if (sets) {
+        // Onto the workout as carried so far (its real times, L3).
+        const g = edit(d).gym;
+        edit(d).gym = { ...(isObj(g) ? g : day.gym), sets };
+      }
+    }
+    if (!mealKeys.length || !isObj(day.meals) || !isObj(was.meals)) continue;
+    for (const s of SLOTS) {
+      const m = day.meals[s],
+        o = was.meals[s];
+      // The same meal: logged, with the same name and numbers (an older app saving it again).
+      if (!isObj(m) || !isObj(o) || m.done !== true || o.done !== true) continue;
+      if (m.n !== o.n || m.kcal !== o.kcal || m.p !== o.p) continue;
+      const add = missing(m, o, mealKeys);
+      if (!add.length) continue;
+      const nd = edit(d);
+      nd.meals = { ...(nd.meals as Obj), [s]: withFields(m, o, add) };
+    }
+  }
+  return out ?? incoming;
+}
+
+/**
+ * A plan an older save sent, after carrying (cleaned), with no history of its own while the stored plan has one (a
+ * save below format 1, or the combined history over its budget): it starts from the stored history and ledger, and
+ * whatever it changed against the stored plan is a change made `today`. So no day gone by reads differently; only the
+ * older app's own changes are dated today rather than the day it made them. The plan given otherwise.
+ */
+export function basePlan(c: Cfg, stored: Cfg, today: string): Cfg {
+  if ((c as DatedCfg).history !== undefined || (stored as DatedCfg).history === undefined) return c;
+  return withHistory(stored, copy(c), today);
+}
+/**
+ * What the Worker stores for an older app's save of a document (format `fmt` below this version's, the stored copy
+ * as stored): what it can't know carried forward, cleaned by the rules the app uses, its plan started from the stored
+ * history when it has none of its own, and the old single study target and exam worked out from carried study plans.
+ */
+export function carrySave(name: DocName, incoming: unknown, stored: unknown, fmt: number, today: string): unknown {
+  const keys = unknownTo(name, fmt),
+    data = cleanDoc(name, { t: 1, data: carryForward(name, incoming, stored, keys) }).data;
+  if (name !== 'cfg' || !isObj(stored)) return data;
+  let c = basePlan(data as Cfg, cleanCfg(stored), today);
+  if (keys.includes('studyPlans')) c = settleStudy(c, today);
+  return c;
+}
+
+/**
+ * After the study plans were carried into an older app's plan (cleaned): the old single study target and exam it
+ * sent are worked out again from the plans (studyMirrors), as a change made `today` (so the days gone by read as they
+ * did). The plans are never changed: they win over the older app's study target and exam (the decision above). The
+ * plan given when nothing differs, or the plans aren't stored.
+ */
+export function settleStudy(c: Cfg, today: string): Cfg {
+  const s = c.settings;
+  if (!plansStored(s) || !s.studyPlans) return c;
+  const next = withStudyPlans(s, s.studyPlans, today);
+  if (next.studyMin === s.studyMin && next.exam === s.exam && next.examName === s.examName) return c;
+  return withHistory(c, { ...copy(c), settings: next }, today);
+}

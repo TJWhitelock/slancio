@@ -44,11 +44,14 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Start here');
   await expect(hero.locator('.next .over')).toHaveText('Now · 12:00–12:30');
   await expect(page.locator('ul.timeline li.row.next')).toContainText('Fixtureblock Reading');
-  // The ring says what it shows, in words, and its key opens on tap.
-  const ringBtn = page.getByRole('button', { name: /^\d+ of \d+ done today/ });
+  // Day one's ring counts the getting-started steps the card lists (L1 r1a #9).
+  await expect(hero.getByRole('img', { name: /^0 of \d+ steps done$/ })).toBeVisible();
+  // Any other day has the day's ring: it says what it shows, in words, and its key opens on tap.
+  await page.locator('.dayb').nth(1).click();
+  const ringBtn = page.getByRole('button', { name: /^\d+ of \d+ done on this day/ });
   await expect(ringBtn).toBeVisible();
   await ringBtn.click();
-  for (const part of ['Plan', 'Train', 'Eat', 'Move'])
+  for (const part of ['Plan', 'Exercise', 'Diet', 'Move'])
     await expect(page.locator('.ringkey').getByText(part)).toBeVisible();
   // Monday of this week: meals sit among the blocks, and waking up is a marker, not a tick.
   await page.locator('.dayb').first().click();
@@ -56,8 +59,9 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   const labels = await tl.locator('li .what').allInnerTexts();
   const at = (t: string) => labels.findIndex((x) => x.includes(t));
   expect(at('Wake up')).toBeGreaterThanOrEqual(0);
-  expect(at('Greek yoghurt')).toBeGreaterThan(at('Wake up'));
-  expect(at('Stir-fry')).toBeGreaterThan(at('Greek yoghurt'));
+  // Meals are ideas now (Phase I): each row says which meal it is, and that it isn't logged yet.
+  expect(at('Breakfast')).toBeGreaterThan(at('Wake up'));
+  expect(at('Dinner')).toBeGreaterThan(at('Breakfast'));
   const wake = tl.locator('li.row', { hasText: 'Wake up' });
   await expect(wake.locator('.tick')).toHaveCount(0);
   await expect(wake.locator('button[aria-pressed]')).toHaveCount(0);
@@ -66,9 +70,14 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   await wake.locator('button.rowbtn').click();
   await expect(page.locator('#sheet').getByRole('heading', { name: 'Wake up' })).toBeVisible();
   await page.keyboard.press('Escape');
-  // Ticking a row adds one to the ring's count (there is no second count in a sticky bar any more).
+  // Ticking a row adds one to the day's count (there is no second count in a sticky bar any more). Read from the week
+  // strip, which says it for the chosen day: on day one the hero's ring counts the getting-started steps (L1 r1a #9).
   const count = async () =>
-    Number(((await page.locator('.todayhero .ringbtn').getAttribute('aria-label')) ?? '').match(/^(\d+) of/)?.[1]);
+    Number(
+      ((await page.locator('.daynav .dayb[aria-current="true"] .sr').textContent()) ?? '').match(
+        /(\d+) of \d+ done/,
+      )?.[1],
+    );
   const before = await count();
   const row = tl.locator('li.row:not(.done) > button.rowbtn[aria-pressed]').first();
   const what = (await row.locator('.what').innerText()).trim();
@@ -81,21 +90,21 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   await page.context().close();
 });
 
-test('the tabs are Today, Study, Train, Eat and Progress, and Settings is behind the initial', async ({
+test('the tabs are Today, Exercise, Study and Diet, and You (with Settings) is behind the initial', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const names = await page.locator('#tabs button').allInnerTexts();
-  expect(names.map((n) => n.trim())).toEqual(['Today', 'Study', 'Train', 'Eat', 'Progress']);
+  expect(names.map((n) => n.trim())).toEqual(['Today', 'Exercise', 'Study', 'Diet']);
   // The tabs share the bar evenly, however many there are.
   const widths = await page
     .locator('#tabs button')
     .evaluateAll((b) => b.map((x) => Math.round(x.getBoundingClientRect().width)));
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   // The initial of the signed-in email, as a real button with a name.
-  const me = page.getByRole('button', { name: 'Settings' });
+  const me = page.getByRole('button', { name: 'You', exact: true });
   await expect(me).toHaveText('H');
   // Measured once the screen has finished coming in, so nothing is mid-animation.
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
@@ -104,22 +113,70 @@ test('the tabs are Today, Study, Train, Eat and Progress, and Settings is behind
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await me.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-  // Settings covers the tabs (no tab bar, no initial button) until Done, which gives the focus back to the initial.
+  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeFocused();
+  // You covers the tabs (no tab bar, no initial button) until Done, which gives the focus back to the initial.
   await expect(page.locator('#tabs')).toHaveCount(0);
   await expect(me).toHaveCount(0);
+  expect(page.url()).toMatch(/#you$/);
+  // Settings is a row on You, with a way back to You and Done for the whole layer.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to You' }).click();
+  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeAttached();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(me).toBeFocused();
   // Each tab opens its screen, and old links still work: Home now opens Today.
-  await page.click('#tabs button:has-text("Train")');
-  expect(page.url()).toMatch(/#gym$/);
-  await page.click('#tabs button:has-text("Eat")');
-  expect(page.url()).toMatch(/#food$/);
+  await page.click('#tabs button:has-text("Exercise")');
+  expect(page.url()).toMatch(/#exercise$/);
+  await page.click('#tabs button:has-text("Diet")');
+  expect(page.url()).toMatch(/#diet$/);
   await page.click('#tabs button:has-text("Study")');
   expect(page.url()).toMatch(/#study$/);
   await expect(page.getByRole('region', { name: 'Study timer' })).toBeVisible();
   await page.goto('/#home');
   await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
+  // Phase L1: the old tab addresses open the renamed tabs, and Progress's opens You.
+  for (const [h, t] of [
+    ['#gym', 'Exercise'],
+    ['#train', 'Exercise'],
+    ['#food', 'Diet'],
+    ['#eat', 'Diet'],
+  ] as const) {
+    await page.goto(`/${h}`);
+    await expect(page.locator('#tabs button[aria-current="page"]'), h).toHaveText(t);
+  }
+  await page.goto('/#progress');
+  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeAttached();
+  await expect(page.locator('#tabs')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');
+  await page.context().close();
+});
+
+test('no title on a tab: one line about it and the initial; the heading is there for screen readers', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL);
+  const head = page.locator('#app .pagehead');
+  for (const [t, line] of [
+    ['Today', /good week/],
+    // L1 r1a #6: never what is under it (the card, the Programme row, Diet's hero), so Exercise can be empty.
+    ['Exercise', /^(Last workout .+|Week \d+ of \d+.*)?$/],
+    ['Study', /this week$/],
+    ['Diet', /^\d+ of \d+ protein days this week$/],
+  ] as const) {
+    await page.click(`#tabs button:has-text("${t}")`);
+    // The tab's name is the page's heading, read out but not drawn (Option A: the tab bar says where you are).
+    const h1 = page.getByRole('heading', { level: 1, name: t });
+    await expect(h1).toBeAttached();
+    expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+    await expect(head.locator('.ctx'), t).toHaveText(line);
+    // No "date · Week x of y" line any more.
+    await expect(head.locator('.over')).toHaveCount(0);
+    // The week strip is on Today only.
+    await expect(page.locator('.daynav')).toHaveCount(t === 'Today' ? 1 : 0);
+  }
   await page.context().close();
 });
 
@@ -207,7 +264,7 @@ test('the gym row opens Train in one tap, and "not training" is in its menu and 
   // The hold is over: from the keyboard, the row is a plain button again (Enter opens Train).
   await expect(gym.locator('button.rowbtn')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Train');
+  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
   await page.click('#tabs button:has-text("Today")');
   // A right click (the context-menu key does the same) opens it too.
   await gym.locator('button.rowbtn').click({ button: 'right' });
@@ -219,11 +276,15 @@ test('the gym row opens Train in one tap, and "not training" is in its menu and 
   await gym.getByRole('button', { name: 'Undo' }).click();
   await expect(gym).not.toHaveClass(/\bdone\b/);
   await gym.locator('button.rowbtn').click();
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Train');
-  // Train says "not training" too, in plain sight (a hold or a right click is not for everyone).
-  await page.locator('#app').getByRole('button', { name: 'Not training today' }).click();
+  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
+  // Exercise says "not training" too, behind its hero's "···" (Phase L1; a hold or a right click is not for everyone).
+  await page.locator('#app .traincard').getByRole('button', { name: 'More for this workout' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Not training today' }).click();
+  await expect(page.locator('#sheet')).toBeHidden();
   await expect(page.locator('#app')).toContainText(/Rest day/);
-  await expect(page.locator('#app').getByRole('button', { name: 'Not training today' })).toHaveCount(0);
+  await page.locator('#app .traincard').getByRole('button', { name: 'More for this workout' }).click();
+  await expect(page.locator('#sheet').getByRole('button', { name: 'Not training today' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.click('#tabs button:has-text("Today")');
   await expect(gym).toHaveClass(/\bdone\b/);
   await expect(gym).toContainText('Not training today');

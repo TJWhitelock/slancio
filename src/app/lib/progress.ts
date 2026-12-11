@@ -5,7 +5,8 @@ import { addD, diffD } from '../../shared/model/dates.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { knownExercises } from './exercises.ts';
 import { signed } from './home.ts';
-import { onPlan, tracking } from './plan.ts';
+import { onPlan } from './plan.ts';
+import { trackingOn } from './dated.ts';
 import { exerciseNames, liftSessions, type Pt } from './stats.ts';
 import { setText } from './train.ts';
 
@@ -70,7 +71,7 @@ export function hasAnyData(): boolean {
       Object.values(r.meals ?? {}).some((m) => m?.done) ||
       r.gym?.done ||
       Object.keys(r.gym?.sets ?? {}).length ||
-      anyHabit(r) ||
+      anyHabit(r, d) ||
       r.brisk ||
       r.w ||
       r.mfp ||
@@ -153,7 +154,7 @@ export function summary(from: string, to: string, r7?: Pt[]): string | null {
     if (c !== 0) parts.push(`${label} ${c < 0 ? 'down' : 'up'} ${Math.abs(c)} ${unit}`);
   };
   // Only what the person tracks: measurements with body on, weight with weigh-ins on.
-  const tr = tracking();
+  const tr = trackingOn(to);
   if (tr.body)
     for (const [k, l] of [
       ['waist', 'waist'],

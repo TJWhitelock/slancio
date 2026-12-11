@@ -1,0 +1,265 @@
+// Phase L2: each area's own set-up, run in place on its tab the first time it is opened (Planner's on Plan week). The
+// answers start from what the plan has (setup.ts answersFor), so finishing with nothing changed changes nothing. Each
+// part goes through the change it would go through in Settings, so it is dated from today like any other change; the
+// caller (actions.ts) takes one Undo for the whole set-up.
+import { defaultCardio } from '../../../shared/model/cardio.ts';
+import { today as todayNow, wkStart } from '../../../shared/model/dates.ts';
+import { weeksOf } from '../../../shared/model/goals.ts';
+import { cleanName } from '../../../shared/model/validate.ts';
+import type { NumSetting, SetupArea } from '../../../shared/model/types.ts';
+import { goalsState } from '../coaching.ts';
+import { cfg, save } from '../docs.ts';
+import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { freshIdeas } from '../ideas.ts';
+import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
+import { areaOn } from '../areas.ts';
+import { cleanAnswers } from '../../../shared/model/trainer.ts';
+import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
+import { workNow } from '../workplan.ts';
+import { studyPlans } from '../studyplans.ts';
+import { commit, dated } from './dated.ts';
+import * as goalsCh from './goals.ts';
+import * as exCh from './exercise.ts';
+import { done, type Outcome, refuse } from './outcome.ts';
+import * as plan from './plan.ts';
+import * as studyCh from './study.ts';
+
+/** Monday first, as the week is shown. */
+const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
+type Act = NonNullable<SetupAnswers['cardioAct']>;
+const isAct = (v: unknown): v is Act => v === 'run' || v === 'cycle' || v === 'swim' || v === 'row';
+/** The activity the cards and Settings show for a cardio plan (its first one Set-up can name, else Run). */
+export const shownAct = (acts: readonly string[] | undefined): Act => acts?.find(isAct) ?? 'run';
+
+/** Set-up's answers as the plan has them now: what each area's card starts from. Each set-up compares the answers
+ *  with these and changes only what differs, so Done with nothing changed writes no change at all, and what a card
+ *  can't show (each day's own study minutes, a second cardio activity) stays as it is unless its field changes. */
+export function answersNow(t = todayNow()): SetupAnswers {
+  const c = cfg(),
+    s = c.settings,
+    d0 = defaultAnswers(),
+    g = goalsState(t).goals.training,
+    dated = g.kind === 'dated' && g.end >= t,
+    p = studyPlans()[0],
+    exam = p?.exams.find((e) => e.date >= t),
+    cardio = exerciseOf(c).plan?.cardio,
+    daily = p?.target === 'daily',
+    most = p ? Math.max(0, ...p.days) : 0;
+  return {
+    ...d0,
+    track: { ...s.track },
+    planner: areaOn('planner', c),
+    lifts: s.lifts,
+    // The class as it is, even one still called "Class" (a plan's default name). Only a new plan's unused default
+    // (no classes) shows as none.
+    className: s.pilates || s.className !== 'Class' ? s.className : '',
+    classes: s.pilates,
+    steps: s.show.steps === false ? 0 : s.steps,
+    trainer: c.trainer ? cleanAnswers(c.trainer) : null,
+    split: null,
+    dated,
+    weeks: dated ? weeksOf(g) : d0.weeks,
+    cardio: cardio?.perWeek ?? 0,
+    cardioAct: shownAct(cardio?.acts),
+    planName: p?.name ?? 'Study',
+    studyTarget: daily ? 'daily' : 'weekly',
+    studyHours: p ? p.week / 60 : s.studyMin,
+    dailyMins: daily && most ? most : 60,
+    studyDays: daily ? WEEK.filter((d) => (p?.days[d] ?? 0) > 0) : d0.studyDays,
+    exam: exam?.date ?? '',
+    examName: exam?.name ?? '',
+    // Phase L5: the plan's other exams to come, so Done leaves them as they are.
+    moreExams: (p?.exams ?? []).filter((e) => e.date >= t && e !== exam).map((e) => ({ name: e.name, date: e.date })),
+    kcal: s.kcal,
+    protein: s.protein,
+    carbs: s.carbs,
+    fat: s.fat,
+    fibre: s.fibre,
+    weighDays: [...s.weighDays],
+    diet: dietNow(c),
+    mealIdeas: suggestionsOn(c, t),
+  };
+}
+
+/** A number setting, only when it differs (so a set-up left as it was records no change). */
+function num(k: NumSetting, v: number): void {
+  if (Number.isFinite(v) && cfg().settings[k] !== v) plan.setNumSetting(k, String(v));
+}
+
+/** The weeks training runs for now (0: ongoing). */
+function trainingWeeks(t: string): number {
+  const g = goalsState(t).goals.training;
+  return g.kind === 'dated' && g.end >= t ? weeksOf(g) : 0;
+}
+
+/**
+ * Exercise: the split picker's (or the personal trainer's) split, else workouts a week, the class, how
+ * long training runs, an optional cardio plan, and steps a day.
+ */
+export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
+  const weeks = a.dated ? a.weeks : 0;
+  let programme = false;
+  if (a.trainer && a.split) {
+    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t);
+    if (!o.ok) return o;
+    // Phase L4: every split writes its workouts a week itself.
+    programme = true;
+  } else if (weeks !== trainingWeeks(t)) {
+    const o = goalsCh.setTrainingWeeks(weeks, t);
+    if (!o.ok) return o;
+  }
+  // A ready-made programme sets the workouts a week itself.
+  if (!programme) num('lifts', Math.max(0, Math.min(7, Math.round(a.lifts))));
+  const cls = a.className.trim();
+  if (cls && cls !== cfg().settings.className) plan.setTextSetting('className', cls);
+  num('pilates', cls ? Math.max(0, Math.min(7, Math.round(a.classes))) : 0);
+  // 0 leaves steps out (the row goes from Today); the target is kept for when they come back.
+  const steps = Math.max(0, Math.round(a.steps));
+  if (steps) num('steps', steps);
+  if ((cfg().settings.show.steps !== false) !== steps > 0) plan.toggleShow('steps');
+  const o = setCardio(a.cardio ?? 0, a.cardioAct ?? 'run', t);
+  if (!o.ok) return o;
+  plan.setUpDone('exercise');
+  return done;
+}
+
+/** "You have 2 fixed sessions": why sessions a week can't go lower. */
+export const fixedText = (n: number): string => `You have ${n} fixed ${n === 1 ? 'session' : 'sessions'}`;
+/** The cardio plan's fixed sessions now (the lowest sessions a week can be), 0 with none. */
+export const fixedNow = (): number => exerciseOf(cfg()).plan?.cardio?.fixed.length ?? 0;
+
+/** The cardio plan's sessions a week and activity (0: no cardio plan). Everything else in a plan already there is
+ *  kept, its activities too unless the activity shown changes; a new one starts from the usual plan (cardio.ts
+ *  defaultCardio). */
+export function setCardio(perWeek: number, act: Act, t = todayNow()): Outcome {
+  const { plan: ex, readOnly } = exerciseOf(cfg()),
+    cur = ex?.cardio ?? null,
+    n = Math.max(0, Math.min(7, Math.round(perWeek)));
+  if (!n && !cur) return done;
+  const acts = cur && act === shownAct(cur.acts) ? cur.acts : [act];
+  if (cur && cur.perWeek === n && acts === cur.acts) return done;
+  if (readOnly) return refuse('This plan was changed on a newer version of the app. Update it here first.');
+  if (!n) return exCh.saveCardio(null, t);
+  const base = cur ?? defaultCardio(t);
+  // Never fewer than the fixed sessions, and never raised quietly: refused with the reason (as the cardio plan's own
+  // "Runs a week" sheet, which offers no fewer).
+  if (n < base.fixed.length) return refuse(fixedText(base.fixed.length));
+  return exCh.saveCardio({ ...base, from: base.from || wkStart(t), perWeek: n, acts }, t);
+}
+
+/**
+ * Study: the first study plan's name and target (daily on chosen days, or weekly), and its exam when one is given (an
+ * exam already there is moved, never added twice), and any more exams (Phase L5). The study goal follows the exam.
+ */
+export function setUpStudy(a: SetupAnswers, t = todayNow()): Outcome {
+  const p = studyPlans()[0];
+  if (!p) return refuse('That plan has gone');
+  const was = answersNow(t),
+    daily = a.studyTarget === 'daily',
+    each = Math.max(0, Math.round(a.dailyMins ?? 0)),
+    // Minutes left as they were keep each day's own (a plan can have different minutes on each day); a day newly
+    // chosen gets the minutes shown, and new minutes go on every day chosen.
+    keepMins = each === was.dailyMins && p.target === 'daily',
+    days = Array.from({ length: 7 }, (_, d) =>
+      a.studyDays.includes(d) ? (keepMins && (p.days[d] ?? 0) > 0 ? (p.days[d] ?? 0) : each) : 0,
+    ),
+    week = a.studyHours === was.studyHours ? p.week : Math.round(Math.max(0, a.studyHours) * 60);
+  const form: Partial<studyCh.PlanForm> = {
+    // The name as the card showed it (the plan's own) is kept as it is: cleaning it again could "change" a name stored
+    // before names were cleaned this way (a line separator, a bidi control), and Done would rename the plan.
+    name: a.planName === was.planName ? p.name : cleanName(a.planName) || p.name || 'Study',
+    target: daily ? 'daily' : 'weekly',
+    ...(daily ? { days } : { week }),
+  };
+  const same =
+    form.name === p.name &&
+    form.target === p.target &&
+    (daily ? JSON.stringify(days) === JSON.stringify(p.days) : week === p.week);
+  if (!same) {
+    const o = studyCh.editPlan(p.id, form, t);
+    if (!o.ok) return o;
+  }
+  const name = a.examName.trim();
+  if (a.exam && (a.exam !== was.exam || name !== was.examName.trim())) {
+    const first = studyPlans()[0]?.exams.find((e) => e.date >= t);
+    if (!first || first.date !== a.exam || first.name !== name) {
+      const o = studyCh.saveExam(p.id, name, a.exam, first?.id, t);
+      if (!o.ok) return o;
+    }
+    // The study goal follows the exam, as it does when the exam changes in Settings.
+    goalsCh.followExam(t);
+  }
+  // Phase L5: more exams (Part A and Part B), each added once: one already there with that name and date is kept.
+  let added = false;
+  for (const x of a.moreExams ?? []) {
+    const name = x.name.trim();
+    if (!x.date || studyPlans()[0]?.exams.some((e) => e.date === x.date && e.name === name)) continue;
+    const o = studyCh.saveExam(p.id, name, x.date, undefined, t);
+    if (!o.ok) return o;
+    added = true;
+  }
+  // The study goal follows the exams only when one was added (L2 r1: Done with nothing changed changes nothing).
+  if (added) goalsCh.followExam(t);
+  plan.setUpDone('study');
+  return done;
+}
+
+/** Diet: the diet type, meal suggestions, how food is logged, the day's targets and the weigh-in days. */
+export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
+  const was = answersNow(t);
+  let ideas = false;
+  if (a.diet && a.diet !== was.diet) {
+    const r = setDiet(cfg(), a.diet, t);
+    if (!r.ok) return refuse(r.problem);
+    commit(r);
+    ideas = true;
+  }
+  if (suggestionsOn(cfg(), t) !== (a.mealIdeas !== false)) {
+    commit(setSuggestions(cfg(), a.mealIdeas !== false, t));
+    ideas = true;
+  }
+  if (a.track.food !== 'off' && a.track.food !== cfg().settings.track.food) plan.setTrack({ food: a.track.food });
+  if (a.track.kcal !== cfg().settings.track.kcal) plan.setTrack({ kcal: a.track.kcal });
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const) num(k, a[k]);
+  if (cfg().settings.track.weight) plan.setWeighDays(a.weighDays);
+  // The ideas follow a new diet or suggestions switched on; left as they were, today's ideas stay as they are.
+  if (ideas) freshIdeas();
+  plan.setUpDone('diet');
+  return done;
+}
+
+/** Planner: waking, bedtime, work, and (with Exercise on) the gym's days and times, from today. */
+export function setUpPlanner(p: PlannerAnswers, t = todayNow()): Outcome {
+  if (!p.wake || !p.bed) return refuse('Choose when you wake and go to bed');
+  // Phase L3: the work hours from the set-up's work editor, stored from today in place of "Work" blocks; only when
+  // they differ from what the card started from (workNow: the hours stored, or an older plan's weekly "Work" blocks),
+  // so Done with nothing changed writes nothing and an older plan's Work blocks stay as they are.
+  const c = cfg(),
+    given = p.work ? cleanWork(p.work) : null,
+    same = !!given && JSON.stringify(given) === JSON.stringify(cleanWork(workNow(c))),
+    work = same ? null : given,
+    problem = p.work && !same ? (work ? workProblem(work) : 'Those work hours don’t look right.') : null;
+  if (problem) return refuse(problem);
+  const next = plannerNext(c.schedule, work ? { ...p, workDays: [] } : p, c.settings.track.train),
+    hours = work ? tidyWork(work, t) : null;
+  if (
+    JSON.stringify(next) !== JSON.stringify(c.schedule) ||
+    (hours && JSON.stringify(hours) !== JSON.stringify(c.settings.work))
+  ) {
+    dated(() => {
+      cfg().schedule = next;
+      if (hours) cfg().settings.work = hours;
+    });
+    save('cfg');
+  }
+  plan.setUpDone('planner');
+  return done;
+}
+
+/** Which set-up each area runs. */
+export const SET_UP: Record<Exclude<SetupArea, 'planner'>, (a: SetupAnswers, t?: string) => Outcome> = {
+  exercise: setUpExercise,
+  study: setUpStudy,
+  diet: setUpDiet,
+};

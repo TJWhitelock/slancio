@@ -2,11 +2,13 @@
 // This phone keeps a copy of each in storage; journal.ts records what changed; sync.ts sends it to the account.
 import { isDocName, isMonthName, type DocName, type MonthName } from '../../shared/limits.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
+import { beforeHas, FMT, FMT_I, OWNED, ownedValue, saveFmt, unknownTo } from '../../shared/model/carry.ts';
+import { historyOf, ledgerDay, stable } from '../../shared/model/history.ts';
 import type { AnyStored, Body, Cfg, Day, Docs, Month, Stored } from '../../shared/model/types.ts';
 import { cleanBody, cleanCfg, cleanDay, cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
 import { emit } from './events.ts';
 import { noteChange } from './journal.ts';
-import { BOOKKEEPING, LS, lsClear, lsDel, lsKeys, lsGet, lsPut } from './storage.ts';
+import { BOOKKEEPING, CARRY, LS, lsClear, lsDel, lsKeys, lsGet, lsPut, readJson } from './storage.ts';
 
 let docs: Docs = {};
 
@@ -18,8 +20,13 @@ export function putDoc(n: DocName, raw: { t: number; data: unknown }): AnyStored
   if (n === 'cfg') doc = docs.cfg = cleanDoc('cfg', raw);
   else if (n === 'body') doc = docs.body = cleanDoc('body', raw);
   else doc = docs[n] = cleanDoc(n, raw);
-  lsPut(LS + n, JSON.stringify(doc));
+  writeLocal(n, doc);
   return doc;
+}
+/** Writes a document to this phone's storage, with the format it was written in (shared/model/carry.ts), so a later
+ *  version knows what this one could not have known. */
+function writeLocal(n: DocName, doc: AnyStored): void {
+  lsPut(LS + n, JSON.stringify({ ...doc, fmt: FMT }));
 }
 /** Removes a document here (it was deleted from another device). */
 export function dropDoc(n: DocName): void {
@@ -34,23 +41,118 @@ export function ensure(): void {
   if (!docs.cfg?.t) docs.cfg = { t: 0, data: cleanCfg(defaultCfg()) };
   if (!docs.body) docs.body = { t: 0, data: cleanBody({}) };
 }
+/** What this phone's stored copy could not have known when it was read (it was last written by an older version of
+ *  the app, whose format is below the one that introduced it: shared/model/carry.ts): for the plan, each such key with
+ *  the value cleaning filled in (as stable JSON); for a month, the format it was written in. They are taken from the
+ *  account's copy the next time it loads (sync.ts), as the Worker does for a save: but only a plan key the person
+ *  hasn't changed since (L6 r2 #1). One changed on this version, perhaps offline, is their choice and is never carried
+ *  over. The record is kept on this phone (CARRY) until the account's copy has been seen, so closing the app first
+ *  doesn't make the filled-in values look like choices. */
+let carryKeys: Record<string, string> = {},
+  carryDocs: Record<string, number> = {};
+/** In carryDocs: the plan copy had no history of its own (the production app's, which predates it). */
+const BASE = 'cfg:base';
+const isOwned = (k: string): boolean => OWNED.some((o) => o.k === k);
+/** Whether the person has changed an owned key since the older copy was read: its value is no longer the one cleaning
+ *  filled in, or (for a dated key) a change of it is in the plan's history. Undo takes that change away again. */
+function touched(k: string, filled: string): boolean {
+  const c = docs.cfg?.data;
+  if (!c) return false;
+  if (stable(ownedValue(c, k) ?? null) !== filled) return true;
+  if (!OWNED.find((o) => o.k === k)?.dated) return false;
+  return !!historyOf(c)?.changes.some((ch) => beforeHas(ch.before, k));
+}
+/** What to carry from the account's copy: the plan keys the person hasn't changed; a month's fields its older copy
+ *  could not have known. */
+export function carryNeeded(n: DocName): string[] {
+  if (n !== 'cfg') return carryDocs[n] === undefined ? [] : unknownTo(n, carryDocs[n]);
+  // The items' parts are carried where the same item comes back without them; the history only for a copy that had
+  // none (the production app's: it starts from the account's, basePlan).
+  const f = carryDocs.cfg,
+    items =
+      f === undefined ? [] : unknownTo('cfg', f).filter((k) => !isOwned(k) && (k !== 'history' || !!carryDocs[BASE]));
+  return [
+    ...Object.entries(carryKeys)
+      .filter(([k, v]) => !touched(k, v))
+      .map(([k]) => k),
+    ...items,
+  ];
+}
+/** The keys the person has changed since (sync.ts passes them as carryForward's `changed`, so only their past is
+ *  carried), with the value cleaning had filled in. */
+export function carryChanged(n: DocName): Record<string, string> {
+  if (n !== 'cfg') return {};
+  return Object.fromEntries(Object.entries(carryKeys).filter(([k, v]) => touched(k, v)));
+}
+/** The account's copy has been seen: nothing is left to carry. */
+export function carryDone(): void {
+  carryKeys = {};
+  carryDocs = {};
+  lsDel(CARRY);
+}
+function keepCarry(): void {
+  if (Object.keys(carryKeys).length || Object.keys(carryDocs).length)
+    lsPut(CARRY, JSON.stringify({ keys: carryKeys, docs: carryDocs }));
+  else lsDel(CARRY);
+}
+/** The record kept on this phone, if any: only owned keys, each with a string; month names, each with a format. */
+function storedCarry(): { keys: Record<string, string>; docs: Record<string, number> } {
+  const o = readJson(CARRY),
+    k = o.keys && typeof o.keys === 'object' ? (o.keys as Record<string, unknown>) : {},
+    d = o.docs && typeof o.docs === 'object' ? (o.docs as Record<string, unknown>) : {};
+  return {
+    keys: Object.fromEntries(
+      Object.entries(k).filter(
+        ([n, v]) => OWNED.some((x) => x.k === n) && typeof v === 'string' && v.length <= 100_000,
+      ),
+    ) as Record<string, string>,
+    docs: Object.fromEntries(
+      Object.entries(d).filter(
+        ([n, v]) =>
+          (isMonthName(n) || n === 'cfg' || n === BASE) && typeof v === 'number' && Number.isInteger(v) && v >= 0,
+      ),
+    ) as Record<string, number>,
+  };
+}
 /** Reads this phone's copy from storage. */
 export function loadLocal(): void {
-  const raw: Record<string, unknown> = {};
+  const raw: Record<string, unknown> = {},
+    fmts: Record<string, number> = {};
   for (const k of lsKeys()) {
     if (!k.startsWith(LS) || BOOKKEEPING.has(k)) continue;
     try {
-      raw[k.slice(LS.length)] = JSON.parse(lsGet(k) ?? 'null');
+      const doc = JSON.parse(lsGet(k) ?? 'null') as { t?: unknown } | null;
+      raw[k.slice(LS.length)] = doc;
+      // Only a copy that holds something counts (a blank starter plan has nothing to lose).
+      if (doc && typeof doc.t === 'number' && doc.t > 0) fmts[k.slice(LS.length)] = saveFmt(doc);
     } catch {
       /* skip a damaged entry */
     }
   }
   docs = cleanDocs(raw);
   ensure();
+  // A record kept from an earlier start (the app was closed before the account's copy was seen) keeps the value first
+  // filled in; a key this copy's format can't know is recorded with what cleaning filled in this time.
+  ({ keys: carryKeys, docs: carryDocs } = storedCarry());
+  const c = docs.cfg?.data;
+  if (c && fmts.cfg !== undefined && fmts.cfg < FMT) {
+    // Only what the copy doesn't have: a key it has, the app that wrote it knew.
+    const had = (raw.cfg as { data?: unknown } | undefined)?.data;
+    for (const k of unknownTo('cfg', fmts.cfg))
+      if (isOwned(k) && ownedValue(had, k) === undefined) carryKeys[k] ??= stable(ownedValue(c, k) ?? null);
+    carryDocs.cfg = Math.min(carryDocs.cfg ?? fmts.cfg, fmts.cfg);
+    const h = (raw.cfg as { data?: { history?: { v?: unknown } } } | undefined)?.data?.history;
+    if (fmts.cfg < FMT_I && h?.v !== 1) carryDocs[BASE] = 1;
+  }
+  for (const [n, f] of Object.entries(fmts))
+    if (isMonthName(n) && docs[n] && unknownTo(n, f).length) carryDocs[n] = Math.min(carryDocs[n] ?? f, f);
+  keepCarry();
 }
 /** Forgets every document here and on this phone's storage. */
 export function wipeLocal(): void {
   lsClear();
+  carryKeys = {};
+  carryDocs = {};
   docs = {};
   ensure();
 }
@@ -64,8 +166,12 @@ export const monthDoc = (d: string): MonthName => `m-${d.slice(0, 7)}`;
 const EMPTY: Day = Object.freeze({}) as Day;
 /** A day, to read. Never changes anything. */
 export const readDay = (d: string): Day => docs[monthDoc(d)]?.data[d] ?? EMPTY;
-/** A day, to change. Call saveDay(d) afterwards. */
+/** A day saved as it was (Phase I): its plan has been compacted away and its results frozen in the plan's ledger, so
+ *  it is read-only. Its record is never changed again here. */
+export const frozenDay = (d: string): boolean => ledgerDay(cfg(), d) !== null;
+/** A day, to change. Call saveDay(d) afterwards. A day saved as it was hands back a copy that is never stored. */
 export function editDay(d: string): Day {
+  if (frozenDay(d)) return structuredClone(readDay(d));
   const m: Stored<Month> = (docs[monthDoc(d)] ??= { t: 0, data: {} });
   return (m.data[d] ??= {});
 }
@@ -77,16 +183,36 @@ export function allDays(): string[] {
 }
 
 /* ---------- saving ---------- */
-/** Keeps a changed document on this phone and queues it for the account. Pass the day for a month document. */
-export function save(name: DocName, day?: string): void {
+/** Keeps a changed document on this phone and queues it for the account. Pass the day for a month document, or
+ *  'rewards' for the plan when only its rewards changed (merge.ts REWARDS_PART). */
+export function save(name: DocName, part?: string): void {
   const doc = docs[name];
   if (!doc) return;
-  noteChange(name, day);
+  noteChange(name, part);
   doc.t = Math.max(Date.now(), doc.t + 1);
-  lsPut(LS + name, JSON.stringify(doc));
+  writeLocal(name, doc);
   emit();
 }
-export const saveDay = (d: string): void => save(monthDoc(d), d);
+export const saveDay = (d: string): void => {
+  if (!frozenDay(d)) save(monthDoc(d), d);
+};
+
+/** Puts a whole day in place (Phase I's changes hand back whole days), or removes its record (null), and saves it.
+ *  The month keeps its timestamp moving forward as save() always does. */
+export function putDay(d: string, day: Day | null): void {
+  if (frozenDay(d)) return;
+  const m: Stored<Month> = (docs[monthDoc(d)] ??= { t: 0, data: {} });
+  if (day) m.data[d] = day;
+  else delete m.data[d];
+  saveDay(d);
+}
+/** Puts a whole plan in place (a Phase I change, or its Undo) and saves it. Unlike setPlan, which starts a brand new
+ *  plan, the timestamp moves forward from the one it had, so the account sees it as the newer copy. */
+export function putPlan(c: Cfg): void {
+  const doc = (docs.cfg ??= { t: 0, data: c });
+  doc.data = c;
+  save('cfg');
+}
 
 /** Replace everything (restore a full backup), or only the plan (load a setup file). */
 export function replaceDocs(next: Docs, onlyPlan: boolean): void {

@@ -1,11 +1,15 @@
 import type { MonthName } from '../limits.ts';
-import type { MealPrefs } from './prefs.ts';
+import type { Allergen, Diet, MealPrefs } from './prefs.ts';
+import type { Rewards } from './rewards.ts';
+import type { StudyPlan } from './studyplans.ts';
+import type { FoodTag } from './diet.ts';
 
 export type { DocName, MonthName } from '../limits.ts';
 export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). */
-export type Look = 'berry' | 'night' | 'sage' | 'ocean';
+/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean), and the festive accent's light and dark
+ *  (Phase J, unlocked by the Advent calendar's door 24). */
+export type Look = 'berry' | 'night' | 'sage' | 'ocean' | 'festive' | 'festiveDark';
 export type Off = 'Holiday' | 'Social event' | 'Sick day';
 
 export interface Block {
@@ -16,6 +20,8 @@ export interface Block {
   kind: Kind;
   txt?: string;
   m?: number;
+  /** For a study block (Phase L5): the study plan it is for (its id). None: the day's first plan. */
+  p?: string;
 }
 export interface Exercise {
   id: string;
@@ -28,6 +34,9 @@ export interface Exercise {
   blk?: number[];
   u?: 'sec';
   cue?: string;
+  /** Rest between sets in seconds, when the exercise came with its own (the prebuilt splits, Phase L4). Without it the
+   *  rest comes from the exercise library (defaults.ts restSeconds). */
+  rest?: number;
 }
 export interface Workout {
   name: string;
@@ -40,6 +49,13 @@ export interface MealOpt {
   n: string;
   kcal: number;
   p: number;
+  /** Allergens the person ticked for their own meal (Phase I). They add to what its name suggests. */
+  allergens?: Allergen[];
+  /** The person confirmed it contains none of the allergens: the only thing that turns the name check off. */
+  none?: true;
+  /** Phase L6: what the person ticked it has ("Has meat", "Has fish", "Has dairy", "Has egg"; diet.ts FoodTag). When
+   *  set, even to none, it is the answer for the diet type and the name isn't read. */
+  has?: FoodTag[];
 }
 /** How a habit is logged: ticked (the default), counted (glasses of water), or in minutes (reading). */
 export type HabitType = 'tick' | 'count' | 'mins';
@@ -118,8 +134,44 @@ export interface Settings extends Record<NumSetting, number> {
   className: string;
   /** What the person studies, for tagging study sessions (e.g. "Subject A"). Up to 12. */
   subjects: string[];
-  /** The answers used to suggest weeks of meals: diet, budget, cooking time, foods to avoid and allergens. */
+  /** The answers used to suggest weeks of meals: diet, budget, cooking time, foods to avoid and allergens. Its diet
+   *  is kept the same as `diet` (validate.ts), so readers of the answers follow the diet type. */
   mealPrefs: MealPrefs;
+  /** Phase L5: the study plans (studyplans.ts), dated. Absent on plans from before (and null in the history for "not
+   *  stored yet"): one plan is then worked out from studyMin, exam and examName. */
+  studyPlans?: StudyPlan[] | null;
+  /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
+  pom?: true;
+  /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
+   *  before it are Vegetarian (Vegan where that was the answer), as the built-in ideas were. */
+  diet: Diet;
+  /** Phase L6: meal reminders and rough meal times (shared/model/diet.ts MealTimes). Always set by this version
+   *  (none set: empty), so a plan without it was saved by an older app. */
+  mealTimes?: unknown;
+  /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given.
+   *  Always set by this version, so a plan without it was saved by an older app (carry.ts). */
+  name?: string;
+  /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as
+   *  fully set up, with Planner on. */
+  setup?: Setup;
+  /** Phase L3: work hours (shared/model/work.ts WorkHours: the same each week, a rota, or set each week, with one-off
+   *  days), dated. Absent (null in the history) until first saved: the weekly plan's own "Work" blocks are the work. */
+  work?: unknown;
+}
+/** Phase L2: the four areas a person chooses at the start. Exercise, Study and Diet are tabs (and switched on and off by
+ *  `track`); Planner is the week's times (work, waking, bedtime, when to train), with no tab of its own. */
+export type SetupArea = 'exercise' | 'study' | 'diet' | 'planner';
+export interface Setup {
+  /** Areas chosen but not set up yet: each shows its "Set up …" card (on its tab; Planner on Plan week) until done. An
+   *  area switched on again in Settings comes back here. Empty for anyone with a plan from before Phase L2. */
+  todo: SetupArea[];
+  /** The Planner area is on. Its Settings group, Plan week and its set-up show only then. */
+  planner: boolean;
+  /** Today's quiet "Finish setting up …" rows show (false once hidden). */
+  nudge: boolean;
+  /** How food was logged when Diet was last switched off in Settings, while it stays off, so on again it comes back as
+   *  it was, even switched the same day (the dated history keeps only how the day started). Not dated. */
+  food?: 'meals' | 'mfp';
 }
 export interface Copy {
   rules: Pair[];
@@ -145,6 +197,19 @@ export interface Cfg {
   retired: Record<string, { n: string; u?: 'sec' }>;
   /** Weeks planned as busy (their Mondays): a workout fewer and half the study target. */
   busy: string[];
+  /** Phase K: each area's goal, ongoing or dated (goals.ts Goals, cleaned by cleanGoals). Absent on plans from before
+   *  Phase K until they are moved over once (fromLegacy). Another version is kept as it is and never saved over. */
+  goals?: unknown;
+  /** Phase K: the coach's store (coach.ts CoachStore): dismissed cards, accepted weights and lighter weeks. */
+  coach?: unknown;
+  /** Phase K: the personal trainer's answers (trainer.ts Answers), so the coach knows experience, aim and what to avoid. */
+  trainer?: unknown;
+  /** Phase J: the Logbook's banked good weeks, this December's opened Advent doors, and the stamps and festive accent
+   *  kept for good (rewards.ts, cleaned by cleanRewards). Absent until something is banked or opened. */
+  rewards?: Rewards;
+  /** Phase L4: the exercise plan (exercise.ts ExercisePlan): the gym split chosen, "Your own" split and the cardio
+   *  plan. A dated part of the plan (history.ts). Absent until one is chosen; another version is kept as it is. */
+  exercise?: unknown;
 }
 
 export interface Meas {
@@ -179,6 +244,12 @@ export interface MealLog {
   out?: boolean;
   own?: boolean;
   nomac?: boolean;
+  /** Phase L6: when it was ticked ("HH:MM", editable). Meals have no clock time of their own: one logged without
+   *  this sits at its part of the day. */
+  at?: string;
+  /** Phase L6: its calories aren't known (a protein-rich food from the research): the day's calories are short of it,
+   *  so totals say so rather than count it as 0. */
+  nokcal?: true;
 }
 export interface Extra {
   id: string;
@@ -192,6 +263,8 @@ export interface Extra {
   src?: string;
   /** The study subject, for study. */
   sub?: string;
+  /** For study (Phase L5): the study plan it counts for. None: the day's first plan. */
+  p?: string;
 }
 export interface SetLog {
   w?: number | null;
@@ -207,6 +280,11 @@ export interface GymLog {
   done?: boolean;
   feel?: Feel;
   sets?: Record<string, SetLog[]>;
+  /** Phase L3 (plan = intention, log = what happened): when the workout really started and finished ("HH:MM"), from
+   *  starting and finishing it in the app, or "When did you go?" for the class or a workout ticked off. The finish only
+   *  with a start; a finish before the start is past midnight. */
+  s?: string;
+  e?: string;
 }
 export interface Mfp {
   kcal: number | null;
@@ -226,19 +304,33 @@ export interface Tick {
   l: string;
   /** The study subject, when a study block was ticked by the timer with one chosen. */
   sub?: string;
+  /** Phase L5, for study done with the timer or logged with a time: the study plan, and when it really started and
+   *  finished (HH:MM; a finish earlier than the start is past midnight). A block is a window, not an amount: these are
+   *  what happened inside it. */
+  p?: string;
+  s?: string;
+  e?: string;
 }
 /** A study session timer that is running: when it started (ms since 1970), the study block it is for, the subject. */
 export interface Run {
   at: number;
   id?: string;
   sub?: string;
+  /** Phase L5: the study plan the session is for, and 25/5 mode (only the study parts count). */
+  p?: string;
+  pom?: 1;
+  /** The block or extra it was started for already held study when it started (L5 r2 #4): it is added to, never
+   *  replaced. */
+  had?: 1;
 }
 export interface Day {
   t?: Record<string, Tick>;
   meals?: Partial<Record<Slot, MealLog>>;
   pick?: Partial<Record<Slot, string>>;
   extra?: Extra[];
-  skip?: Record<string, { to: string }>;
+  /** A block skipped (to: '') or moved just this week (to: the day). `plan` marks a skip the plan made, not the person
+   *  (Phase I): 'next', a new workout that starts next week; 'aside', a rest day's own workout set aside. */
+  skip?: Record<string, { to: string; plan?: 'next' | 'aside' }>;
   off?: Off;
   period?: boolean;
   /** On a Sunday: that week's review has been read. */
@@ -252,6 +344,22 @@ export interface Day {
   food?: Food[];
   mfp?: Mfp;
   run?: Run;
+  /** Phase L4: cardio sessions ticked off (cardio.ts CardioLog), with the time or distance if given. */
+  cardio?: CardioLog[];
+  /** Phase L3: things planned at another time on this day only (Plan week's "Move to 19:30"), by the weekly block's id
+   *  (or `cardio-<session id>` for a cardio session): the start and end that day. */
+  at?: Record<string, { s: string; e: string }>;
+}
+/** A cardio session ticked off (cardio.ts cleans it): the planned session's id (or one for an unplanned session), the
+ *  activity and kind of session, and the minutes or km if given. */
+export interface CardioLog {
+  id: string;
+  act: 'run' | 'cycle' | 'swim' | 'row' | 'class';
+  type?: 'easy' | 'long' | 'recovery' | 'tempo' | 'intervals' | 'hills';
+  mins?: number;
+  km?: number;
+  /** Phase L3: when it was done ("HH:MM", "When did you go?"). Without it the row keeps its planned time. */
+  at?: string;
 }
 export type Month = Record<string, Day>;
 

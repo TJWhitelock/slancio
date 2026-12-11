@@ -15,6 +15,8 @@ export const ChevronUp = (): ReactNode => <Svg d="M6 15l6-6 6 6" />;
 /** "How to do it": a play triangle (Lucide's play, ISC licence). */
 export const Play = (): ReactNode => <Svg d="M7 4.5v15l12-7.5z" />;
 export const Plus = (): ReactNode => <Svg d="M12 5v14M5 12h14" />;
+/** Shuffle: another meal idea. */
+export const Shuffle = (): ReactNode => <Svg d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />;
 export const Minus = (): ReactNode => <Svg d="M5 12h14" />;
 /** A circled "i", for a button that explains a screen. */
 export const Info = (): ReactNode => (
@@ -47,6 +49,8 @@ export const Target = (): ReactNode => (
     <circle cx="12" cy="12" r="5" />
   </Svg>
 );
+/** Goals: a flag (Lucide's flag shape). */
+export const Flag = (): ReactNode => <Svg d="M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1" />;
 export const Repeat = (): ReactNode => (
   <Svg d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
 );
@@ -96,3 +100,36 @@ export const Clipboard = (): ReactNode => (
     <rect x="8" y="2" width="8" height="4" rx="1" />
   </Svg>
 );
+/** Phase J: Settings' "Seasonal fun" row. */
+export const Sparkle = (): ReactNode => (
+  <Svg d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3v4M17 5h4M5 17v4M3 19h4" />
+);
+/* Phase L2, the Settings groups: Lucide's heart, footprints, moon and user (ISC licence). */
+export const Heart = (): ReactNode => (
+  <Svg d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z" />
+);
+export const Footprints = (): ReactNode => (
+  <Svg d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0zM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0zM16 17h4M4 13h4" />
+);
+export const Moon = (): ReactNode => <Svg d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />;
+export const User = (): ReactNode => (
+  <Svg d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2">
+    <circle cx="12" cy="7" r="4" />
+  </Svg>
+);
+/* Phase L4: a fixed cardio session's pin, the drag handle of "Your own" split's rows, and moving to another day
+   (Lucide's pin, grip-vertical and arrow-right-left, ISC licence). */
+export const Pin = (): ReactNode => (
+  <Svg d="M12 17v5M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+);
+export const Grip = (): ReactNode => (
+  <svg className="ic grip" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="9" cy="6" r="1.4" />
+    <circle cx="15" cy="6" r="1.4" />
+    <circle cx="9" cy="12" r="1.4" />
+    <circle cx="15" cy="12" r="1.4" />
+    <circle cx="9" cy="18" r="1.4" />
+    <circle cx="15" cy="18" r="1.4" />
+  </svg>
+);
+export const MoveDay = (): ReactNode => <Svg d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />;

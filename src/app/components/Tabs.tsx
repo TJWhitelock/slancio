@@ -2,10 +2,12 @@ import type { ReactNode } from 'react';
 import { tabShown } from '../lib/plan.ts';
 import { go, type Tab, ui } from '../lib/ui.ts';
 
-/** The five sections, less any switched off. Settings is not a tab: it opens over them from the initial button at the
- *  top of each tab, and the bar is hidden while it is open. */
+/** The tabs (Phase L1, Option A): Today, then an area tab for each area switched on. Settings is not a tab: You opens
+ *  over them from the initial button at the top of each tab, and the bar is hidden while it is open. There is room for
+ *  one more (Social, to come): the bar shares its width equally. */
 const TABS: { t: Tab; l: string; icon: ReactNode }[] = [
   { t: 'today', l: 'Today', icon: <path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5" /> },
+  { t: 'gym', l: 'Exercise', icon: <path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11" /> },
   {
     t: 'study',
     l: 'Study',
@@ -13,13 +15,11 @@ const TABS: { t: Tab; l: string; icon: ReactNode }[] = [
       <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
     ),
   },
-  { t: 'gym', l: 'Train', icon: <path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11" /> },
   {
     t: 'food',
-    l: 'Eat',
+    l: 'Diet',
     icon: <path d="M4 11h16a8 8 0 0 1-16 0zM9 7.5c0-1.5 1.5-1.5 1.5-3M13.5 7.5c0-1.5 1.5-1.5 1.5-3" />,
   },
-  { t: 'progress', l: 'Progress', icon: <path d="M5 20V11M11 20V5M17 20v-6M21 20H3" /> },
 ];
 
 function toTop(): void {

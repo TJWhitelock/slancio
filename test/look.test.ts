@@ -5,7 +5,8 @@ import { cleanCfg, cleanDocs } from '../src/shared/model/validate.ts';
 import type { Look } from '../src/shared/model/types.ts';
 import PRE_F from './looks-pre-f.json';
 
-const ALL: Look[] = ['berry', 'night', 'sage', 'ocean'];
+// Phase J adds the festive accent (door 24 of the Advent calendar), light and dark: every check below covers it too.
+const ALL: Look[] = ['berry', 'night', 'sage', 'ocean', 'festive', 'festiveDark'];
 
 /** WCAG relative luminance and contrast ratio of two #rrggbb colours. */
 function lum(hex: string): number {
@@ -19,9 +20,9 @@ function contrast(a: string, b: string): number {
 }
 
 describe('palettes', () => {
-  it('has exactly the four palettes, two light and two dark', () => {
+  it('has exactly the six palettes, three light and three dark', () => {
     expect(Object.keys(LOOKS).sort()).toEqual([...ALL].sort());
-    expect(ALL.filter((k) => LOOKS[k].dark)).toEqual(['night', 'ocean']);
+    expect(ALL.filter((k) => LOOKS[k].dark)).toEqual(['night', 'ocean', 'festiveDark']);
   });
   it('holds only plain #rrggbb colours, so nothing from data can become CSS', () => {
     for (const k of ALL)
@@ -127,6 +128,8 @@ describe('palettes', () => {
       Object.fromEntries(Object.entries(t).filter(([n]) => !own.includes(n)));
     expect(neutral(LOOKS.sage.tokens)).toEqual(neutral(LOOKS.berry.tokens));
     expect(neutral(LOOKS.ocean.tokens)).toEqual(neutral(LOOKS.night.tokens));
+    expect(neutral(LOOKS.festive.tokens)).toEqual(neutral(LOOKS.berry.tokens));
+    expect(neutral(LOOKS.festiveDark.tokens)).toEqual(neutral(LOOKS.night.tokens));
     expect(LOOKS.sage.tokens).toMatchObject({ accent: '#2f6b4f', 'accent-soft': '#e1efe7' });
     // Phase F: Ocean is Sage's dark side now (the review's Sage dark values), no longer blue.
     expect(LOOKS.ocean.tokens).toMatchObject({ accent: '#6fcf9c', 'accent-ink': '#0b2a1a', 'accent-soft': '#1c3327' });

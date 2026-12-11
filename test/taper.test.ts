@@ -98,15 +98,30 @@ describe('training in the fortnight', () => {
     expect(e).toBeDefined();
     if (!e) return;
     expect(ex('2026-11-25')?.sets).toBe(Math.max(1, e.sets - 1));
-    expect(target(e, '2026-11-18')).toMatchObject({ up: true, w: 40 + e.step });
+    // Phase K: the weight never goes up by itself (the coach's card suggests it), so outside the fortnight it is
+    // last time's too; in the fortnight it says why it holds.
+    expect(target(e, '2026-11-18')).toMatchObject({ up: false, w: 40, txt: 'Stay at 40 kg' });
     expect(target(e, '2026-11-25')).toMatchObject({
       up: false,
       w: 40,
       txt: 'Keep 40 kg: exam fortnight, no increases',
     });
     cfg().settings.taper = false;
-    expect(target(e, '2026-11-25').up).toBe(true);
+    expect(target(e, '2026-11-25')).toMatchObject({ up: false, w: 40, txt: 'Stay at 40 kg' });
     expect(ex('2026-11-25')?.sets).toBe(e.sets);
+    cfg().settings.taper = true;
+    // A heavier weight accepted from the coach's card (K-int r1b #6) is used before the fortnight, held in it, and
+    // used again once the exam is over, or with easing switched off.
+    cfg().coach = { v: 1, dismissed: {}, next: { hipthrust: { w: 42.5, on: '2026-11-17' } }, lighter: [] };
+    expect(target(e, '2026-11-18')).toMatchObject({ up: true, w: 42.5, by: 2.5, coach: true });
+    expect(target(e, '2026-11-25')).toMatchObject({
+      up: false,
+      w: 40,
+      txt: 'Keep 40 kg: exam fortnight, no increases',
+    });
+    expect(target(e, '2026-12-07')).toMatchObject({ up: true, w: 42.5, coach: true });
+    cfg().settings.taper = false;
+    expect(target(e, '2026-11-25')).toMatchObject({ up: true, w: 42.5, coach: true });
   });
 });
 

@@ -2,7 +2,7 @@
 // motion), the key points, and a plain link to videos.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toWorkout } from './shell.ts';
+import { toWorkout, openSettings } from './shell.ts';
 
 const USER = 'demo@example.com';
 
@@ -79,7 +79,9 @@ test('from the exercise editor, the demo goes back to the editor, and is hidden 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.getByRole('button', { name: 'Minimise workout' }).click();
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
+  // Phase L2: Workouts is under Exercise → Weight training.
+  await page.getByRole('button', { name: /^Weight training/ }).click();
   await page.getByRole('button', { name: /^Workouts/ }).click();
   await page.locator('.rows button').first().click();
   const sheet = page.locator('#sheet');

@@ -1,10 +1,11 @@
 // Phase B: where each address goes. The hash names the tab, Settings, or a Settings page, and old addresses still work.
 import { describe, expect, it, vi } from 'vitest';
-import { go, hashOf, hashTitle, PAGES, pageName, parseHash, TAB_PAGES, ui } from '../src/app/lib/ui.ts';
+import { DAY_PAGES, go, hashOf, hashTitle, PAGES, pageName, parseHash, TAB_PAGES, ui } from '../src/app/lib/ui.ts';
 
 describe('addresses', () => {
   it('opens each tab from its own hash, with the old ids kept for saved links', () => {
-    for (const t of ['today', 'study', 'gym', 'food', 'progress'] as const)
+    // Phase L1: Progress is no longer a tab (its address opens You: layout-L1.test.ts).
+    for (const t of ['today', 'study', 'gym', 'food'] as const)
       expect(parseHash(`#${t}`)).toEqual({ tab: t, settings: false, morePage: null, workout: false });
   });
   it('opens workout mode from its own hash, over Train, so a reload mid-workout comes back to it', () => {
@@ -12,18 +13,22 @@ describe('addresses', () => {
     expect(hashOf({ tab: 'gym', settings: false, morePage: null, workout: true })).toBe('#workout');
     // Settings opened over the workout names Settings; closing the workout names the tab.
     expect(hashOf({ tab: 'gym', settings: true, morePage: null, workout: true })).toBe('#more');
-    expect(hashOf({ tab: 'gym', settings: false, morePage: null, workout: false })).toBe('#gym');
+    expect(hashOf({ tab: 'gym', settings: false, morePage: null, workout: false })).toBe('#exercise');
     expect(hashTitle('#workout')).toBe('Workout');
   });
   it('still opens the old Home and body links', () => {
     expect(parseHash('#home')).toMatchObject({ tab: 'today', settings: false });
-    // Log body is no longer a segment (F review r1a #3): the old link opens the Body log page on Progress.
-    expect(parseHash('#body')).toMatchObject({ tab: 'progress', settings: true, morePage: 'body' });
+    // Log body is no longer a segment (F review r1a #3): the old link opens the Body log page, on You since L1.
+    expect(parseHash('#body')).toMatchObject({ settings: true, morePage: 'body' });
   });
   it('opens Settings and each of its pages, and the old page names', () => {
     expect(parseHash('#more')).toEqual({ settings: true, morePage: null });
     for (const p of Object.keys(PAGES))
-      if (!(p in TAB_PAGES)) expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: p });
+      if (!(p in TAB_PAGES) && !(p in DAY_PAGES))
+        expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: p });
+    // A day page needs its day, which only its own address has (#exercise/day/2026-12-07, L1 r1): the hub instead.
+    for (const p of Object.keys(DAY_PAGES)) expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: null });
+    // (You and its pages have their own addresses, #you and #you/week, which #more/you and the like still reach.)
     expect(parseHash('#more/look')).toEqual({ settings: true, morePage: 'habits' });
     expect(pageName('look')).toBe('habits');
   });
@@ -36,17 +41,25 @@ describe('addresses', () => {
     expect(parseHash('#nothing')).toBeNull();
   });
   it('writes the address back in its current form', () => {
-    expect(hashOf({ tab: 'food', settings: false, morePage: null })).toBe('#food');
+    expect(hashOf({ tab: 'food', settings: false, morePage: null })).toBe('#diet');
     expect(hashOf({ tab: 'food', settings: true, morePage: null })).toBe('#more');
     expect(hashOf({ tab: 'food', settings: true, morePage: 'habits' })).toBe('#more/habits');
-    for (const h of ['#today', '#gym', '#workout', '#more', '#more/habits', '#food/shopping', '#more/appearance']) {
+    for (const h of [
+      '#today',
+      '#exercise',
+      '#workout',
+      '#more',
+      '#more/habits',
+      '#diet/shopping',
+      '#more/appearance',
+    ]) {
       const r = parseHash(h);
       expect(hashOf({ tab: 'today', settings: false, morePage: null, ...r }), h).toBe(h);
     }
   });
   it('names where Back goes', () => {
-    expect(hashTitle('#food')).toBe('Eat');
-    expect(hashTitle('#gym')).toBe('Train');
+    expect(hashTitle('#food')).toBe('Diet');
+    expect(hashTitle('#gym')).toBe('Exercise');
     expect(hashTitle('#more')).toBe('Settings');
     expect(hashTitle('#more/meals')).toBe('Meals');
     expect(hashTitle('#more/look')).toBe('Habits');
@@ -62,9 +75,9 @@ describe('Phase F: features live in their tabs, and the old addresses still open
     expect(parseHash('#gym/programme')).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
     expect(parseHash('#food/ideas')).toEqual({ tab: 'food', settings: true, morePage: 'mealplan' });
     expect(parseHash('#food/shopping')).toEqual({ tab: 'food', settings: true, morePage: 'shopping' });
-    expect(hashOf({ tab: 'gym', settings: true, morePage: 'programme' })).toBe('#gym/programme');
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'mealplan' })).toBe('#food/ideas');
-    expect(hashOf({ tab: 'food', settings: true, morePage: 'shopping' })).toBe('#food/shopping');
+    expect(hashOf({ tab: 'gym', settings: true, morePage: 'programme' })).toBe('#exercise/programme');
+    expect(hashOf({ tab: 'today', settings: true, morePage: 'mealplan' })).toBe('#diet/ideas');
+    expect(hashOf({ tab: 'food', settings: true, morePage: 'shopping' })).toBe('#diet/shopping');
   });
   it('still opens the old Settings addresses and the old page keys, on the tab the page lives in', () => {
     expect(parseHash('#more/programme')).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
@@ -74,9 +87,9 @@ describe('Phase F: features live in their tabs, and the old addresses still open
     for (const k of ['programme', 'mealplan', 'shopping', 'look', 'habits']) expect(pageName(k), k).not.toBeNull();
     // Rewritten to the new address.
     for (const [old, now] of [
-      ['#more/programme', '#gym/programme'],
-      ['#more/mealplan', '#food/ideas'],
-      ['#more/shopping', '#food/shopping'],
+      ['#more/programme', '#exercise/programme'],
+      ['#more/mealplan', '#diet/ideas'],
+      ['#more/shopping', '#diet/shopping'],
     ] as const)
       expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash(old) }), old).toBe(now);
   });
@@ -89,35 +102,17 @@ describe('Phase F: features live in their tabs, and the old addresses still open
     for (const h of ['#gym/nothing', '#food/constructor', '#food/__proto__', '#today/programme', '#gym/ideas'])
       expect(parseHash(h), h).toBeNull();
   });
-  it('opens the week view on Progress, and keeps the old body link', () => {
-    expect(parseHash('#progress/week')).toEqual({
-      tab: 'progress',
-      progressView: 'week',
-      settings: false,
-      morePage: null,
-      workout: false,
-    });
-    expect(parseHash('#progress/trends')).toEqual({
-      tab: 'progress',
-      progressView: 'stats',
-      settings: false,
-      morePage: null,
-      workout: false,
-    });
-    expect(parseHash('#progress/body')).toEqual({ tab: 'progress', settings: true, morePage: 'body' });
-    expect(hashOf({ tab: 'progress', settings: true, morePage: 'body' })).toBe('#progress/body');
+  it('opens the old Progress views and the old body link on You (Phase L1)', () => {
+    expect(parseHash('#progress/week')).toEqual({ settings: true, morePage: 'week' });
+    expect(parseHash('#progress/trends')).toEqual({ settings: true, morePage: 'trends' });
+    expect(parseHash('#progress/body')).toEqual({ settings: true, morePage: 'body' });
+    expect(hashOf({ tab: 'today', settings: true, morePage: 'body' })).toBe('#you/body');
     expect(hashTitle('#progress/body')).toBe('Body log');
-    // The Progress tab's own hash names its view, however it is reached (F review r2 #1).
-    expect(hashOf({ tab: 'progress', settings: false, morePage: null, progressView: 'stats' })).toBe(
-      '#progress/trends',
-    );
-    expect(hashOf({ tab: 'progress', settings: false, morePage: null, progressView: 'week' })).toBe('#progress/week');
-    expect(hashOf({ tab: 'food', settings: false, morePage: null, progressView: 'stats' })).toBe('#food');
   });
 });
 
-describe('going to Progress', () => {
-  it('puts the view on show in the address: #progress/trends for Trends (G review r1b #7)', () => {
+describe('going to a tab', () => {
+  it('puts the tab in the address under its new name: #exercise for Train, #diet for Eat (Phase L1)', () => {
     const calls: string[] = [];
     const loc = { hash: '#today' };
     vi.stubGlobal('location', loc);
@@ -129,13 +124,13 @@ describe('going to Progress', () => {
       },
     });
     try {
-      ui.progressView = 'stats';
-      go('progress');
-      expect(calls.at(-1)).toBe('#progress/trends');
-      ui.progressView = 'week';
+      go('gym');
+      expect(calls.at(-1)).toBe('#exercise');
+      go('food');
+      expect(calls.at(-1)).toBe('#diet');
       go('today');
-      go('progress');
-      expect(calls.at(-1)).toBe('#progress/week');
+      expect(calls.at(-1)).toBe('#today');
+      expect(ui.tab).toBe('today');
     } finally {
       vi.unstubAllGlobals();
     }

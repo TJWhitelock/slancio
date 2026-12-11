@@ -1,0 +1,286 @@
+// Phase L3: work hours (the owner's decision, 9 Dec 22:31). Work is not fixed: the times vary by day and by week, and
+// which days are worked can change from week to week. Three patterns:
+// - "same": the same each week, with its own start and end on each weekday (or the day off);
+// - "rota": a repeating rota, either a cycle of 2 to 4 weeks (each week its own days and times) or N days on and N days
+//   off, from a start date;
+// - "weekly": changes every week, set during Plan week; a week not set yet is pre-filled from the last week that was.
+// Plus one-off changes for a single day: an extra or different shift, leave, or a day off.
+//
+// Stored as settings.work (validated here, Worker too), a DATED setting (history.ts DATED_SETTINGS): a change applies
+// from today and days gone by keep the hours they had, so the past never changes. Absent (or null in a change's
+// "before") means not stored yet: the plan's own "Work" blocks are its work, as before Phase L3. The first save stores
+// the hours and takes the weekly "Work" blocks out of the plan from today (app/lib/changes/work.ts), so there is one
+// place for work from then on. Work is a marker on the day, never ticked, so no figure counts it: it is only where the
+// Planner fits the rest around.
+//
+// Days and weeks are counted by calendar date (dates.ts, noon-based), never by milliseconds, so a rota keeps its
+// place across the clock changes in March and October.
+import { addD, diffD, dow, wkStart } from './dates.ts';
+import type { Block } from './types.ts';
+
+/** One shift: start and end ("HH:MM"). An end at or before the start runs past midnight. */
+export interface Shift {
+  s: string;
+  e: string;
+}
+/** A week of work: each weekday's shift or null for a day off, by weekday number (0 is Sunday, as Date counts). */
+export type WorkWeek = (Shift | null)[];
+/** A one-off day: a shift ('shift': an extra shift on a day off, or different hours), leave, or a day off. */
+export type OneOff = { k: 'shift'; s: string; e: string } | { k: 'leave' } | { k: 'off' };
+/** A repeating rota from a start date: a cycle of 2 to 4 weeks (from the Monday of the start's week), or N days on and
+ *  N days off with the same shift (from the start day itself). */
+export type Rota =
+  | { kind: 'cycle'; from: string; weeks: WorkWeek[] }
+  | { kind: 'onoff'; from: string; on: number; off: number; shift: Shift };
+export type WorkMode = 'same' | 'rota' | 'weekly';
+export interface WorkHours {
+  v: 1;
+  mode: WorkMode;
+  /** "same": the week. "weekly": the week used until one has been set. Kept whatever the mode, so switching back
+   *  brings it back. */
+  week: WorkWeek;
+  rota?: Rota;
+  /** "weekly": each week set, by its Monday. */
+  weeks?: Record<string, WorkWeek>;
+  /** One-off days, by date. */
+  once?: Record<string, OneOff>;
+}
+
+/** Limits: kept small, as the whole value is copied into the plan's history at each change. */
+export const MAX_ONCE = 120,
+  MAX_WEEKS = 60,
+  MIN_CYCLE = 2,
+  MAX_CYCLE = 4,
+  MAX_RUN = 14;
+/** The label work blocks have (in the weekly plan before Phase L3, and on the day now). */
+export const WORK_LABEL = 'Work';
+/** The id of the day's work block, worked out from the hours (not stored in the weekly plan). */
+export const WORK_ID = 'workday';
+/** The id of a one-off day's "On leave" marker. */
+export const LEAVE_ID = 'leaveday';
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const time = (v: unknown): string => (typeof v === 'string' && TIME.test(v) ? v : '');
+/** A real calendar date ("2026-02-30" is not one). */
+const date = (v: unknown): string => (typeof v === 'string' && DATE.test(v) && addD(v, 0) === v ? v : '');
+const int = (v: unknown, lo: number, hi: number): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+
+/** A shift with a start and an end that differ, or null. */
+export function cleanShift(v: unknown): Shift | null {
+  if (!isObj(v)) return null;
+  const s = time(v.s),
+    e = time(v.e);
+  return s && e && s !== e ? { s, e } : null;
+}
+/** Seven days, each a shift or null. */
+export function cleanWeek(v: unknown): WorkWeek {
+  const a = Array.isArray(v) ? v : [];
+  return Array.from({ length: 7 }, (_, i) => cleanShift(a[i]));
+}
+const cleanOnce = (v: unknown): OneOff | null => {
+  if (!isObj(v)) return null;
+  if (v.k === 'leave' || v.k === 'off') return { k: v.k };
+  const sh = v.k === 'shift' ? cleanShift(v) : null;
+  return sh ? { k: 'shift', ...sh } : null;
+};
+function cleanRota(v: unknown): Rota | null {
+  if (!isObj(v)) return null;
+  const from = date(v.from);
+  if (!from) return null;
+  if (v.kind === 'cycle') {
+    const weeks = (Array.isArray(v.weeks) ? v.weeks.slice(0, MAX_CYCLE) : []).map(cleanWeek);
+    return weeks.length >= MIN_CYCLE ? { kind: 'cycle', from: wkStart(from), weeks } : null;
+  }
+  if (v.kind === 'onoff') {
+    const on = int(v.on, 1, MAX_RUN),
+      off = int(v.off, 1, MAX_RUN),
+      shift = cleanShift(v.shift);
+    return on && off && shift ? { kind: 'onoff', from, on, off, shift } : null;
+  }
+  return null;
+}
+/** Keeps the entries of a record by date with a clean key and value, the latest `max` of them. */
+function byDate<T>(
+  v: unknown,
+  max: number,
+  clean: (x: unknown) => T | null,
+  key: (k: string) => string = date,
+): Record<string, T> | null {
+  if (!isObj(v)) return null;
+  const out: [string, T][] = [];
+  for (const k of Object.keys(v).slice(0, max * 4)) {
+    const d = key(k),
+      x = d && d === k ? clean(v[k]) : null;
+    if (x) out.push([d, x]);
+  }
+  out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const kept = out.slice(-max);
+  return kept.length ? Object.fromEntries(kept) : null;
+}
+
+/**
+ * Work hours as stored, cleaned (the app, the Worker, the history and setup files all pass through here). Null for
+ * none (not stored yet) or junk. Another (later) version is kept as it is (`other`): this version can't read it, and
+ * must never save over it, so it reads as no hours and isn't offered for editing.
+ */
+export function cleanWork(v: unknown): WorkHours | null {
+  if (!isObj(v)) return null;
+  if (typeof v.v === 'number' && Number.isInteger(v.v) && v.v > 1) {
+    try {
+      return JSON.stringify(v).length <= 20_000 ? (JSON.parse(JSON.stringify(v)) as WorkHours) : null;
+    } catch {
+      return null;
+    }
+  }
+  if (v.v !== 1) return null;
+  const mode: WorkMode = v.mode === 'rota' || v.mode === 'weekly' ? v.mode : 'same',
+    out: WorkHours = { v: 1, mode, week: cleanWeek(v.week) },
+    rota = cleanRota(v.rota),
+    weeks = byDate(
+      v.weeks,
+      MAX_WEEKS,
+      (x) => cleanWeek(x),
+      (k) => (date(k) && wkStart(k) === k ? k : ''),
+    ),
+    once = byDate(v.once, MAX_ONCE, cleanOnce);
+  if (rota) out.rota = rota;
+  // A rota mode without a rota reads as the same each week.
+  if (mode === 'rota' && !rota) out.mode = 'same';
+  if (weeks) out.weeks = weeks;
+  if (once) out.once = once;
+  return out;
+}
+/** Hours this version can read (v 1), or null. */
+export const readWork = (v: unknown): WorkHours | null => (isObj(v) && v.v === 1 ? (v as unknown as WorkHours) : null);
+/** Hours stored by a later version (kept, read-only). */
+export const newerWork = (v: unknown): boolean => isObj(v) && v.v !== 1 && v.v !== undefined;
+
+/* ----- what a day's work is ----- */
+/** Which week of a cycle a date falls in (0-based), counted by Mondays from the start's week, before it too. */
+export function cycleWeek(r: { from: string; weeks: readonly unknown[] }, d: string): number {
+  const n = r.weeks.length,
+    i = Math.floor(diffD(wkStart(d), wkStart(r.from)) / 7);
+  return ((i % n) + n) % n;
+}
+/** Whether a date is a working day of an N-on N-off rota (counted from its start day, before it too). */
+export function onDay(r: { from: string; on: number; off: number }, d: string): boolean {
+  const n = r.on + r.off,
+    i = diffD(d, r.from);
+  return ((i % n) + n) % n < r.on;
+}
+/** A rota's shift on a date. */
+export function rotaShift(r: Rota, d: string): Shift | null {
+  if (r.kind === 'onoff') return onDay(r, d) ? { ...r.shift } : null;
+  return r.weeks[cycleWeek(r, d)]?.[dow(d)] ?? null;
+}
+/** A "weekly" week as planned: its own when set, else the last week set before it (pre-filled from last week), else
+ *  the week the hours started with. */
+export function weekFor(w: WorkHours, ws: string): { week: WorkWeek; set: boolean; from: string | null } {
+  const own = w.weeks?.[ws];
+  if (own) return { week: own, set: true, from: ws };
+  const before = Object.keys(w.weeks ?? {})
+    .filter((k) => k < ws)
+    .sort()
+    .at(-1);
+  return before
+    ? { week: w.weeks?.[before] ?? w.week, set: false, from: before }
+    : { week: w.week, set: false, from: null };
+}
+/** The pattern's shift on a date, before any one-off change. */
+export function patternShift(w: WorkHours, d: string): Shift | null {
+  if (w.mode === 'rota' && w.rota) return rotaShift(w.rota, d);
+  if (w.mode === 'weekly') return weekFor(w, wkStart(d)).week[dow(d)] ?? null;
+  return w.week[dow(d)] ?? null;
+}
+/** A date's work: the shift (null: not working), the one-off change if there is one, and the pattern's shift. */
+export function workOn(w: WorkHours, d: string): { shift: Shift | null; once: OneOff | null; usual: Shift | null } {
+  const usual = patternShift(w, d),
+    once = w.once?.[d] ?? null;
+  if (!once) return { shift: usual, once: null, usual };
+  return { shift: once.k === 'shift' ? { s: once.s, e: once.e } : null, once, usual };
+}
+/** A shift's minutes, past midnight included. */
+export function shiftMins(sh: Shift): number {
+  const t = (x: string): number => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  const m = t(sh.e) - t(sh.s);
+  return m > 0 ? m : m + 1440;
+}
+/** The day's work as blocks on the timeline: a "Work" marker from start to end, or "On leave" on a day of leave. */
+export function workBlocks(w: WorkHours, d: string): Block[] {
+  const x = workOn(w, d);
+  if (x.shift) return [{ id: WORK_ID, s: x.shift.s, e: x.shift.e, label: WORK_LABEL, kind: 'note' }];
+  if (x.once?.k === 'leave') return [{ id: LEAVE_ID, s: '', e: '', label: 'On leave', kind: 'note' }];
+  return [];
+}
+/** A block that is the weekly plan's own work (before Phase L3): "Work", a note with an end. */
+export const isWorkBlock = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim() === WORK_LABEL;
+
+/* ----- changes (pure: each returns new hours) ----- */
+/** Hours from the weekly plan's own "Work" blocks: the same each week. */
+export function fromBlocks(schedule: Record<number, readonly Block[]>): WorkHours {
+  const week: WorkWeek = Array.from({ length: 7 }, (_, d) => {
+    const b = (schedule[d] ?? []).find(isWorkBlock);
+    return b ? cleanShift(b) : null;
+  });
+  return { v: 1, mode: 'same', week };
+}
+/** One day's one-off change (null: back to the usual). */
+export function withOnce(w: WorkHours, d: string, o: OneOff | null): WorkHours {
+  const once = { ...(w.once ?? {}) };
+  if (o) once[d] = structuredClone(o);
+  else delete once[d];
+  const out: WorkHours = { ...structuredClone(w) };
+  if (Object.keys(once).length) out.once = once;
+  else delete out.once;
+  return out;
+}
+/** A "weekly" week's hours (by its Monday). */
+export function withWeek(w: WorkHours, ws: string, week: WorkWeek): WorkHours {
+  return { ...structuredClone(w), weeks: { ...(w.weeks ?? {}), [ws]: cleanWeek(week) } };
+}
+/**
+ * Hours with what no longer matters dropped (one-off days and weeks long gone; days gone by keep theirs, as the plan's
+ * history holds the hours as they were), and the newest kept within the limits. The last week set always stays, as the
+ * pre-fill for the weeks after it, and so does the latest week set before the weeks kept, which fills in the unset
+ * weeks from there on (this week included).
+ */
+export function tidyWork(w: WorkHours, today: string): WorkHours {
+  const out: WorkHours = structuredClone(w),
+    keepFrom = addD(wkStart(today), -28);
+  if (out.once) {
+    const kept = Object.entries(out.once)
+      .filter(([d]) => d >= keepFrom)
+      .sort()
+      .slice(-MAX_ONCE);
+    if (kept.length) out.once = Object.fromEntries(kept);
+    else delete out.once;
+  }
+  if (out.weeks) {
+    const ks = Object.keys(out.weeks).sort(),
+      last = ks.at(-1),
+      fills = ks.filter((k) => k < keepFrom).at(-1),
+      kept = ks.filter((k) => k >= keepFrom || k === last || k === fills).slice(-MAX_WEEKS);
+    out.weeks = Object.fromEntries(kept.map((k) => [k, out.weeks?.[k] as WorkWeek]));
+  }
+  return out;
+}
+/** Problems with hours about to be saved, in plain words (null: fine). */
+export function workProblem(w: WorkHours): string | null {
+  if (w.mode === 'rota') {
+    const r = w.rota;
+    if (!r) return 'Choose how your rota repeats.';
+    if (!date(r.from)) return 'Choose the day your rota starts.';
+    if (r.kind === 'cycle' && (r.weeks.length < MIN_CYCLE || r.weeks.length > MAX_CYCLE))
+      return 'A rota repeats every 2, 3 or 4 weeks.';
+    if (r.kind === 'onoff') {
+      if (!(r.on >= 1 && r.on <= MAX_RUN && r.off >= 1 && r.off <= MAX_RUN))
+        return `Days on and days off are each 1 to ${MAX_RUN}.`;
+      if (!cleanShift(r.shift)) return 'Give your shift a start and an end.';
+    }
+  }
+  return null;
+}

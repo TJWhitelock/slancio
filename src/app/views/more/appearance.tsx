@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { type Accent, appearanceOf, LOOKS, lookFor, type Theme } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
 import { currentLook } from '../../lib/theme.ts';
+import { festiveUnlocked } from '../../lib/rewards.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
@@ -16,7 +17,11 @@ const THEMES: { v: Theme; l: string }[] = [
 const ACCENTS: { v: Accent; l: string }[] = [
   { v: 'berry', l: 'Berry' },
   { v: 'sage', l: 'Sage' },
+  { v: 'festive', l: 'Festive' },
 ];
+/** The accents on offer: Festive once the Advent calendar's door 24 has been opened (or while it is in use). */
+const accents = (now: Accent): typeof ACCENTS =>
+  ACCENTS.filter((x) => x.v !== 'festive' || now === 'festive' || festiveUnlocked());
 
 /** "Berry · Auto": the hub row's value. */
 export function appearanceText(): string {
@@ -44,7 +49,7 @@ export function Appearance(): ReactNode {
           Accent
         </h2>
         <ChoiceRows label="Accent" className="group">
-          {ACCENTS.map((x) => {
+          {accents(a.accent).map((x) => {
             // The swatch shows the accent as it looks on screen now (light or dark).
             const L = LOOKS[lookFor(LOOKS[currentLook()].dark ? 'dark' : 'light', x.v).look];
             return (

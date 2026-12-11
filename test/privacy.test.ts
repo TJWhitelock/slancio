@@ -112,8 +112,12 @@ describe('privacy: made-up examples only', () => {
     const t = (f: string): string => readFileSync(join(ROOT, 'src/app', f), 'utf8');
     for (const f of ['components/StudyTimer.tsx', 'components/sheets/settings.tsx'])
       expect(t(f), f).toContain('placeholder="e.g. Subject A"');
-    expect(t('components/sheets/settings.tsx')).toContain('placeholder="e.g. Practice Exam"');
-    expect(t('views/onboarding/steps.tsx')).toContain('placeholder="e.g. Practice Exam"');
+    // Phase L5: the exam sheet is the study plans' (sheets/study.tsx), with made-up plan and exam names.
+    expect(t('components/sheets/study.tsx')).toContain('placeholder="e.g. Part A"');
+    expect(t('components/sheets/study.tsx')).toContain('placeholder="e.g. Spanish"');
+    // Phase L2: the exam is asked in Study's own set-up now (L5: Part A, and more exams as Part B).
+    expect(t('views/setup/AreaSetup.tsx')).toContain('placeholder="e.g. Part A"');
+    expect(t('views/setup/AreaSetup.tsx')).toContain('placeholder="e.g. Part B"');
   });
   it('has only made-up addresses: letters only, at example.com (and the push service)', () => {
     const mails = others.flatMap((f) => [...f.t.matchAll(MAIL)].map((m) => `${f.p}: ${m[0]}`));

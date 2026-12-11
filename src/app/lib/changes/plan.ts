@@ -1,71 +1,108 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
-import { addD, clone, num, uid } from '../../../shared/model/dates.ts';
-import type { Exercise, Habit, HabitType, Kind, Look, NumSetting, Slot, Track } from '../../../shared/model/types.ts';
-import { cleanDate, cleanText, MAX_HABIT_GOAL, SETTING_MAX } from '../../../shared/model/validate.ts';
+import { addD, num, today, uid } from '../../../shared/model/dates.ts';
+import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
+import type {
+  Cfg,
+  Exercise,
+  Habit,
+  HabitType,
+  Look,
+  NumSetting,
+  SetupArea,
+  Slot,
+  Track,
+} from '../../../shared/model/types.ts';
+import {
+  cleanDate,
+  cleanName,
+  cleanSetup,
+  cleanText,
+  MAX_HABIT_GOAL,
+  SETTING_MAX,
+  SETUP_AREAS,
+} from '../../../shared/model/validate.ts';
+import { areaOn } from '../areas.ts';
 import { cfg, readDay, save } from '../docs.ts';
 import { setOff } from './day.ts';
 import { buildProgramme, type Choice, type Length, type Place } from '../../../shared/model/programmes.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
+import { dated } from './dated.ts';
+import { historyOf } from '../../../shared/model/history.ts';
+import { dropSplit } from '../../../shared/model/exerciseplan.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
 import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
+import { ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
+import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
 
-/* ----- the weekly schedule (weekday 0 is Sunday) ----- */
-export function saveBlock(
-  weekday: number,
-  id: string,
-  o: { label: string; s: string; e: string; kind: Kind },
-): Outcome {
-  const label = o.label.trim();
-  if (!label) return refuse('Give it a name');
-  const b = (cfg().schedule[weekday] ?? []).find((x) => x.id === id);
-  if (b) {
-    b.label = label;
-    b.s = o.s;
-    b.e = o.e;
-    b.kind = o.kind;
-    delete b.txt;
-    save('cfg');
-  }
-  return done;
-}
-export function deleteBlock(weekday: number, id: string): void {
-  cfg().schedule[weekday] = (cfg().schedule[weekday] ?? []).filter((e) => e.id !== id);
-  save('cfg');
-}
-/** Replaces one weekday's schedule with a copy of another's. */
-export function copySchedule(from: number, to: number): void {
-  cfg().schedule[to] = clone(cfg().schedule[from] ?? []).map((b) => ({ ...b, id: uid() }));
-  save('cfg');
-}
+/* The weekly schedule is changed through weekplan.ts (Phase I: setWeekday, copyWeekday, addWorkoutDay), from actions.ts,
+   so every change keeps the next seven days right and has Undo. */
 
 /* ----- settings ----- */
-/** Ignores anything that is not a number of 0 or more. */
-export function setNumSetting(k: NumSetting, raw: string): void {
-  const v = num(raw);
-  if (v == null || v < 0 || v > SETTING_MAX[k]) return;
-  cfg().settings[k] = v;
+/**
+ * Phase L5: once the study plans are stored, the old single-exam and study-minimum rows edit the plans (studyplans.ts
+ * legacyEdit), from today, so the old fields never split from the plans (L5 r1 #3). Null when the plans aren't stored
+ * (the row edits the old fields, as before); false when the edit can't go to the plans (the study minimum with several
+ * plans: each plan has its own target).
+ */
+function viaPlans(edit: { exam?: string; examName?: string; studyMin?: number }): boolean | null {
+  const s = cfg().settings;
+  if (!plansStored(s)) return null;
+  const next = legacyEdit(s, edit, today(), () => `e${uid().slice(1)}`);
+  if (!next) return false;
+  if (JSON.stringify(next) === JSON.stringify(s)) return true;
+  dated(() => {
+    cfg().settings = next;
+  });
   save('cfg');
+  return true;
 }
-/** The exam date can be cleared; the plan start date cannot. */
+/** Ignores anything that is not a number of 0 or more. Returns false when the study minimum is refused because each
+ *  study plan has its own target. */
+export function setNumSetting(k: NumSetting, raw: string): boolean {
+  const v = num(raw);
+  if (v == null || v < 0 || v > SETTING_MAX[k]) return true;
+  if (k === 'studyMin') {
+    const routed = viaPlans({ studyMin: v });
+    if (routed !== null) return routed;
+  }
+  // A target applies from today; the days and weeks before keep the one they had (Phase I).
+  dated(() => {
+    cfg().settings[k] = v;
+  });
+  save('cfg');
+  return true;
+}
+/** The exam date can be cleared; the plan start date cannot. The exam date is dated, as in saveExam (K-int r2 #6):
+ *  from today, so days gone by keep the exam they had. */
 export function setDateSetting(k: 'start' | 'exam', raw: string): void {
   const s = cfg().settings,
     v = cleanDate(raw);
-  if (k === 'exam') s.exam = v ?? '';
+  if (k === 'exam' && viaPlans({ exam: v ?? '' }) !== null) return;
+  if (k === 'exam')
+    dated(() => {
+      s.exam = v ?? '';
+    });
   else if (v) s.start = v;
   save('cfg');
 }
 export function setTextSetting(k: 'goal' | 'className' | 'examName', raw: string): void {
-  cfg().settings[k] = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
+  const v = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
+  if (k === 'examName' && viaPlans({ examName: v }) !== null) return;
+  cfg().settings[k] = v;
   save('cfg');
 }
 /** The exam sheet's Save: the name and the date (which can be cleared) in one save, and none when nothing changed. */
-export function saveExam(name: string, rawDate: string): void {
+export function saveExam(name: string | null, rawDate: string): void {
   const s = cfg().settings,
-    n = cleanText(name, 60),
+    n = name === null ? s.examName : cleanText(name, 60),
     d = cleanDate(rawDate) ?? '';
   if (n === s.examName && d === s.exam) return;
-  s.examName = n;
-  s.exam = d;
+  if (viaPlans(name === null ? { exam: d } : { examName: n, exam: d }) !== null) return;
+  // The date is dated (I-int r4 #1): from today, so days gone by keep the exam they had. The name is not.
+  dated(() => {
+    s.examName = n;
+    s.exam = d;
+  });
   save('cfg');
 }
 /** The plan sheet's Save: the start date and the length in one save, and none when nothing changed. */
@@ -84,11 +121,6 @@ export function setPlanWeeks(n: number): void {
   cfg().settings.weeks = Math.min(52, Math.max(4, Math.round(n)));
   save('cfg');
 }
-/** The planned meal option for a slot on a weekday. */
-export function setPick(weekday: number, s: Slot, v: string): void {
-  (cfg().picks[weekday] ??= {})[s] = v;
-  save('cfg');
-}
 /** Settings → Appearance: the palette and whether it follows the phone, saved together (see lookFor). */
 export function setAppearance(a: { look: Look; matchPhone: boolean }): void {
   const s = cfg().settings;
@@ -98,22 +130,113 @@ export function setAppearance(a: { look: Look; matchPhone: boolean }): void {
   save('cfg');
 }
 export function setTaper(on: boolean): void {
-  cfg().settings.taper = on;
+  // From today: a fortnight gone by stays eased, or not, as it was (I-int r4 #1).
+  dated(() => {
+    cfg().settings.taper = on;
+  });
   save('cfg');
 }
 /** Switches areas on or off (training, study, habits) or changes how food is tracked. Anything that isn't a real
  *  choice is ignored. */
 export function setTrack(p: Partial<Track>): void {
-  const t = cfg().settings.track;
-  for (const k of ['train', 'study', 'habits', 'weight', 'body', 'kcal'] as const)
-    if (typeof p[k] === 'boolean') t[k] = p[k];
-  if (p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
+  const was = SETUP_AREAS.filter((a) => areaOn(a));
+  dated(() => {
+    const t = cfg().settings.track;
+    for (const k of ['train', 'study', 'habits', 'weight', 'body', 'kcal'] as const)
+      if (typeof p[k] === 'boolean') t[k] = p[k];
+    if (p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
+  });
+  // Food logged again: what Diet was switched off from has done its job.
+  if ((p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
+    const { food: _, ...rest } = cleanSetup(cfg().settings.setup);
+    cfg().settings.setup = rest;
+  }
+  // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has).
+  for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
+  save('cfg');
+}
+/** How food was logged before Diet was last switched off (L2 r1 #4): ticking meals or MyFitnessPal, from the plan's
+ *  dated history (its changes, newest first, then the frozen ledger's areas); ticking meals when none is kept. */
+export function lastFood(c: Cfg = cfg()): 'meals' | 'mfp' {
+  // Kept when Diet was switched off (dietOff): it holds even when food logging changed earlier the same day.
+  const kept = cleanSetup(c.settings.setup).food;
+  if (kept) return kept;
+  const h = historyOf(c),
+    ch = h?.changes ?? [];
+  for (let i = ch.length - 1; i >= 0; i--) {
+    const f = ch[i]?.before.settings?.track?.food;
+    if (f === 'meals' || f === 'mfp') return f;
+  }
+  const runs = Object.entries(h?.ledger?.targets ?? {}).sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
+  for (const [, row] of runs) {
+    const areas = row[5] ?? 0;
+    if (areas & 128) return 'mfp';
+    if (areas & 64) return 'meals';
+  }
+  return 'meals';
+}
+/** Diet switched off in Settings: how food is logged now is kept (not dated: it changes no figure), so Diet on again
+ *  logs it the same way (lastFood). */
+export function dietOff(): void {
+  const f = cfg().settings.track.food;
+  if (f === 'meals' || f === 'mfp') cfg().settings.setup = { ...cleanSetup(cfg().settings.setup), food: f };
+  setTrack({ food: 'off' });
+}
+/** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). Not dated: it changes no
+ *  figure. The caller saves. */
+function toSetUp(a: SetupArea): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  s.setup = { ...st, todo: SETUP_AREAS.filter((x) => x === a || st.todo.includes(x)), nudge: true };
+}
+/** Phase L2: switches the Planner area on (bringing its set-up back) or off. */
+export function setPlanner(on: boolean): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (st.planner === on) return;
+  s.setup = { ...st, planner: on };
+  if (on) toSetUp('planner');
+  save('cfg');
+}
+/** Phase L2: an area's set-up is done: its card goes, and so does its line on Today. */
+export function setUpDone(a: SetupArea): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (!st.todo.includes(a)) return;
+  s.setup = { ...st, todo: st.todo.filter((x) => x !== a) };
+  save('cfg');
+}
+/** Phase L2: hides Today's "Finish setting up" lines (the set-up cards stay on their tabs). */
+export function hideSetupNudge(): void {
+  const s = cfg().settings;
+  s.setup = { ...cleanSetup(s.setup), nudge: false };
+  save('cfg');
+}
+/** Phase L2: the name shown on You ('' for none). */
+export function setName(raw: string): void {
+  const s = cfg().settings,
+    v = cleanName(raw);
+  if ((s.name ?? '') === v) return;
+  s.name = v;
+  save('cfg');
+}
+/** Phase L2: the weigh-in days, from today (Today's weigh-in row shows only with some). */
+export function setWeighDays(days: number[]): void {
+  const s = cfg().settings,
+    v = [...new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+  if (JSON.stringify(v) === JSON.stringify([...s.weighDays].sort())) return;
+  dated(() => {
+    s.weighDays = v;
+    s.show = { ...s.show, weigh: v.length > 0 };
+  });
   save('cfg');
 }
 /** Shows or hides one of the optional Today rows (steps, brisk minutes, weigh-in, period). */
 export function toggleShow(k: string): void {
-  const s = cfg().settings;
-  s.show[k] = s.show[k] === false;
+  dated(() => {
+    const s = cfg().settings;
+    s.show[k] = s.show[k] === false;
+  });
   save('cfg');
 }
 
@@ -176,12 +299,28 @@ export function addMealOption(s: Slot): number {
   save('cfg');
   return it.length - 1;
 }
-export function saveMealOption(s: Slot, i: number, n: string, kcal: number | null, p: number | null): void {
+export function saveMealOption(
+  s: Slot,
+  i: number,
+  n: string,
+  kcal: number | null,
+  p: number | null,
+  al?: { allergens: Allergen[]; none: boolean },
+): void {
   const m = cfg().meals[s][i];
   if (!m) return;
   if (n.trim()) m.n = cleanText(n.trim(), 120);
   m.kcal = kcal ?? 0;
   m.p = p ?? 0;
+  // The allergens ticked for it (they add to what its name suggests), or a confirmed "Contains none of these", which
+  // only stands with nothing ticked (Phase I).
+  if (al) {
+    const ticked = ALLERGENS.filter((a) => al.allergens.includes(a));
+    if (ticked.length) m.allergens = ticked;
+    else delete m.allergens;
+    if (al.none && !ticked.length) m.none = true;
+    else delete m.none;
+  }
   save('cfg');
 }
 export function deleteMealOption(s: Slot, i: number): void {
@@ -237,7 +376,7 @@ export function addHabit(f: HabitForm): Outcome {
   const taken = new Set(c.habits.map((x) => x.k));
   let k = `h-${uid()}`.slice(0, 40);
   while (taken.has(k)) k = `h-${uid()}`.slice(0, 40);
-  c.habits.push({ ...h, k });
+  dated(() => c.habits.push({ ...h, k }));
   save('cfg');
   return done;
 }
@@ -248,40 +387,58 @@ export function editHabit(k: string, f: HabitForm): Outcome {
   if (i < 0) return refuse('That habit has been removed');
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
-  c.habits[i] = { ...h, k };
+  dated(() => {
+    c.habits[i] = { ...h, k };
+  });
   save('cfg');
   return done;
 }
 /** Removes a habit from the plan. Days already logged keep their entries, so undoing brings everything back. */
 export function removeHabit(k: string): void {
   const c = cfg();
-  c.habits = c.habits.filter((x) => x.k !== k);
-  delete c.settings.show[k];
+  dated(() => {
+    c.habits = c.habits.filter((x) => x.k !== k);
+    delete c.settings.show[k];
+  });
   save('cfg');
 }
 
 /* ----- weeks of meals ----- */
 /** Saves the answers used to suggest weeks of meals. */
 export function saveMealPrefs(p: MealPrefs): void {
-  cfg().settings.mealPrefs = cleanPrefs(p);
+  // Phase I's preferences for ideas (pins and the rest) are kept beside these answers.
+  const ideas = cfg().settings.mealPrefs.ideas,
+    next = { ...cleanPrefs(p), ...(ideas ? { ideas } : {}) };
+  // Phase L6: the diet answer is the plan's diet type, which applies from today (dated).
+  if (next.diet !== cfg().settings.diet)
+    dated(() => {
+      cfg().settings.diet = next.diet;
+    });
+  cfg().settings.mealPrefs = next;
   save('cfg');
 }
-/** Uses one of the suggested weeks: its meals become the options, and each weekday gets its meal. Worked out again
- *  from the saved answers, so it is always the week that was on screen. Meals of the day that nothing fits are left
- *  as they were. */
+/** Uses one of the suggested weeks: its meals become the options, and each weekday's meal is pinned as that day's
+ *  favourite (Phase I: pins replace the planned meal for each day). Worked out again from the saved answers, so it is
+ *  always the week that was on screen. Meals of the day that nothing fits are left as they were, and so is a weekday
+ *  pinned to eating out. */
 export function applyWeek(id: Rotation['id']): Outcome {
   const c = cfg(),
     r = rotations(c.settings.mealPrefs, c.settings.protein).list.find((x) => x.id === id);
   if (!r) return refuse('That week is no longer available. Check your answers and pick again.');
+  const loaded = loadIdeaPrefs(c);
+  // Preferences saved by a newer version of the app are never written over (I-int r1b #7).
+  if (loaded.readOnly) return refuse(IDEAS_READ_ONLY);
+  let prefs = loaded.prefs;
   for (const sl of SLOTS) {
     if (!r.meals[sl].length) continue;
     c.meals[sl] = r.meals[sl].map((x) => ({ id: x.id, n: x.n, kcal: x.kcal, p: x.p }));
     for (const wd of [0, 1, 2, 3, 4, 5, 6]) {
-      const v = r.picks[wd]?.[sl];
-      // A weekday set to eating out stays that way.
-      if (v && c.picks[wd]?.[sl] !== 'out') (c.picks[wd] ??= {})[sl] = v;
+      const v = r.picks[wd]?.[sl],
+        out = prefs.pins.some((p) => p.slot === sl && p.id === 'out' && p.days.includes(wd));
+      if (v && !out) prefs = pinFavourite(prefs, { slot: sl, id: v, days: [wd] }, c);
     }
   }
+  c.settings.mealPrefs = saveIdeaPrefs(c, prefs).cfg.settings.mealPrefs;
   save('cfg');
   return done;
 }
@@ -299,7 +456,12 @@ export function applyProgramme(c: Choice, length: Length, place: Place): Outcome
   );
   cf.workouts = built.workouts;
   cf.order = built.order;
-  cf.settings.lifts = built.lifts;
+  // The workouts a week apply from today (Phase I). A gym split chosen before no longer applies (L4 r1 #5): its easier
+  // weeks and legs days go from today too.
+  dated(() => {
+    cf.settings.lifts = built.lifts;
+    dropSplit(cf);
+  });
   cf.settings.prog = c.id;
   cf.settings.progLen = length;
   cf.settings.progPlace = place;

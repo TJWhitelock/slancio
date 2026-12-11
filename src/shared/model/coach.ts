@@ -1,0 +1,902 @@
+// Phase K, trainer suggestions. Pure functions over the logged sets (Day.gym.sets) and the plan, each returning zero
+// or more cards: progression, stall, lighter week, swap an exercise, and days changed. Nothing is ever applied by
+// working out the cards: a card's accept() is a separate call that returns the new plan and coach store with an undo.
+// A dismissed card stays away for its exercise until something changes (a new session, a new stall, the week it is
+// overdue). The words are kind and in UK English; when something hurts they say stop and swap, and see a GP or
+// physio if the pain carries on. They never diagnose. General guidance for healthy adults, not personal advice.
+import { addD, diffD, earlier, later, wkStart } from './dates.ts';
+import { PROGRAMMES, buildProgramme, type Length, type Level } from './programmes.ts';
+import type { Cfg, Day, Exercise, Settings } from './types.ts';
+import { effective, legacyLighterWeeks, lighterDue, trainingPhase, type Goals } from './goals.ts';
+import { dropSplit } from './exerciseplan.ts';
+import { PROGRAMME_SPLITS, alternatives, avoids, numWord, programmeFor, type Aim } from './trainer.ts';
+
+/** Reads a stored day. The app's readDay fits. */
+export type DayOf = (d: string) => Day | undefined;
+
+/* ---------- the store ---------- */
+/**
+ * The coach's own small store. `dismissed`: card id → the signature it had when dismissed. `next`: weights accepted
+ * for an exercise's next session (from a progression or a stall), with the day accepted. `lighter`: Mondays of weeks
+ * accepted as lighter. `at`: when each lighter week ('lighter:<Monday>') or exercise's weight ('next:<id>') last
+ * changed by an Accept or an Undo (stamp()), kept after an Undo took it away, so a merge with another device's older
+ * copy never brings back what was undone (K-int r2 #5). Versioned; junk is tolerated.
+ */
+export interface CoachStore {
+  v: 1;
+  dismissed: Record<string, string>;
+  next: Record<string, { w: number; on: string }>;
+  lighter: string[];
+  at?: Record<string, string>;
+}
+export const emptyStore = (): CoachStore => ({ v: 1, dismissed: {}, next: {}, lighter: [] });
+const MAX_ENTRIES = 200;
+const isDate = (s: unknown): s is string =>
+  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && addD(s, 0) === s && s >= '2020-01-01' && s <= '2100-12-31';
+/** Keys an object can't safely take ("__proto__" would set its prototype). */
+const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
+const okKey = (k: string): boolean => k.length > 0 && k.length <= 80 && !UNSAFE.has(k);
+/** A stored coach store of a version this code can't read: kept exactly as it is. */
+export type Unknown = { v: unknown } & Record<string, unknown>;
+/** An object with a version other than 1 (a newer one, or anything unexpected such as "2"). */
+const unknownVersion = (raw: unknown): raw is Unknown =>
+  !!raw && typeof raw === 'object' && !Array.isArray(raw) && 'v' in raw && (raw as { v?: unknown }).v !== 1;
+/** The store with only good parts kept: short string keys, real dates, weights from above 0 to 1,000 kg, Mondays once
+ *  each (the latest 60). Another version comes back untouched, never downgraded (validate.ts keeps it), as Phase I's
+ *  cleanHistory does. */
+export function cleanCoach(raw: Unknown): Unknown;
+export function cleanCoach(raw: unknown): CoachStore | Unknown;
+export function cleanCoach(raw: unknown): CoachStore | Unknown {
+  if (unknownVersion(raw)) return raw;
+  const out = emptyStore();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  if (r.dismissed && typeof r.dismissed === 'object')
+    for (const [k, v] of Object.entries(r.dismissed).slice(0, MAX_ENTRIES))
+      if (okKey(k) && typeof v === 'string' && v.length <= 200) out.dismissed[k] = v;
+  if (r.next && typeof r.next === 'object')
+    for (const [k, v] of Object.entries(r.next).slice(0, MAX_ENTRIES)) {
+      const x = v as { w?: unknown; on?: unknown } | null;
+      if (okKey(k) && x && typeof x.w === 'number' && x.w > 0 && x.w <= 1000 && isDate(x.on))
+        out.next[k] = { w: x.w, on: x.on };
+    }
+  if (Array.isArray(r.lighter))
+    out.lighter = [...new Set(r.lighter.filter(isDate).map((d) => wkStart(d)))].sort().slice(-60);
+  if (r.at && typeof r.at === 'object' && !Array.isArray(r.at)) {
+    const ok = Object.entries(r.at).filter(
+      (e): e is [string, string] => okStampKey(e[0]) && typeof e[1] === 'string' && !!readStamp(e[1]),
+    );
+    // Every stamp of a week or weight still held, and the latest of those taken away (enough for any Undo still
+    // waiting on another device).
+    const held = (k: string): boolean =>
+        k.startsWith('lighter:') ? out.lighter.includes(k.slice(8)) : Object.hasOwn(out.next, k.slice(5)),
+      gone = ok
+        .filter(([k]) => !held(k))
+        .sort(([, a], [, b]) => cmpStamp(b, a))
+        .slice(0, MAX_ENTRIES / 2);
+    const at = Object.fromEntries([...ok.filter(([k]) => held(k)), ...gone]);
+    if (Object.keys(at).length) out.at = at;
+  }
+  return out;
+}
+const isStore = (s: CoachStore | Unknown): s is CoachStore => s.v === 1;
+/** The store from whatever was saved: junk or nothing gives an empty store; another version gives null, so don't
+ *  save over it. */
+export function loadCoach(raw: unknown): CoachStore | null {
+  const s = cleanCoach(raw);
+  return isStore(s) ? s : null;
+}
+export function saveCoach(s: CoachStore): CoachStore {
+  const c = cleanCoach(structuredClone(s));
+  return isStore(c) ? c : emptyStore();
+}
+/** The store with a migrated plan's lighter weeks added, up to the migration date, from the old plan stored in the
+ *  goals (goals.ts legacyLighterWeeks), so the coach counts from the last one, as the old plan did. Goals that
+ *  weren't migrated add nothing. Running it again, on any day, changes nothing more. */
+export function seedLighter(store: CoachStore, goals: Goals): CoachStore {
+  const next = structuredClone(store);
+  next.lighter = [...new Set([...next.lighter, ...legacyLighterWeeks(goals)])].sort().slice(-60);
+  return next;
+}
+
+/* ---------- stamps (K-int r2 #5) ---------- */
+/** A stamp: 'YYYY-MM-DD#n', the day of an Accept or an Undo and a count for more changes to the same thing that day. */
+function readStamp(s: string): [string, number] | null {
+  const m = /^(\d{4}-\d{2}-\d{2})#(\d{1,6})$/.exec(s);
+  return m?.[1] && isDate(m[1]) ? [m[1], Number(m[2])] : null;
+}
+/** Which stamp is later (above 0 when `a` is). No stamp comes before any stamp. */
+function cmpStamp(a: string | undefined, b: string | undefined): number {
+  const x = a ? readStamp(a) : null,
+    y = b ? readStamp(b) : null;
+  if (!x || !y) return (x ? 1 : 0) - (y ? 1 : 0);
+  return x[0] !== y[0] ? (x[0] < y[0] ? -1 : 1) : x[1] - y[1];
+}
+const okStampKey = (k: string): boolean =>
+  (k.startsWith('lighter:') && isDate(k.slice(8))) || (k.startsWith('next:') && okKey(k.slice(5)));
+/** The keys of the lighter weeks and weights in a store. */
+const keysOf = (s: CoachStore): string[] => [
+  ...s.lighter.map((m) => `lighter:${m}`),
+  ...Object.keys(s.next).map((id) => `next:${id}`),
+];
+/** A lighter week or a weight, as held in a store: undefined when not held. */
+function heldAs(s: CoachStore, k: string): { w: number; on: string } | true | undefined {
+  if (k.startsWith('lighter:')) return s.lighter.includes(k.slice(8)) || undefined;
+  return Object.hasOwn(s.next, k.slice(5)) ? s.next[k.slice(5)] : undefined;
+}
+function setValue(s: CoachStore, k: string, v: { w: number; on: string } | true | undefined): void {
+  if (k.startsWith('lighter:')) {
+    const m = k.slice(8);
+    s.lighter = s.lighter.filter((x) => x !== m);
+    if (v) s.lighter = [...s.lighter, m].sort();
+  } else if (v && v !== true) s.next[k.slice(5)] = { ...v };
+  else delete s.next[k.slice(5)];
+}
+/**
+ * The store after an Accept or an Undo (`next`, from `prev`), with every lighter week and weight that changed stamped
+ * with today, after any stamp it had on either side: so the latest change to each wins a merge, and an Undo (a week or
+ * weight taken away, or the weight before put back) beats the other device's copy from before it. The app stores
+ * every Accept and Undo through here.
+ */
+export function stamp(prev: CoachStore, next: CoachStore, today: string): CoachStore {
+  const out = structuredClone(next),
+    at = { ...(prev.at ?? {}), ...(next.at ?? {}) };
+  for (const k of new Set([...keysOf(prev), ...keysOf(next)])) {
+    if (stable(heldAs(prev, k)) === stable(heldAs(next, k))) continue;
+    const a = prev.at?.[k],
+      b = next.at?.[k],
+      last = readStamp((cmpStamp(a, b) >= 0 ? a : b) ?? '');
+    at[k] = last && last[0] >= today ? `${last[0]}#${last[1] + 1}` : `${today}#0`;
+  }
+  if (Object.keys(at).length) out.at = at;
+  return saveCoach(out);
+}
+
+/** Of two weights with the same stamp (or none), the one accepted on the later day, or on the same day the lower: so a
+ *  merge comes out the same whichever device is "mine". */
+const laterWeight = (a: { w: number; on: string }, b: { w: number; on: string }): { w: number; on: string } =>
+  a.on !== b.on ? (a.on > b.on ? a : b) : a.w <= b.w ? a : b;
+/**
+ * Two devices' stores combined (sync's mergePlan, r1b #2), the same whichever is "mine" (K-int r2 #5). For each
+ * lighter week and each exercise's weight, the side that changed it last (stamp()) wins, so an Undo is never brought
+ * back by a copy from before it; when both changed it at the same stamp, an Undo (nothing held) wins. With no stamps
+ * (stores from before them), every lighter week on either is kept and the weight accepted most recently. Every "Not
+ * now" is kept; where both put off the same card at different times, the later signature (signatures start with a
+ * date where they have one).
+ */
+export function mergeCoach(mine: CoachStore, theirs: CoachStore): CoachStore {
+  const out = emptyStore(),
+    at: Record<string, string> = {};
+  for (const [k, v] of [...Object.entries(theirs.dismissed), ...Object.entries(mine.dismissed)]) {
+    const o = out.dismissed[k];
+    out.dismissed[k] = o !== undefined && o > v ? o : v;
+  }
+  const keys = new Set([
+    ...keysOf(mine),
+    ...keysOf(theirs),
+    ...Object.keys(mine.at ?? {}),
+    ...Object.keys(theirs.at ?? {}),
+  ]);
+  for (const k of keys) {
+    const sm = mine.at?.[k],
+      st = theirs.at?.[k],
+      c = cmpStamp(sm, st),
+      vm = heldAs(mine, k),
+      vt = heldAs(theirs, k);
+    let v: typeof vm;
+    if (c !== 0) v = c > 0 ? vm : vt;
+    // The same stamp on both: an Undo wins. No stamp on either: whichever holds it.
+    else if (sm && (!vm || !vt)) v = undefined;
+    else if (vm && vt) v = vm === true || vt === true ? true : laterWeight(vm, vt);
+    else v = vm ?? vt;
+    setValue(out, k, v);
+    const s = c >= 0 ? sm : st;
+    if (s) at[k] = s;
+  }
+  if (Object.keys(at).length) out.at = at;
+  return saveCoach(out);
+}
+
+/* ---------- cards ---------- */
+/** Phase L4 adds 'cardio': the cardio plan's suggestions (cardiocards.ts). */
+export type Kind = 'progression' | 'stall' | 'lighter' | 'swap' | 'days' | 'cardio';
+/** What accept() works on: the plan and the store as they are when the person taps. */
+export interface State {
+  cfg: Cfg;
+  store: CoachStore;
+  today: string;
+  /** Dates a plan change from today: Phase I's withHistory(prev, next, today) (history.ts). Required, so a change to
+   *  the weekly target can't skip the dated history. */
+  record: (prev: Cfg, next: Cfg, today: string) => Cfg;
+}
+/** The parts of the plan an accept changed, as whole values to put back. */
+export interface Undo {
+  cfg?: {
+    workouts?: Cfg['workouts'];
+    order?: string[];
+    retired?: Cfg['retired'];
+    settings?: Partial<Pick<Settings, 'lifts' | 'prog' | 'progLen' | 'progPlace'>>;
+    /** Phase I's cfg.history as it was, whole; null when there was none. */
+    history?: unknown;
+    /** Phase L4's exercise plan (cfg.exercise) as it was, whole; null when there was none. */
+    exercise?: unknown;
+  };
+  store: CoachStore;
+}
+export interface Accepted {
+  ok: true;
+  cfg: Cfg;
+  store: CoachStore;
+  undo: Undo;
+  /** What to save: the plan (cfg) and the coach store. */
+  touches: { cfg: boolean; store: boolean };
+}
+export interface Refused {
+  ok: false;
+  reason: 'changed';
+  problem: string;
+}
+export interface Card {
+  id: string;
+  kind: Kind;
+  title: string;
+  body: string;
+  /** What the card was worked out from. Dismissing keeps it, and the card stays away while it is the same. */
+  sig: string;
+  accept: (s: State) => Accepted | Refused;
+  /** Only a note: nothing to accept, so the card offers "Got it" (which puts it off as "Not now" does). */
+  note?: boolean;
+  /** Phase L4: the accept button's words when they say what it does ("Move to Wed"). */
+  label?: string;
+  /** Phase L4: a second way to accept ("Make it easy"), with its own words. "Not now" (dismiss) stays the way to keep
+   *  things as they are. */
+  alt?: { label: string; accept: (s: State) => Accepted | Refused };
+}
+export interface CoachInput {
+  cfg: Cfg;
+  /** The days with a record (the app's allDays()), in any order. */
+  days: readonly string[];
+  dayOf: DayOf;
+  today: string;
+  store: CoachStore;
+  /** The goals (goals.ts). A dated training goal with lighter weeks of its own needs none from the coach. */
+  goals?: Goals;
+  /** The trainer's answers, when known. Experience defaults to "some". */
+  level?: Level;
+  aim?: Aim;
+  /** Exercise ids the person said hurt. */
+  hurts?: readonly string[];
+  /** Things to avoid, from the trainer's answers. */
+  avoid?: readonly string[];
+  /** The exam date, whether training eased before it, and whether training was tracked, as they were on a date (the
+   *  app's dated examOn, I-int r4 #1), so moving the exam later never re-judges sessions gone by (K-int r2 #4). Without
+   *  it, the plan as it is now. */
+  examOn?: (d: string) => { exam: string; taper: boolean; train: boolean; exams?: readonly string[] };
+  /** Phase L4: whether the gym split in place on a day made its week an easier one (exercise.ts easierGymWeek, read
+   *  through the dated plan). Those weeks count as the plan's own lighter weeks, so the coach never adds another. */
+  easier?: (d: string) => boolean;
+}
+const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
+const show = (i: CoachInput, cards: Card[]): Card[] => cards.filter((c) => i.store.dismissed[c.id] !== c.sig);
+const kg = (w: number): string => `${Math.round(w * 100) / 100} kg`;
+const list = (xs: string[]): string =>
+  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+
+/* ---------- reading the log ---------- */
+interface Sess {
+  d: string;
+  /** Each set's weight and reps. */
+  sets: { w: number; r: number }[];
+  /** The working weight that day (workWeight), and the reps of all sets at it added up. */
+  top: number;
+  total: number;
+}
+/**
+ * The weight a session was worked at: the heaviest weight with at least half the planned sets (rounded up), counting
+ * only sets that reach the bottom of the rep range `lo` (unless none do). So top singles or doubles above it,
+ * ramp-up sets below it and back-off sets after it don't change it. With no such weight, the weight with the most
+ * sets (the heavier on a tie).
+ */
+export function workWeight(sets: readonly { w: number; r: number }[], planned: number, lo: number): number {
+  const inRange = sets.filter((x) => x.r >= lo),
+    use = inRange.length ? inRange : sets,
+    count = new Map<number, number>();
+  for (const x of use) count.set(x.w, (count.get(x.w) ?? 0) + 1);
+  const need = Math.ceil(Math.max(1, planned) / 2),
+    ws = [...count.keys()].sort((a, b) => b - a),
+    enough = ws.find((w) => (count.get(w) ?? 0) >= need);
+  if (enough != null) return enough;
+  return ws.reduce((best, w) => ((count.get(w) ?? 0) > (count.get(best) ?? 0) ? w : best), ws[0] ?? 0);
+}
+/** Every session of an exercise up to today, oldest first, leaving out lighter weeks and the exam fortnight (they are
+ *  meant to be easier, so they say nothing about progress). A set counts once it has reps. */
+function sessions(i: CoachInput, e: Exercise): Sess[] {
+  const out: Sess[] = [];
+  for (const d of [...i.days].filter((x) => x <= i.today).sort()) {
+    const done = (i.dayOf(d)?.gym?.sets?.[e.id] ?? [])
+      .filter((x) => x && (x.r ?? 0) > 0)
+      .map((x) => ({ w: x.w ?? 0, r: x.r ?? 0 }));
+    if (!done.length || heldOn(i, d)) continue;
+    const top = workWeight(done, e.sets, e.lo);
+    out.push({ d, sets: done, top, total: done.filter((x) => x.w === top).reduce((n, x) => n + x.r, 0) });
+  }
+  return out;
+}
+/** The plan's exercises, each once, in workout order. */
+function exercises(c: Cfg): Exercise[] {
+  const seen = new Map<string, Exercise>();
+  const keys = [
+    ...c.order.filter((k) => c.workouts[k]),
+    ...Object.keys(c.workouts).filter((k) => !c.order.includes(k)),
+  ];
+  for (const k of keys) for (const e of c.workouts[k]?.items ?? []) if (!seen.has(e.id)) seen.set(e.id, e);
+  return [...seen.values()];
+}
+const inPlan = (c: Cfg, id: string): boolean => Object.values(c.workouts).some((w) => w.items.some((e) => e.id === id));
+/** Exercises that take a load: not timed holds, and not assisted ones (where more weight makes it easier). Exercises
+ *  logged with no weight never get a card either (sessions at 0 kg are skipped by the cards). */
+const loaded = (e: Exercise): boolean => e.u !== 'sec' && !/\bassisted\b/i.test(e.n);
+
+/** Steps for exercises with none in the data (0 means bodyweight in the catalogue, so a weight logged on one needs a
+ *  step from somewhere): the next dumbbell pair, the next kettlebell, one plate on a machine or cable stack, and the
+ *  smallest plates on a barbell. */
+export const DEFAULT_STEPS = { dumbbell: 2, kettlebell: 4, machine: 5, barbell: 2.5 } as const;
+const DUMBBELL = /dumbbell/i;
+const KETTLEBELL = /kettlebell/i;
+const MACHINE =
+  /machine|cable|pulldown|pushdown|leg press|leg curl|leg extension|abduction|face pull|pull-through|smith/i;
+/** The smallest sensible step up: the exercise's own step when it has one (a 5 kg stack goes up 5 kg), otherwise
+ *  DEFAULT_STEPS for its equipment. */
+export function smallestStep(e: Exercise): number {
+  if (Number.isFinite(e.step) && e.step > 0) return e.step;
+  if (DUMBBELL.test(e.n) || e.id.startsWith('db')) return DEFAULT_STEPS.dumbbell;
+  if (KETTLEBELL.test(e.n)) return DEFAULT_STEPS.kettlebell;
+  if (MACHINE.test(e.n)) return DEFAULT_STEPS.machine;
+  return DEFAULT_STEPS.barbell;
+}
+/** Whether the plan made a day lighter: goals.ts trainingPhase, which reads what was in place that day (the old plan
+ *  before the migration, then each dated goal from the day it was set until the day it was put away). */
+const plannedLighter = (i: CoachInput, d: string): boolean =>
+  (!!i.goals && !!trainingPhase(i.goals, d).light) || !!i.easier?.(d);
+/** The exam a day eased training for, as plan.ts easing reads it: the exam date as it was that day, with easing on and
+ *  training tracked that day; '' when none. */
+function easedFor(i: CoachInput, d: string): string {
+  const s = i.cfg.settings,
+    e = i.examOn ? i.examOn(d) : { exam: s.exam, taper: s.taper, train: s.track.train };
+  return e.taper && e.train && isDate(e.exam) ? e.exam : '';
+}
+/** A week eased for the exam, as plan.ts taperWeek: at least four of its days in the exam fortnight, by the exam its
+ *  last day had. It counts as a lighter week. */
+function taperWeek(i: CoachInput, monday: string): boolean {
+  const exam = easedFor(i, addD(monday, 6));
+  if (!exam) return false;
+  // Phase L5: any exam of any study plan that day (`exams`), as plan.ts taperWeek; without them, the one exam.
+  return (i.examOn?.(addD(monday, 6)).exams ?? [exam]).some((x) => {
+    const a = later(monday, addD(x, -13)),
+      b = earlier(addD(monday, 6), x);
+    return a <= b && diffD(b, a) + 1 >= 4;
+  });
+}
+/** The plan holds weights on a day: the exam fortnight (as plan.ts examFortnight, by the day's own exam) or a lighter
+ *  week, planned or accepted. */
+function heldOn(i: CoachInput, d: string): boolean {
+  const exam = easedFor(i, d);
+  if (exam) {
+    const n = diffD(exam, d);
+    if (n >= 0 && n <= 13) return true;
+  }
+  return i.store.lighter.includes(wkStart(d)) || plannedLighter(i, d);
+}
+const holding = (i: CoachInput): boolean => heldOn(i, i.today);
+/** A weight accepted after the last session, still waiting for the next one. */
+const pending = (i: CoachInput, id: string, last: Sess): boolean => (i.store.next[id]?.on ?? '') >= last.d;
+
+/** At least the planned sets at the working weight, every one of them at the top of the rep range: any set there that
+ *  falls short blocks it. Warm-up, top-single and back-off sets (at other weights) neither block it nor count. */
+function atTop(e: Exercise, s: Sess): boolean {
+  const work = s.sets.filter((x) => x.w === s.top);
+  return work.length >= e.sets && work.every((x) => x.r >= e.hi);
+}
+function setNext(id: string, w: number): (s: State) => Accepted | Refused {
+  return (st) => {
+    if (!inPlan(st.cfg, id)) return changed;
+    const store = structuredClone(st.store);
+    store.next[id] = { w, on: st.today };
+    return {
+      ok: true,
+      cfg: st.cfg,
+      store,
+      undo: { store: structuredClone(st.store) },
+      touches: { cfg: false, store: true },
+    };
+  };
+}
+
+/* ---------- progression ---------- */
+/** Every set at the top of the rep range in the last two sessions, at the same weight: add the smallest step. */
+export function progression(i: CoachInput): Card[] {
+  if (holding(i)) return [];
+  const out: Card[] = [];
+  for (const e of exercises(i.cfg)) {
+    if (!loaded(e)) continue;
+    const ss = sessions(i, e),
+      a = ss[ss.length - 2],
+      b = ss[ss.length - 1];
+    if (!a || !b || b.top <= 0 || a.top !== b.top || !atTop(e, a) || !atTop(e, b) || pending(i, e.id, b)) continue;
+    const step = smallestStep(e),
+      next = Math.round((b.top + step) * 100) / 100,
+      big = step / b.top > 0.1;
+    // A step over a quarter of the weight (one set by hand, say 20 kg on 40 kg) is too big to suggest (r1a #9): more
+    // work at the same weight first, and no weight to accept.
+    if (step / b.top > 0.25) {
+      out.push({
+        id: `progression:${e.id}`,
+        kind: 'progression',
+        title: `Ready for more on ${e.n}`,
+        body:
+          `You did ${numWord(e.hi)} reps on every set at ${kg(b.top)} two sessions running. Your next step, ` +
+          `${kg(step)}, is a big jump from there, so first add a set, two or three more reps, or a slow ` +
+          'three-second lowering.',
+        sig: `${b.d}:${b.top}`,
+        accept: () => changed,
+        note: true,
+      });
+      continue;
+    }
+    out.push({
+      id: `progression:${e.id}`,
+      kind: 'progression',
+      title: `Time to go up on ${e.n}`,
+      body:
+        `You did ${numWord(e.hi)} reps on every set at ${kg(b.top)} two sessions running. Next time, try ${kg(next)} ` +
+        `and build the reps back up from ${numWord(e.lo)}.` +
+        (big
+          ? ' If that jump feels big, first add a set, two or three more reps, or a slow three-second lowering.'
+          : ''),
+      sig: `${b.d}:${b.top}`,
+      accept: setNext(e.id, next),
+    });
+  }
+  return show(i, out);
+}
+
+/* ---------- stall ---------- */
+/** Sessions with no improvement in reps or load that make a stall (the spec's 3), each measured against the one
+ *  before: so a stall needs a session to measure from and 3 more. */
+export const STALL_SESSIONS = 3;
+interface Stalled {
+  e: Exercise;
+  last: Sess;
+  w: number;
+  /** The weight to go to: about 10% lighter, or the same weight when one step down would be much more than 10%. */
+  drop: number;
+}
+/** The last day of the latest lighter week (taken or planned) or exam (with the taper on) before today, or ''. A stall
+ *  is only counted from sessions after it, so a lift coming back from a lighter week starts a fresh count. */
+function lastBreak(i: CoachInput): string {
+  const thisMon = wkStart(i.today);
+  let out = '';
+  for (const m of [...i.store.lighter, ...plannedMondays(i).past])
+    if (m < thisMon && addD(m, 6) > out) out = addD(m, 6);
+  // The latest exam taken: a day before today that was itself the exam, as that day had it (moved since or not). Only
+  // days after the last lighter week and from the first session on can matter.
+  const first = [...i.days].sort()[0];
+  if (!first) return out;
+  for (let d = addD(i.today, -1); d > out && d >= first; d = addD(d, -1)) if (easedFor(i, d) === d) return d;
+  return out;
+}
+/**
+ * Lifts with no improvement in reps or load for 3 sessions: a session, then 3 more at the same working weight, none of
+ * which beats the best before it on total reps. Only sessions after a weight was last accepted and after the last
+ * lighter week count, and only the run at the current weight, so a lift building back up after a drop or a lighter
+ * week isn't stalled. Not when the top of the range is reached (that is progression), and nothing while the plan
+ * holds weights.
+ */
+function stalled(i: CoachInput): Stalled[] {
+  if (holding(i)) return [];
+  const out: Stalled[] = [],
+    brk = lastBreak(i);
+  for (const e of exercises(i.cfg)) {
+    if (!loaded(e)) continue;
+    const accepted = i.store.next[e.id]?.on ?? '',
+      since = later(accepted, brk),
+      all = sessions(i, e).filter((s) => s.d > since),
+      last = all[all.length - 1];
+    if (!last || last.top <= 0 || atTop(e, last)) continue;
+    let k = all.length;
+    while (k > 0 && all[k - 1]?.top === last.top) k--;
+    const run = all.slice(k);
+    if (run.length < STALL_SESSIONS + 1) continue;
+    const [first, ...rest] = run.slice(-(STALL_SESSIONS + 1)) as [Sess, ...Sess[]];
+    let best = first.total,
+      better = false;
+    for (const s of rest)
+      if (s.total > best) {
+        better = true;
+        best = s.total;
+      }
+    if (better) continue;
+    const step = smallestStep(e),
+      w = last.top;
+    // When 10% is less than one step (a light dumbbell, say), the next weight down is a big drop: rebuild the reps at
+    // the same weight instead.
+    if (step > w * 0.1) {
+      out.push({ e, last, w, drop: w });
+      continue;
+    }
+    let drop = Math.round((w * 0.9) / step) * step;
+    if (drop >= w) drop = w - step;
+    drop = Math.round(drop * 100) / 100;
+    if (drop > 0) out.push({ e, last, w, drop });
+  }
+  return out;
+}
+/** No improvement for 3 sessions: drop about 10% and build back up, or rebuild the reps at the same weight. */
+export function stall(i: CoachInput): Card[] {
+  return show(
+    i,
+    stalled(i).map(({ e, last, w, drop }) => ({
+      id: `stall:${e.id}`,
+      kind: 'stall' as const,
+      title: `${e.n}: a fresh run at it`,
+      body:
+        `${e.n} has stayed at ${kg(w)} for your last three sessions, which happens to everyone. ` +
+        (drop === w
+          ? `The next weight down is a big drop, so stay at ${kg(w)}, start again from ${numWord(e.lo)} reps and ` +
+            'build back up.'
+          : `Drop to ${kg(drop)} (${Math.round(((w - drop) / w) * 100)}% lighter) and build back up from there.`),
+      sig: `${last.d}:${w}`,
+      accept: setNext(e.id, drop),
+    })),
+  );
+}
+
+/* ---------- lighter week ---------- */
+/** Weeks of training after which a lighter week is due (every 6 to 8 weeks). */
+export const LIGHTER_AFTER_WEEKS = 6;
+/** Weeks after which it is overdue: a dismissed card comes back once. */
+export const LIGHTER_LATE_WEEKS = 8;
+/** Lifts stalling together that bring a lighter week early. */
+export const STALLS_FOR_LIGHTER = 2;
+/** Weeks since the last lighter week before stalls can bring another. */
+export const STALL_LIGHTER_GAP_WEEKS = 3;
+const liftedOn = (i: CoachInput, d: string): boolean =>
+  Object.values(i.dayOf(d)?.gym?.sets ?? {}).some((l) => l.some((x) => x && (x.r ?? 0) > 0));
+
+/** The Mondays of the dated plan's lighter weeks: past ones (they happened, even if the goal has finished since) and,
+ *  while the goal is dated, the ones to come. */
+function plannedMondays(i: CoachInput): { past: string[]; next: string | null } {
+  const thisMon = wkStart(i.today),
+    goals = i.goals;
+  if (!goals && !i.easier) return { past: [], next: null };
+  const t = goals?.training ?? { kind: 'ongoing' as const },
+    starts = [
+      goals?.legacy?.start,
+      ...(goals?.before?.training ?? []).map((g) => g.start),
+      t.kind === 'dated' ? t.start : undefined,
+      // Phase L4: a split's easier weeks can be on any week with a session, from the first one logged.
+      ...(i.easier ? [[...i.days].sort()[0]] : []),
+    ].filter((x): x is string => !!x),
+    from = starts.length ? wkStart(starts.reduce(earlier)) : thisMon,
+    past: string[] = [];
+  // Past weeks the plan made lighter, as trainingPhase reads them: a week counts when any of its days was lighter.
+  for (let m = from; m < thisMon; m = addD(m, 7))
+    for (let k = 0; k < 7; k++)
+      if (plannedLighter(i, addD(m, k))) {
+        past.push(m);
+        break;
+      }
+  let next: string | null = null;
+  // Phase L4 (r1 #8): the split's next easier week, when there is one in the next eight weeks.
+  if (i.easier)
+    for (let m = thisMon, k = 0; k <= LIGHTER_LATE_WEEKS && !next; k++, m = addD(m, 7)) if (i.easier(m)) next = m;
+  if (!next && t.kind === 'dated' && t.phases && effective(t, i.today).kind === 'dated') {
+    // Weeks from this one on: the goal was set on or before today, so they all come after it was set.
+    const first = wkStart(t.start);
+    next = t.phases.lighter.map((w) => addD(first, (w - 1) * 7)).find((m) => m >= thisMon) ?? null;
+  }
+  return { past, next };
+}
+/** A lighter week: due every 6 to 8 weeks of training (not by time for new lifters), or when several lifts stall
+ *  together. The count starts again after a week with no training or a lighter week, planned or taken. When the
+ *  plan's own next lighter week comes within 8 weeks of that, the coach leaves it to the plan. */
+export function lighterWeek(i: CoachInput): Card[] {
+  const lifts = [...i.days].filter((d) => d <= i.today && liftedOn(i, d)).sort();
+  const first = lifts[0];
+  if (!first) return [];
+  const thisMon = wkStart(i.today),
+    started = lifts.some((d) => d >= thisMon),
+    target = started ? addD(thisMon, 7) : thisMon;
+  const g = i.goals ? effective(i.goals.training, i.today) : null;
+  if (i.store.lighter.includes(thisMon) || i.store.lighter.includes(target)) return [];
+  if (g && (lighterDue(g, i.today) || lighterDue(g, target))) return [];
+  if (i.easier?.(i.today) || i.easier?.(target)) return [];
+  if (holding(i)) return [];
+  // When the count starts: the first week trained, the week after a week with no training, or after a lighter week
+  // (accepted from the coach, or the plan's own).
+  let anchor = wkStart(first);
+  const weeks = new Set(lifts.map((d) => wkStart(d))),
+    planned = plannedMondays(i);
+  for (let m = anchor; m < thisMon; m = addD(m, 7)) if (!weeks.has(m)) anchor = addD(m, 7);
+  // The exam taper counts as a lighter week too.
+  const taper: string[] = [];
+  for (let m = anchor; m < thisMon; m = addD(m, 7)) if (taperWeek(i, m)) taper.push(m);
+  for (const m of [...i.store.lighter, ...planned.past, ...taper])
+    if (m < thisMon && addD(m, 7) > anchor) anchor = addD(m, 7);
+  const since = Math.floor(diffD(thisMon, anchor) / 7),
+    planCovers = planned.next != null && diffD(planned.next, anchor) / 7 <= LIGHTER_LATE_WEEKS,
+    byTime = i.level !== 'new' && !planCovers && since >= LIGHTER_AFTER_WEEKS,
+    stuck = stalled(i).map((s) => s.e.n);
+  // Stalls bring a lighter week early, but never within three weeks of the last one.
+  if (!byTime && (stuck.length < STALLS_FOR_LIGHTER || since < STALL_LIGHTER_GAP_WEEKS)) return [];
+  // Phase L4 (r1 #8): the split's own easier week comes within two weeks of it: that one does the job.
+  if (i.easier && planned.next != null && planned.next > target && diffD(planned.next, target) <= 14) return [];
+  const when = target === thisMon ? 'this week' : 'next week',
+    how = 'same exercises and weights, half the sets, and stop each set with three or more reps to spare.';
+  const why = byTime
+    ? `You've trained for ${numWord(since)} weeks since your last lighter week or break. A lighter week now helps you recover: ${how}`
+    : `${list(stuck)} have stalled together, and a lighter week often helps more than pushing on: ${how}`;
+  const card: Card = {
+    id: 'lighter',
+    kind: 'lighter',
+    title: `Make ${when} a lighter week`,
+    body: `${why} It isn't a step back.`,
+    sig: `${anchor}:${byTime ? (since >= LIGHTER_LATE_WEEKS ? 'late' : 'due') : 'stalls'}:${[...stuck].sort().join(',')}`,
+    accept: (st) => {
+      const store = structuredClone(st.store);
+      store.lighter = [...new Set([...store.lighter, target])].sort().slice(-60);
+      return {
+        ok: true,
+        cfg: st.cfg,
+        store,
+        undo: { store: structuredClone(st.store) },
+        touches: { cfg: false, store: true },
+      };
+    },
+  };
+  return show(i, [card]);
+}
+
+/* ---------- swap an exercise ---------- */
+/** Replaces (or, with no alternative, leaves out) an exercise in every workout, keeping its sets and reps; its name is
+ *  kept in `retired` so its history still has one, as Pick a programme does. */
+function swapIn(id: string, alt: Exercise | null): (s: State) => Accepted | Refused {
+  return (st) => {
+    if (!inPlan(st.cfg, id)) return changed;
+    const cfg = structuredClone(st.cfg);
+    let old: Exercise | undefined;
+    for (const w of Object.values(cfg.workouts))
+      w.items = w.items.flatMap((e) => {
+        if (e.id !== id) return [e];
+        old ??= e;
+        if (!alt || w.items.some((x) => x.id === alt.id)) return [];
+        const { blk, cue } = e;
+        return [
+          {
+            id: alt.id,
+            n: alt.n,
+            sets: e.sets,
+            lo: e.lo,
+            hi: e.hi,
+            w: null,
+            step: alt.step,
+            ...(alt.u ? { u: alt.u } : {}),
+            ...(blk ? { blk } : {}),
+            ...(cue ? { cue } : {}),
+          },
+        ];
+      });
+    if (alt) delete cfg.retired[alt.id];
+    if (old && (cfg.retired[id] || Object.keys(cfg.retired).length < 120))
+      cfg.retired[id] = old.u === 'sec' ? { n: old.n, u: 'sec' } : { n: old.n };
+    return {
+      ok: true,
+      cfg,
+      store: st.store,
+      undo: {
+        cfg: { workouts: structuredClone(st.cfg.workouts), retired: structuredClone(st.cfg.retired) },
+        store: st.store,
+      },
+      touches: { cfg: true, store: false },
+    };
+  };
+}
+/** What every "this hurts" card ends with: kind, and never a diagnosis. */
+const SEE_GP = 'If the pain carries on, see a GP or physio.';
+/** Swaps: for an exercise that hurts (stop, swap, and see a GP or physio if it carries on), or one the person would
+ *  rather avoid (only when there is an alternative). Alternatives work the same muscles (trainer.ts alternatives). */
+export function swaps(i: CoachInput): Card[] {
+  const hurts = i.hurts ?? [],
+    avoid = i.avoid ?? [],
+    place = i.cfg.settings.progPlace === 'home' ? 'home' : 'gym',
+    out: Card[] = [];
+  const order = exercises(i.cfg).sort((a, b) => {
+    const x = hurts.indexOf(a.id),
+      y = hurts.indexOf(b.id);
+    return (x < 0 ? 1e9 : x) - (y < 0 ? 1e9 : y);
+  });
+  for (const e of order) {
+    const hurt = hurts.includes(e.id);
+    if (!hurt && !avoids(e.n, avoid)) continue;
+    const alt =
+      alternatives(e.id, place).find((x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id)) ??
+      null;
+    const altEx: Exercise | null = alt
+      ? {
+          id: alt.id,
+          n: alt.n,
+          sets: e.sets,
+          lo: e.lo,
+          hi: e.hi,
+          w: null,
+          step: alt.step,
+          ...(alt.u ? { u: alt.u } : {}),
+        }
+      : null;
+    if (!hurt && !altEx) continue;
+    // Exercises paired only by filling the same slot work similar muscles, not the same ones.
+    const muscles = alt?.similar ? 'similar muscles' : 'the same muscles';
+    out.push(
+      hurt
+        ? {
+            id: `swap:${e.id}`,
+            kind: 'swap',
+            title: `Stop ${e.n} and swap it`,
+            body: altEx
+              ? // No "(Undo brings it back)" before anything is done: the Undo comes with the change (r1a #3).
+                `Stop ${e.n} for today, and swap it for ${altEx.n} from now on. ${altEx.n} works ${muscles}. ${SEE_GP}`
+              : `Stop ${e.n} for today. There's no ready swap for it in the app, so leave it out from now on. ${SEE_GP}`,
+            sig: `hurt:${altEx?.id ?? ''}`,
+            accept: swapIn(e.id, altEx),
+          }
+        : {
+            id: `swap:${e.id}`,
+            kind: 'swap',
+            title: `Swap ${e.n}?`,
+            body: `You said you'd rather avoid this one. Swap it for ${altEx?.n} from now on; it works ${muscles}.`,
+            sig: `avoid:${altEx?.id ?? ''}`,
+            accept: swapIn(e.id, altEx),
+          },
+    );
+  }
+  return show(i, out);
+}
+
+/* ---------- days changed ---------- */
+/** The workouts a week no longer match the programme's days: the version of the split for that many days, built as
+ *  Pick a programme builds it. Only for programmes that are one of Phase K's splits (trainer.ts PROGRAMME_SPLITS). */
+export function daysChanged(i: CoachInput): Card[] {
+  const s = i.cfg.settings,
+    p = PROGRAMMES[s.prog];
+  if (!Object.hasOwn(PROGRAMME_SPLITS, s.prog) || !p || !s.track.train) return [];
+  const days = s.lifts;
+  // The trainer's splits are for 2 to 6 days; outside that there is nothing to suggest.
+  if (!Number.isInteger(days) || days < 2 || days > 6 || days === p.sessions.length) return [];
+  const r = programmeFor({
+      days,
+      length: s.progLen,
+      level: i.level ?? 'some',
+      aim: i.aim ?? 'general',
+      place: s.progPlace,
+      avoid: [...(i.avoid ?? [])],
+    }),
+    t = r.template;
+  if (t.id === s.prog) return [];
+  const name = r.name,
+    prog = s.prog,
+    // "Four days a week", in words, as a heading.
+    head = numWord(days);
+  const card: Card = {
+    id: `days:${t.id}`,
+    kind: 'days',
+    title: `${head.charAt(0).toUpperCase()}${head.slice(1)} days a week: switch to ${name}?`,
+    // The reason already says how many days are for walking or cardio.
+    body: `${r.reason} Your logged workouts are kept, and lifts you've done before keep their weights.`,
+    sig: `${prog}:${days}`,
+    accept: (st) => {
+      const now = st.cfg.settings;
+      if (now.prog !== prog || now.lifts !== days) return changed;
+      const built = buildProgramme(t, now.progLen as Length, now.progPlace);
+      if (!built) return changed;
+      const prev = structuredClone(st.cfg),
+        next = structuredClone(st.cfg),
+        keep = new Set(Object.values(built.workouts).flatMap((w) => w.items.map((e) => e.id)));
+      for (const id of keep) delete next.retired[id];
+      for (const e of Object.values(st.cfg.workouts).flatMap((w) => w.items))
+        if (!keep.has(e.id) && (next.retired[e.id] || Object.keys(next.retired).length < 120))
+          next.retired[e.id] = e.u === 'sec' ? { n: e.n, u: 'sec' } : { n: e.n };
+      next.workouts = built.workouts;
+      next.order = built.order;
+      next.settings.lifts = built.lifts;
+      next.settings.prog = t.id;
+      // Phase L4 (r1 #5): a gym split chosen before no longer applies, from today.
+      const dropped = dropSplit(next);
+      // The weekly target is dated (Phase I): the change applies from today, and past weeks keep their own.
+      const cfg = st.record(prev, next, st.today),
+        was = (st.cfg as Cfg & { history?: unknown }).history;
+      return {
+        ok: true,
+        cfg,
+        store: st.store,
+        undo: {
+          cfg: {
+            workouts: structuredClone(st.cfg.workouts),
+            order: [...st.cfg.order],
+            retired: structuredClone(st.cfg.retired),
+            settings: { lifts: now.lifts, prog: now.prog, progLen: now.progLen, progPlace: now.progPlace },
+            history: was === undefined ? null : structuredClone(was),
+            ...(dropped ? { exercise: structuredClone(st.cfg.exercise ?? null) } : {}),
+          },
+          store: st.store,
+        },
+        touches: { cfg: true, store: false },
+      };
+    },
+  };
+  return show(i, [card]);
+}
+
+/* ---------- all of them, dismissing and undo ---------- */
+/** Every card: swaps first (something may hurt), then progression, stalls, a lighter week and days changed. */
+export const suggestions = (i: CoachInput): Card[] => [
+  ...swaps(i),
+  ...progression(i),
+  ...stall(i),
+  ...lighterWeek(i),
+  ...daysChanged(i),
+];
+/** Dismisses a card: it stays away while its signature is the same. Returns the new store and the one to put back. */
+export function dismiss(store: CoachStore, card: Card): { store: CoachStore; undo: CoachStore } {
+  const next = structuredClone(store);
+  next.dismissed[card.id] = card.sig;
+  return { store: next, undo: structuredClone(store) };
+}
+/** The plan and store with an accept undone. Check undoKey first, as for Phase I's stateKey. */
+export function undoAccept(s: { cfg: Cfg; store: CoachStore }, undo: Undo): { cfg: Cfg; store: CoachStore } {
+  if (!undo.cfg) return { cfg: s.cfg, store: structuredClone(undo.store) };
+  const cfg = structuredClone(s.cfg),
+    u = undo.cfg;
+  if (u.workouts) cfg.workouts = structuredClone(u.workouts);
+  if (u.order) cfg.order = [...u.order];
+  if (u.retired) cfg.retired = structuredClone(u.retired);
+  if (u.settings) Object.assign(cfg.settings, structuredClone(u.settings));
+  if (u.history !== undefined) {
+    const h = cfg as Cfg & { history?: unknown };
+    if (u.history === null) delete h.history;
+    else h.history = structuredClone(u.history);
+  }
+  if (u.exercise !== undefined) {
+    if (u.exercise === null) delete cfg.exercise;
+    else cfg.exercise = structuredClone(u.exercise);
+  }
+  return { cfg, store: structuredClone(undo.store) };
+}
+/** JSON with object keys in a fixed order, so the same value always gives the same text however it was built (as
+ *  Phase I's stable() in history.ts, which isn't in the repo yet). */
+export function stable(v: unknown): string {
+  return JSON.stringify(v, (_, x: unknown) =>
+    x && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(
+          Object.entries(x as Record<string, unknown>).sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0)),
+        )
+      : x,
+  );
+}
+/** The current state of exactly the parts an undo would put back, as text. Keep it right after storing an accept;
+ *  undo only while it is still the same, otherwise a later change would be undone too. Key order doesn't matter. */
+export function undoKey(cfg: Cfg, store: CoachStore, undo: Undo): string {
+  const u = undo.cfg ?? {},
+    s = cfg.settings as unknown as Record<string, unknown>;
+  return stable([
+    u.workouts ? cfg.workouts : null,
+    u.order ? cfg.order : null,
+    u.retired ? cfg.retired : null,
+    Object.keys(u.settings ?? {})
+      .sort()
+      .map((k) => [k, s[k]]),
+    'history' in u ? ((cfg as Cfg & { history?: unknown }).history ?? null) : null,
+    store,
+    // Phase L4, last so the earlier parts read as before.
+    ...('exercise' in u ? [cfg.exercise ?? null] : []),
+  ]);
+}

@@ -1,24 +1,106 @@
-// Settings → Schedule: the weekly schedule editor. Pick a weekday (segmented), tap a block to change it, add one, or
-// copy the whole day to another (a sheet).
+// Settings → Your week (Phase I, "Plan your week"): seven weekday rows, each with what is on it; tapping one opens that
+// weekday's editor (Edit a day). "Add a workout day" adds one, and offers one more workout a week when the week had no
+// spare gym day. Every change applies from today: days gone by keep the plan they had.
 import type { ReactNode } from 'react';
-import { DN, dayFull } from '../../../shared/model/dates.ts';
+import { DN, dayFull, hm } from '../../../shared/model/dates.ts';
 import { KINDS } from '../../../shared/model/defaults.ts';
-import { timeOf } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';
-import { openSheet, setUi, ui } from '../../lib/ui.ts';
+import { classesNoun, classNoun, timeOf } from '../../lib/plan.ts';
+import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
+import { weekRows } from '../../lib/weekplan.ts';
+import { words } from '../../lib/words.ts';
 import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
-
-import { WEEK } from './parts.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
-import { Copy, Plus } from '../../components/icons.tsx';
+import { ChevronRight, Copy, Dumbbell, Plus } from '../../components/icons.tsx';
+import { isWorkBlock, readWork } from '../../../shared/model/work.ts';
+import { shiftText } from '../../components/WorkEditor.tsx';
+import { WEEK } from './parts.tsx';
+
+/** "Gym 18:00 · Study 1 h 30 min · 5 more", for a weekday's row. */
+function summary(row: ReturnType<typeof weekRows>['rows'][number]): string {
+  const shown = row.blocks.filter((b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free');
+  if (!shown.length) return 'Nothing planned';
+  const parts: string[] = [];
+  if (row.workout && !row.hidden.includes(row.workout.id)) parts.push(`Workout ${row.workout.s || ''}`.trim());
+  if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id)))
+    parts.push(`Study ${hm(row.studyMins)}`);
+  const rest = shown.filter((b) => b.kind !== 'gym' && b.kind !== 'study').length;
+  if (rest) parts.push(`${rest} more`);
+  return parts.join(' · ');
+}
+
+/** How the workout days sit against the targets, kindly: room to spare, or how many more the targets need. */
+function checkLine(c: ReturnType<typeof weekRows>['check']): string {
+  // Numbers in a sentence are words (I-int r1a #6).
+  const n = words(c.gymDays),
+    days = `${c.gymDays === 1 ? 'One workout day' : `${n.charAt(0).toUpperCase()}${n.slice(1)} workout days`}`,
+    want = [
+      `${words(c.lifts)} ${c.lifts === 1 ? 'workout' : 'workouts'}`,
+      c.classes ? `${words(c.classes)} ${c.classes === 1 ? classNoun() : classesNoun()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' and ');
+  if (c.short) return `${days} for ${want} a week: ${words(c.short)} more would fit them all.`;
+  if (c.spare) return `${days} for ${want} a week, with room to spare.`;
+  return `${days} for ${want} a week.`;
+}
 
 export function Schedule(): ReactNode {
-  const c = cfg(),
-    day = ui.editingWeekday;
-  const list = (c.schedule[day] ?? []).slice().sort((p, q) => (p.s || 'zz').localeCompare(q.s || 'zz'));
+  const { rows, check } = weekRows(cfg()),
+    train = cfg().settings.track.train;
   return (
     <>
-      <NavBar title="Schedule" />
+      <NavBar title="Your week" />
+      {train ? <p className="m0 hsub">{checkLine(check)}</p> : null}
+      <section className="sgroup" aria-labelledby="wk-h">
+        <h2 className="over" id="wk-h">
+          Every week
+        </h2>
+        <div className="list group">
+          {rows.map((r) => (
+            <RowBtn
+              key={r.weekday}
+              title={r.name}
+              meta={summary(r)}
+              chevron
+              opener={`wd-${r.weekday}`}
+              onClick={() => {
+                setUi({ editingWeekday: r.weekday });
+                go('more', 'weekday');
+              }}
+            />
+          ))}
+        </div>
+      </section>
+      {train ? (
+        <div className="list group">
+          <RowBtn
+            title="Add a workout day"
+            lead={<Dumbbell />}
+            chevron
+            haspopup
+            opener="add-workout-day"
+            onClick={() => openSheet({ k: 'addWorkoutDay' })}
+          />
+        </div>
+      ) : null}
+      <small className="foot">Changes apply from today. Days gone by keep the plan they had.</small>
+    </>
+  );
+}
+
+/** Edit a day: one weekday's blocks for every week (pick another day above), add one, or copy the day to others. */
+export function Weekday(): ReactNode {
+  const c = cfg(),
+    day = ui.editingWeekday;
+  // Phase L3: with work hours stored, work is set on its own page, not as a block of the week.
+  const hours = readWork(c.settings.work),
+    list = (c.schedule[day] ?? [])
+      .filter((b) => !(hours && isWorkBlock(b)))
+      .sort((p, q) => (p.s || 'zz').localeCompare(q.s || 'zz'));
+  return (
+    <>
+      <NavBar title="Edit a day" />
       {/* Measured, so on a small phone or with large text the days go two rows of 44px buttons (styles.css). */}
       <div className="daysbox">
         <RadioGrid
@@ -46,6 +128,17 @@ export function Schedule(): ReactNode {
           ) : (
             <li className="row empty">Nothing on this day yet.</li>
           )}
+          {hours ? (
+            <li className="row">
+              <button type="button" className="rowbtn" onClick={() => go('more', 'work')}>
+                <span className="lbl">
+                  <span className="time">Work</span>
+                  <span>{hours.mode === 'same' ? shiftText(hours.week[day]) : 'Set in Work hours'}</span>
+                </span>
+                <ChevronRight />
+              </button>
+            </li>
+          ) : null}
           <li className="row">
             <button type="button" className="rowbtn" onClick={() => openSheet({ k: 'addItem', weekday: day })}>
               <span className="lead">
@@ -60,15 +153,15 @@ export function Schedule(): ReactNode {
       </section>
       <div className="list group">
         <RowBtn
-          title={`Copy ${dayFull(day)} to another day`}
+          title="Copy to other days…"
           lead={<Copy />}
           chevron
           haspopup
-          opener="copy-day"
-          onClick={() => openSheet({ k: 'copyDay', weekday: day })}
+          opener="copy-days"
+          onClick={() => openSheet({ k: 'copyDays', weekday: day })}
         />
       </div>
-      <small className="foot">Changes apply from now on, and past ticks keep their hours.</small>
+      <small className="foot">Changes apply from today. Days gone by keep the plan they had.</small>
     </>
   );
 }

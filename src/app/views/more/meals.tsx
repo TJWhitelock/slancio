@@ -1,15 +1,14 @@
-// Settings → Meals: the options for each meal (segmented by meal), and which one is planned on each weekday (a row
-// per day; picking opens a sheet). Meal ideas and the shopping list live on Eat now.
+// Settings → Meals: the options for each meal (segmented by meal), and the way to the meal preferences (pinned
+// favourites replaced the meal planned for each weekday in Phase I). Meal ideas and the shopping list live on Eat.
 import type { ReactNode } from 'react';
-import { dayFull } from '../../../shared/model/dates.ts';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
-import { openSheet, setUi, ui } from '../../lib/ui.ts';
+import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import type { Slot } from '../../../shared/model/types.ts';
 
-import { Group, WEEK } from './parts.tsx';
+import { Group } from './parts.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Misfits } from './mealplan.tsx';
 import { misfits } from '../../../shared/model/rotations.ts';
@@ -22,7 +21,6 @@ export function Meals(): ReactNode {
       SLOTS.flatMap((x) => c.meals[x].map((m) => m.id)),
       c.settings.mealPrefs,
     );
-  const name = (id: string): string => (id === 'out' ? 'Eating out' : (c.meals[sl].find((o) => o.id === id)?.n ?? ''));
   return (
     <>
       <NavBar title="Meals" />
@@ -69,18 +67,15 @@ export function Meals(): ReactNode {
           </li>
         </ul>
       </section>
-      <Group id="md-h" title="Default for each day">
-        {WEEK.map((n) => (
-          <RowBtn
-            key={n}
-            title={dayFull(n)}
-            value={<span className="clip">{name(c.picks[n]?.[sl] ?? '') || 'Choose'}</span>}
-            chevron
-            haspopup
-            opener={`pick-${n}`}
-            onClick={() => openSheet({ k: 'mealPick', weekday: n, slot: sl })}
-          />
-        ))}
+      <Group id="md-h">
+        {/* Pinned favourites replace the old meal for each day (Phase I). */}
+        <RowBtn
+          title="Meal preferences"
+          meta="Pinned favourites, foods to leave out, allergies"
+          chevron
+          opener="page-mealprefs"
+          onClick={() => go('more', 'mealprefs')}
+        />
       </Group>
     </>
   );

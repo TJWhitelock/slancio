@@ -1,16 +1,31 @@
 // Builds a new person's plan from the answers in the setup screens.
 // Workouts and meal ideas start from the general starter plan, and everything can be edited later.
-import { addD, diffD, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
+import { addD, diffD, earlier, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
+import type { WorkHours } from '../../shared/model/work.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
-import { cleanCfg } from '../../shared/model/validate.ts';
-import type { Block, Cfg, Kind, Track } from '../../shared/model/types.ts';
+import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/model/goals.ts';
+import { buildSplit } from '../../shared/model/splits.ts';
+import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
+import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
+import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
+import type { Block, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
+import { cleanDiet, type Diet } from '../../shared/model/diet.ts';
 
 export interface SetupAnswers {
+  /** Phase L2: what the person likes to be called ('' for none: You shows the account then). */
+  name: string;
   /** What to track. An area switched off adds nothing to the plan. */
   track: Track;
+  /** Phase L2: the Planner area (the week's times). Off: no waking, bedtime or work on the schedule. */
+  planner: boolean;
   goal: string;
-  /** How long the plan runs (4 to 52 weeks). */
+  /** How long the plan runs (4 to 52 weeks), when training runs to a date (`dated`). */
   weeks: number;
+  /** Training runs for `weeks` from the plan's start (a dated goal). Ongoing, with no end date, by default (Phase K). */
+  dated: boolean;
+  /** The personal trainer's answers and the split chosen, when the trainer was used on the training step. */
+  trainer: Answers | null;
+  split: SplitId | null;
   /** The exam date and name, when there is one. */
   exam: string;
   examName: string;
@@ -38,13 +53,30 @@ export interface SetupAnswers {
   steps: number;
   brisk: number;
   weighDays: number[];
+  /** Phase L6: the diet type (Vegetarian when not asked) and whether meal suggestions show (on when not asked). */
+  diet?: Diet;
+  mealIdeas?: boolean;
+  /** Phase L2, Exercise's set-up: cardio sessions a week (0: no cardio plan), and the activity. */
+  cardio?: number;
+  cardioAct?: 'run' | 'cycle' | 'swim' | 'row';
+  /** Phase L2, Study's set-up: the study plan's name, a daily or weekly target, and the minutes on each study day. */
+  planName?: string;
+  studyTarget?: 'daily' | 'weekly';
+  dailyMins?: number;
+  /** Phase L5: more exams for the plan beyond the first (`exam`, `examName`), e.g. "Part B". Blank dates are left out. */
+  moreExams?: { name: string; date: string }[];
 }
 
 export function defaultAnswers(): SetupAnswers {
   return {
+    name: '',
     track: { train: true, study: true, habits: true, food: 'meals', weight: true, body: false, kcal: true },
+    planner: true,
     goal: '',
     weeks: 26,
+    dated: false,
+    trainer: null,
+    split: null,
     exam: '',
     examName: '',
     start: wkStart(today()),
@@ -68,10 +100,22 @@ export function defaultAnswers(): SetupAnswers {
     carbs: 220,
     fat: 65,
     fibre: 30,
-    steps: 8000,
+    // Phase L2 (owner, 10 Dec): new plans start at 7,000 steps a day. Plans from before keep theirs.
+    steps: 7000,
     brisk: 150,
     weighDays: [1, 3, 5],
   };
+}
+
+/** Phase L2: the areas chosen at the start, in the order they are set up. */
+export function chosenAreas(a: Pick<SetupAnswers, 'track' | 'planner'>): SetupArea[] {
+  const on: Record<SetupArea, boolean> = {
+    exercise: a.track.train,
+    study: a.track.study,
+    diet: a.track.food !== 'off',
+    planner: a.planner,
+  };
+  return SETUP_AREAS.filter((x) => on[x]);
 }
 
 const addMins = (t: string, m: number): string => {
@@ -99,16 +143,18 @@ export function buildPlan(a: SetupAnswers): Cfg {
   const studyEach =
     studyHours > 0 && a.studyDays.length ? Math.ceil((studyHours * 60) / a.studyDays.length / 15) * 15 : 0;
   for (let d = 0; d < 7; d++) {
+    // Waking, work and bedtime are the Planner's (Phase L2): without it the schedule holds only what the areas plan.
     const weekend = d === 0 || d === 6,
-      day: Block[] = [B(a.wake, '', 'Wake up', 'note')];
-    if (a.workDays.includes(d) && mins(a.workStart, a.workEnd) > 0) day.push(B(a.workStart, a.workEnd, 'Work', 'note'));
+      day: Block[] = a.planner ? [B(a.wake, '', 'Wake up', 'note')] : [];
+    if (a.planner && a.workDays.includes(d) && mins(a.workStart, a.workEnd) > 0)
+      day.push(B(a.workStart, a.workEnd, 'Work', 'note'));
     if (tr.train && a.gymDays.includes(d)) {
       const s = weekend ? a.gymWeekend : a.gymWeekday;
       day.push(B(s, addMins(s, a.gymMins), 'Gym session', 'gym'));
     }
     if (studyEach && a.studyDays.includes(d))
       day.push(B(a.studyTime, addMins(a.studyTime, studyEach), 'Study', 'study'));
-    day.push(B(a.bed, '', 'Go to bed', 'note'));
+    if (a.planner) day.push(B(a.bed, '', 'Go to bed', 'note'));
     c.schedule[d] = day;
   }
   const cls = a.className.trim();
@@ -133,7 +179,40 @@ export function buildPlan(a: SetupAnswers): Cfg {
     weeks: a.weeks,
     exam: tr.study ? a.exam : '',
     examName: tr.study ? a.examName.trim() : '',
+    // Phase L2: the name, and each area chosen still to set up on its own tab (Planner on Plan week).
+    name: cleanName(a.name),
+    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true },
   };
+  // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
+  const diet = cleanDiet(a.diet) ?? c.settings.diet;
+  c.settings.diet = diet;
+  c.settings.mealPrefs = { ...c.settings.mealPrefs, diet };
+  if (a.mealIdeas === false) c.settings.show.mealIdeas = false;
+  // The trainer's split, when a prebuilt one was chosen (Phase L4: splits.ts): its workouts, and the split itself from
+  // this week, as Exercise's split picker writes them (exerciseplan.ts chooseSplit).
+  const tra = a.trainer ? cleanAnswers(a.trainer) : null,
+    built = tr.train && tra && a.split && a.split !== 'own' ? buildSplit(a.split, tra) : null;
+  if (tra && a.split && a.split !== 'own' && built) {
+    c.workouts = built.workouts;
+    c.order = built.order;
+    c.settings.lifts = built.lifts;
+    c.settings.prog = '';
+    c.settings.progPlace = tra.place;
+    c.exercise = {
+      v: 1,
+      split: {
+        id: a.split,
+        aim: tra.aim,
+        level: tra.level,
+        place: tra.place,
+        weekdays: built.weekdays,
+        from: wkStart(today()),
+        cadence: DEFAULT_CADENCE,
+      },
+    };
+  }
+  if (a.trainer) c.trainer = cleanAnswers(a.trainer);
+  c.goals = setupGoals(a);
   c.habits =
     a.steps > 0
       ? [
@@ -145,6 +224,22 @@ export function buildPlan(a: SetupAnswers): Cfg {
         ]
       : [];
   return cleanCfg(c);
+}
+
+/** A new plan's goals (Phase K): ongoing unless chosen. Training is dated when a length was picked; study runs to the
+ *  exam when one was given (an exam is a date of its own). */
+export function setupGoals(a: SetupAnswers, t = today()): Goals {
+  let g = defaultGoals();
+  if (a.track.train && a.dated) {
+    const start = wkStart(a.start || t),
+      r = setDated(g, 'training', { start, end: addD(start, a.weeks * 7 - 1) }, t, false);
+    if (r.ok) g = r.goals;
+  }
+  if (a.track.study && a.exam && a.exam >= t) {
+    const r = setDated(g, 'study', { start: earlier(wkStart(a.start || t), a.exam), end: a.exam }, t, false);
+    if (r.ok) g = r.goals;
+  }
+  return saveGoals(g);
 }
 
 /* ---------- suggested food targets ---------- */
@@ -204,4 +299,150 @@ export function suggestTargets(b: BodyIn): Suggested | null {
     fat = r5((kcal * 0.3) / 9);
   const carbs = Math.max(0, r5((kcal - protein * 4 - fat * 9) / 4));
   return { bmr: Math.round(bmr), tdee: Math.round(tdee), kcal, protein, carbs, fat, fibre: 30 };
+}
+
+/* ---------- Phase L2: the Planner's set-up ---------- */
+/** The Planner's answers: waking and bedtime, work, and the days and times of the gym. Work here is the same each
+ *  week; L3 brings rotas and weeks that change. */
+export interface PlannerAnswers {
+  wake: string;
+  bed: string;
+  workDays: number[];
+  workStart: string;
+  workEnd: string;
+  gymDays: number[];
+  gymWeekday: string;
+  gymWeekend: string;
+  gymMins: number;
+  /** Phase L3: the work hours (work.ts), when the set-up's work editor gave them. Then they are stored from today and
+   *  the weekly plan has no "Work" blocks of its own (workDays, workStart and workEnd are left aside). */
+  work?: WorkHours;
+}
+const isWake = (b: Block): boolean => b.kind === 'note' && !b.e && b.label === 'Wake up';
+const isBed = (b: Block): boolean => b.kind === 'note' && !b.e && b.label === 'Go to bed';
+const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label === 'Work';
+/** The Planner's own blocks: waking, work and bedtime. Today hides them while Planner is off (L2 r1 #2); the schedule
+ *  keeps them, so they come back when it is switched on again. */
+export const plannerBlock = (b: Block): boolean => isWake(b) || isBed(b) || isWork(b);
+/** Monday first, as the week is shown. */
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
+const weekendDay = (d: number): boolean => d === 0 || d === 6;
+
+/** The Planner's answers as the schedule has them now (pre-filled from what is already set up), with set-up's
+ *  starting answers for anything it doesn't have. */
+export function plannerFrom(schedule: Record<number, Block[]>, d0: SetupAnswers = defaultAnswers()): PlannerAnswers {
+  const all = MON_FIRST.flatMap((d) => (schedule[d] ?? []).map((b) => ({ d, b }))),
+    first = (f: (b: Block) => boolean, wk?: boolean) =>
+      all.find((x) => f(x.b) && (wk === undefined || weekendDay(x.d) === !wk))?.b,
+    work = first(isWork),
+    gymWk = first((b) => b.kind === 'gym' && !!b.s, true),
+    gymWe = first((b) => b.kind === 'gym' && !!b.s, false),
+    gym = gymWk ?? gymWe,
+    gymDays = MON_FIRST.filter((d) => (schedule[d] ?? []).some((b) => b.kind === 'gym'));
+  return {
+    wake: first(isWake)?.s || d0.wake,
+    bed: first(isBed)?.s || d0.bed,
+    workDays: work ? MON_FIRST.filter((d) => (schedule[d] ?? []).some(isWork)) : d0.workDays,
+    workStart: work?.s || d0.workStart,
+    workEnd: work?.e || d0.workEnd,
+    gymDays: gymDays.length ? gymDays : d0.gymDays,
+    gymWeekday: gymWk?.s || d0.gymWeekday,
+    gymWeekend: gymWe?.s || d0.gymWeekend,
+    gymMins: gym?.s && gym.e && mins(gym.s, gym.e) > 0 ? mins(gym.s, gym.e) : d0.gymMins,
+  };
+}
+
+/** Which of the Planner's parts stay on each day exactly as they are (their answers left as the card started). */
+export interface PlannerKeep {
+  wake?: boolean;
+  bed?: boolean;
+  work?: boolean;
+  gym?: boolean;
+}
+
+/**
+ * The weekly schedule with the Planner's answers: each day's waking, work and bedtime replaced, and (with Exercise on,
+ * `gym`) a gym block on each gym day at its time, for its length. A gym block already there keeps its id, name and the
+ * rest, so what is ticked today stays ticked; gym blocks on other days go. Nothing else on a day changes, nor does a
+ * part named in `keep`. Pure: the caller dates it from today.
+ */
+export function plannerSchedule(
+  schedule: Record<number, Block[]>,
+  p: PlannerAnswers,
+  gym: boolean,
+  newId: () => string = uid,
+  keep: PlannerKeep = {},
+): Record<number, Block[]> {
+  const out: Record<number, Block[]> = {},
+    newGym = gym && !keep.gym;
+  for (let d = 0; d < 7; d++) {
+    const was = schedule[d] ?? [],
+      keepId = (f: (b: Block) => boolean): string => was.find(f)?.id ?? newId(),
+      middle: Block[] = was.filter(
+        (b) => !isWake(b) && !isBed(b) && (keep.work || !isWork(b)) && !(newGym && b.kind === 'gym'),
+      );
+    if (!keep.work && p.workDays.includes(d) && mins(p.workStart, p.workEnd) > 0)
+      middle.push({ id: keepId(isWork), s: p.workStart, e: p.workEnd, label: 'Work', kind: 'note' });
+    if (newGym && p.gymDays.includes(d)) {
+      const s = weekendDay(d) ? p.gymWeekend : p.gymWeekday,
+        old = was.filter((b) => b.kind === 'gym');
+      // The first gym block of the day moves to the new time; any others on the day stay as they were.
+      const [head, ...rest] = old;
+      middle.push(
+        head
+          ? { ...head, s, e: addMins(s, p.gymMins) }
+          : { id: newId(), s, e: addMins(s, p.gymMins), label: 'Gym session', kind: 'gym' },
+        ...rest,
+      );
+    }
+    // In time order, with anything at no set time after; waking first and bedtime last (bedtime can be after
+    // midnight, so it is never sorted by its time).
+    const timed = middle.filter((b) => b.s).sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0)),
+      untimed = middle.filter((b) => !b.s);
+    out[d] = [
+      ...(keep.wake
+        ? was.filter(isWake)
+        : [{ id: keepId(isWake), s: p.wake, e: '', label: 'Wake up', kind: 'note' } as Block]),
+      ...timed,
+      ...untimed,
+      ...(keep.bed
+        ? was.filter(isBed)
+        : [{ id: keepId(isBed), s: p.bed, e: '', label: 'Go to bed', kind: 'note' } as Block]),
+    ];
+  }
+  return out;
+}
+
+/**
+ * The schedule the Planner's set-up leaves (L2 r1 #1): only the parts whose answers changed, or that the schedule
+ * has none of yet, are written, so each day keeps its own times for the rest. With nothing changed it is the same
+ * schedule, and Done records no change.
+ */
+export function plannerNext(
+  schedule: Record<number, Block[]>,
+  p: PlannerAnswers,
+  gym: boolean,
+  newId: () => string = uid,
+): Record<number, Block[]> {
+  const was = plannerFrom(schedule),
+    all = Object.values(schedule).flat(),
+    has = (f: (b: Block) => boolean): boolean => all.some(f),
+    days = (x: number[]): string => [...x].sort().join(),
+    keep: PlannerKeep = {
+      wake: p.wake === was.wake && has(isWake),
+      bed: p.bed === was.bed && has(isBed),
+      work:
+        days(p.workDays) === days(was.workDays) &&
+        p.workStart === was.workStart &&
+        p.workEnd === was.workEnd &&
+        has(isWork),
+      gym:
+        days(p.gymDays) === days(was.gymDays) &&
+        p.gymWeekday === was.gymWeekday &&
+        p.gymWeekend === was.gymWeekend &&
+        p.gymMins === was.gymMins &&
+        has((b) => b.kind === 'gym'),
+    };
+  if (keep.wake && keep.bed && keep.work && (keep.gym || !gym)) return schedule;
+  return plannerSchedule(schedule, p, gym, newId, keep);
 }

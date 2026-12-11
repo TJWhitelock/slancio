@@ -60,7 +60,7 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
       <button type="button" className="btn" onClick={onStart}>
         Build my plan
       </button>
-      <small className="center">About two minutes. You choose what to track.</small>
+      <small className="center">Two quick questions. Each area is set up when you first open it.</small>
       <button type="button" className="btn text sm self-center" onClick={() => setImporting(true)}>
         Import a profile file
       </button>

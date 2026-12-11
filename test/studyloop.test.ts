@@ -42,7 +42,8 @@ describe('the study timer', () => {
     expect(stopRun(MON, at(MON, '20:12'))).toBe(42);
     const r = readDay(MON);
     expect(r.run).toBeUndefined();
-    expect(r.t?.['mon-study']).toEqual({ m: 42, k: 'study', l: 'Study', sub: 'Subject A' });
+    // Phase L5: with when it really started and finished (the block is a window, 19:30 to 20:30).
+    expect(r.t?.['mon-study']).toEqual({ m: 42, k: 'study', l: 'Study', sub: 'Subject A', s: '19:30', e: '20:12' });
     expect(studyOn(MON)).toBe(42);
   });
   it('with no block, adds a done session at the times it ran', () => {
@@ -50,19 +51,27 @@ describe('the study timer', () => {
     startRun(MON, at(MON, '21:00') + 50000); // 21:00:50
     expect(stopRun(MON, at(MON, '21:25') + 10000)).toBe(24);
     const x = readDay(MON).extra?.[0];
-    expect(x).toMatchObject({ label: 'Study session', mins: 24, kind: 'study', s: '21:00', e: '21:24', done: true });
+    // Phase L5: named after its study plan (a plan from before: "Study", from the exam's name, here none).
+    expect(x).toMatchObject({ label: 'Study', mins: 24, kind: 'study', s: '21:00', e: '21:24', done: true });
     expect(readDay(MON).t?.['mon-study']?.m).toBe(60); // the ticked block is left as it was
     expect(studyOn(MON)).toBe(84);
     startRun(MON, at(MON, '22:00'), undefined, 'Subject B');
     stopRun(MON, at(MON, '22:30'));
-    expect(readDay(MON).extra?.[1]).toMatchObject({ label: 'Subject B', sub: 'Subject B', mins: 30 });
+    expect(readDay(MON).extra?.[1]).toMatchObject({ label: 'Study', sub: 'Subject B', mins: 30 });
   });
   it("if the block was ticked while the timer ran, the timer's time replaces it, so nothing counts twice", () => {
     setup();
     startRun(MON, at(MON, '19:30'), 'mon-study', 'Subject B');
     editTick();
     expect(stopRun(MON, at(MON, '20:10'))).toBe(40);
-    expect(readDay(MON).t?.['mon-study']).toEqual({ m: 40, k: 'study', l: 'Study', sub: 'Subject B' });
+    expect(readDay(MON).t?.['mon-study']).toEqual({
+      m: 40,
+      k: 'study',
+      l: 'Study',
+      sub: 'Subject B',
+      s: '19:30',
+      e: '20:10',
+    });
     expect(readDay(MON).extra ?? []).toEqual([]);
     expect(studyOn(MON)).toBe(40);
   });
@@ -80,7 +89,7 @@ describe('the study timer', () => {
     skipToday(MON, 'mon-study');
     expect(stopRun(MON, at(MON, '19:50'))).toBe(20);
     expect(readDay(MON).t?.['mon-study']).toBeUndefined();
-    expect(readDay(MON).extra?.[0]).toMatchObject({ mins: 20, done: true, label: 'Study session' });
+    expect(readDay(MON).extra?.[0]).toMatchObject({ mins: 20, done: true, label: 'Study', s: '19:30', e: '19:50' });
   });
   it('a full day still takes the time on a study block or extra study the timer was for', () => {
     const extra = Array.from({ length: 29 }, (_, i) => ({
@@ -119,17 +128,21 @@ describe('the study timer', () => {
     startRun(MON, at(MON, '18:00'), 'x1');
     stopRun(MON, at(MON, '18:50'));
     expect(readDay(MON).extra).toEqual([
-      { id: 'x1', label: 'Moved study', kind: 'study', mins: 50, s: '', e: '', done: true },
+      // Phase L5: at its real times.
+      { id: 'x1', label: 'Moved study', kind: 'study', mins: 50, s: '18:00', e: '18:50', done: true },
     ]);
   });
   it('logs at least a minute and at most twelve hours, and past midnight on the day it started', () => {
     setup();
     startRun(MON, at(MON, '20:00'));
     expect(stopRun(MON, at(MON, '20:00') + 5000)).toBe(1);
+    // Phase L5: inside the planned block (19:30 to 20:30), so it ticks it.
+    expect(readDay(MON).t?.['mon-study']).toMatchObject({ m: 1, s: '20:00', e: '20:01' });
     startRun(MON, at(MON, '23:30'));
     expect(running('2026-11-17')).toMatchObject({ day: MON });
     expect(stopRun(MON, at('2026-11-17', '00:15'))).toBe(45);
-    expect(readDay(MON).extra?.[1]).toMatchObject({ s: '23:30', e: '', mins: 45 });
+    // Its real finish, past midnight.
+    expect(readDay(MON).extra?.[0]).toMatchObject({ s: '23:30', e: '00:15', mins: 45 });
     expect(studyOn('2026-11-17')).toBe(0);
     startRun(MON, at(MON, '08:00'));
     expect(stopRun(MON, at('2026-11-18', '08:00'))).toBe(RUN_MAX);
@@ -211,7 +224,8 @@ describe('hours banked and by subject', () => {
     cfg().settings.exam = '';
     expect(banked('2026-11-19').to).toBe('2027-05-16'); // no exam: the plan's 26 weeks
     cfg().settings.exam = '2027-08-01';
-    expect(banked('2026-11-19').to).toBe('2027-05-16'); // an exam after the plan ends: up to the plan's end
+    // An exam after the old plan length ends: up to the exam, as the length no longer ends anything (K-int r1a #5).
+    expect(banked('2026-11-19').to).toBe('2027-08-01');
   });
   it('days off are not due', () => {
     setup({ '2026-11-17': { off: 'Sick day' } }, (c) => {

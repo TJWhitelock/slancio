@@ -2,7 +2,7 @@
 // set-up can make a study-only plan.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { closeSettings, toTab, toTrends } from './shell.ts';
+import { closeSettings, toTab, toTrends, openSettings } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -25,7 +25,7 @@ async function withPlan(browser: Browser, baseURL: string): Promise<Page> {
 }
 /** Opens Settings → What you track. */
 async function trackPage(page: Page): Promise<void> {
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await expect(page.getByRole('heading', { name: 'What you track' })).toBeVisible();
 }
@@ -46,25 +46,30 @@ async function ringKey(page: Page): Promise<string[]> {
   return page.locator('ul.ringkey li b').allInnerTexts();
 }
 
-test('switching training off hides the Train tab, the workout and its part of the ring; on brings them back', async ({
+test('switching Exercise off hides the Exercise tab, the workout and its part of the ring; on brings them back', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
-  await setSwitch(page, 'Training', true);
+  await setSwitch(page, 'Exercise', true);
   await page.getByLabel('Tick meals').check();
-  expect(await tabNames(page)).toContain('Train');
+  expect(await tabNames(page)).toContain('Exercise');
   await toTab(page, 'Today');
-  // Monday of this week has a gym block in the starter plan.
-  await page.locator('.daynav .dayb').first().click();
+  // Next week's Monday has a gym block in the starter plan. (A switch applies from today: days gone by keep the plan
+  // they had, so a day to come is the one to look at.)
+  const nextMonday = async (): Promise<void> => {
+    await page.getByRole('button', { name: /^Next week/ }).click();
+    await page.locator('.daynav .dayb').first().click();
+  };
+  await nextMonday();
   await expect(page.locator('ul.timeline li.row.gym')).toHaveCount(1);
 
   await trackPage(page);
-  await setSwitch(page, 'Training', false);
-  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Eat', 'Progress']);
-  // The four tabs left share the whole bar, with no gap where Train was.
+  await setSwitch(page, 'Exercise', false);
+  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Diet']);
+  // The tabs left share the whole bar, with no gap where Exercise was.
   const edges = await page.locator('#tabs button').evaluateAll((b) => {
     const r = b.map((x) => x.getBoundingClientRect()),
       bar = ((b[0] as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
@@ -76,20 +81,22 @@ test('switching training off hides the Train tab, the workout and its part of th
   expect(Math.abs(edges.right)).toBeLessThanOrEqual(1);
   expect(edges.spread).toBeLessThanOrEqual(1);
   await toTab(page, 'Today');
-  await page.locator('.daynav .dayb').first().click();
+  await nextMonday();
   await expect(page.locator('ul.timeline li.row.gym')).toHaveCount(0);
-  await toTab(page, 'Today');
-  expect(await ringKey(page)).toEqual(['Plan', 'Eat', 'Move']);
+  // The ring of that day (today is day one here, whose ring counts the getting-started steps: L1 r1a #9).
+  expect(await ringKey(page)).toEqual(['Plan', 'Diet', 'Move']);
+  await page.getByRole('button', { name: 'Back to today' }).click();
   // A saved link to the hidden tab lands on Today.
   await page.goto('/#gym');
   await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
   await expect(page).toHaveURL(/#today$/);
 
   await trackPage(page);
-  await setSwitch(page, 'Training', true);
-  expect(await tabNames(page)).toContain('Train');
+  await setSwitch(page, 'Exercise', true);
+  expect(await tabNames(page)).toContain('Exercise');
   await toTab(page, 'Today');
-  expect(await ringKey(page)).toEqual(['Plan', 'Train', 'Eat', 'Move']);
+  await nextMonday();
+  expect(await ringKey(page)).toEqual(['Plan', 'Exercise', 'Diet', 'Move']);
   await page.context().close();
 });
 
@@ -110,11 +117,11 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   // Entered totals are done: the row stays where it was, ticked, with the totals.
   await expect(food.locator('li.row.done').getByText('1850 kcal · 95 g protein')).toBeVisible();
   // Eat offers the totals in this mode, and not when meals are ticked.
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   await expect(page.getByRole('button', { name: /MyFitnessPal totals/ })).toHaveCount(1);
   await trackPage(page);
   await page.getByLabel('Tick meals').check();
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   await expect(page.getByRole('heading', { name: /^Meals/ })).toBeVisible();
   // Totals already entered for the day can still be changed or cleared after switching to meals...
   const upd = page.getByRole('button', { name: 'Update MyFitnessPal totals' });
@@ -131,15 +138,15 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await page.context().close();
 });
 
-test('set-up can make a study-only plan: no Train or Eat tab, and a ring with just the plan', async ({
+test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring with just the plan', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'setup@example.com');
   await page.click('text=Build my plan');
-  await expect(page.getByRole('heading', { name: 'What to track' })).toBeVisible();
-  // The step bar has one mark per step, filling the bar on one line.
+  await expect(page.getByRole('heading', { name: 'Your name' })).toBeVisible();
+  // The step bar has one mark per step, filling the bar on one line (Phase L2: two steps, a name and the areas).
   const marks = page.locator('.stepbar span');
   const fitsOneLine = async (n: number) => {
     await expect(marks).toHaveCount(n);
@@ -154,33 +161,34 @@ test('set-up can make a study-only plan: no Train or Eat tab, and a ring with ju
     expect(g.tops).toBe(1);
     expect(g.gap).toBeLessThanOrEqual(1);
   };
-  // One mark per step, filling the bar on one line: six with everything on, and the training step left out while
-  // training is off (Phase G; e2e/setup.spec.ts walks the steps).
-  await fitsOneLine(6);
-  await setSwitch(page, 'Training', false);
-  await setSwitch(page, 'Daily habits', false);
-  await page.getByLabel('Don’t track food').check();
-  await setSwitch(page, 'Weigh-ins', false);
-  await fitsOneLine(5);
-  const next = page.getByRole('button', { name: 'Next', exact: true });
-  await next.click(); // to Your day
-  await expect(page.getByRole('heading', { level: 1, name: 'Your day' })).toBeVisible();
-  await next.click(); // training is off: straight to study
-  await expect(page.getByRole('heading', { level: 1, name: 'Your study' })).toBeVisible();
-  await page.getByLabel('Study hours a week').fill('10');
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'Your goal' })).toBeVisible();
-  // Food and habits are off: the goal is all this step asks.
-  await expect(page.getByRole('heading', { name: 'Food targets' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: /^(Daily habits|Weigh-ins)$/ })).toHaveCount(0);
-  await expect(page.getByLabel('Calories a day')).toHaveCount(0);
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'Check your plan' })).toBeVisible();
-  await expect(page.getByText(/weights sessions/)).toHaveCount(0);
+  await fitsOneLine(2);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your areas' })).toBeVisible();
+  await fitsOneLine(2);
+  await setSwitch(page, 'Exercise', false);
+  await setSwitch(page, 'Diet', false);
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
-  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Progress']);
+  expect(await tabNames(page)).toEqual(['Today', 'Study']);
+  // Habits and weigh-ins off too (Settings: they are not areas of their own), and Study set up on its tab.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  await setSwitch(page, 'Daily habits', false);
+  await setSwitch(page, 'Weigh-ins', false);
+  await toTab(page, 'Study');
+  const study = page.getByRole('region', { name: 'Set up Study' });
+  await study.getByLabel('Hours a week').fill('10');
+  // Food and Exercise are off: nothing about them is asked.
+  await expect(page.getByRole('heading', { name: 'Food targets' })).toHaveCount(0);
+  await expect(page.getByLabel('Calories a day')).toHaveCount(0);
+  await study.getByRole('button', { name: 'Done' }).click();
+  await expect(study).toHaveCount(0);
+  await toTab(page, 'Today');
+  // A day's ring (next week's Monday: today is day one, whose ring counts the getting-started steps, L1 r1a #9).
+  await page.getByRole('button', { name: /^Next week/ }).click();
+  await page.locator('.daynav .dayb').first().click();
   expect(await ringKey(page)).toEqual(['Plan']);
+  await page.getByRole('button', { name: 'Back to today' }).click();
   // Nothing logged yet: Progress shows a faint example of a chart and one line, not a page of empty charts; with
   // weigh-ins off, the example is a bar chart and there is no weigh-in button.
   await toTrends(page);

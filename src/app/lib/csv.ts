@@ -4,6 +4,7 @@ import { CLASS_ID, SLOTN, SLOTS } from '../../shared/model/defaults.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import { knownExercises } from './exercises.ts';
 import { classNoun } from './plan.ts';
+import { trackingOn } from './dated.ts';
 import { dow } from '../../shared/model/dates.ts';
 
 type Cell = string | number | null | undefined;
@@ -79,14 +80,13 @@ export function studyCsv(): string {
   return toCsv(rows);
 }
 
-/** Every meal ticked or logged, quick adds and MyFitnessPal totals. Calories only when they are shown in the app. */
+/** Every meal ticked or logged, quick adds and MyFitnessPal totals. Calories only where they were shown in the app:
+ *  each day follows the setting it had then (Phase I), so the column is there when any day (or today) showed them, and
+ *  a day that didn't leaves it blank. */
 export function foodCsv(): string {
-  const kcal = cfg().settings.track.kcal;
-  const head: Cell[] = ['date', 'meal', 'food', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'];
-  const rows: Cell[][] = [kcal ? [...head, 'kcal'] : head];
+  const out: { d: string; r: Cell[]; k: Cell }[] = [];
   const row = (d: string, meal: string, food: string, p: Cell, c: Cell, f: Cell, fi: Cell, k: Cell): void => {
-    const r: Cell[] = [d, meal, food, p, c, f, fi];
-    rows.push(kcal ? [...r, k] : r);
+    out.push({ d, r: [d, meal, food, p, c, f, fi], k });
   };
   for (const d of allDays()) {
     const r = readDay(d);
@@ -99,5 +99,13 @@ export function foodCsv(): string {
     const t = r.mfp;
     if (t && (t.kcal != null || t.p != null)) row(d, 'MyFitnessPal totals', 'Day total', t.p, t.c, t.f, t.fi, t.kcal);
   }
-  return toCsv(rows);
+  const on = new Map<string, boolean>();
+  const kcalOn = (d: string): boolean => {
+    let v = on.get(d);
+    if (v === undefined) on.set(d, (v = trackingOn(d).kcal));
+    return v;
+  };
+  const kcal = cfg().settings.track.kcal || out.some((x) => kcalOn(x.d));
+  const head: Cell[] = ['date', 'meal', 'food', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'];
+  return toCsv([kcal ? [...head, 'kcal'] : head, ...out.map((x) => (kcal ? [...x.r, kcalOn(x.d) ? x.k : null] : x.r))]);
 }

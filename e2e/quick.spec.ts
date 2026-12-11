@@ -2,6 +2,7 @@
 // the streak explained, a quiet profile-file link on the welcome screen, and missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { toTrends } from './shell.ts';
 
 const USER = 'quick@example.com';
 
@@ -57,10 +58,7 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   await ctx.close();
 });
 
-test('swiping changes the week on the day strip, on Today and Train, and nothing elsewhere', async ({
-  browser,
-  baseURL,
-}) => {
+test('swiping changes the week on the day strip, on Today, and nothing elsewhere', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, USER, true);
   await page.click('#tabs button:has-text("Today")');
@@ -83,56 +81,46 @@ test('swiping changes the week on the day strip, on Today and Train, and nothing
   expect(await label()).toBe(before);
   await page.getByRole('button', { name: 'Back to today' }).click();
   await expect(page.getByText(/Swipe left or right/)).toHaveCount(0);
-  // Train has the same strip, and swiping it moves a week too.
-  await page.click('#tabs button:has-text("Train")');
-  await swipe(page, '.daynav .days', -150);
-  await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText(await iso(7));
+  // Exercise is about today (Phase L1): it has no strip, and a swipe on it changes nothing.
+  await page.click('#tabs button:has-text("Exercise")');
+  await expect(page.locator('.daynav')).toHaveCount(0);
+  await swipe(page, '#app section.card', -150);
+  await page.click('#tabs button:has-text("Today")');
+  await expect(chosen).toContainText('today');
   await page.context().close();
 });
 
-test('week arrows are full size, and the streak explains itself', async ({ browser, baseURL }) => {
+test('the week arrows sit at the ends of the strip, and the top of Today counts good weeks, not a streak', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Today")');
-  for (const n of ['Last week', 'Next week']) {
+  // Phase L1: the arrows are inside the strip, at its two ends (no row of their own), as tall as the days. At 390px the
+  // seven days keep 44px each and the arrows take what is left (41px wide, 58 tall: more than a 44px square to tap).
+  const days = await page.locator('.daynav .dayb').evaluateAll((b) => b.map((x) => x.getBoundingClientRect()));
+  for (const [n, end] of [
+    ['Last week', 'left'],
+    ['Next week', 'right'],
+  ] as const) {
     const b = await page.locator('.daynav').getByRole('button', { name: n }).boundingBox();
-    expect(b?.width ?? 0, n).toBeGreaterThanOrEqual(44);
+    expect(b?.width ?? 0, n).toBeGreaterThanOrEqual(40);
     expect(b?.height ?? 0, n).toBeGreaterThanOrEqual(44);
+    expect((b?.width ?? 0) * (b?.height ?? 0), n).toBeGreaterThanOrEqual(44 * 44);
+    const first = days[0],
+      last = days[6];
+    if (end === 'left') expect((b?.x ?? 0) + (b?.width ?? 0), n).toBeLessThanOrEqual((first?.left ?? 0) + 0.5);
+    else expect(b?.x ?? 0, n).toBeGreaterThanOrEqual((last?.right ?? 0) - 0.5);
+    expect(Math.abs((b?.y ?? 0) - (first?.top ?? 0)), `${n} on the strip's row`).toBeLessThanOrEqual(8);
   }
-  // Earn a two-day streak: tick something yesterday and today. Then the pill is a button that explains itself.
-  const tick = (): Promise<void> =>
-    page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
-  const isMonday = await page.evaluate(() => new Date().getDay() === 1);
-  if (isMonday) await page.locator('.daynav').getByRole('button', { name: 'Last week' }).click();
-  const yday = await page.evaluate(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' }).replace('Sept', 'Sep')}`;
-  });
-  await page
-    .locator('.daynav')
-    .getByRole('button', { name: new RegExp(`^\\w+ ${yday}`) })
-    .first()
-    .click();
-  await tick();
-  await page.getByRole('button', { name: 'Back to today' }).click();
-  await tick();
-  const pill = page.getByRole('button', { name: /^\d+-day streak$/ });
-  await expect(pill).toBeVisible();
-  const box = await pill.boundingBox();
-  // The visible pill is small, but its tap area is full size.
-  const tapH = await pill.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const b = getComputedStyle(el, '::after');
-    return r.height + Number.parseFloat(b.top) * -1 + Number.parseFloat(b.bottom) * -1;
-  });
-  expect(tapH).toBeGreaterThanOrEqual(44);
-  expect(box).not.toBeNull();
-  await pill.click();
-  const why = page.getByText('One rest day a week is built in, and days off pause it.');
-  await expect(why).toBeVisible();
-  await page.waitForTimeout(4000);
-  await expect(why).toBeVisible(); // long enough to read
+  await expect(page.locator('.weekbar')).toHaveCount(0);
+  // Good weeks replaced the streak (the owner's decision): a line that never shows a broken run, and no pill.
+  await expect(page.locator('#app .pagehead .ctx')).toHaveText(
+    /^(\d+ good weeks?( · \d+ in a row)?|\d of \d days to a good week)$/,
+  );
+  await expect(page.getByRole('button', { name: /streak/ })).toHaveCount(0);
+  await expect(page.locator('#app')).not.toContainText(/day streak/);
   await page.context().close();
 });
 
@@ -203,8 +191,7 @@ test('missed days look the same as days with nothing planned, and can still be s
   });
   expect(look.same).toBe(true);
   expect(look.ring).not.toBe('none'); // an outline, so the square shows on dark palettes too
-  await page.click('#tabs button:has-text("Progress")');
-  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Trends' }).click();
+  await toTrends(page);
   const key = page.locator('.dkey');
   if ((await key.count()) > 0) await expect(key).toHaveText(/On plan\s*Today\s*Other days/);
   await page.context().close();
@@ -237,7 +224,7 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   const start = page.locator('#app').getByRole('button', { name: 'Start workout' }),
     resume = page.locator('#app').getByRole('button', { name: 'Resume workout' }),
     going = page.locator('#app.v-workout');

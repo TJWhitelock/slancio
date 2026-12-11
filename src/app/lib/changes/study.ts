@@ -1,0 +1,199 @@
+// Phase L5: changes to the study plans and to study logged with its times. Plan changes save "cfg" and are dated from
+// today (the owner's rule: the past never changes; switching a plan between DAILY and WEEKLY applies from today).
+// The first change stores the plans: until then they are worked out from the old single target and exam.
+import { iso, today as todayNow, uid } from '../../../shared/model/dates.ts';
+import {
+  cleanStudyPlans,
+  DEFAULT_PLAN_NAME,
+  freeShade,
+  MAX_DAY_MIN,
+  MAX_EXAMS,
+  MAX_PLANS,
+  MAX_WEEK_MIN,
+  type StudyExam,
+  type StudyPlan,
+  type StudyTarget,
+  studyPlansOf,
+  withStudyPlans,
+} from '../../../shared/model/studyplans.ts';
+import { cleanDate, cleanText, cleanTime } from '../../../shared/model/validate.ts';
+import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
+import { plansOn, studyWindows } from '../studyplans.ts';
+import { endOf, placeSession, type Session } from '../studylog.ts';
+import { dated } from './dated.ts';
+import { done, type Outcome, refuse } from './outcome.ts';
+
+/** The plans as they are now, as a copy to change. */
+const current = (): StudyPlan[] => JSON.parse(JSON.stringify(studyPlansOf(cfg().settings))) as StudyPlan[];
+
+/**
+ * Stores the study plans from today: checked as a saved plan is (validate.ts), with the old single target and exam
+ * kept in step (studyplans.ts studyMirrors). Nothing is saved when nothing changed.
+ */
+export function savePlans(next: readonly StudyPlan[], t = todayNow()): Outcome {
+  const clean = cleanStudyPlans(next);
+  if (!clean) return refuse('That is not a study plan');
+  if (clean.length !== next.length) return refuse('Give each plan a name');
+  const s = cfg().settings,
+    after = withStudyPlans(s, clean, t);
+  if (
+    JSON.stringify(s.studyPlans ?? null) === JSON.stringify(clean) &&
+    s.studyMin === after.studyMin &&
+    s.exam === after.exam &&
+    s.examName === after.examName
+  )
+    return done;
+  dated(() => {
+    cfg().settings = after;
+  });
+  save('cfg');
+  return done;
+}
+
+export interface PlanForm {
+  name: string;
+  target: StudyTarget;
+  /** WEEKLY: minutes a week. */
+  week?: number;
+  /** DAILY: minutes on each day of the week (0 Sunday); one number for the same every day. */
+  days?: number[] | number;
+  shade?: number;
+}
+const daysOf = (v: PlanForm['days'], fallback: number[]): number[] =>
+  typeof v === 'number' ? Array.from({ length: 7 }, () => v) : Array.isArray(v) ? v : fallback;
+/** The form's problem, if any. */
+function check(f: PlanForm, days: number[], week: number): string | null {
+  if (!cleanText(f.name, 40).trim()) return 'Give the plan a name';
+  if (!(week >= 0 && week <= MAX_WEEK_MIN)) return 'Enter up to 168 hours a week';
+  if (days.length !== 7 || days.some((m) => !(m >= 0 && m <= MAX_DAY_MIN))) return 'Enter up to 24 hours a day';
+  return null;
+}
+/** Adds a study plan (from today). Returns its id, or the problem. */
+export function addPlan(f: PlanForm, t = todayNow()): Outcome & { id?: string } {
+  const plans = current();
+  if (plans.length >= MAX_PLANS) return refuse(`Up to ${MAX_PLANS} study plans`);
+  const week = Math.round(f.week ?? 0),
+    days = daysOf(
+      f.days,
+      Array.from({ length: 7 }, () => 0),
+    ).map(Math.round),
+    problem = check(f, days, week);
+  if (problem) return refuse(problem);
+  const id = `p${uid().slice(1)}`;
+  plans.push({
+    id,
+    name: cleanText(f.name, 40).trim(),
+    shade: f.shade ?? freeShade(plans),
+    target: f.target,
+    week,
+    days,
+    exams: [],
+  });
+  const o = savePlans(plans, t);
+  return o.ok ? { ...o, id } : o;
+}
+/** Changes a plan's name, colour or target (from today). Switching DAILY and WEEKLY keeps the other figure for later. */
+export function editPlan(id: string, f: Partial<PlanForm>, t = todayNow()): Outcome {
+  const plans = current(),
+    p = plans.find((x) => x.id === id);
+  if (!p) return refuse('That plan has gone');
+  const days = daysOf(f.days, p.days).map(Math.round),
+    week = Math.round(f.week ?? p.week),
+    name = f.name ?? p.name,
+    problem = check({ name, target: f.target ?? p.target }, days, week);
+  if (problem) return refuse(problem);
+  Object.assign(p, { name: cleanText(name, 40).trim(), target: f.target ?? p.target, week, days });
+  if (f.shade != null) p.shade = f.shade;
+  return savePlans(plans, t);
+}
+/** Removes a plan from today (days gone by keep it, and its study stays logged). */
+export function removePlan(id: string, t = todayNow()): Outcome {
+  const plans = current();
+  if (!plans.some((p) => p.id === id)) return refuse('That plan has gone');
+  return savePlans(
+    plans.filter((p) => p.id !== id),
+    t,
+  );
+}
+/** Adds an exam to a plan, or changes one (`examId`). The name may be empty: the exam is then shown by the plan's. */
+export function saveExam(planId: string, name: string, rawDate: string, examId?: string, t = todayNow()): Outcome {
+  const plans = current(),
+    p = plans.find((x) => x.id === planId),
+    date = cleanDate(rawDate);
+  if (!p) return refuse('That plan has gone');
+  if (!date) return refuse('Pick a date');
+  const e: StudyExam = { id: examId ?? `e${uid().slice(1)}`, name: cleanText(name, 40).trim(), date };
+  const i = examId ? p.exams.findIndex((x) => x.id === examId) : -1;
+  if (examId && i < 0) return refuse('That exam has gone');
+  if (i < 0 && p.exams.length >= MAX_EXAMS) return refuse(`Up to ${MAX_EXAMS} exams a plan`);
+  if (i >= 0) p.exams[i] = e;
+  else p.exams.push(e);
+  p.exams.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return savePlans(plans, t);
+}
+export function removeExam(planId: string, examId: string, t = todayNow()): Outcome {
+  const plans = current(),
+    p = plans.find((x) => x.id === planId);
+  if (!p?.exams.some((e) => e.id === examId)) return refuse('That exam has gone');
+  p.exams = p.exams.filter((e) => e.id !== examId);
+  return savePlans(plans, t);
+}
+/** The study timer's 25/5 mode, remembered for the next session (not dated: it changes no figure). */
+export function setPom(on: boolean): void {
+  const s = cfg().settings;
+  if (!!s.pom === on) return;
+  if (on) s.pom = true;
+  else delete s.pom;
+  save('cfg');
+}
+
+/** The name a session of its own takes: its plan's on that day. */
+export const planName = (day: string, p?: string): string => {
+  const plans = plansOn(day);
+  return (plans.find((x) => x.id === p) ?? plans[0])?.name ?? DEFAULT_PLAN_NAME;
+};
+/** Logs a session on a day where it belongs (studylog.ts placeSession). Returns where it went, or null when the day
+ *  is too full for a row of its own. */
+export function logSession(
+  day: string,
+  ses: Session,
+  endRun = false,
+): { to: 'block' | 'extra' | 'session'; id: string } | null {
+  const rec = { ...readDay(day) };
+  // The timer that ran it stops in the same save.
+  if (endRun) delete rec.run;
+  const placed = placeSession(rec, ses, studyWindows(day), planName(day, ses.p));
+  if (!placed) return null;
+  const r = editDay(day);
+  for (const k of Object.keys(r)) delete r[k as keyof typeof r];
+  Object.assign(r, placed.day);
+  saveDay(day);
+  return { to: placed.to, id: placed.id };
+}
+/**
+ * "Log time": study done on a day, from `start` (HH:MM) for `m` minutes, for a plan and subject. Like the timer (the
+ * owner's call, L5 r1 #7), it attaches to the planned block of its plan it overlaps, always adding to what the block
+ * holds; outside any block it is a row of its own at those times. Refuses a time out of range, study today that would
+ * end after now (`nowMs`, L5 r1 #13), or a full day.
+ */
+export function logStudy(
+  day: string,
+  m: number,
+  start: string,
+  p?: string,
+  sub?: string,
+  nowMs: number = Date.now(),
+): Outcome {
+  if (!Number.isFinite(m) || m < 1 || m > 1440) return refuse('Enter between 1 minute and 24 hours.');
+  const s = cleanTime(start);
+  if (!s) return refuse('Enter a start time');
+  const now = new Date(nowMs),
+    [h = 0, mi = 0] = s.split(':').map(Number);
+  if (day === iso(now) && h * 60 + mi + Math.round(m) > now.getHours() * 60 + now.getMinutes())
+    return refuse('That would end after now. Pick an earlier start or fewer minutes.');
+  const ses: Session = { s, e: endOf(s, m), m: Math.round(m) };
+  if (p && plansOn(day).some((x) => x.id === p)) ses.p = p;
+  const sb = cleanText(sub ?? '', 40).trim();
+  if (sb) ses.sub = sb;
+  return logSession(day, ses) ? done : refuse('That day is full. Remove something added to it first.');
+}

@@ -7,31 +7,34 @@ import { BackupSheet, DeleteAllSheet, ResetPlanSheet, RestoreSheet, SignOutSheet
 import {
   AddItemSheet,
   AddSheet,
-  AddStudySheet,
   BlockMenuSheet,
   BodySheet,
   DeleteBlockSheet,
   BlockSheet,
   DayOffSheet,
   ExtraSheet,
-  MoveStudySheet,
   WeighSheet,
 } from './day.tsx';
 import { AteSheet, FoodSheet, MealSheet, MfpSheet } from './food.tsx';
-import { ChangeSessionSheet, ExerciseSheet, FinishSheet, MealOptionSheet, WorkoutMenuSheet } from './gym.tsx';
+import {
+  ChangeSessionSheet,
+  ExerciseSheet,
+  FinishSheet,
+  MealOptionSheet,
+  TrainMenuSheet,
+  WorkoutMenuSheet,
+} from './gym.tsx';
 import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { HabitSheet } from './habit.tsx';
 import { PickSheet } from '../pickers.tsx';
-import {
-  CalendarSheet,
-  CopyDaySheet,
-  ExamSheet,
-  MealPickSheet,
-  PlanSheet,
-  SettingSheet,
-  SubjectSheet,
-} from './settings.tsx';
+import { CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
+import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, StudyPlanSheet } from './study.tsx';
+import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet, PinSheet } from './plan.tsx';
+import { SplitSheet } from './trainer.tsx';
+import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
+import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
+import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
@@ -48,23 +51,30 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'plan':
       return <PlanSheet />;
     case 'exam':
-      return <ExamSheet />;
+      // Phase L5: the old exam sheet's address opens the study plans' exam sheet, on the exam that matters today.
+      return <OldExamSheet />;
+    case 'studyPlan':
+      return <StudyPlanSheet id={sh.id} />;
+    case 'studyExam':
+      return <StudyExamSheet plan={sh.plan} id={sh.id} />;
+    case 'studyMenu':
+      return <StudyMenuSheet />;
     case 'subject':
       return <SubjectSheet />;
     case 'calendar':
       return <CalendarSheet />;
-    case 'copyDay':
-      return <CopyDaySheet weekday={sh.weekday} />;
-    case 'mealPick':
-      return <MealPickSheet weekday={sh.weekday} slot={sh.slot} />;
+    case 'copyDays':
+      return <CopyDaysSheet weekday={sh.weekday} />;
+    case 'addWorkoutDay':
+      return <AddWorkoutDaySheet />;
+    case 'move':
+      return <MoveSheet id={sh.id} d={sh.d} />;
+    case 'pin':
+      return <PinSheet />;
     case 'extra':
       return <ExtraSheet id={sh.id} />;
-    case 'moveStudy':
-      return <MoveStudySheet id={sh.id} />;
-    case 'addStudy':
-      return <AddStudySheet />;
     case 'logStudy':
-      return <AddStudySheet log />;
+      return <LogTimeSheet />;
     case 'demo':
       return (
         <DemoSheet
@@ -88,6 +98,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <MfpSheet />;
     case 'food':
       return <FoodSheet />;
+    case 'trainMenu':
+      return <TrainMenuSheet />;
     case 'changeSession':
       return <ChangeSessionSheet />;
     case 'finish':
@@ -114,8 +126,28 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <DeleteBlockSheet id={sh.id} />;
     case 'pick':
       return <PickSheet id={sh.id} />;
+    case 'workDay':
+      return <WorkDaySheet d={sh.d} />;
+    case 'planAt':
+      return <PlanAtSheet d={sh.d} k={sh.key} />;
     case 'about':
       return <AboutSheet title={sh.title} lines={sh.lines} />;
+    case 'split':
+      return <SplitSheet id={sh.id} a={sh.a} />;
+    case 'cardioLog':
+      return <CardioLogSheet d={sh.d} id={sh.id} />;
+    case 'cardioFixed':
+      return <CardioFixedSheet id={sh.id} />;
+    case 'cardioActs':
+      return <CardioActsSheet />;
+    case 'cardioCount':
+      return <CardioCountSheet />;
+    case 'ownAdd':
+      return <OwnAddSheet day={sh.day} />;
+    case 'ownDay':
+      return <OwnDaySheet day={sh.day} />;
+    case 'ownEx':
+      return <OwnExSheet day={sh.day} i={sh.i} />;
     default: {
       const unhandled: never = sh; // every kind of sheet is handled above
       return unhandled;

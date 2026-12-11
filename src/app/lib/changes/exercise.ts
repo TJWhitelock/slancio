@@ -1,0 +1,66 @@
+// Phase L4 changes: choosing a gym split (a ready-made one or "Your own"), saving "Your own" split, the cardio plan,
+// ticking cardio off, and whether eating and classes follow training's dates. Each applies from today (the plan's
+// dated history), so days gone by keep what they had. Each returns an Outcome; the caller shows it.
+import { type CardioPlan, type SessionType, tickLog, untickLog, type Activity } from '../../../shared/model/cardio.ts';
+import type { Cadence } from '../../../shared/model/cadence.ts';
+import { clone, today } from '../../../shared/model/dates.ts';
+import {
+  chooseSplit as choose,
+  type PlanChange,
+  saveCardio as saveCardioPure,
+  saveOwn as saveOwnPure,
+  setGymCadence as setCadencePure,
+  type SplitSpec,
+} from '../../../shared/model/exerciseplan.ts';
+import { setFollow as setFollowPure, type Follower } from '../../../shared/model/goals.ts';
+import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
+import { cfg, putDay, putPlan, readDay } from '../docs.ts';
+import { compactIfDue } from './dated.ts';
+import { changeGoals } from './goals.ts';
+import { done, type Outcome, refuse } from './outcome.ts';
+
+/** Stores a pure change to the plan, after compacting the history if it is due (as dated() does). */
+function put(f: () => PlanChange, t: string): Outcome {
+  compactIfDue(t);
+  const r = f();
+  if (!r.ok) return refuse(r.problem);
+  putPlan(r.cfg);
+  return done;
+}
+/** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). */
+export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => choose(cfg(), spec, t), t);
+/** Saves "Your own" split as edited (and uses it from today when it is the split in use). */
+export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
+/** The gym split's easier week: every 4th (3 + 1), 5th or 6th week. */
+export const setGymCadence = (c: Cadence, t = today()): Outcome => put(() => setCadencePure(cfg(), c, t), t);
+/** Saves the cardio plan from today, or stops it (null). */
+export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
+  put(() => saveCardioPure(cfg(), plan, t), t);
+/** Eating or classes follow training's dates, or not, from today. */
+export const setFollow = (area: Follower, on: boolean, t = today()): Outcome =>
+  changeGoals((g, stored) => setFollowPure(g, area, on, t, stored), undefined, t);
+
+/** Ticks a cardio session off on a day, with its minutes, distance or when you went if given (or changes them; the
+ *  time is kept when left out). Cardio is a tick, not timed in the app (owner's decision, 10 Dec 15:21). The one way
+ *  a cardio tick is stored (Today, the Exercise tab and day pages all come here through actions.ts). */
+export function tickCardio(
+  d: string,
+  s: { id: string; act: Activity; type?: SessionType },
+  o: { mins?: number | null; km?: number | null; at?: string | null } = {},
+): Outcome {
+  const day = clone(readDay(d)),
+    logs = tickLog(day.cardio, s, o);
+  if (!logs) return refuse('That session can’t be ticked off.');
+  day.cardio = logs;
+  putDay(d, day);
+  return done;
+}
+/** Unticks a cardio session on a day. */
+export function untickCardio(d: string, id: string): Outcome {
+  const day = clone(readDay(d)),
+    logs = untickLog(day.cardio, id);
+  if (logs.length) day.cardio = logs;
+  else delete day.cardio;
+  putDay(d, Object.keys(day).length ? day : null);
+  return done;
+}

@@ -3,7 +3,7 @@
 // no tick animation when the phone asks for reduced motion.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toWorkout } from './shell.ts';
+import { toWorkout, openSettings } from './shell.ts';
 
 const USER = 'look@example.com';
 
@@ -36,15 +36,16 @@ const tab = (p: Page, name: string): Promise<void> => p.click(`#tabs button:has-
 /** Opens today's workout full screen, whether or not an earlier test already started it. */
 const startWorkout = toWorkout;
 
-test('the top shows the plan once and the day once', async ({ browser, baseURL }) => {
+test('the top shows one line and the day once', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await tab(page, 'Today');
-  // No global header, plan bar or week strip: each tab has its own title, and the plan is words in Today's overline.
+  // No global header, plan bar or 26-week strip: each tab has its one line at the top (Phase L1: no title shown).
   await expect(page.locator('#top, .planbar, .strip')).toHaveCount(0);
   await expect(page.locator('.pagehead')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1, name: 'Today', exact: true })).toBeVisible();
-  await expect(page.locator('.pagehead .over')).toHaveText(/^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ · Week \d+ of \d+$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Today', exact: true })).toHaveClass('sr');
+  // No "date · Week x of y" overline (the owner's decision, 10 Dec): the strip says which day it is.
+  await expect(page.locator('.pagehead .over')).toHaveCount(0);
   // Nothing sticks to the top as the page scrolls.
   await page.evaluate(() => window.scrollTo(0, 400));
   expect(await page.locator('.pagehead').evaluate((h) => h.getBoundingClientRect().bottom)).toBeLessThan(0);
@@ -55,7 +56,7 @@ test('the top shows the plan once and the day once', async ({ browser, baseURL }
   for (const n of ['Previous day', 'Next day']) await expect(page.getByRole('button', { name: n })).toHaveCount(0);
   await expect(page.locator('.todayhero')).not.toContainText('Today ·');
   await expect(page.getByRole('button', { name: 'Back to today' })).toHaveCount(0);
-  // Week arrows sit under the strip; away from today, a way back appears between them.
+  // Week arrows sit at the ends of the strip; away from today, a way back appears under it.
   await page.locator('.daynav').getByRole('button', { name: 'Next week' }).click();
   const back = page.getByRole('button', { name: 'Back to today' });
   await expect(back).toBeVisible();
@@ -81,7 +82,7 @@ test('the open tab has an ink label and an accent icon, whichever tab it is', as
     }, name);
   const accent = await varOf('accent'),
     ink = await varOf('ink');
-  for (const name of ['Today', 'Study', 'Train', 'Eat', 'Progress']) {
+  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
     await tab(page, name);
     const on = page.locator('#tabs button[aria-current="page"]');
     await expect(on.locator('svg'), name).toHaveCSS('color', accent);
@@ -90,24 +91,24 @@ test('the open tab has an ink label and an accent icon, whichever tab it is', as
   await page.context().close();
 });
 
-test('each tab has its own large title, and a see-through tab bar with plain labels', async ({ browser, baseURL }) => {
+test('each tab has one line at the top and no title, and a see-through tab bar with plain labels', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  for (const [name, over] of [
-    ['Today', / · Week \d+ of \d+$/],
-    ['Study', /^Week \d+ of \d+$/],
-    ['Train', /^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+$/],
-    ['Eat', /^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+$/],
-    ['Progress', /^Week \d+ of \d+$/],
-  ] as const) {
+  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
     await tab(page, name);
+    // Phase L1 (Option A): the tab's name is its heading for screen readers only; no "date · Week x of y" line.
     const h1 = page.getByRole('heading', { level: 1 });
     await expect(h1, name).toHaveText(name);
-    await expect(h1, name).toHaveCSS('font-size', '28px');
-    await expect(h1, name).toHaveCSS('font-weight', '700');
-    await expect(page.locator('.pagehead .over'), name).toHaveText(over);
-    // The initial: a 40px circle with no ring, in a 44px button at the end of the title row.
-    const me = page.locator('.pagehead button[aria-label="Settings"]');
+    await expect(h1, name).toHaveClass('sr');
+    await expect(page.locator('.pagehead .over'), name).toHaveCount(0);
+    // The line is 15px at the default size less the 90% density (13.5px), never below the 12px caption floor.
+    const fs = Number.parseFloat(await page.locator('.pagehead .ctx').evaluate((e) => getComputedStyle(e).fontSize));
+    expect(fs, name).toBeGreaterThanOrEqual(12);
+    // The initial: a 40px circle with no ring, in a 44px button at the end of the row.
+    const me = page.locator('.pagehead button[aria-label="You"]');
     const box = await me.boundingBox();
     expect(Math.round(box?.width ?? 0), name).toBe(44);
     expect(await me.evaluate((b) => getComputedStyle(b).backgroundImage), name).toMatch(/radial-gradient/);
@@ -163,8 +164,8 @@ test('at very large text sizes, paired buttons wrap inside their card and nothin
   await startWorkout(page);
   await big('Workout');
   await page.getByRole('button', { name: 'Minimise workout' }).click();
-  await big('Train');
-  await page.click('button[aria-label="Settings"]');
+  await big('Exercise');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Backup and export/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Backup and export' })).toBeVisible();
   // Measured with the longest sync badge there is once saved (it was flaky: "Saving…" fits, this one did not wrap).
@@ -184,7 +185,7 @@ test('an empty weight box says kg', async ({ browser, baseURL }) => {
 test('nothing spills sideways at double text size', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  for (const name of ['Today', 'Study', 'Train', 'Eat', 'Progress']) {
+  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
     await tab(page, name);
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
@@ -267,9 +268,10 @@ test('Quiet Ledger surfaces and type, light and dark (redesign A)', async ({ bro
     await expect(page.locator('html')).toHaveAttribute('data-mode', dark ? 'dark' : 'light');
     await tab(page, 'Today');
     const m = dark ? 'dark' : 'light';
-    // A 20px page gutter; cards 16px inside, 18px corners, no outline, on a different colour from the page.
+    // A 20px page gutter; cards 16px inside, 18px corners, no outline, on a different colour from the page. Drawn at
+    // the 90% density since Phase L1: 18px and 14.4px.
     const app = await page.locator('#app').evaluate((e) => getComputedStyle(e).paddingLeft);
-    expect(app, m).toBe('20px');
+    expect(app, m).toBe('18px');
     // Cards and grouped lists (the schedule, the habits) alike.
     const cards = await page.locator('#app .card:not(.hero):not(.navlist), #app .group').evaluateAll((els) =>
       els.map((e) => {
@@ -286,7 +288,7 @@ test('Quiet Ledger surfaces and type, light and dark (redesign A)', async ({ bro
     expect(cards.length, m).toBeGreaterThan(0);
     const page_ = await color('var(--bg)');
     for (const c of cards)
-      expect(c, m).toEqual({ border: '0px', radius: '18px', pad: '16px', bg: c.bg, shadow: 'none' });
+      expect(c, m).toEqual({ border: '0px', radius: '18px', pad: '14.4px', bg: c.bg, shadow: 'none' });
     expect(
       cards.every((c) => c.bg !== page_),
       `${m}: cards stand apart from the page by colour`,
@@ -294,7 +296,7 @@ test('Quiet Ledger surfaces and type, light and dark (redesign A)', async ({ bro
     // The hero alone has the resting shadow.
     const hero = await page.locator('.todayhero').evaluate((e) => getComputedStyle(e).boxShadow);
     expect(hero, m).not.toBe('none');
-    // One font: headings use the same family as the body, and card headings are 17px at 600.
+    // One font: headings use the same family as the body, and card headings are 17px at 600 (at 90%: 15.3px).
     const fonts = await page.evaluate(() => ({
       body: getComputedStyle(document.body).fontFamily,
       h1: getComputedStyle(document.querySelector('#app h1') as Element).fontFamily,
@@ -308,24 +310,27 @@ test('Quiet Ledger surfaces and type, light and dark (redesign A)', async ({ bro
         const s = getComputedStyle(e);
         return [s.fontSize, s.fontWeight];
       });
-    expect(h2, m).toEqual(['17px', '600']);
+    expect(h2, m).toEqual(['15.3px', '600']);
     // The add button is ink, not berry.
     const add = page.getByRole('button', { name: 'Add to today' });
     await expect(add, m).toHaveCSS('background-color', await color('var(--ink)'));
-    // Rows are at least 52px tall.
+    // Rows are at least 48px tall (52 before the 90% density), more than a 44px tap.
     const rows = await page
       .locator('#app li.row:not(.plain)')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    expect(Math.min(...rows), m).toBeGreaterThanOrEqual(52);
+    expect(Math.min(...rows), m).toBeGreaterThanOrEqual(48);
   }
   await page.context().close();
 });
 
-test('paired buttons keep their labels on one line at phone width', async ({ browser, baseURL }) => {
-  // "Choose another" and "Not training today" share a row on Train; neither label should wrap or be cut off at 390px.
+test('Exercise’s hero: one main button and "···" for the rest, each label on one line (Phase L1)', async ({
+  browser,
+  baseURL,
+}) => {
+  // It had "Choose another" and "Not training today" as a pair under Start; they are in the "···" sheet now.
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  // Today's workout (started by an earlier test, or now) cancelled, so Train offers a new one.
+  // Today's workout (started by an earlier test, or now) cancelled, so Exercise offers a new one.
   await startWorkout(page);
   await page.getByRole('button', { name: 'More for this workout' }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Cancel workout' }).click();
@@ -337,36 +342,32 @@ test('paired buttons keep their labels on one line at phone width', async ({ bro
   if (await step.isVisible())
     await page.locator('#sheet .sbody:not([hidden])').getByRole('button', { name: 'Cancel workout' }).click();
   await expect(page.locator('#app.v-workout')).toHaveCount(0);
-  await expect(page.locator('.traincard').getByRole('button', { name: 'Choose another' })).toBeVisible();
-  const btns = page.locator('#app .btns.fill > button:visible');
-  expect(await btns.count()).toBeGreaterThan(1);
+  // One filled button on the card; the rest behind "···".
+  await expect(card.locator('.btn:not(.tonal):not(.text)')).toHaveText(['Start workout']);
+  await expect(card.getByRole('button', { name: 'Choose another' })).toHaveCount(0);
+  const btns = card.locator('.heroact > button');
   const sizes = await btns.evaluateAll((els) =>
     els.map((e) => ({
-      label: e.textContent,
-      top: Math.round(e.getBoundingClientRect().top),
+      label: e.getAttribute('aria-label') ?? e.textContent,
       width: Math.round(e.getBoundingClientRect().width),
       height: Math.round(e.getBoundingClientRect().height),
       cut: e.scrollWidth > e.clientWidth,
-      // The width the label needs on one line.
-      natural: (() => {
-        const b = e as HTMLElement,
-          was = b.style.cssText;
-        b.style.cssText = `${was};flex:none;width:max-content;min-width:0`;
-        const w = Math.round(b.getBoundingClientRect().width);
-        b.style.cssText = was;
-        return w;
-      })(),
     })),
   );
+  expect(sizes).toHaveLength(2);
   for (const s of sizes) {
     expect(s.cut, `${s.label} cut off`).toBe(false);
     expect(s.height, `${s.label} on one line`).toBeLessThanOrEqual(50);
+    expect(s.height, `${s.label} big enough to tap`).toBeGreaterThanOrEqual(44);
+    expect(s.width, `${s.label} big enough to tap`).toBeGreaterThanOrEqual(44);
   }
-  // Buttons that share a line share it equally, unless a label needs more than its half: then that button is just
-  // as wide as its label, and no wider.
-  for (const a of sizes)
-    for (const b of sizes)
-      if (a.top === b.top && a.width > b.width + 1)
-        expect(a.width - a.natural, `${a.label} wider than ${b.label} only for its label`).toBeLessThanOrEqual(1);
+  await card.getByRole('button', { name: 'More for this workout' }).click();
+  const sheet = page.locator('#sheet');
+  for (const n of ['Choose another', 'Not training today', 'Change your week'])
+    await expect(sheet.getByRole('button', { name: n })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Choose another' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Choose another workout' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card.getByRole('button', { name: 'More for this workout' })).toBeFocused();
   await page.context().close();
 });

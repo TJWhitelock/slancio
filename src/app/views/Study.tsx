@@ -1,36 +1,213 @@
-// Study: the timer as the one hero, then the week, the month and the exam (or the whole plan) as number tiles, today's
-// study with a way to log time, hours by subject and hours by week. Study tracks time, not content.
-import { useEffect, type ReactNode } from 'react';
-import { addD, fmtD, fmtS, hm, today } from '../../shared/model/dates.ts';
-import { freedStudy, studyGap, weekStats } from '../lib/plan.ts';
-import { banked, bySubject, monthStudy } from '../lib/study.ts';
-import { examCountdown, timeline } from '../lib/today.ts';
-import { studyByWeek, weeksIn } from '../lib/stats.ts';
-import { cfg, readDay } from '../lib/docs.ts';
-import { go, openSheet, setUi, ui } from '../lib/ui.ts';
-import { Bar } from '../components/ui.tsx';
-import { BarChart, GHOST_WEEKS, Ghost, NumberTiles, type NumTile } from '../components/Charts.tsx';
-import { keyOf, Row } from './today/Timeline.tsx';
-import { shortHm } from './today/Hero.tsx';
+// Study (Phase L5, per the design): the timer as the one hero (its plan as a chip, one Start button and "···"), then
+// each study plan's card with its progress in its own unit, its exams and what isn't planned yet, today's study with a
+// way to log time, hours by week (all plans or one, over a range) and hours by subject. Study tracks time, not content.
+import { useEffect, useState, type ReactNode } from 'react';
+import { addD, hm, today } from '../../shared/model/dates.ts';
+import { MAX_PLANS } from '../../shared/model/studyplans.ts';
+import { bySubject } from '../lib/study.ts';
+import { freedStudy } from '../lib/plan.ts';
+import { shortHm } from '../lib/words.ts';
+import { readDay } from '../lib/docs.ts';
+import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
+import { hoursByWeek, planCards, shadeClass, studyItems, type StudyItem, targetText } from '../lib/studyview.ts';
+import { clockAt } from '../lib/studylog.ts';
+import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
+import { weekStats } from '../lib/dated.ts';
+import * as A from '../lib/actions.ts';
+import { openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
+import { Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
+import { BarChart, GHOST_WEEKS, Ghost } from '../components/Charts.tsx';
 import { StudyTimer } from '../components/StudyTimer.tsx';
+import { Plus } from '../components/icons.tsx';
+import { FinishCard } from '../components/Coach.tsx';
+
+/** The chart's ranges, as Exercise's lifts and Diet's food by week have them (one setting for all, ui.areaRange). */
+const RANGES: { v: Range; l: string }[] = [
+  { v: '1m', l: 'Month' },
+  { v: '3m', l: '3 months' },
+  { v: 'all', l: 'All' },
+];
+
+/** A study row of today: the plan's name in its shade, and what was studied or is planned. Ticking and the "···" act as
+ *  on Today (the day on show is today: see Study). */
+function StudyRow({ it }: { it: StudyItem }): ReactNode {
+  const x = it.x,
+    area = it.plan ? shadeClass(it.plan) : 'study';
+  return x.k === 'block' ? (
+    <TickRow
+      on={it.done}
+      onTap={() => A.tick(x.b.id)}
+      onMenu={() => openSheet({ k: 'blockMenu', id: x.b.id })}
+      label={it.label}
+      at={it.at}
+      sub={it.sub || undefined}
+      area={area}
+    />
+  ) : (
+    <TickRow
+      on={it.done}
+      onTap={() => A.tickExtra(x.x.id)}
+      onMenu={() => openSheet({ k: 'extra', id: x.x.id })}
+      label={it.label}
+      at={it.at}
+      sub={it.sub || undefined}
+      area={area}
+    />
+  );
+}
+
+/** Each plan's card: its target, a bar in its own unit, what isn't planned yet (to Plan week), and its exams. */
+function Plans(): ReactNode {
+  const t = today(),
+    now = clockAt(Date.now()),
+    cards = planCards(now),
+    // A week eased for an exam (taper): the time a gym session gave back goes to that exam's plan (it is in its
+    // target already); said once here.
+    freed = cards.some((c) => c.exams.length) ? freedStudy(t) : 0;
+  return (
+    <section className="tsec" aria-labelledby="pl-h">
+      <div className="secth">
+        <h2 id="pl-h">Plans</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="plans" role="list">
+        {cards.map((c) => (
+          <li key={c.plan.id} className={`plancard ${shadeClass(c.plan)}`}>
+            <button
+              type="button"
+              className="phead"
+              aria-haspopup="dialog"
+              data-opener={`plan-${c.plan.id}`}
+              aria-label={`${c.plan.name}, ${targetText(c.plan)}, edit plan`}
+              onClick={() => openSheet({ k: 'studyPlan', id: c.plan.id })}
+            >
+              <span className="pname">
+                <i className="pdot" aria-hidden="true" />
+                {c.plan.name}
+              </span>
+              <span className="ptgt num">
+                {targetText(c.plan)}
+                {c.plan.exams.length ? '' : ' · no exam'}
+              </span>
+            </button>
+            {c.progress ? (
+              <>
+                <Bar v={c.progress.done} t={c.progress.target} ok={false} />
+                <div className="pline num">
+                  <span>{c.line}</span>
+                  {c.notPlanned ? (
+                    <span className="np">
+                      {c.notPlanned} ·{' '}
+                      <button
+                        type="button"
+                        className="textbtn"
+                        aria-label={`Plan it for ${c.plan.name}, ${c.notPlanned}`}
+                        onClick={() => openWeekPage('planweek')}
+                      >
+                        Plan it
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+            {c.exams.length ? (
+              // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+              <ul className="examchips" role="list" aria-label={`Exams for ${c.plan.name}`}>
+                {c.exams.map((e) => (
+                  <li key={e.id}>
+                    <b>{e.label}</b>
+                    <small className="num">{e.text}</small>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+        {cards.length < MAX_PLANS ? (
+          <li>
+            <RowBtn
+              title="Add a plan"
+              lead={<Plus />}
+              haspopup
+              opener="addplan"
+              meta={cards.length ? undefined : 'A course or subject, with a daily or weekly target'}
+              onClick={() => openSheet({ k: 'studyPlan', id: null })}
+            />
+          </li>
+        ) : null}
+      </ul>
+      {freed > 0 ? (
+        <small className="foot num">{shortHm(freed)} more study this week, with one gym session fewer.</small>
+      ) : null}
+    </section>
+  );
+}
+
+/** Hours by week, over a range (a month, three, all), for all plans or one: each with its target line. */
+function HoursByWeek({ onLog }: { onLog: () => void }): ReactNode {
+  const t = today(),
+    plans = plansOn(t),
+    [pick, setPick] = useState(''),
+    id = plans.some((p) => p.id === pick) ? pick : '',
+    weeks = weeksIn(rangeStart(ui.areaRange, t), t),
+    items = hoursByWeek(weeks, id, t),
+    target = (id ? (planWeekTargets(t)[id] ?? 0) : weekStats(t).studyTarget * 60) / 60,
+    name = plans.find((p) => p.id === id)?.name;
+  return (
+    <section className="tsec" aria-labelledby="sh-h">
+      <div className="secth">
+        <h2 id="sh-h">Hours by week</h2>
+        {target ? <span className="cnt num">Target {hm(target * 60)}</span> : null}
+      </div>
+      <div className="surf">
+        <RadioGrid
+          items={RANGES}
+          value={ui.areaRange}
+          onPick={(v) => setUi({ areaRange: v })}
+          label="Time range"
+          className="seg sm"
+        />
+        {plans.length > 1 ? (
+          <RadioGrid
+            items={[{ v: '', l: 'All plans' }, ...plans.map((p) => ({ v: p.id, l: p.name }))]}
+            value={id}
+            onPick={setPick}
+            label="Plan"
+            wrap
+          />
+        ) : null}
+        {items.some((x) => x.v > 0) ? (
+          <BarChart
+            label={name ? `${name}: study hours by week` : 'Study hours by week'}
+            items={items}
+            unit=" h"
+            target={target}
+            fmt={(v) => hm(v * 60)}
+          />
+        ) : (
+          <Ghost
+            line="Your study hours build up here, week by week."
+            action={
+              <button type="button" className="btn sm tonal" onClick={onLog}>
+                Log study time
+              </button>
+            }
+          >
+            <BarChart label="Example" items={GHOST_WEEKS} unit=" h" target={target || 5} />
+          </Ghost>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export function Study(): ReactNode {
   const t = today(),
-    s = cfg().settings,
-    ex = examCountdown(),
-    wk = weekStats(t),
-    mo = monthStudy(t),
-    gap = studyGap(t),
     rec = readDay(t),
-    mine = timeline(t).filter(
-      (x) => (x.k === 'block' && x.b.kind === 'study' && !x.skip) || (x.k === 'extra' && x.x.kind === 'study'),
-    ),
-    sb = studyByWeek(weeksIn(addD(t, -55), t)),
-    bk = banked(t),
-    freed = freedStudy(t),
+    mine = studyItems(t),
     subs = bySubject(addD(t, -27), t),
-    subMax = Math.max(1, ...subs.map((x) => x.m)),
-    target = s.studyMin > 0;
+    subMax = Math.max(1, ...subs.map((x) => x.m));
   // Study is always about today, so its rows, menus and the log sheet act on today, wherever Today was left.
   const onToday = (): void => {
     if (ui.date !== t) setUi({ date: t });
@@ -40,88 +217,15 @@ export function Study(): ReactNode {
     onToday();
     openSheet({ k: 'logStudy' });
   };
-  // A figure in hours, or "55 min" under an hour, so it never reads as hours.
-  const fig = (m: number): string => (Math.round(m) < 60 ? `${Math.round(m)} min` : shortHm(m)),
-    of = (m: number): string => (target ? `/ ${shortHm(m)}` : '');
-  const tiles: NumTile[] = [
-    {
-      k: 'week',
-      l: 'This week',
-      v: fig(wk.study),
-      of: of(wk.studyTarget * 60),
-      area: 'study',
-      ...(target ? { f: wk.study / Math.max(1, wk.studyTarget * 60), ok: wk.study >= wk.studyTarget * 60 } : {}),
-    },
-    {
-      k: 'month',
-      l: 'This month',
-      v: fig(mo.done),
-      of: of(mo.target),
-      area: 'study',
-      ...(target && mo.target ? { f: mo.done / mo.target, ok: mo.done >= mo.target } : {}),
-    },
-    ex
-      ? {
-          k: 'exam',
-          l: ex.name || 'Your exam',
-          v: ex.days === 0 ? 'Today' : String(ex.days),
-          // The date too, as the countdown alone doesn't say when it is.
-          of: ex.days === 0 ? 'Good luck' : `${ex.days === 1 ? 'day' : 'days'} · ${fmtS(ex.date)}`,
-          area: 'study',
-        }
-      : {
-          k: 'plan',
-          l: 'Whole plan',
-          v: fig(bk.done),
-          of: of(bk.total),
-          area: 'study',
-          ...(target && bk.total ? { f: bk.done / bk.total } : {}),
-        },
-  ];
-  // The one helper line: hours banked towards the exam. No "behind": the week and month have their bars.
-  const line =
-    target && ex
-      ? `${shortHm(bk.done)} banked of ${shortHm(bk.total)} ${bk.to === s.exam ? 'by the exam' : `by ${fmtD(bk.to)}`}`
-      : '';
   return (
     <>
+      <FinishCard area="study" where="study" />
       <StudyTimer />
-      <section className="tsec tight" aria-label="Hours">
-        <NumberTiles tiles={tiles} label="Study hours" stack />
-        {line ? <small className="foot num banked">{line}</small> : null}
-        {target && ex && freed > 0 ? (
-          <small className="foot num">{shortHm(freed)} more study this week, with one gym session fewer.</small>
-        ) : null}
-        {target ? null : (
-          <button type="button" className="btn text sm self-start" onClick={() => go('more', 'targets')}>
-            Set a weekly target
-          </button>
-        )}
-      </section>
-      {gap ? (
-        <div className="callout studygap">
-          <p className="num">
-            <b>{shortHm(gap.owed)} unplanned</b>
-            {gap.free.length ? ` · Free: ${gap.free.join(', ')}` : ''}
-          </p>
-          <div className="btns">
-            <button
-              type="button"
-              className="btn sm tonal"
-              onClick={() => {
-                onToday();
-                openSheet({ k: 'addStudy' });
-              }}
-            >
-              Plan it
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <Plans />
       <section className="tsec" aria-labelledby="st-h">
         <div className="secth">
           <h2 id="st-h">Today</h2>
-          <button type="button" className="textbtn" onClick={logTime}>
+          <button type="button" className="textbtn" aria-haspopup="dialog" onClick={logTime}>
             Log time
           </button>
         </div>
@@ -132,7 +236,7 @@ export function Study(): ReactNode {
               <span className="lbl">Day off: {rec.off}</span>
             </li>
           ) : mine.length ? (
-            mine.map((x) => <Row key={keyOf(x)} x={x} d={t} rec={rec} />)
+            mine.map((x) => <StudyRow key={`${x.x.k}-${x.id}`} it={x} />)
           ) : (
             <li className="row plain">
               <span className="lbl">No study planned today</span>
@@ -140,6 +244,7 @@ export function Study(): ReactNode {
           )}
         </ul>
       </section>
+      <HoursByWeek onLog={logTime} />
       {subs.some((x) => x.sub) ? (
         <section className="tsec" aria-labelledby="sj-h">
           <div className="secth">
@@ -162,28 +267,6 @@ export function Study(): ReactNode {
           </div>
         </section>
       ) : null}
-      <section className="tsec" aria-labelledby="sh-h">
-        <div className="secth">
-          <h2 id="sh-h">Hours by week</h2>
-          {target ? <span className="cnt num">Target {s.studyMin} h</span> : null}
-        </div>
-        <div className="surf">
-          {sb.some((x) => x.v > 0) ? (
-            <BarChart label="Study hours by week" items={sb} unit=" h" target={s.studyMin} fmt={(v) => hm(v * 60)} />
-          ) : (
-            <Ghost
-              line="Your study hours build up here, week by week."
-              action={
-                <button type="button" className="btn sm tonal" onClick={logTime}>
-                  Log study time
-                </button>
-              }
-            >
-              <BarChart label="Example" items={GHOST_WEEKS} unit=" h" target={target ? s.studyMin : 5} />
-            </Ghost>
-          )}
-        </div>
-      </section>
     </>
   );
 }

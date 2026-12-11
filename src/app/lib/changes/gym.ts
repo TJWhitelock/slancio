@@ -5,19 +5,24 @@ import { editDay, saveDay } from '../docs.ts';
 import { exDone, exFor } from '../plan.ts';
 
 /** Choose today's session: a workout key, the class, "none" for a rest day, or "" to clear the choice.
- *  Choosing the same workout again keeps the sets already logged. */
-export function train(day: string, choice: string): void {
+ *  Choosing the same workout again keeps the sets already logged, and when it started. Phase L3: `now` ("HH:MM") is
+ *  when a workout was started in the app, kept as its real start (plan = intention, log = what happened). */
+export function train(day: string, choice: string, now?: string): void {
   const r = editDay(day);
   if (!choice) delete r.gym;
   else if (choice === 'none') r.gym = { choice: 'none' };
   else {
     const keep = r.gym?.choice === choice;
-    const feel = keep ? r.gym?.feel : undefined;
+    const feel = keep ? r.gym?.feel : undefined,
+      s = keep ? r.gym?.s : undefined,
+      e = keep ? r.gym?.e : undefined;
     r.gym = {
       choice,
       done: keep ? !!r.gym?.done : false,
       sets: (keep && r.gym?.sets) || {},
       ...(feel ? { feel } : {}),
+      ...(s ? { s } : now ? { s: now } : {}),
+      ...(s && e ? { e } : {}),
     };
   }
   saveDay(day);
@@ -30,11 +35,14 @@ export function setFeel(day: string, feel: Feel): void {
   else r.gym.feel = feel;
   saveDay(day);
 }
-/** Returns whether the session is now marked done (null if no session is chosen). */
-export function toggleGymDone(day: string): boolean | null {
+/** Returns whether the session is now marked done (null if no session is chosen). Phase L3: `now` ("HH:MM") is when a
+ *  workout started in the app was finished, kept as its real finish; not finished after all, the finish goes. */
+export function toggleGymDone(day: string, now?: string): boolean | null {
   const r = editDay(day);
   if (!r.gym) return null;
   r.gym.done = !r.gym.done;
+  if (!r.gym.done) delete r.gym.e;
+  else if (now && r.gym.s) r.gym.e = now;
   saveDay(day);
   return r.gym.done;
 }

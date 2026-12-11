@@ -40,11 +40,12 @@ describe('a day', () => {
     });
     expect(day.addItem(MON, { label: 'Read', s: '', e: '', kind: 'study', mins: null, weekly: false }).ok).toBe(false);
   });
-  it('adds to this day only, or to the weekly schedule', () => {
+  it('adds to this day only; every week goes through the week planner (actions.ts), never here', () => {
     day.addItem(MON, { label: 'Call', s: '12:00', e: '12:30', kind: 'routine', mins: null, weekly: false });
     expect(readDay(MON).extra?.[0]).toMatchObject({ label: 'Call', mins: 30 });
-    day.addItem(MON, { label: 'Swim', s: '', e: '', kind: 'routine', mins: 45, weekly: true });
-    expect(cfg().schedule[1]?.at(-1)).toMatchObject({ label: 'Swim', m: 45 });
+    const was = JSON.stringify(cfg().schedule);
+    expect(day.addItem(MON, { label: 'Swim', s: '', e: '', kind: 'routine', mins: 45, weekly: true }).ok).toBe(false);
+    expect(JSON.stringify(cfg().schedule)).toBe(was);
   });
   it('treats a weight outside 20 to 300 kg as a typing mistake', () => {
     day.setWeight(MON, 58.44);
@@ -217,13 +218,6 @@ describe('the plan', () => {
     const e = cfg().workouts.upper?.items[0];
     expect(e).toMatchObject({ n: 'Lat pulldown', sets: 20, lo: 12, hi: 12, w: 30, blk: [2] });
     expect(e?.cue).toHaveLength(240);
-  });
-  it('copies a weekday with new ids', () => {
-    plan.copySchedule(1, 2);
-    const mon = cfg().schedule[1] ?? [],
-      tue = cfg().schedule[2] ?? [];
-    expect(tue.map((b) => b.label)).toEqual(mon.map((b) => b.label));
-    expect(tue.some((b) => mon.some((m) => m.id === b.id))).toBe(false);
   });
 });
 

@@ -1,17 +1,19 @@
 // Screen state (which tab, which day, which sheet is open) and the small messages shown over it.
 // None of this is the person's data, and only which sections are open is kept between visits.
-import { today } from '../../shared/model/dates.ts';
+import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import type { MacKey } from '../../shared/model/defaults.ts';
 import type { NumSetting, Slot } from '../../shared/model/types.ts';
+import type { Answers, SplitId } from '../../shared/model/trainer.ts';
 import { emit } from './events.ts';
 import type { Range } from './stats.ts';
 export type { Range } from './stats.ts';
 import { UI_KEY, lsGet, lsPut } from './storage.ts';
 import { keepRest, keepStep, restOf, stepOf } from './clock.ts';
 
-/** The five tabs, and 'more' (Settings, which opens over them: see go()). */
-export type Tab = 'today' | 'study' | 'gym' | 'food' | 'progress' | 'more';
-/** One of the five tabs: what is on screen, or under Settings. */
+/** The four tabs (Phase L1: Today, Exercise, Study, Diet; their ids are the old ones, so saved state still reads), and
+ *  'more': the layer over them (You, Settings and their pages: see go()). */
+export type Tab = 'today' | 'study' | 'gym' | 'food' | 'more';
+/** One of the tabs: what is on screen, or under the layer. */
 export type TabName = Exclude<Tab, 'more'>;
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
@@ -20,7 +22,6 @@ export type Sheet =
       k:
         | 'add'
         | 'dayOff'
-        | 'addStudy'
         | 'logStudy'
         | 'mfp'
         | 'food'
@@ -31,8 +32,12 @@ export type Sheet =
         | 'signOut'
         | 'deleteAll'
         | 'resetPlan'
-        /** Logging the body: a weigh-in, or the Body log page (from Progress's body charts and Today's + button). */
-        | 'body';
+        /** Logging the body: a weigh-in, or the Body log page (from the body charts and Today's + button). */
+        | 'body'
+        /** Exercise's "···" by Start workout (Phase L1): another workout, not training today, Move…, the week. */
+        | 'trainMenu'
+        /** Phase L5: the study timer's "···": the subject, and Log time. */
+        | 'studyMenu';
     }
   /** A block of the weekly schedule: on the day on screen, or on `weekday` when opened from the schedule editor. */
   | { k: 'block'; id: string; weekday?: number }
@@ -44,14 +49,23 @@ export type Sheet =
   | { k: 'deleteBlock'; id: string }
   /** Settings: one target, the class's name or the goal (SettingSheet). */
   | { k: 'setting'; key: SettingKey }
-  /** Settings: the plan's start and length, the exam, a new study subject, saving the week to the calendar. */
+  /** Settings: the plan's start and length, the exam, a new study subject, saving the week to the calendar. Phase L5:
+   *  'exam' is the old address of the exam sheet; it opens the study plans' exam sheet (StudyExamSheet) on the exam
+   *  that matters today. */
   | { k: 'plan' | 'exam' | 'subject' | 'calendar' }
-  /** Settings → Schedule: copy weekday's blocks to another day. */
-  | { k: 'copyDay'; weekday: number }
-  /** Settings → Meals: the planned meal for `slot` on `weekday`. */
-  | { k: 'mealPick'; weekday: number; slot: Slot }
+  /** Phase L5: a study plan (null: a new one) and one of its exams (null: a new one, `plan` null: the first plan's). */
+  | { k: 'studyPlan'; id: string | null }
+  | { k: 'studyExam'; plan: string | null; id: string | null }
+  /** Your week: copy a weekday's blocks to other days ("Copy to other days…"). */
+  | { k: 'copyDays'; weekday: number }
+  /** Your week: add a workout day, and (when it fits) one more workout a week. */
+  | { k: 'addWorkoutDay' }
+  /** "Move…" a workout or a study block on day `d`: just this week or every week, then the day. */
+  | { k: 'move'; id: string; d: string }
+  /** Meal preferences: pin a favourite to a meal on chosen weekdays. */
+  | { k: 'pin' }
   /** Something added to the day on screen only. */
-  | { k: 'extra' | 'moveStudy'; id: string }
+  | { k: 'extra'; id: string }
   | { k: 'addItem'; weekday?: number }
   /** The morning weigh-in for day `d`. */
   | { k: 'weigh'; d: string }
@@ -66,9 +80,24 @@ export type Sheet =
   /** What a screen's charts or numbers mean, behind its info button (one helper line per screen, review L6). */
   | { k: 'about'; title: string; lines: string[] }
   /** "How to do it" for an exercise, with its form cue, and the sheet to go back to when it was opened from one. */
-  | { k: 'demo'; id: string; name: string; cue?: string; back?: Sheet };
+  | { k: 'demo'; id: string; name: string; cue?: string; back?: Sheet }
+  /** The personal trainer: using split `id` with the answers given, ongoing or for a block of weeks (Phase K). */
+  | { k: 'split'; id: SplitId; a: Answers }
+  /** Phase L3: work on day `d` (just that day: other hours, an extra shift, leave or a day off). */
+  | { k: 'workDay'; d: string }
+  /** Phase L3: something on day `d` at another time that day only (Plan week): its key (planner.ts Placed.key). */
+  | { k: 'planAt'; d: string; key: string }
+  /** A cardio session on day `d` (Phase L4 with L3): tick it, its minutes or distance, and when you went. */
+  | { k: 'cardioLog'; d: string; id: string }
+  /** Phase L4: a fixed cardio session (null: a new one), and the cardio plan's activities and sessions a week. */
+  | { k: 'cardioFixed'; id: string | null }
+  | { k: 'cardioActs' | 'cardioCount' }
+  /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
+   *  day or taking it out (the button way of dragging). */
+  | { k: 'ownAdd' | 'ownDay'; day: string }
+  | { k: 'ownEx'; day: string; i: number };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
-export type SettingKey = NumSetting | 'className' | 'goal';
+export type SettingKey = NumSetting | 'className' | 'goal' | 'name';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
 export const sheetKey = (s: Sheet): string => JSON.stringify(s.k === 'backup' ? { k: s.k } : s);
 export interface Ui {
@@ -85,12 +114,20 @@ export interface Ui {
   editingWorkout: string;
   editingSlot: Slot;
   morePage: string | null;
-  /** Progress shows the week as a grid (first), the trends, or the forms for logging the body. */
-  progressView: 'week' | 'stats';
   /** Which exercise of the workout is on screen. */
   gymStep: number;
   /** Workout mode is open: the day's workout full screen, over Train, with no tabs (see openWorkout). */
   workout: boolean;
+  /** Exercises said to hurt in this visit (workout mode's "This hurts"): Train's swap cards offer a swap for them. */
+  hurts: string[];
+  /** The Advent calendar's door whose game (then reward) is on screen, or null for the doors (J-int r1a #1). It has its
+   *  own history entry (#today/advent/9), so Back from a game or a reward goes to the doors. */
+  door: number | null;
+  /** The week (its Monday) on Plan week and Week review: one setting of their own, so moving between weeks there never
+   *  moves the day on Today (L1 r1). */
+  week: string;
+  /** The range of Exercise's lifts and Diet's food by week (L1 r1: they lost Trends' ranges when they moved). */
+  areaRange: Range;
 }
 export const ui: Ui = {
   tab: 'today',
@@ -104,10 +141,13 @@ export const ui: Ui = {
   editingWorkout: 'lowerA',
   editingSlot: 'breakfast',
   morePage: null,
-  progressView: 'week',
   // Today's workout comes back at the exercise that was on screen (kept beside the workout clock).
   gymStep: stepOf(today()) ?? 0,
   workout: false,
+  hurts: [],
+  door: null,
+  week: wkStart(today()),
+  areaRange: '3m',
 };
 
 /* ---------- open and closed sections ---------- */
@@ -138,9 +178,13 @@ export const isOpen = (key: string, def = false): boolean => (ui.open[key] === u
 /** Pages, by their key: Settings pages (#more/habits), and the pages that live in a tab (TAB_PAGES). */
 export const PAGES: Record<string, string> = {
   track: 'What you track',
-  schedule: 'Schedule',
+  schedule: 'Your week',
+  weekday: 'Edit a day',
+  mealprefs: 'Meal preferences',
   workouts: 'Workouts',
   programme: 'Pick a programme',
+  trainer: 'Personal trainer',
+  goals: 'Goals',
   meals: 'Meals',
   mealplan: 'Meal ideas',
   shopping: 'Shopping list',
@@ -152,6 +196,29 @@ export const PAGES: Record<string, string> = {
   guide: 'The plan in one page',
   appearance: 'Appearance',
   body: 'Body log',
+  logbook: 'Logbook',
+  advent: 'Advent calendar',
+  // Phase L1: You (behind the avatar) and its pages, which took over from the Progress tab, and Plan week on Today.
+  you: 'You',
+  week: 'Week review',
+  trends: 'Trends',
+  planweek: 'Plan week',
+  // L1 r1: a day other than today, in Exercise or Diet (#exercise/day/2026-12-07), opened from Today.
+  exday: 'Exercise',
+  dietday: 'Diet',
+  // Phase L2: the Settings groups' own pages.
+  weights: 'Weight training',
+  cardio: 'Cardio and classes',
+  studyset: 'Plans and exams',
+  diettype: 'Diet',
+  // Phase L3: the Planner's work hours.
+  work: 'Work',
+  // Phase L4: the split picker, "Your own" split, the cardio plan and its fixed sessions, and the workouts done.
+  split: 'Your split',
+  own: 'Your own split',
+  cardioplan: 'Cardio plan',
+  cardiofixed: 'Fixed sessions',
+  exhistory: 'History',
 };
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
@@ -160,22 +227,63 @@ export const PAGES: Record<string, string> = {
  */
 export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   programme: { tab: 'gym', slug: 'programme' },
+  trainer: { tab: 'gym', slug: 'trainer' },
+  split: { tab: 'gym', slug: 'split' },
+  own: { tab: 'gym', slug: 'own' },
+  cardioplan: { tab: 'gym', slug: 'cardio' },
+  cardiofixed: { tab: 'gym', slug: 'fixed' },
+  exhistory: { tab: 'gym', slug: 'history' },
   mealplan: { tab: 'food', slug: 'ideas' },
   shopping: { tab: 'food', slug: 'shopping' },
-  // Weigh-ins, measurements, photos and blood results, with their history: opened from the + on Progress's weight
-  // chart and from Today's + button (it was Progress's "Log body" segment).
-  body: { tab: 'progress', slug: 'body' },
+  // The Advent calendar opens from Today's seasonal card (and from You in December).
+  advent: { tab: 'today', slug: 'advent' },
+  // Phase L1: planning the week, from the Schedule heading on Today (it was "Plan the week as" on Progress's week).
+  planweek: { tab: 'today', slug: 'plan' },
 };
+/**
+ * Phase L1: the pages that belong to You, not to a tab or to Settings (#you/week). They open over whichever tab is on
+ * show, as You does, and Back with nothing behind goes up to You. Body log was on Progress (#progress/body), opened
+ * from the weight chart and Today's + button; the Logbook too; Week review and Trends were Progress's two views.
+ */
+export const YOU_PAGES: readonly string[] = ['week', 'trends', 'body', 'logbook'];
+const isYouPage = (p: string | null | undefined): boolean => !!p && YOU_PAGES.includes(p);
+/**
+ * L1 r1: the day pages. Exercise and Diet show today only, so a day gone by (or to come) opens on a page of its own from
+ * Today's rows: its class, foods and workout, to see and correct. The address carries the day (#diet/day/2026-12-07),
+ * and Back goes to Today, still on that day.
+ */
+export const DAY_PAGES: Readonly<Record<string, 'gym' | 'food'>> = { exday: 'gym', dietday: 'food' };
+const dayPageOf = (p: string | null | undefined): 'gym' | 'food' | undefined =>
+  p && Object.hasOwn(DAY_PAGES, p) ? DAY_PAGES[p] : undefined;
+/** A real day, written as the app writes days. */
+const isDay = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && addD(s, 0) === s;
 /** Older names for a page, from before it was renamed: links and code using them still open it. */
-const ALIASES: Record<string, string> = { look: 'habits' };
-const TAB_NAMES: readonly TabName[] = ['today', 'study', 'gym', 'food', 'progress'];
+const ALIASES: Record<string, string> = {
+  look: 'habits',
+  // Phase L5: the study plans and their exams have one page.
+  plans: 'studyset',
+  exams: 'studyset',
+};
 export const TAB_TITLES: Record<TabName, string> = {
   today: 'Today',
+  gym: 'Exercise',
   study: 'Study',
-  gym: 'Train',
-  food: 'Eat',
-  progress: 'Progress',
+  food: 'Diet',
 };
+/** Each tab's address (Phase L1: Train became Exercise and Eat became Diet; the ids stayed). */
+const TAB_SLUGS: Record<TabName, string> = { today: 'today', gym: 'exercise', study: 'study', food: 'diet' };
+/** Every name a tab has had in an address: its own, its id, and the names before Phase L1. */
+const TAB_ALIASES: Record<string, TabName> = {
+  today: 'today',
+  study: 'study',
+  exercise: 'gym',
+  gym: 'gym',
+  train: 'gym',
+  diet: 'food',
+  food: 'food',
+  eat: 'food',
+};
+const tabNamed = (h: string): TabName | null => (Object.hasOwn(TAB_ALIASES, h) ? (TAB_ALIASES[h] ?? null) : null);
 /** A page's current name, or null when there is no such page. */
 export const pageName = (p: string | null | undefined): string | null => {
   // Own keys only: "constructor" and the like are not pages.
@@ -184,59 +292,72 @@ export const pageName = (p: string | null | undefined): string | null => {
 };
 
 /** What a hash asks for, or null when it names nothing (the app then stays where it is). */
-export type Route = Partial<Pick<Ui, 'tab' | 'settings' | 'morePage' | 'progressView' | 'workout'>>;
+export type Route = Partial<Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week'>>;
 export function parseHash(hash: string): Route | null {
   const h = hash.replace(/^#/, '');
+  // An Advent door's game or reward (#today/advent/9), over the calendar.
+  const door = /^today\/advent\/([1-9]|1\d|2[0-5])$/.exec(h);
+  if (door) return { tab: 'today', settings: true, morePage: 'advent', door: Number(door[1]) };
   // Home and Today are one screen now; old links to Home open Today. #body is the old link to logging the body: the
-  // Body log page on Progress now.
+  // Body log page, on You now.
   if (h === 'home') return { tab: 'today', settings: false, morePage: null, workout: false };
-  if (h === 'body') return { tab: 'progress', settings: true, morePage: 'body' };
-  // Progress's two views have their own addresses (the week moved here from Today).
-  if (h === 'progress/week' || h === 'progress/trends')
-    return {
-      tab: 'progress',
-      progressView: h === 'progress/week' ? 'week' : 'stats',
-      settings: false,
-      morePage: null,
-      workout: false,
-    };
-  if ((TAB_NAMES as readonly string[]).includes(h))
-    return { tab: h as TabName, settings: false, morePage: null, workout: false };
+  if (h === 'body') return { settings: true, morePage: 'body' };
+  // You and its pages (Phase L1). The Progress tab went: its address opens You, its week and trends their pages.
+  if (h === 'you' || h === 'progress') return { settings: true, morePage: 'you' };
+  const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
+  if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
+  const tab = tabNamed(h);
+  if (tab) return { tab, settings: false, morePage: null, workout: false };
   // Workout mode, over Train: a reload in the middle of a workout comes back to it.
   if (h === 'workout') return { tab: 'gym', settings: false, morePage: null, workout: true };
   if (h === 'more') return { settings: true, morePage: null };
+  // A day page (#exercise/day/2026-12-07, or under an old name of the tab): over Today, on that day.
+  const day = /^([a-z]+)\/day\/(\d{4}-\d{2}-\d{2})$/.exec(h),
+    dayTab = day ? tabNamed(day[1] ?? '') : null,
+    dayPage = Object.keys(DAY_PAGES).find((k) => DAY_PAGES[k] === dayTab);
+  if (day)
+    return dayPage && isDay(day[2] ?? '') ? { tab: 'today', settings: true, morePage: dayPage, date: day[2] } : null;
   if (h.startsWith('more/')) {
-    const p = pageName(h.slice(5)),
+    // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is.
+    const p = dayPageOf(pageName(h.slice(5))) ? null : pageName(h.slice(5)),
       home = p ? TAB_PAGES[p] : undefined;
     // An old Settings address of a page that now lives in a tab opens it there.
     return home ? { tab: home.tab, settings: true, morePage: p } : { settings: true, morePage: p };
   }
-  // A tab's own page: #gym/programme, #food/ideas, #food/shopping.
-  const m = /^([a-z]+)\/([a-z]+)$/.exec(h);
-  const k = m
-    ? Object.keys(TAB_PAGES).find((x) => TAB_PAGES[x]?.tab === m[1] && TAB_PAGES[x]?.slug === m[2])
-    : undefined;
+  // Plan week on a week of its own (L1 r2 #6): #today/plan/2026-12-14, its Monday (any day of it reads as its week).
+  const pw = /^today\/plan\/(\d{4}-\d{2}-\d{2})$/.exec(h)?.[1];
+  if (pw !== undefined)
+    return isDay(pw) ? { tab: 'today', settings: true, morePage: 'planweek', week: wkStart(pw) } : null;
+  // A tab's own page: #exercise/programme, #diet/ideas, #diet/shopping (or under an old name of the tab, #gym/programme).
+  const m = /^([a-z]+)\/([a-z]+)$/.exec(h),
+    of = m ? tabNamed(m[1] ?? '') : null;
+  const k = m ? Object.keys(TAB_PAGES).find((x) => TAB_PAGES[x]?.tab === of && TAB_PAGES[x]?.slug === m[2]) : undefined;
   const home = k ? TAB_PAGES[k] : undefined;
   return k && home ? { tab: home.tab, settings: true, morePage: k } : null;
 }
 /** The hash for a place: the canonical one, so an old name is replaced by the new one. */
 export function hashOf(
-  r: Pick<Ui, 'tab' | 'settings' | 'morePage'> & { workout?: boolean; progressView?: Ui['progressView'] },
+  r: Pick<Ui, 'tab' | 'settings' | 'morePage'> & {
+    workout?: boolean;
+    door?: number | null;
+    date?: string;
+    week?: string;
+  },
 ): string {
+  if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
+  const dayTab = r.settings ? dayPageOf(r.morePage) : undefined;
+  if (dayTab) return `#${TAB_SLUGS[dayTab]}/day/${r.date ?? today()}`;
   const home = r.morePage && Object.hasOwn(TAB_PAGES, r.morePage) ? TAB_PAGES[r.morePage] : undefined;
-  if (r.settings && home) return `#${home.tab}/${home.slug}`;
-  return r.settings
-    ? r.morePage
-      ? `#more/${r.morePage}`
-      : '#more'
-    : r.workout
-      ? '#workout'
-      : tabHash(r.tab, r.progressView);
+  // Plan week names its week when it isn't this one, so a reload keeps it (L1 r2 #6).
+  if (r.settings && r.morePage === 'planweek' && r.week && wkStart(r.week) !== wkStart(today()))
+    return `#today/plan/${wkStart(r.week)}`;
+  if (r.settings && home) return `#${TAB_SLUGS[home.tab]}/${home.slug}`;
+  if (r.settings && r.morePage === 'you') return '#you';
+  if (r.settings && isYouPage(r.morePage)) return `#you/${r.morePage}`;
+  return r.settings ? (r.morePage ? `#more/${r.morePage}` : '#more') : r.workout ? '#workout' : tabHash(r.tab);
 }
-/** A tab's address. Progress's names its view (#progress/week, #progress/trends), so a reload, however the tab was
- *  reached (the tab bar, Settings' Done, Back), opens the same view. */
-export const tabHash = (tab: TabName, view: Ui['progressView'] = ui.progressView): string =>
-  tab === 'progress' ? (view === 'week' ? '#progress/week' : '#progress/trends') : `#${tab}`;
+/** A tab's address. */
+export const tabHash = (tab: TabName): string => `#${TAB_SLUGS[tab] ?? tab}`;
 /** A short name for where a hash goes, for "Back to …". */
 export function hashTitle(hash: string): string {
   const r = parseHash(hash);
@@ -307,7 +428,12 @@ const replace = (hash: string): void =>
 /* Where each screen was scrolled to, so coming back to a tab (or to the Settings hub) puts it where it was. */
 const scrolled: Record<string, number> = {};
 /** Names the screen on show, for its remembered scroll position. */
-export const where = (): string => (ui.settings ? `more/${ui.morePage ?? ''}` : ui.workout ? 'workout' : ui.tab);
+export const where = (): string =>
+  ui.settings
+    ? `more/${ui.morePage ?? ''}${ui.door ? `/${ui.door}` : ''}${dayPageOf(ui.morePage) ? `/${ui.date}` : ''}`
+    : ui.workout
+      ? 'workout'
+      : ui.tab;
 /** Where to put the screen that has just been drawn. */
 export const scrollFor = (k: string): number => scrolled[k] ?? 0;
 function leaving(): void {
@@ -342,9 +468,32 @@ function noteOpener(): void {
     };
   else delete openers[where()];
 }
+/** An element the new screen has just put the focus on itself (a day opened from Week review, Phase L1): kept there,
+ *  rather than moved to the button that opened the layer. */
+let claimed: Element | null = null;
+export const claimFocus = (el: Element | null): void => {
+  claimed = el;
+};
+/** Focuses an element once the screen has drawn it (it may not be there yet: a card brought back by Undo). Gives up
+ *  after a few frames. */
+export function focusWhenDrawn(sel: string, frames = 20): void {
+  if (typeof document === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
+  const el = document.querySelector<HTMLElement>(sel);
+  if (el) {
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    el.focus({ preventScroll: false });
+  } else if (frames > 0) requestAnimationFrame(() => focusWhenDrawn(sel, frames - 1));
+}
 /** What to focus once screen `at` is drawn, having come from screen `from`. */
 export function focusAfter(at: string, from: string): HTMLElement | null {
   if (typeof document === 'undefined') return null;
+  const own = claimed;
+  claimed = null;
+  // The screen is drawn afresh on a move, so a claim from an earlier screen has gone from the page.
+  if (own?.isConnected && document.activeElement === own) {
+    freshPage = false;
+    return null;
+  }
   const title = (): HTMLElement | null => document.querySelector<HTMLElement>('#app h1');
   if (freshPage) {
     freshPage = false;
@@ -353,6 +502,9 @@ export function focusAfter(at: string, from: string): HTMLElement | null {
   // Workout mode starts at its title (the exercise); leaving it lands on the bar that brings it back, or on Train's
   // first card (the finished workout).
   if (at === 'workout') return document.querySelector<HTMLElement>('#app h1');
+  // An Advent door starts at its own heading (the door and its game); back at the doors, the focus goes to the door
+  // that was played, as to any opener below (J-int r1a #2).
+  if (/^more\/advent\/\d+$/.test(at)) return document.querySelector<HTMLElement>('#adv-h');
   if (from === 'workout')
     return (
       document.querySelector<HTMLElement>('#wip button') ?? document.querySelector<HTMLElement>('#app .donecard h2')
@@ -379,6 +531,8 @@ export function setUi(patch: Partial<Ui>): void {
   if ('date' in patch && ui.date === today()) ui.gymStep = stepOf(ui.date) ?? ui.gymStep;
   else if ('gymStep' in patch && !('date' in patch) && ui.date === today()) keepStep(ui.date, ui.gymStep);
   if ('sheet' in patch) sheetMoved(had);
+  // Plan week's own week is in its address (L1 r2 #6): its arrows keep the address in step.
+  if ('week' in patch && ui.settings && ui.morePage === 'planweek') replace(hashOf(ui));
   emit();
 }
 /** An opened sheet gets its own history entry; closing it in the app takes that entry away again. */
@@ -477,6 +631,7 @@ function openSettings(sub: string | null): void {
   if (ui.sheet) setUi({ sheet: null });
   ui.settings = true;
   ui.morePage = p;
+  ui.door = null;
   freshPage = true;
   // A page opened afresh starts at its top.
   scrolled[where()] = 0;
@@ -492,6 +647,7 @@ function openSettings(sub: string | null): void {
 function shutSettings(): void {
   ui.settings = false;
   ui.morePage = null;
+  ui.door = null;
   for (const k of Object.keys(openers)) if (k.startsWith('more/')) delete openers[k];
   later(() => {
     const e = entry();
@@ -520,7 +676,7 @@ export function back(): void {
     to = e.from ? parseHash(e.from) : null;
   if (to && e.sd && !e.sheet) {
     leaving();
-    Object.assign(ui, { settings: false, morePage: null }, to);
+    Object.assign(ui, { settings: false, morePage: null, door: null }, to);
     goBack(1);
     emit();
     return;
@@ -531,12 +687,32 @@ export function back(): void {
   upAt = now;
   leaving();
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
+  if (ui.settings && dayPageOf(ui.morePage)) {
+    // A day page opened from a link or reloaded goes up to Today, on its day (L1 r1).
+    ui.settings = false;
+    ui.morePage = null;
+    ui.tab = 'today';
+    replace(tabHash(ui.tab));
+    emit();
+    return;
+  }
+  if (ui.settings && ui.door !== null) {
+    // An Advent door opened from a link or reloaded: up to the doors.
+    ui.door = null;
+    replace(hashOf(ui));
+    emit();
+    return;
+  }
   if (ui.settings && home) {
     // A tab's page goes up to its tab.
     ui.settings = false;
     ui.morePage = null;
     ui.tab = home.tab;
-  } else if (ui.settings && ui.morePage) {
+  } else if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) {
+    // You's pages and the Settings hub (opened from You's Settings row) go up to You (Phase L1).
+    ui.morePage = 'you';
+    replace(hashOf(ui));
+  } else if (ui.settings && ui.morePage && ui.morePage !== 'you') {
     // Nothing behind (opened from a link, or reloaded): a Settings page goes up to the hub.
     ui.morePage = null;
     replace(hashOf(ui));
@@ -544,20 +720,74 @@ export function back(): void {
   if (!ui.settings) replace(tabHash(ui.tab));
   emit();
 }
+/** Opens an Advent door's game (J-int r1a #1): an entry of its own over the calendar, so the phone's Back, the back
+ *  chevron and "Back to the calendar" all go to the doors. */
+export function showDoor(n: number): void {
+  if (!ui.settings || ui.morePage !== 'advent' || ui.door === n) return;
+  leaving();
+  noteOpener();
+  ui.door = n;
+  scrolled[where()] = 0;
+  const hash = hashOf(ui);
+  later(() => {
+    const e = entry(),
+      from = here();
+    H()?.pushState({ from, sd: (e.sd ?? 0) + 1, under: e.under ?? from } satisfies Entry, '', hash);
+  });
+  emit();
+}
+/**
+ * Opens day `d` in Exercise or Diet (L1 r1b #1): today is the tab itself; any other day is its day page over Today, so
+ * a day gone by can be seen and corrected (the tabs always show today). From workout mode (a workout of a day gone by
+ * finished or cleared there), the workout's entry goes first, so Back from the page goes to where the workout was
+ * opened from.
+ */
+export function openDay(tab: 'gym' | 'food', d: string): void {
+  if (d === today()) {
+    if (ui.date !== d) setUi({ date: d, gymStep: stepOf(d) ?? 0 });
+    go(tab);
+    return;
+  }
+  const page = tab === 'gym' ? 'exday' : 'dietday';
+  if (ui.settings && ui.morePage === page) {
+    // Already on the page (of another day): just the day changes.
+    if (ui.date !== d) setUi({ date: d, gymStep: 0 });
+    replace(hashOf(ui));
+    return;
+  }
+  const fromWorkout = ui.workout && !ui.settings;
+  if (fromWorkout) {
+    const e = entry(),
+      to = e.workout && e.from ? parseHash(e.from) : null;
+    ui.tab = to?.tab && !to.settings && !to.workout ? to.tab : 'today';
+    shutWorkout();
+  }
+  if (ui.date !== d) setUi({ date: d, gymStep: 0 });
+  openSettings(page);
+  // Finished (or cleared) in workout mode, the page's opener is the workout's button, gone from the screen: Back puts
+  // the focus on the day's row on Today instead, the way in (L1 r2 #4).
+  if (fromWorkout) openers[ui.tab] = { key: `day-${tab}-${d}`, label: '', text: '' };
+}
+/**
+ * Plan week and Week review on week `ws` (L1 r1a #1, r1b #3): their week is their own (ui.week), so neither moves the
+ * day on Today. Week review opens on this week; Plan week on the week it was asked for.
+ */
+export function openWeekPage(page: 'planweek' | 'week', ws = wkStart(today())): void {
+  ui.week = wkStart(ws);
+  openSettings(page);
+}
+
 /** What the back chevron goes back to. */
 export function backTitle(): string {
   const e = entry();
   if (e.from && e.sd) return hashTitle(e.from);
+  // An Advent door opened from a link or reloaded goes up to the doors (see back).
+  if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
+  if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
+  if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return PAGES.you ?? 'You';
   return 'Settings';
-}
-
-/** Shows Progress's week or trends, and puts the view in the address so a reload stays on it. */
-export function showProgress(v: Ui['progressView']): void {
-  ui.progressView = v;
-  if (ui.tab === 'progress' && !ui.settings && !ui.workout) replace(tabHash('progress', v));
-  emit();
 }
 
 /** Follows the address: on start-up, after Back or Forward, and when a link changes the hash. */
@@ -565,16 +795,28 @@ export function followHash(): void {
   // An address that names nothing (the app's first entry, opened as just "/") is the tab under Settings.
   const r = parseHash(here()) ?? (ui.settings ? { settings: false, morePage: null } : null);
   if (!r) return;
-  Object.assign(ui, r);
-  // The new name for an old link (#home, #more/look, #body). Progress's view addresses stay as they are.
-  if (!('progressView' in r)) replace(hashOf(ui));
+  // A day page for today is the tab itself (L1 r2 #2), as openDay makes it.
+  const dayTab = r.settings ? dayPageOf(r.morePage) : undefined;
+  if (dayTab && r.date === today()) Object.assign(r, { tab: dayTab, settings: false, morePage: null });
+  // A day page names its day: the workout's step is that day's (as setUi does for a new day).
+  if (r.date && r.date !== ui.date) ui.gymStep = r.date === today() ? (stepOf(r.date) ?? 0) : 0;
+  // The address says whether an Advent door is open: one that names none closes it.
+  Object.assign(ui, { door: null }, r);
+  // The new name for an old link (#home, #more/look, #body, #gym, #progress/week).
+  replace(hashOf(ui));
 }
 /** The person went Back (or Forward): close what is open on top, then show the place the address names. */
 export function onPop(): void {
   if (goingBack) {
     // The app's own step back has arrived; the screen already shows where it went, but the back chevron's label
-    // reads the entry it is now on.
+    // reads the entry it is now on. An entry saved before an address was renamed (#progress/week) gets its current
+    // name, as followHash gives one (L1 r1b #8); only with nothing else waiting, when the entry is the one on screen.
     goingBack--;
+    if (!goingBack && !waiting.length)
+      run(() => {
+        const h = hashOf(ui);
+        if (location.hash !== h) H()?.replaceState(H()?.state ?? null, '', h);
+      });
     if (!goingBack) settle();
     emit();
     return;
@@ -636,6 +878,13 @@ export function startHistory(): void {
   );
 }
 export const openSheet = (s: Sheet | null): void => {
+  // Phase L5: the single Study minimum went; each study plan has its own target, on Plans and exams. Its old address
+  // opens that page.
+  if (s?.k === 'setting' && s.key === 'studyMin') {
+    if (ui.sheet) setUi({ sheet: null });
+    openSettings('studyset');
+    return;
+  }
   errMsg = '';
   setUi({ sheet: s });
 };
@@ -649,35 +898,51 @@ export let toastMsg = '';
 /** When set, the message carries an Undo button that runs this. It may return a message saying why it did nothing. */
 export let toastUndo: (() => string | undefined) | null = null;
 let toastT: ReturnType<typeof setTimeout> | undefined,
+  // Each message goes after TOAST_MAX at the latest, held or not, so nothing can keep one up for good.
+  toastCap: ReturnType<typeof setTimeout> | undefined,
   toastEnd = 0,
   toastLeft = 0,
-  // The pointer is over the message, or its Undo has the focus: it stays until that ends.
-  toastHeld = false;
+  // A mouse pointer is over the message, or its Undo has the keyboard focus: it stays until both end.
+  heldBy = { pointer: false, focus: false };
+const held = (): boolean => heldBy.pointer || heldBy.focus;
+/** The longest any message stays, in ms, even while it is held. */
+export const TOAST_MAX = 15_000;
 const hideToast = (): void => {
+  clearTimeout(toastT);
+  clearTimeout(toastCap);
   toastMsg = '';
   toastUndo = null;
   toastLeft = 0;
+  // A hold belongs to the message it was for; it never carries over to the next one.
+  heldBy = { pointer: false, focus: false };
   emit();
 };
-/** A short message at the bottom. `ms` keeps a longer message up for longer (it defaults to 4 s, 7 s with Undo). */
+/** A short message at the bottom. `ms` keeps a longer message up for longer (it defaults to 4 s, 7 s with Undo);
+ *  no message stays past TOAST_MAX. */
 export function toast(m: string, undo?: () => string | undefined, ms?: number): void {
   toastMsg = m;
   toastUndo = undo ?? null;
+  // Without an Undo there is nothing left to hold the focus, so a focus hold ends with the old message.
+  if (!undo) heldBy = { ...heldBy, focus: false };
   emit();
   clearTimeout(toastT);
+  clearTimeout(toastCap);
   const t = ms ?? (undo ? 7000 : 4000);
   toastEnd = Date.now() + t;
+  toastCap = setTimeout(hideToast, TOAST_MAX);
   // A new message while the old one is held waits too, with its whole time to come once let go.
-  if (toastHeld) toastLeft = t;
+  if (held()) toastLeft = t;
   else {
     toastLeft = 0;
     toastT = setTimeout(hideToast, t);
   }
 }
-/** While the pointer is over the message or its Undo has the focus, it stays; after, it has at least 2 s more. */
-export function holdToast(on: boolean): void {
-  toastHeld = on;
-  if (!toastMsg) return;
+/** While a mouse pointer is over the message or its Undo has the keyboard focus, it stays (up to TOAST_MAX); after,
+ * it has at least 2 s more. Taps never hold a message: a finger sends no "left", so the hold would never end. */
+export function holdToast(on: boolean, by: 'pointer' | 'focus'): void {
+  const was = held();
+  heldBy = { ...heldBy, [by]: on };
+  if (!toastMsg || was === held()) return;
   clearTimeout(toastT);
   if (on) toastLeft = Math.max(toastLeft, toastEnd - Date.now());
   else {
@@ -687,9 +952,16 @@ export function holdToast(on: boolean): void {
     toastT = setTimeout(hideToast, t);
   }
 }
+/** Closes the message now (a tap on it). It does not undo anything. */
+export function closeToast(): void {
+  hideToast();
+}
 export function runUndo(): void {
   const u = toastUndo;
   toastUndo = null;
+  // The Undo button goes, and with it its focus, which leaves without a blur: that hold ends here. A mouse pointer
+  // still over the message keeps holding the next one.
+  heldBy = { ...heldBy, focus: false };
   if (u) toast(u() || 'Put back');
 }
 

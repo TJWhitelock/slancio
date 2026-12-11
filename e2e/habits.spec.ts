@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { toTab, openSettings } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -20,7 +20,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   return page;
 }
 async function habitsPage(page: Page): Promise<void> {
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
 }
@@ -78,7 +78,7 @@ test('add a counted habit, log it on Today, change it, and remove it with Undo',
 test('downloads what has been logged as spreadsheets', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'csv@example.com');
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Backup and export/ }).click();
   const card = page.getByRole('region', { name: 'Download as spreadsheets' });
   await expect(card).toBeVisible();

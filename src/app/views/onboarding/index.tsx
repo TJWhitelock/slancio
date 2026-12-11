@@ -1,26 +1,19 @@
-// First sign-in: import a profile file, or answer a few questions to build a plan.
+// First sign-in: import a profile file, or answer two questions (Phase L2: a name and the areas wanted) to start a
+// plan. Each area chosen is then set up on its own tab the first time it is opened (views/setup), so the first run is
+// short; the plan starts from set-up's usual answers until then.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { buildPlan, defaultAnswers, type SetupAnswers } from '../../lib/setup.ts';
 import { setPlan } from '../../lib/docs.ts';
 import { go } from '../../lib/ui.ts';
 
-import { CheckStep, DayStep, PlanStep, type SetAnswer, StepNo, StudyStep, TrackStep, TrainingStep } from './steps.tsx';
+import { AreasStep, NameStep, type SetAnswer, StepNo } from './steps.tsx';
 import { Welcome } from './welcome.tsx';
 
 export function Onboarding(): ReactNode {
   const [step, setStep] = useState(0);
   const [a, setA] = useState<SetupAnswers>(defaultAnswers);
   const set: SetAnswer = (k, v) => setA((o) => ({ ...o, [k]: v }));
-  // What to track, your day, training, study, the goal and targets, and a check. The training and study steps are
-  // left out while their area is switched off (design review L7: the old "Your week" step was three screens long).
-  const order = [
-    'track',
-    'day',
-    ...(a.track.train ? (['train'] as const) : []),
-    ...(a.track.study ? (['study'] as const) : []),
-    'plan',
-    'check',
-  ] as const;
+  const order = ['name', 'areas'] as const;
   const STEPS = order.length,
     at = order[step - 1];
   // On a step change: back to the top, and focus on the new step's heading so it is read out and Tab carries on from
@@ -76,18 +69,10 @@ export function Onboarding(): ReactNode {
   const body =
     step === 0 ? (
       <Welcome onStart={() => goTo(1)} />
-    ) : at === 'track' ? (
-      <TrackStep a={a} setA={setA} nav={nav} />
-    ) : at === 'day' ? (
-      <DayStep a={a} set={set} nav={nav} />
-    ) : at === 'train' ? (
-      <TrainingStep a={a} set={set} nav={nav} />
-    ) : at === 'study' ? (
-      <StudyStep a={a} set={set} nav={nav} />
-    ) : at === 'plan' ? (
-      <PlanStep a={a} set={set} setA={setA} nav={nav} />
+    ) : at === 'name' ? (
+      <NameStep a={a} set={set} nav={nav} />
     ) : (
-      <CheckStep a={a} nav={nav} />
+      <AreasStep a={a} setA={setA} nav={nav} />
     );
   return (
     <main id="app" className="onboard">

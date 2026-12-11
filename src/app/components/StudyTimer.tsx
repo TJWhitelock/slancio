@@ -1,14 +1,21 @@
-// The study timer: start a session (for the next study block, with a subject), see it count up, stop it to log the
-// time. The running timer is saved on the day, so it carries on after closing the app and shows on the other phone.
+// The study timer: start a session (for a study plan, with a subject), see it count up, stop it to log the time. The
+// running timer is saved on the day, so it carries on after closing the app and shows on the other phone.
+// Phase L5: the plan is the hero's chip, the subject and Log time are behind its "···", and an optional 25/5 mode
+// (25 minutes of study, then a 5-minute break; only the study parts count) is a switch on the card.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtD, today } from '../../shared/model/dates.ts';
 import { RUN_MAX } from '../lib/changes/day.ts';
 import * as A from '../lib/actions.ts';
 import { cfg } from '../lib/docs.ts';
+import { emit } from '../lib/events.ts';
 import { lastSubject, runs, type Running } from '../lib/study.ts';
+import { plansOn } from '../lib/studyplans.ts';
+import { clockAt, POM, pomAt } from '../lib/studylog.ts';
+import { defaultPlan, fig, shadeClass, studyAhead, timerFor } from '../lib/studyview.ts';
 import { timeline } from '../lib/today.ts';
+import { openSheet } from '../lib/ui.ts';
 import { ChoiceField } from './pickers.tsx';
-import { FormError, Input } from './ui.tsx';
+import { FormError, HeroActions, Input } from './ui.tsx';
 import { Plus } from './icons.tsx';
 
 /** Redraws every second while `on`. */
@@ -30,16 +37,6 @@ export function runText(ms: number): string {
   return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`;
 }
 
-/** The first study on today's plan that isn't done or skipped: what a new session counts towards. */
-export function nextStudy(t: string): { id: string; label: string; s: string } | null {
-  for (const x of timeline(t)) {
-    if (x.k === 'block' && x.b.kind === 'study' && !x.done && !x.skip)
-      return { id: x.b.id, label: x.b.label, s: x.b.s };
-    if (x.k === 'extra' && x.x.kind === 'study' && !x.done) return { id: x.x.id, label: x.x.label, s: x.x.s };
-  }
-  return null;
-}
-
 const NONE = { v: '', l: 'No subject' };
 
 /** "Mon 7 Dec at 19:30" for when a timer started. */
@@ -49,7 +46,7 @@ export const startedAt = (r: Running): string => {
 };
 
 /** Pick a subject, or add one in the same place. With `keepGone` (the running timer), a subject since removed from the
- *  list stays as a choice while it's chosen. */
+ *  list stays as a choice while it's chosen. (Before it starts, the subject is in the hero's "···", Phase L5.) */
 function SubjectField({
   value,
   onChange,
@@ -107,9 +104,43 @@ function SubjectField({
   );
 }
 
+/** What the next session is for, chosen on the hero (the plan) and in its "···" (the subject). Null: not chosen yet, so
+ *  the plan of the next study planned today, and the subject studied last. Kept while the app is open. */
+export const timerPick: { p: string | null; sub: string | null } = { p: null, sub: null };
+export function setTimerPick(v: Partial<typeof timerPick>): void {
+  Object.assign(timerPick, v);
+  emit();
+}
+
+/** A switch on the hero: the 25/5 mode, remembered for the next session. */
+function PomSwitch(): ReactNode {
+  const on = !!cfg().settings.pom;
+  return (
+    <button
+      type="button"
+      className="pomrow"
+      role="switch"
+      aria-checked={on}
+      aria-labelledby="pom-t"
+      aria-describedby="pom-d"
+      onClick={() => A.setStudyPom(!on)}
+    >
+      <span className="lbl">
+        <span id="pom-t">25/5 breaks</span>
+        <small id="pom-d">{`${POM.study} min of study, then a ${POM.rest}-minute break. Only study counts`}</small>
+      </span>
+      <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** "Study part 2", "Short break", "Long break": what a 25/5 timer is on, said once when it changes. */
+const PHASE = { study: 'Study part', break: 'Short break', long: 'Long break' } as const;
+
 /**
- * The Study tab's hero (design review 3.3): the timer as its one big figure, the subject, and the one button. Running,
- * it counts up, with Stop and log; the time is kept if the app closes, and Today's hero can stop it too.
+ * The Study tab's hero (design review 3.3): the timer as its one big figure, the plan as a chip, and one Start button
+ * with "···" beside it. Running, it counts up (in 25/5 mode, down to the end of each part), with Stop and log; the
+ * time is kept if the app closes, and Today's hero can stop it too.
  */
 export function StudyTimer(): ReactNode {
   const t = today(),
@@ -120,7 +151,10 @@ export function StudyTimer(): ReactNode {
     was = useRef(!!r),
     want = useRef(false);
   useTick(!!r);
-  const [picked, setSub] = useState(() => lastSubject(t)),
+  const plans = plansOn(t),
+    planId = timerPick.p !== null && plans.some((p) => p.id === timerPick.p) ? timerPick.p : defaultPlan(t),
+    plan = plans.find((p) => p.id === planId),
+    picked = timerPick.sub ?? lastSubject(t),
     sub = cfg().settings.subjects.includes(picked) ? picked : '';
   // Starting or stopping here swaps the card, taking the focused button with it: focus the new card's main button.
   // Only after a tap here (not when the other phone starts or stops it), and without scrolling the page.
@@ -168,20 +202,40 @@ export function StudyTimer(): ReactNode {
     </div>
   ));
   if (r) {
-    const long = now - r.at > RUN_MAX * 60000;
-    const item = r.id
+    const long = now - r.at > RUN_MAX * 60000,
+      item = r.id
         ? timeline(r.day).find((x) => (x.k === 'block' ? x.b.id : x.k === 'extra' ? x.x.id : '') === r.id)
         : undefined,
-      what = r.sub || (item?.k === 'block' ? item.b.label : item?.k === 'extra' ? item.x.label : '');
+      runPlan = plans.find((p) => p.id === r.p),
+      what = runPlan?.name || r.sub || (item?.k === 'block' ? item.b.label : item?.k === 'extra' ? item.x.label : ''),
+      pom = r.pom ? pomAt(now - r.at) : null;
     return (
-      <section className="card hero tabhero timer on" aria-labelledby="tm-h">
+      <section className={`card hero tabhero timer on ${shadeClass(runPlan ?? { shade: 0 })}`} aria-labelledby="tm-h">
         <h2 id="tm-h" className="over hl">
-          Studying{what ? ` · ${what}` : ''}
+          {pom && pom.phase !== 'study' ? 'Break' : 'Studying'}
+          {what ? ` · ${what}` : ''}
         </h2>
-        <p className="bigtime num" role="timer" aria-live="off">
-          <span className="sr">Time so far: </span>
-          {runText(now - r.at)}
-        </p>
+        {pom ? (
+          <>
+            <p className="bigtime num" role="timer" aria-live="off">
+              <span className="sr">Time left in this part: </span>
+              {runText(pom.left)}
+            </p>
+            <p className="hsub num">
+              {pom.phase === 'study' ? `${PHASE.study} ${pom.part}` : PHASE[pom.phase]} · {fig(pom.studied / 60000)}{' '}
+              studied
+            </p>
+            {/* Said once when a part or break begins, not every second. */}
+            <p className="sr" aria-live="polite">
+              {pom.phase === 'study' ? `${PHASE.study} ${pom.part}` : PHASE[pom.phase]}
+            </p>
+          </>
+        ) : (
+          <p className="bigtime num" role="timer" aria-live="off">
+            <span className="sr">Time so far: </span>
+            {runText(now - r.at)}
+          </p>
+        )}
         {long || r.day !== t ? (
           <p className="hsub">
             Started {startedAt(r)}.{long ? ' A session logs 12 hours at most; you can correct it afterwards.' : ''}
@@ -200,22 +254,53 @@ export function StudyTimer(): ReactNode {
       </section>
     );
   }
-  const next = nextStudy(t);
+  // The timer is for a block only when it is under way or about to start (owner's rule, as Log time): otherwise the
+  // session is placed by its real times.
+  const hhmm = clockAt(now),
+    next = timerFor(t, planId, hhmm),
+    ahead = next ? null : studyAhead(t, planId, hhmm),
+    pomOn = !!cfg().settings.pom;
   return (
-    <section className="card hero tabhero timer" aria-labelledby="tm-h">
-      <h2 id="tm-h" className="over hl">
-        Study timer
-      </h2>
+    <section className={`card hero tabhero timer ${shadeClass(plan ?? { shade: 0 })}`} aria-labelledby="tm-h">
+      {/* The plan is a chip in the corner (design): the card's one button is Start. */}
+      <div className="tmhead">
+        <h2 id="tm-h" className="over hl">
+          <span className="sr">Study </span>timer
+        </h2>
+        {plans.length ? (
+          <ChoiceField
+            label="Plan"
+            chip
+            value={planId}
+            items={plans.map((p) => ({ v: p.id, l: p.name }))}
+            onChange={(v) => setTimerPick({ p: v })}
+          />
+        ) : null}
+      </div>
       <p className="bigtime num">
-        <span className="sr">Not started: </span>0:00
+        <span className="sr">Not started: </span>
+        {pomOn ? `${POM.study}:00` : '0:00'}
       </p>
       <p className="hsub">
-        {next ? `Counts towards ${next.label}${next.s ? ` at ${next.s}` : ''}` : 'Counts as extra study today'}
+        {next
+          ? `For ${next.label}${next.at ? ` at ${next.at}` : ''}`
+          : ahead
+            ? `Next: ${ahead.label}${ahead.at ? ` at ${ahead.at}` : ''}`
+            : 'Logs as a session of its own'}
+        {sub ? ` · ${sub}` : ''}
       </p>
-      <SubjectField value={sub} onChange={setSub} />
-      <button type="button" className="btn wide" ref={main} onClick={mine(() => A.startStudy(next?.id, sub))}>
-        Start the study timer
-      </button>
+      <PomSwitch />
+      <HeroActions menuLabel="More for the study timer" onMenu={() => openSheet({ k: 'studyMenu' })}>
+        <button
+          type="button"
+          className="btn"
+          ref={main}
+          onClick={mine(() => A.startStudy(next?.id, sub, planId || undefined))}
+        >
+          Start timer
+        </button>
+      </HeroActions>
+      {strays}
     </section>
   );
 }

@@ -31,6 +31,33 @@ export const MoreIcon = (): ReactNode => (
 );
 
 /**
+ * A hero card's actions (Phase L1): its one main button, and a "···" beside it for the rest, which opens a sheet. The
+ * menu button is a square on the fill, as tall as the main button.
+ */
+export function HeroActions(p: {
+  children: ReactNode;
+  menuLabel: string;
+  onMenu: () => void;
+  /** Beside a small main button (btn sm). */
+  small?: boolean;
+}): ReactNode {
+  return (
+    <div className="heroact">
+      {p.children}
+      <button
+        type="button"
+        className={`btn tonal more${p.small ? ' sm' : ''}`}
+        aria-label={p.menuLabel}
+        aria-haspopup="dialog"
+        onClick={p.onMenu}
+      >
+        <MoreIcon />
+      </button>
+    </div>
+  );
+}
+
+/**
  * One row of a list, as a button: a leading tick, icon tile or time; the title with an optional line under it; and at
  * the end a value, a chevron (it opens something) or a check (the chosen one of a set, inside ChoiceRows). 52px tall,
  * 60 with a second line. `bad` is for a destructive action (in red). `opener` is the key focus comes back to (see
@@ -64,6 +91,8 @@ export function RowBtn(p: {
   opener?: string;
   haspopup?: boolean;
   btnRef?: RefObject<HTMLButtonElement | null>;
+  /** Can't be picked now: shown, read out as dimmed, with `meta` saying why. */
+  disabled?: boolean;
 }): ReactNode {
   return (
     <button
@@ -71,6 +100,7 @@ export function RowBtn(p: {
       ref={p.btnRef}
       className={`row rowb${p.bad ? ' bad' : ''}${p.className ? ` ${p.className}` : ''}`}
       onClick={p.onClick}
+      disabled={p.disabled}
       aria-label={p.label ?? (p.meta ? undefined : spoken(p.title, p.value))}
       {...(p.checked === undefined ? {} : { role: 'radio', 'aria-checked': p.checked })}
       aria-haspopup={p.haspopup ? 'dialog' : undefined}
@@ -540,6 +570,8 @@ export function Input(p: {
   placeholder?: string;
   /** Longest text allowed (not used for numbers). */
   max?: number;
+  /** What the browser may fill in (Phase L2: the name). */
+  autoComplete?: string;
 }): ReactNode {
   const isNum = p.type === 'number';
   return (
@@ -551,6 +583,7 @@ export function Input(p: {
         step={isNum ? (p.step ?? 'any') : undefined}
         maxLength={isNum ? undefined : (p.max ?? 120)}
         placeholder={p.placeholder}
+        autoComplete={p.autoComplete}
         value={p.value}
         onChange={(e) => p.onChange(e.target.value)}
       />

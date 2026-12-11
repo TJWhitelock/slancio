@@ -2,7 +2,7 @@
 // fewer of each, the Study tab adds the time to study, and the switch in Settings turns it off.
 import { test, expect } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { toTab, openSettings } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
 test('the exam fortnight eases training and adds study, and can be switched off', async ({ browser, baseURL }) => {
@@ -19,9 +19,9 @@ test('the exam fortnight eases training and adds study, and can be switched off'
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   // Before an exam date: no switch, a normal week.
-  await toTab(page, 'Train');
+  await toTab(page, 'Exercise');
   await expect(page.locator('#app')).toContainText(/0 of 3 lifts/);
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   await expect(page.getByRole('switch', { name: 'Ease training before the exam' })).toHaveCount(0);
   // An exam ten days from Monday: this whole week is in the last two weeks.
@@ -30,37 +30,37 @@ test('the exam fortnight eases training and adds study, and can be switched off'
   await setExamDate(page, iso);
   const sw = page.getByRole('switch', { name: 'Ease training before the exam' });
   await expect(sw).toHaveAttribute('aria-checked', 'true');
-  await toTab(page, 'Train');
+  await toTab(page, 'Exercise');
   await expect(page.locator('.callout').filter({ hasText: 'Exam in' })).toContainText('Exam in 10 days.');
   await expect(page.locator('.callout').filter({ hasText: 'Exam in' })).toContainText('One session fewer this week');
   await expect(page.locator('#app')).toContainText(/0 of 2 lifts/);
-  await expect(page.locator('#app')).toContainText('Exam fortnight: a session fewer this week.');
+  // A list of what the week holds, with no full stop (L1 r1a #15); since L4 it starts with today's exercises.
+  await expect(page.locator('.traincard .hsub').first()).toHaveText(
+    /^\d+ exercises · About 60 min · Exam fortnight: a session fewer this week$/,
+  );
   // The first exercise (hip thrust, 3 sets in the plan) has one set fewer.
   await page.getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('.wex .wsub')).toHaveText('2 sets · 8–12 reps · rest 2 to 3 min');
   await toTab(page, 'Study');
-  await expect(page.getByRole('region', { name: 'Hours', exact: true })).toContainText('1 h more study');
-  await expect(
-    page.locator('#app dl.figs[aria-label="Study hours"]').locator('div', { hasText: 'This week' }),
-  ).toContainText('/ 6 h');
+  // Phase L5: the line sits under the study plans' cards.
+  await expect(page.getByRole('region', { name: 'Plans', exact: true })).toContainText('1 h more study');
+  await expect(page.locator('#app .pagehead .ctx')).toContainText('of 6 h this week');
   // Switched off: back to a normal week.
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await toTab(page, 'Train');
+  await toTab(page, 'Exercise');
   await expect(page.locator('#app')).not.toContainText('Exam in'); // the usual week-one tip is back
   await page.getByRole('button', { name: 'Resume workout' }).click();
   await expect(page.locator('.wex .wsub')).toHaveText('3 sets · 8–12 reps · rest 2 to 3 min');
   await toTab(page, 'Study');
-  await expect(
-    page.locator('#app dl.figs[aria-label="Study hours"]').locator('div', { hasText: 'This week' }),
-  ).toContainText('/ 5 h');
+  await expect(page.locator('#app .pagehead .ctx')).toContainText('of 5 h this week');
   await expect(page.locator('#app')).not.toContainText('more study');
   // Training not tracked: nothing to ease, so no switch.
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await page.getByRole('switch', { name: 'Training' }).click();
+  await page.getByRole('switch', { name: /^Exercise/ }).click(); // Phase L2: the area is Exercise
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   await expect(page.getByRole('switch', { name: 'Ease training before the exam' })).toHaveCount(0);

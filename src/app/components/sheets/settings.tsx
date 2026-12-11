@@ -1,19 +1,18 @@
-// Sheets that change one thing in Settings (review L7): a target, the plan's dates, the exam, a study subject, the
-// meal for a day, copying a day's schedule, and saving the week to the calendar. Each opens from a row that shows the
+// Sheets that change one thing in Settings (review L7): a target, the plan's dates, a study subject (the exam moved to
+// the study plans' sheets, Phase L5: sheets/study.tsx), and
+// saving the week to the calendar. Each opens from a row that shows the
 // value, and nothing is saved until Save (a date opens as a second step inside the sheet).
 import { type ReactNode, useState } from 'react';
-import { dayFull, num } from '../../../shared/model/dates.ts';
-import { SLOTN } from '../../../shared/model/defaults.ts';
-import type { NumSetting, Slot } from '../../../shared/model/types.ts';
-import { SETTING_MAX } from '../../../shared/model/validate.ts';
+import { num } from '../../../shared/model/dates.ts';
+import type { NumSetting } from '../../../shared/model/types.ts';
+import { MAX_NAME, SETTING_MAX } from '../../../shared/model/validate.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
-import { closeSheet, fail, type SettingKey } from '../../lib/ui.ts';
-import { PlanLength } from '../PlanLength.tsx';
+import { closeSheet, fail, go, type SettingKey } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
-import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
+import { Input } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
 /** Each number's name (the row's title and the sheet's), the box's label, and how its value reads in the row. */
@@ -32,13 +31,15 @@ export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: numbe
 const TEXTS = {
   className: { t: 'Name of your class', max: 30 },
   goal: { t: 'Your goal', max: 200 },
+  // Phase L2: the name shown on You.
+  name: { t: 'Your name', max: MAX_NAME },
 } as const;
-const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal';
+const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal' && k !== 'name';
 
 /** One number, the class's name or the goal. */
 export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
   const s = cfg().settings,
-    [v, setV] = useState(String(s[k]));
+    [v, setV] = useState(String(s[k] ?? ''));
   if (isNum(k)) {
     const m = NUMS[k];
     return (
@@ -53,8 +54,13 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
               fail(`Enter a number from 0 to ${SETTING_MAX[k]}`);
               return;
             }
-            A.setNumSetting(k, v);
-            closeSheet();
+            // Workouts and classes a week go through the week's own logic, which says when a raise counts from next
+            // week; the rest are saved as they are (and say the same when a weekly one is raised mid-week).
+            if (k === 'lifts' || k === 'pilates') A.setWeeklyTarget(k, n);
+            else {
+              A.setNumSetting(k, v);
+              closeSheet();
+            }
           },
         }}
       >
@@ -70,7 +76,8 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
       save={{
         l: 'Save',
         on: () => {
-          A.setTextSetting(k, v);
+          if (k === 'name') A.setName(v);
+          else A.setTextSetting(k, v);
           closeSheet();
         },
       }}
@@ -80,47 +87,34 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
   );
 }
 
-/** When the plan starts (the calendar is a second step) and how long it runs. */
+/** When the plan starts (the calendar is a second step). How long training runs is a goal now: Settings → Goals. */
 export function PlanSheet(): ReactNode {
   const s = cfg().settings,
-    [start, setStart] = useState(s.start),
-    [weeks, setWeeks] = useState(s.weeks);
+    [start, setStart] = useState(s.start);
   return (
     <SheetPage
       title="Plan"
-      size="full"
       save={{
         l: 'Save',
         on: () => {
-          A.savePlan(start, weeks);
+          A.savePlan(start, s.weeks);
           closeSheet();
         },
       }}
     >
       <DateField label="Plan start date" value={start} onChange={setStart} {...dateLimits('start', s.start)} />
-      <PlanLength weeks={weeks} start={start} exam={s.exam} onPick={setWeeks} />
-    </SheetPage>
-  );
-}
-
-/** The exam's name and date (which can be cleared). */
-export function ExamSheet(): ReactNode {
-  const s = cfg().settings,
-    [name, setName] = useState(s.examName),
-    [date, setDate] = useState(s.exam);
-  return (
-    <SheetPage
-      title="Exam"
-      save={{
-        l: 'Save',
-        on: () => {
-          A.saveExam(name, date);
+      {/* What the date does, and a way to where the length is set now (r1a #6). */}
+      <small>Days before it don't count towards your targets.</small>
+      <button
+        type="button"
+        className="btn text sm self-start"
+        onClick={() => {
           closeSheet();
-        },
-      }}
-    >
-      <Input label="Exam name" value={name} onChange={setName} max={60} placeholder="e.g. Practice Exam" />
-      <DateField label="Exam date" value={date} onChange={setDate} optional {...dateLimits('exam', s.exam)} />
+          go('more', 'goals');
+        }}
+      >
+        How long training runs: Goals
+      </button>
     </SheetPage>
   );
 }
@@ -132,55 +126,6 @@ export function SubjectSheet(): ReactNode {
     <SheetPage title="Add a subject" save={{ l: 'Add', on: () => A.addSubject(name, 'sheet'), off: !name.trim() }}>
       <Input label="Subject" value={name} onChange={setName} placeholder="e.g. Subject A" max={40} />
       <small>Removing a subject later keeps the hours already logged under it.</small>
-    </SheetPage>
-  );
-}
-
-/** The planned meal for one slot on one weekday: picking one saves it. */
-export function MealPickSheet({ weekday, slot }: { weekday: number; slot: Slot }): ReactNode {
-  const c = cfg(),
-    now = c.picks[weekday]?.[slot] ?? '',
-    items = [...c.meals[slot].map((o) => ({ v: o.id, l: o.n })), { v: 'out', l: 'Eating out' }];
-  return (
-    <SheetPage title={`${dayFull(weekday)}, ${SLOTN[slot].toLowerCase()}`} done>
-      <ChoiceRows label={`${dayFull(weekday)}, ${SLOTN[slot].toLowerCase()}`}>
-        {items.map((x) => (
-          <RowBtn
-            key={x.v}
-            title={x.l}
-            checked={x.v === now}
-            onClick={() => {
-              A.setPick(weekday, slot, x.v);
-              closeSheet();
-            }}
-          />
-        ))}
-      </ChoiceRows>
-    </SheetPage>
-  );
-}
-
-/** Copies one weekday's schedule onto another (with Undo). */
-export function CopyDaySheet({ weekday }: { weekday: number }): ReactNode {
-  const days = [1, 2, 3, 4, 5, 6, 0].filter((x) => x !== weekday),
-    [to, setTo] = useState(days[0] ?? 0);
-  return (
-    <SheetPage
-      title={`Copy ${dayFull(weekday)}`}
-      save={{
-        l: 'Copy',
-        on: () => {
-          A.copySchedule(weekday, to);
-          closeSheet();
-        },
-      }}
-    >
-      <ChoiceRows label={`Copy ${dayFull(weekday)}'s schedule to`}>
-        {days.map((x) => (
-          <RowBtn key={x} title={dayFull(x)} checked={x === to} onClick={() => setTo(x)} />
-        ))}
-      </ChoiceRows>
-      <small>Replaces what is on {dayFull(to)} from now on.</small>
     </SheetPage>
   );
 }
@@ -210,5 +155,5 @@ export function CalendarSheet(): ReactNode {
 /** "From 7 Dec 2026 · 26 weeks": the plan row's value. */
 export const planValue = (): string => {
   const s = cfg().settings;
-  return `From ${fieldDate(s.start)} · ${s.weeks} weeks`;
+  return `From ${fieldDate(s.start)}`;
 };

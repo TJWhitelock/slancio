@@ -2,7 +2,7 @@
 // Eat, plan length is one wrapping row, cards are neutral, and arrows are drawn icons.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { addToToday, toTab } from './shell.ts';
+import { addToToday, toTab, openSettings } from './shell.ts';
 
 const USER = 'system@example.com';
 async function open(browser: Browser, baseURL: string): Promise<Page> {
@@ -66,27 +66,37 @@ test('in a sheet, a choice opens its list as a second step, by tap and by keyboa
   await page.context().close();
 });
 
-test('meals tick the same way on Eat as on Today', async ({ browser, baseURL }) => {
+test('meal rows work the same way on Eat as on Today: the tick on the left, and a tap opens the meal', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   await expect(page.locator('.hadbtn')).toHaveCount(0);
   const row = page.locator('ul.meals li.row').first();
-  const tick = row.locator('button.rowbtn');
-  await expect(tick).toHaveAttribute('aria-pressed', /true|false/);
+  // A meal is an idea until you say what you had (Phase I): the row opens its sheet, it isn't a toggle.
+  const rowBtn = row.locator('button.rowbtn');
+  await expect(rowBtn).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(rowBtn).not.toHaveAttribute('aria-pressed', /.*/);
   const t = await row.locator('.tick').boundingBox(),
     w = await row.locator('.what').boundingBox();
   expect((t?.x ?? 999) < (w?.x ?? 0)).toBe(true); // tick on the left, as on Today
+  await rowBtn.click();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Breakfast' })).toBeVisible();
   await page.context().close();
 });
 
-test('plan length is a list of rows with a check (no chips), in the Plan sheet', async ({ browser, baseURL }) => {
+test('the length of training is a list of rows with a check (no chips), in Settings → Goals', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
-  await page.getByRole('button', { name: /^Plan, From/ }).click();
-  const g = page.locator('#sheet').getByRole('radiogroup', { name: 'Plan length' });
+  // Phase K: how long training runs is a goal now, ongoing or a length.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Goals/ }).click();
+  const g = page.locator('#app').getByRole('radiogroup', { name: 'Training' });
   expect(await g.evaluate((el) => getComputedStyle(el).flexDirection)).toBe('column');
   await expect(g.locator('.chip')).toHaveCount(0);
   for (const r of await g.getByRole('radio').all()) expect((await r.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -105,7 +115,7 @@ test('cards are neutral, the open tab keeps its colour, and arrows are drawn', a
     i.remove();
     return c;
   });
-  for (const t of ['Today', 'Train', 'Eat']) {
+  for (const t of ['Today', 'Exercise', 'Diet']) {
     await page.click(`#tabs button:has-text("${t}")`);
     const bgs = await page
       .locator('#app .card')
@@ -116,57 +126,63 @@ test('cards are neutral, the open tab keeps its colour, and arrows are drawn', a
     ).toBe(true);
   }
   await toTab(page, 'Today');
+  // Phase L1 (the owner's Option A): the week arrows are chevrons at the strip's ends, named for screen readers, with
+  // a tap area as tall as the days (no row of words of their own any more).
   for (const n of ['Last week', 'Next week']) {
     const b = page.locator('.daynav').getByRole('button', { name: n });
-    // A chevron and the words, both on show (not an icon alone).
     await expect(b.locator('svg')).toHaveCount(1);
-    await expect(b).toHaveText(n);
-    // Wide enough to be the words and the chevron, not a chevron alone.
-    expect((await b.boundingBox())?.width ?? 0).toBeGreaterThan(70);
+    await expect(b).toHaveAccessibleName(n);
+    const box = await b.boundingBox();
+    expect((box?.width ?? 0) * (box?.height ?? 0)).toBeGreaterThanOrEqual(44 * 44);
   }
   await page.context().close();
 });
 
-test('meal defaults pick from a list in a sheet, one at a time', async ({ browser, baseURL }) => {
+test('a pinned favourite is picked from lists in a sheet, and unpinning it can be undone', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Meals\b/ }).click();
-  const mon = page.getByRole('button', { name: /^Monday\b/ }),
-    tue = page.getByRole('button', { name: /^Tuesday\b/ });
-  await mon.click();
-  const monList = page.locator('#sheet').getByRole('radiogroup', { name: 'Monday, breakfast' });
-  const pick = monList.getByRole('radio', { name: 'Eating out' });
-  await pick.click();
-  await expect(monList).toHaveCount(0);
-  await expect(mon).toContainText('Eating out');
-  await expect(mon).not.toContainText('Choose');
-  await mon.click();
-  await expect(monList.getByRole('radio', { name: 'Eating out' })).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('Escape');
-  await tue.click();
-  await expect(monList).toHaveCount(0);
-  await expect(page.locator('#sheet').getByRole('radiogroup', { name: 'Tuesday, breakfast' })).toBeVisible();
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Meal preferences/ }).click();
+  const sheet = page.locator('#sheet');
+  await page.getByRole('button', { name: 'Pin a favourite' }).click();
+  await expect(sheet.getByRole('button', { name: 'Pin', exact: true })).toBeDisabled();
+  await sheet.getByRole('button', { name: /^Favourite/ }).click();
+  await sheet.getByRole('radio', { name: 'Eating out' }).click();
+  await sheet.getByLabel('Monday', { exact: true }).check();
+  await sheet.getByRole('button', { name: 'Pin', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  // (Sunday's dinner out, from the starter plan, is a pin too.)
+  const pinned = page.locator('.row', { hasText: 'Breakfast · Mon' });
+  await expect(pinned).toContainText('Breakfast · Mon');
+  await page.getByRole('button', { name: /^Unpin Eating out \(Breakfast/ }).click();
+  await expect(pinned).toHaveCount(0);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(pinned).toContainText('Breakfast · Mon');
   await page.context().close();
 });
 
 test('copying a day never copies it onto itself', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('button[aria-label="Settings"]');
-  await page.getByRole('button', { name: /^Schedule/ }).click();
-  // Monday is on screen, so "copy to" starts on Tuesday and Monday isn't offered; then pick Tuesday to edit.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Wake and bed/ }).click(); // Phase L2: the Planner's rows open the week
+  await page.getByRole('button', { name: /^Monday/ }).click();
+  // Monday is on screen, so "copy to" offers every day but Monday, and nothing until a day is ticked.
   const sheet = page.locator('#sheet');
-  await page.getByRole('button', { name: 'Copy Monday to another day' }).click();
-  const to = sheet.getByRole('radiogroup', { name: "Copy Monday's schedule to" });
-  await expect(to.getByRole('radio', { name: 'Tuesday' })).toHaveAttribute('aria-checked', 'true');
-  await expect(to.getByRole('radio', { name: 'Monday' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Copy to other days…' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Copy Monday' })).toBeVisible();
+  await expect(sheet.getByLabel('Monday', { exact: true })).toHaveCount(0);
+  await expect(sheet.getByLabel('Tuesday', { exact: true })).not.toBeChecked();
+  await expect(sheet.getByRole('button', { name: 'Copy', exact: true })).toBeDisabled();
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('radio', { name: 'Tuesday', exact: true }).click();
-  await page.getByRole('button', { name: 'Copy Tuesday to another day' }).click();
-  const to2 = sheet.getByRole('radiogroup', { name: "Copy Tuesday's schedule to" });
-  await expect(to2.getByRole('radio', { name: 'Tuesday' })).toHaveCount(0);
-  await expect(to2.getByRole('radio', { checked: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Copy to other days…' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Copy Tuesday' })).toBeVisible();
+  await expect(sheet.getByLabel('Tuesday', { exact: true })).toHaveCount(0);
+  await expect(sheet.getByLabel('Monday', { exact: true })).toBeVisible();
   await page.context().close();
 });
 
@@ -176,7 +192,7 @@ test('accordions and settings rows draw their icons, and the back button says wh
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await toTab(page, 'Train');
+  await toTab(page, 'Exercise');
   const acc = page.locator('button.acch').first();
   await expect(acc.locator('svg.ic')).toHaveCount(1);
   expect(await acc.evaluate((e) => getComputedStyle(e, '::after').content)).toMatch(/^(none|normal)$/);
@@ -190,7 +206,7 @@ test('accordions and settings rows draw their icons, and the back button says wh
   const after = await icon();
   for (const [open, d] of [before, after]) expect(d).toBe(open === 'true' ? 'M5 12h14' : 'M12 5v14M5 12h14');
   expect(after[0]).not.toBe(before[0]);
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   // Each row has its icon in a tile, and a chevron at the end.
   const row = page.locator('#app button[data-opener^="page-"]').first();
   await expect(row.locator('.itile svg.ic')).toHaveCount(1);
@@ -209,14 +225,34 @@ test('an option a plan cannot use is shown greyed out, and taps and arrows pass 
   await ctx.addCookies([{ name: 'testuser', value: 'shortplan@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  // A 6-week plan has no block 2.
+  // A 6-week training goal has no block 2 (blocks come from training's dated goal, K-int r1b #3).
   const prof = JSON.parse(fixtureProfile());
-  prof.docs.cfg.data.settings.weeks = 6;
+  const n = new Date(),
+    mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 12),
+    iso = (d: Date): string =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  prof.docs.cfg.data.goals = {
+    v: 1,
+    training: {
+      kind: 'dated',
+      start: iso(mon),
+      end: iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 41, 12)),
+      phases: { settleIn: 1, lighter: [] },
+      set: iso(mon),
+    },
+    study: { kind: 'ongoing' },
+    eating: { kind: 'ongoing' },
+  };
   await page.getByText('Import a profile file').click();
+  // As a backup, so its goals load as they are (a setup file carries none).
+  delete prof.kind;
+  prof.exported = iso(n);
   await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
+  // Phase L2: Workouts is under Exercise → Weight training.
+  await page.getByRole('button', { name: /^Weight training/ }).click();
   await page.getByRole('button', { name: /^Workouts\b/ }).click();
   // The first exercise of the workout (the exercise list is a grouped list now).
   await page.locator('ul.rows li.row > button.rowbtn').first().click();

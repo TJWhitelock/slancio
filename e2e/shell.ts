@@ -13,10 +13,36 @@ export async function closeSettings(page: Page): Promise<void> {
   if (await workout.count()) await page.getByRole('button', { name: 'Minimise workout' }).click();
   await expect(tabs).toBeVisible();
 }
-/** Progress's Trends (the charts): Progress opens on the week since Phase F, so this picks Trends. */
+/** Opens You (Phase L1) from the initial button at the top of a tab: You, Settings and their pages are drawn over the
+ *  tabs, so any of them open is closed first. */
+export async function openYou(page: Page): Promise<void> {
+  await closeSettings(page);
+  await page.locator('#app .pagehead .me').click();
+  await expect(page.locator('#app.v-more').getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+}
+/** Opens Settings: You first, then its Settings row (the initial button opened Settings itself before Phase L1). */
+export async function openSettings(page: Page): Promise<void> {
+  await openYou(page);
+  await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.locator('#app .navbar h1', { hasText: 'Settings' })).toBeVisible();
+}
+/** Trends (the charts that were Progress's), a page of You since Phase L1. */
 export async function toTrends(page: Page): Promise<void> {
-  await toTab(page, 'Progress');
-  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Trends' }).click();
+  await openYou(page);
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Trends/ })
+    .click();
+  await expect(page.locator('#app .navbar h1', { hasText: 'Trends' })).toBeVisible();
+}
+/** Week review (the week view that was Progress's), a page of You since Phase L1. */
+export async function toWeekReview(page: Page): Promise<void> {
+  await openYou(page);
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Week review/ })
+    .click();
+  await expect(page.locator('#app .navbar h1', { hasText: 'Week review' })).toBeVisible();
 }
 /** Goes to a tab from wherever the app is: Settings, which covers the tab bar, is closed first. */
 export async function toTab(page: Page, name: string): Promise<void> {
@@ -38,24 +64,29 @@ export async function addToToday(page: Page): Promise<void> {
 
 /**
  * Opens today's workout full screen: the one under way (Train's "Resume workout"), or a new one started from Train
- * ("Start workout", or the first workout in "Choose another" when the class is up next).
+ * ("Start workout", or the first workout in "···", "Choose another" when the class is up next).
  */
 export async function toWorkout(page: Page): Promise<void> {
   const mode = page.locator('#app.v-workout');
   if (await mode.count()) return;
-  await toTab(page, 'Train');
+  await toTab(page, 'Exercise');
   const app = page.locator('#app'),
     start = app.getByRole('button', { name: 'Start workout' }),
     resume = app.getByRole('button', { name: 'Resume workout' }),
-    other = app.getByRole('button', { name: 'Choose another' });
-  await expect(start.or(resume).or(other).first()).toBeVisible();
+    more = app.locator('.traincard').getByRole('button', { name: 'More for this workout' });
+  await expect(start.or(resume).or(more).first()).toBeVisible();
   if (await resume.count()) await resume.click();
   else if (await start.count()) await start.click();
-  else {
-    await other.click();
-    await page.locator('#sheet').getByRole('radio').first().click();
-  }
+  else await chooseAnother(page, 0);
   await expect(mode).toBeVisible();
+}
+/** Exercise's "···" (Phase L1: it was a button of its own), then "Choose another", and (with `pick`) its workout at that
+ *  position. */
+export async function chooseAnother(page: Page, pick?: number): Promise<void> {
+  await page.locator('#app .traincard').getByRole('button', { name: 'More for this workout' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Choose another' }).click();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Choose another workout' })).toBeVisible();
+  if (pick != null) await page.locator('#sheet').getByRole('radio').nth(pick).click();
 }
 /** Workout mode's Finish with sets still to do: it asks first, and this answers Finish. */
 export async function finishWorkout(page: Page): Promise<void> {
@@ -112,4 +143,17 @@ export async function swipe(
   };
   if (!hold) await lift();
   return lift;
+}
+
+/**
+ * Logs a meal on Today the way a person does now (Phase I: a meal row is an idea, never ticked by a tap): its row opens
+ * the meal's sheet, and "I had the idea" logs it. `slot` is the meal's name ("Breakfast").
+ */
+export async function hadIdea(page: Page, slot = 'Breakfast'): Promise<void> {
+  await page.locator('ul.timeline li.row.meal', { hasText: slot }).locator('button.rowbtn').click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^I had the idea/ })
+    .click();
+  await expect(page.locator('#sheet')).toBeHidden();
 }

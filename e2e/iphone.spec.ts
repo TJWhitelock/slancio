@@ -2,7 +2,7 @@
 // what is happening now, week-1 notes folded, and wording that follows the plan's own settings.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { hadIdea, toTab, openSettings } from './shell.ts';
 
 const USER = 'phone@example.com';
 
@@ -57,13 +57,10 @@ async function expectFieldsBigEnough(page: Page): Promise<void> {
 test('form fields are at least 16 px, so iPhone does not zoom in on them', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL);
-  await toTab(page, 'Eat');
-  // "I had something else" is in each meal's menu.
-  await page
-    .getByRole('button', { name: /^Change / })
-    .first()
-    .click();
-  await page.locator('#sheet').getByText('I had something else').click();
+  await toTab(page, 'Diet');
+  // "Type what you had" is in each meal's sheet.
+  await page.locator('ul.meals li.row button.rowbtn').first().click();
+  await page.locator('#sheet').getByText('Type what you had').click();
   await expectFieldsBigEnough(page);
   await page.keyboard.press('Escape');
   await page.goto('/#more');
@@ -112,7 +109,7 @@ test('Auto shows Berry dark on a dark phone, and Light keeps Berry light', async
     ((await (await page.request.get('/__db')).json()) as { user: string; name: string; t: number }[]).find(
       (r) => r.user === USER && r.name === 'cfg',
     )?.t ?? 0;
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Appearance/ }).click();
   const theme = (n: string) => page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: n });
   await expect(theme('Auto')).toHaveAttribute('aria-checked', 'true');
@@ -133,20 +130,16 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, true);
   // Check it really is showing a dark palette, so this test can't quietly end up testing a light one.
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
-  // The ticked row stays in place, so its tick is right there (once its 120ms fill has run).
+  // Breakfast logged (its idea): the row stays in place, ticked, so its tick is right there (once its fill has run).
+  await hadIdea(page);
   await expect.poll(() => tickContrast(page, 'ul.timeline li.row.done .tick.on')).toBeGreaterThanOrEqual(4.5);
   // The meal tick on Eat.
-  await toTab(page, 'Eat');
-  const had = page.locator('ul.meals li.row > button.rowbtn').first();
-  if ((await had.getAttribute('aria-pressed')) === 'true') await had.click(); // start from not had
-  await expect(had).toHaveAttribute('aria-pressed', 'false');
-  await had.click();
-  await expect(had).toHaveAttribute('aria-pressed', 'true');
-  expect(
-    await tickContrast(page, 'ul.meals li.row > button.rowbtn[aria-pressed="true"] .tick.on'),
-  ).toBeGreaterThanOrEqual(4.5);
-  await had.click(); // put it back
+  await toTab(page, 'Diet');
+  await expect.poll(() => tickContrast(page, 'ul.meals li.row.done .tick.on')).toBeGreaterThanOrEqual(4.5);
+  // Put it back for the other tests on this account.
+  await page.locator('ul.meals li.row.done button.rowbtn').first().click();
+  await page.locator('#sheet').getByRole('button', { name: 'Not had after all' }).click();
+  await expect(page.locator('ul.meals li.row.done')).toHaveCount(0);
   await page.context().close();
 });
 

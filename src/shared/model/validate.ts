@@ -5,7 +5,18 @@ import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import { PROGRAMMES } from './programmes.ts';
-import { cleanPrefs } from './prefs.ts';
+import { ALLERGENS, cleanPrefs } from './prefs.ts';
+import { cleanHistory } from './history.ts';
+import { cleanIdeas } from './ideas.ts';
+import { cleanCoach } from './coach.ts';
+import { cleanGoals } from './goals.ts';
+import { cleanRewards } from './rewards.ts';
+import { cleanAnswers } from './trainer.ts';
+import { cleanLogs } from './cardio.ts';
+import { cleanExercise } from './exercise.ts';
+import { cleanStoredPlans } from './studyplans.ts';
+import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
+import { cleanWork } from './work.ts';
 import {
   NUM_SETTINGS,
   type Look,
@@ -21,13 +32,17 @@ import {
   type Exercise,
   type Kind,
   type MealLog,
+  type MealOpt,
   type Month,
   type MonthName,
   type Off,
   type Pair,
   type SetLog,
+  type Setup,
+  type SetupArea,
   type Slot,
   type Stored,
+  type Track,
   type Workout,
 } from './types.ts';
 
@@ -76,6 +91,121 @@ export const SETTING_MAX: Record<(typeof NUM_SETTINGS)[number], number> = {
   brisk: 10080,
 };
 
+/* ----- parts of the plan, cleaned on their own (cleanCfg, and Phase I's history, which cleans many of them) ----- */
+/** Weigh-in weekdays: up to 7, each 0 to 6. */
+export const cleanWeighDays = (v: unknown): number[] =>
+  asList(v, 7)
+    .map((x) => cleanNum(x, 0, 6))
+    .filter((x): x is number => x != null)
+    .map(Math.round);
+/** Which daily items show: up to 30 short keys, each on unless false. */
+export function cleanShow(v: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {},
+    sh = asObject(v);
+  for (const k of Object.keys(sh).slice(0, 30)) if (cleanId(k)) out[k] = sh[k] !== false;
+  return out;
+}
+/** The areas tracked. Missing or strange: everything on, food as meals, so plans from before this setting are
+ *  unchanged. */
+export function cleanTrack(v: unknown): Track {
+  const tr = asObject(v),
+    habitsOn = tr.habits !== false;
+  return {
+    train: tr.train !== false,
+    study: tr.study !== false,
+    habits: habitsOn,
+    food: tr.food === 'mfp' || tr.food === 'off' ? tr.food : 'meals',
+    // Added later: a plan from before keeps what it had (weigh-ins came with the habits; measurements were always on).
+    weight: typeof tr.weight === 'boolean' ? tr.weight : habitsOn,
+    body: tr.body !== false,
+    kcal: tr.kcal !== false,
+  };
+}
+/** Phase L2: the set-up areas, in the order they are shown. */
+export const SETUP_AREAS: readonly SetupArea[] = ['exercise', 'study', 'diet', 'planner'];
+/** The longest display name (Phase L2). */
+export const MAX_NAME = 40;
+/** What a name can't hold (L2 r1 #6): control characters (C0 and C1, so line breaks and U+0085 too) and the line and
+ *  paragraph separators U+2028 and U+2029, each read as a space; and the bidi embedding, override and isolate
+ *  controls, which show as nothing, so they go. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point of this line
+const BREAKS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+const BIDI = /[\u202a-\u202e\u2066-\u2069]/g;
+/** The text's characters as a person sees them (an emoji, a flag, a letter with its accent), or its code points where
+ *  Intl.Segmenter is missing (an older phone), so a cut never splits a surrogate pair. */
+function graphemes(s: string): string[] {
+  const Seg = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
+  if (typeof Seg === 'function')
+    return Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment);
+  return Array.from(s);
+}
+/** At most `n` UTF-16 units of `s`, cut only between characters as a person sees them. */
+function cutAt(s: string, n: number): string {
+  if (s.length <= n) return s;
+  let out = '';
+  for (const g of graphemes(s)) {
+    if (out.length + g.length > n) break;
+    out += g;
+  }
+  return out;
+}
+/** A display name: text only, one line, trimmed, at most 40 UTF-16 units, never cut inside an emoji or a letter ('' when
+ *  none). */
+export const cleanName = (v: unknown): string =>
+  typeof v === 'string' ? cutAt(v.replace(BREAKS, ' ').replace(BIDI, '').trim(), MAX_NAME).trim() : '';
+/** The set-up state (Phase L2). Missing or strange: fully set up with Planner on, as every plan from before it was.
+ *  Each area at most once, known areas only. */
+export function cleanSetup(v: unknown): Setup {
+  const o = asObject(v),
+    todo = Array.isArray(o.todo) ? o.todo.slice(0, 20) : [];
+  return {
+    todo: SETUP_AREAS.filter((a) => todo.includes(a)),
+    planner: o.planner !== false,
+    nudge: o.nudge !== false,
+    ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
+  };
+}
+/** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
+ *  markers, not ticks. Older plans are changed once; after that a person's own choice for those blocks is kept. */
+export function cleanBlocks(v: unknown, planV: unknown): Block[] {
+  const old = !(Number(planV) >= 4);
+  return asList(v, 60).map((x) => {
+    const b = asObject(x);
+    const r: Block = {
+      id: cleanId(b.id) ?? uid(),
+      s: cleanTime(b.s),
+      e: cleanTime(b.e),
+      label: cleanText(b.label, 80) || 'Untitled',
+      kind: cleanKind(b.kind),
+    };
+    const tx = cleanText(b.txt, 20);
+    if (tx) r.txt = tx;
+    const m = cleanNum(b.m, 0, 1440);
+    if (m) r.m = m;
+    // Phase L5: the study plan a study block is for.
+    const p = cleanId(b.p);
+    if (p && r.kind === 'study') r.p = p;
+    if (old && (r.label === 'Wake up' || r.label === 'Go to bed') && !r.e && r.kind === 'routine') r.kind = 'note';
+    return r;
+  });
+}
+/** The habits: up to 12, never one of the built-in daily items' keys, each key once (the first valid one wins). */
+export function cleanHabits(v: unknown): Habit[] {
+  return asList(v, 12)
+    .map((x) => {
+      const h = asObject(x);
+      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
+      // A count or minutes habit keeps a whole-number goal of 1 to 10,000; anything else is a tick.
+      if (h.t === 'count' || h.t === 'mins') {
+        out.t = h.t;
+        out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
+      }
+      return out;
+    })
+    .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))
+    .filter((h, i, a) => a.findIndex((x) => x.k === h.k) === i);
+}
+
 export function cleanCfg(raw: unknown): Cfg {
   const c = asObject(raw),
     d = defaultCfg(),
@@ -91,10 +221,7 @@ export function cleanCfg(raw: unknown): Cfg {
   // Plans from before plan length was a choice are 26 weeks.
   const wk = cleanNum(s.weeks, 0, 1000);
   st.weeks = wk == null ? 26 : Math.min(52, Math.max(4, Math.round(wk)));
-  st.weighDays = asList(s.weighDays, 7)
-    .map((x) => cleanNum(x, 0, 6))
-    .filter((x): x is number => x != null)
-    .map(Math.round);
+  st.weighDays = cleanWeighDays(s.weighDays);
   // The old four colours (before palettes) still load, so older plans, backups and profile files keep their look.
   st.look =
     typeof s.look === 'string' && own(LOOKS, s.look)
@@ -115,42 +242,33 @@ export function cleanCfg(raw: unknown): Cfg {
     .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
     .slice(0, 12);
   st.mealPrefs = cleanPrefs(s.mealPrefs);
-  st.show = {};
-  const sh = asObject(s.show);
-  for (const k of Object.keys(sh).slice(0, 30)) if (cleanId(k)) st.show[k] = sh[k] !== false;
-  // Missing or strange: everything on, food as meals, so plans from before this setting are unchanged.
-  const tr = asObject(s.track);
-  const habitsOn = tr.habits !== false;
-  st.track = {
-    train: tr.train !== false,
-    study: tr.study !== false,
-    habits: habitsOn,
-    food: tr.food === 'mfp' || tr.food === 'off' ? tr.food : 'meals',
-    // Added later: a plan from before keeps what it had (weigh-ins came with the habits; measurements were always on).
-    weight: typeof tr.weight === 'boolean' ? tr.weight : habitsOn,
-    body: tr.body !== false,
-    kcal: tr.kcal !== false,
-  };
+  // Phase L6: the diet type. A plan from before it is Vegetarian (Vegan where that was the answer), as its ideas were;
+  // the answers' diet always follows it, so the ready-made weeks read the same diet.
+  st.diet = cleanDiet(s.diet) ?? legacyDiet(asObject(s.mealPrefs).diet);
+  st.mealPrefs.diet = st.diet;
+  // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.
+  const ideas = cleanIdeas(asObject(s.mealPrefs).ideas);
+  if (ideas) st.mealPrefs.ideas = ideas;
+  // Phase L6: meal reminders and rough meal times (a newer version as it is). Always there once this version has
+  // saved the plan, so a save without it is from an older app (the Worker keeps the stored one, carry.ts).
+  st.mealTimes = cleanMealTimes(s.mealTimes) ?? { v: 1, remind: {}, rough: {} };
+  st.show = cleanShow(s.show);
+  st.track = cleanTrack(s.track);
+  // Phase L2: the display name and the set-up state, always written (a plan without them was saved by an older app,
+  // carry.ts).
+  st.name = cleanName(s.name);
+  st.setup = cleanSetup(s.setup);
+  // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
+  const plans = cleanStoredPlans(s.studyPlans);
+  if (plans) st.studyPlans = plans;
+  if (s.pom === true) st.pom = true;
+  // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
+  const work = cleanWork(s.work);
+  if (work) st.work = work;
 
   const schedule: Record<number, Block[]> = {};
   const sc = asObject(c.schedule);
-  for (let i = 0; i < 7; i++) {
-    schedule[i] = asList(sc[i], 60).map((x) => {
-      const b = asObject(x);
-      const r: Block = {
-        id: cleanId(b.id) ?? uid(),
-        s: cleanTime(b.s),
-        e: cleanTime(b.e),
-        label: cleanText(b.label, 80) || 'Untitled',
-        kind: cleanKind(b.kind),
-      };
-      const tx = cleanText(b.txt, 20);
-      if (tx) r.txt = tx;
-      const m = cleanNum(b.m, 0, 1440);
-      if (m) r.m = m;
-      return r;
-    });
-  }
+  for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i], c.v);
 
   let workouts: Record<string, Workout> = {};
   const w = asObject(c.workouts);
@@ -180,6 +298,9 @@ export function cleanCfg(raw: unknown): Cfg {
         if (bl.length) r.blk = bl;
         if (e.u === 'sec') r.u = 'sec';
         if (typeof e.cue === 'string') r.cue = cleanText(e.cue, 240);
+        // Its own rest between sets (Phase L4's splits): whole seconds, 15 s to 10 minutes.
+        const rest = cleanNum(e.rest, 15, 600);
+        if (rest != null) r.rest = Math.round(rest);
         return r;
       }),
     };
@@ -192,13 +313,21 @@ export function cleanCfg(raw: unknown): Cfg {
   const meals = {} as Cfg['meals'];
   for (const sl of SLOTS) {
     meals[sl] = asList(ml[sl], 40).map((x) => {
-      const m = asObject(x);
-      return {
-        id: cleanId(m.id) ?? uid(),
-        n: cleanText(m.n, 120) || 'Meal',
-        kcal: cleanNum(m.kcal, 0, 20000) ?? 0,
-        p: cleanNum(m.p, 0, 2000) ?? 0,
-      };
+      const m = asObject(x),
+        o: MealOpt = {
+          id: cleanId(m.id) ?? uid(),
+          n: cleanText(m.n, 120) || 'Meal',
+          kcal: cleanNum(m.kcal, 0, 20000) ?? 0,
+          p: cleanNum(m.p, 0, 2000) ?? 0,
+        };
+      // The allergens ticked for the person's own meal (known names only), or a confirmed "none of these" (true only).
+      const al = Array.isArray(m.allergens) ? ALLERGENS.filter((a) => (m.allergens as unknown[]).includes(a)) : [];
+      if (al.length) o.allergens = al;
+      if (m.none === true) o.none = true;
+      // Phase L6: what the person ticked it has, for the diet type (known tags only; an empty list is an answer).
+      const has = cleanHas(m.has);
+      if (has) o.has = has;
+      return o;
     });
   }
   const picks: Cfg['picks'] = {};
@@ -212,20 +341,7 @@ export function cleanCfg(raw: unknown): Cfg {
     }
     picks[i] = row;
   }
-  const habits = asList(c.habits, 12)
-    .map((x) => {
-      const h = asObject(x);
-      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
-      // A count or minutes habit keeps a whole-number goal of 1 to 10,000; anything else is a tick.
-      if (h.t === 'count' || h.t === 'mins') {
-        out.t = h.t;
-        out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
-      }
-      return out;
-    })
-    // Never one of the built-in daily items' keys; then each key once (the first valid one wins).
-    .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))
-    .filter((h, i, a) => a.findIndex((x) => x.k === h.k) === i);
+  const habits = cleanHabits(c.habits);
   const cp = asObject(c.copy);
   const pair = (a: unknown): Pair[] =>
     asList(a, 12)
@@ -251,12 +367,6 @@ export function cleanCfg(raw: unknown): Cfg {
     })
     .filter((x) => x.k && x.title);
 
-  // Version 4: waking up and going to bed are time markers, not ticks. Older plans are changed once; after that a
-  // person's own choice for those blocks is kept.
-  if (!(Number(c.v) >= 4))
-    for (const list of Object.values(schedule))
-      for (const b of list)
-        if ((b.label === 'Wake up' || b.label === 'Go to bed') && !b.e && b.kind === 'routine') b.kind = 'note';
   // Names of exercises no longer in a workout, for their history: up to 120, short names only.
   const retired: Cfg['retired'] = {},
     rt = asObject(c.retired);
@@ -266,7 +376,10 @@ export function cleanCfg(raw: unknown): Cfg {
       n = cleanText(x.n, 80).trim();
     if (id && n) retired[id] = x.u === 'sec' ? { n, u: 'sec' } : { n };
   }
-  return {
+  // The dated plan history (Phase I), cleaned for the version the plan was saved with, so a change the version made
+  // once (waking up as a marker) isn't made again to the plan as it was in the past.
+  const history = cleanHistory(c.history, typeof c.v === 'number' ? c.v : 0);
+  const out: Cfg & { history?: unknown } = {
     v: 4,
     settings: st,
     schedule,
@@ -299,6 +412,20 @@ export function cleanCfg(raw: unknown): Cfg {
       .sort()
       .slice(-60),
   };
+  if (history) out.history = history;
+  // Phase K: the goals, the coach's store and the trainer's answers, each cleaned by its own rules. Another version of
+  // the goals or the coach's store comes back untouched (never downgraded): the app reads it as read-only.
+  const goals = cleanGoals(c.goals);
+  if (goals) out.goals = goals;
+  if (c.coach !== undefined) out.coach = cleanCoach(c.coach);
+  if (c.trainer && typeof c.trainer === 'object' && !Array.isArray(c.trainer)) out.trainer = cleanAnswers(c.trainer);
+  // Phase J: banked good weeks, opened Advent doors and what is kept for good (a newer version's part is kept untouched).
+  const rewards = cleanRewards(c.rewards);
+  if (rewards) out.rewards = rewards;
+  // Phase L4: the exercise plan (split, "Your own", cardio), cleaned by its own rules; another version as it is.
+  const exercise = cleanExercise(c.exercise);
+  if (exercise) out.exercise = exercise;
+  return out;
 }
 
 export function cleanBody(raw: unknown): Body {
@@ -343,6 +470,12 @@ export function cleanDay(raw: unknown): Day {
       o.t[k] = { m: cleanNum(x.m, 0, 1440) ?? 0, k: cleanKind(x.k), l: cleanText(x.l, 80) };
       const sub = cleanSub(x.sub);
       if (sub) o.t[k].sub = sub;
+      // Phase L5: study's plan, and when it really started and finished (both or neither).
+      const p = cleanId(x.p),
+        ts = cleanTime(x.s),
+        te = cleanTime(x.e);
+      if (p) o.t[k].p = p;
+      if (ts && te) Object.assign(o.t[k], { s: ts, e: te });
     }
   }
   const ml = asObject(r.meals);
@@ -360,7 +493,10 @@ export function cleanDay(raw: unknown): Day {
       const v = cleanNum(m[k], 0, 5000);
       if (v != null) q[k] = v;
     }
-    for (const k of ['out', 'own', 'nomac'] as const) if (m[k] === true) q[k] = true;
+    for (const k of ['out', 'own', 'nomac', 'nokcal'] as const) if (m[k] === true) q[k] = true;
+    // Phase L6: when it was ticked.
+    const at = cleanTime(m.at);
+    if (at) q.at = at;
     (o.meals ??= {})[sl] = q;
   }
   const pk = asObject(r.pick);
@@ -387,6 +523,8 @@ export function cleanDay(raw: unknown): Day {
       if (sr) q.src = sr;
       const sub = cleanSub(x.sub);
       if (sub) q.sub = sub;
+      const p = cleanId(x.p);
+      if (p && q.kind === 'study') q.p = p;
       return q;
     });
   }
@@ -394,7 +532,14 @@ export function cleanDay(raw: unknown): Day {
     skk = Object.keys(sk).slice(0, 80);
   if (skk.length) {
     o.skip = {};
-    for (const k of skk) if (cleanId(k)) o.skip[k] = { to: cleanDate(asObject(sk[k]).to) ?? '' };
+    for (const k of skk) {
+      if (!cleanId(k)) continue;
+      const x = asObject(sk[k]),
+        q: NonNullable<Day['skip']>[string] = { to: cleanDate(x.to) ?? '' };
+      // A skip the plan made (Phase I): one of two words, anything else dropped.
+      if (x.plan === 'next' || x.plan === 'aside') q.plan = x.plan;
+      o.skip[k] = q;
+    }
   }
   if (typeof r.off === 'string' && (OFFS as readonly string[]).includes(r.off)) o.off = r.off as Off;
   if (r.period === true) o.period = true;
@@ -408,6 +553,10 @@ export function cleanDay(raw: unknown): Day {
       sub = cleanSub(run.sub);
     if (id) o.run.id = id;
     if (sub) o.run.sub = sub;
+    const p = cleanId(run.p);
+    if (p) o.run.p = p;
+    if (run.pom === 1) o.run.pom = 1;
+    if (run.had === 1) o.run.had = 1;
   }
   const w = cleanNum(r.w, 20, 300);
   if (w) o.w = w;
@@ -432,6 +581,13 @@ export function cleanDay(raw: unknown): Day {
       o.gym = { choice: c };
       if (g.done === true) o.gym.done = true;
       if (g.feel === 'easy' || g.feel === 'right' || g.feel === 'hard') o.gym.feel = g.feel;
+      // Phase L3: when it really started and finished (a finish only with a start).
+      const gs = cleanTime(g.s),
+        ge = cleanTime(g.e);
+      if (gs) {
+        o.gym.s = gs;
+        if (ge) o.gym.e = ge;
+      }
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {
@@ -465,6 +621,18 @@ export function cleanDay(raw: unknown): Day {
         p: cleanNum(x.p, 0, 2000) ?? 0,
       };
     });
+  // Phase L4: cardio sessions ticked off, with the time or distance if given.
+  const cardio = cleanLogs(r.cardio);
+  if (cardio.length) o.cardio = cardio;
+  // Phase L3: things planned at another time on this day only, by id (a start and an end that differ).
+  const re = asObject(r.at),
+    rk = Object.keys(re).slice(0, 40);
+  for (const k of rk) {
+    const x = asObject(re[k]),
+      a = cleanTime(x.s),
+      b = cleanTime(x.e);
+    if (cleanId(k) && a && b && a !== b) (o.at ??= {})[k] = { s: a, e: b };
+  }
   if (r.mfp && typeof r.mfp === 'object') {
     const m = asObject(r.mfp);
     o.mfp = {

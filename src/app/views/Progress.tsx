@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from 'react';
 import { addD, fmtD, fmtS, hm, num, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
-import { cap, classLabel, tracking, weekOnPlan, weeklyAvg } from '../lib/plan.ts';
+import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
+import { planOn, trackingOn } from '../lib/dated.ts';
 import { body, cfg, readDay } from '../lib/docs.ts';
-import { go, isOpen, openSheet, setUi, showProgress, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import {
   daysOnPlan,
   hasAnyData,
@@ -30,17 +31,13 @@ import * as A from '../lib/actions.ts';
 import { Empty, FormError, Input, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
 import { BarChart, GHOST_WEEKS, Ghost, LineChart, NumberTiles, type NumTile } from '../components/Charts.tsx';
-import { Week } from './Week.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 import { InfoButton } from '../components/sheets/about.tsx';
 
-// The week comes first (it moved here from Today), then Trends. Logging the body is a + on the body charts and in
-// Today's + button, opening the Body log page (review N2, F review r1a #3).
-const SHOW = [
-  { v: 'week', l: 'Week' },
-  { v: 'stats', l: 'Trends' },
-] as const;
+// Phase L1: Progress is no longer a tab. Its parts moved: the week view to You's Week review (Week.tsx), the lifts to
+// Exercise (LiftsSection), the food by week to Diet (MacroSection), and the rest to Trends (#you/trends), opened from
+// You, as is the Body log. Logging the body is a + on the body charts and in Today's + button (review N2).
 
 /** The + on a body chart: a weigh-in, or the Body log page with measurements, photos and blood results. */
 function LogBody(): ReactNode {
@@ -93,7 +90,8 @@ const GHOST_WEIGHT = [68.6, 68.5, 68.6, 68.3, 68.2, 68.2, 67.9, 67.8, 67.8, 67.6
 
 /** Before anything is logged (review L8): faint example charts, one kind line and one action, not a page of empty boxes. */
 function FirstWeek(): ReactNode {
-  const s = cfg().settings,
+  // Progress is about today: the plan in effect today (I-int r3), never another day's.
+  const s = planOn(today()).settings,
     tr = s.track;
   return (
     <>
@@ -129,20 +127,6 @@ function FirstWeek(): ReactNode {
   );
 }
 
-/** Opens the morning weigh-in for today, the same sheet as Today's weigh-in row. */
-function WeighButton(): ReactNode {
-  return (
-    <button
-      type="button"
-      className="btn wide"
-      aria-haspopup="dialog"
-      onClick={() => openSheet({ k: 'weigh', d: today() })}
-    >
-      Add a weigh-in
-    </button>
-  );
-}
-
 /** A chart's section: a heading on the page ground (with an optional figure beside it) over a plain surface. */
 function Sec(p: { id: string; title: string; cnt?: ReactNode; action?: ReactNode; children: ReactNode }): ReactNode {
   return (
@@ -157,39 +141,39 @@ function Sec(p: { id: string; title: string; cnt?: ReactNode; action?: ReactNode
   );
 }
 
-/**
- * Progress's hero, above its segments (one per tab, like Today's): how this week is going in days on plan, the one
- * line saying what counts, and the one button, a weigh-in.
- */
-function ProgressHero(): ReactNode {
-  const t = today(),
-    wop = weekOnPlan(t);
+/** Which of Trends' charts show: an area tracked today, or one switched off since whose chart has data in the range
+ *  being viewed (the owner's rule: the past stays visible, its values unchanged; only an empty chart is hidden). */
+interface Shown {
+  weight: boolean;
+  body: boolean;
+  train: boolean;
+  food: boolean;
+  habits: boolean;
+}
+/** The lifts' and the food by week's own range (L1 r1a #5: they lost Trends' month and all when they moved): one
+ *  setting for both, three months to start with. */
+function AreaRange(): ReactNode {
+  // Small, as the food choices are: inside a card it has less room than Trends' own (320px with large text).
   return (
-    <section className="card hero tabhero" aria-labelledby="ph-o">
-      <div className="herotext">
-        <p id="ph-o" className="over hl">
-          This week
-        </p>
-        {/* A new person's first days are not counted against them: nothing is logged yet. */}
-        <h2 className="daytitle num">
-          {wop.of && hasAnyData() ? `${wop.on} of ${wop.of} days on plan` : 'Nothing to count yet'}
-        </h2>
-        <p className="hsub">A day counts when most of it is done, or it’s a day off.</p>
-      </div>
-      {tracking().weight ? <WeighButton /> : null}
-    </section>
+    <RadioGrid
+      items={RANGES}
+      value={ui.areaRange}
+      onPick={(v) => setUi({ areaRange: v })}
+      label="Time range"
+      className="seg sm"
+    />
   );
 }
-
+/** "in the last 3 months", for a chart with nothing in its range. */
+const RANGE_WORDS: Record<Range, string> = { '1m': 'in the last month', '3m': 'in the last 3 months', all: '' };
+const inRange = (r: Range): string => (RANGE_WORDS[r] ? ` ${RANGE_WORDS[r]}` : '');
+const RANGE_CNT: Record<Range, string> = { '1m': 'Last month', '3m': 'Last 3 months', all: 'All time' };
 /** What Trends' charts mean, for its info button: one line for each chart on show. */
-function aboutTrends(): string[] {
-  const tr = cfg().settings.track;
+function aboutTrends(tr: Shown): string[] {
   return [
     'Targets count only the days you’ve been on the plan.',
     tr.weight ? 'Weight trend: dots are weigh-ins; the line is the seven-day average, which is what counts.' : '',
     tr.body ? 'Waist and hips: the change since your first measurement, in cm.' : '',
-    tr.train ? 'Lifts: the best set in this period, and the change since its first session.' : '',
-    tr.food !== 'off' ? 'Food by week: the dashed line is your target. Averages count only days with food logged.' : '',
     tr.habits ? 'Brisk minutes: the dashed line is your weekly target, for a healthy heart.' : '',
   ].filter(Boolean);
 }
@@ -197,7 +181,7 @@ function aboutTrends(): string[] {
 function Stats(): ReactNode {
   if (!hasAnyData()) return <FirstWeek />;
   const t = today(),
-    s = cfg().settings,
+    s = planOn(t).settings,
     tr = s.track,
     from = rangeStart(ui.range, t),
     weeks = weeksIn(from, t);
@@ -208,17 +192,20 @@ function Stats(): ReactNode {
     r7 = rolling7(from, t),
     sf = sinceFirst(from, t),
     lifts = liftTrends(from, t),
-    showAll = isOpen('pg-lifts'),
     dop = daysOnPlan(from, t),
     summ = summary(from, t, r7);
   const { all } = measureSeries();
   const f0 = all[0],
     f1 = all[all.length - 1];
   const bb = briskByWeek(weeks);
-  const mk: MacKey = isMacro(ui.macro) && (ui.macro !== 'kcal' || tr.kcal) ? ui.macro : 'p',
-    M = MAC[mk],
-    pb = macroBars(weeks, mk),
-    tgt = s[M[1]];
+  // An area switched off today still shows when this range has data for it (the owner's rule, I-int r4).
+  const on: Shown = {
+    weight: tr.weight || wd.length > 0,
+    body: tr.body || sf.waist.length > 0 || sf.hips.length > 0,
+    train: tr.train || lifts.length > 0 || tot.lifts > 0 || tot.classes > 0,
+    food: tr.food !== 'off' || tot.loggedDays > 0,
+    habits: tr.habits || tot.brisk > 0,
+  };
   const tile = (k: string, l: string, shown: string, v: number, target: number, area: string, u = ''): NumTile => ({
     k,
     l,
@@ -229,12 +216,14 @@ function Stats(): ReactNode {
       : {}),
   });
   const tiles: NumTile[] = [
-    ...(tr.train ? [tile('lifts', 'Workouts', String(tot.lifts), tot.lifts, tg.lifts, 'train')] : []),
-    ...(tr.train && s.pilates > 0
+    ...(on.train ? [tile('lifts', 'Workouts', String(tot.lifts), tot.lifts, tg.lifts, 'train')] : []),
+    ...((tr.train && s.pilates > 0) || tot.classes > 0
       ? [tile('classes', cap(classLabel()), String(tot.classes), tot.classes, tg.classes, 'train')]
       : []),
-    ...(tr.study ? [tile('study', 'Study', hm(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')] : []),
-    ...(tr.food === 'off'
+    ...(tr.study || tot.studyMin > 0
+      ? [tile('study', 'Study', hm(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')]
+      : []),
+    ...(!on.food
       ? []
       : [
           {
@@ -245,7 +234,7 @@ function Stats(): ReactNode {
             area: 'eat',
           },
         ]),
-    ...(tr.habits ? [tile('brisk', 'Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk, 'move')] : []),
+    ...(on.habits ? [tile('brisk', 'Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk, 'move')] : []),
     { k: 'ticks', l: 'Ticked off', v: String(tot.ticks), area: 'plan' },
   ];
   const wch = r7.length > 1 ? change(r7[0]?.y, r7[r7.length - 1]?.y, ' kg') : null;
@@ -267,10 +256,10 @@ function Stats(): ReactNode {
       <NumberTiles tiles={tiles} label="This period" />
       {/* The hero's line is the screen's one helper line; how the figures and charts are counted is behind this. */}
       <div className="infoline end">
-        <InfoButton title="About these charts" lines={aboutTrends()} />
+        <InfoButton title="About these charts" lines={aboutTrends(on)} />
       </div>
       {/* Phase J slot: the logbook (good weeks, momentum, stamps) goes here, under the figures. */}
-      {tr.weight ? (
+      {on.weight ? (
         <Sec id="wt-h" title="Weight trend" cnt={wch} action={<LogBody />}>
           {r7.length ? (
             <LineChart
@@ -285,7 +274,7 @@ function Stats(): ReactNode {
           )}
         </Sec>
       ) : null}
-      {tr.body ? (
+      {on.body ? (
         <Sec id="wh-h" title="Waist and hips" action={<LogBody />}>
           {sf.waist.length || sf.hips.length ? (
             <>
@@ -343,44 +332,6 @@ function Stats(): ReactNode {
           ) : null}
         </Sec>
       ) : null}
-      {tr.train ? (
-        <Sec id="lifts-h" title="Lifts">
-          {lifts.length ? (
-            <>
-              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-              <ul className="lifts" role="list">
-                {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
-                  <li key={l.id}>
-                    <span className="ln">{l.name}</span>
-                    <Spark pts={l.pts} />
-                    <span className="lb num">
-                      <span className="sr">best </span>
-                      {l.best}
-                    </span>
-                    <span className="lu num">
-                      {l.up ? (
-                        <>
-                          <span className="sr">change </span>
-                          {l.up}
-                        </>
-                      ) : (
-                        ''
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {lifts.length > 6 ? (
-                <RowLink expanded={showAll} onClick={() => toggleOpen('pg-lifts', showAll)}>
-                  {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
-                </RowLink>
-              ) : null}
-            </>
-          ) : (
-            <Empty>Lifts you log in this period show here.</Empty>
-          )}
-        </Sec>
-      ) : null}
       <Sec
         id="dop-h"
         title="Days on plan"
@@ -410,34 +361,11 @@ function Stats(): ReactNode {
           </li>
         </ul>
       </Sec>
-      {tr.food !== 'off' ? (
-        <Sec id="mac-h" title={`${M[0]}, daily average by week`}>
-          {/* A box of its own, so a narrow phone or large text can put the five choices on two rows. */}
-          <div className="macbox">
-            <RadioGrid
-              items={(Object.keys(MAC) as MacKey[])
-                .filter((k) => k !== 'kcal' || tr.kcal)
-                .map((k) => ({ v: k, l: MAC[k][0] }))}
-              value={mk}
-              onPick={(v) => setUi({ macro: v })}
-              label="Macro"
-              className="seg sm"
-            />
-          </div>
-          {pb.some((x) => x.v > 0) ? (
-            <BarChart label={M[0]} items={pb} unit={M[2]} target={tgt} />
-          ) : (
-            <Empty>
-              {mk === 'p' || mk === 'kcal'
-                ? 'Food you log in this period shows here.'
-                : tr.food === 'mfp'
-                  ? 'Shows here once your MyFitnessPal totals include it.'
-                  : 'Shows here once what you log includes it.'}
-            </Empty>
-          )}
-        </Sec>
-      ) : null}
-      {tr.habits ? (
+      {/* An area whose tab is hidden (switched off) keeps its chart here while it has data (the owner's rule, I-int r4;
+          L1 r1b #2): the lifts and the food by week live on their tabs otherwise. */}
+      {!tr.train && on.train ? <LiftsSection trends /> : null}
+      {tr.food === 'off' && on.food ? <MacroSection trends /> : null}
+      {on.habits ? (
         <Sec id="bb-h" title="Brisk minutes by week">
           {bb.some((x) => x.v > 0) ? (
             <BarChart label="Brisk minutes by week" items={bb} unit=" min" target={s.brisk} />
@@ -454,6 +382,7 @@ function Stats(): ReactNode {
 export function BodyLog(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
+    tr = trackingOn(d),
     b = body(),
     wa = weeklyAvg('0000', '9999').slice(-6).reverse();
   const [waist, setWaist] = useState(''),
@@ -464,7 +393,7 @@ export function BodyLog(): ReactNode {
     <>
       <NavBar title="Body log" />
       <DayStrip />
-      {tracking().weight ? (
+      {tr.weight ? (
         <section className="tsec">
           <div className="secth">
             <h2>Weight</h2>
@@ -515,7 +444,7 @@ export function BodyLog(): ReactNode {
           </div>
         </section>
       ) : null}
-      {tracking().body ? (
+      {tr.body ? (
         <section className="tsec">
           <div className="secth">
             <h2>Measurements</h2>
@@ -578,7 +507,7 @@ export function BodyLog(): ReactNode {
           </div>
         </section>
       ) : null}
-      {tracking().body ? (
+      {tr.body ? (
         <section className="tsec">
           <div className="secth">
             <h2>Photos</h2>
@@ -699,13 +628,111 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
   );
 }
 
-export function Progress(): ReactNode {
-  const view = ui.progressView;
+/** Trends (#you/trends), opened from You: the figures for a time range, weight, waist and hips, days on plan and
+ *  brisk minutes. Each area's own charts are on its tab. */
+export function Trends(): ReactNode {
   return (
     <>
-      <ProgressHero />
-      <RadioGrid items={SHOW} value={view} onPick={showProgress} label="Show" />
-      {view === 'week' ? <Week /> : <Stats />}
+      <NavBar title="Trends" />
+      <Stats />
     </>
+  );
+}
+
+/** Exercise's progress (Phase L1, from Progress's Trends): each lift's best set over its range (a month, three, all),
+ *  with its line and the change since its first session. On Trends (`trends`) when Exercise's tab is hidden, over
+ *  Trends' own range. */
+export function LiftsSection({ trends = false }: { trends?: boolean }): ReactNode {
+  const t = today(),
+    range = trends ? ui.range : ui.areaRange;
+  // About today, so only with today on show (the tab is always on today; the past-figures test draws other days).
+  if (ui.date !== t && !trends) return null;
+  const lifts = liftTrends(rangeStart(range, t), t),
+    showAll = isOpen('pg-lifts');
+  if (!lifts.length && !trackingOn(t).train) return null;
+  return (
+    <Sec id="lifts-h" title="Lifts" cnt={RANGE_CNT[range]}>
+      {trends ? null : <AreaRange />}
+      {lifts.length ? (
+        <>
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+          <ul className="lifts" role="list">
+            {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
+              <li key={l.id}>
+                <span className="ln">{l.name}</span>
+                <Spark pts={l.pts} />
+                <span className="lb num">
+                  <span className="sr">best </span>
+                  {l.best}
+                </span>
+                <span className="lu num">
+                  {l.up ? (
+                    <>
+                      <span className="sr">change </span>
+                      {l.up}
+                    </>
+                  ) : (
+                    ''
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {lifts.length > 6 ? (
+            <RowLink expanded={showAll} onClick={() => toggleOpen('pg-lifts', showAll)}>
+              {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
+            </RowLink>
+          ) : null}
+        </>
+      ) : (
+        <Empty>{`Lifts you log${inRange(range)} show here.`}</Empty>
+      )}
+    </Sec>
+  );
+}
+
+/**
+ * Diet's trend (Phase L1, from Progress's Trends): a macro's daily average, week by week, over its range. On Diet,
+ * protein is left out: "Protein this week" charts it just above (L1 r1a #8). On Trends (`trends`) when Diet's tab is
+ * hidden, with protein and over Trends' own range.
+ */
+export function MacroSection({ trends = false }: { trends?: boolean }): ReactNode {
+  const t = today(),
+    range = trends ? ui.range : ui.areaRange;
+  // About today, with today's target, so only with today on show (see LiftsSection).
+  if (ui.date !== t && !trends) return null;
+  const tr = planOn(t).settings.track,
+    s = planOn(t).settings,
+    weeks = weeksIn(rangeStart(range, t), t),
+    keys = (Object.keys(MAC) as MacKey[]).filter((k) => (k !== 'kcal' || tr.kcal) && (k !== 'p' || trends)),
+    mk: MacKey = isMacro(ui.macro) && keys.includes(ui.macro) ? ui.macro : (keys[0] ?? 'p'),
+    M = MAC[mk],
+    pb = macroBars(weeks, mk),
+    tgt = s[M[1]];
+  return (
+    <Sec id="mac-h" title={`${M[0]}, daily average by week`} cnt={RANGE_CNT[range]}>
+      {trends ? null : <AreaRange />}
+      {/* A box of its own, so a small phone with large text can put the choices on two rows. */}
+      <div className="macbox">
+        <RadioGrid
+          items={keys.map((k) => ({ v: k, l: MAC[k][0] }))}
+          value={mk}
+          onPick={(v) => setUi({ macro: v })}
+          label="Macro"
+          className="seg sm"
+        />
+      </div>
+      {pb.some((x) => x.v > 0) ? (
+        <BarChart label={M[0]} items={pb} unit={M[2]} target={tgt} />
+      ) : (
+        <Empty>
+          {mk === 'p' || mk === 'kcal'
+            ? `Food you log${inRange(range)} shows here.`
+            : tr.food === 'mfp'
+              ? 'Shows here once your MyFitnessPal totals include it.'
+              : 'Shows here once what you log includes it.'}
+        </Empty>
+      )}
+    </Sec>
   );
 }

@@ -4,13 +4,17 @@ import { num, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blkChoices, planShape, cap, classNoun, exFor, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
+import { blkChoices, cap, classNoun, exFor, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
 import { warmText } from '../../lib/train.ts';
+import { goalShape, hurtCard } from '../../lib/coaching.ts';
 import { closeSheet, go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
+import type { Allergen } from '../../../shared/model/prefs.ts';
+import { AllergenTicks } from './food.tsx';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone } from './parts.tsx';
 import { ChoiceField } from '../pickers.tsx';
+import { gymBlockOn } from '../../views/train/Home.tsx';
 
 /** Switch today's session to another workout or the class, or have no workout today. Either loses the sets logged,
  *  so with sets logged it asks first; it can be undone either way. */
@@ -54,6 +58,30 @@ export function ChangeSessionSheet(): ReactNode {
   );
 }
 
+/** Exercise's "···" beside Start workout (Phase L1): what the hero's other buttons did, one main button now. */
+export function TrainMenuSheet(): ReactNode {
+  const t = today(),
+    rest = readDay(t).gym?.choice === 'none',
+    id = gymBlockOn(t);
+  return (
+    <SheetPage title="Today's workout">
+      <div className="list">
+        <RowBtn title="Choose another" chevron onClick={() => openSheet({ k: 'changeSession' })} />
+        {rest ? null : <RowBtn title="Not training today" onClick={() => A.train('none')} />}
+        {id ? (
+          <RowBtn
+            title="Move…"
+            meta="Just this week, or every week"
+            chevron
+            onClick={() => openSheet({ k: 'move', id, d: t })}
+          />
+        ) : null}
+        <RowBtn title="Change your week" chevron onClick={() => go('more', 'schedule')} />
+      </div>
+    </SheetPage>
+  );
+}
+
 /** Finish with sets still to do: it asks first ("Finish with 2 of 17 sets?"), as finishing counts the workout. */
 export function FinishSheet(): ReactNode {
   const g = workoutUnderWay(ui.date);
@@ -81,10 +109,13 @@ export function FinishSheet(): ReactNode {
 export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
   const g = readDay(ui.date).gym,
     e = g ? exFor(g.choice, ui.date).find((x) => x.id === id) : undefined,
-    [step, setStep] = useState<'' | 'tips' | 'cancel'>('');
+    [step, setStep] = useState<'' | 'tips' | 'cancel' | 'hurts'>('');
   if (!g || !e) return <Gone />;
   const cue = meta(e).cue,
-    warm = warmText(e, target(e, ui.date).w);
+    warm = warmText(e, target(e, ui.date).w),
+    on = ui.date === today(),
+    // Phase K: if it hurts, stop and swap (never a diagnosis), and see a GP or physio if the pain carries on.
+    hurt = on && step === 'hurts' ? hurtCard(today(), e.id) : null;
   return (
     <SheetPage title={cfg().workouts[g.choice]?.name ?? 'Workout'}>
       <div className="list">
@@ -97,8 +128,17 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
             go('more', 'workouts');
           }}
         />
-        {ui.date === today() ? (
-          <RowBtn title="Swap workout" chevron onClick={() => openSheet({ k: 'changeSession' })} />
+        {on ? <RowBtn title="Swap workout" chevron onClick={() => openSheet({ k: 'changeSession' })} /> : null}
+        {on ? (
+          <RowBtn
+            title="This hurts"
+            meta={e.n}
+            chevron
+            onClick={() => {
+              A.hurts(e.id);
+              setStep('hurts');
+            }}
+          />
         ) : null}
         <RowBtn title="Cancel workout" bad onClick={() => (A.setsLogged() ? setStep('cancel') : A.train(''))} />
       </div>
@@ -106,6 +146,23 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
         {cue ? <p className="m0">{cue}</p> : null}
         {warm ? <p className="m0 num">{warm}</p> : null}
         {cue || warm ? null : <p className="m0">No tips for this one.</p>}
+      </Step>
+      <Step open={step === 'hurts'} title={hurt?.title ?? `Stop ${e.n}`} onBack={() => setStep('')}>
+        <p className="m0">{hurt?.body ?? `Stop ${e.n} for today. If the pain carries on, see a GP or physio.`}</p>
+        <div className="btns">
+          {hurt ? (
+            <button type="button" className="btn sm" onClick={() => A.acceptCard(hurt)}>
+              Swap it
+            </button>
+          ) : null}
+          {/* Stop it for today only: on to the next exercise, with nothing changed for next time (r1a #3). */}
+          <button type="button" className="btn tonal sm" onClick={() => A.skipExercise(e.id)}>
+            Skip it today
+          </button>
+          <button type="button" className="btn tonal sm" onClick={closeSheet}>
+            Close
+          </button>
+        </div>
       </Step>
       <Step open={step === 'cancel'} title="Cancel workout" onBack={() => setStep('')}>
         <ClearsSets />
@@ -120,7 +177,8 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
 export function ExerciseSheet({ i }: { i: number }): ReactNode {
   const e = cfg().workouts[ui.editingWorkout]?.items[i];
   const str = (v: number | null | undefined) => (v == null ? '' : String(v));
-  const shape = planShape();
+  // Blocks come from training's dated goal (r1b #3); none while it is ongoing.
+  const shape = goalShape();
   const start = {
     n: e?.n ?? '',
     sets: str(e?.sets),
@@ -171,13 +229,16 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
         {f('w', 'Starting weight (kg)')}
         {f('step', 'Add when ready (kg)')}
       </div>
-      <small>When every set reaches the top of the rep range, the next session adds this much weight.</small>
+      <small>
+        When every set hits the top of the range two sessions running, your trainer suggests adding this much.
+      </small>
       <ChoiceField
         label="Which weeks"
         value={v.blk as '' | '1,3' | '2'}
         items={blkChoices(shape)}
         onChange={(x) => setV({ ...v, blk: x })}
       />
+      {shape ? null : <small>Blocks come with a dated training goal (Settings, Goals).</small>}
       <Input label="Form cue" value={v.cue} onChange={(x) => setV({ ...v, cue: x })} max={240} />
       <button type="button" className="btn text bad" onClick={() => A.deleteExercise(i)}>
         Delete exercise
@@ -190,10 +251,15 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
   const m = cfg().meals[ui.editingSlot][i];
   const [n, setN] = useState(m?.n ?? ''),
     [k, setK] = useState(String(m?.kcal ?? '')),
-    [p, setP] = useState(String(m?.p ?? ''));
+    [p, setP] = useState(String(m?.p ?? '')),
+    [al, setAl] = useState<{ on: Allergen[]; none: boolean }>({ on: m?.allergens ?? [], none: !!m?.none });
   if (!m) return <Gone />;
   return (
-    <SheetPage title="Edit meal option" save={{ l: 'Save', on: () => A.saveMealOption(i, n, num(k), num(p)) }}>
+    <SheetPage
+      title="Edit meal option"
+      size="full"
+      save={{ l: 'Save', on: () => A.saveMealOption(i, n, num(k), num(p), { allergens: al.on, none: al.none }) }}
+    >
       <Input label="Meal" value={n} onChange={setN} />
       <div className={cfg().settings.track.kcal ? 'grid2' : undefined}>
         {cfg().settings.track.kcal ? (
@@ -201,6 +267,7 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
         ) : null}
         <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
       </div>
+      <AllergenTicks on={al.on} none={al.none} set={(on, none) => setAl({ on, none })} />
       <button type="button" className="btn text bad" onClick={() => A.deleteMealOption(i)}>
         Delete option
       </button>

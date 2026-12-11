@@ -1,9 +1,10 @@
 // The data API: load all of your documents, save one, or delete everything.
 // Every query uses bound parameters, so nothing typed in the app can change the SQL.
 import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
+import { carrySave, needsStored, saveFmt } from '../shared/model/carry.ts';
 import { cleanDoc } from '../shared/model/validate.ts';
 import { json } from './headers.ts';
-import { ensurePushTable } from './push.ts';
+import { ensurePushTable, localNow } from './push.ts';
 
 export interface Db {
   prepare(sql: string): {
@@ -113,6 +114,16 @@ const readRow = (db: Db, user: string, name: string) =>
 const countDocs = async (db: Db, user: string): Promise<number> =>
   (await db.prepare('SELECT COUNT(*) AS count FROM docs WHERE user = ?').bind(user).first<{ count: number }>())
     ?.count ?? 0;
+/** Today's date in the UK, where the app's days are. */
+const londonToday = (): string => localNow(new Date(), 'Europe/London').date;
+/** A stored row's data, or null if it can't be read (then nothing is carried forward). */
+function storedData(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
 /** "Someone else saved first": nothing is overwritten, and the saved copy goes back so the app can merge. */
 const conflict = (row: Row | null): ApiResult => ({
   res: json(409, { error: 'changed elsewhere', doc: parseRow(row) }),
@@ -149,7 +160,9 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
 }
 
 /** The body of a save: { t, data, base? }. */
-function isSave(v: unknown): v is { t: number; data: Record<string, unknown>; base?: number } {
+function isSave(
+  v: unknown,
+): v is { t: number; data: Record<string, unknown>; base?: number; fmt?: unknown; plans?: unknown } {
   return (
     isObj(v) &&
     typeof v.t === 'number' &&
@@ -171,11 +184,18 @@ async function putDoc(request: Request, db: Db, url: URL, user: string, name: Do
   if (body.tooBig) return refuse(413, 'too large', 'too large');
   const v = body.value;
   if (!isSave(v)) return refuse(400, 'bad document', 'bad document');
-  // Keep only the fields the app understands, by the same rules the app uses, before anything is stored.
-  const data = JSON.stringify(cleanDoc(name, { t: 1, data: v.data }).data);
+  const existing = await readRow(db, user, name);
+  // An older app drops what it doesn't know when it saves: what its format (`fmt`) can't know is carried forward from
+  // the stored copy (shared/model/carry.ts), then only the fields the app understands are kept, by the same rules the
+  // app uses, before anything is stored. A save at this version's format is taken as it is.
+  const fmt = saveFmt(v),
+    stored = existing && needsStored(name, fmt) ? storedData(existing.data) : null;
+  const clean = stored
+    ? carrySave(name, v.data, stored, fmt, londonToday())
+    : cleanDoc(name, { t: 1, data: v.data }).data;
+  const data = JSON.stringify(clean);
   if (data.length > MAX_DOC_BYTES) return refuse(413, 'too large', 'too large');
 
-  const existing = await readRow(db, user, name);
   let t: number;
   if (v.base !== undefined) {
     // Current app: it says which saved version its change was based on. If the saved copy has moved on

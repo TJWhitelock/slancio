@@ -1,22 +1,20 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
-import { SLOTN, SLOTS } from '../../shared/model/defaults.ts';
-import { PROTEIN_OK, foodTotals, mealFor } from '../lib/plan.ts';
+import { SLOTS } from '../../shared/model/defaults.ts';
+import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
+import { dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
+import { mealIdeas } from '../lib/ideas.ts';
+import { MealRow } from './today/Timeline.tsx';
 import { cfg, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
-import { Acc, RowBtn, TickRow, Tile } from '../components/ui.tsx';
+import { Acc, RowBtn, Tile } from '../components/ui.tsx';
 import { Group } from './more/parts.tsx';
 import { Ghost, NumberTiles, type NumTile } from '../components/Charts.tsx';
-import { DayStrip } from '../components/TopBar.tsx';
+import { MacroSection } from './Progress.tsx';
+import { NavBar } from '../components/NavBar.tsx';
 import { Basket, Lightbulb, Plus } from '../components/icons.tsx';
-
-const macLine = (q: { c?: number; f?: number; fi?: number }): string =>
-  (['c', 'f', 'fi'] as const)
-    .filter((k) => q[k] != null)
-    .map((k) => `${q[k]} g ${({ c: 'carbs', f: 'fat', fi: 'fibre' } as const)[k]}`)
-    .join(' · ');
 
 /** The week's protein: a line on how it went, and a bar a day (or a faint example on a new week). */
 function ProteinWeek({ d }: { d: string }): ReactNode {
@@ -35,7 +33,7 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
             action={
               // Adding food is the hero's button; ideas are the next useful step on an empty week (when meals are
               // planned here: MyFitnessPal mode has no meal ideas).
-              cfg().settings.track.food === 'meals' ? (
+              trackingOn(d).food === 'meals' ? (
                 <button type="button" className="btn sm tonal" onClick={() => go('more', 'mealplan')}>
                   See meal ideas
                 </button>
@@ -165,7 +163,9 @@ function MealRows(): ReactNode {
  * one button: add food, or enter the MyFitnessPal totals in that mode.
  */
 function EatHero({ d }: { d: string }): ReactNode {
-  const s = cfg().settings,
+  // The targets in effect that day (Phase I): a day gone by keeps the one it had, from the ledger once it is frozen
+  // (I-int r3 #2).
+  const s = dayTargets(d),
     ft = foodTotals(d),
     isToday = d === today(),
     kcalOn = s.track.kcal,
@@ -198,7 +198,7 @@ function EatHero({ d }: { d: string }): ReactNode {
         ) : null}
         {sub.length ? <p className="hsub num">{sub.join(' · ')}</p> : null}
       </div>
-      {mfpMode || ft.mfp ? (
+      {isFrozen(d) ? null : mfpMode || ft.mfp ? (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'mfp' })}>
           {ft.mfp ? 'Update MyFitnessPal totals' : 'Enter MyFitnessPal totals'}
         </button>
@@ -211,14 +211,32 @@ function EatHero({ d }: { d: string }): ReactNode {
   );
 }
 
-export function Food(): ReactNode {
+/**
+ * Diet on a day other than today (#diet/day/2026-12-07, L1 r1b #1), opened from Today: the tab shows today only, so a
+ * day gone by is seen and corrected here (its meals, its foods with Remove, the totals). Back goes to Today.
+ */
+export function DietDayPage(): ReactNode {
+  return (
+    <>
+      <NavBar title={`Diet · ${fmtD(ui.date)}`} />
+      <Food day />
+    </>
+  );
+}
+
+/** Diet: today on the tab; with `day`, the day on its own page, without the parts that are about today (ideas, the
+ *  shopping list, the food by week and the tips). */
+export function Food({ day = false }: { day?: boolean }): ReactNode {
   const d = ui.date,
+    // A day saved as it was (Phase I): shown, not changed.
+    frozen = isFrozen(d),
+    ideas = mealIdeas(),
     rec = readDay(d),
     ft = foodTotals(d),
-    tips = cfg().copy.foodTips,
-    tip = tipOfDay(d, tips),
     isToday = d === today(),
-    kcalOn = cfg().settings.track.kcal;
+    // What the day tracked, not the plan as it is now (I-int r3).
+    tr = trackingOn(d),
+    kcalOn = tr.kcal;
   // Carbs, fat and fibre as number tiles, on request: protein and calories (the hero) matter most.
   const open = isOpen('eat-more', false);
   const tiles: NumTile[] = macroRows(d)
@@ -233,7 +251,6 @@ export function Food(): ReactNode {
     }));
   return (
     <>
-      <DayStrip />
       <EatHero d={d} />
       <button
         type="button"
@@ -248,36 +265,19 @@ export function Food(): ReactNode {
         <div className="secth">
           <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
         </div>
-        <ul className="rows group meals">
-          {SLOTS.map((sl) => {
-            const m = mealFor(d, sl),
-              on = !!m.done,
-              mac = macLine(m);
-            const line = m.out
-              ? 'Protein-first dish. Do not skip earlier meals to make up for it.'
-              : m.nomac
-                ? 'No macros entered'
-                : `${kcalOn ? `${m.kcal} kcal · ` : ''}${m.p} g protein${mac ? ` · ${mac}` : ''}`;
-            return (
-              <TickRow
-                key={sl}
-                on={on}
-                onTap={() => A.toggleMeal(sl)}
-                time={SLOTN[sl]}
-                label={m.n}
-                sub={line}
-                onMenu={() => openSheet({ k: 'meal', slot: sl })}
-                menuLabel={`Change ${SLOTN[sl]}`}
-              />
-            );
-          })}
+        {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
+        {frozen ? <small className="m0">Plan changes don't touch days gone by.</small> : null}
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ul className="rows group meals" role="list">
+          {SLOTS.map((sl) => (
+            <MealRow key={sl} slot={sl} d={d} ideas={ideas} readOnly={frozen} />
+          ))}
         </ul>
         {ft.mfp ? (
-          <small className="foot">Your MyFitnessPal totals count today; ticks here are your own record.</small>
+          <small className="foot">Your MyFitnessPal totals count today; meals logged here are your own record.</small>
         ) : null}
       </section>
-      {/* Phase I slot: the day's meal idea (with shuffle) goes here, above the rows for ideas and shopping. */}
-      {cfg().settings.track.food === 'meals' ? <MealRows /> : null}
+      {tr.food === 'meals' && !day ? <MealRows /> : null}
       <section className="tsec" aria-labelledby="ae-h">
         <div className="secth">
           <h2 id="ae-h">Anything else</h2>
@@ -293,21 +293,24 @@ export function Food(): ReactNode {
                     {[kcalOn ? `${f.kcal || 0} kcal` : '', `${f.p || 0} g protein`].filter(Boolean).join(' · ')}
                   </small>
                 </span>
-                <button
-                  type="button"
-                  className="iconbtn x"
-                  onClick={() => A.deleteFood(i)}
-                  aria-label={`Remove ${f.n}`}
-                >
-                  ×
-                </button>
+                {/* A day saved as it was keeps what it had: no Remove (the store refuses it). */}
+                {frozen ? null : (
+                  <button
+                    type="button"
+                    className="iconbtn x"
+                    onClick={() => A.deleteFood(i)}
+                    aria-label={`Remove ${f.n}`}
+                  >
+                    ×
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         ) : null}
         {ft.mfp ? (
           <small className="foot">Your MyFitnessPal totals count for this day, so food added here isn't counted.</small>
-        ) : (
+        ) : frozen ? null : (
           <>
             <QuickAdd d={d} />
             <button type="button" className="btn text sm self-start" onClick={() => openSheet({ k: 'food' })}>
@@ -318,6 +321,23 @@ export function Food(): ReactNode {
         )}
       </section>
       <ProteinWeek d={d} />
+      {day ? null : (
+        <>
+          {/* Phase L1: the food by week moved here from the Progress tab. */}
+          {tr.food === 'off' ? null : <MacroSection />}
+          <Tips d={d} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** The tip of the day, and all of them. */
+function Tips({ d }: { d: string }): ReactNode {
+  const tips = cfg().copy.foodTips,
+    tip = tipOfDay(d, tips);
+  return (
+    <>
       {tip ? (
         <p className="callout tipday">
           <b>Tip for today. </b>

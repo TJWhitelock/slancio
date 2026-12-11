@@ -7,12 +7,17 @@ import {
   type ReactNode,
   useEffect,
   useRef,
+  useState,
 } from 'react';
-import { fmtD, hm, today } from '../../../shared/model/dates.ts';
+import { addD, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import { LEAVE_ID, shiftMins, WORK_ID } from '../../../shared/model/work.ts';
 import { CLASS_ID, SLOTN } from '../../../shared/model/defaults.ts';
-import type { Block, Day } from '../../../shared/model/types.ts';
+import type { Block, Day, Slot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { cfg } from '../../lib/docs.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
+import { mealIdeas, rowFor, shuffleIdea } from '../../lib/ideas.ts';
+import { logRoute } from '../../lib/mealweek.ts';
+import { skipNote } from '../../lib/weekplan.ts';
 import {
   activeGym,
   blockMinutes,
@@ -20,17 +25,21 @@ import {
   classNoun,
   foodTotals,
   isReminder,
-  mealFor,
+  isWorkout,
   suggestion,
   weekStats,
 } from '../../lib/plan.ts';
 import { type Item, nowAt } from '../../lib/today.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
-import { ChevronRight } from '../../components/icons.tsx';
+import { ChevronRight, Shuffle } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
 import { HabitRow } from './Habits.tsx';
 import { words } from '../../lib/words.ts';
+import { habitLabel, trackingOn } from '../../lib/dated.ts';
+import { blockStudied } from '../../lib/studyplans.ts';
+import { range } from '../../lib/studylog.ts';
+import { mealWhen, partLabel } from '../../lib/mealtimes.ts';
 
 /** "Until 17:30", or the block's own words for when it is ("After work") when it has no start time. */
 const until = (b: { s?: string; e?: string; txt?: string }): string =>
@@ -99,19 +108,23 @@ const deleteAct = (id: string): SwipeAct => ({
  * A schedule block's swipe, mirroring its row menu (BlockMenuSheet): right ticks it; left offers Skip today, Move…
  * (study, to another day this week) and Delete. A reminder or a spare slot can't be ticked or skipped: Delete only.
  */
-function blockSwipe(b: Block, done: boolean): SwipeSpec {
+function blockSwipe(b: Block, done: boolean, d: string): SwipeSpec {
   const tickable = b.kind !== 'gym' && !isReminder(b.kind);
   return {
     ...(tickable ? { tick: { on: done, act: () => A.tick(b.id) } } : {}),
     acts: [
       ...(tickable ? [{ l: 'Skip today', tone: 'plain' as const, on: () => A.skipToday(b.id) }] : []),
-      ...(tickable && b.kind === 'study'
-        ? [{ l: 'Move…', tone: 'mid' as const, on: () => openSheet({ k: 'moveStudy', id: b.id }) }]
-        : []),
+      ...(tickable && b.kind === 'study' ? [moveAct(b.id, d)] : []),
       deleteAct(b.id),
     ],
   };
 }
+/** Move…, from a swipe: just this week or every week, then the day (Phase I), as in the row menu. */
+const moveAct = (id: string, d: string): SwipeAct => ({
+  l: 'Move…',
+  tone: 'mid',
+  on: () => openSheet({ k: 'move', id, d }),
+});
 
 /**
  * The workout row, titled with the workout. Today, a tap opens Train (where it starts) and a hold opens the row's menu
@@ -119,7 +132,23 @@ function blockSwipe(b: Block, done: boolean): SwipeSpec {
  * A workout starts only on today, so on another day a workout not chosen is information ("Planned: Lower A"), and a tap
  * opens the menu; one logged on that day still opens, to see its sets.
  */
-function GymRow({ b, d, cls, swipe }: { b: Block; d: string; cls: string; swipe: boolean }): ReactNode {
+function GymRow({
+  b,
+  d,
+  t,
+  cls,
+  swipe,
+  extra = false,
+}: {
+  b: Block;
+  d: string;
+  /** Where the row sits: when the workout really started (Phase L3), else its planned time. */
+  t: string;
+  cls: string;
+  swipe: boolean;
+  /** A workout moved here, or added for this day: the day's workout all the same (Phase I), with no weekly Delete. */
+  extra?: boolean;
+}): ReactNode {
   const a = activeGym(d),
     g = a?.choice ? a : undefined,
     on = d === today(),
@@ -152,7 +181,8 @@ function GymRow({ b, d, cls, swipe }: { b: Block; d: string; cls: string; swipe:
                   },
                 ]
               : []),
-            deleteAct(b.id),
+            moveAct(b.id, d),
+            ...(extra ? [] : [deleteAct(b.id)]),
           ],
         }
       : undefined,
@@ -160,7 +190,7 @@ function GymRow({ b, d, cls, swipe }: { b: Block; d: string; cls: string; swipe:
   if (g?.choice === 'none')
     return (
       <li className={`row gym done${cls}`}>
-        <At at={b.s} />
+        <At at={t} />
         <TickBox on />
         <span className="lbl">
           <span className="what">{rest}</span>
@@ -186,7 +216,7 @@ function GymRow({ b, d, cls, swipe }: { b: Block; d: string; cls: string; swipe:
     return (
       <li className={`row gym${cls}${sw.cls}`} {...sw.li}>
         <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={menu}>
-          <At at={b.s} />
+          <At at={t} />
           <TickBox on={false} variant="dashed" />
           <span className="lbl">
             <span className="what">{b.label}</span>
@@ -199,6 +229,16 @@ function GymRow({ b, d, cls, swipe }: { b: Block; d: string; cls: string; swipe:
         {sw.trays}
       </li>
     );
+  // Phase L3: a workout timed in the app says when it really happened; one ticked off without the timer (the class,
+  // or a workout finished another way) keeps its planned time until "When did you go?" gives it one, in its menu.
+  const real = g?.s
+      ? g.done && g.e && g.e !== g.s
+        ? `${range(g.s, g.e)} · ${hm(shiftMins({ s: g.s, e: g.e }))}`
+        : g.done
+          ? `At ${g.s}`
+          : `Started ${g.s}`
+      : '',
+    when = !!g?.done && (g.choice === CLASS_ID || !(g.s && g.e));
   return (
     <li className={`row gym${g?.done ? ' done' : ''}${cls}${sw.cls}`} {...sw.li}>
       <button
@@ -206,10 +246,14 @@ function GymRow({ b, d, cls, swipe }: { b: Block; d: string; cls: string; swipe:
         className="rowbtn"
         // A workout under way opens full screen; anything else (done, the class, not started) opens Train.
         onClick={() => A.resumeWorkout(d)}
-        // Only a workout not yet chosen has a menu (as before): skip it, move it, edit every week.
-        {...(g ? {} : { ...hold, 'aria-description': 'Press and hold for more' })}
+        // Only a workout not yet chosen has a menu (as before): skip it, move it, edit every week. So does one chosen
+        // for a day to come by an older version, to clear it before its day (L1 r1b #5), and (Phase L3) one ticked off
+        // without the timer, for "When did you go?".
+        {...(g && !(d > today() && isWorkout(g.choice)) && !when
+          ? {}
+          : { ...hold, 'aria-description': 'Press and hold for more' })}
       >
-        <At at={b.s} />
+        <At at={t} />
         <TickBox on={!!g?.done} variant={g ? undefined : 'dashed'} />
         <span className="lbl">
           <span className="what">{nm}</span>
@@ -217,7 +261,22 @@ function GymRow({ b, d, cls, swipe }: { b: Block; d: string; cls: string; swipe:
             area="train"
             sub={
               g
-                ? line(own, until(b), g.done ? 'Done' : on ? 'Under way' : 'Not finished')
+                ? // A workout chosen ahead (by an older version) is planned, as the day's row under it says (L1 r2 #5).
+                  line(
+                    own,
+                    real || until(b),
+                    g.done
+                      ? real && g.e
+                        ? ''
+                        : 'Done'
+                      : on
+                        ? real
+                          ? ''
+                          : 'Under way'
+                        : d > today()
+                          ? 'Planned'
+                          : 'Not finished',
+                  )
                 : line(own, until(b), w ? `${w.items.length} exercises` : '', sg?.warn)
             }
           />
@@ -236,6 +295,8 @@ export function Row({
   rec,
   next = false,
   swipe = false,
+  readOnly = false,
+  ideas,
 }: {
   x: Item;
   d: string;
@@ -243,8 +304,25 @@ export function Row({
   next?: boolean;
   /** Rows on Today can be swiped (Study's copies of them can't). */
   swipe?: boolean;
+  /** A day saved as it was (frozen in the plan's history): shown, never changed (Phase I). */
+  readOnly?: boolean;
+  /** The meal ideas, chosen once for the whole list (lib/ideas.ts). */
+  ideas?: ReturnType<typeof mealIdeas>;
 }): ReactNode {
   const cls = next ? ' next' : '';
+  if (readOnly) return <SavedRow x={x} d={d} />;
+  // Phase L3: the day's work, from the work hours: its menu changes work on that day only.
+  if (x.k === 'marker' && !x.extra && (x.b.id === WORK_ID || x.b.id === LEAVE_ID))
+    return (
+      <InfoRow
+        kind="note"
+        at={x.b.s}
+        label={x.label}
+        sub={until(x.b) || undefined}
+        onMenu={() => openSheet({ k: 'workDay', d })}
+        className={cls.trim() || undefined}
+      />
+    );
   if (x.k === 'marker')
     return (
       <InfoRow
@@ -259,57 +337,88 @@ export function Row({
             ? undefined
             : x.extra
               ? { acts: [{ l: 'Remove', label: 'Remove from today', tone: 'bad', on: () => A.removeExtra(x.b.id) }] }
-              : blockSwipe(x.b, false)
+              : blockSwipe(x.b, false, d)
         }
       />
     );
   if (x.k === 'block') {
     const b = x.b;
-    if (x.skip)
+    if (x.skip) {
+      // A workout's note and Undo come from the week's logic (Phase I): "Starts next week" (the plan's own, no Undo),
+      // hidden when set aside for one moved in, and Undo only when it can really go back; Undo puts both halves of a
+      // swap back. Other blocks keep the simple skip.
+      const note = b.kind === 'gym' ? skipNote(rec, b.id, { d, today: today(), cfg: cfg(), dayOf: readDay }) : null;
+      if (note && !note.show) return null;
+      const text = note?.text ?? (x.skip.to ? `Moved to ${fmtD(x.skip.to)}` : 'Skipped today'),
+        undo = note ? note.undo : true;
       return (
         <li className="row moved">
           <At at={b.s} />
           <TickBox on={false} variant="dotted" />
           <span className="lbl">
             <span className="what">{b.label}</span>
-            <small>{x.skip.to ? `Moved to ${fmtD(x.skip.to)}` : 'Skipped today'}</small>
+            <small>{text}</small>
           </span>
-          <button
-            type="button"
-            className="btn tonal sm"
-            onClick={() => A.unskip(b.id)}
-            aria-label={`Undo skipping ${b.label}`}
-          >
-            Undo
-          </button>
+          {undo && !readOnly ? (
+            <button
+              type="button"
+              className="btn tonal sm"
+              onClick={() => (b.kind === 'gym' ? A.unmoveWorkout(d, b.id) : A.unskip(b.id))}
+              aria-label={`Undo ${x.skip.to ? 'moving' : 'skipping'} ${b.label}`}
+            >
+              Undo
+            </button>
+          ) : null}
         </li>
       );
-    if (b.kind === 'gym') return <GymRow b={b} d={d} cls={cls} swipe={swipe} />;
-    // A ticked study block shows the time actually logged (it can be corrected from its menu).
-    const m = x.done && b.kind === 'study' ? (rec.t?.[b.id]?.m ?? blockMinutes(b)) : blockMinutes(b);
+    }
+    if (b.kind === 'gym') return <GymRow b={b} d={d} t={x.t} cls={cls} swipe={swipe} />;
+    // A ticked study block shows the time actually logged (it can be corrected from its menu). Phase L5/L3: a block is
+    // a window, not an amount: "Studied 2 h · 18:00–20:00" when the timer (or Log time) gave real times, never "1 h
+    // left"; the row sits at the time study really began.
+    const tk = x.done ? rec.t?.[b.id] : undefined,
+      m = tk && b.kind === 'study' ? (tk.m ?? blockMinutes(b)) : blockMinutes(b),
+      studied = tk && b.kind === 'study' && tk.s ? blockStudied(d, b.id) : null;
     return (
       <TickRow
         on={x.done}
         onTap={() => A.tick(b.id)}
         onMenu={() => openSheet({ k: 'blockMenu', id: b.id })}
         label={b.label}
-        at={b.s}
+        at={x.t}
         // A length never splits across lines ("1 / h").
         sub={
-          line(
-            until(b),
-            b.kind === 'study' && m > 0 && hm(m).replace(/ /g, '\u00a0'),
-            b.kind === 'optional' && 'Nice to do',
-          ) || undefined
+          (studied
+            ? studied.text
+            : line(
+                // "When did you go?" gave it a time (Phase L3): that, in place of the planned one.
+                tk?.s && tk.e && b.kind !== 'study' ? range(tk.s, tk.e) : until(b),
+                b.kind === 'study' && m > 0 && hm(m).replace(/ /g, '\u00a0'),
+                b.kind === 'optional' && 'Nice to do',
+              )) || undefined
         }
         area={b.kind === 'study' ? 'study' : undefined}
         className={cls.trim() || undefined}
-        swipe={swipe ? blockSwipe(b, x.done) : undefined}
+        swipe={swipe ? blockSwipe(b, x.done, d) : undefined}
       />
     );
   }
   if (x.k === 'extra') {
     const e = x.x;
+    // A workout moved here (or added for the day) is the day's workout: the workout row, finished on Train.
+    if (e.kind === 'gym' && !readOnly)
+      return (
+        <GymRow
+          b={{ id: e.id, s: e.s, e: e.e, label: e.label, kind: 'gym' }}
+          d={d}
+          t={x.t}
+          cls={cls}
+          swipe={swipe}
+          extra
+        />
+      );
+    // Study done outside any block (Phase L5): its own row at the times it really happened, "21:10–21:55 · 45 min".
+    const session = e.kind === 'study' && !!e.done && !!e.s && !!e.e;
     return (
       <TickRow
         on={x.done}
@@ -317,12 +426,16 @@ export function Row({
         onMenu={() => openSheet({ k: 'extra', id: e.id })}
         at={e.s}
         label={e.label}
-        sub={line(
-          until(e),
-          e.kind === 'study' && e.mins > 0 && hm(e.mins),
-          e.kind === 'optional' && 'Nice to do',
-          e.from ? `Moved from ${fmtD(e.from)}` : 'Just today',
-        )}
+        sub={
+          session
+            ? line(range(e.s, e.e), e.mins > 0 && hm(e.mins))
+            : line(
+                until(e),
+                e.kind === 'study' && e.mins > 0 && hm(e.mins),
+                e.kind === 'optional' && 'Nice to do',
+                e.from ? `Moved from ${fmtD(e.from)}` : 'Just today',
+              )
+        }
         area={e.kind === 'study' ? 'study' : undefined}
         className={cls.trim() || undefined}
         // Something added to this day only: removed from its menu ("Remove from today", with Undo), so here too.
@@ -337,23 +450,9 @@ export function Row({
       />
     );
   }
-  if (x.k === 'meal') {
-    const m = mealFor(d, x.slot);
-    return (
-      <TickRow
-        on={x.done}
-        onTap={() => A.toggleMeal(x.slot)}
-        onMenu={() => openSheet({ k: 'meal', slot: x.slot })}
-        menuLabel={`Change ${SLOTN[x.slot]}`}
-        at={x.t}
-        sub={line(SLOTN[x.slot], !m.out && (m.nomac ? 'no macros entered' : `${m.p} g protein`))}
-        area="eat"
-        label={m.n}
-        // A meal's menu changes what it is, not whether it happens: a swipe only ticks it.
-        swipe={swipe ? { tick: { on: x.done, act: () => A.toggleMeal(x.slot) }, acts: [] } : undefined}
-      />
-    );
-  }
+  // Meals have no clock time (Phase L3): they sit by part of the day, and show a time only once had.
+  if (x.k === 'meal') return <MealRow slot={x.slot} d={d} part ideas={ideas} readOnly={readOnly} />;
+  if (x.k === 'cardio') return <CardioRow x={x} d={d} cls={cls} />;
   if (x.k === 'mfp') {
     const ft = foodTotals(d);
     return (
@@ -367,7 +466,7 @@ export function Row({
               area="eat"
               sub={
                 x.done
-                  ? `${ft.kcal && cfg().settings.track.kcal ? `${Math.round(ft.kcal)} kcal · ` : ''}${Math.round(ft.p)} g protein`
+                  ? `${ft.kcal && trackingOn(d).kcal ? `${Math.round(ft.kcal)} kcal · ` : ''}${Math.round(ft.p)} g protein`
                   : 'Not entered yet'
               }
             />
@@ -389,7 +488,9 @@ export const keyOf = (x: Item): string =>
         ? `m${x.slot}`
         : x.k === 'habit'
           ? `h${x.key}`
-          : 'mfp';
+          : x.k === 'cardio'
+            ? `c${x.id}`
+            : 'mfp';
 
 /**
  * The day's schedule in time order, done rows in place. `now` (today only, "15:10") draws the now line between what has
@@ -401,8 +502,11 @@ export function Timeline(p: {
   items: Item[];
   now: string | null;
   next: string | null;
+  /** A day saved as it was: its rows from the record, read-only. */
+  readOnly?: boolean;
 }): ReactNode {
-  const at = p.now && p.items.length ? nowAt(p.items, p.now) : -1,
+  const ideas = p.items.some((x) => x.k === 'meal') && !p.readOnly ? mealIdeas() : undefined,
+    at = p.now && p.items.length ? nowAt(p.items, p.now) : -1,
     nowLine = (
       <li className="nowline" key="now">
         <span className="nl" aria-hidden="true">
@@ -417,12 +521,180 @@ export function Timeline(p: {
       {p.items.length ? (
         p.items.map((x, i) => [
           i === at ? nowLine : null,
-          <Row key={keyOf(x)} x={x} d={p.d} rec={p.rec} next={keyOf(x) === p.next} swipe />,
+          <Row
+            key={keyOf(x)}
+            x={x}
+            d={p.d}
+            rec={p.rec}
+            next={keyOf(x) === p.next}
+            swipe={!p.readOnly}
+            readOnly={!!p.readOnly}
+            {...(ideas ? { ideas } : {})}
+          />,
         ])
       ) : (
         <li className="empty">{p.rec.off ? 'Nothing planned on a day off.' : 'Nothing planned for this day.'}</li>
       )}
       {at === p.items.length ? nowLine : null}
     </ul>
+  );
+}
+
+/** Whether a day's meal ideas can still change: today to six days on. */
+const ideaDay = (d: string): boolean => d >= today() && d <= addD(today(), 6);
+/**
+ * A meal (Phase I, meals as ideas): "Breakfast · not logged yet" with "Idea: …" and a shuffle button, or what was
+ * logged. Tapping it opens its sheet, to log what you had (in MyFitnessPal mode, the day's totals). Nothing is ever
+ * logged by the row itself, and a shuffle only changes the idea. Also used on Eat.
+ */
+export function MealRow(p: {
+  slot: Slot;
+  d: string;
+  at?: string;
+  /** Today's timeline (Phase L3): the part of the day ("Breakfast · morning") and, once had, the time it was had. */
+  part?: boolean;
+  ideas?: ReturnType<typeof mealIdeas> | undefined;
+  readOnly?: boolean;
+}): ReactNode {
+  // After a shuffle, the new idea is read out (a polite status), as the button itself says nothing new (I-int r1a #4).
+  // Kept with the day it was for, so moving to another day says nothing (I-int r2 #7).
+  const [saidOn, setSaidOn] = useState(''),
+    said = saidOn === p.d;
+  const r = rowFor(p.d, p.slot, p.ideas ?? mealIdeas()),
+    name = SLOTN[p.slot],
+    logged = r.logged,
+    idea = r.idea,
+    past = p.d < today(),
+    // Calories as the day tracked them, not as the plan is now (I-int r3).
+    kcal = trackingOn(p.d).kcal,
+    shuffle = !logged && !p.readOnly && !!idea && !idea.out && ideaDay(p.d),
+    open = (): void => openSheet(logRoute(cfg()) === 'mfp' ? { k: 'mfp' } : { k: 'meal', slot: p.slot });
+  const when = p.part ? mealWhen(p.slot, logged ?? undefined) : null,
+    at = when ? (when.at ?? '') : p.at;
+  const sub = logged
+    ? line(
+        when ? when.label : name,
+        logged.out || logged.nomac
+          ? 'no macros entered'
+          : `${kcal ? `${logged.kcal} kcal · ` : ''}${logged.p} g protein`,
+      )
+    : past
+      ? when
+        ? 'Not logged'
+        : undefined
+      : idea
+        ? idea.out
+          ? 'Idea: eating out'
+          : line(`Idea: ${idea.n}`, idea.note)
+        : 'No idea fits your preferences';
+  return (
+    <li className={`row meal${logged ? ' done' : ''}`}>
+      {p.readOnly ? (
+        <span className="rowbtn">
+          <At at={at} />
+          <TickBox on={!!logged} />
+          <span className="lbl">
+            <span className="what">{logged ? logged.n : when ? partLabel(p.slot) : `${name} · not logged`}</span>
+            <Meta area="eat" sub={logged ? sub : undefined} />
+          </span>
+        </span>
+      ) : (
+        <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={open}>
+          <At at={at} />
+          <TickBox on={!!logged} variant={logged ? undefined : 'dashed'} />
+          <span className="lbl">
+            <span className="what">
+              {logged ? logged.n : when ? partLabel(p.slot) : `${name} · not logged${past ? '' : ' yet'}`}
+            </span>
+            <Meta area="eat" sub={sub} />
+          </span>
+        </button>
+      )}
+      {shuffle ? (
+        <button
+          type="button"
+          className="iconbtn shuf"
+          aria-label={`Another idea for ${name.toLowerCase()}`}
+          onClick={() => {
+            shuffleIdea(p.d, p.slot);
+            setSaidOn(p.d);
+          }}
+        >
+          <Shuffle />
+        </button>
+      ) : null}
+      <span className="sr" role="status">
+        {said && idea && !logged ? (idea.out ? 'Idea: eating out' : `Idea: ${idea.n}`) : ''}
+      </span>
+    </li>
+  );
+}
+
+/** A row of a day saved as it was (frozen): what its record holds, ticked, with nothing to change. */
+function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
+  const label =
+    x.k === 'block' || x.k === 'marker'
+      ? x.k === 'block'
+        ? x.b.label
+        : x.label
+      : x.k === 'extra'
+        ? x.x.label
+        : x.k === 'meal'
+          ? SLOTN[x.slot]
+          : x.k === 'mfp'
+            ? 'MyFitnessPal totals'
+            : x.k === 'cardio'
+              ? cardioName(x)
+              : habitName(d, x.key);
+  // A meal shows a time only once had (Phase L3); its place in the list is its part of the day.
+  const at = x.k === 'meal' ? (readDay(d).meals?.[x.slot]?.at ?? '') : x.t;
+  return (
+    <li className={`row${'done' in x && x.done ? ' done' : ''}`}>
+      <At at={at} />
+      <TickBox on={'done' in x && x.done} />
+      <span className="lbl">
+        <span className="what">{label}</span>
+      </span>
+    </li>
+  );
+}
+/** A daily habit's name, for a saved day's row: as the day had it (kept in the ledger), and as its row said before it
+ *  was saved (Habits.tsx). */
+const habitName = (d: string, k: string): string =>
+  k === 'weigh' ? 'Morning weigh-in' : k === 'brisk' ? 'Brisk walking or cardio' : (habitLabel(d, k) ?? 'Habit');
+
+/** A cardio session's name: the plan's, or (one done without being planned) its activity. */
+function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
+  if (x.label) return x.label;
+  const a = x.log?.act ?? 'run';
+  return a === 'class' ? 'Class' : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[a];
+}
+/** What a cardio tick logged: "32 min · 5 km". */
+const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>
+  line(x.log?.mins ? `${x.log.mins} min` : '', x.log?.km ? `${x.log.km} km` : '');
+
+/**
+ * A cardio session (Phase L3, from the L4 cardio plan): a tick, as the owner decided (runs live in Strava), at its
+ * planned time (or the Planner's) until "When did you go?" gives it one; untick with Undo. Its menu is the cardio
+ * sheet (sheets/cardio.tsx), as on the Exercise tab.
+ */
+function CardioRow({ x, d, cls }: { x: Extract<Item, { k: 'cardio' }>; d: string; cls: string }): ReactNode {
+  const s = x.session,
+    what = s ?? x.log,
+    tap = (): void => {
+      if (what) A.toggleCardio(d, { id: x.id, act: what.act, ...(what.type ? { type: what.type } : {}) });
+    };
+  return (
+    <TickRow
+      on={x.done}
+      onTap={tap}
+      onMenu={() => openSheet({ k: 'cardioLog', d, id: x.id })}
+      label={cardioName(x)}
+      at={x.t}
+      sub={(x.done ? cardioDone(x) : line(s?.desc, x.t && x.e ? `${x.t}–${x.e}` : '')) || undefined}
+      area="train"
+      className={cls.trim() || undefined}
+      swipe={{ tick: { on: x.done, act: tap }, acts: [] }}
+    />
   );
 }

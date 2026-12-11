@@ -1,18 +1,17 @@
-// The week at a glance, on Progress: a grid of the seven days by area (plan, training, food, move, study), each day
-// drawn as a fill of what is done (review L6), and the week's targets against what is done so far. Tapping a day
-// opens it on Today.
+// The week at a glance, Week review on You (Phase L1; it was on Progress): a grid of the seven days by area (plan,
+// training, food, move, study), each day drawn as a fill of what is done (review L6), and the week's targets against
+// what is done so far. Tapping a day opens it on Today. Planning the week as Normal, Busy or Away moved to Plan week
+// (PlanWeek), opened from Today.
 import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
-import { tracking } from '../lib/plan.ts';
-import { cfg } from '../lib/docs.ts';
-import { weekChoices, weekDays, weekTargets } from '../lib/week.ts';
+import { weekStudy } from '../lib/dated.ts';
+import { weekDays, weekTargets } from '../lib/week.ts';
 import { PARTS } from '../components/Rings.tsx';
 import type { CSSProperties, ReactNode } from 'react';
-import { Bar, ChoiceRows, RowBtn } from '../components/ui.tsx';
-import * as A from '../lib/actions.ts';
-import { weekPlan } from '../lib/changes/plan.ts';
+import { Bar } from '../components/ui.tsx';
 import { ChevronLeft, ChevronRight } from '../components/icons.tsx';
 import { DAY, refocusThen, useRefocus } from '../components/TopBar.tsx';
+import { NavBar } from '../components/NavBar.tsx';
 
 /** Shown for nothing planned (read as "none" by screen readers). */
 const NONE = (
@@ -31,77 +30,72 @@ const Fill = ({ f }: { f: number }): ReactNode => (
   </span>
 );
 
+/** The arrows and the week's name, over Week review and Plan week: changing week keeps the focus on the same arrow.
+ *  The week is theirs (ui.week): the day on Today stays where it was (L1 r1a #1). */
+export function WeekNav({ ws }: { ws: string }): ReactNode {
+  return (
+    <div className="weeknav">
+      <button
+        type="button"
+        className="wkarrow"
+        aria-label="Previous week"
+        onClick={refocusThen('.weeknav [aria-label="Previous week"]', () => setUi({ week: addD(ws, -7) }))}
+      >
+        <ChevronLeft />
+      </button>
+      <h2 className="num" tabIndex={-1}>
+        {`Week of ${fmtD(ws)}`}
+      </h2>
+      <button
+        type="button"
+        className="wkarrow"
+        aria-label="Next week"
+        onClick={refocusThen('.weeknav [aria-label="Next week"]', () => setUi({ week: addD(ws, 7) }))}
+      >
+        <ChevronRight />
+      </button>
+    </div>
+  );
+}
+
+/** The Week review page (#you/week), opened from You. */
+export function WeekReviewPage(): ReactNode {
+  return (
+    <>
+      <NavBar title="Week review" />
+      <Week />
+    </>
+  );
+}
+
 export function Week(): ReactNode {
-  const d = ui.date,
-    ws = wkStart(d),
+  const ws = wkStart(ui.week),
+    d = ws,
     t = today(),
     { parts, days } = weekDays(d),
     targets = weekTargets(d),
-    study = tracking().study,
-    thisWeek = ws === wkStart(t),
-    plan = weekPlan(ws, t),
-    dayShare = (cfg().settings.studyMin * 60) / 7;
+    // The week as it was (Phase I): study tracked then, and that week's target.
+    { on: study, dayShare } = weekStudy(d),
+    thisWeek = ws === wkStart(t);
   useRefocus();
   // Changing week or day redraws the page: put the focus back on the same arrow, the heading, or the day opened.
   const goDay = (x: string) =>
-      refocusThen(DAY, () => {
-        setUi({ date: x, gymStep: 0 });
-        go('today');
-      }),
-    // The heading names the week (Progress's hero above already says "This week"), so the question needn't.
-    ask = 'Plan the week as';
+    refocusThen(DAY, () => {
+      setUi({ date: x, gymStep: 0 });
+      go('today');
+    });
   return (
     <>
-      <div className="weeknav">
-        <button
-          type="button"
-          className="wkarrow"
-          aria-label="Previous week"
-          onClick={refocusThen('.weeknav [aria-label="Previous week"]', () => setUi({ date: addD(ws, -7) }))}
-        >
-          <ChevronLeft />
-        </button>
-        <h2 className="num" tabIndex={-1}>
-          {`Week of ${fmtD(ws)}`}
-        </h2>
-        <button
-          type="button"
-          className="wkarrow"
-          aria-label="Next week"
-          onClick={refocusThen('.weeknav [aria-label="Next week"]', () => setUi({ date: addD(ws, 7) }))}
-        >
-          <ChevronRight />
-        </button>
-      </div>
+      <WeekNav ws={ws} />
       {thisWeek ? null : (
         <button
           type="button"
           className="btn sm tonal self-start"
-          onClick={refocusThen('.weeknav h2', () => setUi({ date: t }))}
+          onClick={refocusThen('.weeknav h2', () => setUi({ week: wkStart(t) }))}
         >
           Back to this week
         </button>
       )}
-      {addD(ws, 6) >= t ? (
-        <section className="tsec tight" aria-labelledby="wp-h">
-          <div className="secth">
-            <h2 id="wp-h" className="over">
-              {ask}
-            </h2>
-          </div>
-          <ChoiceRows label={ask} className="group">
-            {weekChoices(ws).map((x) => (
-              <RowBtn
-                key={x.v}
-                title={x.l}
-                meta={x.meta}
-                checked={plan === x.v}
-                onClick={() => (plan === x.v ? undefined : A.planWeek(ws, x.v))}
-              />
-            ))}
-          </ChoiceRows>
-        </section>
-      ) : null}
       <section className="tsec weekgrid-card" aria-label="Each day">
         <div className="surf weekgrid-wrap">
           <table className="weekgrid">

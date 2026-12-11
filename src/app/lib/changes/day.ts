@@ -1,15 +1,18 @@
 // Changes to one day: ticking things off, extras added for the day, skipping or moving, and the day's numbers.
 // Every function takes the day it changes ("YYYY-MM-DD") and saves it.
-import { dow, fmtD, mins, uid } from '../../../shared/model/dates.ts';
+import { fmtD, mins, uid } from '../../../shared/model/dates.ts';
 import type { Block, Kind, Off } from '../../../shared/model/types.ts';
-import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
+import { cfg, editDay, readDay, saveDay } from '../docs.ts';
 import { blockMinutes } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
-import { MAX_EXTRA } from '../../../shared/model/defaults.ts';
+import { templateOn } from '../history.ts';
+import { plansOn } from '../studyplans.ts';
+import { pomMinutes, type Session } from '../studylog.ts';
+import { logSession } from './study.ts';
 import { MAX_HABIT_NUM } from '../../../shared/model/validate.ts';
 
-const blockOn = (day: string, id: string): Block | undefined =>
-  (cfg().schedule[dow(day)] ?? []).find((x) => x.id === id);
+/** A block of the plan in effect on the day (Phase I): a past day's own blocks, as they were then. */
+const blockOn = (day: string, id: string): Block | undefined => templateOn(cfg(), day).find((x) => x.id === id);
 
 /** Ticks or unticks a block from the weekly schedule. Returns whether it is now ticked (null if there is no such block). */
 export function tick(day: string, id: string): boolean | null {
@@ -122,15 +125,10 @@ export function addItem(day: string, o: NewItem): Outcome {
   if (!label) return refuse('Give it a name');
   const m = mins(o.s, o.e) || o.mins || 0;
   if (o.kind === 'study' && !m) return refuse('Add times or minutes so the study hours count');
-  if (o.day != null || o.weekly) {
-    const b: Block = { id: uid(), s: o.s, e: o.e, label, kind: o.kind };
-    if (!mins(o.s, o.e) && m) b.m = m;
-    (cfg().schedule[o.day ?? dow(day)] ??= []).push(b);
-    save('cfg');
-  } else {
-    (editDay(day).extra ??= []).push({ id: uid(), label, kind: o.kind, mins: m, s: o.s, e: o.e });
-    saveDay(day);
-  }
+  // Every week (o.weekly or o.day) is a change to the weekday, made in actions.ts through weekplan.ts (Phase I).
+  if (o.day != null || o.weekly) return refuse('Add it to every week from Your week');
+  (editDay(day).extra ??= []).push({ id: uid(), label, kind: o.kind, mins: m, s: o.s, e: o.e });
+  saveDay(day);
   return done;
 }
 export function saveExtra(day: string, id: string, o: { label: string; s: string; e: string }): Outcome {
@@ -203,12 +201,23 @@ const hhmm = (ms: number): string => {
 export const RUN_MAX = 12 * 60;
 
 /** Starts the study timer on a day, for a study block or extra (`id`) and a subject, unless one is already running.
- *  Returns whether it started. */
-export function startRun(day: string, now: number, id?: string, sub?: string): boolean {
+ *  Phase L5: for a study plan (`p`), and in 25/5 mode (`pom`). Returns whether it started. */
+export function startRun(
+  day: string,
+  now: number,
+  id?: string,
+  sub?: string,
+  o: { p?: string; pom?: boolean } = {},
+): boolean {
   if (readDay(day).run) return false;
   const run: NonNullable<ReturnType<typeof readDay>['run']> = { at: now };
   if (id) run.id = id;
   if (sub?.trim()) run.sub = sub.trim().slice(0, 40);
+  if (o.p && plansOn(day).some((x) => x.id === o.p)) run.p = o.p;
+  if (o.pom) run.pom = 1;
+  // Started for study already logged (ticked, or done): the timer's time is added to it, never put in its place.
+  const rec = readDay(day);
+  if (id && (rec.t?.[id]?.k === 'study' || (rec.extra ?? []).some((x) => x.id === id && x.done))) run.had = 1;
   editDay(day).run = run;
   saveDay(day);
   return true;
@@ -220,46 +229,26 @@ export function discardRun(day: string): void {
   saveDay(day);
 }
 /**
- * Stops the study timer on the day it started and logs the time, from 1 minute up to RUN_MAX. Started for a study
- * block, it ticks that block with the real minutes; for extra study, it marks that done with the real minutes. If
- * either was ticked while the timer ran, the timer's time replaces what was there, so nothing counts twice. Otherwise
- * (no block, or the block was skipped or moved) it adds a done study session at the times it ran. Returns the minutes logged, or null if nothing ran or
- * the day is too full to add a session to (the timer then keeps running).
+ * Stops the study timer on the day it started and logs the time, from 1 minute up to RUN_MAX, with when it really
+ * started and finished (Phase L5, changes/study.ts logSession): on the study block or extra study it was started for
+ * (if either was ticked while the timer ran, the timer's time replaces what was there, so nothing counts twice), else
+ * on the planned study block of its plan it overlaps, else as a session of its own at the times it ran. In 25/5 mode
+ * only the study parts count. Returns the minutes logged, or null if nothing ran or the day is too full to add a
+ * session to (the timer then keeps running).
  */
 export function stopRun(day: string, now: number): number | null {
   const run = readDay(day).run;
   if (!run) return null;
-  const m = Math.min(RUN_MAX, Math.max(1, Math.round((now - run.at) / 60000)));
-  const seen = readDay(day),
-    b = run.id ? blockOn(day, run.id) : undefined,
-    blockOk = !!b && b.kind === 'study' && !seen.skip?.[b.id],
-    xi = run.id ? (seen.extra ?? []).findIndex((e) => e.id === run.id && e.kind === 'study') : -1;
-  if (!blockOk && xi < 0 && (seen.extra ?? []).length >= MAX_EXTRA) return null;
-  const r = editDay(day);
-  delete r.run;
-  const x = xi >= 0 ? r.extra?.[xi] : undefined;
-  if (b && blockOk) {
-    (r.t ??= {})[b.id] = { m, k: 'study', l: b.label, ...(run.sub ? { sub: run.sub } : {}) };
-  } else if (x) {
-    x.done = true;
-    x.mins = m;
-    if (run.sub) x.sub = run.sub;
-  } else {
-    const end = run.at + m * 60000,
-      sameDay = new Date(end).toDateString() === new Date(run.at).toDateString();
-    (r.extra ??= []).push({
-      id: uid(),
-      label: run.sub || 'Study session',
-      mins: m,
-      kind: 'study',
-      s: hhmm(run.at),
-      e: sameDay ? hhmm(end) : '',
-      done: true,
-      ...(run.sub ? { sub: run.sub } : {}),
-    });
-  }
-  saveDay(day);
-  return m;
+  const wall = Math.min(RUN_MAX * 60000, Math.max(0, now - run.at)),
+    m = run.pom ? Math.max(1, pomMinutes(wall)) : Math.min(RUN_MAX, Math.max(1, Math.round((now - run.at) / 60000))),
+    // At least the minutes logged (a 25/5 session stopped within its first minute still logs one).
+    end = run.at + Math.max(run.pom ? wall : 0, m * 60000);
+  const ses: Session = { s: hhmm(run.at), e: hhmm(end), m };
+  if (run.id) ses.id = run.id;
+  if (run.p) ses.p = run.p;
+  if (run.sub) ses.sub = run.sub;
+  if (run.had) ses.had = true;
+  return logSession(day, ses, true) ? m : null;
 }
 /** Changes the subject of the running timer ('' for none). */
 export function setRunSub(day: string, sub: string): void {

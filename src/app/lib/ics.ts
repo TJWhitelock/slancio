@@ -2,6 +2,7 @@
 // so the phone's own calendar gives reminders. Nothing is sent anywhere; the person saves or shares the file.
 import { addD, dow, mins } from '../../shared/model/dates.ts';
 import type { Block, Cfg } from '../../shared/model/types.ts';
+import { allExams, examTitle, studyPlansOf } from '../../shared/model/studyplans.ts';
 import { hiddenKind } from './plan.ts';
 
 /** Escape text for a calendar field: backslash, semicolon, comma and new lines. */
@@ -34,7 +35,8 @@ const ALARM = new Set(['study', 'gym']);
 /**
  * One repeating event per timed block, starting on its first day on or after `from` and repeating weekly
  * until `until` (inclusive). Times are "floating", so they stay at the same clock time wherever the phone is.
- * Reminders ("note") and free time are left out; gym and study get a reminder 10 minutes before.
+ * Reminders ("note") and free time are left out; gym and study get a reminder 10 minutes before. Study blocks of
+ * every study plan are in the schedule; each plan's exams are added as all-day events (Phase L5).
  */
 export function buildIcs(c: Cfg, from: string, until: string, now: Date): string {
   const L: string[] = [
@@ -71,6 +73,26 @@ export function buildIcs(c: Cfg, from: string, until: string, now: Date): string
       L.push('END:VEVENT');
     }
   }
+  // Phase L5: every study plan's exams from the first day to the last, as all-day events (each plan's name, and the exam's).
+  if (!hiddenKind('study', c.settings.track))
+    for (const { plan, exam } of allExams(studyPlansOf(c.settings))) {
+      // Within the calendar's span, as the blocks are (L5 r1 #12).
+      if (exam.date < from || exam.date > until) continue;
+      // Named as the app names it: "Exam · Practice Exam: Part A"; the single exam from before keeps its old name, or
+      // none (L5 r1 #1).
+      const title = examTitle(plan, exam, c.settings.examName),
+        label = exam.name ? `Exam · ${plan.name}: ${exam.name}` : title ? `Exam · ${title}` : 'Exam',
+        next = addD(exam.date, 1).replace(/-/g, '');
+      L.push(
+        'BEGIN:VEVENT',
+        `UID:exam-${plan.id}-${exam.id}@slancio`,
+        `DTSTAMP:${dtstamp}`,
+        `DTSTART;VALUE=DATE:${exam.date.replace(/-/g, '')}`,
+        `DTEND;VALUE=DATE:${next}`,
+        fold(`SUMMARY:${icsText(label)}`),
+        'END:VEVENT',
+      );
+    }
   L.push('END:VCALENDAR');
   return `${L.join('\r\n')}\r\n`;
 }

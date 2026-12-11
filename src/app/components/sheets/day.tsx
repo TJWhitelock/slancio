@@ -1,12 +1,15 @@
-// Sheets for the day on screen: a day off, a schedule row's menu, a schedule block or an extra, moving study, and
-// adding things.
+// Sheets for the day on screen: a day off, a schedule row's menu, a schedule block or an extra, and adding things.
+// Moving a workout or study is in plan.tsx.
 import { useState, type ReactNode } from 'react';
-import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../../shared/model/dates.ts';
-import { KINDS, OFFS } from '../../../shared/model/defaults.ts';
-import type { Block, Kind } from '../../../shared/model/types.ts';
+import { addD, dayFull, dow, fmtD, hm, num, today } from '../../../shared/model/dates.ts';
+import { CLASS_ID, KINDS, OFFS } from '../../../shared/model/defaults.ts';
+import type { When } from '../../lib/workplan.ts';
+import type { Block, Extra, Kind } from '../../../shared/model/types.ts';
+import { templateOn } from '../../lib/history.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blockMinutes, hiddenKind, isReminder, tracking } from '../../lib/plan.ts';
+import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
+import { trackingOn } from '../../lib/dated.ts';
 import { closeSheet, go, openSheet, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import { ChoiceField, TimeField } from '../pickers.tsx';
@@ -20,7 +23,8 @@ import { ClearsSets, Gone, KindSelect } from './parts.tsx';
 /** A way of adding: a sheet of its own, or (the body log) a page. */
 type AddPath = { l: string; meta?: string } & ({ to: Sheet } | { page: string });
 export function addPaths(d: string): AddPath[] {
-  const tr = tracking(),
+  // What the day tracked (I-int r3): a day gone by offers what it had then.
+  const tr = trackingOn(d),
     rec = readDay(d),
     todo: AddPath[] = rec.off ? [] : [{ l: 'To-do', meta: 'Just this day, or every week', to: { k: 'addItem' } }];
   // A day to come has had no food, weigh-in or study yet: only something to do can be added to it.
@@ -112,6 +116,19 @@ export function ExtraSheet({ id }: { id: string }): ReactNode {
       size="full"
     >
       {extra.kind === 'study' && extra.done ? <StudyTime id={extra.id} cur={extra.mins} full={0} /> : null}
+      {/* The hero's "···" leads here for something added to the day: it can be ticked here too (L1 r1a #3). */}
+      {extra.done || extra.kind === 'gym' || isReminder(extra.kind) ? null : (
+        <button
+          type="button"
+          className="btn tonal"
+          onClick={() => {
+            A.tickExtra(extra.id);
+            closeSheet();
+          }}
+        >
+          Mark as done
+        </button>
+      )}
       <Input label="Name" value={label} onChange={setLabel} max={80} />
       <Times s={s} e={e} setS={setS} setE={setE} startOptional />
       <button type="button" className="btn text bad" onClick={() => A.removeExtra(extra.id)}>
@@ -127,20 +144,50 @@ export function ExtraSheet({ id }: { id: string }): ReactNode {
  */
 export function BlockMenuSheet({ id }: { id: string }): ReactNode {
   const day = dow(ui.date),
-    block = (cfg().schedule[day] ?? []).find((x) => x.id === id),
-    [step, setStep] = useState<'' | 'time' | 'delete' | 'rest'>('');
+    // The day's own plan (Phase I): a day gone by has the blocks it had then.
+    block = templateOn(cfg(), ui.date).find((x) => x.id === id),
+    moved = block ? undefined : (readDay(ui.date).extra ?? []).find((x) => x.id === id && x.kind === 'gym'),
+    [step, setStep] = useState<'' | 'time' | 'delete' | 'rest' | 'when'>('');
+  if (moved) return <GymExtraMenu x={moved} />;
   if (!block) return <Gone />;
   const rec = readDay(ui.date),
     DAY = dayFull(day),
     tickable = block.kind !== 'gym' && !isReminder(block.kind),
     studied = block.kind === 'study' ? rec.t?.[block.id] : undefined,
     // Said of the day it is about: "today" only on today.
-    rest = ui.date === today() ? 'Not training today' : 'No workout this day';
+    rest = ui.date === today() ? 'Not training today' : 'No workout this day',
+    // A workout chosen for a day to come (only older versions did that) can be taken off before its day (L1 r1b #5).
+    ahead = block.kind === 'gym' && ui.date > today() && isWorkout(rec.gym?.choice),
+    // Phase L3: "When did you go?" for something ticked off without a timer (study has its own: the timer and Log
+    // time), and for the class or a workout finished without the app's timer.
+    tk = rec.t?.[block.id],
+    g = rec.gym,
+    when: When | null =
+      tk && tickable && block.kind !== 'study'
+        ? { k: 'tick', id: block.id, mins: blockMinutes(block) }
+        : block.kind === 'gym' && g?.done && g.choice !== 'none' && (g.choice === CLASS_ID || !(g.s && g.e))
+          ? { k: 'gym', mins: blockMinutes(block) || 60 }
+          : null,
+    wentAt = when ? ((when.k === 'tick' ? tk?.s : g?.s) ?? block.s) : '';
   return (
     <SheetPage title={block.label}>
       <div className="list">
         {studied ? <RowBtn title="Time studied" value={hm(studied.m)} chevron onClick={() => setStep('time')} /> : null}
-        {block.kind === 'gym' ? (
+        {when ? (
+          <RowBtn title="When did you go?" value={wentAt || 'Not set'} chevron onClick={() => setStep('when')} />
+        ) : null}
+        {/* The hero's "···" leads here, so its block can be ticked here too (L1 r1a #3). */}
+        {tickable && !rec.t?.[block.id] ? (
+          <RowBtn
+            title="Mark as done"
+            onClick={() => {
+              A.tick(block.id);
+              closeSheet();
+            }}
+          />
+        ) : null}
+        {ahead ? <RowBtn title="Clear the chosen workout" onClick={() => A.train('')} /> : null}
+        {block.kind === 'gym' && !ahead ? (
           <>
             {/* A workout starts only on today: another day's menu offers no other one to start. */}
             {ui.date === today() ? (
@@ -154,12 +201,12 @@ export function BlockMenuSheet({ id }: { id: string }): ReactNode {
           </>
         ) : null}
         {tickable ? <RowBtn title="Skip today" onClick={() => A.skipToday(block.id)} /> : null}
-        {tickable && block.kind === 'study' ? (
+        {block.kind === 'study' || block.kind === 'gym' ? (
           <RowBtn
-            title="Move today"
-            meta="To another day this week"
+            title="Move…"
+            meta="Just this week, or every week"
             chevron
-            onClick={() => openSheet({ k: 'moveStudy', id: block.id })}
+            onClick={() => openSheet({ k: 'move', id: block.id, d: ui.date })}
           />
         ) : null}
         <RowBtn title={`Edit ${DAY}s…`} chevron onClick={() => openSheet({ k: 'block', id: block.id, weekday: day })} />
@@ -167,6 +214,9 @@ export function BlockMenuSheet({ id }: { id: string }): ReactNode {
       </div>
       <Step open={step === 'time'} title="Time studied" onBack={() => setStep('')}>
         <StudyTime id={block.id} cur={studied?.m ?? 0} full={blockMinutes(block)} />
+      </Step>
+      <Step open={step === 'when'} title="When did you go?" onBack={() => setStep('')}>
+        {when ? <WhenBody what={when} at={wentAt} /> : null}
       </Step>
       <Step open={step === 'rest'} title={rest} onBack={() => setStep('')}>
         <ClearsSets />
@@ -176,6 +226,42 @@ export function BlockMenuSheet({ id }: { id: string }): ReactNode {
       </Step>
       <Step open={step === 'delete'} title="Delete" onBack={() => setStep('')}>
         <DeleteBody block={block} day={day} />
+      </Step>
+    </SheetPage>
+  );
+}
+
+/** The menu of a workout moved to the day (or added for it): it is the day's workout, so the workout's own options,
+ *  Move…, and putting it back on its own day (or, added for the day, taking it off). */
+function GymExtraMenu({ x }: { x: Extra }): ReactNode {
+  const [step, setStep] = useState<'' | 'rest'>(''),
+    on = ui.date === today(),
+    rest = on ? 'Not training today' : 'No workout this day',
+    home = x.from && x.src ? x.from : '';
+  return (
+    <SheetPage title={x.label}>
+      <div className="list">
+        {on ? (
+          <RowBtn title="Different workout today" chevron onClick={() => openSheet({ k: 'changeSession' })} />
+        ) : null}
+        <RowBtn title={rest} onClick={() => (A.setsLogged() ? setStep('rest') : A.train('none'))} />
+        <RowBtn
+          title="Move…"
+          meta="Just this week, or every week"
+          chevron
+          onClick={() => openSheet({ k: 'move', id: x.id, d: ui.date })}
+        />
+        <RowBtn
+          title={home ? `Put it back on ${dayFull(dow(home))}` : 'Remove from today'}
+          bad={!home}
+          onClick={() => A.removeGymExtra(x.id)}
+        />
+      </div>
+      <Step open={step === 'rest'} title={rest} onBack={() => setStep('')}>
+        <ClearsSets />
+        <button type="button" className="btn text bad" onClick={() => A.train('none')}>
+          {rest}
+        </button>
       </Step>
     </SheetPage>
   );
@@ -200,7 +286,7 @@ function DeleteBody({ block, day }: { block: Block; day: number }): ReactNode {
 /** Delete from a row's swipe: the same question as the row menu's Delete, in a sheet of its own (Cancel keeps it). */
 export function DeleteBlockSheet({ id }: { id: string }): ReactNode {
   const day = dow(ui.date),
-    block = (cfg().schedule[day] ?? []).find((x) => x.id === id);
+    block = templateOn(cfg(), ui.date).find((x) => x.id === id);
   if (!block) return <Gone />;
   return (
     <SheetPage title="Delete">
@@ -236,49 +322,6 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
       <button type="button" className="btn text bad" onClick={() => A.deleteBlock(day, block.id)}>
         {`Delete from ${DAY}`}
       </button>
-    </SheetPage>
-  );
-}
-
-export function MoveStudySheet({ id }: { id: string }): ReactNode {
-  const ws = wkStart(ui.date),
-    opts: string[] = [];
-  for (let i = 0; i < 7; i++) {
-    const x = addD(ws, i);
-    if (x !== ui.date && x >= today() && !readDay(x).off) opts.push(x);
-  }
-  return (
-    <SheetPage title="Move this study block">
-      <small>It stays on this week's list until it is done.</small>
-      <div className="list">
-        {opts.length ? (
-          opts.map((x) => <RowBtn key={x} title={fmtD(x)} onClick={() => A.moveStudy(id, x)} />)
-        ) : (
-          <small>No days left this week.</small>
-        )}
-        <RowBtn title="Skip it without moving" onClick={() => A.moveStudy(id, '')} />
-      </div>
-    </SheetPage>
-  );
-}
-
-/** Plan extra study for the day on screen, or (log) record study already done, which counts straight away. */
-export function AddStudySheet({ log = false }: { log?: boolean }): ReactNode {
-  const [v, setV] = useState('');
-  const isDone = log && ui.date <= today();
-  return (
-    <SheetPage
-      title={`${log ? 'Log study for' : 'Add study to'} ${fmtD(ui.date)}`}
-      save={{ l: log ? 'Log' : 'Add', on: () => A.addStudy(Number(v), isDone), off: !v.trim() }}
-    >
-      <div className="grid2">
-        {[30, 60, 90, 120].map((m) => (
-          <button type="button" key={m} className="btn tonal" onClick={() => A.addStudy(m, isDone)}>
-            {hm(m)}
-          </button>
-        ))}
-      </div>
-      <Input label="Or type the minutes" type="number" mode="numeric" step="1" value={v} onChange={setV} />
     </SheetPage>
   );
 }
@@ -394,7 +437,7 @@ function lastWeight(d: string): number | null {
 
 /** Logging the body: today's weigh-in, or the Body log page for measurements, photos and blood results. */
 export function BodySheet(): ReactNode {
-  const tr = tracking(),
+  const tr = trackingOn(today()),
     more = tr.body || cfg().flags.bloods;
   return (
     <SheetPage title="Log body" done>
@@ -446,5 +489,26 @@ export function WeighSheet({ d }: { d: string }): ReactNode {
         </button>
       ) : null}
     </SheetPage>
+  );
+}
+
+/** "When did you go?" (Phase L3): the time something ticked off without a timer really happened, so its row moves
+ *  there. It starts at the planned time. */
+function WhenBody({ what, at }: { what: When; at: string }): ReactNode {
+  const [v, setV] = useState(at);
+  return (
+    <>
+      <TimeField label="Time" value={v} onChange={setV} />
+      <small>Its row moves to this time. Nothing else changes.</small>
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          if (A.setWhen(what, v)) closeSheet();
+        }}
+      >
+        Save
+      </button>
+    </>
   );
 }

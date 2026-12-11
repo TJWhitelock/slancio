@@ -3,15 +3,15 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday } from './shell.ts';
+import { addToToday, openSettings, toTrends } from './shell.ts';
 
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
 const mode = (page: Page, m: 'ok' | 'down' | 'expired') => page.request.post('/__mode', { data: m });
-// Settings is the round initial button at the top of each tab; everything else is a tab.
-// Settings covers the tab bar, so going to a tab from Settings closes it first (Escape, as Done does).
+// Settings is a row on You, behind the round initial button at the top of each tab; everything else is a tab.
+// You and Settings cover the tab bar, so going to a tab from them closes them first (Escape, as Done does).
 const tab = async (page: Page, t: string): Promise<void> => {
-  if (t === 'Settings') return page.click('button[aria-label="Settings"]');
+  if (t === 'Settings') return openSettings(page);
   if (!(await page.locator('#tabs').count())) await page.keyboard.press('Escape');
   await page.click(`#tabs button:has-text("${t}")`);
 };
@@ -90,16 +90,16 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
     (await t.locator('text=Welcome to Slancio').count()) === 1,
   );
   await t.click('text=Build my plan');
-  check('set-up starts by asking what to track', (await t.locator('text=What to track').count()) === 1);
-  await t.click('button:has-text("Next")'); // to Your day
-  await t.click('button:has-text("Next")'); // to Training
-  await t.fill('input[placeholder="e.g. Pilates"]', 'Spin');
-  await t.click('button:has-text("Next")'); // to Your study
-  await t.getByLabel('Study hours a week').fill('5');
-  await t.click('button:has-text("Next")'); // to Goal and targets
-  await t.click('button:has-text("Next")'); // to Check your plan
-  check('set-up shows a plan preview before creating it', (await t.locator('text=Check your plan').count()) === 1);
+  // Phase L2: a short first run (a name and the areas), then each area's set-up on its own tab.
+  check('set-up starts by asking for a name', (await t.locator('text=Your name').count()) === 1);
+  await t.click('button:has-text("Next")'); // to Your areas
+  check('then which areas', (await t.locator('text=Your areas').count()) === 1);
   await t.click('text=Create my plan');
+  await t.waitForTimeout(1200);
+  await tab(t, 'Exercise');
+  await t.fill('input[placeholder="e.g. Pilates"]', 'Spin');
+  await t.locator('.setupcard').getByRole('button', { name: 'Done' }).click();
+  check('Exercise is set up in place', (await t.locator('.setupcard').count()) === 0);
   await t.waitForTimeout(1800);
   await tab(t, 'Today');
   const tomText = await t.innerText('body');
@@ -157,7 +157,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   }
 
   // Gym.
-  await tab(a, 'Train');
+  await tab(a, 'Exercise');
   check('the gym screen shows her workout', (await a.innerText('#app')).includes(MARK.workout));
   await a.click('button:has-text("Start workout")');
   const kg1 = a.getByLabel(/ set 1 weight in kg$/);
@@ -173,12 +173,20 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.getByRole('button', { name: 'Minimise workout' }).click();
 
   // Food, offline and then back online.
-  await tab(a, 'Eat');
-  const firstMeal = (p: Page) => p.locator('ul.meals li.row > button.rowbtn').first();
-  if ((await firstMeal(a).getAttribute('aria-pressed')) === 'true') await firstMeal(a).click(); // start from not had
-  await expect(firstMeal(a)).toHaveAttribute('aria-pressed', 'false');
+  await tab(a, 'Diet');
+  // A meal is an idea until it is logged (Phase I): its row opens its sheet, and "I had the idea" logs it.
+  const firstMeal = (p: Page) => p.locator('ul.meals li.row').first();
+  if (await firstMeal(a).evaluate((li) => li.classList.contains('done'))) {
+    await firstMeal(a).locator('button.rowbtn').click(); // start from not had
+    await a.locator('#sheet').getByRole('button', { name: 'Not had after all' }).click();
+  }
+  await expect(firstMeal(a)).not.toHaveClass(/\bdone\b/);
   await mode(a, 'down');
-  await firstMeal(a).click();
+  await firstMeal(a).locator('button.rowbtn').click();
+  await a
+    .locator('#sheet')
+    .getByRole('button', { name: /^I had the idea/ })
+    .click();
   await a.waitForTimeout(2500);
   await tab(a, 'Settings');
   await a.click('text=Backup and export');
@@ -192,29 +200,34 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   );
   await bp.reload();
   await bp.waitForTimeout(1500);
-  await tab(bp, 'Eat');
-  check('the other phone gets the meal logged offline', (await firstMeal(bp).getAttribute('aria-pressed')) === 'true');
+  await tab(bp, 'Diet');
+  check(
+    'the other phone gets the meal logged offline',
+    await firstMeal(bp).evaluate((li) => li.classList.contains('done')),
+  );
 
-  // Progress and body log.
-  await tab(a, 'Progress');
-  await a.click('.seg button:has-text("Trends")');
+  // Trends (Progress's charts, on You since Phase L1) and the body log.
+  await toTrends(a);
   await a.click('button[aria-label="Log body"] >> nth=0');
   await a.click('#sheet button:has-text("Measurements, photos")');
   await a.fill('input[aria-label^="Weight on"]', '58.4');
   await a.press('input[aria-label^="Weight on"]', 'Enter');
   await a.fill('label:has-text("Waist (cm)") input', '70');
   await a.click('button:has-text("Save for") >> nth=0');
-  await a.click('button[aria-label="Back to Progress"]');
+  await a.click('button[aria-label="Back to Trends"]');
   await a.waitForTimeout(300);
   check('weight shows on the chart', (await a.locator('.chart svg[aria-label="Weight trend"]').count()) === 1);
 
   // More: editors and sheets.
   await tab(a, 'Settings');
-  await a.getByRole('button', { name: /^Schedule/ }).click();
+  // Phase L2: the week's schedule opens from the Planner group's rows (Work, Wake and bed, Gym and class times).
+  await a.getByRole('button', { name: /^Wake and bed/ }).click();
+  await a.getByRole('button', { name: /^Monday/ }).click();
   await a.click('ul.rows li.row > button.rowbtn >> nth=0');
   await a.keyboard.press('Escape');
   await a.waitForTimeout(200);
   check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
+  await a.getByRole('button', { name: 'Back to Your week' }).click();
   await a.getByRole('button', { name: 'Back to Settings' }).click();
   const bg = async () =>
     (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).trim();
@@ -284,7 +297,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   const [, dk] = await phone(browser, baseURL, alex, errors, true);
   await dk.goto('/');
   await dk.waitForTimeout(1500);
-  await tab(dk, 'Train');
+  await tab(dk, 'Exercise');
 
   // A shared phone: Sam signs in on Alex's phone without her signing out.
   await ca.addCookies([{ name: 'testuser', value: samEmail, url: baseURL }]);

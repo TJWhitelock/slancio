@@ -70,7 +70,8 @@ test('a swipe right ticks a row (and unticks a done one); a swipe left shows its
   // So does a tap anywhere else.
   await swipe(page, block(page), -170);
   await expect(tray.getByRole('button', { name: 'Skip today' })).toBeVisible();
-  await page.locator('h1').first().tap();
+  // (The line at the top of the tab: since Phase L1 the tab's h1 is for screen readers only.)
+  await page.locator('#app .pagehead .ctx').tap();
   await expect(page.locator('.swa')).toHaveCount(0);
   // Skip today.
   await swipe(page, block(page), -170);
@@ -163,6 +164,9 @@ test('a workout row: a swipe left offers the workout menu’s options, a swipe r
   await expect(gymRow(page)).not.toContainText('Not training today');
   // Wednesday, to come: no other workout to start there, only "No workout this day" and Delete.
   await page.locator('.daynav .dayb').nth(2).click();
+  // Since the L6 merge this day's page is longer: scrolled only just into view, the workout row sits under the tab bar,
+  // which takes the touch. Centred, the swipe lands on the row (the swipe itself is what is tested here).
+  await gymRow(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await swipe(page, gymRow(page), -200);
   await expect(tray.getByRole('button', { name: 'No workout this day' })).toBeVisible();
   await expect(tray.getByRole('button', { name: 'Delete' })).toBeVisible();
@@ -182,14 +186,14 @@ test('every swipe action is in the row menu too (the "···", a hold, the conte
   const tray = study.locator('.swa');
   for (const n of ['Skip today', 'Move…', 'Delete']) await expect(tray.getByRole('button', { name: n })).toBeVisible();
   await tray.getByRole('button', { name: 'Move…' }).tap();
-  await expect(sheet(page).getByRole('heading', { name: 'Move this study block' })).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Move Study' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
   // The focus comes back to the row (the action's button has gone).
   await expect(study.locator('button.rowbtn')).toBeFocused();
   // ...and in its "···" menu.
   await study.getByRole('button', { name: 'Options for Study' }).click();
-  for (const n of ['Skip today', /^Move today/, 'Delete'])
+  for (const n of ['Skip today', /^Move…/, 'Delete'])
     await expect(sheet(page).getByRole('button', { name: n })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
@@ -288,7 +292,8 @@ test('H review: at 320px with large text a workout row still shows when open, an
   expect(g.shown).toBeGreaterThanOrEqual(40);
   expect(g.left).toBeGreaterThanOrEqual(0);
   expect(g.narrow).toBeGreaterThanOrEqual(44);
-  await page.locator('h1').first().tap();
+  // (The line at the top of the tab: since Phase L1 the tab's h1 is for screen readers only.)
+  await page.locator('#app .pagehead .ctx').tap();
   // A note added to the day: its one action is named for what it does (H r1 #6).
   const note = row(page, 'Fixturenote');
   await swipe(page, note, -170);
