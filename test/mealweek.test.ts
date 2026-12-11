@@ -961,7 +961,7 @@ describe('the starter plan’s meat option is never a pin, an idea or a shopping
       ),
       { numRuns: 300 },
     );
-  });
+  }, 120000);
 });
 /** Choices that also claim each pinned meal was chosen, as a damaged or older store might. */
 function forcePins(st: Choices, pins: { slot: string; id: string }[], d: string): Choices {

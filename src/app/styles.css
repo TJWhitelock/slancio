@@ -1143,7 +1143,7 @@ ul.plans{list-style:none;margin:0;padding:0;background:var(--surface);border-rad
 .plancard .phead .pname .pdot{margin-right:var(--s2);vertical-align:.05em}
 .plancard .phead .ptgt{flex:0 1 auto;font-size:var(--t-sub);color:var(--ink2)}
 .plancard .bar b{background:var(--c)}
-.plancard .pline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 var(--s3);font-size:var(--t-sub);color:var(--ink2)}
+.plancard .pline{display:flex;flex-direction:column;align-items:flex-start;font-size:var(--t-sub);color:var(--ink2)}
 .plancard .pline .textbtn{font-size:var(--t-sub);padding:0 var(--s2);margin-right:calc(-1 * var(--s2))}
 .plancard .np{display:inline-flex;align-items:center;flex-wrap:wrap}
 ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:var(--s2)}

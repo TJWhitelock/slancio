@@ -42,8 +42,14 @@ test('in a sheet, a choice opens its list as a second step, by tap and by keyboa
   await field.click();
   const opts = list.getByRole('radio');
   for (const b of await opts.all()) expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  const marks = await opts.evaluateAll((els) => els.map((e) => getComputedStyle(e, '::after').content));
-  expect(marks.filter((m) => m !== 'none')).toHaveLength(1);
+  // The mark is drawn once the list has its choice: wait for it rather than look the instant the list opens.
+  await expect
+    .poll(async () =>
+      (await opts.evaluateAll((els) => els.map((e) => getComputedStyle(e, '::after').content))).filter(
+        (m) => m !== 'none',
+      ),
+    )
+    .toHaveLength(1);
   await expect(list.getByRole('radio', { checked: true })).toHaveText(/^Study/);
   // Keyboard: arrows move the choice, keep the list open and keep focus on it; Escape goes back to the form.
   await expect(list.getByRole('radio', { checked: true })).toBeFocused();

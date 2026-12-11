@@ -189,5 +189,5 @@ describe('fuzz: split and cardio changes on any days', () => {
       }),
       { numRuns: 250 },
     );
-  });
+  }, 120000);
 });

@@ -256,7 +256,13 @@ export const DAY_PAGES: Readonly<Record<string, 'gym' | 'food'>> = { exday: 'gym
 const dayPageOf = (p: string | null | undefined): 'gym' | 'food' | undefined =>
   p && Object.hasOwn(DAY_PAGES, p) ? DAY_PAGES[p] : undefined;
 /** A real day, written as the app writes days. */
-const isDay = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && addD(s, 0) === s;
+/** A real date from an address, written out again from the calendar (never the address's own text), or null. Keys
+ *  in the stored data are dates, so nothing from an address reaches them unchecked (CodeQL: remote property injection). */
+const dayOf = (s: string): string | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = addD(s, 0);
+  return d === s ? d : null;
+};
 /** Older names for a page, from before it was renamed: links and code using them still open it. */
 const ALIASES: Record<string, string> = {
   look: 'habits',
@@ -315,8 +321,10 @@ export function parseHash(hash: string): Route | null {
   const day = /^([a-z]+)\/day\/(\d{4}-\d{2}-\d{2})$/.exec(h),
     dayTab = day ? tabNamed(day[1] ?? '') : null,
     dayPage = Object.keys(DAY_PAGES).find((k) => DAY_PAGES[k] === dayTab);
-  if (day)
-    return dayPage && isDay(day[2] ?? '') ? { tab: 'today', settings: true, morePage: dayPage, date: day[2] } : null;
+  if (day) {
+    const date = dayPage ? dayOf(day[2] ?? '') : null;
+    return dayPage && date ? { tab: 'today', settings: true, morePage: dayPage, date } : null;
+  }
   if (h.startsWith('more/')) {
     // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is.
     const p = dayPageOf(pageName(h.slice(5))) ? null : pageName(h.slice(5)),
@@ -326,8 +334,10 @@ export function parseHash(hash: string): Route | null {
   }
   // Plan week on a week of its own (L1 r2 #6): #today/plan/2026-12-14, its Monday (any day of it reads as its week).
   const pw = /^today\/plan\/(\d{4}-\d{2}-\d{2})$/.exec(h)?.[1];
-  if (pw !== undefined)
-    return isDay(pw) ? { tab: 'today', settings: true, morePage: 'planweek', week: wkStart(pw) } : null;
+  if (pw !== undefined) {
+    const w = dayOf(pw);
+    return w ? { tab: 'today', settings: true, morePage: 'planweek', week: wkStart(w) } : null;
+  }
   // A tab's own page: #exercise/programme, #diet/ideas, #diet/shopping (or under an old name of the tab, #gym/programme).
   const m = /^([a-z]+)\/([a-z]+)$/.exec(h),
     of = m ? tabNamed(m[1] ?? '') : null;
