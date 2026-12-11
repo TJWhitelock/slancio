@@ -35,11 +35,12 @@ test('a line marks now: under what has started and above what is to come, only o
   // Read out as "Now, 15:10", and the time is on the line's flag.
   await expect(line).toContainText('Now, 15:10');
   await expect(line.locator('.nl')).toHaveText('15:10');
-  // Between lunch (12:30) and the snack (16:00) in the list...
+  // Between lunch and the snack in the list (Phase L3, on purpose: meals sit by part of the day with no clock time
+  // of their own, so the rows are told apart by name, not by their 12:30 and 16:00 any more)...
   const around = await line.evaluate((li) =>
-    [li.previousElementSibling, li.nextElementSibling].map((x) => x?.querySelector('.at')?.textContent?.trim()),
+    [li.previousElementSibling, li.nextElementSibling].map((x) => x?.querySelector('.what')?.textContent?.trim()),
   );
-  expect(around).toEqual(['12:30', '16:00']);
+  expect(around).toEqual(['Lunch · midday', 'Snack · between meals']);
   // ...and on screen: a 2px accent line drawn between the two rows.
   const box = await line.locator('.nl').evaluate((el) => {
     const r = el.getBoundingClientRect(),
@@ -98,7 +99,8 @@ test('the add button reaches every way of adding to the day, and the focus comes
     [/^To-do/, /^Add to your day$/],
     [/^Food/, /^Add food$/],
     [/^Weigh-in/, /^Morning weigh-in$/],
-    [/^Study time/, /^Log study for /],
+    // Phase L5: the Log time sheet (today's is "Log study time").
+    [/^Study time/, /^Log study (time$|for )/],
   ];
   await fab.click();
   await expect(sheet(page).getByRole('heading', { name: 'Add to today' })).toBeVisible();
@@ -158,7 +160,10 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   const strip = page.locator('.daynav');
   const days = strip.locator('.days .dayb');
   await expect(days).toHaveCount(7);
-  // The seven days fill the strip from edge to edge (no arrows beside them), each at least 44px wide.
+  // The seven days fill the strip between the week arrows at its ends (Phase L1). The arrows keep their 44px and the
+  // days give way first (L1 r1a #2), so each day is at least 40px wide here (43 at 390px; review-L1 checks smaller).
+  for (const a of ['Last week', 'Next week'])
+    expect((await strip.getByRole('button', { name: a }).boundingBox())?.width ?? 0, a).toBeGreaterThanOrEqual(44);
   const fit = await strip.evaluate((s) => {
     const b = [...s.querySelectorAll('.days .dayb')].map((x) => x.getBoundingClientRect()),
       r = (s.querySelector('.days') as Element).getBoundingClientRect(),
@@ -170,9 +175,10 @@ test('the week strip: seven days across the width, arrow keys to change day, and
       wide: r.width,
     };
   });
-  expect(fit.min).toBeGreaterThanOrEqual(44);
-  expect(fit.left).toBeLessThanOrEqual(20);
-  expect(fit.right).toBeLessThanOrEqual(20);
+  expect(fit.min).toBeGreaterThanOrEqual(40);
+  // Only an arrow (44px at most) between the days and each edge of the screen.
+  expect(fit.left).toBeLessThanOrEqual(44.5);
+  expect(fit.right).toBeLessThanOrEqual(44.5);
   const cur = strip.locator('.dayb[aria-current="true"]');
   const date = (plus: number) => String(day(plus, 9).getDate());
   // Each day says in words what its arc shows: the full date, today, and how much is done (or planned, to come).
@@ -206,11 +212,13 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   await expect(cur).toBeFocused();
   // Every day is still a stop for Tab, so nobody needs the arrow keys.
   expect(await days.evaluateAll((b) => b.map((x) => (x as HTMLElement).tabIndex))).toEqual([0, 0, 0, 0, 0, 0, 0]);
-  // The week buttons are there to see, labelled and big enough to tap.
+  // The week buttons are there to see, labelled and big enough to tap: at the strip's ends, as tall as the days, and
+  // as wide as the days leave them (41px at 390px; more than a 44px square in all).
   for (const n of ['Last week', 'Next week']) {
     const b = await strip.getByRole('button', { name: n }).boundingBox();
-    expect(b?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(b?.width ?? 0).toBeGreaterThanOrEqual(40);
     expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((b?.width ?? 0) * (b?.height ?? 0)).toBeGreaterThanOrEqual(44 * 44);
   }
   await strip.getByRole('button', { name: 'Next week' }).click();
   await expect(cur.locator('.dn')).toHaveText(date(7));
@@ -239,16 +247,14 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await page.click('#tabs button:has-text("Today")');
   const start = page.locator('#app').getByRole('button', { name: 'Start workout' });
   const gymRow = page.locator('ul.timeline li.row.gym');
-  /** Train for the day on screen offers no way to start or change a workout. */
-  const trainCannotStart = async (): Promise<void> => {
-    await page.click('#tabs button:has-text("Train")');
-    await expect(page.locator('#app').getByRole('button', { name: /^(Start |Log )/ })).toHaveCount(0);
-    await expect(
-      page.locator('#app').getByRole('button', { name: /^(Choose another|Not training today|Change or cancel)$/ }),
-    ).toHaveCount(0);
-    await expect(page.locator('#app')).not.toContainText('Or do a different one');
-    await expect(page.locator('#app .chips button.chip')).toHaveCount(0);
+  /** Exercise is about today whatever day Today shows (Phase L1): no day strip, and today's card. Today is back on
+   *  today after it, as Exercise put the day back. */
+  const exerciseIsToday = async (): Promise<void> => {
+    await page.click('#tabs button:has-text("Exercise")');
+    await expect(page.locator('.daynav')).toHaveCount(0);
+    await expect(page.locator('.traincard .over')).not.toHaveText(/^(Planned|Not finished|Rest day)$/);
     await page.click('#tabs button:has-text("Today")');
+    await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText('today');
   };
   // Monday, now past: what was logged still shows ("Not finished"), and opens to show the set, but nothing starts.
   await page.locator('.daynav .dayb').nth(0).click();
@@ -267,12 +273,15 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await sheet(page).locator('.sbody:not([hidden])').getByRole('button', { name: 'Cancel workout' }).click();
   await expect(sheet(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Set 1 done' })).toHaveCount(0);
+  // Out of workout mode on Monday's own Exercise page (L1 r1b #1), not today's tab.
+  await expect(page.locator('#app .navbar h1')).toHaveText(/^Exercise · Mon \d+ [A-Z][a-z]+$/);
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  // Monday's workout is back: open it again, from its page.
   await page.locator('.traincard').getByRole('button', { name: 'Open workout' }).click();
   await expect(page.getByRole('button', { name: 'Set 1 done' }).first()).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Minimise workout' }).click();
   await page.click('#tabs button:has-text("Today")');
-  await trainCannotStart();
+  await exerciseIsToday();
   // Last Sunday, past with nothing logged: "Planned: <workout>, no sets logged".
   await page.locator('.daynav').getByRole('button', { name: 'Last week' }).click();
   await page.locator('.daynav .dayb').nth(6).click();
@@ -290,12 +299,11 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await expect(sheet(page).getByRole('button', { name: 'No workout this day' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
-  await trainCannotStart();
+  await exerciseIsToday();
   // Today (Wednesday) still starts as before.
-  await page.getByRole('button', { name: 'Back to today' }).click();
   // (Here from its row: at 09:00 the hero is about the 12:00 block. On Monday the hero's own button started it.)
   await gymRow.locator('button.rowbtn').click();
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Train');
+  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
   await page.getByRole('button', { name: 'Start workout' }).click();
   await expect(page.getByRole('button', { name: 'Set 1 done' }).first()).toBeVisible();
   await page.context().close();

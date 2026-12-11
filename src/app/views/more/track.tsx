@@ -1,91 +1,121 @@
-// Settings: what you track. An area switched off is hidden everywhere and never counts; nothing in it is deleted.
+// Settings: what you track. The four areas (Phase L2: Exercise, Study, Diet, Planner, as chosen at the start), then
+// the smaller things tracked beside them, and how food is logged. An area switched off is hidden everywhere and never
+// counts; nothing in it is deleted. Switched on again, its set-up card comes back on its tab.
 import type { ReactNode } from 'react';
+import type { FoodTrack, SetupArea, Track as TrackSetting } from '../../../shared/model/types.ts';
+import { areaOn, SETUP_AREAS } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
-import type { FoodTrack, Track as TrackSetting } from '../../../shared/model/types.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 
-const AREAS: { k: 'train' | 'study' | 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
-  { k: 'train', t: 'Training', d: 'Workouts, classes and the Train tab' },
-  { k: 'study', t: 'Study', d: 'Study blocks, hours and targets' },
+/** The four areas, with what each brings. */
+export const AREAS: Record<SetupArea, { t: string; d: string }> = {
+  exercise: { t: 'Exercise', d: 'Workouts, classes, cardio and steps' },
+  study: { t: 'Study', d: 'Study plans, hours and exams' },
+  diet: { t: 'Diet', d: 'Meals, protein and your diet type' },
+  planner: { t: 'Planner', d: 'Your week: work, waking, bedtime and when you train' },
+};
+const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
   { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
   { k: 'weight', t: 'Weigh-ins', d: 'A morning weigh-in on your weigh days, and the weight trend' },
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every two weeks, and reminders for photos' },
 ];
-export const FOOD: { k: FoodTrack; t: string; d: string }[] = [
+export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
   { k: 'meals', t: 'Tick meals', d: 'Tick each meal from your plan, or log what you had' },
   { k: 'mfp', t: 'MyFitnessPal totals', d: 'Enter the day’s totals once a day; that is what counts' },
-  { k: 'off', t: 'Don’t track food', d: 'No meals, no Eat tab' },
 ];
 
-/** The switches and the food choice, shared with set-up. */
-export function TrackChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSetting>) => void }): ReactNode {
+/** One switch row in a list. */
+function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () => void }): ReactNode {
+  return (
+    <li className="row">
+      <button
+        type="button"
+        className="rowbtn"
+        role="switch"
+        aria-checked={p.on}
+        aria-labelledby={`trk-${p.id}`}
+        aria-describedby={`trk-${p.id}-d`}
+        onClick={p.flip}
+      >
+        <span className="lbl">
+          <b id={`trk-${p.id}`}>{p.t}</b>
+          <small id={`trk-${p.id}-d`}>{p.d}</small>
+        </span>
+        <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
+
+/** The four areas as switches: first run's "Your areas" and the top of this page. */
+export function AreaChoices({
+  on,
+  set,
+}: {
+  on: Record<SetupArea, boolean>;
+  set: (a: SetupArea, v: boolean) => void;
+}): ReactNode {
+  return (
+    <ul className="rows">
+      {SETUP_AREAS.map((a) => (
+        <SwitchRow key={a} id={a} t={AREAS[a].t} d={AREAS[a].d} on={on[a]} flip={() => set(a, !on[a])} />
+      ))}
+    </ul>
+  );
+}
+
+/** The smaller things tracked, and how food is logged while Diet is on. */
+function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSetting>) => void }): ReactNode {
   return (
     <>
       <ul className="rows">
-        {AREAS.map((a) => (
-          <li className="row" key={a.k}>
-            <button
-              type="button"
-              className="rowbtn"
-              role="switch"
-              aria-checked={t[a.k]}
-              aria-labelledby={`trk-${a.k}`}
-              aria-describedby={`trk-${a.k}-d`}
-              onClick={() => set({ [a.k]: !t[a.k] })}
-            >
-              <span className="lbl">
-                <b id={`trk-${a.k}`}>{a.t}</b>
-                <small id={`trk-${a.k}-d`}>{a.d}</small>
-              </span>
-              <span className={`switch${t[a.k] ? ' on' : ''}`} aria-hidden="true" />
-            </button>
-          </li>
+        {MORE.map((x) => (
+          <SwitchRow key={x.k} id={x.k} t={x.t} d={x.d} on={t[x.k]} flip={() => set({ [x.k]: !t[x.k] })} />
         ))}
       </ul>
-      <fieldset className="opts">
-        <legend>Food</legend>
-        {FOOD.map((f) => (
-          <label key={f.k} className="row">
-            <input type="radio" name="track-food" checked={t.food === f.k} onChange={() => set({ food: f.k })} />
-            <span className="lbl">
-              <b>{f.t}</b>
-              <small>{f.d}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
       {t.food === 'off' ? null : (
-        <ul className="rows">
-          <li className="row">
-            <button
-              type="button"
-              className="rowbtn"
-              role="switch"
-              aria-checked={t.kcal}
-              aria-labelledby="trk-kcal"
-              aria-describedby="trk-kcal-d"
-              onClick={() => set({ kcal: !t.kcal })}
-            >
-              <span className="lbl">
-                <b id="trk-kcal">Show calories</b>
-                <small id="trk-kcal-d">Off for protein only: no calorie numbers or target anywhere</small>
-              </span>
-              <span className={`switch${t.kcal ? ' on' : ''}`} aria-hidden="true" />
-            </button>
-          </li>
-        </ul>
+        <>
+          <fieldset className="opts">
+            <legend>Food</legend>
+            {FOOD.map((f) => (
+              <label key={f.k} className="row">
+                <input type="radio" name="track-food" checked={t.food === f.k} onChange={() => set({ food: f.k })} />
+                <span className="lbl">
+                  <b>{f.t}</b>
+                  <small>{f.d}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <ul className="rows">
+            <SwitchRow
+              id="kcal"
+              t="Show calories"
+              d="Off for protein only: no calorie numbers or target anywhere"
+              on={t.kcal}
+              flip={() => set({ kcal: !t.kcal })}
+            />
+          </ul>
+        </>
       )}
     </>
   );
 }
 
 export function Track(): ReactNode {
+  const c = cfg(),
+    on = Object.fromEntries(SETUP_AREAS.map((a) => [a, areaOn(a, c)])) as Record<SetupArea, boolean>;
   return (
     <>
       <NavBar title="What you track" />
-      <section className="card">
-        <TrackChoices t={cfg().settings.track} set={A.setTrack} />
+      <section className="card" aria-labelledby="trk-areas-h">
+        <h2 className="over" id="trk-areas-h">
+          Areas
+        </h2>
+        <AreaChoices on={on} set={A.setArea} />
+        <h2 className="over">Also track</h2>
+        <MoreChoices t={c.settings.track} set={A.setTrack} />
         <small>
           Switching something off hides it and stops it counting towards your day. Nothing is deleted: switch it back on
           and it is all still there.

@@ -9,7 +9,7 @@ import { addD, pad, pd, today } from '../../shared/model/dates.ts';
 import { fieldDate, monthGrid, monthTitle, spokenDate, validTime } from '../lib/pickers.ts';
 import { closeSheet, openSheet } from '../lib/ui.ts';
 import { RadioGrid } from './ui.tsx';
-import { ChevronLeft, ChevronRight } from './icons.tsx';
+import { ChevronDown, ChevronLeft, ChevronRight } from './icons.tsx';
 import { SheetPage, useStep } from './sheets/frame.tsx';
 
 const X = (): ReactNode => (
@@ -26,9 +26,24 @@ function FieldButton(p: {
   unset?: boolean;
   /** It opens a sheet of its own (on a page). */
   dialog?: boolean;
+  /** Drawn as a chip ("Subject A ⌄"), with no label above it: the study timer's subject (Phase L1). */
+  chip?: boolean;
   onClick: () => void;
 }): ReactNode {
   const id = useId();
+  if (p.chip)
+    return (
+      <button
+        type="button"
+        className="chip pickchip"
+        aria-label={`${p.label}: ${p.shown}`}
+        aria-haspopup={p.dialog ? 'dialog' : undefined}
+        onClick={p.onClick}
+      >
+        <span className="clip">{p.shown}</span>
+        <ChevronDown />
+      </button>
+    );
   return (
     <div className="f">
       <span id={`${id}l`}>{p.label}</span>
@@ -390,6 +405,7 @@ export function ChoiceField<T extends string>(p: {
   value: T;
   items: readonly { v: T; l: string; off?: boolean }[];
   onChange: (v: T) => void;
+  chip?: boolean;
 }): ReactNode {
   const [open, setOpen] = useState(false),
     id = useId();
@@ -416,6 +432,7 @@ export function ChoiceField<T extends string>(p: {
         shown={p.items.find((x) => x.v === p.value)?.l ?? 'Choose'}
         unset={!p.items.some((x) => x.v === p.value)}
         dialog={!st.inSheet}
+        chip={p.chip}
         onClick={() => (st.inSheet ? setOpen(true) : openSheet({ k: 'pick', id }))}
       />
       {st.body ? createPortal(list, st.body) : null}

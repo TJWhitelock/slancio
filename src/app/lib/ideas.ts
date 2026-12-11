@@ -1,0 +1,77 @@
+// Phase I, meals as ideas, on this phone: the ideas chosen for today to six days on (with their shuffles and "Eating
+// out") are kept here (storage IDEAS), not in the account: an idea is only a suggestion and nothing is logged until the
+// person says what they had. The logic is in mealweek.ts; this reads and keeps its state.
+import { today } from '../../shared/model/dates.ts';
+import type { Slot } from '../../shared/model/types.ts';
+import { cfg, readDay } from './docs.ts';
+import { emit } from './events.ts';
+import {
+  type Choices,
+  chooseIdeas,
+  type IdeaPrefs,
+  loadChoices,
+  loadIdeaPrefs,
+  mealRow,
+  nextShuffle,
+  resetChoices,
+  setEatingOut,
+} from './mealweek.ts';
+import { IDEAS, lsGet, lsPut } from './storage.ts';
+
+const EMPTY: Choices = { v: 3, days: {} };
+/** What is kept, or null when it is a newer version this app can't read (then it is never written over). */
+function stored(t: string): { st: Choices; writable: boolean } {
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(lsGet(IDEAS) ?? 'null');
+  } catch {
+    raw = null;
+  }
+  const st = loadChoices(raw, t);
+  return st ? { st, writable: true } : { st: EMPTY, writable: raw == null };
+}
+function keep(st: Choices, writable: boolean): void {
+  if (writable) lsPut(IDEAS, JSON.stringify(st));
+}
+
+/** The meal preferences (with old planned meals as pins until they are saved). */
+export const ideaPrefs = (): IdeaPrefs => loadIdeaPrefs(cfg()).prefs;
+
+/**
+ * The ideas for the next seven days, each chosen once and then kept: call it once when drawing meal rows (Today, Eat,
+ * the week of ideas) and pass what it returns to mealRow. A meal with no idea yet gets one; one stored never changes,
+ * so a shuffle or a log on one day never changes another.
+ */
+export function mealIdeas(): { prefs: IdeaPrefs; st: Choices } {
+  const t = today(),
+    prefs = ideaPrefs(),
+    { st, writable } = stored(t),
+    next = chooseIdeas(cfg(), prefs, readDay, st, t);
+  if (JSON.stringify(next) !== JSON.stringify(st)) keep(next, writable);
+  return { prefs, st: next };
+}
+/** A meal's row on a day: what was logged, or its idea. */
+export function rowFor(d: string, slot: Slot, m = mealIdeas()) {
+  return mealRow(cfg(), m.prefs, readDay, d, slot, m.st);
+}
+/** Another idea for a meal on a day (today to six days on). Logs nothing. */
+export function shuffleIdea(d: string, slot: Slot): void {
+  const { prefs, st } = mealIdeas(),
+    { writable } = stored(today());
+  keep(nextShuffle(cfg(), prefs, readDay, st, today(), d, slot), writable);
+  emit();
+}
+/** "Eating out" on a day for a meal, or back to eating in (over a pinned eating out). Logs nothing. */
+export function setOut(d: string, slot: Slot, on: boolean): void {
+  const { st } = mealIdeas(),
+    { writable } = stored(today());
+  keep(setEatingOut(st, today(), d, slot, on), writable);
+  emit();
+}
+/** After the meal preferences change: the ideas are chosen again under them, from today (eating out is kept). */
+export function freshIdeas(): void {
+  const { st, writable } = stored(today());
+  keep(resetChoices(st, today()), writable);
+  mealIdeas();
+  emit();
+}

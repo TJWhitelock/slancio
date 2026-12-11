@@ -113,6 +113,29 @@ describe('what the person is told', () => {
     expect(ui.toastMsg).not.toMatch(/Combined/);
     expect(ui.toastMsg).toMatch(/replac/);
   });
+  it("keeps the other device's plan history when this phone's plan is kept, so its days are never re-judged (I-int r1b #3)", async () => {
+    // This phone changed its goal offline, from an older copy with lifts 3 and no history. The other device changed
+    // lifts to 5 on 1 November, and that is in its history.
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 50, data: plan('changed on this phone') }));
+    ls.setItem('plantracker:pending', JSON.stringify(['cfg']));
+    ls.setItem('plantracker:dirty', JSON.stringify({ cfg: ['*'] }));
+    const theirs = plan('the other device');
+    theirs.settings.lifts = 5;
+    const history = { v: 1, changes: [{ on: '2026-11-01', before: { settings: { lifts: 3 } } }] };
+    fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 90, data: { ...theirs, history } } } }),
+      ok({ ok: true, t: 91 }),
+    ]);
+    const { sync, docs } = await load();
+    const h = await import('../src/app/lib/history.ts');
+    await sync.pull();
+    const c = docs.cfg();
+    expect(c.settings.goal).toBe('changed on this phone');
+    expect(h.versionOn(c, '2026-10-20').settings.lifts).toBe(3);
+    expect(h.versionOn(c, '2026-11-05').settings.lifts).toBe(5);
+    expect(h.historyOf(c)?.changes[0]?.on).toBe('2026-11-01');
+  });
   it('does not point to a "delete old data" feature that does not exist when the account is full', async () => {
     fakeServer([ok({ user: 'alex@example.com', docs: {} }), ok({ error: 'storage limit' }, 507)]);
     const { sync, docs } = await load();
@@ -137,6 +160,101 @@ describe('what the person is told', () => {
     docs.save('cfg');
     await vi.runOnlyPendingTimersAsync();
     expect(ui.toastMsg).toMatch(/^Your plan .*replaced/);
+  });
+});
+
+describe('rewards never bring back an old plan (J-int r1b #2)', () => {
+  const doors3 = { advent: { v: 1, year: 2026, doors: [3] } };
+  it('banking a good week after another device edited the plan keeps that device’s plan, with both devices’ rewards', async () => {
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: plan('before') } } }),
+      ok(
+        {
+          error: 'changed elsewhere',
+          doc: { t: 200, data: { ...plan('edited on the other device'), rewards: doors3 } },
+        },
+        409,
+      ),
+      ok({ ok: true, t: 201 }),
+    ]);
+    const { sync, docs } = await load();
+    const rewards = await import('../src/app/lib/rewards.ts');
+    const ui = await import('../src/app/lib/ui.ts');
+    await sync.pull();
+    rewards.bankWeeks(['2026-11-16']);
+    await vi.runOnlyPendingTimersAsync(); // the save finds the other device's: 409
+    expect(docs.cfg().settings.goal).toBe('edited on the other device');
+    expect(ui.toastMsg).toMatch(/Combined/);
+    await vi.runOnlyPendingTimersAsync(); // sent again, on top of the other device's
+    expect(calls[2]?.body).toMatchObject({
+      base: 200,
+      data: {
+        settings: { goal: 'edited on the other device' },
+        rewards: { weeks: { v: 1, weeks: ['2026-11-16'] }, advent: { v: 1, year: 2026, doors: [3] } },
+      },
+    });
+  });
+  it('a door opened on a phone left open takes the account’s newer plan when it next loads', async () => {
+    // Saved here last visit: only a door, on an old copy of the plan. The other device has since edited the plan.
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem(
+      'plantracker:cfg',
+      JSON.stringify({ t: 150, data: { ...plan('old copy'), rewards: { advent: { v: 1, year: 2026, doors: [9] } } } }),
+    );
+    ls.setItem('plantracker:sv', JSON.stringify({ cfg: 100 }));
+    ls.setItem('plantracker:pending', JSON.stringify(['cfg']));
+    ls.setItem('plantracker:dirty', JSON.stringify({ cfg: ['rewards'] }));
+    const calls = fakeServer([
+      ok({
+        user: 'alex@example.com',
+        docs: { cfg: { t: 200, data: { ...plan('edited on the other device'), rewards: doors3 } } },
+      }),
+      ok({ ok: true, t: 201 }),
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    expect(docs.cfg().settings.goal).toBe('edited on the other device');
+    expect(docs.cfg().rewards?.advent).toEqual({ v: 1, year: 2026, doors: [3, 9] });
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls[1]?.body).toMatchObject({ base: 200, data: { settings: { goal: 'edited on the other device' } } });
+  });
+  it('a door opened before the account is confirmed is saved once it is, over the account’s plan', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 100, data: plan('phone copy') }));
+    ls.setItem('plantracker:sv', JSON.stringify({ cfg: 100 }));
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 300, data: plan('edited on the other device') } } }),
+      ok({ ok: true, t: 301 }),
+    ]);
+    const { sync, docs, journal } = await load();
+    const rewards = await import('../src/app/lib/rewards.ts');
+    const dec9 = new Date('2026-12-09T12:00:00Z');
+    // Offline so far: the door shows as opened, and nothing is queued.
+    expect(rewards.openAdventDoor(dec9, 9)).toBe(true);
+    expect(rewards.openedDoors(dec9)).toEqual([9]);
+    expect(journal.pendingCount()).toBe(0);
+    await sync.pull();
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls[1]?.body).toMatchObject({
+      base: 300,
+      data: { settings: { goal: 'edited on the other device' }, rewards: { advent: { v: 1, year: 2026, doors: [9] } } },
+    });
+    expect(docs.cfg().settings.goal).toBe('edited on the other device');
+  });
+  it('a door opened before the account is confirmed never reaches someone else’s account', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 100, data: plan('phone copy') }));
+    ls.setItem('plantracker:sv', JSON.stringify({ cfg: 100 }));
+    const calls = fakeServer([ok({ user: 'sam@example.com', docs: { cfg: { t: 5, data: plan('sam') } } })]);
+    const { sync, docs } = await load();
+    const rewards = await import('../src/app/lib/rewards.ts');
+    const dec9 = new Date('2026-12-09T12:00:00Z');
+    rewards.openAdventDoor(dec9, 9);
+    await sync.pull();
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls).toHaveLength(1);
+    expect(docs.cfg().rewards).toBeUndefined();
+    expect(rewards.openedDoors(dec9)).toEqual([]);
   });
 });
 

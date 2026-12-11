@@ -1,0 +1,209 @@
+// Plan week (#today/plan, Phase L1): one place to plan a week, opened from the Schedule heading on Today and from the
+// Sunday review. "Plan the week as" Normal, Busy or Away (from Progress's week view), and (Phase L3) the week's work
+// hours, with the gym, cardio, classes and study fitted around work, waking and bedtime. Nothing moves by itself (the
+// owner's rule): what doesn't fit says why and offers a free time, for that day only.
+import type { ReactNode } from 'react';
+import { addD, dayFull, dow, fmtD, later, today, wkStart } from '../../shared/model/dates.ts';
+import { readWork, weekFor } from '../../shared/model/work.ts';
+import { weekPlan } from '../lib/changes/plan.ts';
+import { weekChoices } from '../lib/week.ts';
+import * as A from '../lib/actions.ts';
+import { readDay } from '../lib/docs.ts';
+import { planOn } from '../lib/dated.ts';
+import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
+import { go, openSheet, ui } from '../lib/ui.ts';
+import { ChoiceRows, RowBtn } from '../components/ui.tsx';
+import { NavBar } from '../components/NavBar.tsx';
+import { useRefocus } from '../components/TopBar.tsx';
+import { shiftText } from '../components/WorkEditor.tsx';
+import { WeekNav } from './Week.tsx';
+import { needsSetup } from '../lib/areas.ts';
+import { AreaSetup } from './setup/AreaSetup.tsx';
+
+/** "Leave", or the day's hours, or Off. */
+function workWords(d: string): string {
+  const x = workDay(d);
+  return x.once?.k === 'leave' ? 'Leave' : shiftText(x.shift);
+}
+
+/** The week's work: a row a day (today and later can be changed for that day only), and, for hours that change every
+ *  week, whether this week has been set or comes from the week before. */
+function WorkWeek({ ws }: { ws: string }): ReactNode {
+  const t = today(),
+    // The week's own plan (from today on, or the week's Monday when it is still to come), not a later change's.
+    w = readWork(planOn(later(ws, t)).settings.work),
+    weekly = w?.mode === 'weekly' ? weekFor(w, ws) : null,
+    days = Array.from({ length: 7 }, (_, i) => addD(ws, i));
+  return (
+    <section className="tsec tight" aria-labelledby="pw-work">
+      <div className="secth">
+        <h2 id="pw-work" className="over">
+          Work
+        </h2>
+        <button type="button" className="textbtn" onClick={() => go('more', 'work')}>
+          Work pattern
+        </button>
+      </div>
+      {weekly && !weekly.set ? (
+        <div className="callout tight">
+          <p className="m0">
+            {weekly.from ? `Filled in from the week of ${fmtD(weekly.from)}.` : 'Filled in from your usual hours.'}{' '}
+            Change any day, or keep them.
+          </p>
+          <div className="btns">
+            <button type="button" className="btn sm tonal" onClick={() => A.setWorkWeek(ws, weekly.week)}>
+              Keep these hours
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <div className="list group">
+        {days.map((d) => {
+          const x = workDay(d),
+            gone = d < t;
+          return (
+            <RowBtn
+              key={d}
+              title={fmtD(d)}
+              value={workWords(d)}
+              meta={gone ? 'Gone by' : x.once ? 'Just this day' : undefined}
+              disabled={gone}
+              chevron={!gone}
+              haspopup={!gone}
+              opener={`pw-work-${d}`}
+              label={`${dayFull(dow(d))} ${fmtD(d)}, work ${workWords(d)}${x.once ? ', just this day' : ''}`}
+              onClick={() => openSheet({ k: 'workDay', d })}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** What a placed item's row says under its name. */
+function placedMeta(p: Placed, moved: boolean): string | undefined {
+  if (p.done) return 'Done';
+  if (p.clash) return `${CLASH_TEXT[p.clash]}${p.fix ? ` · ${p.fix.s} is free` : ''}`;
+  if (moved) return 'This day only';
+  if (p.found) return 'Suggested time';
+  return undefined;
+}
+
+/** One day's gym, cardio, classes and study, each at its time, with what doesn't fit and a free time that does. */
+function FitDay({ d }: { d: string }): ReactNode {
+  const list = placeDay(d),
+    at = readDay(d).at ?? {},
+    off = !!readDay(d).off;
+  return (
+    <li className="fitday">
+      <h3 className="over" id={`pw-d-${d}`}>
+        {fmtD(d)}
+        <span className="fitwork"> · Work {workWords(d)}</span>
+      </h3>
+      {off || !list.length ? (
+        <small>{off ? 'A day off: nothing to fit in.' : 'Nothing to fit in.'}</small>
+      ) : (
+        <div className="list group" role="group" aria-labelledby={`pw-d-${d}`}>
+          {list.map((p) =>
+            p.at ? (
+              <RowBtn
+                key={p.key}
+                title={p.label}
+                meta={placedMeta(p, !!at[p.at])}
+                value={`${p.s}–${p.e}`}
+                className={p.clash && !p.done ? 'clash' : undefined}
+                chevron
+                haspopup
+                opener={`pw-${d}-${p.key}`}
+                onClick={() => openSheet({ k: 'planAt', d, key: p.key })}
+              />
+            ) : (
+              <div key={p.key} className="row">
+                <span className="lbl">
+                  <span className="what">{p.label}</span>
+                  <small>{placedMeta(p, false) ?? 'Just this day'}</small>
+                </span>
+                <span className="val num">
+                  {p.s}–{p.e}
+                </span>
+              </div>
+            ),
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** The week's sessions fitted around work, waking and bedtime: today and the days to come. */
+function Fit({ ws }: { ws: string }): ReactNode {
+  const t = today(),
+    days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((d) => d >= t);
+  return (
+    <section className="tsec tight" aria-labelledby="pw-fit">
+      <div className="secth">
+        <h2 id="pw-fit" className="over">
+          Around work
+        </h2>
+      </div>
+      <small>Gym, cardio, classes and study, around work, waking and bedtime. Nothing moves unless you move it.</small>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="fitweek" role="list">
+        {days.map((d) => (
+          <FitDay key={d} d={d} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function PlanWeekPage(): ReactNode {
+  const t = today(),
+    // Its own week (L1 r1a #1): set by whatever opened it, and moved by its arrows, never Today's day.
+    ws = wkStart(ui.week),
+    plan = weekPlan(ws, t),
+    // The heading names the week above, so the question needn't.
+    ask = 'Plan the week as';
+  useRefocus();
+  // Phase L2: the Planner is set up here, in place, the first time.
+  if (needsSetup('planner'))
+    return (
+      <>
+        <NavBar title="Plan week" />
+        <AreaSetup area="planner" />
+      </>
+    );
+  return (
+    <>
+      <NavBar title="Plan week" />
+      <WeekNav ws={ws} />
+      {addD(ws, 6) >= t ? (
+        <>
+          <section className="tsec tight" aria-labelledby="wp-h">
+            <div className="secth">
+              <h2 id="wp-h" className="over">
+                {ask}
+              </h2>
+            </div>
+            <ChoiceRows label={ask} className="group">
+              {weekChoices(ws).map((x) => (
+                <RowBtn
+                  key={x.v}
+                  title={x.l}
+                  meta={x.meta}
+                  checked={plan === x.v}
+                  onClick={() => (plan === x.v ? undefined : A.planWeek(ws, x.v))}
+                />
+              ))}
+            </ChoiceRows>
+          </section>
+          <WorkWeek ws={ws} />
+          {plan === 'away' ? null : <Fit ws={ws} />}
+        </>
+      ) : (
+        <p className="m0 hsub">This week has gone by. Plans change only this week and the weeks to come.</p>
+      )}
+    </>
+  );
+}

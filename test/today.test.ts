@@ -5,7 +5,8 @@ import { _setDocsForTest } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../src/shared/model/validate.ts';
 import { dayCounts, tabShown } from '../src/app/lib/plan.ts';
-import { countable, examCountdown, nowAt, SLOT_TIME, splitDay, timeline } from '../src/app/lib/today.ts';
+import { countable, examCountdown, nowAt, splitDay, timeline } from '../src/app/lib/today.ts';
+import { DEFAULT_WINDOWS } from '../src/app/lib/mealtimes.ts';
 import { buildPlan, defaultAnswers } from '../src/app/lib/setup.ts';
 import type { Cfg, Day, Track } from '../src/shared/model/types.ts';
 
@@ -62,7 +63,9 @@ describe('the timeline', () => {
     expect(times).toEqual([...times].sort());
     const kinds = t.map((x) => x.k);
     expect(kinds.filter((k) => k === 'meal')).toHaveLength(4);
-    expect(t.find((x) => x.k === 'meal' && x.slot === 'lunch')?.t).toBe(SLOT_TIME.lunch);
+    // Phase L3: meals have no clock time; they sit by part of the day, lunch from the start of its hidden window
+    // (12:00, mealtimes.ts), which only orders it (it was SLOT_TIME's 12:30).
+    expect(t.find((x) => x.k === 'meal' && x.slot === 'lunch')?.t).toBe(DEFAULT_WINDOWS.lunch.s);
     // The weigh-in sits straight after waking up.
     const wake = t.findIndex((x) => x.k === 'marker' && x.label === 'Wake up');
     expect(t[wake + 1]).toMatchObject({ k: 'habit', key: 'weigh' });
@@ -175,10 +178,11 @@ describe('Today in two parts, with a line for now', () => {
       const i = nowAt(schedule, hhmm);
       return [times[i - 1], times[i]];
     };
-    // Lunch is at 12:30 and the gym at 18:00 on Monday in the starter plan.
-    expect(at('15:10')).toEqual(['12:30', '16:00']);
-    // Something starting at this very minute has started.
-    expect(at('18:00')).toEqual(['18:00', '19:00']);
+    // Lunch sits at midday (ordered from 12:00, Phase L3) and the gym at 18:00 on Monday in the starter plan.
+    expect(at('15:10')).toEqual(['12:00', '16:00']);
+    // Something starting at this very minute has started. Dinner sits by part of the day now (Phase L3), from the
+    // start of its window (18:00), after the gym at the same time; the next thing to come is study at 19:30.
+    expect(at('18:00')).toEqual(['18:00', '19:30']);
     // Before anything, at the top; after everything timed, above the untimed items.
     expect(nowAt(schedule, '00:00')).toBe(0);
     const late = nowAt(schedule, '23:59');

@@ -1,7 +1,7 @@
 // The finished workout, on Train: what it came to (sets done, new bests, volume), the new bests one by one, this
 // workout over time, and how it felt.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { fmtS } from '../../../shared/model/dates.ts';
+import { fmtS, today } from '../../../shared/model/dates.ts';
 import type { Feel, GymLog } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
 import { weekStats } from '../../lib/plan.ts';
@@ -11,7 +11,6 @@ import { forgetFinished, go, justFinished } from '../../lib/ui.ts';
 import { COUNT_MS, countAt } from '../../lib/motion.ts';
 import * as A from '../../lib/actions.ts';
 import { RadioGrid } from '../../components/ui.tsx';
-import { DayStrip } from '../../components/TopBar.tsx';
 
 const FEEL: Record<Feel, string> = { easy: 'Easy', right: 'Just right', hard: 'Hard' };
 
@@ -79,7 +78,6 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
     t = useCountUp(d);
   return (
     <>
-      <DayStrip />
       <section className="card hero donecard" aria-labelledby="done-h">
         <h2 id="done-h" className="exn" tabIndex={-1}>
           Workout done
@@ -142,7 +140,7 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
               <li key={h.d} className={h.d === d ? 'now' : ''}>
                 <span className="kg num">{h.kg.toLocaleString('en-GB')}</span>
                 <i aria-hidden="true" style={{ height: `${Math.max(4, Math.round((h.kg / max) * 64))}px` }} />
-                <span className="wk">{h.d === d ? 'Today' : fmtS(h.d)}</span>
+                <span className="wk">{h.d === d && d === today() ? 'Today' : fmtS(h.d)}</span>
               </li>
             ))}
           </ol>

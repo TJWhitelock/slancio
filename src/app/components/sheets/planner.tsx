@@ -1,0 +1,121 @@
+// Phase L3 sheets: work on one day (other hours, an extra shift, leave or a day off), and something at another time on
+// one day only (Plan week). A cardio session's sheet is sheets/cardio.tsx CardioLogSheet.
+import { useState, type ReactNode } from 'react';
+import { addD, dow, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
+import { readWork, weekFor, type Shift } from '../../../shared/model/work.ts';
+import * as A from '../../lib/actions.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
+import { CLASH_TEXT, placeDay, workDay } from '../../lib/planner.ts';
+import { ChoiceRows, RowBtn } from '../ui.tsx';
+import { DateField, TimeField } from '../pickers.tsx';
+import { shiftText } from '../WorkEditor.tsx';
+import { SheetPage } from './frame.tsx';
+import { Gone } from './parts.tsx';
+
+type Pick = 'usual' | 'hours' | 'off' | 'leave';
+
+/**
+ * Work on one day. Usually a one-off change for that day only (the usual hours, other hours or an extra shift, a day
+ * off, or leave). With hours that change every week, the hours and a day off are that week's (filled in from the week
+ * before), and leave is still for the day only.
+ */
+export function WorkDaySheet({ d }: { d: string }): ReactNode {
+  // From Settings › Work, the day is chosen here first.
+  const [day, setDay] = useState(d),
+    t = today();
+  if (!day)
+    return (
+      <SheetPage title="Change one day" cancel>
+        <DateField label="Which day?" value="" min={t} max={addD(t, 365)} onChange={setDay} />
+        <small>An extra shift, other hours, leave or a day off, just for that day.</small>
+      </SheetPage>
+    );
+  return <WorkDayForm key={day} d={day} />;
+}
+function WorkDayForm({ d }: { d: string }): ReactNode {
+  const x = workDay(d),
+    w = readWork(cfg().settings.work),
+    weekly = w?.mode === 'weekly',
+    cur: Pick = x.once ? (x.once.k === 'shift' ? 'hours' : x.once.k) : weekly ? (x.shift ? 'hours' : 'off') : 'usual',
+    [pick, setPick] = useState<Pick>(cur),
+    [sh, setSh] = useState<Shift>(x.shift ?? x.usual ?? { s: '09:00', e: '17:30' }),
+    gone = d < today();
+  const save = (): void => {
+    if (weekly && w && (pick === 'hours' || pick === 'off')) {
+      // That week's hours (and any one-off on the day goes, so the week's hours show).
+      const ws = wkStart(d),
+        week = [...weekFor(w, ws).week];
+      week[dow(d)] = pick === 'hours' ? sh : null;
+      if (x.once && !A.setWorkDay(d, null)) return;
+      A.setWorkWeek(ws, week);
+      return;
+    }
+    A.setWorkDay(d, pick === 'usual' ? null : pick === 'hours' ? { k: 'shift', ...sh } : { k: pick });
+  };
+  const choices: { v: Pick; t: string; meta?: string }[] = weekly
+    ? [
+        { v: 'hours', t: 'Working', meta: 'This week' },
+        { v: 'off', t: 'Not working', meta: 'This week' },
+        { v: 'leave', t: 'Leave', meta: 'Just this day' },
+      ]
+    : [
+        { v: 'usual', t: 'Usual hours', meta: shiftText(x.usual) },
+        { v: 'hours', t: x.usual ? 'Different hours' : 'Extra shift', meta: 'Just this day' },
+        { v: 'off', t: 'Day off', meta: 'Just this day' },
+        { v: 'leave', t: 'Leave', meta: 'Just this day' },
+      ];
+  return (
+    <SheetPage title={`Work on ${fmtD(d)}`} save={gone ? undefined : { l: 'Save', on: save }} done={gone}>
+      {gone ? (
+        <p className="m0">Days gone by keep the hours they had: {shiftText(x.shift)}.</p>
+      ) : (
+        <>
+          <ChoiceRows label={`Work on ${fmtD(d)}`}>
+            {choices.map((c) => (
+              <RowBtn key={c.v} title={c.t} meta={c.meta} checked={pick === c.v} onClick={() => setPick(c.v)} />
+            ))}
+          </ChoiceRows>
+          {pick === 'hours' ? (
+            <div className="grid2">
+              <TimeField label="Starts" value={sh.s} onChange={(s) => setSh({ ...sh, s })} />
+              <TimeField label="Ends" value={sh.e} onChange={(e) => setSh({ ...sh, e })} />
+            </div>
+          ) : null}
+          <small>Nothing else moves. Plan week shows anything that no longer fits.</small>
+        </>
+      )}
+    </SheetPage>
+  );
+}
+
+/** Something on day `d` at another time, that day only (Plan week): the free time the Planner found, a time of your
+ *  own, or back to its usual time. */
+export function PlanAtSheet({ d, k }: { d: string; k: string }): ReactNode {
+  const p = placeDay(d).find((x) => x.key === k),
+    [s, setS] = useState(p?.s ?? ''),
+    [e, setE] = useState(p?.e ?? '');
+  if (!p?.at) return <Gone />;
+  const key = p.at,
+    moved = !!readDay(d).at?.[key];
+  return (
+    <SheetPage title={`${p.label} · ${fmtD(d)}`} save={{ l: 'Save', on: () => A.planAt(d, key, { s, e }) }}>
+      {p.clash ? <p className="m0">{CLASH_TEXT[p.clash]}.</p> : null}
+      {p.fix ? (
+        <button type="button" className="btn wide" onClick={() => A.planAt(d, key, p.fix)}>
+          Move to {p.fix.s}
+          <small className="btnsub">That day only</small>
+        </button>
+      ) : null}
+      <div className="grid2">
+        <TimeField label="Starts" value={s} onChange={setS} />
+        <TimeField label="Ends" value={e} onChange={setE} />
+      </div>
+      <small>Just this day. Your usual week stays as it is.</small>
+      {moved ? (
+        <div className="list">
+          <RowBtn title="Back to its usual time" onClick={() => A.planAt(d, key, null)} />
+        </div>
+      ) : null}
+    </SheetPage>
+  );
+}

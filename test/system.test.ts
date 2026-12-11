@@ -31,8 +31,9 @@ describe('one choice field', () => {
     expect(files.filter((x) => /<select\b/.test(x.src)).map((x) => x.f)).toEqual([]);
   });
   it('styles the option list as rows: full-size taps, the current choice ticked, the unpickable ones grey', () => {
-    // Redesign C: rows (52px) with a check at the end of the chosen one, rather than filled boxes.
-    expect(css).toMatch(/\.optlist button\{[^}]*min-height:52px/);
+    // Redesign C: rows with a check at the end of the chosen one, rather than filled boxes. 48px since Phase L1's
+    // density (they were 52), still more than the 44 a tap needs.
+    expect(css).toMatch(/\.optlist button\{[^}]*min-height:48px/);
     expect(css).toMatch(/\.optlist button\.on::after\{[^}]*border:solid var\(--accent\)/);
     expect(css).toMatch(/\.optlist button\[aria-disabled=true\]\{[^}]*color:var\(--ink2\)/);
   });

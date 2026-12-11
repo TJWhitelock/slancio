@@ -1,0 +1,214 @@
+// Phase K's cards: the one-off note for a plan from before goals ("Keep my end date"), the card at the end of a dated
+// goal ("Block finished, nice work"), and the coach's suggestions on Train. Each only suggests: nothing changes until
+// a button is tapped, and every change has Undo. The note and the end card show on Today on one day only, then only in
+// their own tab, so they never nag.
+import { type ReactNode, useEffect, useRef } from 'react';
+import { today } from '../../shared/model/dates.ts';
+import * as A from '../lib/actions.ts';
+import { markShownToday } from '../lib/changes/goals.ts';
+import { coachCards, goalsState } from '../lib/coaching.ts';
+import { finishCard, oldPlanNote, type Area, type Where } from '../lib/goals.ts';
+import { go, isOpen, toggleOpen, ui } from '../lib/ui.ts';
+import { cardioCardsNow } from '../lib/exercise.ts';
+import type { Card } from '../lib/coach.ts';
+
+/** "Your plan now carries on with no end date. Keep your old end date, Sunday 16 May?" On today only. */
+export function OldPlanNote({ where }: { where: 'today' | 'train' }): ReactNode {
+  const t = today(),
+    st = goalsState(t),
+    // On Exercise only once Today no longer shows it: on its day on Today it would read as a duplicate (L1 r1a #10).
+    n =
+      st.readOnly || ui.date !== t || (where === 'train' && oldPlanNote(st.goals, t, 'today'))
+        ? null
+        : oldPlanNote(st.goals, t, where),
+    onToday = !!n && where === 'today';
+  // Shown on Today: after today it shows only in Train. Again once the goals are stored (st.stored): nothing is stored
+  // before the account is confirmed (r1b #1).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: st.stored re-runs it once the goals are stored
+  useEffect(() => {
+    if (onToday) markShownToday('note');
+  }, [onToday, st.stored]);
+  if (!n) return null;
+  return (
+    <section className="callout goalnote" aria-label="Your plan's end date">
+      <p className="m0">{n.text}</p>
+      <div className="btns">
+        <button type="button" className="btn sm" onClick={A.keepEndDate}>
+          {n.keep}
+        </button>
+        <button type="button" className="btn tonal sm" onClick={A.noEndDate}>
+          {n.no}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** The end of a dated goal: "Block finished, nice work" ("Exam done, nice work"), with what next. On today only. */
+export function FinishCard({ area, where }: { area: Area; where: Where }): ReactNode {
+  const t = today(),
+    st = goalsState(t),
+    fc = st.readOnly || ui.date !== t ? null : finishCard(st.goals, area, t, where),
+    onToday = !!fc && where === 'today';
+  // Again once the goals are stored: nothing is stored before the account is confirmed (r1b #1).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: st.stored re-runs it once the goals are stored
+  useEffect(() => {
+    if (onToday) markShownToday(area);
+  }, [onToday, area, st.stored]);
+  if (!fc) return null;
+  const h = `fin-${area}`,
+    // Two goals can finish on the same day: each card's buttons say which (r1a #12).
+    of = (l: string): string => `${l}: ${area === 'study' ? 'study' : 'training'}`;
+  return (
+    <section className="card hero finish" aria-labelledby={h}>
+      <p className="over hl">{area === 'study' ? 'Study' : 'Training'}</p>
+      <h2 id={h} className="exn">
+        {fc.title}
+      </h2>
+      <p className="hsub">Run it again, pick something new, or carry on with no end date.</p>
+      <div className="btns fill">
+        <button
+          type="button"
+          className="btn sm"
+          aria-label={of('Run again')}
+          onClick={() => A.finishGoal(area, 'again')}
+        >
+          Run again
+        </button>
+        <button
+          type="button"
+          className="btn tonal sm"
+          aria-label={of('Pick something new')}
+          // A new training goal comes from the trainer; a new exam from Goals.
+          onClick={() => go('more', area === 'training' ? 'trainer' : 'goals')}
+        >
+          Pick something new
+        </button>
+        <button
+          type="button"
+          className="btn tonal sm"
+          aria-label={of('Carry on')}
+          onClick={() => A.finishGoal(area, 'ongoing')}
+        >
+          Carry on
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** One of the coach's cards: Accept (or its own words, "Move to Wed"), a second way to accept when it has one ("Make it
+ *  easy"), and Not now; a note has only "Got it". Each button names the card: a list of buttons all called "Accept"
+ *  says nothing (r1a #2). `act` wraps each button's action (the list moves the focus on when the card goes). */
+export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () => void }): ReactNode {
+  const h = idOf(c);
+  return (
+    <article className={`card coachcard k-${c.kind}`} aria-labelledby={h}>
+      <h3 id={h}>{c.title}</h3>
+      <p className="m0">{c.body}</p>
+      <div className="btns">
+        {/* A note has nothing to accept: "Got it" puts it off, as "Not now" does (r1a #9), and says "OK, noted". */}
+        {c.note ? (
+          <button
+            type="button"
+            className="btn tonal sm"
+            aria-label={`Got it: ${c.title}`}
+            onClick={act(() => A.gotItCard(c))}
+          >
+            Got it
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="btn sm"
+              aria-label={`${c.label ?? 'Accept'}: ${c.title}`}
+              onClick={act(() => A.acceptCard(c))}
+            >
+              {c.label ?? 'Accept'}
+            </button>
+            {c.alt ? (
+              <button
+                type="button"
+                className="btn tonal sm"
+                aria-label={`${c.alt.label}: ${c.title}`}
+                onClick={act(() => A.acceptAlt(c))}
+              >
+                {c.alt.label}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={`Not now: ${c.title}`}
+              onClick={act(() => A.notNowCard(c))}
+            >
+              Not now
+            </button>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/**
+ * A list of the coach's cards that keeps the focus when one goes: on the card now in its place (the next one), or the
+ * one before it, or `after` when none is left, rather than losing it with the card (r1a #1). `first` cards show before
+ * "more from your trainer".
+ */
+export function CardList({ all, first, after }: { all: Card[]; first: number; after: string }): ReactNode {
+  const more = isOpen('coach-more', false),
+    cards = more ? all : all.slice(0, first),
+    gone = useRef<number | null>(null);
+  useEffect(() => {
+    const i = gone.current;
+    if (i == null) return;
+    gone.current = null;
+    const next = cards[Math.min(i, cards.length - 1)],
+      el = document.getElementById(next ? idOf(next) : after);
+    if (!el || el.contains(document.activeElement)) return;
+    el.tabIndex = -1;
+    el.focus();
+  });
+  // Only when the card went: a refused Accept leaves the card, and the focus, where they are (K-int r2 #7).
+  const act = (i: number) => (f: () => boolean) => (): void => {
+    if (f()) gone.current = i;
+  };
+  return (
+    <>
+      {cards.map((c, i) => (
+        <CoachCard key={c.id} c={c} act={act(i)} />
+      ))}
+      {all.length > first ? (
+        <button
+          type="button"
+          className="btn text sm self-start"
+          aria-expanded={more}
+          onClick={() => toggleOpen('coach-more', more)}
+        >
+          {more ? 'Show fewer' : `${all.length - first} more from your trainer`}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** The coach's suggestion cards on Exercise, today only: the gym's (Phase K) and the cardio plan's (Phase L4). */
+/** Cards shown before "more from your trainer": a long list of suggestions at once is a lot to take in (r1a #10). */
+const FIRST = 2;
+export function CoachCards(): ReactNode {
+  const t = today(),
+    all = ui.date === t ? [...coachCards(t, ui.hurts), ...cardioCardsNow(t)] : [];
+  if (!all.length) return null;
+  return (
+    <section className="coach" aria-labelledby="coach-h">
+      <h2 className="sect" id="coach-h">
+        From your trainer
+      </h2>
+      <CardList all={all} first={FIRST} after="yp-h" />
+    </section>
+  );
+}
+/** A card's heading id. */
+const idOf = (c: { id: string }): string => `cc-${c.id.replace(/[^a-z0-9-]/gi, '-')}`;

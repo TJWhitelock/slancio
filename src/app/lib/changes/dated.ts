@@ -1,0 +1,56 @@
+// Phase I: every change to the plan applies from today (the owner's rule: the past never changes). The app's own plan
+// changes edit the plan in place; dated() wraps them so the plan's history (shared/model/history.ts) records what the
+// dated parts were before today. Phase I's own changes are pure and hand back a whole new plan (Done); commit() stores
+// one and returns its Undo.
+import { clone, earlier, today } from '../../../shared/model/dates.ts';
+import { ledgerJudge } from '../dated.ts';
+import { allDays, cfg, putDay, putPlan, readDay } from '../docs.ts';
+import { compactHistory, type Judge, overBudget, withHistory } from '../history.ts';
+import { exerciseJudge } from '../../../shared/model/exerciseplan.ts';
+import { longestFor } from '../exercise.ts';
+import { applyPatch, type Done, type Patch, patchDays, stateKey } from '../planchange.ts';
+
+/** Before a plan change: when the history is past its budget, its oldest changes are compacted (and saved) first, with
+ *  every past day's and week's results frozen as they are judged now, so nothing anyone sees changes. It must come
+ *  before the change, never after: an Undo checks the history. */
+export function compactIfDue(t = today()): void {
+  if (!overBudget(cfg())) return;
+  const first = allDays()[0] ?? '',
+    start = cfg().settings.start || '',
+    from = first && start ? earlier(first, start) : first || start || t;
+  putPlan(compactHistory(cfg(), judgeFor(t), { from, today: t }));
+}
+/** How compaction judges past days: the app's date-aware readers, and what each day read from the exercise plan
+ *  (Phase L4, r1 #4), so freezing never rewrites past cardio sessions, easier weeks or the split. */
+export function judgeFor(t: string): Judge {
+  return { ...ledgerJudge(t), exercise: exerciseJudge(cfg(), longestFor) };
+}
+
+/** Runs a change that edits the plan in place, then dates it from today in the plan's history. The caller saves. */
+export function dated(change: () => void): void {
+  compactIfDue();
+  const before = clone(cfg());
+  change();
+  withHistory(before, cfg(), today());
+}
+
+/** Whether a patch puts back anything of the plan (not only days). */
+const touchesPlan = (p: Patch): boolean =>
+  !!(p.schedule || p.picks || p.meals || p.lifts != null || p.pilates != null || p.settings || 'history' in p);
+
+/**
+ * Stores a Phase I change: the new plan when it changed, and each day it changed (a day it emptied loses its record).
+ * Returns its Undo, which puts things back only if nothing it would put back has changed since (another tap, or a
+ * merge from another phone); otherwise it says so and changes nothing.
+ */
+export function commit(r: Done): () => string | undefined {
+  if (r.touches.cfg) putPlan(r.cfg);
+  for (const d of r.touches.days) putDay(d, r.days[d] ?? null);
+  const key = stateKey(cfg(), readDay, r.undo);
+  return () => {
+    if (stateKey(cfg(), readDay, r.undo) !== key) return "It has changed since, so it wasn't put back";
+    if (touchesPlan(r.undo)) putPlan(applyPatch(cfg(), r.undo));
+    for (const [d, v] of Object.entries(patchDays(r.undo))) putDay(d, v);
+    return undefined;
+  };
+}

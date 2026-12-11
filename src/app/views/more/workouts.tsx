@@ -87,9 +87,10 @@ export function Workouts(): ReactNode {
         </ul>
       </section>
       <small className="foot">
+        {/* Training's dated goal names the blocks (r1b #3); with no end date there are none. */}
         {blockRanges()
           .map((r, i) => `Block ${i + 1} is ${weeksText(r)}.`)
-          .join(' ')}
+          .join(' ') || 'Blocks come with a dated training goal (Settings, Goals).'}
       </small>
     </>
   );

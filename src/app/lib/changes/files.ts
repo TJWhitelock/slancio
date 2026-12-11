@@ -1,35 +1,65 @@
 // Backup, restore and profile files, as text. Handing a file to the phone is done by the caller.
-import { addD, later } from '../../../shared/model/dates.ts';
-import { cleanDocs } from '../../../shared/model/validate.ts';
-import { allDocs, cfg, replaceDocs } from '../docs.ts';
+import { addD, clone, later, today as todayNow } from '../../../shared/model/dates.ts';
+import { withHistory, type DatedCfg } from '../../../shared/model/history.ts';
+import { cleanKept } from '../../../shared/model/rewards.ts';
+import { keepExams, plansStored, studyPlansOf, withStudyPlans } from '../../../shared/model/studyplans.ts';
+import type { Look } from '../../../shared/model/types.ts';
+import { cleanDocs, cleanName, cleanSetup } from '../../../shared/model/validate.ts';
+import { allDocs, cfg, hasPlan, replaceDocs } from '../docs.ts';
 import { buildIcs } from '../ics.ts';
-import { planEnd, planStart } from '../plan.ts';
+import { planStart } from '../plan.ts';
+import { goals } from '../coaching.ts';
+import { effective } from '../goals.ts';
 
 /** Files larger than this are refused before they are read. */
 export const MAX_FILE = 5_000_000;
+/** The festive accent is earned with the Advent calendar's door 24, not handed over in a setup file: Berry (in the same
+ *  theme) in its place (J-int r1b #8). */
+const unfestive = (look: Look): Look => (look === 'festive' ? 'berry' : look === 'festiveDark' ? 'night' : look);
 
 /** Everything: the plan and every logged day. */
 export function backupText(today: string): string {
   return JSON.stringify({ app: 'plan-tracker', v: 1, exported: today, docs: allDocs() });
 }
-/** Only the plan (schedule, workouts, meals, targets), never the logged history. */
+/** Only the plan (schedule, workouts, meals, targets), never the logged history, nor the plan's dated history (Phase
+ *  I) or its goals and coach's store (Phase K): what the plan was on past days, the ledger of how they were judged,
+ *  and the phases they had belong to this account's days. */
 export function profileText(today: string): string {
-  const c = allDocs().cfg;
+  const doc = allDocs().cfg,
+    c = doc ? { t: doc.t, data: { ...doc.data } as DatedCfg } : undefined;
+  if (c) {
+    delete c.data.history;
+    // Phase K: the goals (with the days they were in place) and the coach's store (accepted weights, dismissed cards)
+    // are about this account's days too. The trainer's answers stay: they describe the plan.
+    delete c.data.goals;
+    delete c.data.coach;
+    // Phase J: banked weeks, opened doors and stamps are this account's too, and so is the festive accent they unlock.
+    delete c.data.rewards;
+    c.data.settings = { ...c.data.settings, look: unfestive(c.data.settings.look) };
+    // Phase L2: the person's name is theirs, and a plan to follow is set up as it is: the one who loads it has nothing
+    // left to set up (Planner stays as the plan has it).
+    c.data.settings.name = '';
+    c.data.settings.setup = { ...cleanSetup(c.data.settings.setup), todo: [], nudge: true };
+  }
   return JSON.stringify(
     {
       app: 'plan-tracker',
       kind: 'setup',
       v: 1,
       exported: today,
-      docs: { cfg: c ? { t: c.t, data: c.data } : undefined },
+      docs: { cfg: c },
     },
     null,
     1,
   );
 }
 export type Restored = { ok: true; kind: 'setup' | 'backup' } | { ok: false; problem: string };
-/** Loads a backup (replacing everything) or a profile (replacing only the plan). Every field is cleaned first. */
-export function restoreFrom(txt: string): Restored {
+/** Loads a backup (replacing everything) or a profile (replacing only the plan). Every field is cleaned first.
+ *  Restoring a full backup is a deliberate step back to the backup as it was, its Phase J rewards included: the good
+ *  weeks, doors and stamps are the backup's, so the Logbook's total can go down (the owner's decision, J-int r1b #7). A
+ *  profile's plan applies from today: the plan's own history is kept and the change recorded in it, so the days gone
+ *  by are judged as they were (a profile's own history, if it has one, is about someone else's days and is dropped). */
+export function restoreFrom(txt: string, today = todayNow()): Restored {
   const bad: Restored = { ok: false, problem: 'That is not a valid setup or backup file' };
   if (txt.length > MAX_FILE) return bad;
   let o: { app?: unknown; kind?: unknown; docs?: unknown } | null;
@@ -42,12 +72,60 @@ export function restoreFrom(txt: string): Restored {
   const c = cleanDocs(o.docs);
   if (!c.cfg) return bad;
   const setup = o.kind === 'setup';
+  if (setup) {
+    const loaded = c.cfg.data as DatedCfg;
+    delete loaded.history;
+    delete loaded.goals;
+    delete loaded.coach;
+    delete loaded.rewards;
+    // The festive accent only for an account that has unlocked it.
+    if (!(hasPlan() && cleanKept(cfg().rewards?.kept).includes('festive')))
+      loaded.settings.look = unfestive(loaded.settings.look);
+    if (hasPlan()) {
+      // The plan's start and exam stay as they are: past weeks are judged from them, and a setup file is a plan to
+      // follow from today (I-int r2 #6). Its goals and coach's store stay too (Phase K): past days keep their phases,
+      // as they keep their history.
+      const cur = cfg();
+      loaded.settings.start = cur.settings.start;
+      loaded.settings.exam = cur.settings.exam;
+      loaded.settings.examName = cur.settings.examName;
+      // Phase L5: the file's study plans (names, colours, targets) with the account's exams, never the file's (the
+      // exam dates are the person's own, as the single exam above). Plans from before stay as they were.
+      if (plansStored(cur.settings) || plansStored(loaded.settings))
+        loaded.settings = withStudyPlans(
+          loaded.settings,
+          keepExams(studyPlansOf(loaded.settings), studyPlansOf(cur.settings)),
+          today,
+        );
+      // Phase L6 (L6 r1 #6): so are the person's diet type, allergens and meal times: a setup file is someone's plan,
+      // not what this person eats. The foods to avoid and other answers come with the file.
+      loaded.settings.diet = cur.settings.diet;
+      loaded.settings.mealPrefs = {
+        ...loaded.settings.mealPrefs,
+        diet: cur.settings.diet,
+        allergens: [...cur.settings.mealPrefs.allergens],
+      };
+      loaded.settings.mealTimes = clone(cur.settings.mealTimes);
+      // Phase L3: so are their work hours, when they have stored them (a setup file's are someone else's job).
+      if (cur.settings.work != null) loaded.settings.work = clone(cur.settings.work);
+      // Phase L2: so are their name and how far they have set up.
+      loaded.settings.name = cleanName(cur.settings.name);
+      loaded.settings.setup = cleanSetup(cur.settings.setup);
+      if (cur.goals !== undefined) loaded.goals = cur.goals;
+      if (cur.coach !== undefined) loaded.coach = cur.coach;
+      // Phase J: so are the banked good weeks, the opened doors and the stamps (the total never drops).
+      if (cur.rewards !== undefined) loaded.rewards = cur.rewards;
+      c.cfg = { ...c.cfg, data: withHistory(cur, loaded, today) };
+    }
+  }
   replaceDocs(c, setup);
   return { ok: true, kind: setup ? 'setup' : 'backup' };
 }
-/** The weekly schedule as a calendar file, repeating until the plan ends (or for 12 weeks if it already has). */
+/** The weekly schedule as a calendar file, repeating until training's dated goal ends, or for 12 weeks from today
+ *  while training is ongoing (or once the goal has ended): the old plan length no longer ends anything (r1a #5). */
 export function calendarText(today: string, now: Date): string {
-  const end = planEnd(),
-    from = later(planStart(), today);
+  const g = effective(goals(today).training, today),
+    from = later(planStart(), today),
+    end = g.kind === 'dated' ? g.end : '';
   return buildIcs(cfg(), from, end > from ? end : addD(from, 12 * 7), now);
 }

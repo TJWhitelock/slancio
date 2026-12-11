@@ -1,0 +1,254 @@
+// Phase L5 (screens): the words and figures the Study tab, Plans and exams and the Log time sheet show for the study
+// plans. Reads only; every figure comes from studyplans.ts, so the screens and the logic can never disagree.
+// Each plan's progress is shown in the unit its person chose (owner, 9 Dec 22:32): a DAILY plan against today's minutes
+// ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
+// counted against that target, never against a block (owner, 10 Dec 15:18).
+import { addD, diffD, DN, earlier, fmtS, hm, today as todayNow, wkStart } from '../../shared/model/dates.ts';
+import { examLabel, type StudyExam, type StudyPlan, SHADES } from '../../shared/model/studyplans.ts';
+import { blockMinutes } from './plan.ts';
+import {
+  blockStudied,
+  planDone,
+  planOfExtra,
+  planOfTick,
+  planProgress,
+  type PlanProgress,
+  plansOn,
+} from './studyplans.ts';
+import { range } from './studylog.ts';
+import { timeline, weekStats } from './dated.ts';
+import type { Item } from './today.ts';
+import { readDay } from './docs.ts';
+import { shortHm } from './words.ts';
+
+/** The shades' names, for the colour choice (styles.css .sh0 to .sh5 draw them, light and dark). */
+export const SHADE_NAMES = ['Violet', 'Lavender', 'Teal', 'Rust', 'Blue', 'Amber'] as const;
+/** The class that draws a plan in its shade. */
+export const shadeClass = (p: Pick<StudyPlan, 'shade'>): string =>
+  `sh${Number.isInteger(p.shade) && p.shade >= 0 && p.shade < SHADES ? p.shade : 0}`;
+
+/** A figure in minutes under an hour ("55 min"), else in hours ("1 h 05"), so it never reads as hours. */
+export const fig = (m: number): string => (Math.round(m) < 60 ? `${Math.max(0, Math.round(m))} min` : shortHm(m));
+/** "0 of 30 min", "55 min of 5 h", "1 h 10 of 2 h": the unit once when both are in minutes. */
+export function ofText(done: number, target: number): string {
+  if (Math.round(target) < 60 && Math.round(done) < 60) return `${Math.max(0, Math.round(done))} of ${fig(target)}`;
+  return `${fig(done)} of ${fig(target)}`;
+}
+
+/** A daily plan's study days, "Mon–Fri" or "Mon, Wed, Fri"; '' when every day. */
+function daysText(days: readonly number[]): string {
+  const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => (days[d] ?? 0) > 0);
+  if (on.length === 7 || !on.length) return '';
+  if (on.join() === '1,2,3,4,5') return 'Mon–Fri';
+  if (on.join() === '6,0') return 'Weekends';
+  return on.map((d) => DN[d]).join(', ');
+}
+/** What a plan's target is: "Weekly · 5 h", "Daily · 30 min", "Daily · 30 min · Mon–Fri", or for a daily plan whose
+ *  days differ, its weekly figure ("Daily · 3 h 30 a week"). */
+export function targetText(p: StudyPlan): string {
+  if (p.target === 'weekly') return `Weekly · ${p.week ? fig(p.week) : 'no target'}`;
+  const on = p.days.filter((m) => m > 0);
+  if (!on.length) return 'Daily · no target';
+  if (on.some((m) => m !== on[0])) return `Daily · ${fig(on.reduce((a, b) => a + b, 0))} a week`;
+  return ['Daily', fig(on[0] ?? 0), daysText(p.days)].filter(Boolean).join(' · ');
+}
+/** A daily plan's weekly figure as set, for its form ("About 3 h 30 a week"): worked out, never asked (owner). */
+export const weekFigureText = (days: readonly number[]): string => {
+  const m = days.reduce((a, b) => a + Math.max(b, 0), 0);
+  return m ? `About ${fig(m)} a week` : 'No study days yet';
+};
+
+/** A plan's progress in its own unit: "0 of 30 min today", "55 min of 5 h this week". A daily plan with nothing to do
+ *  today says so ("Not a study day", or what was done anyway). */
+export function progressText(pp: PlanProgress): string {
+  if (pp.unit === 'daily') {
+    if (!pp.target) return pp.done ? `${fig(pp.done)} today · not a study day` : 'Not a study day';
+    return `${ofText(pp.done, pp.target)} today`;
+  }
+  if (!pp.target) return `${fig(pp.done)} this week`;
+  return `${ofText(pp.done, pp.target)} this week`;
+}
+/** "1 h 05 not planned" while some of the target has no study planned for it; '' otherwise. */
+export const notPlannedText = (pp: PlanProgress): string =>
+  pp.notPlanned > 0 ? `${fig(pp.notPlanned)} not planned` : '';
+
+/** What one of a plan's exams shows: its name (or the plan's) and how far off it is. */
+export interface ExamChip {
+  id: string;
+  label: string;
+  /** "in 60 days · 7 Feb", "tomorrow · 7 Feb", "today", or "7 Feb · gone by". */
+  text: string;
+  days: number;
+}
+export function examChip(p: StudyPlan, e: StudyExam, d = todayNow()): ExamChip {
+  const days = diffD(e.date, d);
+  const text =
+    days < 0
+      ? `${fmtS(e.date)} · gone by`
+      : days === 0
+        ? 'today'
+        : days === 1
+          ? `tomorrow · ${fmtS(e.date)}`
+          : `in ${days} days · ${fmtS(e.date)}`;
+  return { id: e.id, label: examLabel(p, e), text, days };
+}
+/** A plan's exams still to come (today included), soonest first: what the Study tab's plan cards show. */
+export const examsToCome = (p: StudyPlan, d = todayNow()): ExamChip[] =>
+  p.exams.map((e) => examChip(p, e, d)).filter((x) => x.days >= 0);
+
+/** One plan's card on the Study tab. */
+export interface PlanCard {
+  plan: StudyPlan;
+  progress: PlanProgress | null;
+  /** The bar: done against the target in the plan's unit (0 to 1). */
+  fill: number;
+  line: string;
+  notPlanned: string;
+  exams: ExamChip[];
+}
+/** The Study tab's plan cards, as of now (`now` HH:MM today, so blocks already over count as not planned). */
+export function planCards(now: string, t = todayNow()): PlanCard[] {
+  // The plans as today has them (a change dated later, from next week, is not shown yet).
+  return plansOn(t).map((plan) => {
+    const progress = planProgress(plan.id, t, now, t);
+    return {
+      plan,
+      progress,
+      fill: progress?.target ? Math.min(1, progress.done / progress.target) : 0,
+      line: progress ? progressText(progress) : '',
+      notPlanned: progress ? notPlannedText(progress) : '',
+      exams: examsToCome(plan, t),
+    };
+  });
+}
+
+/** The Study tab's top line: "2 plans · 55 min this week" (each plan's card has its own target and exams, so the line
+ *  says neither); with one plan, the week's study and its target as before ("55 min of 5 h this week"). */
+export function studyHeadLine(t = todayNow()): string {
+  const st = weekStats(t),
+    n = plansOn(t).length;
+  if (n > 1) return `${n} plans · ${fig(st.study)} this week`;
+  const target = st.studyTarget * 60;
+  return `${fig(st.study)}${target ? ` of ${shortHm(target)}` : ''} this week`;
+}
+
+/** Hours by week, for one plan (by id) or all of them (''), with each week's target: the plan's own share of the week
+ *  view's study target, or the whole of it. */
+export function hoursByWeek(weeks: readonly string[], id: string, t = todayNow()): { l: string; v: number }[] {
+  return weeks.map((ws) => {
+    const to = earlier(addD(ws, 6), t),
+      m = id ? planDone(id, ws, to) : weekStats(ws).study;
+    return { l: fmtS(ws), v: Math.round((m / 60) * 100) / 100 };
+  });
+}
+
+/* ----- the day's study ----- */
+/** One study row on the Study tab: a study block of the plan (not moved or skipped) or study added to the day. */
+export interface StudyItem {
+  x: Extract<Item, { k: 'block' | 'extra' }>;
+  id: string;
+  /** Its start, for the time column. */
+  at: string;
+  done: boolean;
+  plan: StudyPlan | undefined;
+  /** The plan's name (the block's own name when it has no plan). */
+  label: string;
+  /** "1 h", "Studied 2 h · 18:00–20:00", "21:10–21:55 · 45 min". */
+  sub: string;
+}
+/** The study on day `d`, in time order, each with its plan as that day had it. */
+export function studyItems(d: string): StudyItem[] {
+  const plans = plansOn(d),
+    rec = readDay(d),
+    out: StudyItem[] = [];
+  for (const x of timeline(d)) {
+    if (x.k === 'block' && x.b.kind === 'study' && !x.skip) {
+      const b = x.b,
+        tk = rec.t?.[b.id],
+        pid = tk?.k === 'study' ? planOfTick(d, b.id, tk, plans) : (plans.find((p) => p.id === b.p) ?? plans[0])?.id,
+        plan = plans.find((p) => p.id === pid),
+        st = x.done ? blockStudied(d, b.id) : null,
+        // A block's own name, when it is not just "Study" or the plan's name, says which block it is.
+        own = b.label && b.label !== 'Study' && b.label !== plan?.name ? b.label : '';
+      out.push({
+        x,
+        id: b.id,
+        at: b.s,
+        done: x.done,
+        plan,
+        label: plan?.name ?? b.label,
+        sub: [own, st ? st.text : blockMinutes(b) ? hm(blockMinutes(b)) : ''].filter(Boolean).join(' · '),
+      });
+    } else if (x.k === 'extra' && x.x.kind === 'study') {
+      const e = x.x,
+        plan = plans.find((p) => p.id === planOfExtra(d, e, plans));
+      // A session of its own keeps its real start and finish ("21:10–21:55 · 45 min").
+      const when = x.done && e.s && e.e ? range(e.s, e.e) : '';
+      out.push({
+        x,
+        id: e.id,
+        at: e.s,
+        done: x.done,
+        plan,
+        label: plan?.name ?? e.label,
+        sub: [when, e.mins ? hm(e.mins) : ''].filter(Boolean).join(' · '),
+      });
+    }
+  }
+  return out;
+}
+/** The first study still to do today for plan `p` (any plan when ''): what the timer starts for. */
+export function nextStudyFor(t: string, p: string): StudyItem | null {
+  return studyItems(t).find((x) => !x.done && (!p || x.plan?.id === p)) ?? null;
+}
+
+/** Minutes since midnight of "HH:MM". */
+const minOf = (v: string): number => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+/** A study item's window in minutes since midnight: its start and finish (no finish: an hour), or null with no start. */
+function windowOf(x: StudyItem): [number, number] | null {
+  if (!/^\d\d:\d\d$/.test(x.at)) return null;
+  const s = minOf(x.at),
+    e = x.x.k === 'block' ? x.x.b.e : x.x.x.e,
+    end = /^\d\d:\d\d$/.test(e ?? '') ? minOf(e as string) : s + 60;
+  return [s, end > s ? end : 1440];
+}
+/**
+ * What the Study tab's timer starts for, at `hhmm` today (owner's rule, as Log time): the study still to do for plan
+ * `p` (any plan when '') that is under way or starts within 15 minutes, or that has no time. Otherwise none, and the
+ * session goes on a planned block only if it overlaps it (studylog.ts windowFor), else it is a row of its own at its
+ * real time. A timer started at noon never ticks a 6 pm block.
+ */
+export function timerFor(t: string, p: string, hhmm: string): StudyItem | null {
+  const now = minOf(hhmm);
+  return (
+    studyItems(t).find((x) => {
+      if (x.done || (p && x.plan?.id !== p)) return false;
+      const w = windowOf(x);
+      return !w || (now >= w[0] - 15 && now < w[1]);
+    }) ?? null
+  );
+}
+/** The next study still planned today for plan `p` (any plan when '') that hasn't ended by `hhmm`, to say what comes
+ *  next. */
+export function studyAhead(t: string, p: string, hhmm: string): StudyItem | null {
+  const now = minOf(hhmm);
+  return studyItems(t).find((x) => !x.done && (!p || x.plan?.id === p) && (windowOf(x)?.[1] ?? 1440) > now) ?? null;
+}
+
+/* ----- Log time ----- */
+/** Minutes since midnight at `nowMs`: the most Log time can log today, so it never ends after now. */
+export const sinceMidnight = (nowMs: number): number => {
+  const d = new Date(nowMs);
+  return d.getHours() * 60 + d.getMinutes();
+};
+/** The most minutes Log time takes on day `d` at `nowMs`: up to now today, a whole day before today. */
+export const logCap = (d: string, nowMs: number, t = todayNow()): number =>
+  d === t ? sinceMidnight(nowMs) : d < t ? 1440 : 0;
+/** The plan a new session counts for by default: the plan of the next study still to do today, else the first. */
+export function defaultPlan(t = todayNow()): string {
+  const plans = plansOn(t),
+    next = nextStudyFor(t, '')?.plan?.id;
+  return next && plans.some((x) => x.id === next) ? next : (plans[0]?.id ?? '');
+}
+/** Monday of this week, for Plan week's address. */
+export const thisWeek = (t = todayNow()): string => wkStart(t);

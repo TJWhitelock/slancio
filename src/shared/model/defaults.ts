@@ -162,6 +162,35 @@ export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; t
       'good-soft': '#13353b',
     },
   },
+  // Phase J: the festive accent, unlocked by the Advent calendar's door 24. Gold over Berry's neutrals; train moves to
+  // red (as in Sage), so the gold plan part and train stay different colours on the day ring.
+  festive: {
+    name: 'Festive',
+    dark: false,
+    partner: 'festiveDark',
+    tokens: {
+      ...LIGHT,
+      accent: '#7d5c00',
+      'accent-ink': '#ffffff',
+      // A cool cream, so the accent's soft rows (the "next" row) never look like a warning's (J-int r1b #5).
+      'accent-soft': '#e9eed9',
+      plan: '#7d5c00',
+      train: '#b8322a',
+    },
+  },
+  festiveDark: {
+    name: 'Festive dark',
+    dark: true,
+    partner: 'festive',
+    tokens: {
+      ...DARK,
+      accent: '#e6c15a',
+      'accent-ink': '#241a00',
+      'accent-soft': '#2d2f1a',
+      plan: '#e6c15a',
+      train: '#f07a70',
+    },
+  },
 };
 /** The palette to show: a light palette turns into its dark partner when Match my phone is on and the phone is dark. */
 export function effectiveLook(look: Look, matchPhone: boolean, phoneDark: boolean): Look {
@@ -170,7 +199,8 @@ export function effectiveLook(look: Look, matchPhone: boolean, phoneDark: boolea
 
 /** Settings → Appearance: Auto follows the phone. */
 export type Theme = 'auto' | 'light' | 'dark';
-export type Accent = 'berry' | 'sage';
+/** Festive is Phase J's, offered once door 24 of the Advent calendar has been opened. */
+export type Accent = 'berry' | 'sage' | 'festive';
 /**
  * The theme and accent a saved look stands for. A dark palette (Night, Ocean) was dark whatever the phone did, even
  * with Match my phone on, so it reads as Dark; a light one reads as Auto with Match my phone on, and Light without.
@@ -178,12 +208,13 @@ export type Accent = 'berry' | 'sage';
 export function appearanceOf(look: Look, matchPhone: boolean): { theme: Theme; accent: Accent } {
   return {
     theme: LOOKS[look].dark ? 'dark' : matchPhone ? 'auto' : 'light',
-    accent: look === 'sage' || look === 'ocean' ? 'sage' : 'berry',
+    accent:
+      look === 'sage' || look === 'ocean' ? 'sage' : look === 'festive' || look === 'festiveDark' ? 'festive' : 'berry',
   };
 }
 /** What to save for a theme and accent: the same two fields as before, so older apps and backups read it too. */
 export function lookFor(theme: Theme, accent: Accent): { look: Look; matchPhone: boolean } {
-  const light: Look = accent === 'sage' ? 'sage' : 'berry';
+  const light: Look = accent === 'sage' ? 'sage' : accent === 'festive' ? 'festive' : 'berry';
   return theme === 'dark'
     ? { look: LOOKS[light].partner, matchPhone: false }
     : { look: light, matchPhone: theme === 'auto' };
@@ -227,7 +258,13 @@ export function defaultCfg(): Cfg {
       exam: '',
       examName: '',
       subjects: [],
-      mealPrefs: { ...DEFAULT_PREFS, allergens: [] },
+      // Phase L6: a new plan is Vegetarian until set-up asks (the answers' diet follows the diet type).
+      mealPrefs: { ...DEFAULT_PREFS, diet: 'vegetarian', allergens: [] },
+      diet: 'vegetarian',
+      mealTimes: { v: 1, remind: {}, rough: {} },
+      // Phase L2: no name until set-up asks; a plan from before the short set-up counts as fully set up.
+      name: '',
+      setup: { todo: [], planner: true, nudge: true },
       weeks: 26,
       weighDays: [1, 3, 5],
       carbs: 250,
@@ -460,15 +497,30 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
     cue: 'Pull your elbows down to your sides and your chest towards the bar. Lower all the way.',
   },
   pullthrough: { rest: SM, cue: 'Face away from the cable. Hinge back, then drive your hips forward and squeeze.' },
+  // Exercises the prebuilt splits add (Phase L4).
+  deadlift: {
+    rest: BIG,
+    warm: true,
+    cue: 'Bar over the middle of your feet. Brace, push the floor away and keep the bar close all the way up.',
+  },
+  ohp: {
+    rest: BIG,
+    warm: true,
+    cue: 'Squeeze your glutes and keep your ribs down. Press up and finish with the bar over your head.',
+  },
 };
 export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } {
   const m = META[e.id];
   return { rest: m?.rest ?? SM, warm: !!m?.warm, cue: e.cue ?? m?.cue ?? '' };
 }
-export const restSeconds = (e: Exercise): number => (meta(e).rest === BIG ? 150 : 75);
+export const restSeconds = (e: Exercise): number => e.rest ?? (meta(e).rest === BIG ? 150 : 75);
 
 export const RULES0 = [
   { t: 'Effort', b: 'Stop each set with 1 or 2 reps left.' },
   { t: 'Rest', b: '2 to 3 minutes on big lifts, 60 to 90 seconds on the rest.' },
-  { t: 'Progress', b: 'When every set hits the top of the rep range, add the smallest weight jump next time.' },
+  // As the coach works (Phase K, r1a #4): two sessions at the top of the range, and only ever a suggestion.
+  {
+    t: 'Progress',
+    b: 'When every set hits the top of the range two sessions running, your trainer suggests the smallest jump.',
+  },
 ];

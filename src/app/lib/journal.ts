@@ -1,10 +1,11 @@
 // What has changed on this phone and not yet reached the account, kept in storage so it survives a reload.
 //   pending: documents waiting to be sent.
-//   dirty:   which days of a month changed here (or WHOLE for the whole document), used when merging.
+//   dirty:   which days of a month changed here (or WHOLE for the whole document; REWARDS_PART when only the plan's
+//            rewards did), used when merging.
 //   sv:      the server version each document was last seen at, sent as "base" with every save.
 //   gen:     a counter per document, so a save that finishes after a newer edit doesn't mark it as sent.
 import { isDocName, type DocName } from '../../shared/limits.ts';
-import { WHOLE } from '../../shared/model/merge.ts';
+import { REWARDS_PART, WHOLE } from '../../shared/model/merge.ts';
 import { DIRTY, PEND, SV, lsGet, lsPut, readJson } from './storage.ts';
 
 const pending = new Set<DocName>();
@@ -41,9 +42,9 @@ export function onLocalChange(l: (name: DocName) => void): void {
   listeners.add(l);
 }
 
-/** Records a change made on this phone: one day of a month, or the whole document. */
+/** Records a change made on this phone: one day of a month, only the plan's rewards, or the whole document. */
 export function noteChange(name: DocName, day?: string): void {
-  const what = day && name.startsWith('m-') ? day : WHOLE;
+  const what = day && (name.startsWith('m-') || (name === 'cfg' && day === REWARDS_PART)) ? day : WHOLE;
   const cur = dirty[name] ?? [];
   if (!cur.includes(what) && !cur.includes(WHOLE)) dirty[name] = what === WHOLE ? [WHOLE] : [...cur, what];
   keepDirty();

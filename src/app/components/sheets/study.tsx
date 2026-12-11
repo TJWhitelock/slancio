@@ -1,0 +1,351 @@
+// Phase L5 (screens): the study plans' sheets. A plan (its name, shade and DAILY or WEEKLY target), one of its exams,
+// "Log time" (study already done, with when it started) and the study timer's "···". Every plan change applies from
+// today (the owner's rule: the past never changes), with Undo.
+import { useState, type ReactNode } from 'react';
+import { DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import { MAX_EXAMS, MAX_PLANS, type StudyPlan } from '../../../shared/model/studyplans.ts';
+import * as A from '../../lib/actions.ts';
+import { cfg } from '../../lib/docs.ts';
+import { dateLimits } from '../../lib/pickers.ts';
+import { examsAhead, plansOn, studyPlans } from '../../lib/studyplans.ts';
+import { endOf, logStart } from '../../lib/studylog.ts';
+import { defaultPlan, fig, logCap, SHADE_NAMES, weekFigureText } from '../../lib/studyview.ts';
+import { fail, openSheet, ui } from '../../lib/ui.ts';
+import { DateField, ChoiceField, TimeField } from '../pickers.tsx';
+import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { DayPicker, Num, WEEK } from '../../views/onboarding/fields.tsx';
+import { SheetPage } from './frame.tsx';
+import { timerPick, setTimerPick } from '../StudyTimer.tsx';
+
+/** "Changes apply from today": said once on each form that changes a plan. */
+export const FROM_TODAY = 'Changes apply from today. Days gone by keep what they had.';
+
+/** A choice with its label shown above it, as the boxes have (the control is named by the same words). */
+function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
+  return (
+    <div className="f">
+      <span aria-hidden="true">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** A switch row inside a sheet. */
+function Switch(p: { id: string; t: string; d?: string; on: boolean; flip: () => void }): ReactNode {
+  return (
+    <button
+      type="button"
+      className="row rowb"
+      role="switch"
+      aria-checked={p.on}
+      aria-labelledby={`${p.id}-t`}
+      aria-describedby={p.d ? `${p.id}-d` : undefined}
+      onClick={p.flip}
+    >
+      <span className="lbl">
+        <span className="what" id={`${p.id}-t`}>
+          {p.t}
+        </span>
+        {p.d ? <small id={`${p.id}-d`}>{p.d}</small> : null}
+      </span>
+      <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * A study plan: its name, colour and target. DAILY is minutes on chosen days (the same each day, or different each
+ * day), with the weekly figure worked out and shown; WEEKLY is hours a week, which the Planner spreads out. Both figures
+ * are kept, so switching back finds the old one. An existing plan can be removed from here (days gone by keep it).
+ */
+export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
+  const plans = studyPlans(),
+    was = id ? plans.find((p) => p.id === id) : undefined,
+    // A new plan starts weekly at 5 hours, in the first shade not taken.
+    start: StudyPlan = was ?? {
+      id: '',
+      name: '',
+      shade: [0, 1, 2, 3, 4, 5].find((n) => !plans.some((p) => p.shade === n)) ?? 0,
+      target: 'weekly',
+      week: 300,
+      days: [30, 30, 30, 30, 30, 30, 30],
+      exams: [],
+    },
+    on = start.days.filter((m) => m > 0),
+    [name, setName] = useState(start.name),
+    [shade, setShade] = useState(start.shade),
+    [target, setTarget] = useState(start.target),
+    [hours, setHours] = useState(start.week / 60),
+    [each, setEach] = useState(on[0] ?? 30),
+    [chosen, setChosen] = useState<number[]>(WEEK.filter((d) => (start.days[d] ?? 0) > 0)),
+    // Different minutes on different days: each day's own box.
+    [perDay, setPerDay] = useState(on.some((m) => m !== on[0])),
+    [days, setDays] = useState<number[]>([...start.days]);
+  if (id && !was)
+    return (
+      <SheetPage title="Study plan" done>
+        <p>That plan has gone.</p>
+      </SheetPage>
+    );
+  const daily = target === 'daily',
+    dayMins = perDay ? days : Array.from({ length: 7 }, (_, d) => (chosen.includes(d) ? Math.round(each) : 0)),
+    save = (): void => {
+      if (!name.trim()) {
+        fail('Give the plan a name');
+        return;
+      }
+      const f = { name, target, shade, ...(daily ? { days: dayMins } : { week: Math.round(hours * 60) }) };
+      if (was) A.editStudyPlan(was.id, f);
+      else A.addStudyPlan(f);
+    };
+  return (
+    <SheetPage title={was ? 'Study plan' : 'Add a study plan'} save={{ l: was ? 'Save' : 'Add', on: save }} size="full">
+      <Input label="Plan name" value={name} onChange={setName} placeholder="e.g. Spanish" max={40} />
+      <Field label="Colour">
+        <RadioGrid
+          label="Colour"
+          items={SHADE_NAMES.map((l, v) => ({ v, l }))}
+          value={shade}
+          onPick={setShade}
+          className="chips shades"
+          wrap
+        />
+      </Field>
+      <Field label="Target">
+        <RadioGrid
+          label="Target"
+          items={[
+            { v: 'daily', l: 'Daily' },
+            { v: 'weekly', l: 'Weekly' },
+          ]}
+          value={target}
+          onPick={(v: 'daily' | 'weekly') => setTarget(v)}
+        />
+      </Field>
+      {daily ? (
+        <>
+          {perDay ? (
+            <div className="perday">
+              {WEEK.map((d) => (
+                <Num
+                  key={d}
+                  label={DN[d] ?? ''}
+                  value={days[d] ?? 0}
+                  max={1440}
+                  onChange={(v) => setDays((o) => o.map((m, i) => (i === d ? Math.round(v) : m)))}
+                />
+              ))}
+            </div>
+          ) : (
+            <>
+              <Num label="Minutes a study day" value={each} onChange={setEach} max={1440} />
+              <DayPicker label="Days you study" value={chosen} onChange={setChosen} />
+            </>
+          )}
+          <Switch
+            id="sp-perday"
+            t="Different minutes each day"
+            on={perDay}
+            flip={() => {
+              // The boxes start from what the simple form says, and back again.
+              if (!perDay) setDays(dayMins);
+              else {
+                const set = days.filter((m) => m > 0);
+                setEach(set[0] ?? each);
+                setChosen(WEEK.filter((d) => (days[d] ?? 0) > 0));
+              }
+              setPerDay(!perDay);
+            }}
+          />
+          <small className="num">{weekFigureText(dayMins)}</small>
+        </>
+      ) : (
+        <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} />
+      )}
+      <small>{FROM_TODAY}</small>
+      {was ? (
+        <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyPlan(was.id)}>
+          Remove this plan
+        </button>
+      ) : null}
+    </SheetPage>
+  );
+}
+
+/** Which plan and exam the old exam sheet's address means: the exam that matters today, or a new one. */
+function examNow(): { plan: string | null; id: string | null } {
+  const next = examsAhead(today())[0];
+  return next ? { plan: next.plan.id, id: next.exam.id } : { plan: null, id: null };
+}
+
+/**
+ * One exam of a study plan: its name (optional: an unnamed exam goes by its plan's name) and date. A new exam picks its
+ * plan when there are several. Clearing the date of an exam, or Remove, takes it away.
+ */
+export function StudyExamSheet(p: { plan: string | null; id: string | null } | { legacy: true }): ReactNode {
+  const at = 'legacy' in p ? examNow() : p,
+    plans = studyPlans(),
+    [planId, setPlan] = useState(at.plan ?? plans[0]?.id ?? ''),
+    plan = plans.find((x) => x.id === planId),
+    was = at.id ? plan?.exams.find((e) => e.id === at.id) : undefined,
+    [name, setName] = useState(was?.name ?? ''),
+    [date, setDate] = useState(was?.date ?? '');
+  if (!plans.length)
+    return (
+      <SheetPage title="Exam" done>
+        <p>Add a study plan first: each exam belongs to one.</p>
+        <button type="button" className="btn tonal self-start" onClick={() => openSheet({ k: 'studyPlan', id: null })}>
+          Add a study plan
+        </button>
+      </SheetPage>
+    );
+  if (at.id && !was)
+    return (
+      <SheetPage title="Exam" done>
+        <p>That exam has gone.</p>
+      </SheetPage>
+    );
+  const full = !was && !!plan && plan.exams.length >= MAX_EXAMS,
+    save = (): void => {
+      if (was && !date) A.removeStudyExam(planId, was.id);
+      else if (!date) fail('Pick a date');
+      else A.saveStudyExam(planId, name, date, was?.id);
+    },
+    limits = dateLimits('exam', date);
+  return (
+    <SheetPage title={was ? 'Exam' : 'Add an exam'} save={{ l: 'Save', on: save, off: full }}>
+      {!was && plans.length > 1 ? (
+        <ChoiceField
+          label="Plan"
+          value={planId}
+          items={plans.map((x) => ({ v: x.id, l: x.name }))}
+          onChange={(v) => setPlan(v)}
+        />
+      ) : null}
+      <Input label="Exam name" value={name} onChange={setName} max={40} placeholder="e.g. Part A" />
+      <DateField
+        label="Exam date"
+        value={date}
+        onChange={setDate}
+        optional
+        {...limits}
+        // An exam gone by can still be corrected or removed: its own date stays pickable.
+        min={date ? earlier(limits.min, date) : limits.min}
+      />
+      {full ? <small>Up to {MAX_EXAMS} exams a plan.</small> : null}
+      <small>{name.trim() ? FROM_TODAY : `Left without a name, it goes by the plan’s. ${FROM_TODAY}`}</small>
+      {was ? (
+        <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyExam(planId, was.id)}>
+          Remove this exam
+        </button>
+      ) : null}
+    </SheetPage>
+  );
+}
+/** The old exam sheet's address (Targets and dates, Goals): the exam that matters today. */
+export const OldExamSheet = (): ReactNode => <StudyExamSheet legacy />;
+
+/** The plans can take another. */
+export const canAddPlan = (): boolean => studyPlans().length < MAX_PLANS;
+
+/**
+ * "Log time": study already done on the day shown. The plan, the minutes, and when it started (now less the minutes
+ * by default, never before midnight). Today it can't end after now, so the minutes are capped at the time since
+ * midnight. It attaches to a planned block of its plan that it overlaps (adding to it), or shows as its own row.
+ */
+export function LogTimeSheet(): ReactNode {
+  const d = ui.date,
+    t = today(),
+    // The plans of the day being logged: a day gone by offers the plans it had.
+    plans = plansOn(d),
+    subjects = cfg().settings.subjects,
+    cap = logCap(d, Date.now(), t),
+    [planId, setPlan] = useState(() => (d === t ? defaultPlan(t) : (plans[0]?.id ?? ''))),
+    [m, setM] = useState(() => String(Math.min(30, cap))),
+    [start, setStart] = useState<string | null>(null),
+    [sub, setSub] = useState('');
+  const mins = Math.round(Number(m)),
+    ok = Number.isFinite(mins) && mins >= 1,
+    // The start follows the minutes until it is changed by hand.
+    from = start ?? logStart(Date.now(), ok ? mins : 0),
+    // Typed past the cap: the most there is, said beside the box.
+    over = ok && mins > cap;
+  if (d > t || cap < 1)
+    return (
+      <SheetPage title="Log study time" done>
+        <p>{d > t ? 'Study can be logged once it is done.' : 'Nothing to log yet today: it has only just begun.'}</p>
+      </SheetPage>
+    );
+  return (
+    <SheetPage
+      title={d === t ? 'Log study time' : `Log study for ${fmtD(d)}`}
+      save={{ l: 'Log', on: () => A.logStudy(mins, from, planId || undefined, sub || undefined), off: !ok || over }}
+    >
+      {plans.length > 1 ? (
+        <ChoiceField
+          label="Plan"
+          value={planId}
+          items={plans.map((x) => ({ v: x.id, l: x.name }))}
+          onChange={(v) => setPlan(v)}
+        />
+      ) : null}
+      <Field label="Minutes studied">
+        <RadioGrid
+          label="Minutes studied"
+          items={[15, 30, 45, 60, 90].map((v) => ({ v, l: hm(v), off: v > cap }))}
+          value={[15, 30, 45, 60, 90].includes(mins) ? mins : null}
+          onPick={(v) => setM(String(v))}
+          wrap
+        />
+      </Field>
+      <Input label="Minutes" type="number" mode="numeric" step="1" value={m} onChange={setM} />
+      {over ? (
+        <p className="err" role="alert">
+          {d === t ? `Up to ${fig(cap)} today: that is the time since midnight.` : 'Up to 24 hours.'}
+        </p>
+      ) : null}
+      <TimeField label="Started at" value={from} onChange={setStart} />
+      {ok && !over ? <p className="logends num">Ends {endOf(from, mins)}</p> : null}
+      {subjects.length ? (
+        <ChoiceField
+          label="Subject"
+          value={subjects.includes(sub) ? sub : ''}
+          items={[{ v: '', l: 'No subject' }, ...subjects.map((x) => ({ v: x, l: x }))]}
+          onChange={setSub}
+        />
+      ) : null}
+    </SheetPage>
+  );
+}
+
+/** The study timer's "···": the subject the next session is for, and logging time done without the timer. */
+export function StudyMenuSheet(): ReactNode {
+  const subjects = cfg().settings.subjects,
+    sub = timerPick.sub;
+  return (
+    <SheetPage title="Study timer" done>
+      <ChoiceField
+        label="Subject"
+        value={sub !== null && subjects.includes(sub) ? sub : ''}
+        items={[{ v: '', l: 'No subject' }, ...subjects.map((x) => ({ v: x, l: x }))]}
+        onChange={(v) => setTimerPick({ sub: v })}
+      />
+      <div className="list">
+        <RowBtn
+          title="Add a subject"
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'subject' })}
+          meta="To tag your sessions"
+        />
+        <RowBtn
+          title="Log time"
+          meta="Study done without the timer"
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'logStudy' })}
+        />
+      </div>
+    </SheetPage>
+  );
+}

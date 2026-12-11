@@ -4,6 +4,7 @@ import { _setDocsForTest } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { exFor, phase, suggestion, target, weekNo, weekStats, dayCounts } from '../src/app/lib/plan.ts';
 import type { Cfg, Day } from '../src/shared/model/types.ts';
+import { standardPhases } from '../src/app/lib/goals.ts';
 
 const START = '2026-11-16'; // a Monday
 function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
@@ -30,13 +31,22 @@ describe('plan logic', () => {
     expect(phase(27).name).toBe('Plan complete');
   });
   it('takes one set off everything in a lighter week', () => {
+    // Phase K: phases come from a dated training goal (an ongoing one has none); this one is the old 26-week plan.
+    setup({}, (c) => {
+      c.goals = {
+        v: 1,
+        training: { kind: 'dated', start: START, end: '2027-05-16', phases: standardPhases(26) },
+        study: { kind: 'ongoing' },
+        eating: { kind: 'ongoing' },
+      };
+    });
     const wk9 = '2027-01-11';
     expect(weekNo(wk9)).toBe(9);
     const normal = exFor('lowerA', START),
       light = exFor('lowerA', wk9);
     for (const [i, e] of light.entries()) expect(e.sets).toBe(Math.max(1, (normal[i]?.sets ?? 0) - 1));
   });
-  it('adds weight once every set hits the top of the range', () => {
+  it('keeps last time’s weight once every set hits the top of the range: the coach suggests going up (Phase K)', () => {
     setup({
       '2026-11-16': {
         gym: {
@@ -55,8 +65,8 @@ describe('plan logic', () => {
     const e = exFor('lowerA', '2026-11-20').find((x) => x.id === 'hipthrust');
     if (!e) throw new Error('missing');
     const t = target(e, '2026-11-20');
-    expect(t.up).toBe(true);
-    expect(t.w).toBe(42.5);
+    expect(t.up).toBe(false);
+    expect(t.w).toBe(40);
   });
   it('stays at the same weight when reps were missed', () => {
     setup({

@@ -1,22 +1,9 @@
 // The week at a glance: each day's parts (plan, training, food, move) and study, and the week's targets against what
 // was done. Pure reads of the store.
-import { addD, dow, hm, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dow, hm, wkStart } from '../../shared/model/dates.ts';
+import { trackingOn, weekTargets } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
-import {
-  activeParts,
-  cap,
-  classesNoun,
-  classNoun,
-  type Count,
-  dayCounts,
-  onPlan,
-  type PartKey,
-  ringParts,
-  tracking,
-  weekOnPlan,
-  weekStats,
-} from './plan.ts';
-import { studyOn } from './study.ts';
+import { cap, classesNoun, classNoun, type Count, type PartKey, weekStats } from './plan.ts';
 import { words } from './words.ts';
 
 export interface WeekDay {
@@ -29,29 +16,9 @@ export interface WeekDay {
   study: number;
   on: boolean | null;
 }
-/** The seven days of the week holding `d`, Monday first, with the parts switched on. */
-export function weekDays(d: string): { parts: PartKey[]; days: WeekDay[] } {
-  const ws = wkStart(d),
-    t = today(),
-    start = cfg().settings.start || '',
-    parts = activeParts();
-  const days = Array.from({ length: 7 }, (_, i): WeekDay => {
-    const x = addD(ws, i),
-      rp = ringParts(dayCounts(x)),
-      out: Partial<Record<PartKey, Count>> = {};
-    for (const p of parts) out[p] = rp[p];
-    return {
-      d: x,
-      off: !!readDay(x).off,
-      before: !!start && x < start,
-      future: x > t,
-      parts: out,
-      study: studyOn(x),
-      on: x > t ? null : onPlan(x),
-    };
-  });
-  return { parts, days };
-}
+/** The seven days of the week holding `d`, Monday first, with the parts switched on that week, and the week's targets
+ *  against what's done (days on plan count up to `now`): dated.ts's, by the plan in effect then (Phase I). */
+export { weekDays, weekTargets } from './dated.ts';
 
 export interface Target {
   k: string;
@@ -61,27 +28,6 @@ export interface Target {
   /** How to write a number: plain, or minutes as hours. */
   unit: 'n' | 'min';
 }
-/** The week's targets against what's done so far, for the areas switched on. Days on plan count the days up to
- *  `now` (today by default): all of a past week, none of a week to come. */
-export function weekTargets(d: string, now = today()): Target[] {
-  const s = cfg().settings,
-    tr = s.track,
-    w = weekStats(d),
-    wp = weekOnPlan(d, now),
-    out: Target[] = [{ k: 'plan', label: 'Days on plan', done: wp.on, of: wp.of, unit: 'n' }];
-  if (tr.train && w.liftTarget > 0)
-    out.push({ k: 'lifts', label: 'Workouts', done: w.lifts, of: w.liftTarget, unit: 'n' });
-  if (tr.train && w.classTarget > 0)
-    out.push({ k: 'class', label: cap(classesNoun()), done: w.classes, of: w.classTarget, unit: 'n' });
-  if (tr.study && w.studyTarget > 0)
-    out.push({ k: 'study', label: 'Study', done: w.study, of: Math.round(w.studyTarget * 60), unit: 'min' });
-  if (tr.food !== 'off' && s.protein > 0)
-    out.push({ k: 'protein', label: 'Days at the protein target', done: w.prot, of: 7 - w.off, unit: 'n' });
-  if (tr.habits && w.briskTarget > 0)
-    out.push({ k: 'brisk', label: 'Brisk minutes', done: w.brisk, of: w.briskTarget, unit: 'n' });
-  return out;
-}
-
 export interface Review {
   /** Monday of the week reviewed, and its Sunday (where "read" is kept). */
   ws: string;
@@ -153,7 +99,8 @@ export function review(t: string, hour: number): Review | null {
  * as normal and as busy (from weekStats, so an exam week's lighter training and extra study show too).
  */
 export function weekChoices(d: string): { v: 'normal' | 'busy' | 'away'; l: string; meta: string }[] {
-  const tr = tracking(),
+  // The areas the week tracked (its last day's, as the week view's study row reads them), not the plan as it is now.
+  const tr = trackingOn(addD(wkStart(d), 6)),
     lifts = (n: number): string => (tr.train ? `${n} ${n === 1 ? 'workout' : 'workouts'}` : ''),
     study = (m: number): string => (tr.study && m > 0 ? `${hm(m).replace(/ h (\d+) min$/, ' h $1')} study` : ''),
     both = (busy: boolean): string => {

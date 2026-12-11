@@ -184,10 +184,12 @@ describe('redesign A: tokens and type', () => {
       ['head', '1.0625'],
       ['body', '1.0625'],
       ['sub', '.9375'],
-      ['cap', '.8125'],
-      ['over', '.6875'],
     ])
       expect(root, t).toContain(`--t-${t}:calc(${rem}rem*var(--fs))`);
+    // Phase L1: the two smallest have floors, so the 90% density never takes captions below 12px or overlines and tab
+    // labels below 11px.
+    expect(root).toContain('--t-cap:max(12px,calc(.8125rem*var(--fs)))');
+    expect(root).toContain('--t-over:max(11px,calc(.6875rem*var(--fs)))');
     for (const [old, now] of [
       ['t1', 'cap'],
       ['t2', 'sub'],
@@ -217,7 +219,11 @@ describe('redesign A: tokens and type', () => {
     expect(bodies('body').join()).toContain('font-variant-numeric:tabular-nums');
   });
   it('has the spacing, corner and shadow tokens, light and dark', () => {
-    expect(root).toContain('--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s8:32px;--s12:48px');
+    // Phase L1: the scale is drawn at the density --dens (90%, the owner's choice); --s1 stays 4px.
+    expect(root).toMatch(/--fs:\.9;--dens:\.9;/);
+    expect(root).toContain(
+      '--s1:4px;--s2:calc(8px*var(--dens));--s3:calc(12px*var(--dens));--s4:calc(16px*var(--dens));--s5:calc(20px*var(--dens));--s6:calc(24px*var(--dens));--s8:calc(32px*var(--dens));--s12:calc(48px*var(--dens))',
+    );
     expect(root).toContain('--r-ctl:12px;--r-card:18px;--r-sheet:28px;--r-full:999px');
     expect(root).toContain('--r1:var(--r-ctl);--r2:var(--r-card)');
     expect(root).toContain('--e1:0 1px 2px rgba(23,21,26,.05),0 6px 20px rgba(23,21,26,.07)');
@@ -251,9 +257,10 @@ describe('redesign A: tokens and type', () => {
       .map((s) => s.trim());
     // The segmented control's thumb is the one other thing that rests on e1 (spec 3.2, Segmented), and its stand-in
     // when Schedule's days go two rows on a narrow screen (Phase G).
-    // Progress's food choices on two rows (G review, 320px) do the same.
+    // Progress's food choices on two rows (G review, 320px) do the same, and so do the cardio sessions a week (Phase L2).
     expect(e1.sort()).toEqual([
       '.card.hero',
+      '.cardiobox .seg button.on',
       '.daysbox .seg.days button.on',
       '.macbox .seg.sm button.on',
       '.seg.thumb::before',
@@ -309,10 +316,10 @@ describe('redesign A: tokens and type', () => {
   it('lets paired buttons share a line equally, but never wider than the row, so large text can wrap', () => {
     expect(bodies('.btns.fill > *').join()).toContain('flex:1 1 0;min-width:fit-content');
   });
-  it('makes rows 52px for one line and 60px for two', () => {
-    expect(bodies('.row').join()).toContain('min-height:52px');
-    expect(bodies('.rowbtn').join()).toContain('min-height:52px');
-    expect(css).toMatch(/\.row:has\(> \.lbl > :nth-child\(2\)\)[^{]*\{min-height:60px\}/);
+  it('makes rows 48px for one line and 54px for two (Phase L1 density: they were 52 and 60)', () => {
+    expect(bodies('.row').join()).toContain('min-height:48px');
+    expect(bodies('.rowbtn').join()).toContain('min-height:48px');
+    expect(css).toMatch(/\.row:has\(> \.lbl > :nth-child\(2\)\)[^{]*\{min-height:54px\}/);
   });
 });
 
@@ -435,7 +442,8 @@ describe('redesign D: Today', () => {
       .map((m) => m[2] ?? '');
   it('lays the seven days across the strip, the chosen one an ink circle', () => {
     expect(bodies('.days').join()).toContain('grid-template-columns:repeat(7,minmax(0,1fr))');
-    expect(bodies('.dayb').join()).toContain('min-height:64px');
+    // 58px since Phase L1's density (it was 64).
+    expect(bodies('.dayb').join()).toContain('min-height:58px');
     expect(bodies('.dayb.on .dn').join()).toContain('background:var(--ink)');
   });
   it('draws now as a 2px accent line with the time on a flag, taking no room of its own', () => {
@@ -605,21 +613,26 @@ describe('redesign F: Settings and where features live', () => {
 
 describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
   const src = (f: string): string => readFileSync(new URL(`../src/app/${f}`, import.meta.url), 'utf8');
-  const heroes = (t: string): number => (t.match(/className="card hero\b/g) ?? []).length;
-  it('gives Study, Eat and Progress one hero each, built like Today’s', () => {
+  // Phase L5: a hero's class can be built (the study timer takes its plan's shade).
+  const heroes = (t: string): number => (t.match(/className=(?:"|\{`)card hero\b/g) ?? []).length;
+  it('gives Study and Diet one hero each, built like Today’s, and Trends none', () => {
     // Study's hero is the timer (one card for each of its two states, never both).
     expect(heroes(src('components/StudyTimer.tsx'))).toBe(2);
     expect(src('views/Study.tsx')).not.toMatch(/className="card\b/);
     expect(heroes(src('views/Food.tsx'))).toBe(1);
-    expect(heroes(src('views/Progress.tsx'))).toBe(1);
+    // Phase L1: Progress is no longer a tab; its charts are pages (Trends) and sections, with no hero.
+    expect(heroes(src('views/Progress.tsx'))).toBe(0);
     expect(heroes(src('views/Week.tsx'))).toBe(0);
     for (const f of ['views/Study.tsx', 'views/Food.tsx', 'views/Progress.tsx', 'views/Week.tsx'])
       expect(src(f), f).not.toMatch(/className="card"/);
     expect(src('styles.css')).toMatch(/:is\(\.todayhero,\.tabhero\) h2\.daytitle\{/);
   });
   it('shows figures as number tiles, shared with Today', () => {
-    for (const f of ['views/Study.tsx', 'views/Food.tsx', 'views/Progress.tsx', 'views/today/Hero.tsx'])
+    // Phase L5 (design), deliberately: Study's figures are each study plan's card (its own target and exams), not
+    // tiles of one target and one exam.
+    for (const f of ['views/Food.tsx', 'views/Progress.tsx', 'views/today/Hero.tsx'])
       expect(src(f), f).toContain('<NumberTiles');
+    expect(src('views/Study.tsx')).toContain('className="plans"');
     expect(src('views/Progress.tsx')).not.toMatch(/className="tile"|<Chips\b/);
   });
   it('draws empty states as a faint, inert example with one line', () => {
@@ -633,11 +646,13 @@ describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
     expect(t).toContain('<Fill');
     expect(src('styles.css')).toMatch(/\.weekgrid td \.fill\{[^}]*height:var\(--p\)/);
   });
-  it('splits set-up’s week into three steps, each skipped when its area is off', () => {
+  // Phase L2 replaced the long set-up: first run is a name and the areas; each area chosen is set up on its own tab,
+  // and an area switched off asks nothing (its card shows only while the area is on).
+  it('asks only a name and the areas at first, and each area’s set-up only while it is on', () => {
     const t = src('views/onboarding/index.tsx');
-    expect(t).toMatch(/'day',\s*\.\.\.\(a\.track\.train \?/);
-    expect(t).toMatch(/\.\.\.\(a\.track\.study \?/);
+    expect(t).toMatch(/\['name', 'areas'\]/);
     expect(src('views/onboarding/steps.tsx')).not.toContain('WeekStep');
+    expect(src('lib/areas.ts')).toMatch(/needsSetup = [^;]*areaOn\(area, c\) && /);
   });
 });
 
@@ -676,7 +691,8 @@ describe('G review fixes', () => {
   });
   it('leaves no code behind for what was removed (r1a #12, r1b #10, #11)', () => {
     expect(src('components/sheets/food.tsx')).not.toContain("split(' ')");
-    expect(src('views/Study.tsx').match(/The one helper line/g)?.length).toBe(1);
+    // Phase L5: Study's banked line went with the single target (each plan's card says where it stands).
+    expect(src('views/Study.tsx')).not.toMatch(/banked|The one helper line/);
     expect(src('views/Week.tsx').match(/from 'react'/g)?.length).toBe(1);
     // A pick sheet whose field has gone closes, rather than staying open and empty: e2e/tabs.spec.ts checks it.
   });

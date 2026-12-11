@@ -11,7 +11,7 @@ export type Place = 'gym' | 'home';
 
 /** An exercise in the catalogue: its name, the weight step for progression, seconds rather than reps, and the
  *  version for home (dumbbells and a bench) when the gym version needs equipment. */
-interface Ex {
+export interface Ex {
   n: string;
   step: number;
   sec?: boolean;
@@ -72,7 +72,14 @@ const EX: Record<string, Ex> = {
   dbfly: { n: 'Dumbbell fly', step: 1 },
   pullthrough: { n: 'Cable pull-through', step: 2.5, home: 'dbrdllight' },
   legpresshigh: { n: 'Leg press, feet high', step: 5, home: 'stepup' },
+  // Phase L4: the few lifts the prebuilt splits (splits.ts) need that the programmes didn't use. The bent-over row keeps
+  // the starter workouts' id, so its logged history and demo carry on.
+  deadlift: { n: 'Deadlift', step: 2.5, home: 'dbrdl' },
+  ohp: { n: 'Standing overhead press', step: 2.5, home: 'shoulderpress' },
+  bbrow: { n: 'Bent-over row', step: 2.5, home: 'dbrow' },
 };
+/** The exercise library: every exercise a programme or a prebuilt split can use, by id (read-only). */
+export const EXERCISES: Readonly<Record<string, Readonly<Ex>>> = EX;
 
 type Tier = 'A' | 'B' | 'C';
 /** One exercise in a session: [catalogue id, sets, low reps (or seconds), high, tier, home version if not the usual]. */

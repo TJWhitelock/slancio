@@ -1,0 +1,140 @@
+// Phase L4, "Your own" split's sheets: the library to add an exercise to a day, a day's options (its name, whether it
+// is mostly lower body, moving it up or down, taking it out), and an exercise's (its sets, moving it to another day,
+// taking it out). These are the button ways of everything the editor's drag and drop does. They change the draft
+// (lib/ownedit.ts), never the plan: "Use this split" on the page stores it.
+import { type ReactNode, useState } from 'react';
+import {
+  addExercise,
+  library,
+  moveDayDown,
+  moveDayUp,
+  moveExerciseTo,
+  OWN_MAX_SETS,
+  removeDay,
+  removeExercise,
+  setDay,
+  setNumbers,
+} from '../../../shared/model/ownsplit.ts';
+import { editOwn, ownDraft } from '../../lib/ownedit.ts';
+import { closeSheet, fail } from '../../lib/ui.ts';
+import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { SheetPage } from './frame.tsx';
+
+const gone = <SheetPage title="Your own split">That is no longer in your split.</SheetPage>;
+/** Applies a change and closes the sheet, or shows its refusal beside the form. */
+function apply(f: Parameters<typeof editOwn>[0], said: string): void {
+  if (editOwn(f, said)) closeSheet();
+  else fail(ownDraft().problem ?? 'That can’t be done.');
+}
+
+/** The library, for one day: tap an exercise to add it at the end. Those already in the day are shown dimmed. */
+export function OwnAddSheet({ day }: { day: string }): ReactNode {
+  const own = ownDraft().own,
+    d = own.days.find((x) => x.key === day),
+    [q, setQ] = useState('');
+  if (!d) return gone;
+  const list = library(own.place).filter((x) => !q.trim() || x.n.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <SheetPage title={`Add to ${d.name}`} size="full">
+      <Input label="Search" value={q} onChange={setQ} placeholder="e.g. row" />
+      <div className="list">
+        {list.map((x) => {
+          const has = d.items.some((e) => e.id === x.id);
+          return (
+            <RowBtn
+              key={x.id}
+              title={x.n}
+              meta={has ? 'Already in this day' : x.works.map((m) => m.charAt(0).toUpperCase() + m.slice(1)).join(', ')}
+              disabled={has}
+              onClick={() => apply((o) => addExercise(o, day, x.id), `${x.n} added to ${d.name}`)}
+            />
+          );
+        })}
+      </div>
+    </SheetPage>
+  );
+}
+
+/** A day's options: its name and whether it is mostly lower body (Save), moving it, and taking it out. */
+export function OwnDaySheet({ day }: { day: string }): ReactNode {
+  const own = ownDraft().own,
+    at = own.days.findIndex((x) => x.key === day),
+    d = own.days[at],
+    [name, setName] = useState(d?.name ?? ''),
+    [lower, setLower] = useState(!!d?.lower);
+  if (!d) return gone;
+  return (
+    <SheetPage
+      title={d.name}
+      save={{ l: 'Save', on: () => apply((o) => setDay(o, day, { name, lower }), `${name.trim() || d.name} saved`) }}
+    >
+      <Input label="Name" value={name} onChange={setName} max={40} />
+      <div className="list">
+        <button type="button" className="row rowb" role="switch" aria-checked={lower} onClick={() => setLower(!lower)}>
+          <span className="lbl">
+            <span className="what">Mostly lower body</span>
+            <small>The app keeps a day between this and another legs day where it can.</small>
+          </span>
+          <span className={`switch${lower ? ' on' : ''}`} aria-hidden="true" />
+        </button>
+        <RowBtn
+          title="Move day up"
+          disabled={at === 0}
+          onClick={() => apply((o) => moveDayUp(o, day), `${d.name} moved up to place ${at}`)}
+        />
+        <RowBtn
+          title="Move day down"
+          disabled={at === own.days.length - 1}
+          onClick={() => apply((o) => moveDayDown(o, day), `${d.name} moved down to place ${at + 2}`)}
+        />
+        <RowBtn
+          title="Remove this day"
+          bad
+          disabled={own.days.length <= 1}
+          onClick={() => apply((o) => removeDay(o, day), `${d.name} removed`)}
+        />
+      </div>
+    </SheetPage>
+  );
+}
+
+/** An exercise's options: its sets, moving it to another day (at the end), and taking it out of the day. */
+export function OwnExSheet({ day, i }: { day: string; i: number }): ReactNode {
+  const own = ownDraft().own,
+    d = own.days.find((x) => x.key === day),
+    e = d?.items[i];
+  if (!d || !e) return gone;
+  return (
+    <SheetPage title={e.n}>
+      <div className="f">
+        <span aria-hidden="true">Sets</span>
+        <RadioGrid
+          label="Sets"
+          items={Array.from({ length: OWN_MAX_SETS }, (_, k) => ({ v: k + 1, l: String(k + 1) }))}
+          value={e.sets}
+          onPick={(sets) => apply((o) => setNumbers(o, day, i, { sets }), `${e.n}: ${sets} sets`)}
+        />
+      </div>
+      <div className="list">
+        {own.days
+          .filter((x) => x.key !== day)
+          .map((x) => (
+            <RowBtn
+              key={x.key}
+              title={`Move to ${x.name}`}
+              disabled={x.items.some((y) => y.id === e.id)}
+              meta={x.items.some((y) => y.id === e.id) ? 'Already in that day' : undefined}
+              onClick={() =>
+                apply((o) => moveExerciseTo(o, day, i, x.key, x.items.length), `${e.n} moved to ${x.name}`)
+              }
+            />
+          ))}
+        <RowBtn
+          title={`Take out of ${d.name}`}
+          bad
+          onClick={() => apply((o) => removeExercise(o, day, i), `${e.n} taken out of ${d.name}`)}
+        />
+      </div>
+    </SheetPage>
+  );
+}

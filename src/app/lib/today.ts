@@ -1,12 +1,12 @@
 // One Today: the whole day as one timeline. Schedule blocks, meals, MyFitnessPal totals and daily habits sit at
 // their times; waking up, work and going to bed are markers. The items that can be ticked are exactly the ones the day
 // ring counts (see dayCounts), so the two always agree. Pure reads of the store.
-import { habitDone } from './habits.ts';
-import { addD, diffD, dow, hm, today } from '../../shared/model/dates.ts';
-import { SLOTS } from '../../shared/model/defaults.ts';
-import type { Block, Extra, Slot } from '../../shared/model/types.ts';
-import { cfg, readDay } from './docs.ts';
-import { blocksFor, gymSettled, isReminder, isTask, later30, planStart, totalsIn, tracking } from './plan.ts';
+import { addD, diffD, hm, today } from '../../shared/model/dates.ts';
+import type { Block, CardioLog, Extra, Slot } from '../../shared/model/types.ts';
+import type { Planned } from '../../shared/model/cardio.ts';
+import { readDay } from './docs.ts';
+import { blocksFor, gymSettled, isReminder, later30, planStart } from './plan.ts';
+import { examOn, examTitleOn, trackingOn } from './dated.ts';
 import { studyOn } from './study.ts';
 import { words } from './words.ts';
 
@@ -25,65 +25,26 @@ export type Item =
   /** In MyFitnessPal mode, the day's totals. */
   | { k: 'mfp'; t: string; done: boolean }
   /** A daily habit: one of the person's habits, brisk minutes, or the weigh-in. */
-  | { k: 'habit'; key: string; t: string; done: boolean };
+  | { k: 'habit'; key: string; t: string; done: boolean }
+  /** Phase L3: a cardio session (a tick): planned (`session`, at its time or the Planner's, `e` its end), or done
+   *  without being planned. `log` once ticked. */
+  | {
+      k: 'cardio';
+      id: string;
+      label: string;
+      t: string;
+      e: string;
+      done: boolean;
+      session?: Planned;
+      log?: CardioLog;
+    };
 
 /** Whether an item counts towards the day: not markers or moved blocks, and "nice to do" only once done. */
 export const countable = (x: Item): boolean =>
   x.k !== 'marker' && !(x.k === 'block' && x.skip) && !((x.k === 'block' || x.k === 'extra') && x.opt && !x.done);
 
-export function timeline(d: string): Item[] {
-  const rec = readDay(d),
-    b = blocksFor(d),
-    s = cfg().settings,
-    sh = s.show,
-    tr = s.track;
-  const timed: Item[] = [],
-    untimed: Item[] = [];
-  const put = (x: Item): void => {
-    (x.t ? timed : untimed).push(x);
-  };
-  if (!rec.off) {
-    for (const x of b.base) {
-      const skip = b.skip[x.id];
-      if (skip) put({ k: 'block', b: x, t: x.s, done: false, skip });
-      else if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s });
-      else if (x.kind === 'gym') put({ k: 'block', b: x, t: x.s, done: gymSettled(rec.gym) });
-      else if (isTask(x.kind)) put({ k: 'block', b: x, t: x.s, done: !!rec.t?.[x.id] });
-      // "Nice to do" blocks are shown so they can be ticked, and count (as in the ring) only once done.
-      else if (x.kind === 'optional') put({ k: 'block', b: x, t: x.s, done: !!rec.t?.[x.id], opt: true });
-    }
-    for (const x of b.extra) {
-      if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s, extra: true });
-      else put({ k: 'extra', x, t: x.s, done: !!x.done, ...(x.kind === 'optional' ? { opt: true } : {}) });
-    }
-  }
-  // Food: each meal (on a day off, only those had), or one item for the day's MyFitnessPal totals.
-  if (tr.food === 'meals')
-    for (const sl of SLOTS) {
-      const had = !!rec.meals?.[sl]?.done;
-      if (!rec.off || had) put({ k: 'meal', slot: sl, t: SLOT_TIME[sl], done: had });
-    }
-  else if (tr.food === 'mfp') {
-    const inn = totalsIn(rec.mfp);
-    if (!rec.off || inn) put({ k: 'mfp', t: '', done: inn });
-  }
-  timed.sort((p, q) => p.t.localeCompare(q.t));
-  // Habits: the weigh-in straight after waking up (or first thing), the rest at the end.
-  if (!rec.off && tr.weight && sh.weigh !== false && s.weighDays.includes(dow(d))) {
-    const wake = timed.findIndex((x) => x.k === 'marker' && /^wake/i.test(x.label)),
-      w: Item = { k: 'habit', key: 'weigh', t: wake >= 0 ? (timed[wake]?.t ?? '') : '', done: !!rec.w };
-    if (wake >= 0) timed.splice(wake + 1, 0, w);
-    else untimed.unshift(w);
-  }
-  if (!rec.off && tr.habits) {
-    for (const h of cfg().habits)
-      if (sh[h.k] !== false) untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, rec) });
-    if (sh.brisk !== false) untimed.push({ k: 'habit', key: 'brisk', t: '', done: !!rec.brisk });
-  }
-  // The MyFitnessPal item goes last among the untimed: totals are usually entered at the end of the day.
-  untimed.sort((p, q) => (p.k === 'mfp' ? 1 : 0) - (q.k === 'mfp' ? 1 : 0));
-  return [...timed, ...untimed];
-}
+/** The day's items in time order, by the plan in effect that day (Phase I): dated.ts's timeline. */
+export { timeline } from './dated.ts';
 
 /**
  * Today's list in two parts: the schedule (everything with a time, then what has none, such as the MyFitnessPal
@@ -105,10 +66,13 @@ export function nowAt(items: Item[], hhmm: string): number {
 
 /** Days until the exam (0 on the day), with its name; null without an exam date or once it has passed. */
 export function examCountdown(): { days: number; name: string; date: string } | null {
-  const s = cfg().settings;
-  if (!s.exam) return null;
-  const days = diffD(s.exam, today());
-  return days < 0 ? null : { days, name: s.examName, date: s.exam };
+  // Today's exam (I-int r4 #1: the date is dated, and a change from a later week isn't in effect yet). Phase L5: the
+  // next exam of any study plan, called by its plan's name (L5 r1 #2).
+  const t = today(),
+    exam = examOn(t).exam;
+  if (!exam) return null;
+  const days = diffD(exam, t);
+  return days < 0 ? null : { days, name: examTitleOn(t), date: exam };
 }
 
 export interface OpenItem {
@@ -135,8 +99,15 @@ export function stillOpen(d: string, hhmm: string): OpenItem[] {
     const done = x.kind === 'gym' ? gymSettled(rec.gym) : !!rec.t?.[x.id];
     if (!done && over(x.s, x.e)) out.push({ kind: 'base', id: x.id, label: x.label, s: x.s, blockKind: x.kind });
   }
+  // A workout moved or kept here is done when the day's workout is (Phase I), not by a tick of its own.
   for (const x of b.extra)
-    if (!x.done && x.s && !isReminder(x.kind) && x.kind !== 'optional' && over(x.s, x.e))
+    if (
+      !(x.kind === 'gym' ? gymSettled(rec.gym) : x.done) &&
+      x.s &&
+      !isReminder(x.kind) &&
+      x.kind !== 'optional' &&
+      over(x.s, x.e)
+    )
       out.push({ kind: 'extra', id: x.id, label: x.label, s: x.s, blockKind: x.kind });
   return out.sort((p, q) => p.s.localeCompare(q.s));
 }
@@ -144,13 +115,17 @@ export function stillOpen(d: string, hhmm: string): OpenItem[] {
 /** "Practice Exam in 42 days · 1 h studied so far", for the top of Today. Null without an exam date, once it has passed, or
  *  when study is switched off. Study counts from the start of the plan to `d`. */
 export function examLine(d: string): string | null {
-  const s = cfg().settings;
-  if (!s.exam || !tracking().study) return null;
-  const days = diffD(s.exam, d);
+  // The exam as the day's plan had it (I-int r4 #1): a moved or cleared exam never changes a day gone by. Its name is
+  // not dated: names show as they are now (the owner's rule, dated.ts).
+  // Phase L5: the next exam of any study plan, called by its plan's name (L5 r1 #2).
+  const exam = examOn(d).exam;
+  // Whether the day tracked study (I-int r3), not whether the plan does now.
+  if (!exam || !trackingOn(d).study) return null;
+  const days = diffD(exam, d);
   if (days < 0) return null;
   let m = 0;
   for (let x = planStart(); x <= d; x = addD(x, 1)) m += studyOn(x);
-  const name = s.examName.trim();
+  const name = examTitleOn(d);
   const when =
     days === 0
       ? `${name || 'Your exam'} is today`

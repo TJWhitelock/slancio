@@ -1,0 +1,43 @@
+// Phase L4 in the app, reading only: the exercise plan (split, "Your own" and cardio plan) as the plan holds it now and
+// on a date, the cardio sessions planned on a day, the longest recent session, and the cardio plan's cards. The pure
+// logic is in shared/model (splits.ts, ownsplit.ts, cardio.ts, cardiocards.ts, exerciseplan.ts); the changes are in
+// changes/exercise.ts. Nothing here changes anything.
+import { cardioCards } from '../../shared/model/cardiocards.ts';
+import { type Longest, longestBefore, type Planned } from '../../shared/model/cardio.ts';
+import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
+import { wkStart } from '../../shared/model/dates.ts';
+import type { ExercisePlan } from '../../shared/model/exercise.ts';
+import { cardioClashes, cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import type { Card } from '../../shared/model/coach.ts';
+import { coachState } from './coaching.ts';
+import { cfg, readDay } from './docs.ts';
+
+export * from '../../shared/model/exerciseplan.ts';
+
+/** The exercise plan as it is now (null before one is chosen), and whether another version stored it. */
+export const exercisePlan = (): { plan: ExercisePlan | null; readOnly: boolean } => exerciseOf(cfg());
+/** The exercise plan in effect on a day. */
+export const exercisePlanOn = (d: string): ExercisePlan | null => exerciseOn(cfg(), d);
+/** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
+export const easierWeekOn = (d: string): boolean => easierOn(cfg(), d);
+/** The day's cardio ticks. */
+const logsOn = (d: string) => readDay(d).cardio;
+/** The longest session logged in the 30 days before a week (its Monday not included), which caps that week's
+ *  suggestions: every day of the week reads the same, and logging later in the week never changes it. */
+export const longestFor = (d: string): Longest | null => longestBefore(wkStart(d), logsOn);
+/** The cardio week a day is in, from the plan in effect on that day. */
+export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d, longestFor(d));
+/** The cardio sessions planned on a day, from the plan in effect that day. */
+export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
+/** Whether a planned cardio session was ticked off on its day. */
+export const cardioDone = (d: string, id: string): boolean => !!readDay(d).cardio?.some((l) => l.id === id);
+/** The cardio plan's cards for today: clashes to sort out and the long session's next step. None when the coach's
+ *  store is another version's (read-only). Working them out changes nothing. */
+export function cardioCardsNow(t: string): Card[] {
+  const st = coachState();
+  if (st.readOnly) return [];
+  // The longest before this week's Monday, as the week's cap reads it (r1 #11).
+  return cardioCards({ cfg: cfg(), store: st.store, today: t, longest: longestFor(t) });
+}
+/** What the cardio plan's fixed sessions break now. */
+export const cardioClashesNow = () => cardioClashes(cfg());

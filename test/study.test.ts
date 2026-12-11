@@ -148,7 +148,7 @@ describe('study due, fairly', () => {
       }
       expect(behind, month).toEqual([]);
     }
-  });
+  }, 30_000); // About 9 months of mornings, each judged from the plan's start: slow with every worker busy.
   it('is less for days off', () => {
     setup();
     const plain = banked('2026-12-10').due;

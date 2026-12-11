@@ -1,9 +1,11 @@
-// The shopping list for a week: what the planned meals need, summed and grouped by supermarket aisle. Pure reads.
-import { addD, dow, wkStart } from '../../shared/model/dates.ts';
-import { SLOTS } from '../../shared/model/defaults.ts';
+// The shopping list for the next seven days: what the meal ideas need, summed and grouped by supermarket aisle.
+import { addD } from '../../shared/model/dates.ts';
+import { type FoodTag, ingTags } from '../../shared/model/diet.ts';
 import { AISLES, type Aisle, libMeal } from '../../shared/model/meals.ts';
 import { cfg, readDay } from './docs.ts';
-import type { MealOpt, Slot } from '../../shared/model/types.ts';
+import { lsPut, readJson, SHOP } from './storage.ts';
+import { mealIdeas } from './ideas.ts';
+import { shoppingIdeas } from './mealweek.ts';
 
 export interface ShopItem {
   /** Stable across renders and reloads, for the tick-off state. */
@@ -11,52 +13,41 @@ export interface ShopItem {
   name: string;
   amount: number;
   unit: 'g' | 'ml' | '';
+  /** Phase L6: what it may contain that a diet leaves out (the list only has what the day's ideas need, and those
+   *  follow the diet type). */
+  tags: FoodTag[];
 }
 export interface ShopList {
-  /** Monday of the week. */
+  /** The first day it covers (today). */
   from: string;
   to: string;
   aisles: { aisle: Aisle; items: ShopItem[] }[];
-  /** Meals of the person's own (not from the ideas), with how many times they're planned. */
+  /** Meals of the person's own (not from the ideas library), with how many times they come up. */
   own: { name: string; times: number }[];
   /** How many meals the list covers. */
   meals: number;
 }
 
-/** The meal planned for a day and meal of the day, worked out as Eat does: the day's own choice, else the weekday's,
- *  and the first option if that one is no longer in the plan. 'out' for eating out; undefined with no options. */
-function planned(d: string, s: Slot): MealOpt | 'out' | undefined {
-  const pick = readDay(d).pick?.[s] ?? cfg().picks[dow(d)]?.[s];
-  if (pick === 'out') return 'out';
-  const opts = cfg().meals[s] ?? [];
-  return opts.find((x) => x.id === pick) ?? opts[0];
-}
-
-/** The list for the week (Monday to Sunday) that holds `d`. Days off and meals eaten out are left out. */
-export function shoppingList(d: string): ShopList {
-  const from = wkStart(d);
-  const sums = new Map<string, ShopItem & { aisle: Aisle }>(),
-    own = new Map<string, number>();
-  let meals = 0;
-  for (let i = 0; i < 7; i++) {
-    const day = addD(from, i);
-    if (readDay(day).off) continue;
-    for (const s of SLOTS) {
-      const opt = planned(day, s);
-      if (!opt || opt === 'out') continue;
-      const lib = libMeal(opt.id);
-      if (!lib) {
-        own.set(opt.n, (own.get(opt.n) ?? 0) + 1);
-        meals++;
-        continue;
-      }
-      meals++;
-      for (const [name, amount, unit, aisle] of lib.ing) {
-        const key = `${aisle}:${name}:${unit}`;
-        const had = sums.get(key);
-        if (had) had.amount += amount;
-        else sums.set(key, { key, name, amount, unit, aisle });
-      }
+/** The list for the next seven days, from `d` (today) to six days on: what the meal ideas still to have need, exactly as the
+ *  meal rows show them (Phase I, mealweek.ts shoppingIdeas). Days off, meals already logged and eating out are left out.
+ *  A meal from the ideas library adds its ingredients; one of the person's own goes under "Your own meals". */
+export function shoppingList(d: string, m = mealIdeas()): ShopList {
+  const from = d,
+    to = addD(d, 6),
+    sums = new Map<string, ShopItem & { aisle: Aisle }>(),
+    own = new Map<string, number>(),
+    ideas = shoppingIdeas(cfg(), m.prefs, from, to, readDay, m.st);
+  for (const x of ideas) {
+    const lib = x.lib ? libMeal(x.idea.id) : undefined;
+    if (!lib) {
+      own.set(x.idea.n, (own.get(x.idea.n) ?? 0) + 1);
+      continue;
+    }
+    for (const [name, amount, unit, aisle] of lib.ing) {
+      const key = `${aisle}:${name}:${unit}`;
+      const had = sums.get(key);
+      if (had) had.amount += amount;
+      else sums.set(key, { key, name, amount, unit, aisle, tags: ingTags(name) });
     }
   }
   const aisles = AISLES.map((aisle) => ({
@@ -68,10 +59,10 @@ export function shoppingList(d: string): ShopList {
   })).filter((x) => x.items.length);
   return {
     from,
-    to: addD(from, 6),
+    to,
     aisles,
     own: [...own].map(([name, times]) => ({ name, times })).sort((a, b) => a.name.localeCompare(b.name)),
-    meals,
+    meals: ideas.length,
   };
 }
 
@@ -102,4 +93,36 @@ export function listText(l: ShopList, name: (a: Aisle) => string): string {
     for (const x of l.own) out.push(`- ${x.name}${x.times > 1 ? ` (×${x.times})` : ''}`);
   }
   return out.join('\n').trim();
+}
+
+/* ---------- ticks, kept on this phone ---------- */
+/** Each tick kept, with the day it was made. Each lasts the seven days of the list it was made on, so the next days'
+ *  lists (which cover most of the same days) keep it, and then it goes on its own (I-int r3 #5: one start day for
+ *  all of them dropped a tick made on the list's last day the next morning). Ticks kept by the version before (one
+ *  `from` day and a list of keys) count from that day. */
+function kept(today: string): Map<string, string> {
+  const v = readJson(SHOP),
+    out = new Map<string, string>();
+  const put = (k: unknown, on: unknown): void => {
+    if (typeof k === 'string' && typeof on === 'string' && on <= today && addD(on, 6) >= today) out.set(k, on);
+  };
+  if (Array.isArray(v.keys)) for (const k of v.keys) put(k, v.from);
+  else if (v.keys && typeof v.keys === 'object') for (const [k, on] of Object.entries(v.keys)) put(k, on);
+  return out;
+}
+/** What has been ticked off, as the list for `today` shows it. */
+export const shopTicks = (today: string): Set<string> => new Set(kept(today).keys());
+/** Keeps the ticks: each one already kept from the day it was made, a new one from today. */
+export function saveShopTicks(today: string, keys: Iterable<string>): void {
+  const had = kept(today);
+  lsPut(SHOP, JSON.stringify({ keys: Object.fromEntries([...keys].map((k) => [k, had.get(k) ?? today])) }));
+}
+/** Ticks or unticks one item on `today`'s list, from the ticks kept now (not a copy held on screen: one left open past
+ *  midnight would save ticks that have since run out as made today, I-int r4 #5). Returns the ticks now kept. */
+export function flipShopTick(today: string, k: string): Set<string> {
+  const n = shopTicks(today);
+  if (n.has(k)) n.delete(k);
+  else n.add(k);
+  saveShopTicks(today, n);
+  return n;
 }

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { cfg } from '../../lib/docs.ts';
+import { planOn } from '../../lib/dated.ts';
 import { goalText, habitDone } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -55,7 +55,8 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         </button>
       </li>
     );
-  const h = cfg().habits.find((x) => x.k === k);
+  // The habit as the day had it (its plan then), so a past day keeps a habit renamed or removed since (I-int r3).
+  const h = planOn(d).habits.find((x) => x.k === k);
   if (!h) return null;
   if (!h.t) return <TickRow on={!!rec.hab?.[k]} onTap={() => A.toggleHabit(k)} label={h.label} sub={h.sub} at={at} />;
   // Counted or timed: a number box, done once the day's goal is reached.

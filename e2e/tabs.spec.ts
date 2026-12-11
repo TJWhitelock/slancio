@@ -3,7 +3,7 @@
 // in the placeholders.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup, fixtureProfile } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { openSettings, openYou, toTab, toTrends, toWeekReview } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -24,10 +24,8 @@ async function open(browser: Browser, baseURL: string, user: string, data: boole
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
 }
-const show = (page: Page, name: string) =>
-  page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name }).click();
 
-test('Study, Eat and Progress each lead with one hero and number tiles', async ({ browser, baseURL }) => {
+test('Study and Diet each lead with one hero and number tiles; Trends has none', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'herodata@example.com', true);
   const hero = page.locator('#app .hero');
@@ -37,10 +35,12 @@ test('Study, Eat and Progress each lead with one hero and number tiles', async (
   const timer = page.getByRole('region', { name: 'Study timer' });
   await expect(timer).toHaveClass(/\bhero\b/);
   await expect(timer.locator('.bigtime')).toHaveText(/0:00/);
-  await expect(timer.locator('.btn:not(.tonal):not(.text)')).toHaveText(['Start the study timer']);
-  const tiles = page.locator('#app dl.figs dt');
-  await expect(tiles).toHaveText(['This week', 'This month', 'Practice Exam']);
-  await expect(page.locator('#app dl.figs > div', { hasText: 'Practice Exam' })).toContainText(/60\s*days/);
+  await expect(timer.locator('.btn:not(.tonal):not(.text)')).toHaveText(['Start timer']);
+  // Phase L5 (design), deliberately: each study plan's card, with its exams, in place of the number tiles. The week's
+  // hours are the tab's top line (L1 r1a #6).
+  await expect(page.locator('#app dl.figs')).toHaveCount(0);
+  await expect(page.locator('#app .pagehead .ctx')).toHaveText(/this week$/);
+  await expect(page.getByRole('list', { name: 'Exams for Practice Exam' })).toContainText(/in 60 days/);
   await expect(page.getByRole('heading', { level: 2, name: 'Hours by week' })).toBeVisible();
   await expect(page.locator('.chart svg[aria-label="Study hours by week"]')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'By subject' })).toBeVisible();
@@ -49,7 +49,7 @@ test('Study, Eat and Progress each lead with one hero and number tiles', async (
   await expect(page.getByText(/To fix the time of a study block/)).toHaveCount(0);
   await expect(page.getByText(/The time is kept if you close the app/)).toHaveCount(0);
 
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   await expect(hero).toHaveCount(1);
   const eat = page.getByRole('region', { name: 'Protein today' });
   await expect(eat).toHaveClass(/\bhero\b/);
@@ -60,15 +60,13 @@ test('Study, Eat and Progress each lead with one hero and number tiles', async (
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
   await expect(eat.getByRole('button', { name: 'Add food' })).toBeFocused();
 
-  await toTab(page, 'Progress');
-  await show(page, 'Week');
-  await expect(hero).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'This week', exact: true })).toHaveClass(/\bhero\b/);
-  await show(page, 'Trends');
-  await expect(hero).toHaveCount(1);
-  // The macro is a segmented control, not chips (single choice).
-  await expect(page.getByRole('radiogroup', { name: 'Macro' }).getByRole('radio')).toHaveCount(5);
-  await expect(page.locator('#app .chips')).toHaveCount(0);
+  // Phase L1: the food by week moved to Diet from Progress. The macro is a segmented control, not chips (one choice).
+  // Four choices: protein has its own chart above, "Protein this week" (L1 r1a #8).
+  await expect(page.getByRole('radiogroup', { name: 'Macro' }).getByRole('radio')).toHaveCount(4);
+  await expect(page.locator('#app .macbox .chips')).toHaveCount(0);
+  // Progress's other charts are Trends, a page of You, with no hero of its own.
+  await toTrends(page);
+  await expect(hero).toHaveCount(0);
   await expect(page.locator('#app dl.figs dt').first()).toBeVisible();
   await page.context().close();
 });
@@ -76,8 +74,7 @@ test('Study, Eat and Progress each lead with one hero and number tiles', async (
 test('the week grid is drawn as fills, and the week plan says what each choice means', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'weekfills@example.com', true);
-  await toTab(page, 'Progress');
-  await show(page, 'Week');
+  await toWeekReview(page);
   const cells = page.locator('.weekgrid tbody td');
   expect(await cells.count()).toBeGreaterThan(20);
   // No "0/4" text in the cells: each is a fill, with the count for screen readers.
@@ -91,6 +88,9 @@ test('the week grid is drawn as fills, and the week plan says what each choice m
   ).toBeAttached();
   await expect(page.locator('.weekgrid td.part .fill, .weekgrid td.full .fill').first()).toBeVisible();
   await expect(page.getByText('Done out of planned for each day. Tap a day to open it.')).toHaveCount(0);
+  // The week's plan is on Plan week (Phase L1), from Today's schedule heading.
+  await toTab(page, 'Today');
+  await page.getByRole('button', { name: 'Plan week', exact: true }).click();
   const plan = page.getByRole('radiogroup', { name: 'Plan the week as' });
   await expect(plan.getByRole('radio', { name: /^Busy/ })).toContainText(/2 workouts.*2 h 30 study/);
   await expect(plan.getByRole('radio', { name: /^Away/ })).toContainText('Days off from today');
@@ -115,22 +115,25 @@ test('a new person sees a faint example, one kind line and one action, never an 
   await expect(ghost.getByRole('button')).toHaveText(['Log study time']);
   await expect(page.getByText(/No study logged/)).toHaveCount(0);
 
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   await expect(page.locator('#app .hero')).toHaveCount(1);
   await expect(ghost).toHaveCount(1);
   await expect(ghost.locator('p')).toHaveText('Each day’s protein shows here as you log it.');
   await expect(ghost.getByRole('button')).toHaveText(['See meal ideas']);
 
-  await toTab(page, 'Progress');
-  await expect(page.getByRole('region', { name: 'This week', exact: true })).toContainText('Nothing to count yet');
-  await show(page, 'Trends');
+  // You's week review has nothing to count yet; Trends shows its example.
+  await openYou(page);
+  // Nobody is counted against before they have logged anything (L1 r1b #4).
+  await expect(page.getByRole('button', { name: /^Week review/ })).toHaveText(/^Week review\s*Nothing to count yet$/);
+  await toTrends(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Nothing to chart yet' })).toBeVisible();
   await expect(page.getByText('Your progress starts here')).toHaveCount(0);
   await expect(ghost).toHaveCount(1);
   await expect(ghost.locator('.sampleart svg').first()).toBeAttached();
   await expect(ghost.getByRole('button')).toHaveText(['Go to Today']);
-  // The weigh-in is the hero's one button.
-  await page.locator('#app .hero').getByRole('button', { name: 'Add a weigh-in' }).click();
+  // The weigh-in is on You, under Body.
+  await openYou(page);
+  await page.getByRole('region', { name: 'Body' }).getByRole('button', { name: 'Add a weigh-in' }).click();
   await expect(page.locator('#sheet').getByLabel('Weight in kg')).toBeVisible();
   await page.context().close();
 });
@@ -139,9 +142,24 @@ test('made-up examples in the placeholders', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'privacyph@example.com', false);
   await toTab(page, 'Study');
-  await page.getByRole('button', { name: 'Add a subject' }).click();
-  await expect(page.getByLabel('New subject')).toHaveAttribute('placeholder', 'e.g. Subject A');
-  await page.click('button[aria-label="Settings"]');
+  // Phase L5: a subject is added from the timer's "···"; a new plan's name has a made-up example too.
+  await page.getByRole('button', { name: 'More for the study timer' }).click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Add a subject/ })
+    .click();
+  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
+    'placeholder',
+    'e.g. Subject A',
+  );
+  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Add a plan' }).click();
+  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Plan name' })).toHaveAttribute(
+    'placeholder',
+    'e.g. Spanish',
+  );
+  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
+  await openSettings(page);
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   await page.getByRole('button', { name: 'Add a subject' }).click();
   await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
@@ -152,7 +170,7 @@ test('made-up examples in the placeholders', async ({ browser, baseURL }) => {
   await page.getByRole('button', { name: /^Exam/ }).click();
   await expect(page.locator('#sheet').getByRole('textbox', { name: 'Exam name' })).toHaveAttribute(
     'placeholder',
-    'e.g. Practice Exam',
+    'e.g. Part A',
   );
   await page.context().close();
 });
@@ -189,9 +207,8 @@ test('at 320px with large text: the week grid fits, schedule words stay whole, a
   };
   const sideways = () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  // Progress's week grid fits the screen, with nothing to scroll inside it either (F review r2 #4).
-  await toTab(page, 'Progress');
-  await show(page, 'Week');
+  // The week grid (Week review, on You) fits the screen, with nothing to scroll inside it either (F review r2 #4).
+  await toWeekReview(page);
   await big();
   expect(await sideways()).toBe(0);
   expect(await page.locator('.weekgrid-wrap').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
@@ -200,9 +217,10 @@ test('at 320px with large text: the week grid fits, schedule words stay whole, a
   await big();
   expect(await brokenWords(page, '#app .timeline .what')).toEqual([]);
   expect(await sideways()).toBe(0);
-  // Schedule's day buttons are 44px wide and tall, however many rows that takes.
-  await page.goto('/#more/schedule');
+  // Edit a day's day buttons are 44px wide and tall, however many rows that takes.
+  await page.goto('/#more/weekday');
   await big();
+  await expect(page.getByRole('radiogroup', { name: 'Day' }).getByRole('radio')).toHaveCount(7);
   for (const r of await page.getByRole('radiogroup', { name: 'Day' }).getByRole('radio').all()) {
     const b = await r.boundingBox();
     expect(b?.width ?? 0).toBeGreaterThanOrEqual(44);
@@ -220,13 +238,12 @@ test('G review: the Study hero’s overline is overline size, the exam tile has 
   await toTab(page, 'Study');
   // An overline that is a heading still reads as an overline: 11px, not the hero's title size (r1a #1).
   await expect(page.locator('#tm-h')).toHaveCSS('font-size', '11px');
-  // The exam's countdown says when it is (r1b #3).
-  await expect(page.locator('#app dl.figs > div', { hasText: 'Practice Exam' })).toContainText(
+  // The exam's countdown says when it is (r1b #3; Phase L5: on the plan's card).
+  await expect(page.getByRole('list', { name: 'Exams for Practice Exam' })).toContainText(
     /60\s*days · \d{1,2} [A-Z][a-z]{2}/,
   );
   // Trends: one helper line; what the charts mean is behind the info button (r1a #4).
-  await toTab(page, 'Progress');
-  await show(page, 'Trends');
+  await toTrends(page);
   for (const gone of [/Dots are weigh-ins/, /Best set in this period/, /Dashed line/, /Change since your first/])
     await expect(page.locator('#app').getByText(gone)).toHaveCount(0);
   // The hero's line is the one helper line on the screen.
@@ -237,15 +254,15 @@ test('G review: the Study hero’s overline is overline size, the exam tile has 
   await expect(sheet.getByRole('heading', { name: 'About these charts' })).toBeVisible();
   await expect(sheet).toContainText('Targets count only the days you’ve been on the plan.');
   await expect(sheet).toContainText('the line is the seven-day average');
-  await expect(sheet).toContainText('the best set in this period');
-  await expect(sheet).toContainText('the dashed line is your target');
+  // The lifts and the food by week moved to Exercise and Diet (Phase L1): their lines went with them.
+  await expect(sheet).not.toContainText('the best set in this period');
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(info).toBeFocused();
-  // The week: named by its Monday, the plan question doesn't repeat "This week" (r1a #12), and a day gone by with
-  // nothing done has an edge you can see (r1a #10).
-  await show(page, 'Week');
+  // The week: named by its Monday (its plan question moved to Plan week, Phase L1), and a day gone by with nothing
+  // done has an edge you can see (r1a #10).
+  await toWeekReview(page);
   await expect(page.locator('.weeknav h2')).toHaveText(/^Week of /);
-  await expect(page.getByRole('radiogroup', { name: 'Plan the week as' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Plan the week as' })).toHaveCount(0);
   await expect(page.locator('.weekgrid tbody td:is(.zero,.part,.full):not(.future)').first()).toHaveCSS(
     'box-shadow',
     /inset/,
@@ -259,14 +276,14 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'gfixmfp@example.com', false);
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   // A unit after a target has its space: "/ 200 g" (r1b #8).
   await page.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
   await expect(page.locator('#app dl.figs').first()).toContainText(/\/ \d+ g/);
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await page.getByLabel('MyFitnessPal totals').check();
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   // An empty week in this mode has no "See meal ideas" (r1b #2).
   await expect(page.locator('#app .sample')).toHaveCount(1);
   await expect(page.locator('#app .sample').getByRole('button')).toHaveCount(0);
@@ -308,7 +325,8 @@ const overflow = (p: Page) =>
     if (d.scrollWidth > d.clientWidth) out.push(`page ${d.scrollWidth}`);
     for (const el of document.querySelectorAll<HTMLElement>(
       // The week grid's row names ("Move", "Study") and the targets' figures ("0 of 7") too (G r2 #2).
-      '#app .figs > div, #app .figs dt, #app .btn, #app h1, #app h2, #app .seg button, #app .weekgrid th, #app .targets b',
+      // (A tab's h1 is for screen readers only since Phase L1: drawn 1px wide on purpose.)
+      '#app .figs > div, #app .figs dt, #app .btn, #app h1:not(.sr), #app h2, #app .seg button, #app .weekgrid th, #app .targets b',
     ))
       if (el.scrollWidth > el.clientWidth + 1)
         out.push(`${el.className || el.tagName}: ${el.textContent?.slice(0, 30)}`);
@@ -333,21 +351,33 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
     await page.evaluate(() => document.documentElement.style.setProperty('--fs', '1.35'));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   };
+  // The tabs, and (Phase L1) You and its pages, which took over from Progress, and Plan week.
   for (const [tab, view] of [
     ['Today', ''],
     ['Study', ''],
-    ['Train', ''],
-    ['Eat', ''],
-    ['Progress', 'Week'],
-    ['Progress', 'Trends'],
+    ['Exercise', ''],
+    ['Diet', ''],
+    ['You', ''],
+    ['You', 'Week review'],
+    ['You', 'Trends'],
+    ['Today', 'Plan week'],
   ] as const) {
-    await toTab(page, tab);
-    if (view) await show(page, view);
+    if (tab === 'You') {
+      await openYou(page);
+      if (view)
+        await page
+          .locator('#app')
+          .getByRole('button', { name: new RegExp(`^${view}`) })
+          .click();
+    } else {
+      await toTab(page, tab);
+      if (view) await page.getByRole('button', { name: view, exact: true }).click();
+    }
     await big();
     expect(await overflow(page), `${tab} ${view}`).toEqual([]);
     expect(await brokenWords(page, TAB_WORDS), `${tab} ${view}`).toEqual([]);
     expect(await wrapped(page, '#app .targets b'), `${tab} ${view}`).toEqual([]);
-    if (tab === 'Today') {
+    if (tab === 'Today' && !view) {
       // A study row's length is joined by no-break spaces, so "1 h 30" never splits across lines (G r2 #4).
       const subs = await page.locator('#app .timeline .row small').allInnerTexts();
       expect(subs.some((x) => /\d\u00a0h/.test(x))).toBe(true);
@@ -357,7 +387,7 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
   await page.context().close();
 });
 
-test('at 320px with large text, every set-up step fits', async ({ browser, baseURL }) => {
+test('at 320px with large text, the first run and every area’s set-up fit', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 700 } });
   await ctx.addCookies([{ name: 'testuser', value: 'narrowsetup@example.com', url: baseURL }]);
@@ -365,15 +395,32 @@ test('at 320px with large text, every set-up step fits', async ({ browser, baseU
   await page.goto('/');
   await page.getByRole('button', { name: 'Build my plan' }).click();
   const next = page.getByRole('button', { name: 'Next', exact: true });
-  for (let i = 0; i < 6; i++) {
+  const fits = async (where: string): Promise<void> => {
+    // A page slides in from the side: measure once it has arrived.
+    await page.waitForFunction(() =>
+      (document.getElementById('app')?.getAnimations() ?? []).every((a) => a.playState !== 'running'),
+    );
     await page.evaluate(() => document.documentElement.style.setProperty('--fs', '1.35'));
-    const h = (await page.getByRole('heading', { level: 1 }).innerText()).trim();
-    expect(await overflow(page), h).toEqual([]);
-    expect(await brokenWords(page, WORDS), h).toEqual([]);
+    expect(await overflow(page), where).toEqual([]);
+    expect(await brokenWords(page, WORDS), where).toEqual([]);
+  };
+  // The first run's two steps (Phase L2)...
+  for (let i = 0; i < 2; i++) {
+    await fits((await page.getByRole('heading', { level: 1 }).innerText()).trim());
     if (!(await next.count())) break;
     await next.click();
   }
-  await expect(page.getByRole('button', { name: 'Create my plan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create my plan' }).click();
+  // ...and each area's own set-up card.
+  for (const t of ['Exercise', 'Study', 'Diet']) {
+    await page.click(`#tabs button:has-text("${t}")`);
+    await expect(page.getByRole('region', { name: `Set up ${t}` })).toBeVisible();
+    await fits(t);
+  }
+  await page.click('#tabs button:has-text("Today")');
+  await page.getByRole('button', { name: 'Finish setting up Planner' }).click();
+  await expect(page.getByRole('region', { name: 'Set up Planner' })).toBeVisible();
+  await fits('Planner');
   await ctx.close();
 });
 
@@ -384,6 +431,9 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'pickgone@example.com', true);
   await toTab(page, 'Study');
+  // The running timer's subject field (with no subject chosen) is there only while there are subjects. (Before the
+  // timer starts, the subject is behind the hero's "···", Phase L5.)
+  await page.getByRole('button', { name: 'Start timer' }).click();
   await page
     .locator('#app')
     .getByRole('button', { name: /^Subject/ })
@@ -393,7 +443,7 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   await expect(sheet.getByRole('radio', { name: 'Subject A' })).toBeVisible();
   // The same person on another phone removes both subjects, so Study's subject field goes.
   const other = await open(browser, baseURL, 'pickgone@example.com', true);
-  await other.locator('#app .pagehead .me').click();
+  await openSettings(other);
   await other.getByRole('button', { name: /^Targets and dates/ }).click();
   for (const s of ['Subject A', 'Subject B']) await other.getByRole('button', { name: `Remove ${s}` }).click();
   await expect(other.getByText('None yet.', { exact: false })).toBeVisible();

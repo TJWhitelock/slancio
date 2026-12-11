@@ -4,8 +4,9 @@ import { knownExercises } from './exercises.ts';
 import { addD, diffD, earlier, fmtS, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey } from '../../shared/model/defaults.ts';
 import type { Meas } from '../../shared/model/types.ts';
-import { allDays, body, cfg, readDay } from './docs.ts';
+import { allDays, body, readDay } from './docs.ts';
 import { PROTEIN_OK, foodTotals, liftDone, planStart, weekStats } from './plan.ts';
+import { proteinDay } from './dated.ts';
 
 export type Range = '1m' | '3m' | 'all';
 export interface Pt {
@@ -51,7 +52,6 @@ export interface Totals {
   ticks: number;
 }
 export function totals(from: string, to: string): Totals {
-  const s = cfg().settings;
   const out: Totals = { lifts: 0, classes: 0, studyMin: 0, proteinDays: 0, loggedDays: 0, brisk: 0, ticks: 0 };
   for (const d of allDays()) {
     if (d < from || d > to) continue;
@@ -70,7 +70,8 @@ export function totals(from: string, to: string): Totals {
     const f = foodTotals(d);
     if (f.any) {
       out.loggedDays++;
-      if (s.protein > 0 && f.p >= s.protein * PROTEIN_OK) out.proteinDays++;
+      // Against that day's own target (Phase I): raising it later never takes a past protein day away.
+      if (proteinDay(d)) out.proteinDays++;
     }
     out.brisk += r.brisk || 0;
   }

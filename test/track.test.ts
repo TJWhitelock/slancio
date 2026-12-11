@@ -179,8 +179,8 @@ describe('the getting-started list', () => {
     setup({});
     expect(starterItems().map((x) => x.l)).toEqual([
       'Tick something on your schedule',
-      'Tick a meal, or log what you ate',
-      'Start a workout from the Train tab',
+      'Log a meal',
+      'Start a workout from the Exercise tab',
       'Add your first weigh-in',
     ]);
     setup({ train: false, habits: false, food: 'off' });

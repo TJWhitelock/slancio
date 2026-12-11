@@ -161,7 +161,7 @@ function Advice({
     <>
       {tg.up ? (
         <p className="m0">
-          <span className="badge up">{e.step > 0 ? `Up ${e.step} kg` : 'Up a rep'}</span>
+          <span className="badge up">Up {tg.by} kg</span>
         </p>
       ) : null}
       <p className="callout">

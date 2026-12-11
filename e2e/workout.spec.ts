@@ -4,7 +4,7 @@
 // at the finish. A workout starts or changes only on today, here too.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { finishWorkout } from './shell.ts';
+import { chooseAnother, finishWorkout } from './shell.ts';
 
 /** This week's Monday plus `plus` days, at a time. */
 function day(plus: number, h: number, m = 0): Date {
@@ -29,9 +29,18 @@ const set = (p: Page, i: number) => p.getByRole('button', { name: `Set ${i} done
 const kg = (p: Page, i: number) => p.getByLabel(new RegExp(` set ${i} weight in kg$`));
 const reps = (p: Page, i: number) => p.getByLabel(new RegExp(` set ${i} reps$`));
 
+/** Opens the day on Today in an area (L1 r1b #1): its row under the schedule ("Exercise" or "Diet"). */
+async function dayPage(page: Page, area: 'Exercise' | 'Diet'): Promise<void> {
+  await page
+    .locator('#app .daypages')
+    .getByRole('button', { name: new RegExp(`^${area}`) })
+    .click();
+  await expect(page.locator('#app .navbar h1')).toHaveText(new RegExp(`^${area} · `));
+}
+
 /** Starts today's suggested workout from Train (the first in the plan on a fresh account: Fixturelift Alpha). */
 async function start(page: Page): Promise<void> {
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   await expect(mode(page)).toBeVisible();
 }
@@ -70,8 +79,8 @@ test('the set table: a weight typed once fills the sets to come, a finished set 
   // This Monday: the same workout again (chosen, as the plan now suggests the next one).
   await page.clock.setFixedTime(day(0, 18, 10));
   await page.reload();
-  await page.click('#tabs button:has-text("Train")');
-  await page.getByRole('button', { name: 'Choose another' }).click();
+  await page.click('#tabs button:has-text("Exercise")');
+  await chooseAnother(page);
   await sheet(page).getByRole('radio', { name: 'Fixturelift Alpha' }).click();
   await expect(mode(page)).toBeVisible();
   // Last time's set in the "Last" column, and in the advice; set 2 had none.
@@ -152,12 +161,12 @@ test('minimise leaves a "Workout in progress" bar over the tabs; the workout sur
   // Resting: the bar counts the rest down.
   await expect(page.locator('#wip')).toContainText('Rest 2:30');
   // On every tab, and after a reload.
-  await page.click('#tabs button:has-text("Eat")');
+  await page.click('#tabs button:has-text("Diet")');
   await expect(bar).toBeVisible();
   await page.reload();
   await expect(bar).toBeVisible();
   // Train says so too, with a way back in.
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   await expect(page.locator('.traincard')).toContainText('In progress');
   await expect(page.locator('.traincard')).toContainText('1 of 17 sets');
   await bar.click();
@@ -191,8 +200,8 @@ test('Finish shows the summary: sets done, new bests and the volume lifted, back
   // This week: 45 kg × 8 and 45 kg × 8, a new best.
   await page.clock.setFixedTime(day(0, 18, 0));
   await page.reload();
-  await page.click('#tabs button:has-text("Train")');
-  await page.getByRole('button', { name: 'Choose another' }).click();
+  await page.click('#tabs button:has-text("Exercise")');
+  await chooseAnother(page);
   await sheet(page).getByRole('radio', { name: 'Fixturelift Alpha' }).click();
   await type(kg(page, 1), '45');
   await set(page, 1).click();
@@ -200,7 +209,7 @@ test('Finish shows the summary: sets done, new bests and the volume lifted, back
   await set(page, 2).click();
   await page.clock.setFixedTime(day(0, 18, 40));
   await finishWorkout(page);
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Train');
+  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
   await expect(page.locator('#toast')).toContainText('Workout saved');
   const card = page.locator('.donecard');
   await expect(card.getByRole('heading', { name: 'Workout done' })).toBeFocused();
@@ -218,7 +227,7 @@ test('Finish shows the summary: sets done, new bests and the volume lifted, back
   await page.context().close();
 });
 
-test('a workout starts or changes only on today, in workout mode and on Train', async ({ browser, baseURL }) => {
+test('a workout starts or changes only on today, in workout mode and on Exercise', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'trainday@example.com', day(0, 18, 0));
   await start(page);
@@ -228,12 +237,18 @@ test('a workout starts or changes only on today, in workout mode and on Train', 
   await expect(sheet(page).getByRole('button', { name: 'Swap workout' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Minimise workout' }).click();
-  // Wednesday: Monday's unfinished workout is no "in progress" bar, and opens only to see or fix its sets.
+  // Wednesday: Monday's unfinished workout is no "in progress" bar, and opens only to see or fix its sets. Exercise
+  // is about today (Phase L1), so Monday is opened from Monday on Today: its row, or its Exercise page (L1 r1b #1).
   await page.clock.setFixedTime(day(2, 9));
   await page.reload();
   await expect(page.locator('#wip')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
+  await expect(page.locator('.daynav')).toHaveCount(0);
+  await page.click('#tabs button:has-text("Today")');
   await page.locator('.daynav .dayb').nth(0).click();
+  const gymRow = page.locator('ul.timeline li.row.gym');
+  await expect(gymRow).toContainText('Not finished');
+  await dayPage(page, 'Exercise');
   const card = page.locator('.traincard');
   await expect(card).toContainText('Not finished');
   await card.getByRole('button', { name: 'Open workout' }).click();
@@ -249,47 +264,76 @@ test('a workout starts or changes only on today, in workout mode and on Train', 
   await expect(sheet(page)).toContainText('This clears the sets you logged.');
   await sheet(page).locator('.sbody:not([hidden])').getByRole('button', { name: 'Cancel workout' }).click();
   await expect(mode(page)).toHaveCount(0);
-  await expect(card).toContainText('No sets logged.');
+  // Back on Monday's page (not today's Exercise): no sets logged, and nothing to start.
+  await expect(page.locator('#app .navbar h1')).toHaveText(/^Exercise · Mon \d+ [A-Z][a-z]+$/);
+  // Nothing is chosen that day now, so nothing is suggested for it (L1 r2 #3).
+  await expect(card).toContainText('Nothing logged');
   await expect(
     page.locator('#app').getByRole('button', { name: /^(Start|Log|Choose another|Not training)/ }),
   ).toHaveCount(0);
+  // Back goes to Today, still on Monday, where the row says the same, with the focus on Monday's Exercise row: the
+  // way in, not the workout's button that has gone (L1 r2 #4).
+  await page.getByRole('button', { name: 'Back to Today' }).click();
+  await expect(gymRow).toContainText('no sets logged');
+  await expect(page.locator('.daypages').getByRole('button', { name: /^Exercise/ })).toBeFocused();
   // Friday, to come: planned only.
   await page.locator('.daynav .dayb').nth(4).click();
+  await expect(gymRow).toContainText('Planned:');
+  await dayPage(page, 'Exercise');
   await expect(card).toContainText('Planned');
   await expect(card).toContainText('You can start it on the day.');
   await expect(
     page.locator('#app').getByRole('button', { name: /^(Start|Log|Choose another|Not training)/ }),
   ).toHaveCount(0);
-  // Today (Wednesday), not training: then on Thursday, looking back, it says so.
-  await page.getByRole('button', { name: 'Back to today' }).click();
-  await card.getByRole('button', { name: 'Not training today' }).click();
+  // Exercise shows today (Wednesday) whatever day Today was on: not training. Then on Thursday, looking back on
+  // Wednesday, it says so.
+  await page.getByRole('button', { name: 'Back to Today' }).click();
+  await page.click('#tabs button:has-text("Exercise")');
+  await expect(card.locator('.over')).toHaveText('Next up');
+  await card.getByRole('button', { name: 'More for this workout' }).click();
+  await sheet(page).getByRole('button', { name: 'Not training today' }).click();
   await page.clock.setFixedTime(day(3, 9));
   await page.reload();
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Today")');
   await page.locator('.daynav .dayb').nth(2).click();
+  await expect(gymRow).toContainText(/No workout this day|Not training/);
+  await dayPage(page, 'Exercise');
   await expect(card.locator('.over')).toHaveText('Rest day');
   await expect(card).toContainText('No workout this day');
   await expect(card).not.toContainText('No sets logged');
   await page.context().close();
 });
 
-test('the class on another day says which day, and "Didn\'t go" on a day gone by', async ({ browser, baseURL }) => {
+test('the class on another day says which day, and "Didn\'t go" on a day gone by (its Exercise page)', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'classday@example.com', day(0, 9));
-  await page.click('#tabs button:has-text("Train")');
-  await page.getByRole('button', { name: 'Choose another' }).click();
+  await page.click('#tabs button:has-text("Exercise")');
+  await chooseAnother(page);
   await sheet(page).getByRole('radio', { name: 'Fixtureclass Barre class' }).click();
   const card = page.locator('.traincard');
   await expect(card.locator('.over')).toHaveText('Today');
   await expect(card.getByRole('button', { name: 'Not doing this today' })).toBeVisible();
-  // Tuesday, looking back at Monday.
+  // Tuesday: the Exercise tab is about Tuesday (Phase L1); Monday's class opens from Monday's row on Today, on
+  // Monday's page (L1 r1b #1), where it can be ticked or not.
   await page.clock.setFixedTime(day(1, 9));
   await page.reload();
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
+  await expect(card.locator('.over')).not.toHaveText(/^Monday/);
+  await page.click('#tabs button:has-text("Today")');
   await page.locator('.daynav .dayb').nth(0).click();
+  await page.locator('ul.timeline li.row.gym button.rowbtn').click();
   await expect(card.locator('.over')).toHaveText(/^Monday \d{1,2} [A-Z][a-z]+$/);
   await expect(card.getByRole('button', { name: "Didn't go", exact: true })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Class done' })).toBeVisible();
+  await card.getByRole('button', { name: 'Class done' }).click();
+  await expect(card.getByRole('button', { name: 'Class done' })).toHaveAttribute('aria-pressed', 'true');
+  // The page's address names the day, and a reload comes back to it.
+  await expect(page).toHaveURL(/#exercise\/day\/\d{4}-\d{2}-\d{2}$/);
+  await page.reload();
+  await expect(card.getByRole('button', { name: 'Class done' })).toHaveAttribute('aria-pressed', 'true');
   await page.context().close();
 });
 
@@ -457,8 +501,8 @@ test('the set table: last time is a tappable chip, and numbers not saved yet are
   await finishWorkout(page);
   await page.clock.setFixedTime(day(0, 18, 0));
   await page.reload();
-  await page.click('#tabs button:has-text("Train")');
-  await page.getByRole('button', { name: 'Choose another' }).click();
+  await page.click('#tabs button:has-text("Exercise")');
+  await chooseAnother(page);
   await sheet(page).getByRole('radio', { name: 'Fixturelift Alpha' }).click();
   const last1 = page.getByRole('button', { name: /^Set 1: use last time/ });
   expect(await last1.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toMatch(
@@ -488,9 +532,24 @@ test('a workout chosen for a day still to come (by an older version) is only pla
   await expect(page.locator('#tabs')).toBeVisible();
   await expect(mode(page)).toHaveCount(0);
   await expect(page.locator('#wip')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Train")');
-  await page.locator('.daynav .dayb').nth(1).click();
+  // Exercise is about today (Monday), with nothing under way (Phase L1: it no longer shows other days).
+  await page.click('#tabs button:has-text("Exercise")');
   const card = page.locator('.traincard');
+  await expect(card.getByRole('button', { name: /^(Resume|Open) workout/ })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Start workout' })).toBeVisible();
+  // Tuesday, on Today: no workout under way and no way into one, as nothing can be logged before its day.
+  await page.click('#tabs button:has-text("Today")');
+  await page.locator('.daynav .dayb').nth(1).click();
+  await expect(
+    page.locator('#app').getByRole('button', { name: /^(Resume|Open|Carry on with) (the )?workout/ }),
+  ).toHaveCount(0);
+  await expect(mode(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Set 1 done' })).toHaveCount(0);
+  // Tuesday's Exercise page (L1 r1b #1), from its row under the schedule: planned, with Cancel. (A workout day's row
+  // menu offers "Clear the chosen workout" too: review-L1-r1.test.ts.)
+  const row = page.locator('#app .daypages').getByRole('button', { name: /^Exercise/ });
+  await expect(row).toContainText('planned');
+  await row.click();
   await expect(card.locator('.over')).toHaveText('Planned');
   await expect(card).toContainText('You can start it on the day.');
   await expect(card.getByRole('button', { name: /^(Resume|Open) workout/ })).toHaveCount(0);

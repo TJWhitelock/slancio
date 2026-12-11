@@ -1,9 +1,10 @@
 // The reminders shown at the top of Today: getting started, measurements and photos when due,
 // and the plan's own check-in cards for the weeks they cover. Pure reads; the screen draws them.
-import { diffD } from '../../shared/model/dates.ts';
+import { diffD, today as now } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/model/types.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
-import { lastMeasure, lastPhoto, totalsIn, tracking, weekNo } from './plan.ts';
+import { trackingOn } from './dated.ts';
+import { lastMeasure, lastPhoto, totalsIn, weekNo } from './plan.ts';
 
 /** Days between measurements, and between progress photos. */
 export const MEASURE_EVERY = 14;
@@ -21,10 +22,11 @@ export type Reminder =
   | { k: 'photo'; first: boolean }
   | { k: 'card'; card: Card };
 
-/** The getting-started list, asking only for what is tracked. */
+/** The getting-started list, asking only for what is tracked today (the plan in effect today, as Today's other figures
+ *  read their day's). */
 export function starterItems(): StarterItem[] {
   const days = allDays(),
-    t = tracking();
+    t = trackingOn(now());
   const out: StarterItem[] = [
     {
       l: 'Tick something on your schedule',
@@ -33,14 +35,14 @@ export function starterItems(): StarterItem[] {
   ];
   if (t.food === 'meals')
     out.push({
-      l: 'Tick a meal, or log what you ate',
+      l: 'Log a meal',
       on: days.some((d) => Object.values(readDay(d).meals ?? {}).some((m) => m?.done)),
     });
   if (t.food === 'mfp')
     out.push({ l: 'Enter a day’s MyFitnessPal totals', on: days.some((d) => totalsIn(readDay(d).mfp)) });
   if (t.train)
     out.push({
-      l: 'Start a workout from the Train tab',
+      l: 'Start a workout from the Exercise tab',
       on: days.some((d) => !!readDay(d).gym?.choice && readDay(d).gym?.choice !== 'none'),
     });
   if (t.weight) out.push({ l: 'Add your first weigh-in', on: days.some((d) => !!readDay(d).w) });
@@ -58,7 +60,7 @@ export function reminders(today: string, showStarter: boolean): Reminder[] {
   const lastM = lastMeasure(),
     lastP = lastPhoto();
   // Measurements and photos only for someone who chose to track their body that way.
-  if (tracking().body) {
+  if (trackingOn(today).body) {
     if (w >= 1 && (!lastM || diffD(today, lastM) >= MEASURE_EVERY)) out.push({ k: 'meas', first: !lastM });
     if (w >= 1 && (!lastP || diffD(today, lastP) >= PHOTO_EVERY)) out.push({ k: 'photo', first: !lastP });
   }

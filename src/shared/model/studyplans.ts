@@ -1,0 +1,276 @@
+// Phase L5: study plans. A person can follow more than one course at a time (two courses, say), each with its own
+// name, colour shade, exams (none, one, or several, e.g. "Part A" and "Part B") and its own target, set either DAILY
+// (minutes on each chosen study day; the weekly figure is worked out) or WEEKLY (a total the Planner spreads out).
+//
+// Stored in the plan's settings (settings.studyPlans), so they are dated by the plan history like every other target
+// (history.ts DATED_SETTINGS): a change applies from today, and days gone by keep the plans they had.
+//
+// Plans from before Phase L5 have no study plans, only the single study target and exam (settings.studyMin, exam,
+// examName). They are never rewritten on load: studyPlansOf() reads them as one plan, worked out from those fields on
+// each day as that day had them, so every day gone by reads exactly as it did. The first change to the plans stores
+// them; its history entry keeps `null` for "worked out from the old fields", so days before it still read that way.
+//
+// The old fields stay, kept in step with the plans (studyMirrors), so every reader that has not moved to the plans
+// (the week's study target, the study due each day, the goals' exam) keeps working: studyMin is the plans' weekly
+// total, exam the next exam of any plan.
+import type { Settings } from './types.ts';
+
+export interface StudyExam {
+  id: string;
+  /** "Part A". May be '' for a plan's only exam: then it is shown by the plan's name (examLabel). */
+  name: string;
+  /** YYYY-MM-DD. */
+  date: string;
+}
+export type StudyTarget = 'daily' | 'weekly';
+export interface StudyPlan {
+  id: string;
+  /** "Practice Exam", "Spanish". */
+  name: string;
+  /** Which of the study shades (0 to SHADES - 1) the plan is drawn in. */
+  shade: number;
+  /** Which target counts. Both figures are kept, so switching back finds the old one. */
+  target: StudyTarget;
+  /** WEEKLY: minutes a week in all. */
+  week: number;
+  /** DAILY: minutes on each day of the week, by day number (0 is Sunday, as dates.ts dow). 0: not a study day. */
+  days: number[];
+  /** In date order. */
+  exams: StudyExam[];
+}
+
+export const MAX_PLANS = 6;
+export const MAX_EXAMS = 6;
+/** How many colour shades plans can have; the app's styles give each a light and a dark colour. */
+export const SHADES = 6;
+export const MAX_PLAN_NAME = 40;
+export const MAX_EXAM_NAME = 40;
+/** The most a weekly target can be (168 hours, as settings.studyMin) and a daily one (a whole day), in minutes. */
+export const MAX_WEEK_MIN = 168 * 60;
+export const MAX_DAY_MIN = 24 * 60;
+/** The plan worked out from a plan from before Phase L5: its id and its exam's, fixed so every device and every day
+ *  works out the same plan, and study logged without a plan counts for it. */
+export const FIRST_PLAN_ID = 'p1';
+export const FIRST_EXAM_ID = 'e1';
+/** The name of a plan worked out from the old fields when the exam had no name. */
+export const DEFAULT_PLAN_NAME = 'Study';
+
+/** The legacy fields the plans are worked out from, and kept in step with. */
+type Legacy = Pick<Settings, 'studyMin' | 'exam' | 'examName'>;
+/** The study plans in settings: what is stored (null or absent: worked out from the old fields). */
+type WithPlans = Legacy & { studyPlans?: StudyPlan[] | null };
+
+/** Minutes to a whole number in range. */
+const clampMin = (v: number, hi: number): number => Math.min(hi, Math.max(0, Math.round(v)));
+/** A daily figure spread over the whole week, to the nearest 5 minutes: a weekly plan's suggestion for its days. */
+const evenly = (week: number): number[] => Array.from({ length: 7 }, () => Math.round(week / 7 / 5) * 5);
+
+/** The single plan of a plan from before Phase L5: the study target (hours a week) as a weekly target, the exam (if
+ *  any) as its only exam, named after the exam. */
+export function legacyPlan(s: Legacy): StudyPlan {
+  const week = clampMin((s.studyMin || 0) * 60, MAX_WEEK_MIN);
+  return {
+    id: FIRST_PLAN_ID,
+    name: (s.examName ?? '').trim() || DEFAULT_PLAN_NAME,
+    shade: 0,
+    target: 'weekly',
+    week,
+    days: evenly(week),
+    exams: s.exam ? [{ id: FIRST_EXAM_ID, name: '', date: s.exam }] : [],
+  };
+}
+/** The study plans in effect for a version of the settings: those stored, or the one worked out from the old fields. */
+export const studyPlansOf = (s: WithPlans): StudyPlan[] =>
+  Array.isArray(s.studyPlans) ? s.studyPlans : [legacyPlan(s)];
+/** Whether the plans are stored (false: worked out from the old fields). */
+export const plansStored = (s: WithPlans): boolean => Array.isArray(s.studyPlans);
+
+/** A plan's minutes a week: its weekly target, or its daily minutes added up. */
+export const weeklyMins = (p: StudyPlan): number => (p.target === 'daily' ? p.days.reduce((a, b) => a + b, 0) : p.week);
+/** A DAILY plan's minutes on a day of the week (0 Sunday); 0 for a weekly plan, which has no set days. */
+export const dailyMins = (p: StudyPlan, dow: number): number => (p.target === 'daily' ? (p.days[dow] ?? 0) : 0);
+/** What an exam is called: its own name, or its plan's. */
+export const examLabel = (p: StudyPlan, e: StudyExam): string => e.name || p.name;
+
+export interface ExamRef {
+  plan: StudyPlan;
+  exam: StudyExam;
+}
+/** Every exam of every plan, in date order (then by plan order). */
+export function allExams(plans: readonly StudyPlan[]): ExamRef[] {
+  const out: ExamRef[] = [];
+  for (const plan of plans) for (const exam of plan.exams) out.push({ plan, exam });
+  return out.sort((a, b) => (a.exam.date < b.exam.date ? -1 : a.exam.date > b.exam.date ? 1 : 0));
+}
+/**
+ * The exam that matters on a date, across all plans: the next one on or after it, or, with none to come, the latest
+ * gone by. With one exam it is always that exam, exactly as the single exam was before Phase L5 (the exam fortnight
+ * and the exam line read it whether it is to come or gone by).
+ */
+export function nearestExam(plans: readonly StudyPlan[], d: string): ExamRef | null {
+  const all = allExams(plans);
+  return all.find((x) => x.exam.date >= d) ?? all[all.length - 1] ?? null;
+}
+/** A plan's next exam on or after a date, or null. */
+export const nextExamOf = (p: StudyPlan, d: string): StudyExam | null =>
+  [...p.exams].sort((a, b) => (a.date < b.date ? -1 : 1)).find((e) => e.date >= d) ?? null;
+
+/**
+ * The old single-target fields, kept in step with the plans: the weekly total (hours), the exam that matters today,
+ * and the name (`was`: the name as it is). The name is never changed by storing the plans (L5 r1 #1): the plan worked
+ * out for the days before they were stored takes its name from it, and an unnamed exam stays "Your exam". Only
+ * renaming the first plan (FIRST_PLAN_ID) renames it.
+ */
+export function studyMirrors(plans: readonly StudyPlan[], today: string, was = ''): Legacy {
+  const total = plans.reduce((n, p) => n + weeklyMins(p), 0),
+    near = nearestExam(plans, today),
+    first = plans.find((p) => p.id === FIRST_PLAN_ID);
+  return {
+    studyMin: Math.min(168, Math.round((total / 60) * 100) / 100),
+    exam: near?.exam.date ?? '',
+    examName: first && first.name !== legacyName(was) ? first.name : was,
+  };
+}
+/** Settings with these plans stored, and the old fields kept in step. */
+export function withStudyPlans<S extends WithPlans>(s: S, plans: StudyPlan[], today: string): S {
+  return { ...s, studyPlans: plans, ...studyMirrors(plans, today, s.examName ?? '') };
+}
+/** The first plan's name worked out from the old exam name. */
+const legacyName = (examName: string): string => (examName ?? '').trim() || DEFAULT_PLAN_NAME;
+/**
+ * What the old wording calls an exam ("<name> in 20 days", "Your exam" when ''): its own name, else its plan's. The
+ * first plan's own exam (the single exam from before) keeps the old exam name as it is, '' included, so storing the
+ * plans never renames an exam on any day (L5 r1 #1). `examName` is settings.examName.
+ */
+export function examTitle(p: StudyPlan, e: StudyExam, examName: string): string {
+  if (e.name) return e.name;
+  if (p.id === FIRST_PLAN_ID && p.name === legacyName(examName)) return (examName ?? '').trim();
+  return p.name;
+}
+
+/**
+ * An edit made through the old single-target rows (the exam sheet, the exam date, the exam name, the study minimum,
+ * Goals' "until your exam") once the plans are stored (L5 r1 #3): it goes to the plans, so the old fields never split
+ * from them. The exam: the plan whose exam matters today (else the first plan) has that exam moved, added, or removed
+ * when cleared. The name renames the first plan (the name the row shows, L5 r2 #3). The study minimum sets the weekly
+ * total of the only plan; with several plans it can't be shared out, so it is refused (null). Settings without stored
+ * plans come back unchanged.
+ */
+export function legacyEdit<S extends WithPlans>(
+  s: S,
+  edit: { exam?: string; examName?: string; studyMin?: number },
+  today: string,
+  newId: () => string,
+): S | null {
+  if (!plansStored(s)) return { ...s, ...edit };
+  const plans = JSON.parse(JSON.stringify(s.studyPlans)) as StudyPlan[],
+    near = nearestExam(plans, today),
+    target = plans.find((p) => p.id === near?.plan.id) ?? plans[0];
+  if (edit.studyMin !== undefined) {
+    if (plans.length !== 1 || !target) return null;
+    target.target = 'weekly';
+    target.week = clampMin(edit.studyMin * 60, MAX_WEEK_MIN);
+  }
+  if (edit.exam !== undefined && target) {
+    const e = near && near.plan.id === target.id ? target.exams.find((x) => x.id === near.exam.id) : undefined;
+    if (!edit.exam) target.exams = target.exams.filter((x) => x !== e);
+    else if (e) e.date = edit.exam;
+    else if (target.exams.length < MAX_EXAMS) target.exams.push({ id: newId(), name: '', date: edit.exam });
+    target.exams.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  } else if (edit.exam && !target) {
+    // No plan at all: the exam comes with a plan of its own, named as the old name has it.
+    plans.push({ ...legacyPlan({ studyMin: 0, exam: edit.exam, examName: edit.examName ?? s.examName }), id: newId() });
+  }
+  // The name is the one the row shows: the first plan's (L5 r2 #3), never the plan whose exam is next. Cleared, the
+  // first plan goes back to unnamed ("Your exam"), as before. Without a first plan, only the old name changes.
+  const named = edit.examName?.trim(),
+    first = plans.find((p) => p.id === FIRST_PLAN_ID);
+  let was = s.examName;
+  if (edit.examName !== undefined) {
+    if (first) first.name = named ? named.slice(0, MAX_PLAN_NAME) : DEFAULT_PLAN_NAME;
+    was = named ? (first ? was : named) : '';
+  }
+  return withStudyPlans({ ...s, examName: was }, plans, today);
+}
+
+/* ----- checking stored plans (validate.ts, the plan history) ----- */
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const ID = /^[A-Za-z0-9_-]{1,40}$/;
+const BAD = new Set(['__proto__', 'constructor', 'prototype']);
+const cleanId = (v: unknown): string | null => (typeof v === 'string' && ID.test(v) && !BAD.has(v) ? v : null);
+// biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point of this line
+const CONTROL = /[\u0000-\u001f\u007f]/g;
+/** Text only: control characters to spaces, trimmed, at most `n` characters. */
+const text = (v: unknown, n: number): string =>
+  typeof v === 'string' ? v.replace(CONTROL, ' ').trim().slice(0, n) : '';
+const mins = (v: unknown, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? clampMin(v, hi) : 0);
+/** A real date, YYYY-MM-DD. */
+const date = (v: unknown): string | null => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const [y = 0, m = 0, d = 0] = v.split('-').map(Number),
+    x = new Date(Date.UTC(y, m - 1, d));
+  return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? v : null;
+};
+
+/** Stored study plans from anywhere (a saved plan, a backup, a setup file, the plan history): at most MAX_PLANS, each
+ *  id once, with a name; at most MAX_EXAMS real-dated exams each, ids once, in date order; minutes whole and in range.
+ *  Returns null for anything that is not a list (the plans are then worked out from the old fields). */
+export function cleanStudyPlans(raw: unknown): StudyPlan[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: StudyPlan[] = [];
+  for (const x of raw.slice(0, MAX_PLANS * 4)) {
+    if (out.length >= MAX_PLANS || !isObj(x)) continue;
+    const id = cleanId(x.id),
+      name = text(x.name, MAX_PLAN_NAME);
+    if (!id || !name || out.some((p) => p.id === id)) continue;
+    const days = Array.isArray(x.days) ? x.days : [],
+      exams: StudyExam[] = [];
+    for (const y of Array.isArray(x.exams) ? x.exams.slice(0, MAX_EXAMS * 4) : []) {
+      if (exams.length >= MAX_EXAMS || !isObj(y)) continue;
+      const eid = cleanId(y.id),
+        d = date(y.date);
+      if (eid && d && !exams.some((e) => e.id === eid))
+        exams.push({ id: eid, name: text(y.name, MAX_EXAM_NAME), date: d });
+    }
+    exams.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const shade = typeof x.shade === 'number' && Number.isFinite(x.shade) ? Math.round(x.shade) : 0;
+    out.push({
+      id,
+      name,
+      shade: shade >= 0 && shade < SHADES ? shade : 0,
+      target: x.target === 'daily' ? 'daily' : 'weekly',
+      week: mins(x.week, MAX_WEEK_MIN),
+      days: Array.from({ length: 7 }, (_, i) => mins(days[i], MAX_DAY_MIN)),
+      exams,
+    });
+  }
+  return out;
+}
+
+/** cleanStudyPlans for a stored value: a list that had plans but kept none (all junk) is no list at all, so the plans
+ *  are worked out from the old fields again rather than stored as none while the old target stays (L5 r1 #10). */
+export function cleanStoredPlans(raw: unknown): StudyPlan[] | null {
+  const out = cleanStudyPlans(raw);
+  return out && !out.length && Array.isArray(raw) && raw.length ? null : out;
+}
+
+/* ----- plans from a setup file, and from an older copy of the plan on another device ----- */
+/**
+ * A setup file's plans for an account that has its own (files.ts restoreFrom): the file's plans (names, shades,
+ * targets) with the account's exams, never the file's (exam dates are the person's own, as the single exam always
+ * was). Exams stay on the plan with the same id; the account's plans with exams that the file has no plan for are kept
+ * as they are, so no exam is lost.
+ */
+export function keepExams(file: readonly StudyPlan[], mine: readonly StudyPlan[]): StudyPlan[] {
+  const out = file.map((p) => ({ ...p, exams: (mine.find((m) => m.id === p.id)?.exams ?? []).map((e) => ({ ...e })) }));
+  // A plan kept only for its exams comes back with no target, so the file's targets are never added to (L5 r1 #6).
+  for (const m of mine)
+    if (m.exams.length && !out.some((p) => p.id === m.id) && out.length < MAX_PLANS)
+      out.push({ ...m, week: 0, days: [0, 0, 0, 0, 0, 0, 0], exams: m.exams.map((e) => ({ ...e })) });
+  return out;
+}
+/** A shade not yet used by any plan (the first one when all are). */
+export function freeShade(plans: readonly StudyPlan[]): number {
+  for (let i = 0; i < SHADES; i++) if (!plans.some((p) => p.shade === i)) return i;
+  return plans.length % SHADES;
+}

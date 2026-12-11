@@ -6,6 +6,8 @@
 // app always says to check labels.
 import type { Slot } from './types.ts';
 import type { Allergen } from './prefs.ts';
+import type { FoodTag } from './diet.ts';
+import { PROTEIN_SNACKS } from './nutrition.ts';
 
 export { ALLERGEN_NAME, ALLERGENS, type Allergen } from './prefs.ts';
 
@@ -40,6 +42,13 @@ export interface LibMeal {
   diet: MealDiet;
   allergens: Allergen[];
   ing: Ing[];
+  /** Phase L6: what it contains that a diet may leave out, when it isn't worked out from the ingredients (the
+   *  person's own meals). Library meals leave it out: diet.ts mealTags() reads their ingredients. */
+  tags?: FoodTag[];
+  /** Phase L6: calories not known (a protein-rich food from the research table): protein only. */
+  noKcal?: true;
+  /** Phase L6: protein not known either: read the pack label. */
+  label?: true;
 }
 
 const m = (
@@ -615,4 +624,7 @@ export const MEAL_LIBRARY: readonly LibMeal[] = [
   ),
 ];
 
-export const libMeal = (id: string): LibMeal | undefined => MEAL_LIBRARY.find((x) => x.id === id);
+/** Every built-in idea: the meals above and the protein-rich snacks from the research table (Phase L6). Ready-made
+ *  weeks use the meals only, as their snacks' calories aren't known. */
+export const IDEA_LIBRARY: readonly LibMeal[] = [...MEAL_LIBRARY, ...PROTEIN_SNACKS];
+export const libMeal = (id: string): LibMeal | undefined => IDEA_LIBRARY.find((x) => x.id === id);

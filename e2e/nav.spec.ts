@@ -21,7 +21,14 @@ async function open(browser: Browser, baseURL: string, user = 'nav@example.com')
 }
 const title = (p: Page, name: string) => p.getByRole('heading', { level: 1, name, exact: true });
 const current = (p: Page) => p.locator('#tabs button[aria-current="page"]');
-const avatar = (p: Page) => p.locator('.pagehead button[aria-label="Settings"]');
+const avatar = (p: Page) => p.locator('.pagehead button[aria-label="You"]');
+/** Settings, from the initial: You first (Phase L1), then its Settings row. */
+async function toHub(p: Page): Promise<void> {
+  await avatar(p).click();
+  await expect(title(p, 'You')).toBeAttached();
+  await p.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(title(p, 'Settings')).toBeVisible();
+}
 /** Back, as the browser's button or Android's back gesture does it. */
 const goBack = (p: Page) => p.evaluate(() => history.back());
 /** How many Settings entries deep the browser's current history entry is (0 on a tab). */
@@ -32,8 +39,7 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await expect(current(page)).toHaveText('Today');
-  await avatar(page).click();
-  await expect(title(page, 'Settings')).toBeVisible();
+  await toHub(page);
   expect(page.url()).toMatch(/#more$/);
   await page.getByRole('button', { name: /^Habits/ }).click();
   await expect(title(page, 'Habits')).toBeVisible();
@@ -48,27 +54,31 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await goBack(page);
   await expect(title(page, 'Settings')).toBeVisible();
   expect(page.url()).toMatch(/#more$/);
+  // Settings was opened from You (Phase L1): Back goes there, then to the tab.
+  await goBack(page);
+  await expect(title(page, 'You')).toBeAttached();
+  expect(page.url()).toMatch(/#you$/);
   await goBack(page);
   await expect(title(page, 'Today')).toBeVisible();
   await expect(current(page)).toHaveText('Today');
   expect(page.url().startsWith(baseURL)).toBe(true);
 
   // The chevron goes back the same way, to where the page was opened from: the shopping list from Eat goes back to Eat.
-  await page.click('#tabs button:has-text("Eat")');
+  await page.click('#tabs button:has-text("Diet")');
   await page.getByRole('button', { name: /^Shopping list/ }).click();
   await expect(title(page, 'Shopping list')).toBeVisible();
-  expect(page.url()).toMatch(/#food\/shopping$/);
-  await page.getByRole('button', { name: 'Back to Eat' }).click();
-  await expect(current(page)).toHaveText('Eat');
-  expect(page.url()).toMatch(/#food$/);
-  // Settings › Meals: the chevron goes back one page at a time, then Done closes Settings.
-  await avatar(page).click();
+  expect(page.url()).toMatch(/#diet\/shopping$/);
+  await page.getByRole('button', { name: 'Back to Diet' }).click();
+  await expect(current(page)).toHaveText('Diet');
+  expect(page.url()).toMatch(/#diet$/);
+  // Settings › Meals: the chevron goes back one page at a time, then Done closes Settings and You.
+  await toHub(page);
   await page.getByRole('button', { name: /^Meals/ }).click();
   await expect(title(page, 'Meals')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await expect(title(page, 'Settings')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(current(page)).toHaveText('Eat');
+  await expect(current(page)).toHaveText('Diet');
   // Done went back through Settings' own entries: the app is on its tab's entry again, not on a Settings one.
   await expect.poll(() => settingsDepth(page)).toBe(0);
   await page.context().close();
@@ -85,6 +95,11 @@ test('a reload on a Settings page stays on it, and old page names still open it'
   // Opened from an address, there is no page behind it: the chevron goes up to Settings, and Done to the tabs.
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await expect(title(page, 'Settings')).toBeVisible();
+  // And from Settings, up to You (Phase L1), whose Done goes to the tabs. (A second "up" within 400ms is taken for a
+  // double tap and ignored: see the double-tap test below.)
+  await page.waitForTimeout(450);
+  await page.getByRole('button', { name: 'Back to You' }).click();
+  await expect(title(page, 'You')).toBeAttached();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   // Habits used to be called "look".
@@ -117,7 +132,7 @@ test('each tab keeps its scroll, and tapping the open tab goes to the top', asyn
   const y = await scrollY(page);
   expect(y).toBeGreaterThan(100);
   await change.click();
-  await expect(title(page, 'Schedule')).toBeVisible();
+  await expect(title(page, 'Edit a day')).toBeVisible();
   await expect.poll(() => scrollY(page)).toBe(0);
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(current(page)).toHaveText('Today');
@@ -129,14 +144,14 @@ test('each tab keeps its scroll, and tapping the open tab goes to the top', asyn
   await page.context().close();
 });
 
-test('Settings is a layer: focus goes in, and Done or Escape close it with the focus back on the initial', async ({
+test('You (with Settings) is a layer: focus goes in, and Done or Escape close it with the focus back on the initial', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await avatar(page).click();
-  await expect(title(page, 'Settings')).toBeFocused();
+  await expect(title(page, 'You')).toBeFocused();
   // It covers the tabs: no tab bar and no tab title underneath.
   await expect(page.locator('#tabs')).toHaveCount(0);
   await expect(page.locator('.pagehead')).toHaveCount(0);
@@ -148,6 +163,8 @@ test('Settings is a layer: focus goes in, and Done or Escape close it with the f
   await expect(page.locator('#tabs')).toBeVisible();
 
   await page.keyboard.press('Enter');
+  await expect(title(page, 'You')).toBeFocused();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(title(page, 'Settings')).toBeFocused();
   await page.getByRole('button', { name: /^Habits/ }).click();
   await expect(title(page, 'Habits')).toBeFocused();
@@ -169,10 +186,11 @@ test('old links open the right tab', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   for (const [hash, tab, h1] of [
-    ['#gym', 'Train', 'Train'],
-    ['#food', 'Eat', 'Eat'],
+    ['#gym', 'Exercise', 'Exercise'],
+    ['#train', 'Exercise', 'Exercise'],
+    ['#food', 'Diet', 'Diet'],
+    ['#eat', 'Diet', 'Diet'],
     ['#study', 'Study', 'Study'],
-    ['#progress', 'Progress', 'Progress'],
     ['#home', 'Today', 'Today'],
   ] as const) {
     // A fresh start from the link, and the same link followed inside the app.
@@ -180,7 +198,7 @@ test('old links open the right tab', async ({ browser, baseURL }) => {
     await page.goto(`/${hash}`);
     await expect(current(page), hash).toHaveText(tab);
     await expect(title(page, h1), hash).toBeVisible();
-    await page.goto('/#progress');
+    await page.goto('/#study');
     await page.goto(`/${hash}`);
     await expect(current(page), `${hash} in the app`).toHaveText(tab);
   }
@@ -203,7 +221,7 @@ test('from a plain start at /, a page opened from Today goes back to Today, with
   const change = page.getByRole('button', { name: /^Edit \w+days…$/ });
   const label = (await change.innerText()).trim();
   await change.click();
-  await expect(title(page, 'Schedule')).toBeVisible();
+  await expect(title(page, 'Edit a day')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(current(page)).toHaveText('Today');
   await expect(page.getByRole('button', { name: label })).toBeFocused();
@@ -216,11 +234,11 @@ test('closing a page puts the focus back on the button that opened it, and Done 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Eat")');
+  await page.click('#tabs button:has-text("Diet")');
   const shop = page.getByRole('button', { name: /^Shopping list/ });
   await shop.click();
   await expect(title(page, 'Shopping list')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Eat' }).click();
+  await page.getByRole('button', { name: 'Back to Diet' }).click();
   await expect(shop).toBeFocused();
   // Escape closes the page too, with the same focus.
   await shop.click();
@@ -228,20 +246,21 @@ test('closing a page puts the focus back on the button that opened it, and Done 
   await page.keyboard.press('Escape');
   await expect(shop).toBeFocused();
   // Settings opened over Eat, then reloaded: Done still goes back to Eat.
-  await avatar(page).click();
+  await toHub(page);
   await page.reload();
   await expect(title(page, 'Settings')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(current(page)).toHaveText('Eat');
+  await expect(current(page)).toHaveText('Diet');
   await page.context().close();
 });
 
 test('a double tap on the back chevron goes up one page, not two', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await avatar(page).click();
-  await page.getByRole('button', { name: /^Workouts/ }).click();
-  await expect(title(page, 'Workouts')).toBeVisible();
+  await toHub(page);
+  // Phase L2: a group page of the hub (Workouts moved under it).
+  await page.getByRole('button', { name: /^Weight training/ }).click();
+  await expect(title(page, 'Weight training')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Settings' }).dblclick();
   await expect(title(page, 'Settings')).toBeVisible();
   await page.waitForTimeout(500);
@@ -251,18 +270,18 @@ test('a double tap on the back chevron goes up one page, not two', async ({ brow
   await page.goto('about:blank');
   await page.goto('/#gym/programme');
   await expect(title(page, 'Pick a programme')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Train' }).dblclick();
-  await expect(title(page, 'Train')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Exercise' }).dblclick();
+  await expect(title(page, 'Exercise')).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(title(page, 'Train')).toBeVisible();
-  await expect(current(page)).toHaveText('Train');
+  await expect(title(page, 'Exercise')).toBeVisible();
+  await expect(current(page)).toHaveText('Exercise');
   await page.context().close();
 });
 
 test('Forward does not reopen a closed sheet, and the next Back still goes back', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await avatar(page).click();
+  await toHub(page);
   await page.getByRole('button', { name: /^Habits/ }).click();
   await page.getByRole('button', { name: 'Add a habit' }).click();
   await expect(page.locator('#sheet')).toBeVisible();
@@ -285,7 +304,7 @@ test('focus goes back to the row that opened a page after its value changed, and
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'navfocus@example.com');
   // The Habits row shows how many habits there are, so adding one changes the row's text.
-  await avatar(page).click();
+  await toHub(page);
   const row = page.getByRole('button', { name: /^Habits/ });
   const before = (await row.innerText()).trim();
   await row.click();
@@ -301,7 +320,7 @@ test('focus goes back to the row that opened a page after its value changed, and
   await page.getByRole('button', { name: 'Done' }).click();
 
   // Train has an "Edit exercises" button in each workout: back from the third goes to the third.
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   const edits = page.getByRole('button', { name: 'Edit exercises' });
   // Open the workouts until three are showing.
   for (let i = 0; i < 8 && (await edits.count()) < 3; i++)
@@ -309,7 +328,7 @@ test('focus goes back to the row that opened a page after its value changed, and
   expect(await edits.count()).toBeGreaterThanOrEqual(3);
   await edits.nth(2).click();
   await expect(title(page, 'Workouts')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Train' }).click();
+  await page.getByRole('button', { name: 'Back to Exercise' }).click();
   await expect(edits.nth(2)).toBeFocused();
   await page.context().close();
 });

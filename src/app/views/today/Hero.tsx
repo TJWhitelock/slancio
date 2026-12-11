@@ -8,8 +8,6 @@ import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
   activeGym,
-  blockMinutes,
-  blocksFor,
   cap,
   classNoun,
   dayCounts,
@@ -18,7 +16,6 @@ import {
   PROTEIN_OK,
   setsIn,
   suggestion,
-  tracking,
 } from '../../lib/plan.ts';
 import { hasAnyData } from '../../lib/progress.ts';
 import { starterItems } from '../../lib/reminders.ts';
@@ -26,9 +23,10 @@ import { lastSubject, running, studyOn } from '../../lib/study.ts';
 import { countable, examLine, stillOpen, timeline } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { RUN_MAX } from '../../lib/changes/day.ts';
-import { DayRing, RingKey } from '../../components/Rings.tsx';
+import { figureTargets, studyPlanned, trackingOn } from '../../lib/dated.ts';
+import { DayRing, RingKey, StepRing } from '../../components/Rings.tsx';
 import { runText, startedAt, useTick } from '../../components/StudyTimer.tsx';
-import { TickBox } from '../../components/ui.tsx';
+import { HeroActions, TickBox } from '../../components/ui.tsx';
 import { NumberTiles } from '../../components/Charts.tsx';
 import { shortHm } from '../../lib/words.ts';
 
@@ -88,6 +86,11 @@ function workoutOf(d: string): { name: string; sub: string } {
     : { name: 'Workout', sub: '' };
 }
 
+/** A timed thing's "···" menu: the row's. A workout moved to the day is the day's workout: its menu is the workout's
+ *  (Phase I). */
+const menuOf = (x: Thing): { k: 'blockMenu'; id: string } | { k: 'extra'; id: string } =>
+  x.kind === 'base' || x.blockKind === 'gym' ? { k: 'blockMenu', id: x.id } : { k: 'extra', id: x.id };
+
 /** The one button for a gym block: start the workout (or log the class), or go back to the one under way. */
 function GymButton({ d, small = false }: { d: string; small?: boolean }): ReactNode {
   const cls = small ? 'btn sm' : 'btn',
@@ -102,26 +105,48 @@ function GymButton({ d, small = false }: { d: string; small?: boolean }): ReactN
   }
   return (
     <button type="button" className={cls} onClick={() => (ag.choice === CLASS_ID ? go('gym') : A.resumeWorkout(d))}>
-      {ag.choice === CLASS_ID ? 'Open Train' : setsIn(ag) ? 'Carry on with the workout' : 'Open the workout'}
+      {ag.choice === CLASS_ID ? 'Open Exercise' : setsIn(ag) ? 'Carry on with the workout' : 'Open the workout'}
     </button>
   );
 }
 
-/** Day one: the getting-started list, each item ticked off as it is done. */
-function StarterList(): ReactNode {
+/** How many getting-started steps show before "2 more" (L1 r1a #9: the whole list pushed the schedule off the
+ *  screen). */
+const STARTER_SHOWN = 2;
+/** Day one: the getting-started list, each item ticked off as it is done. The steps still to do come first, two of
+ *  them, then "2 more" to see the rest. */
+function StarterList({ few = STARTER_SHOWN }: { few?: number }): ReactNode {
+  const all = starterItems(),
+    items = [...all.filter((x) => !x.on), ...all.filter((x) => x.on)],
+    [more, setMore] = useState(false),
+    shown = more ? items : items.slice(0, few),
+    left = items.length - shown.length;
   return (
-    // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
-    <ul className="starter" role="list">
-      {starterItems().map((x) => (
-        <li key={x.l} className={x.on ? 'on' : ''}>
-          <TickBox on={x.on} />
-          <span>
-            {x.l}
-            <span className="sr">{x.on ? ', done' : ', not done yet'}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="starter" role="list" id="starter-list">
+        {shown.map((x) => (
+          <li key={x.l} className={x.on ? 'on' : ''}>
+            <TickBox on={x.on} />
+            <span>
+              {x.l}
+              <span className="sr">{x.on ? ', done' : ', not done yet'}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {left > 0 || more ? (
+        <button
+          type="button"
+          className="btn text sm self-start"
+          aria-expanded={more}
+          aria-controls="starter-list"
+          onClick={() => setMore(!more)}
+        >
+          {more ? 'Show fewer' : `${left} more`}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -219,17 +244,13 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
   if (x && subj && !run) {
     if (x.blockKind === 'gym') action = <GymButton d={d} small={subj.state === 'open'} />;
     else if (x.blockKind === 'study' && subj.state !== 'open' && (subj.state === 'now' || nextIsSoon(x.s, hhmm)))
+      // One main button (L1 r1a #3): the timer. "Mark as done", skipping and moving are in the row's menu, behind "···".
       action = (
-        <div className="btns fill">
+        <HeroActions menuLabel="Skip or change" onMenu={() => openSheet(menuOf(x))}>
           <button type="button" className="btn" onClick={mine(() => A.startStudy(x.id, lastSubject(d)))}>
-            Start the study timer
+            Start timer
           </button>
-          {subj.state === 'now' ? (
-            <button type="button" className="btn tonal" onClick={tick(x)}>
-              Mark as done
-            </button>
-          ) : null}
-        </div>
+        </HeroActions>
       );
     else if (subj.state !== 'next')
       action = (
@@ -238,19 +259,17 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
         </button>
       );
     // Something left from earlier, or a workout (whose row has no "···"): its button, and a way to skip or change it
-    // (the row's menu).
+    // (the row's menu), behind "···" beside the one main button (Phase L1).
     if (subj.state === 'open' || x.blockKind === 'gym')
       action = (
-        <div className="btns fill">
+        <HeroActions
+          menuLabel="Skip or change"
+          small={subj.state === 'open'}
+          // A workout moved to the day is the day's workout: its menu is the workout's (Phase I).
+          onMenu={() => openSheet(menuOf(x))}
+        >
           {action}
-          <button
-            type="button"
-            className={subj.state === 'open' ? 'btn sm tonal' : 'btn tonal'}
-            onClick={() => openSheet(x.kind === 'base' ? { k: 'blockMenu', id: x.id } : { k: 'extra', id: x.id })}
-          >
-            Skip or change
-          </button>
-        </div>
+        </HeroActions>
       );
   }
   const when = isToday ? 'today' : 'on this day',
@@ -282,7 +301,10 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
           )}
           {exam ? <p className="examline num">{exam}</p> : null}
         </div>
-        {rec.off ? null : (
+        {fresh && !run ? (
+          // Day one counts the getting-started steps, as the list under it does (L1 r1a #9).
+          <StepRing done={starterItems().filter((x) => x.on).length} total={starterItems().length} />
+        ) : rec.off ? null : (
           <button
             type="button"
             className="ringbtn"
@@ -291,12 +313,13 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
             aria-label={`${c.done} of ${c.total} done ${when}`}
             onClick={() => setKey(!key)}
           >
-            <DayRing c={c} count when={when} />
+            <DayRing c={c} t={trackingOn(d)} count when={when} />
           </button>
         )}
       </div>
-      {key && !rec.off ? <RingKey c={c} id={keyId} spoken /> : null}
-      {fresh && !run ? <StarterList /> : null}
+      {key && !rec.off && !(fresh && !run) ? <RingKey c={c} t={trackingOn(d)} id={keyId} spoken /> : null}
+      {/* Something on now keeps its button in view (L1 r2 #7: at 320px it fell below the fold): one step, then "3 more". */}
+      {fresh && !run ? <StarterList few={subj?.state === 'now' ? 1 : STARTER_SHOWN} /> : null}
       {run ? (
         <div className="studying">
           <span className="sr">Studying</span>
@@ -345,27 +368,25 @@ export { shortHm } from '../../lib/words.ts';
  * walking against a day's share of the weekly goal. Each only while its area is tracked; none on a day off.
  */
 export function Figures({ d, rec }: { d: string; rec: Day }): ReactNode {
-  const tr = tracking(),
-    s = cfg().settings,
-    sh = s.show;
+  // A day gone by is measured against what it had then (Phase I): its areas, protein target and brisk goal.
+  const ft = figureTargets(d),
+    tr = ft.track;
   if (rec.off) return null;
   const tiles: { k: string; l: string; v: string; of: string; f: number; ok: boolean }[] = [];
-  if (tr.food !== 'off' && s.protein > 0) {
+  if (tr.food !== 'off' && ft.protein > 0) {
     const p = Math.round(foodTotals(d).p);
     tiles.push({
       k: 'eat',
       l: 'Protein',
       v: String(p),
-      of: `/ ${s.protein} g`,
-      f: p / s.protein,
-      ok: p >= s.protein * PROTEIN_OK,
+      of: `/ ${ft.protein} g`,
+      f: p / ft.protein,
+      ok: p >= ft.protein * PROTEIN_OK,
     });
   }
   if (tr.study) {
-    const b = blocksFor(d),
-      planned =
-        b.base.filter((x) => x.kind === 'study' && !b.skip[x.id]).reduce((n, x) => n + blockMinutes(x), 0) +
-        b.extra.filter((x) => x.kind === 'study').reduce((n, x) => n + (x.mins || mins(x.s, x.e)), 0),
+    // What was planned that day, kept in the ledger once the day is frozen (I-int r3 #1).
+    const planned = studyPlanned(d),
       done = studyOn(d);
     tiles.push({
       k: 'study',
@@ -376,8 +397,8 @@ export function Figures({ d, rec }: { d: string; rec: Day }): ReactNode {
       ok: planned > 0 && done >= planned,
     });
   }
-  if (tr.habits && sh.brisk !== false) {
-    const goal = Math.max(5, Math.round(s.brisk / 7 / 5) * 5),
+  if (tr.habits && ft.showBrisk) {
+    const goal = Math.max(5, Math.round(ft.brisk / 7 / 5) * 5),
       v = rec.brisk ?? 0;
     tiles.push({ k: 'move', l: 'Brisk', v: String(v), of: `/ ${goal} min`, f: v / goal, ok: v >= goal });
   }

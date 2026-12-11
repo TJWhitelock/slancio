@@ -1,7 +1,8 @@
 // Phase F, Settings and where features live: the hub's grouped rows with their values; Appearance as Theme and
 // Accent, with every old saved look still showing its own colours; one value per sheet, with dates as a second step;
-// programmes on Train, meal ideas and the shopping list on Eat, the week on Progress; and the old addresses.
+// programmes on Exercise, meal ideas and the shopping list on Diet, the week on You (Phase L1); and the old addresses.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { openYou, toTrends } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 /** Signs in as `user` (letters only, @example.com), importing the test plan with `settings` changed when it is new. */
@@ -50,16 +51,19 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   await page.goto('/#more');
   await expect(title(page, 'Settings')).toBeVisible();
   const app = page.locator('#app');
-  // The account, then each group under its overline.
-  await expect(app.locator('.acct')).toContainText('settingshub@example.com');
-  for (const g of ['Your plan', 'App', 'Your data'])
+  // Each group under its overline. (The account moved to the top of You in Phase L1.)
+  await expect(app.locator('.acct')).toHaveCount(0);
+  // Phase L2: a group for each area, then the plan, the app and your data.
+  for (const g of ['Exercise', 'Study', 'Diet', 'Planner', 'Your plan', 'App', 'Your data'])
     await expect(app.getByRole('heading', { level: 2, name: g, exact: true })).toBeVisible();
   // Rows say their current value, so it is read with the name.
-  await expect(app.getByRole('button', { name: 'What you track, 6 of 6' })).toBeVisible();
-  await expect(app.getByRole('button', { name: 'Workouts, 3 a week' })).toBeVisible();
+  await expect(app.getByRole('button', { name: 'What you track, 4 of 4 areas' })).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Weight training, 3 days' })).toBeVisible();
   await expect(app.getByRole('button', { name: 'Meals, 100 g protein' })).toBeVisible();
   await expect(app.getByRole('button', { name: 'Appearance, Berry · Auto' })).toBeVisible();
-  await expect(app.getByRole('button', { name: /^Targets and dates, Week \d+ of 26$/ })).toBeVisible();
+  // The week of the plan moved to the Goals row (Phase K), and shows only for a dated goal.
+  await expect(app.getByRole('button', { name: 'Targets and dates', exact: true })).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Goals, Ongoing' })).toBeVisible();
   // A count says what it counts (F review r1a #4).
   await expect(app.getByRole('button', { name: 'Habits, 1 habit', exact: true })).toBeVisible();
   // Each row has its icon tile, and the old four-palette picker and Match my phone are gone.
@@ -85,11 +89,12 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   await expect(sheet(page)).toHaveCount(0);
   await expect(app.getByRole('button', { name: 'Sign out' })).toBeFocused();
 
-  // Workouts still leads to the programmes, which live on Train (F review r1a #6).
+  // Workouts (under Weight training since Phase L2) still leads to the programmes, which live on Exercise (F r1a #6).
+  await app.getByRole('button', { name: /^Weight training/ }).click();
   await app.getByRole('button', { name: /^Workouts/ }).click();
   await app.getByRole('button', { name: 'Programme, Your own' }).click();
   await expect(title(page, 'Pick a programme')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#gym/programme');
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#exercise/programme');
 });
 
 test('Appearance: Theme and Accent change the colours and are saved in the old fields', async ({
@@ -227,11 +232,12 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   const planRow = app.getByRole('button', { name: /^Plan, From/ });
   await planRow.click();
   await expect(sheet(page).getByRole('heading', { name: 'Plan', exact: true })).toBeVisible();
-  // Plan length is rows with a check, not chips.
-  const lengths = sheet(page).getByRole('radiogroup', { name: 'Plan length' });
-  await expect(lengths.getByRole('radio', { name: '26 weeks' })).toHaveAttribute('aria-checked', 'true');
+  // How long training runs is in Goals now (Phase K): the sheet has the start date and a line saying so.
+  await expect(sheet(page).getByRole('radiogroup', { name: 'Plan length' })).toHaveCount(0);
+  // It says what the start date does, and Goals is a tap away (K-int r1a #6).
+  await expect(sheet(page)).toContainText("Days before it don't count towards your targets.");
+  await expect(sheet(page).getByRole('button', { name: 'How long training runs: Goals' })).toBeVisible();
   await expect(sheet(page).locator('.chip')).toHaveCount(0);
-  await lengths.getByRole('radio', { name: '12 weeks' }).click();
 
   // The calendar replaces the sheet's body, with a chevron back to it; no other sheet opens.
   const field = sheet(page).getByRole('button', { name: /^Plan start date/ });
@@ -240,11 +246,10 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   await expect(sheet(page).getByRole('heading', { name: 'Plan start date' })).toBeVisible();
   await expect(sheet(page).getByRole('button', { name: 'Back to Plan' })).toBeVisible();
   await expect(sheet(page).getByRole('group', { name: /Plan start date: choose a date/ })).toBeVisible();
-  // Back leaves the step and keeps the sheet (and the length picked).
+  // Back leaves the step and keeps the sheet.
   await sheet(page).getByRole('button', { name: 'Back to Plan' }).click();
   await expect(sheet(page).getByRole('heading', { name: 'Plan', exact: true })).toBeVisible();
   await expect(field).toBeFocused();
-  await expect(lengths.getByRole('radio', { name: '12 weeks' })).toHaveAttribute('aria-checked', 'true');
 
   // Pick a day: back on the sheet with it shown, but nothing saved yet, so Cancel leaves the plan as it was.
   const rowText = (await planRow.textContent()) ?? '';
@@ -260,13 +265,12 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   expect((await saved(page)).start).toBe(before);
   // Again, and Save.
   await planRow.click();
-  await lengths.getByRole('radio', { name: '12 weeks' }).click();
   await field.click();
   await next.last().click();
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect.poll(async () => saved(page)).toMatchObject({ start: pickD, weeks: 12 });
-  await expect(app.getByRole('button', { name: /^Plan, From .* · 12 weeks$/ })).toBeVisible();
+  await expect.poll(async () => saved(page)).toMatchObject({ start: pickD, weeks: 26 });
+  await expect(app.getByRole('button', { name: /^Plan, From [^·]+$/ })).toBeVisible();
 
   // The exam: an optional date, cleared from the step's header.
   await app.getByRole('button', { name: 'Exam, None' }).click();
@@ -280,8 +284,11 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   // Cancel and Escape each throw away a changed name and date (F review r1b #2).
   const examRow = app.getByRole('button', { name: /^Exam, Finals · / }),
     examText = (await examRow.textContent()) ?? '';
-  // Once the saved exam has reached the account.
-  await expect.poll(async () => (await saved(page)).examName).toBe('Finals');
+  // Once the saved exam has reached the account. Phase L5: the exam is the study plan's own (its name there; the old
+  // single exam fields only follow its date).
+  const examOf = async (): Promise<unknown> =>
+    ((await saved(page)).studyPlans as { exams: { name: string }[] }[] | undefined)?.[0]?.exams[0]?.name;
+  await expect.poll(examOf).toBe('Finals');
   const savedExam = (await saved(page)).exam;
   for (const close of ['Cancel', 'Escape'] as const) {
     await examRow.click();
@@ -294,7 +301,8 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
     else await page.keyboard.press('Escape');
     await expect(sheet(page)).toHaveCount(0);
     await expect(examRow).toHaveText(examText);
-    expect(await saved(page)).toMatchObject({ examName: 'Finals', exam: savedExam });
+    expect(await saved(page)).toMatchObject({ exam: savedExam });
+    expect(await examOf()).toBe('Finals');
   }
   await expect(app.getByRole('switch', { name: 'Ease training before the exam' })).toBeVisible();
   await app.getByRole('button', { name: /^Exam, Finals/ }).click();
@@ -306,6 +314,11 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(app.getByRole('button', { name: 'Exam, None' })).toBeVisible();
   await expect.poll(async () => (await saved(page)).exam).toBe('');
+  // The Plan sheet's way to Goals opens it.
+  await planRow.click();
+  await sheet(page).getByRole('button', { name: 'How long training runs: Goals' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
 });
 
 test('Backup and export: grouped rows, each action as before', async ({ browser, baseURL }) => {
@@ -336,7 +349,7 @@ test('Backup and export: grouped rows, each action as before', async ({ browser,
   }
 });
 
-test('programmes live on Train, meal ideas and the shopping list on Eat, the week on Progress', async ({
+test('programmes live on Exercise, meal ideas and the shopping list on Diet, the week on Today and You', async ({
   browser,
   baseURL,
 }) => {
@@ -344,12 +357,13 @@ test('programmes live on Train, meal ideas and the shopping list on Eat, the wee
   const page = await open(browser, baseURL, 'featurehomes@example.com');
   const app = page.locator('#app');
   // Train → Programme.
-  await page.click('#tabs button:has-text("Train")');
-  await app.getByRole('button', { name: 'Programme, Your own' }).click();
-  await expect(title(page, 'Pick a programme')).toBeVisible();
-  expect(page.url()).toMatch(/#gym\/programme$/);
-  await app.getByRole('button', { name: 'Back to Train' }).click();
-  await expect(title(page, 'Train')).toBeVisible();
+  await page.click('#tabs button:has-text("Exercise")');
+  // Phase L4: the Programme row opens the split picker, with the trainer and every programme one row further on.
+  await app.getByRole('button', { name: 'Programme, Your own · 3 days' }).click();
+  await expect(title(page, 'Your split')).toBeVisible();
+  expect(page.url()).toMatch(/#exercise\/split$/);
+  await app.getByRole('button', { name: 'Back to Exercise' }).click();
+  await expect(title(page, 'Exercise')).toBeVisible();
   await expect(app.getByRole('button', { name: /^Programme/ })).toBeFocused();
   // Settings → Workouts no longer sends people off to pick one.
   await page.goto('/#more/workouts');
@@ -359,19 +373,19 @@ test('programmes live on Train, meal ideas and the shopping list on Eat, the wee
   await page.keyboard.press('Escape');
 
   // Eat → Meal ideas, Shopping list.
-  await page.click('#tabs button:has-text("Eat")');
+  await page.click('#tabs button:has-text("Diet")');
   await app.getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(title(page, 'Meal ideas')).toBeVisible();
-  expect(page.url()).toMatch(/#food\/ideas$/);
-  await app.getByRole('button', { name: 'Back to Eat' }).click();
+  expect(page.url()).toMatch(/#diet\/ideas$/);
+  await app.getByRole('button', { name: 'Back to Diet' }).click();
   await app.getByRole('button', { name: /^Shopping list/ }).click();
   await expect(title(page, 'Shopping list')).toBeVisible();
-  expect(page.url()).toMatch(/#food\/shopping$/);
+  expect(page.url()).toMatch(/#diet\/shopping$/);
   // A reload stays, and Back with nothing behind goes up to Eat.
   await page.reload();
   await expect(title(page, 'Shopping list')).toBeVisible();
-  await app.getByRole('button', { name: 'Back to Eat' }).click();
-  await expect(title(page, 'Eat')).toBeVisible();
+  await app.getByRole('button', { name: 'Back to Diet' }).click();
+  await expect(title(page, 'Diet')).toBeVisible();
   // Settings → Meals no longer has them.
   await page.goto('/#more/meals');
   await expect(title(page, 'Meals')).toBeVisible();
@@ -385,34 +399,39 @@ test('programmes live on Train, meal ideas and the shopping list on Eat, the wee
   await app.getByRole('button', { name: 'Back to Today' }).click();
   await expect(app.getByRole('button', { name: 'Edit habits' })).toBeFocused();
 
-  // Today's "Week" opens the week on Progress, first segment; a day in it opens that day on Today.
+  // Today's "Plan week" opens Plan week (Phase L1), at its own address; Back goes to Today.
   await page.click('#tabs button:has-text("Today")');
   await app.locator('#yd-week').click();
-  await expect(title(page, 'Progress')).toBeVisible();
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Progress');
-  const show = app.getByRole('radiogroup', { name: 'Show' });
-  await expect(show.getByRole('radio').first()).toHaveText('Week');
-  await expect(show.getByRole('radio', { name: 'Week' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app.locator('.weeknav h2')).toBeFocused();
+  await expect(title(page, 'Plan week')).toBeVisible();
+  expect(page.url()).toMatch(/#today\/plan$/);
+  await expect(app.getByRole('radiogroup', { name: 'Plan the week as' })).toBeVisible();
+  await app.getByRole('button', { name: 'Back to Today' }).click();
+  await expect(app.locator('#yd-week')).toBeFocused();
+  // The week itself is Week review, on You; a day in it opens that day on Today.
+  await openYou(page);
+  await app.getByRole('button', { name: /^Week review/ }).click();
+  await expect(title(page, 'Week review')).toBeVisible();
   await expect(app.locator('table.weekgrid')).toBeVisible();
-  await show.getByRole('radio', { name: 'Trends' }).click();
-  await expect(app.locator('table.weekgrid')).toHaveCount(0);
-  await show.getByRole('radio', { name: 'Week' }).click();
   await app.locator('.weekgrid thead button').nth(2).click();
   await expect(title(page, 'Today')).toBeVisible();
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
-  // Its own address too.
-  await page.goto('/#progress/week');
+  // Its own address too, and the old one.
+  await page.goto('/#you/week');
   await expect(app.locator('table.weekgrid')).toBeVisible();
+  await page.goto('/#progress/week');
+  await expect(title(page, 'Week review')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/week');
 });
 
 test('old addresses and page keys still open the pages, in their new homes', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'oldroutes@example.com');
   for (const [old, now, name, back] of [
-    ['#more/programme', '#gym/programme', 'Pick a programme', 'Train'],
-    ['#more/mealplan', '#food/ideas', 'Meal ideas', 'Eat'],
-    ['#more/shopping', '#food/shopping', 'Shopping list', 'Eat'],
+    ['#more/programme', '#exercise/programme', 'Pick a programme', 'Exercise'],
+    ['#more/mealplan', '#diet/ideas', 'Meal ideas', 'Diet'],
+    ['#more/shopping', '#diet/shopping', 'Shopping list', 'Diet'],
+    ['#gym/programme', '#exercise/programme', 'Pick a programme', 'Exercise'],
+    ['#food/shopping', '#diet/shopping', 'Shopping list', 'Diet'],
     ['#more/look', '#more/habits', 'Habits', 'Settings'],
     ['#more/data', '#more/data', 'Backup and export', 'Settings'],
   ] as const) {
@@ -426,44 +445,37 @@ test('old addresses and page keys still open the pages, in their new homes', asy
       await expect(page.locator('#tabs button[aria-current="page"]'), old).toHaveText(back);
     }
   }
-  // The old link to Log body opens the Body log page on Progress (F review r1a #3).
-  await page.goto('/#body');
-  await expect(title(page, 'Body log')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#progress/body');
+  // The old links to Log body open the Body log page, on You since Phase L1 (F review r1a #3).
+  for (const h of ['#body', '#progress/body']) {
+    await page.goto(`/${h}`);
+    await expect(title(page, 'Body log')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/body');
+    await expect(page.locator('#app').getByRole('button', { name: 'Back to You' })).toBeVisible();
+  }
 });
 
-test('Progress is This week and Trends; body logging is a + on the weight chart and in the + button', async ({
+test('You has Week review and Trends; body logging is a + on the weight chart and in the + button', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'logbody@example.com', { track: { ...TRACK_ALL, body: true } });
   const app = page.locator('#app');
-  await page.click('#tabs button:has-text("Progress")');
-  const show = app.getByRole('radiogroup', { name: 'Show' });
-  expect((await show.getByRole('radio').allInnerTexts()).map((x) => x.trim())).toEqual(['Week', 'Trends']);
-  // The view is in the address, so a reload stays on it (F review r1b #4).
-  await show.getByRole('radio', { name: 'Trends' }).click();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#progress/trends');
+  // Phase L1: the Progress tab went; its two views are pages of You, each at its own address, so a reload stays.
+  await expect(page.locator('#tabs button', { hasText: 'Progress' })).toHaveCount(0);
+  await toTrends(page);
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/trends');
   await page.reload();
-  await expect(app.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Trends' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  // Leaving and coming back by the tab bar, or by Settings' Done, keeps the view too (F review r2 #1).
-  await page.click('#tabs button:has-text("Today")');
-  await page.click('#tabs button:has-text("Progress")');
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#progress/trends');
-  await page.click('button[aria-label="Settings"]');
-  await page.getByRole('button', { name: 'Done' }).click();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#progress/trends');
-  await page.reload();
-  await expect(app.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Trends' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await show.getByRole('radio', { name: 'Week' }).click();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#progress/week');
+  await expect(title(page, 'Trends')).toBeVisible();
+  // Back with nothing behind (a reload) goes up to You, and Done closes You.
+  await app.getByRole('button', { name: 'Back to You' }).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');
+  await app.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await page.goto('/#progress/trends');
+  await expect(title(page, 'Trends')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/trends');
+  await page.keyboard.press('Escape');
   // A weigh-in first, so Trends has its charts.
   await page.click('#tabs button:has-text("Today")');
   await page.getByRole('button', { name: 'Add to today' }).click();
@@ -482,8 +494,7 @@ test('Progress is This week and Trends; body logging is a + on the weight chart 
   await expect(app.getByRole('heading', { name: 'Measurements' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
   await expect(title(page, 'Today')).toBeVisible();
-  await page.click('#tabs button:has-text("Progress")');
-  await show.getByRole('radio', { name: 'Trends' }).click();
+  await toTrends(page);
   // The + on the weight chart: a weigh-in, or the whole body log.
   await app.getByRole('button', { name: 'Log body' }).first().click();
   await expect(sheet(page).getByRole('heading', { name: 'Log body' })).toBeVisible();
@@ -494,7 +505,7 @@ test('Progress is This week and Trends; body logging is a + on the weight chart 
   await expect(app.getByLabel('Waist (cm)')).toBeVisible();
 });
 
-test('Schedule and Meals: segmented day and meal, and the choices that were on the page open in sheets', async ({
+test('Your week and Meals: a day opens its editor (segmented days), copying is a sheet, and Meals leads to the preferences', async ({
   browser,
   baseURL,
 }) => {
@@ -502,19 +513,20 @@ test('Schedule and Meals: segmented day and meal, and the choices that were on t
   const page = await open(browser, baseURL, 'choicesheets@example.com');
   const app = page.locator('#app');
   await page.goto('/#more/schedule');
-  await expect(title(page, 'Schedule')).toBeVisible();
+  await expect(title(page, 'Your week')).toBeVisible();
+  await app.getByRole('button', { name: /^Wednesday/ }).click();
+  await expect(title(page, 'Edit a day')).toBeVisible();
   const days = app.getByRole('radiogroup', { name: 'Day' });
   await expect(days).toHaveClass(/seg/);
-  await days.getByRole('radio', { name: 'Wed' }).click();
   await expect(app.getByRole('heading', { name: 'Every Wednesday' })).toBeVisible();
   // The day's blocks (the add and copy rows name the day, so they are left out).
   const blocks = () => app.locator('.rows .row:has(.time)').allInnerTexts();
   const wedRows = await blocks();
-  // Copying a day: a sheet with the days as rows.
-  await app.getByRole('button', { name: 'Copy Wednesday to another day' }).click();
+  // Copying a day: a sheet with the days to tick.
+  await app.getByRole('button', { name: 'Copy to other days…' }).click();
   await expect(sheet(page).getByRole('heading', { name: 'Copy Wednesday' })).toBeVisible();
-  await sheet(page).getByRole('radio', { name: 'Tuesday' }).click();
-  await sheet(page).getByRole('button', { name: 'Copy' }).click();
+  await sheet(page).getByLabel('Tuesday').check();
+  await sheet(page).getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('Copied');
   await days.getByRole('radio', { name: 'Tue' }).click();
   // Tuesday now has exactly Wednesday's blocks (F review r1b #6).
@@ -526,15 +538,10 @@ test('Schedule and Meals: segmented day and meal, and the choices that were on t
   await page.goto('/#more/meals');
   const meal = app.getByRole('radiogroup', { name: 'Meal' });
   await expect(meal).toHaveClass(/seg/);
-  await meal.getByRole('radio', { name: 'Lunch' }).click();
-  const mon = app.getByRole('button', { name: /^Monday/ });
-  await mon.click();
-  await expect(sheet(page).getByRole('heading', { name: 'Monday, lunch' })).toBeVisible();
-  await sheet(page).getByRole('radio', { name: 'Eating out' }).click();
-  await expect(sheet(page)).toHaveCount(0);
-  await expect(app.getByRole('button', { name: 'Monday, Eating out' })).toBeVisible();
-  await expect(app.getByRole('button', { name: 'Monday, Eating out' })).toBeFocused();
-  await expect(app.locator('.chips')).toHaveCount(0);
+  // No meal for each weekday any more: pinned favourites, in the preferences, replace it (Phase I).
+  await expect(app.getByRole('button', { name: /^Monday/ })).toHaveCount(0);
+  await app.getByRole('button', { name: /^Meal preferences/ }).click();
+  await expect(title(page, 'Meal preferences')).toBeVisible();
 });
 
 /** Words split across lines inside `sel`: each word of each text is measured on its own and must sit on one line. */
@@ -578,7 +585,10 @@ test('at 320px with large text, rows never break mid-word and segmented controls
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
     0,
   );
-  // The account card's sync line stays inside the card.
+  // The account card's sync line stays inside the card (on You since Phase L1).
+  await page.goto('/#you');
+  await big();
+  await expect(page.locator('.group.acct')).toContainText('narrowrows@example.com');
   const spill = await page
     .locator('.group.acct')
     .evaluate((c) =>
@@ -587,7 +597,7 @@ test('at 320px with large text, rows never break mid-word and segmented controls
   expect(spill).toBe(false);
   // Schedule's days: two rows of 44px buttons when one row no longer fits, read out in full (F review r1a #2, and
   // r2 #4: initials in one row were only 40px wide).
-  await page.goto('/#more/schedule');
+  await page.goto('/#more/weekday');
   await big();
   const days = page.getByRole('radiogroup', { name: 'Day' });
   await expect(days.getByRole('radio', { name: 'Wednesday' })).toHaveText('Wed', { useInnerText: true });
@@ -606,6 +616,6 @@ test('at 320px with large text, rows never break mid-word and segmented controls
   // At an ordinary size the days are the short names.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.style.removeProperty('--fs'));
-  await page.goto('/#more/schedule');
+  await page.goto('/#more/weekday');
   await expect(days.getByRole('radio', { name: 'Wednesday' })).toHaveText('Wed', { useInnerText: true });
 });

@@ -1,6 +1,7 @@
 // Reminders: switching them on and off for this phone, changing the time, and the messages when they can't work.
 // The browser's notification and push parts are stand-ins (push needs a real site), but the server is real.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { openSettings } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 import { pickTime } from './pick.ts';
 
@@ -89,7 +90,7 @@ async function open(browser: Browser, baseURL: string, user: string, o: { ua?: s
   return page;
 }
 async function reminders(page: Page): Promise<void> {
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Reminders/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
 }

@@ -17,7 +17,24 @@ export const CLOCK = `${LS}clock`;
 export const REMIND = `${LS}reminders`;
 /** What has been ticked off on this week's shopping list (shopping.tsx). Not a document and never synced. */
 export const SHOP = `${LS}shop`;
-export const BOOKKEEPING: ReadonlySet<string> = new Set([PEND, WHO, SV, DIRTY, SEEN, CLOCK, REMIND, SHOP]);
+/** The meal ideas chosen for the next seven days, shuffles and "Eating out" (lib/ideas.ts). On this phone only, never
+ *  synced: an idea is only a suggestion. */
+export const IDEAS = `${LS}ideas`;
+/** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
+ *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
+export const CARRY = `${LS}carry`;
+export const BOOKKEEPING: ReadonlySet<string> = new Set([
+  PEND,
+  WHO,
+  SV,
+  DIRTY,
+  SEEN,
+  CLOCK,
+  REMIND,
+  SHOP,
+  IDEAS,
+  CARRY,
+]);
 
 export function lsGet(k: string): string | null {
   try {

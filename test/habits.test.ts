@@ -1,5 +1,5 @@
 // Phase 21a: your own habits (ticked, counted or timed) and the spreadsheet (CSV) downloads.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _setDocsForTest, cfg, readDay } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg, cleanDay } from '../src/shared/model/validate.ts';
@@ -22,6 +22,12 @@ function setup(days: Record<string, Day> = {}, set: (c: ReturnType<typeof defaul
 const water = { label: 'Water', sub: 'Glasses', t: 'count' as const, goal: 8 };
 
 describe('your own habits', () => {
+  // A habit added applies from the day it is added (Phase I), so these run on the plan's Monday.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${MON}T10:00:00`));
+  });
+  afterEach(() => vi.useRealTimers());
   it('adds ticked, counted and timed habits, each with its own key', () => {
     setup();
     expect(addHabit({ label: 'Vitamins', sub: '', t: 'tick', goal: null })).toEqual({ ok: true });
@@ -81,10 +87,10 @@ describe('your own habits', () => {
     setup();
     addHabit(water);
     const k = cfg().habits.at(-1)?.k ?? '';
-    expect(anyHabit({ habn: { [k]: 1 } })).toBe(true);
-    expect(anyHabit({ hab: { [k]: true } })).toBe(false); // a leftover tick on a counted habit
-    expect(anyHabit({ hab: { gone: true }, habn: { gone: 3 } })).toBe(false); // a removed habit
-    expect(anyHabit({ hab: { steps: true } })).toBe(true);
+    expect(anyHabit({ habn: { [k]: 1 } }, MON)).toBe(true);
+    expect(anyHabit({ hab: { [k]: true } }, MON)).toBe(false); // a leftover tick on a counted habit
+    expect(anyHabit({ hab: { gone: true }, habn: { gone: 3 } }, MON)).toBe(false); // a removed habit
+    expect(anyHabit({ hab: { steps: true } }, MON)).toBe(true);
   });
   it('rounds, caps and clears a day’s number', () => {
     setup();
@@ -228,5 +234,40 @@ describe('spreadsheet downloads', () => {
       c.settings.track.kcal = false;
     });
     expect(foodCsv()).toBe(`${BOM}date,meal,food,protein_g,carbs_g,fat_g,fibre_g\r\n${MON},Lunch,Soup,20,,,\r\n`);
+  });
+  // Phase I leftover: a past day's calories follow the setting it had then, not today's.
+  const TUE = '2026-11-17';
+  const soup = { meals: { lunch: { id: 'l', n: 'Soup', kcal: 300, p: 20, done: true } } } as Day;
+  it('gives each day its own calories setting: shown from the day they were switched on', () => {
+    setup({ [MON]: soup, [TUE]: soup }, (c) => {
+      // On from Tuesday; off on Monday.
+      c.settings.track.kcal = true;
+      (c as unknown as { history: unknown }).history = {
+        v: 1,
+        changes: [{ on: TUE, before: { settings: { track: { ...c.settings.track, kcal: false } } } }],
+      };
+    });
+    expect(foodCsv().slice(1).split('\r\n')).toEqual([
+      'date,meal,food,protein_g,carbs_g,fat_g,fibre_g,kcal',
+      `${MON},Lunch,Soup,20,,,,`,
+      `${TUE},Lunch,Soup,20,,,,300`,
+      '',
+    ]);
+  });
+  it('keeps a past day’s calories after they are switched off', () => {
+    setup({ [MON]: soup, [TUE]: soup }, (c) => {
+      // On on Monday; off from Tuesday.
+      c.settings.track.kcal = false;
+      (c as unknown as { history: unknown }).history = {
+        v: 1,
+        changes: [{ on: TUE, before: { settings: { track: { ...c.settings.track, kcal: true } } } }],
+      };
+    });
+    expect(foodCsv().slice(1).split('\r\n')).toEqual([
+      'date,meal,food,protein_g,carbs_g,fat_g,fibre_g,kcal',
+      `${MON},Lunch,Soup,20,,,,300`,
+      `${TUE},Lunch,Soup,20,,,,`,
+      '',
+    ]);
   });
 });

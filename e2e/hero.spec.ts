@@ -2,7 +2,7 @@
 // late in the day; the exam line; a single count; a neutral ring at zero; and "Start here" on day one.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { hadIdea, toTab, openSettings } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
 /** Monday of this week at a given time. */
@@ -39,8 +39,8 @@ test('day one starts with "Start here" and the getting-started list, until the f
   const hero = page.locator('.todayhero');
   await expect(hero.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await expect(hero.getByText('Tick something on your schedule')).toBeVisible();
-  // Tick the first thing on the timeline; the day takes over: at 12:15 on Monday, the reading block is on now.
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+  // Log breakfast (its idea); the day takes over: at 12:15 on Monday, the reading block is on now.
+  await hadIdea(page);
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText(MARK.block);
   await expect(hero.locator('.over')).toHaveText('Now · 12:00–12:30');
   await expect(hero.getByRole('button', { name: 'Mark as done' })).toBeVisible();
@@ -55,9 +55,9 @@ test('late in the day, the top card says what is still open, one thing at a time
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'late@example.com', [12, 15]);
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await hadIdea(page); // past day one
   // An exam date, so the top card has its fullest set of lines.
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   const exam = new Date(monday(12, 0).getTime() + 40 * 864e5);
   await setExamDate(
@@ -88,7 +88,7 @@ test('late in the day, the top card says what is still open, one thing at a time
 test('what is happening now keeps its place when something earlier is still open', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'nowopen@example.com', [12, 15]);
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await hadIdea(page); // past day one
   // 18:15 on Monday: the reading block (12:00) is still open, and the gym session (18:00) is happening now.
   await page.clock.setFixedTime(monday(18, 15));
   await page.reload();
@@ -108,7 +108,7 @@ test('what is happening now keeps its place when something earlier is still open
 test('day off is a row under the day, and a day off clears the top card, kindly', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dayoff@example.com', [23, 0]);
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await hadIdea(page); // past day one
   // A row with the day off as its value (no single-choice chip), under the schedule and the habits.
   const rows = page.locator('.dayrows');
   await expect(rows.locator('.chip')).toHaveCount(0);
@@ -128,7 +128,7 @@ test('day off is a row under the day, and a day off clears the top card, kindly'
 test('one count, a neutral ring at zero, and the ring explains itself on tap', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'count@example.com', [12, 15]);
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await hadIdea(page); // past day one
   const hero = page.locator('.todayhero');
   // The schedule's heading does not repeat the count.
   await expect(page.locator('section[aria-labelledby="yd-h"] .secth')).not.toContainText(/\d+ of \d+ done/);

@@ -1,9 +1,9 @@
 // Redesign C: one sheet (a header with Cancel and Save, a grabber, dragged down to close, the page behind held still,
 // toasts kept off its buttons), a "···" menu on Today's rows that never changes every week in one tap, the phone's own
 // time box, the calendar as a step with a back chevron, ticks that draw themselves in place, and reduced motion.
-import { test, expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, closeSettings, swapWorkout, toTab, toWorkout } from './shell.ts';
+import { addToToday, closeSettings, swapWorkout, toTab, toWorkout, openSettings } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, opts: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
@@ -33,6 +33,21 @@ async function open(browser: Browser, baseURL: string, user: string, opts: Brows
   return page;
 }
 const sheet = (p: Page) => p.locator('#sheet');
+/** Where something is once it has stopped moving (a sheet's slide-in has finished): the same place on two reads
+ *  150 ms apart. A fixed wait raced the animation on a busy machine (K-int r1b #5). */
+async function steadyBox(l: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  let box: { x: number; y: number; width: number; height: number } | null = null;
+  await expect
+    .poll(async () => {
+      const a = await l.boundingBox();
+      await new Promise((r) => setTimeout(r, 150));
+      box = await l.boundingBox();
+      return !!a && !!box && Math.abs(a.y - box.y) < 0.5 && Math.abs(a.height - box.height) < 0.5;
+    })
+    .toBe(true);
+  if (!box) throw new Error('not shown');
+  return box;
+}
 /** The fixture's own schedule block on Today, and its "···" button. */
 const fixtureRow = (p: Page) => p.locator('ul.timeline li.row', { hasText: MARK.block }).first();
 const menuOf = (p: Page) => fixtureRow(p).getByRole('button', { name: `Options for ${MARK.block}` });
@@ -59,9 +74,8 @@ test('a sheet has Cancel and Save at the top, and drags down to close from its g
     return [r.width, r.height];
   });
   expect(grab).toEqual(['36px', '5px']);
-  await page.waitForTimeout(400); // let it finish sliding up
-  const at = await box.boundingBox();
-  if (!at) throw new Error('no sheet');
+  // Once it has finished sliding up.
+  const at = await steadyBox(box);
 
   // A short drag springs back.
   // Off-centre: over a full sheet, a message sits in the middle of the top.
@@ -98,9 +112,7 @@ test('a sheet has Cancel and Save at the top, and drags down to close from its g
   // From the header too, and a quick flick closes it even when it is short. (Once the welcome message has gone: over
   // a full sheet it sits by the title.)
   await expect(page.locator('#toast.on')).toHaveCount(0, { timeout: 10000 });
-  await page.waitForTimeout(400);
-  const t = await box.locator('.shead h2').boundingBox();
-  if (!t) throw new Error('no title');
+  const t = await steadyBox(box.locator('.shead h2'));
   await page.mouse.move(t.x + 4, t.y + 4);
   await page.mouse.down();
   await page.mouse.move(t.x + 4, t.y + 64, { steps: 2 });
@@ -158,7 +170,7 @@ test('the page behind a sheet stays still, and Tab stays inside the sheet', asyn
 test('a toast while a sheet is open sits above it, never over its buttons', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheet@example.com');
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Backup and export/ }).click();
   await page
     .getByRole('button', { name: /^Restore/ })
@@ -195,13 +207,14 @@ test('"···" on a row is a short menu for today; nothing changes every week in
   const menu = sheet(page);
   await expect(menu.getByRole('heading', { name: MARK.block })).toBeVisible();
   const rows = menu.locator('.sbody:not([hidden]) button.row');
-  await expect(rows).toHaveText(['Skip today', `Edit ${weekday}s…`, 'Delete']);
+  // "Mark as done" too, as the hero's "···" opens this menu (L1 r1a #3).
+  await expect(rows).toHaveText(['Mark as done', 'Skip today', `Edit ${weekday}s…`, 'Delete']);
   // Delete asks first, in a second step with a back chevron; going back changes nothing.
   await menu.getByRole('button', { name: 'Delete' }).click();
   await expect(menu.getByRole('heading', { name: 'Delete' })).toBeVisible();
   await expect(menu.getByRole('button', { name: `Delete from every ${weekday}` })).toBeVisible();
   await menu.getByRole('button', { name: `Back to ${MARK.block}` }).click();
-  await expect(rows.first()).toHaveText('Skip today');
+  await expect(rows.first()).toHaveText('Mark as done');
   await expect(menu.getByRole('button', { name: 'Delete' })).toBeFocused();
   // "Edit Tuesdays…" opens the weekly block's editor, which saves for every week.
   await menu.getByRole('button', { name: `Edit ${weekday}s…` }).click();
@@ -215,7 +228,7 @@ test('"···" on a row is a short menu for today; nothing changes every week in
   await expect(fixtureRow(page)).toContainText('Skipped today');
   // The weekly schedule still has it.
   await page.getByRole('button', { name: `Edit ${weekday}s…` }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Schedule' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit a day' })).toBeVisible();
   await expect(page.locator('#app')).toContainText(MARK.block);
   await page.context().close();
 });
@@ -295,7 +308,7 @@ test('a date opens as the calendar, a step inside its sheet (Back keeps the date
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'timein@example.com');
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   // The plan's dates are edited in the Plan sheet; the calendar is a second step inside it.
   await page.getByRole('button', { name: /^Plan, From/ }).click();
@@ -398,7 +411,7 @@ test('motion: sheets slide up, pages push and tabs fade; reduced motion only fad
     await toTab(page, 'Study');
     expect(await anim('#app')).toBe('fade');
     // Settings and its pages push on and slide back (reduced: fade only).
-    await page.click('button[aria-label="Settings"]');
+    await openSettings(page);
     expect(await anim('#app')).toBe(reduce ? 'fade' : 'fwd');
     await page.getByRole('button', { name: /^Habits/ }).click();
     expect(await anim('#app')).toBe(reduce ? 'fade' : 'fwd');
@@ -841,17 +854,14 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await expect(sheet(page).getByLabel('Start', { exact: true })).toBeVisible();
   await expect(sheet(page)).not.toContainText('(optional)');
   await page.keyboard.press('Escape');
-  // A meal's "I had something else".
-  await page
-    .getByRole('button', { name: /^Change Breakfast/ })
-    .first()
-    .click();
-  await sheet(page).getByRole('button', { name: 'I had something else' }).click();
+  // A meal's "Type what you had".
+  await page.locator('ul.timeline li.row.meal', { hasText: 'Breakfast' }).locator('button.rowbtn').click();
+  await sheet(page).getByRole('button', { name: 'Type what you had' }).click();
   await expect(sheet(page).locator('.shead h2')).toHaveText('What you had');
   await expect(sheet(page).getByRole('heading', { name: 'Macros', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   // Settings: the account sheets.
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   // Sign out is on the hub; the rest are on Backup and export.
   await page.locator('#app').getByRole('button', { name: 'Sign out' }).click();
   await expect(sheet(page).locator('.shead h2')).toHaveText('Sign out');
@@ -893,9 +903,10 @@ test('chips look 36px tall and take a tap across 44px', async ({ browser, baseUR
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheetundo@example.com');
   // Today has no chips now (single choices are rows); Eat's quick protein amounts are chips.
-  await toTab(page, 'Eat');
+  await toTab(page, 'Diet');
   const chip = page.locator('button.chip').first();
-  await chip.scrollIntoViewIfNeeded();
+  // Into the middle of the screen: at its bottom edge the tab bar, which floats over the page, would take the taps.
+  await chip.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const b = await chip.boundingBox();
   if (!b) throw new Error('no chip');
   expect(Math.round(b.height)).toBe(36);
@@ -920,11 +931,13 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   await ctx.addCookies([{ name: 'testuser', value: 'onelist@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
+  // Phase L2: the food targets' calculator is in Diet's own set-up, the exam's date in Study's.
   await page.getByRole('button', { name: 'Build my plan' }).click();
-  const next = page.getByRole('button', { name: 'Next', exact: true }),
-    sheet = page.locator('#sheet');
-  for (let i = 0; i < 4; i++) await next.click(); // what to track, your day, training, study
-  await expect(page.getByRole('heading', { level: 1, name: 'Goal and targets' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Create my plan' }).click();
+  const sheet = page.locator('#sheet');
+  await page.click('#tabs button:has-text("Diet")');
+  await expect(page.getByRole('region', { name: 'Set up Diet' })).toBeVisible();
   const sex = page.getByRole('button', { name: /^Sex/ });
   await sex.click();
   await expect(sheet.getByRole('radiogroup', { name: 'Sex' })).toBeVisible();
@@ -937,10 +950,12 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   await expect(sheet.getByRole('radiogroup', { name: 'A typical week' })).toBeVisible();
   await sheet.getByRole('radio').last().click();
   await expect(sheet).toHaveCount(0);
-  await page.getByRole('button', { name: /^Plan start date/ }).click();
-  await expect(sheet.getByRole('group', { name: 'Plan start date: choose a date' })).toBeVisible();
+  await page.click('#tabs button:has-text("Study")');
+  await page.getByRole('button', { name: /^Exam date/ }).click();
+  await expect(sheet.getByRole('group', { name: 'Exam date: choose a date' })).toBeVisible();
+  await expect(page.locator('#app').getByRole('group', { name: 'Exam date: choose a date' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Plan start date/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Exam date/ })).toBeFocused();
   await ctx.close();
 });

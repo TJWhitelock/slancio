@@ -8,9 +8,23 @@
 // Nothing is sent until the server has said who is signed in, and every save names that account,
 // so a change made for one person can never land in another person's account.
 import { MAX_DOC_BYTES, isDocName, type DocName } from '../../shared/limits.ts';
-import { mergeDoc } from '../../shared/model/merge.ts';
-import { cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
-import { docNames, dropDoc, ensure, getDoc, loadLocal, putDoc, wipeLocal } from './docs.ts';
+import { basePlan, carryForward, FMT, settleStudy } from '../../shared/model/carry.ts';
+import { mergeDoc, mergePlan } from '../../shared/model/merge.ts';
+import { today } from '../../shared/model/dates.ts';
+import type { Cfg } from '../../shared/model/types.ts';
+import { cleanCfg, cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
+import {
+  carryChanged,
+  carryDone,
+  carryNeeded,
+  docNames,
+  dropDoc,
+  ensure,
+  getDoc,
+  loadLocal,
+  putDoc,
+  wipeLocal,
+} from './docs.ts';
 import { emit } from './events.ts';
 import {
   changeCount,
@@ -38,6 +52,10 @@ export let booted = false;
 export let account = lsGet(WHO) ?? '';
 /** The server has said who is signed in, during this visit. Set-up is only offered once it has. */
 export let confirmed = false;
+/** For unit tests: as if the server had (or hadn't) confirmed the account in this visit. */
+export function _setConfirmedForTest(v: boolean): void {
+  confirmed = v;
+}
 let pushT: ReturnType<typeof setTimeout> | undefined,
   pushing = false,
   backoff = 0;
@@ -96,8 +114,11 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mi
     putDoc(n, theirs);
     return 'days';
   }
-  const m = mergeDoc(n, mine.data, cleanDoc(n, theirs).data, dirtyDays(n));
-  putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data: m.data });
+  const other = cleanDoc(n, theirs).data,
+    m = mergeDoc(n, mine.data, other, dirtyDays(n)),
+    // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
+    data = n === 'cfg' && m.how === 'mine' ? mergePlan(mine.data as Cfg, other as Cfg, today()) : m.data;
+  putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });
   return m.how;
 }
 
@@ -213,6 +234,24 @@ async function load(): Promise<void> {
     for (const n of Object.keys(srv)) {
       const theirs = isDocName(n) ? srv[n] : undefined;
       if (!isDocName(n) || !theirs) continue;
+      // This phone's copy, last written by an older version of the app, lacks what this version owns: take it from
+      // the account's copy first, as the Worker does for a save (L6 r1 #5). Its changes still count as this phone's.
+      const own = getDoc(n),
+        need = carryNeeded(n),
+        past = carryChanged(n);
+      if (own && (need.length || Object.keys(past).length)) {
+        // Only what the person hasn't changed since (L6 r2 #1); for a dated key they changed, only its past.
+        let data = carryForward(n, own.data, theirs.data, need, past);
+        if (n === 'cfg') {
+          // A copy with no history of its own (the production app's, or the combined one over its budget) starts
+          // from the account's history and ledger, with what differs as a change from today (carry.ts basePlan); and
+          // the study plans carried in give the old single target and exam again.
+          let c = basePlan(cleanCfg(data), cleanCfg(theirs.data), today());
+          if (need.includes('studyPlans')) c = settleStudy(c, today());
+          data = c;
+        }
+        if (data !== own.data) putDoc(n, { t: own.t, data });
+      }
       if (isPending(n)) {
         // Changed here and not saved yet: if the server has moved on, combine the two now.
         if (serverVersion(n) !== theirs.t) {
@@ -226,6 +265,8 @@ async function load(): Promise<void> {
         changed = true;
       }
     }
+    // The account's copy has been seen: whatever this phone's older copy lacked has been taken from it, or there was none.
+    carryDone();
     for (const n of docNames()) {
       const mine = getDoc(n);
       if (!mine || srv[n]) continue;
@@ -265,7 +306,14 @@ export async function pushAll(keepalive = false): Promise<void> {
       }
       const sentAt = changeCount(n);
       // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
-      const payload = JSON.stringify({ t: Math.min(doc.t, Date.now()), data: doc.data, base: serverVersion(n) ?? 0 });
+      // `fmt`: the format this app writes (shared/model/carry.ts), so the account takes what it sends as it is, a
+      // removal included, and carries forward only what an older format can't know.
+      const payload = JSON.stringify({
+        t: Math.min(doc.t, Date.now()),
+        data: doc.data,
+        base: serverVersion(n) ?? 0,
+        fmt: FMT,
+      });
       if (payload.length > MAX_DOC_BYTES) {
         clearPending(n);
         toast('That change was too large to save to your account');

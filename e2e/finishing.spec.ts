@@ -30,7 +30,7 @@ async function open(
 }
 /** Starts today's workout from Train and logs two sets of 40 kg × 9 (720 kg in all). */
 async function twoSets(page: Page): Promise<void> {
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app.v-workout')).toBeVisible();
   for (const i of [1, 2]) {
@@ -94,7 +94,7 @@ test('finishing a workout counts the figures up quickly; screen readers get only
   // Seen again later, the summary just shows its figures.
   await page.click('#tabs button:has-text("Today")');
   await watchFigures(page);
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   await expect(volume(page)).toHaveText('720 kg');
   await page.waitForTimeout(700);
   expect((await seen(page)).filter((x) => x.sr != null)).toEqual([]);
@@ -129,7 +129,7 @@ test('the dock pulses once when a rest runs out, not when it is skipped', async 
     };
   });
   const anims = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __anims: string[] }).__anims);
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   const timer = page.locator('.wdock').getByRole('timer', { name: 'Rest timer' });
   await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
@@ -162,7 +162,7 @@ test('with reduced motion the dock does not pulse when a rest runs out (the buzz
       return was.apply(this, a);
     };
   });
-  await page.click('#tabs button:has-text("Train")');
+  await page.click('#tabs button:has-text("Exercise")');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
   await expect(page.locator('.wdock').getByRole('timer', { name: 'Rest timer' })).toBeVisible();

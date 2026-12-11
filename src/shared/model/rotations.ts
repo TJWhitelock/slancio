@@ -1,17 +1,12 @@
 // Weeks of meals built from someone's preferences: which meal ideas fit, and three different weeks from them, each
 // checked against the daily protein target. Pure functions, so the same answers give the same weeks.
+import { type FoodTag, FOOD_TAGS, mealFits, mealTags } from './diet.ts';
 import { type LibMeal, MEAL_LIBRARY, type MealDiet } from './meals.ts';
-import type { Allergen, Budget, CookTime, Diet, MealPrefs } from './prefs.ts';
+import type { Allergen, Budget, CookTime, MealPrefs } from './prefs.ts';
 
 export { cleanPrefs, DEFAULT_PREFS, type Budget, type CookTime, type Diet, type MealPrefs } from './prefs.ts';
 import type { Slot } from './types.ts';
 
-const DIETS: Record<Diet, readonly MealDiet[]> = {
-  any: ['meat', 'fish', 'veg', 'vegan'],
-  pescatarian: ['fish', 'veg', 'vegan'],
-  vegetarian: ['veg', 'vegan'],
-  vegan: ['vegan'],
-};
 const MAX_COST: Record<Budget, number> = { tight: 1, normal: 2, any: 3 };
 const MAX_MINS: Record<CookTime, number> = { quick: 15, some: 30, any: Number.POSITIVE_INFINITY };
 
@@ -86,9 +81,10 @@ function avoids(meal: LibMeal, words: string[]): boolean {
   });
 }
 
-/** True if a meal fits: the diet, budget and time, none of the allergens, and none of the foods to avoid. */
+/** True if a meal fits: the diet (none of its exclusion tags is one the diet leaves out, Phase L6), budget and time,
+ *  none of the allergens, and none of the foods to avoid. */
 export function fits(meal: LibMeal, p: MealPrefs): boolean {
-  if (!DIETS[p.diet].includes(meal.diet)) return false;
+  if (!mealFits(p.diet, meal)) return false;
   if (meal.cost > MAX_COST[p.budget] || meal.mins > MAX_MINS[p.time]) return false;
   if (meal.allergens.some((a) => p.allergens.includes(a))) return false;
   return !avoids(meal, avoidWords(p.avoid));
@@ -121,6 +117,8 @@ export interface Rotation {
   perDay: number[];
   /** True when every day reaches the protein target. */
   meets: boolean;
+  /** Phase L6: what its meals contain that a diet may leave out (all their tags). */
+  tags: FoodTag[];
 }
 
 function lay(meals: Record<Slot, LibMeal[]>): Pick<Rotation, 'picks' | 'perDay'> {
@@ -164,9 +162,14 @@ function lift(meals: Record<Slot, LibMeal[]>, pool: Record<Slot, LibMeal[]>, tar
   }
 }
 
+/** A library meal that is vegetarian or vegan. */
+export const vegetarian = (m: LibMeal): boolean => m.diet === 'veg' || m.diet === 'vegan';
 /** Up to three different weeks of meals that fit the preferences, each lifted towards the protein target. Also says
  *  which meals of the day nothing fits. */
 export function rotations(p: MealPrefs, target: number): { list: Rotation[]; empty: Slot[] } {
+  // The weeks follow the diet type (Phase L6, the owner's decision 9 Dec: meat and fish meals come back for Pescatarian
+  // and Anything; before, the built-in ideas were vegetarian whatever the answer). The answers' diet is the plan's diet
+  // type (validate.ts keeps them the same).
   const pool = Object.fromEntries(
     SLOT_LIST.map((sl) => [sl, MEAL_LIBRARY.filter((x) => x.slot === sl && fits(x, p))]),
   ) as Record<Slot, LibMeal[]>;
@@ -204,6 +207,10 @@ export function rotations(p: MealPrefs, target: number): { list: Rotation[]; emp
     only((x) => !used.has(x.id)),
     target,
   );
+  // Still short of the target: the snacks are filled from every snack that fits, whatever the week's character, so a
+  // ready-made week reaches the target where the snacks can do it (I-int r1a #5).
+  const snacksOnly = only((_, sl) => sl === 'snack');
+  for (const w of [protein, easy, variety]) lift(w, snacksOnly, target);
   const plans: [Rotation['id'], string, string, Record<Slot, LibMeal[]>][] = [
     ['protein', 'Most protein', 'The highest-protein meals that fit.', protein],
     ['easy', 'Quick and cheap', 'The cheapest and quickest meals that fit.', easy],
@@ -220,8 +227,31 @@ export function rotations(p: MealPrefs, target: number): { list: Rotation[]; emp
     ).join('|');
     if (seen.has(key)) continue; // the same meals as a week already offered
     seen.add(key);
-    const laid = lay(meals);
-    list.push({ id, name, why, meals, ...laid, meets: Math.min(...laid.perDay) >= target });
+    const laid = lay(meals),
+      all = Object.values(meals).flat();
+    list.push({
+      id,
+      name,
+      why,
+      meals,
+      ...laid,
+      meets: Math.min(...laid.perDay) >= target,
+      tags: FOOD_TAGS.filter((t) => all.some((x) => mealTags(x).includes(t))),
+    });
   }
   return { list: empty.length === SLOT_LIST.length ? [] : list, empty };
+}
+
+/**
+ * A ready-made week's protein, plainly: "About 112 g of protein a day, at least 100 g on every day." when every day
+ * reaches the target; "About 104 g a day, some days come to 84 g." when the average does but some days don't; and
+ * "About 87 g a day, a little under your 100 g." (or "under", more than 15 g short) when the average doesn't. No foods
+ * are named and no lower target is suggested. `short` is said after the amount (the meals nothing fits).
+ */
+export function proteinLine(perDay: readonly number[], target: number, short = ''): string {
+  const avg = Math.round(perDay.reduce((a, b) => a + b, 0) / Math.max(1, perDay.length)),
+    low = Math.min(...perDay);
+  if (low >= target) return `About ${avg} g of protein a day${short}, at least ${low} g on every day.`;
+  if (avg >= target) return `About ${avg} g a day${short}, some days come to ${low} g.`;
+  return `About ${avg} g a day${short}, ${target - avg <= 15 ? 'a little under' : 'under'} your ${target} g.`;
 }

@@ -3,7 +3,7 @@
 // changes.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { addToToday, toTab } from './shell.ts';
+import { addToToday, openSettings, toTab } from './shell.ts';
 import { pickDate, pickTime, spoken } from './pick.ts';
 
 const USER = 'pick@example.com';
@@ -67,7 +67,7 @@ test('a time is the phone’s own time box: typed or turned, by keyboard too, an
 test('a date is picked from a Monday-first calendar, by tapping and by keyboard', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('button[aria-label="Settings"]');
+  await openSettings(page);
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
   // The exam is edited in its sheet; its date opens there as a second step.
   await page
@@ -131,41 +131,43 @@ test('a date is picked from a Monday-first calendar, by tapping and by keyboard'
 test('single choices are one segmented control, read out as a group of options', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await toTab(page, 'Progress');
-  const show = page.getByRole('radiogroup', { name: 'Show' });
-  // Week first (it moved here from Today), then Trends (logging the body is a + on the charts now).
-  const week = show.getByRole('radio', { name: 'Week' }),
-    charts = show.getByRole('radio', { name: 'Trends' });
-  await expect(show.getByRole('radio')).toHaveCount(2);
-  await expect(week).toHaveAttribute('aria-checked', 'true');
-  await expect(charts).toHaveAttribute('aria-checked', 'false');
+  // Diet's macro choice (Phase L1: Progress's Week and Trends switch went, as each is a page of You now).
+  await toTab(page, 'Diet');
+  const show = page.getByRole('radiogroup', { name: 'Macro' });
+  const first = show.getByRole('radio').first(),
+    mid = show.getByRole('radio').nth(1),
+    last = show.getByRole('radio').last();
+  // Four: protein has its own chart on Diet, "Protein this week" (L1 r1a #8).
+  await expect(show.getByRole('radio')).toHaveCount(4);
+  await expect(show.getByRole('radio', { name: 'Protein' })).toHaveCount(0);
+  await expect(first).toHaveAttribute('aria-checked', 'true');
+  await expect(last).toHaveAttribute('aria-checked', 'false');
   // The choice is set apart by its weight as well as its thumb (the thumb alone is under 3:1 on the track).
-  expect(await week.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('600');
-  expect(await charts.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400');
+  expect(await first.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('600');
+  expect(await last.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400');
   // Only the chosen option is in the tab order; arrows move the choice, End and Home go to the ends.
-  await expect(week).toHaveAttribute('tabindex', '0');
-  await expect(charts).toHaveAttribute('tabindex', '-1');
-  await week.focus();
+  await expect(first).toHaveAttribute('tabindex', '0');
+  await expect(last).toHaveAttribute('tabindex', '-1');
+  await first.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(charts).toHaveAttribute('aria-checked', 'true');
-  await expect(charts).toBeFocused();
+  await expect(mid).toHaveAttribute('aria-checked', 'true');
+  await expect(mid).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(week).toHaveAttribute('aria-checked', 'true');
+  await expect(first).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('End');
-  await expect(charts).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('button', { name: 'Add a weigh-in' })).toBeVisible();
+  await expect(last).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Home');
-  await expect(week).toHaveAttribute('aria-checked', 'true');
-  await expect(week).toBeFocused();
+  await expect(first).toHaveAttribute('aria-checked', 'true');
+  await expect(first).toBeFocused();
   // In a single row, Down means "next", as in any radio group.
   await page.keyboard.press('ArrowDown');
-  await expect(charts).toHaveAttribute('aria-checked', 'true');
+  await expect(mid).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('ArrowUp');
-  await expect(week).toHaveAttribute('aria-checked', 'true');
+  await expect(first).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('End');
-  await expect(charts).toHaveAttribute('aria-checked', 'true');
-  await charts.click();
-  await expect(charts).toHaveAttribute('aria-checked', 'true'); // choosing it again keeps it chosen
+  await expect(last).toHaveAttribute('aria-checked', 'true');
+  await last.click();
+  await expect(last).toHaveAttribute('aria-checked', 'true'); // choosing it again keeps it chosen
   await page.context().close();
 });
 
@@ -183,11 +185,17 @@ test('keyboard focus stays on the day strip when the day changes', async ({ brow
   await page.getByRole('button', { name: 'Back to today' }).focus();
   await page.keyboard.press('Enter');
   await expect(strip.locator('.dayb.tdy')).toBeFocused();
-  // Train has the same strip, and the same focus behaviour.
-  await toTab(page, 'Train');
-  const next = page.locator('.daynav').getByRole('button', { name: 'Next week' });
+  // The week arrows at the strip's ends keep the focus too.
+  const next = strip.getByRole('button', { name: 'Next week' }),
+    last = strip.getByRole('button', { name: 'Last week' });
+  await last.focus();
+  await page.keyboard.press('Enter');
+  await expect(last).toBeFocused();
   await next.focus();
   await page.keyboard.press('Enter');
   await expect(next).toBeFocused();
+  // Exercise is about today (Phase L1): it has no strip.
+  await toTab(page, 'Exercise');
+  await expect(page.locator('.daynav')).toHaveCount(0);
   await page.context().close();
 });

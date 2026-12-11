@@ -5,7 +5,19 @@ import { clockText, elapsed } from '../lib/clock.ts';
 import { cfg } from '../lib/docs.ts';
 import { exFor, workoutUnderWay } from '../lib/plan.ts';
 import { restNext } from '../lib/train.ts';
-import { addRest, buzz, holdToast, rest, runUndo, stopRest, toast, toastMsg, toastUndo, ui } from '../lib/ui.ts';
+import {
+  addRest,
+  buzz,
+  closeToast,
+  holdToast,
+  rest,
+  runUndo,
+  stopRest,
+  toast,
+  toastMsg,
+  toastUndo,
+  ui,
+} from '../lib/ui.ts';
 import { ChevronUp } from './icons.tsx';
 
 /** Seconds of rest left. */
@@ -149,13 +161,33 @@ function aboveSheet(toast: HTMLElement | null): CSSProperties | undefined {
   return { bottom: `${window.innerHeight - top + 8}px` };
 }
 
+/** Focus from the keyboard (Tab), not the focus a tap leaves behind. Older Safari lacks :focus-visible: count it. */
+function keyFocus(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
 export function Toast(): ReactNode {
   const ref = useRef<HTMLDivElement>(null),
     // The last message, kept on screen while it fades out.
     [last, setLast] = useState(''),
     [pos, setPos] = useState<CSSProperties | undefined>(undefined);
   const sheet = !!ui.sheet,
-    now = toastMsg;
+    now = toastMsg,
+    // The focus is on the message's Undo: when the message goes, it moves on instead of falling to the page.
+    focused = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toastMsg lives in ui.ts and changes; each new value counts
+  useEffect(() => {
+    if (now || !focused.current) return;
+    focused.current = false;
+    const box = document.querySelector<HTMLElement>('#sheet .in'),
+      head = document.querySelector<HTMLElement>('#app h1');
+    if (!box && head && !head.hasAttribute('tabindex')) head.tabIndex = -1;
+    (box ?? head)?.focus({ preventScroll: true });
+  }, [now]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: toastMsg lives in ui.ts and changes; each new value counts
   useEffect(() => {
     if (now) {
@@ -202,10 +234,34 @@ export function Toast(): ReactNode {
       className={toastMsg ? 'on' : out ? 'out' : ''}
       role="status"
       style={pos}
-      onMouseEnter={() => holdToast(true)}
-      onMouseLeave={() => holdToast(false)}
-      onFocus={() => holdToast(true)}
-      onBlur={() => holdToast(false)}
+      // Only a mouse holds it: a finger sends no "left", so a tap would hold it for good. Keyboard focus holds it
+      // too, but not the focus a tap leaves behind.
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') holdToast(true, 'pointer');
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') holdToast(false, 'pointer');
+      }}
+      onFocus={(e) => {
+        focused.current = true;
+        if (keyFocus(e.target)) holdToast(true, 'focus');
+      }}
+      onBlur={() => {
+        focused.current = false;
+        holdToast(false, 'focus');
+      }}
+      // A tap or click on the message itself closes it; Undo does its own thing.
+      onClick={(e) => {
+        if (!(e.target as Element).closest('button')) closeToast();
+      }}
+      // From the keyboard, Escape closes it (with its Undo focused).
+      // Only the message closes: the sheet behind it, if one is open, stays.
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        e.preventDefault();
+        closeToast();
+      }}
     >
       {msg ? <span>{msg}</span> : null}
       {toastMsg && toastUndo ? (

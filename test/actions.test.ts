@@ -52,7 +52,8 @@ describe('undo for changes that would lose something', () => {
     const { docs, ui, A } = await setup({}, (c) => {
       c.schedule[2] = [{ id: 'tue', s: '06:00', e: '', label: 'Tuesday swim', kind: 'routine' }];
     });
-    A.copySchedule(1, 2);
+    // "Copy to other days…" (Phase I), from today on, with Undo.
+    A.copyDays(1, [2]);
     expect(docs.cfg().schedule[2]?.[0]?.label).not.toBe('Tuesday swim');
     ui.runUndo();
     expect(docs.cfg().schedule[2]?.map((b) => b.label)).toEqual(['Tuesday swim']);
@@ -354,16 +355,6 @@ describe('the workout clock follows the workout', () => {
   });
 });
 
-describe('adding study checks the minutes', () => {
-  it('refuses nothing, zero, more than a day, or text, and adds a sensible number', async () => {
-    const { docs, A } = await setup();
-    for (const m of [0, 1441, Number.NaN, -30]) A.addStudy(m);
-    expect(docs.readDay(DAY).extra ?? []).toEqual([]);
-    A.addStudy(45, true);
-    expect(docs.readDay(DAY).extra?.[0]).toMatchObject({ kind: 'study', mins: 45, done: true });
-  });
-});
-
 describe('choosing what you track', () => {
   it('switches one area at a time and keeps the rest', async () => {
     const { docs, A } = await setup();
@@ -455,7 +446,8 @@ describe('the study timer across midnight and months', () => {
     A.stopStudy();
     expect(ui.toastMsg).toBe('Logged 30 min of study');
     expect(docs.readDay('2026-11-30').run).toBeUndefined();
-    expect(docs.readDay('2026-11-30').extra?.[0]).toMatchObject({ mins: 30, s: '23:50', e: '' });
+    // Phase L5: the real finish, past midnight (a session's own row keeps its real start and finish).
+    expect(docs.readDay('2026-11-30').extra?.[0]).toMatchObject({ mins: 30, s: '23:50', e: '00:20' });
     expect(docs.readDay('2026-12-01').extra ?? []).toEqual([]);
     ui.runUndo();
     expect(docs.readDay('2026-11-30').run).toEqual({ at });

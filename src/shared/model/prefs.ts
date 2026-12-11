@@ -46,6 +46,8 @@ export interface MealPrefs {
   avoid: string;
   /** Allergens: meals containing any of these are never suggested. */
   allergens: Allergen[];
+  /** Phase I's preferences for meal ideas (shared/model/ideas.ts), stored beside these answers. */
+  ideas?: unknown;
 }
 export const DEFAULT_PREFS: MealPrefs = { diet: 'any', budget: 'any', time: 'any', avoid: '', allergens: [] };
 
