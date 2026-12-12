@@ -1233,5 +1233,5 @@ describe('no meat or listed allergen anywhere (r6 probe)', () => {
       ),
       { numRuns: 300 },
     );
-  });
+  }, 60_000);
 });

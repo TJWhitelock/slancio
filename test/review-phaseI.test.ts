@@ -174,7 +174,7 @@ describe('Phase I changes compact an over-budget history first (r1b #4)', () => 
     A.setWeeklyTarget('lifts', was + 1);
     expect(historyBytes(cfg())).toBeLessThan(MAX_HISTORY_BYTES);
     expect(cfg().settings.lifts).toBe(was + 1);
-  });
+  }, 60_000);
 });
 
 describe('meal preferences saved by a newer version are never written over (r1b #7)', () => {

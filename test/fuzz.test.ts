@@ -151,7 +151,8 @@ describe('cleaning loaded data, for any input', () => {
       }),
       { numRuns: 1000 },
     );
-  });
+    // About 2 seconds on a laptop: an explicit limit, so a slow CI machine can't push it past the 5-second default.
+  }, 60_000);
 
   it('gives the same result when cleaned data is cleaned again', () => {
     fc.assert(

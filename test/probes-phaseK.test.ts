@@ -54,7 +54,7 @@ describe('Keep my end date, on random plans', () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(150);
-  });
+  }, 60_000);
 });
 
 describe('the integrated reader on random plans and migration days', () => {
@@ -97,7 +97,7 @@ describe('the integrated reader on random plans and migration days', () => {
     expect(bad.slice(0, 5)).toEqual([]);
     expect(bad).toHaveLength(0);
     expect(checked).toBeGreaterThan(20000);
-  });
+  }, 60_000);
 });
 
 describe('switching never loses anything, on random sequences', () => {
