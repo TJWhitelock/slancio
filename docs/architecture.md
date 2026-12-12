@@ -15,7 +15,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 |---|---|---|
 | `src/shared/limits.ts` | Document names and size limits | nothing |
 | `src/shared/model/` | Data types, the starter plan, date helpers, the cleaners (`validate.ts`) and the day-by-day merge | `src/shared` only |
-| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route) | `src/shared` only (enforced by `tsconfig.worker.json`) |
+| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (data kept 7 days after a delete, and the delete count that stops old copies coming back) | `src/shared` only (enforced by `tsconfig.worker.json`) |
 | `src/app/lib/` | App state and logic, with no React | `src/shared`, other `lib` files |
 | `src/app/lib/changes/` | Every change to the data, one file per area. Each takes the day it changes and returns an outcome; none touches the screen | `docs.ts`, `plan.ts`, `src/shared` |
 | `src/app/components/`, `src/app/views/` | React. `views/` are the five tabs and setup; `components/sheets/` are the edit forms | anything in `src/app/lib` |
@@ -30,7 +30,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | `storage.ts` | Every `localStorage` call, wrapped so a full or blocked storage never breaks the app |
 | `docs.ts` | The signed-in person's documents in memory and on the phone: `cfg()`, `body()`, `readDay()`, `editDay()`, `save()` |
 | `journal.ts` | What changed here and has not reached the account yet (see [sync.md](sync.md)) |
-| `sync.ts` | Loading from and saving to the account, sign-in expiry, deleting, signing out |
+| `sync.ts` | Loading from and saving to the account, sign-in expiry, deleting (kept 7 days), restoring, signing out |
 | `ui.ts` | Screen state (tab, day, open sheet), messages, Undo, the rest timer. Not the person's data |
 | `actions.ts` | What a tap does: calls a change in `changes/` for the day on screen, then closes the sheet, shows a message or Undo |
 | `plan.ts` | Reading the plan: what is scheduled, weekly targets, which workout is next, counting a day |

@@ -2,7 +2,7 @@
 // deleting everything (each asks first, in a sheet). Signing out is a row on the Settings hub.
 import type { ReactNode } from 'react';
 import { today } from '../../../shared/model/dates.ts';
-import { account } from '../../lib/sync.ts';
+import { account, shownAccount } from '../../lib/sync.ts';
 import { hasBloods } from '../../lib/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -25,7 +25,7 @@ export function Data(): ReactNode {
       <NavBar title="Backup and export" />
       <section className="group acctnote" aria-label="Your account">
         <SyncNote />
-        {account ? <small>Signed in as {account}</small> : null}
+        {account ? <small>Signed in as {shownAccount()}</small> : null}
       </section>
       <Group id="bk-backup" title="Backup">
         <RowBtn

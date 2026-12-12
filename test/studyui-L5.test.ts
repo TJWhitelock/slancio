@@ -76,7 +76,7 @@ beforeAll(async () => {
   await load('views/Study.tsx', 'Study');
   await load('components/StudyTimer.tsx', 'StudyTimer');
   await load('views/more/index.tsx', 'More');
-  await load('components/TopBar.tsx', 'PageHead');
+  await load('views/You.tsx', 'YouTab');
   await load('components/sheets/study.tsx', 'StudyPlanSheet');
   await load('components/sheets/study.tsx', 'StudyExamSheet');
   await load('components/sheets/study.tsx', 'OldExamSheet');
@@ -136,14 +136,15 @@ describe('each plan in its own unit', () => {
     expect(t).not.toContain('This month');
     expect(t).not.toContain('Since you started');
   });
-  it('the top line counts the plans and the week, and no longer one exam', () => {
+  // The owner's navigation (11 Dec), deliberately: Study's top line went; the week's study is You's Study tile.
+  it("You's Study tile has the week's study, of the week's target", () => {
     A.logStudy(55, '10:00', 'p1');
-    setUi({ tab: 'study' });
-    expect(text(html('PageHead'))).toContain('2 plans · 55 min this week');
+    setUi({ tab: 'you', you: 'progress' });
+    expect(text(html('YouTab'))).toMatch(/Study 55 min (of [^ ]+ h|this week)/);
     useDocs({}, (c) => {
       c.settings = withStudyPlans(c.settings, [PRACTICE], MON);
     });
-    expect(text(html('PageHead'))).toContain('0 min of 5 h this week');
+    expect(text(html('YouTab'))).toContain('Study 0 min of 5 h');
   });
 });
 

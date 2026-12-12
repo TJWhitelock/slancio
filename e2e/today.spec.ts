@@ -90,41 +90,44 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   await page.context().close();
 });
 
-test('the tabs are Today, Exercise, Study and Diet, and You (with Settings) is behind the initial', async ({
+// The owner's navigation (11 Dec), deliberately changed: You is the fifth tab (the initial its icon), not a layer behind
+// an initial button; Settings is its top bar's gear.
+test('the tabs are Today, Exercise, Study, Diet and You, with the initial as You’s icon and Settings behind its gear', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const names = await page.locator('#tabs button').allInnerTexts();
-  expect(names.map((n) => n.trim())).toEqual(['Today', 'Exercise', 'Study', 'Diet']);
+  expect(names.map((n) => n.replace(/\s+/g, ' ').trim())).toEqual(['Today', 'Exercise', 'Study', 'Diet', 'H You']);
   // The tabs share the bar evenly, however many there are.
   const widths = await page
     .locator('#tabs button')
     .evaluateAll((b) => b.map((x) => Math.round(x.getBoundingClientRect().width)));
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
-  // The initial of the signed-in email, as a real button with a name.
-  const me = page.getByRole('button', { name: 'You', exact: true });
-  await expect(me).toHaveText('H');
-  // Measured once the screen has finished coming in, so nothing is mid-animation.
+  // The initial of the signed-in email is the You tab's icon; the tab is named You.
+  const me = page.locator('#tabs').getByRole('button', { name: 'You', exact: true });
+  await expect(me.locator('.avt')).toHaveText('H');
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   const box = await me.boundingBox();
   expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await me.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeFocused();
-  // You covers the tabs (no tab bar, no initial button) until Done, which gives the focus back to the initial.
-  await expect(page.locator('#tabs')).toHaveCount(0);
-  await expect(me).toHaveCount(0);
-  expect(page.url()).toMatch(/#you$/);
-  // Settings is a row on You, with a way back to You and Done for the whole layer.
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to You' }).click();
-  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeAttached();
-  await page.getByRole('button', { name: 'Done' }).click();
+  // A tab: the focus stays on the tab bar, which stays.
   await expect(me).toBeFocused();
+  await expect(me).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
+  expect(page.url()).toMatch(/#you$/);
+  // Settings is the gear, with a way back to You; Done gives the focus back to the gear.
+  await page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await expect(page.locator('#tabs')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to You' }).click();
+  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
   // Each tab opens its screen, and old links still work: Home now opens Today.
   await page.click('#tabs button:has-text("Exercise")');
   expect(page.url()).toMatch(/#exercise$/);
@@ -135,7 +138,7 @@ test('the tabs are Today, Exercise, Study and Diet, and You (with Settings) is b
   await expect(page.getByRole('region', { name: 'Study timer' })).toBeVisible();
   await page.goto('/#home');
   await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
-  // Phase L1: the old tab addresses open the renamed tabs, and Progress's opens You.
+  // Phase L1: the old tab addresses open the renamed tabs, and Progress's opens You (a tab now).
   for (const [h, t] of [
     ['#gym', 'Exercise'],
     ['#train', 'Exercise'],
@@ -146,34 +149,27 @@ test('the tabs are Today, Exercise, Study and Diet, and You (with Settings) is b
     await expect(page.locator('#tabs button[aria-current="page"]'), h).toHaveText(t);
   }
   await page.goto('/#progress');
-  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeAttached();
-  await expect(page.locator('#tabs')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
+  await expect(page.locator('#tabs button[aria-current="page"]')).toContainText('You');
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');
   await page.context().close();
 });
 
-test('no title on a tab: one line about it and the initial; the heading is there for screen readers', async ({
+// The owner's navigation (11 Dec), deliberately reversed: each tab's name is its visible title (Phase L1 had it for
+// screen readers only), in a top bar with its shortcuts; the one line and the initial button went.
+test('a visible title on each tab, in a top bar with no line and no initial; no date line', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  const head = page.locator('#app .pagehead');
-  for (const [t, line] of [
-    ['Today', /good week/],
-    // L1 r1a #6: never what is under it (the card, the Programme row, Diet's hero), so Exercise can be empty.
-    ['Exercise', /^(Last workout .+|Week \d+ of \d+.*)?$/],
-    ['Study', /this week$/],
-    ['Diet', /^\d+ of \d+ protein days this week$/],
-  ] as const) {
+  const head = page.locator('#app .topbar');
+  for (const t of ['Today', 'Exercise', 'Study', 'Diet']) {
     await page.click(`#tabs button:has-text("${t}")`);
-    // The tab's name is the page's heading, read out but not drawn (Option A: the tab bar says where you are).
-    const h1 = page.getByRole('heading', { level: 1, name: t });
-    await expect(h1).toBeAttached();
-    expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
-    await expect(head.locator('.ctx'), t).toHaveText(line);
-    // No "date · Week x of y" line any more.
-    await expect(head.locator('.over')).toHaveCount(0);
+    const h1 = head.getByRole('heading', { level: 1, name: t });
+    await expect(h1).toBeVisible();
+    expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
+    await expect(head.locator('.ctx, .me, .over')).toHaveCount(0);
     // The week strip is on Today only.
     await expect(page.locator('.daynav')).toHaveCount(t === 'Today' ? 1 : 0);
   }
@@ -295,7 +291,8 @@ test('Study always acts on today, even if Today was left on another day', async 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Today")');
-  await page.getByRole('button', { name: 'Next week' }).click();
+  // Exact: from 17:00 on a Sunday, Today's week card has a "Plan next week" button too.
+  await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await page.click('#tabs button:has-text("Study")');
   await page.click('#tabs button:has-text("Today")');
   await expect(page.locator('.daynav .dayb.tdy')).toHaveAttribute('aria-current', 'true');

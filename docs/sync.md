@@ -52,5 +52,31 @@ the app says it can't reach the account yet.
 | Save is for a different account | Nothing | The phone checks who is signed in, and drops the old copy if it changed |
 | No server confirmation for 14 days | "Can't reach your account yet" until the server answers | The phone's copy is removed, unless it holds unsaved changes |
 
+## Deleting, and Restore
+
+Deleting everything keeps the documents on the server for 7 days, hidden from the app, and the phone stays signed in:
+its copy goes and it reloads into set-up, with a card to restore the old data until a date. Restore puts it back; what
+it replaces is kept for 7 days in the same way. "Delete for good now" erases at once. Code: `src/worker/gen.ts`.
+
+Each delete or restore gives the account a new name: the same email with the case of some letters changed. The phone
+keeps the name it was given and sends it with every save. A save with an older name (a phone that hasn't loaded since)
+is refused as "wrong account", so the phone loads again, sees a different name, drops its copy (unsaved changes
+included) and reloads. Apps already on phones do the same with the name, so no version can bring deleted data back.
+The writes themselves check the count too, so a save can't land just after a delete. A load reads the count before the
+documents, so a delete or restore landing while it reads leaves the phone with the name from before (its saves are
+refused and it loads again), never the old documents under the new name.
+
+Known limit of the name. Only the case of the letters a–z can change (the last 24 of them in the address), so the
+names come round again: for an address with n such letters, the name after 2^n − 1 more deletes and restores is the
+same as before (n = 8 gives 255; an address whose only letters are its two-letter ending gives 3). A phone that last
+loaded exactly that many deletes and restores ago would be taken as up to date. An address with fewer than two letters
+a–z gets no protection: its name never changes. Every address on the open internet has at least the two letters of its
+ending, and an address with characters outside Latin-1 can't be sent in the account header by any app version. This is
+kept as it is on purpose. The production app (0f26c2c) and today's release keep whatever name the server sends and
+compare it exactly, so another mark (a suffix, say) would also tell them apart; but they show the name ("Signed in as
+…"), send it back in the header that the server, the reminder routes included, checks against the email, and cut it at
+254 characters. A mark other than case would show on those phones, need that check to strip it, and could be cut off
+on a long address. Case changes none of that.
+
 The server keeps older app versions working: a save without `base` uses the old newest-stamp-wins rule, with the
 stamp capped at 5 minutes ahead of the server clock.

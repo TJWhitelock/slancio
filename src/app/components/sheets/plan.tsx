@@ -323,13 +323,15 @@ export function MoveSheet({ id, d }: { id: string; d: string }): ReactNode {
   );
 }
 
-/** Pin a favourite: a meal, which of its ideas (or eating out), and the weekdays. */
-export function PinSheet(): ReactNode {
-  const [slot, setSlot] = useState<Slot>('breakfast'),
-    [id, setId] = useState(''),
-    [days, setDays] = useState<number[]>([]);
+/** Pin a favourite: a meal, which of its ideas (or eating out), and the weekdays. With `i`, that pin is changed
+ *  (Phase L6: pins are shown and editable on Meal preferences). */
+export function PinSheet({ i }: { i?: number }): ReactNode {
   const prefs: IdeaPrefs = ideaPrefs(),
-    // The person's own options and the ideas that fit, whatever day: a pin shows whatever the diet, budget and time say.
+    was = i == null ? undefined : prefs.pins[i];
+  const [slot, setSlot] = useState<Slot>(was?.slot ?? 'breakfast'),
+    [id, setId] = useState(was?.id ?? ''),
+    [days, setDays] = useState<number[]>(was?.days ?? []);
+  const // The person's own options and the ideas that fit, whatever day: a pin shows whatever the diet, budget and time say.
     pool = [
       ...new Map(
         WEEK.flatMap((w) =>
@@ -337,16 +339,23 @@ export function PinSheet(): ReactNode {
         ).map((i) => [i.id, i]),
       ).values(),
     ],
-    items = [{ v: '', l: 'Choose' }, ...pool.map((i) => ({ v: i.id, l: i.n })), { v: 'out', l: 'Eating out' }];
+    items = [{ v: '', l: 'Choose' }, ...pool.map((x) => ({ v: x.id, l: x.n })), { v: 'out', l: 'Eating out' }],
+    // A pin whose meal is no longer among the choices (the diet leaves it out now) starts with none chosen.
+    fav = items.some((x) => x.v === id) ? id : '',
+    same = !!was && was.slot === slot && was.id === fav && [...was.days].sort().join() === [...days].sort().join();
   return (
     <SheetPage
-      title="Pin a favourite"
+      title={was ? 'Change pin' : 'Pin a favourite'}
       size="full"
       save={{
-        l: 'Pin',
-        off: !id || !days.length,
+        l: was ? 'Save' : 'Pin',
+        off: !fav || !days.length,
         on: () => {
-          A.saveIdeaPrefs(pinFavourite(prefs, { slot, id, days }, cfg()), 'Pinned');
+          // Nothing changed: nothing is saved.
+          if (!same) {
+            const base = was ? { ...prefs, pins: prefs.pins.filter((x) => x !== was) } : prefs;
+            A.saveIdeaPrefs(pinFavourite(base, { slot, id: fav, days }, cfg()), was ? 'Pin changed' : 'Pinned');
+          }
           closeSheet();
         },
       }}
@@ -360,7 +369,7 @@ export function PinSheet(): ReactNode {
           setId('');
         }}
       />
-      <ChoiceField label="Favourite" value={id} items={items} onChange={setId} />
+      <ChoiceField label="Favourite" value={fav} items={items} onChange={setId} />
       <p className="over">On</p>
       <DayTicks days={WEEK} on={days} set={setDays} />
       <small>It's the idea for that meal on those days. Another pin on the same day gives way.</small>

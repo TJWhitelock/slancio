@@ -17,6 +17,7 @@ const FILES = [
   'test/review-L6-r2.test.ts',
   'test/carry-L456.test.ts',
   'test/integrate-L456.test.ts',
+  'test/review-L6ui-r1.test.ts',
 ];
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /** Domains reserved for examples and tests (RFC 2606 and RFC 6761), in any case. */

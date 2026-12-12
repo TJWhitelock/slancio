@@ -122,16 +122,6 @@ export function planCards(now: string, t = todayNow()): PlanCard[] {
   });
 }
 
-/** The Study tab's top line: "2 plans · 55 min this week" (each plan's card has its own target and exams, so the line
- *  says neither); with one plan, the week's study and its target as before ("55 min of 5 h this week"). */
-export function studyHeadLine(t = todayNow()): string {
-  const st = weekStats(t),
-    n = plansOn(t).length;
-  if (n > 1) return `${n} plans · ${fig(st.study)} this week`;
-  const target = st.studyTarget * 60;
-  return `${fig(st.study)}${target ? ` of ${shortHm(target)}` : ''} this week`;
-}
-
 /** Hours by week, for one plan (by id) or all of them (''), with each week's target: the plan's own share of the week
  *  view's study target, or the whole of it. */
 export function hoursByWeek(weeks: readonly string[], id: string, t = todayNow()): { l: string; v: number }[] {

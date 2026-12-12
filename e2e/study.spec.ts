@@ -61,12 +61,13 @@ test('correct the time of a ticked study block', async ({ browser, baseURL }) =>
 });
 
 // Phase L5 (design), deliberately changed: the figure tiles (this month, the exam) gave way to each study plan's card,
-// in its own unit, with its exams; the week stays the tab's top line.
+// in its own unit, with its exams. The tab's top line went with the owner's navigation (11 Dec): the plan's card has
+// the week.
 test('the Study tab shows this week and each plan', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Study")');
-  await expect(page.locator('#app .pagehead .ctx')).toHaveText(/(\d+ h|\d+ min|\d+ h \d+) of \d+ h( \d+)? this week$/);
+  await expect(page.locator('#app .topbar h1')).toHaveText('Study');
   const card = page.getByRole('region', { name: 'Plans', exact: true }).locator('.plancard');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText(/ of \d+ h( \d+)? this week/);

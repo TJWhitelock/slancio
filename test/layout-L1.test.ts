@@ -1,5 +1,8 @@
 // Phase L1 (Option A): four area tabs (Today, Exercise, Study, Diet), the You page behind the avatar, Progress spread
 // over the areas and You, and Plan week opened from Today. The old addresses still open the same things.
+// The owner's navigation (11 Dec) changed some of this deliberately: You is a fifth tab (#you), the Logbook its second
+// view (#you/logbook), and each tab has a visible title in a top bar with shortcuts, in place of the one line and the
+// initial button (test/nav-you.test.ts has the rest).
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,8 +14,8 @@ import { MON, useDocs } from './fixtures.ts';
 const tabAt = { settings: false, morePage: null, workout: false };
 
 describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
-  it('names the tabs, with Train now Exercise and Eat now Diet, and no Progress tab', () => {
-    expect(TAB_TITLES).toEqual({ today: 'Today', gym: 'Exercise', study: 'Study', food: 'Diet' });
+  it('names the tabs, with Train now Exercise and Eat now Diet, and no Progress tab (You is the fifth, 11 Dec)', () => {
+    expect(TAB_TITLES).toEqual({ today: 'Today', gym: 'Exercise', study: 'Study', food: 'Diet', you: 'You' });
   });
   it('writes the new addresses, and opens them', () => {
     expect(hashOf({ tab: 'gym', settings: false, morePage: null })).toBe('#exercise');
@@ -47,13 +50,14 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
 });
 
 describe('L1: You, behind the avatar, takes what Progress had', () => {
-  it('has the You page and its pages: Week review, Trends, Body log and Logbook', () => {
-    expect(PAGES.you).toBe('You');
+  it('has You and its pages: Week review, Trends and Body log (You and its Logbook a tab since 11 Dec)', () => {
+    expect(PAGES.you).toBeUndefined();
+    expect(PAGES.logbook).toBeUndefined();
     expect(PAGES.week).toBe('Week review');
     expect(PAGES.trends).toBe('Trends');
-    expect(parseHash('#you')).toEqual({ settings: true, morePage: 'you' });
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'you' })).toBe('#you');
-    for (const p of ['week', 'trends', 'body', 'logbook']) {
+    expect(parseHash('#you')).toEqual({ tab: 'you', settings: false, morePage: null, workout: false, you: 'progress' });
+    expect(hashOf({ tab: 'you', settings: false, morePage: null })).toBe('#you');
+    for (const p of ['week', 'trends', 'body']) {
       expect(parseHash(`#you/${p}`), p).toEqual({ settings: true, morePage: p });
       expect(hashOf({ tab: 'gym', settings: true, morePage: p }), p).toBe(`#you/${p}`);
     }
@@ -61,11 +65,11 @@ describe('L1: You, behind the avatar, takes what Progress had', () => {
     expect(hashTitle('#you/week')).toBe('Week review');
   });
   it('opens the old Progress addresses on You and its pages', () => {
-    expect(parseHash('#progress')).toEqual({ settings: true, morePage: 'you' });
+    expect(parseHash('#progress')).toMatchObject({ tab: 'you', settings: false, you: 'progress' });
     expect(parseHash('#progress/week')).toEqual({ settings: true, morePage: 'week' });
     expect(parseHash('#progress/trends')).toEqual({ settings: true, morePage: 'trends' });
     expect(parseHash('#progress/body')).toEqual({ settings: true, morePage: 'body' });
-    expect(parseHash('#progress/logbook')).toEqual({ settings: true, morePage: 'logbook' });
+    expect(parseHash('#progress/logbook')).toMatchObject({ tab: 'you', settings: false, you: 'logbook' });
     expect(parseHash('#body')).toEqual({ settings: true, morePage: 'body' });
     expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash('#progress/week') })).toBe('#you/week');
   });
@@ -96,8 +100,8 @@ const WED = addD(MON, 9); // a Wednesday, the plan's second week
 
 describe('L1: the screens', () => {
   beforeAll(async () => {
-    await load('components/TopBar.tsx', 'PageHead');
-    await load('views/You.tsx', 'YouPage');
+    await load('components/TopBar.tsx', 'TopBar');
+    await load('views/You.tsx', 'YouTab');
     await load('views/train/Home.tsx', 'Train');
     await load('components/StudyTimer.tsx', 'StudyTimer');
     await load('views/PlanWeek.tsx', 'PlanWeekPage');
@@ -112,25 +116,28 @@ describe('L1: the screens', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('has no visible title on a tab: a heading for screen readers, one line, the initial for You; no overline', () => {
-    for (const [tab, name, line] of [
-      ['today', 'Today', /good week/],
-      // L1 r1a #6: with an ongoing goal and nothing logged, Exercise has no line (it never repeats the card or the
-      // Programme row); Diet's is the week's protein days (the hero has today's protein).
-      ['gym', 'Exercise', /<p class="ctx num">(Week \d+ of \d+[^<]*)?<\/p>/],
-      ['study', 'Study', /this week</],
-      ['food', 'Diet', /protein days this week</],
+  // The owner's navigation (11 Dec), deliberately reversed: each tab's name is its visible title, in the top bar; the
+  // one line and the initial button went.
+  it('has a visible title on each tab, and no line, initial button or overline at the top', () => {
+    for (const [tab, name] of [
+      ['today', 'Today'],
+      ['gym', 'Exercise'],
+      ['study', 'Study'],
+      ['food', 'Diet'],
     ] as const) {
       setUi({ tab });
-      const h = html('PageHead');
-      expect(h, tab).toContain(`<h1 class="sr">${name}</h1>`);
-      expect(h, tab).toMatch(line);
-      expect(h, tab).toContain('aria-label="You"');
+      const h = html('TopBar');
+      expect(h, tab).toContain(`<h1 tabindex="-1">${name}</h1>`);
+      expect(h, tab).not.toContain('class="sr"');
+      expect(h, tab).not.toContain('ctx');
+      expect(h, tab).not.toContain('aria-label="You"');
       expect(h, tab).not.toContain('class="over');
       expect(h, tab).not.toMatch(/day streak/);
     }
   });
-  it('says the dated goal’s week and phase at the top of Exercise, and only there', () => {
+  // The owner's navigation (11 Dec): the dated goal's week left the top of Exercise with the line; it is the value of
+  // You's Goals row (as of Settings' Goals row), and the phase is on Exercise's card.
+  it('says the dated goal’s week on You’s Goals row, and no longer at the top of Exercise', () => {
     useDocs({}, (c) => {
       c.goals = {
         v: 1,
@@ -140,9 +147,9 @@ describe('L1: the screens', () => {
       } as never;
     });
     setUi({ tab: 'gym' });
-    expect(html('PageHead')).toMatch(/>Week 2 of 12( · [^<]+)?</);
-    setUi({ tab: 'today' });
-    expect(html('PageHead')).not.toMatch(/Week \d+ of/);
+    expect(html('TopBar')).not.toMatch(/Week \d+ of/);
+    setUi({ tab: 'you', you: 'progress' });
+    expect(html('YouTab')).toMatch(/>Goals<\/span><\/span><span class="val num">Week 2 of 12</);
   });
   it('gives the Exercise hero one main button and "···" for the rest', () => {
     setUi({ tab: 'gym' });
@@ -164,12 +171,14 @@ describe('L1: the screens', () => {
     expect(h).toMatch(/aria-label="Plan: [^"]+"/);
     expect(h).not.toContain('Add a subject');
   });
-  it('has You: the account, this week, Week review, Trends, Body, Rewards and Settings', () => {
-    const h = html('YouPage');
-    expect(h).toContain('<h1 class="sr" tabindex="-1">You</h1>');
-    expect(h).toContain('>Done</button>');
-    for (const x of ['This week', 'Week review', 'Trends', 'Body', 'Body log', 'Rewards', 'Logbook', 'Settings'])
-      expect(h, x).toContain(`>${x}<`);
+  // The owner's navigation (11 Dec), deliberately: You is a tab (no Done; its title is the top bar's), Settings is the
+  // top bar's gear, and the Logbook (with the Advent calendar) is its second view.
+  it('has You: the account, this week, Week review, Trends, Body, and the Logbook as a view', () => {
+    setUi({ tab: 'you', you: 'progress' });
+    const h = html('YouTab');
+    expect(h).not.toContain('>Done</button>');
+    expect(h).toMatch(/aria-label="This week"/);
+    for (const x of ['Week review', 'Trends', 'Body', 'Logbook']) expect(h, x).toContain(`>${x}<`);
   });
   it('moved "Plan the week as" from the week view to Plan week, and the food by week to Diet (today only)', () => {
     expect(html('PlanWeekPage')).toContain('Plan the week as');

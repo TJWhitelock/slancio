@@ -2,7 +2,7 @@
 // fewer of each, the Study tab adds the time to study, and the switch in Settings turns it off.
 import { test, expect } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTab, openSettings } from './shell.ts';
+import { toTab, openSettings, youStudy } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
 test('the exam fortnight eases training and adds study, and can be switched off', async ({ browser, baseURL }) => {
@@ -44,7 +44,8 @@ test('the exam fortnight eases training and adds study, and can be switched off'
   await toTab(page, 'Study');
   // Phase L5: the line sits under the study plans' cards.
   await expect(page.getByRole('region', { name: 'Plans', exact: true })).toContainText('1 h more study');
-  await expect(page.locator('#app .pagehead .ctx')).toContainText('of 6 h this week');
+  // The week's target: Study's top line until the owner's navigation (11 Dec); You's Study tile now.
+  await expect(await youStudy(page)).toContainText('of 6 h');
   // Switched off: back to a normal week.
   await openSettings(page);
   await page.getByRole('button', { name: /^Targets and dates/ }).click();
@@ -54,8 +55,8 @@ test('the exam fortnight eases training and adds study, and can be switched off'
   await expect(page.locator('#app')).not.toContainText('Exam in'); // the usual week-one tip is back
   await page.getByRole('button', { name: 'Resume workout' }).click();
   await expect(page.locator('.wex .wsub')).toHaveText('3 sets · 8–12 reps · rest 2 to 3 min');
+  await expect(await youStudy(page)).toContainText('of 5 h');
   await toTab(page, 'Study');
-  await expect(page.locator('#app .pagehead .ctx')).toContainText('of 5 h this week');
   await expect(page.locator('#app')).not.toContainText('more study');
   // Training not tracked: nothing to ease, so no switch.
   await openSettings(page);

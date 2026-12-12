@@ -37,7 +37,8 @@ async function setSwitch(page: Page, name: string, on: boolean): Promise<void> {
 /** The tabs shown, seen from a tab (Settings covers the tab bar, so it is closed first). */
 const tabNames = async (page: Page): Promise<string[]> => {
   if (await page.locator('#app.v-more').count()) await closeSettings(page);
-  return page.locator('#tabs button').allInnerTexts();
+  // The You tab (the owner's navigation, 11 Dec) is always last; its initial is drawn, not part of its name.
+  return (await page.locator('#tabs button').allInnerTexts()).map((t) => t.split('\n').pop()?.trim() ?? '');
 };
 /** The ring's parts, from its key (which opens when the ring is tapped). */
 async function ringKey(page: Page): Promise<string[]> {
@@ -68,7 +69,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
 
   await trackPage(page);
   await setSwitch(page, 'Exercise', false);
-  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Diet']);
+  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Diet', 'You']);
   // The tabs left share the whole bar, with no gap where Exercise was.
   const edges = await page.locator('#tabs button').evaluateAll((b) => {
     const r = b.map((x) => x.getBoundingClientRect()),
@@ -169,7 +170,7 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await setSwitch(page, 'Diet', false);
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
-  expect(await tabNames(page)).toEqual(['Today', 'Study']);
+  expect(await tabNames(page)).toEqual(['Today', 'Study', 'You']);
   // Habits and weigh-ins off too (Settings: they are not areas of their own), and Study set up on its tab.
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();

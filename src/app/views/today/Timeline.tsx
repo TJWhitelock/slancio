@@ -576,7 +576,9 @@ export function MealRow(p: {
         when ? when.label : name,
         logged.out || logged.nomac
           ? 'no macros entered'
-          : `${kcal ? `${logged.kcal} kcal · ` : ''}${logged.p} g protein`,
+          : logged.nokcal
+            ? `${logged.p} g protein${kcal ? ' · kcal not known' : ''}`
+            : `${kcal ? `${logged.kcal} kcal · ` : ''}${logged.p} g protein`,
       )
     : past
       ? when
@@ -586,7 +588,10 @@ export function MealRow(p: {
         ? idea.out
           ? 'Idea: eating out'
           : line(`Idea: ${idea.n}`, idea.note)
-        : 'No idea fits your preferences';
+        : // Meal suggestions off (Phase L6): only "not logged", with no idea and no "nothing fits".
+          'quiet' in r
+          ? undefined
+          : 'No idea fits your preferences';
   return (
     <li className={`row meal${logged ? ' done' : ''}`}>
       {p.readOnly ? (

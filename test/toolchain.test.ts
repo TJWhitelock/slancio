@@ -175,4 +175,14 @@ describe('toolchain', () => {
     const on = read('.github/workflows/ci.yml').match(/^on:\n((?: {2}.*\n)+)/m)?.[1];
     expect(on).toBe('  push:\n    branches: [main]\n  pull_request:\n');
   });
+
+  it('type-checks the tests: the root tsconfig.json names every project `npm run check` checks, tests included', () => {
+    const check: string = JSON.parse(read('package.json')).scripts.check;
+    const checked = [...check.matchAll(/tsc --noEmit -p (\S+)/g)].map((m) => `./${m[1]}`).sort();
+    const refs = (JSON.parse(read('tsconfig.json')).references as { path: string }[]).map((r) => r.path).sort();
+    expect(checked).toContain('./tsconfig.test.json');
+    expect(refs).toEqual(checked);
+    // Every test file is in the test project.
+    expect(JSON.parse(read('tsconfig.test.json')).include).toContain('test');
+  });
 });

@@ -10,7 +10,8 @@ import { goalShape, hurtCard } from '../../lib/coaching.ts';
 import { closeSheet, go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import type { Allergen } from '../../../shared/model/prefs.ts';
-import { AllergenTicks } from './food.tsx';
+import { AllergenTicks, HasTicks } from './food.tsx';
+import type { FoodTag } from '../../../shared/model/diet.ts';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone } from './parts.tsx';
 import { ChoiceField } from '../pickers.tsx';
@@ -252,13 +253,18 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
   const [n, setN] = useState(m?.n ?? ''),
     [k, setK] = useState(String(m?.kcal ?? '')),
     [p, setP] = useState(String(m?.p ?? '')),
-    [al, setAl] = useState<{ on: Allergen[]; none: boolean }>({ on: m?.allergens ?? [], none: !!m?.none });
+    [al, setAl] = useState<{ on: Allergen[]; none: boolean }>({ on: m?.allergens ?? [], none: !!m?.none }),
+    // Phase L6: what's in it, as ticked before, or null (its name is read) until a tick changes.
+    [has, setHas] = useState<FoodTag[] | null>(m?.has ?? null);
   if (!m) return <Gone />;
   return (
     <SheetPage
       title="Edit meal option"
       size="full"
-      save={{ l: 'Save', on: () => A.saveMealOption(i, n, num(k), num(p), { allergens: al.on, none: al.none }) }}
+      save={{
+        l: 'Save',
+        on: () => A.saveMealOption(i, n, num(k), num(p), { allergens: al.on, none: al.none }, has ?? undefined),
+      }}
     >
       <Input label="Meal" value={n} onChange={setN} />
       <div className={cfg().settings.track.kcal ? 'grid2' : undefined}>
@@ -267,6 +273,7 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
         ) : null}
         <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
       </div>
+      <HasTicks n={n} on={has} allergens={al.on} none={al.none} set={setHas} />
       <AllergenTicks on={al.on} none={al.none} set={(on, none) => setAl({ on, none })} />
       <button type="button" className="btn text bad" onClick={() => A.deleteMealOption(i)}>
         Delete option

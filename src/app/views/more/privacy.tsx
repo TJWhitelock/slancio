@@ -41,7 +41,13 @@ export function Privacy(): ReactNode {
           your data is not sold or shared.
         </small>
         <h2>How long</h2>
-        <small>Until you delete it.</small>
+        <small>
+          Until you delete it. Deleted data is kept for 7 days so you can restore it, then erased, unless you delete it
+          for good straight away. After that the database keeps only your email and a count of how many times you've
+          deleted or restored your data, so a phone with an old copy can't bring your data back. Once your data is
+          erased, Cloudflare's database recovery (D1 Time Travel) can keep it for up to about 30 days before it is gone
+          everywhere.
+        </small>
         <h2>Your choices</h2>
         <small>
           Download everything as a backup file, or delete everything, in Backup and export. Slancio is general guidance,

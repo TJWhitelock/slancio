@@ -33,6 +33,14 @@ async function open(browser: Browser, baseURL: string, user: string, opts: Brows
   return page;
 }
 const sheet = (p: Page) => p.locator('#sheet');
+/** The phone's clock fixed at 09:00 on Monday of this week, then the page loaded again: a weekday, so the test plan has
+ *  study rows to tick on Today and Study whatever day the tests run (its weekend has none: final review r1 S1). */
+async function onMonday(page: Page): Promise<void> {
+  const n = new Date();
+  await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0));
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible();
+}
 /** Where something is once it has stopped moving (a sheet's slide-in has finished): the same place on two reads
  *  150 ms apart. A fixed wait raced the animation on a busy machine (K-int r1b #5). */
 async function steadyBox(l: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
@@ -346,6 +354,7 @@ test('a date opens as the calendar, a step inside its sheet (Back keeps the date
 test('a tick fills and draws its check in place, with a short buzz', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'tickfx@example.com');
+  await onMonday(page);
   await toTab(page, 'Study');
   const row = page
     .locator('ul.timeline li.row:not(.done)')
@@ -402,6 +411,7 @@ test('motion: sheets slide up, pages push and tabs fade; reduced motion only fad
     const page = await open(browser, baseURL, 'motion@example.com', {
       reducedMotion: reduce ? 'reduce' : 'no-preference',
     });
+    await onMonday(page);
     const anim = (sel: string) =>
       page
         .locator(sel)

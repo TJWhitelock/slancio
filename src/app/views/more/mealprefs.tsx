@@ -6,23 +6,20 @@ import type { ReactNode } from 'react';
 import { addD, dayName, today, wkStart } from '../../../shared/model/dates.ts';
 import { SLOTN } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
-import type { Budget, CookTime, Diet } from '../../../shared/model/rotations.ts';
+import type { Budget, CookTime } from '../../../shared/model/rotations.ts';
 import type { Pin } from '../../../shared/model/ideas.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
-import { ideaFor, type IdeaPrefs, loadIdeaPrefs } from '../../lib/mealweek.ts';
+import { ideaFor, type IdeaPrefs, loadIdeaPrefs, type PinFlag, pinFlags } from '../../lib/mealweek.ts';
+import { DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn, SaveOnLeave } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
-import { Choices, Group } from './parts.tsx';
+import { Choices, Group, Switch } from './parts.tsx';
+import { DietPicker } from './diet.tsx';
+import { FROM_TODAY } from '../../components/sheets/study.tsx';
 
-const DIETS: { v: Diet; l: string }[] = [
-  { v: 'any', l: 'Anything' },
-  { v: 'pescatarian', l: 'Pescatarian' },
-  { v: 'vegetarian', l: 'Vegetarian' },
-  { v: 'vegan', l: 'Vegan' },
-];
 const BUDGETS: { v: Budget; l: string }[] = [
   { v: 'tight', l: 'Tight' },
   { v: 'normal', l: 'Normal' },
@@ -39,48 +36,54 @@ const BREAKFAST: { v: IdeaPrefs['breakfast']; l: string }[] = [
   { v: 'savoury', l: 'Savoury' },
 ];
 
-/** A switch row that saves when flipped. */
-function Switch(p: { id: string; title: string; sub: string; on: boolean; flip: () => void }): ReactNode {
-  return (
-    <button
-      type="button"
-      className="row rowb"
-      role="switch"
-      aria-checked={p.on}
-      aria-labelledby={`${p.id}-t`}
-      aria-describedby={`${p.id}-d`}
-      onClick={p.flip}
-    >
-      <span className="lbl">
-        <span className="what" id={`${p.id}-t`}>
-          {p.title}
-        </span>
-        <small id={`${p.id}-d`}>{p.sub}</small>
-      </span>
-      <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
-    </button>
-  );
-}
-
 /** "Mon, Tue and Fri". */
 const daysText = (days: number[]): string => {
   const names = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d)).map(dayName);
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
 };
-/** A pinned favourite as its meal shows it: its name, and a note when it has a food you leave out. */
-function pinShown(prefs: IdeaPrefs, p: Pin): { name: string; note: string } {
+/** A pinned favourite as its meal shows it: its name, and a note when it has a food you leave out. Phase L6: a pin that
+ *  no longer fits the diet, has an allergen you picked, or whose meal has gone is kept and flagged (the person
+ *  decides): "Doesn't fit Vegetarian · Has fish". */
+function pinShown(prefs: IdeaPrefs, p: Pin, flag: PinFlag | undefined): { name: string; note: string } {
   if (p.id === 'out') return { name: 'Eating out', note: '' };
+  if (flag)
+    return {
+      name: flag.name || 'A meal',
+      note:
+        flag.kind === 'diet'
+          ? `Doesn't fit ${DIET_NAME[dietNow(cfg())]} · ${flag.why}`
+          : flag.kind === 'allergen'
+            ? `Not shown · ${flag.why}`
+            : flag.why,
+    };
   const ws = wkStart(today()),
     d = addD(ws, (((p.days[0] ?? 1) + 6) % 7) as number),
-    idea = ideaFor(cfg(), prefs, d, p.slot, 0);
-  const own = cfg().meals[p.slot].find((o) => o.id === p.id);
-  // A pin whose meal has an allergen you have isn't shown as the idea: say so.
-  if (!idea || idea.id !== p.id) return { name: own?.n ?? 'A meal', note: 'Not shown: it has an allergen you picked' };
-  return { name: idea.n, note: idea.note ?? '' };
+    idea = ideaFor(cfg(), prefs, d, p.slot, 0),
+    own = cfg().meals[p.slot].find((o) => o.id === p.id);
+  return idea?.id === p.id ? { name: idea.n, note: idea.note ?? '' } : { name: own?.n ?? 'A meal', note: '' };
 }
+
+/** A pin's row key: the same when the pin's days change, so the focus comes back to its row after its sheet. */
+const pinKey = (pins: readonly Pin[], i: number): string => {
+  const p = pins[i];
+  if (!p) return '';
+  const n = pins.slice(0, i).filter((x) => x.slot === p.slot && x.id === p.id).length;
+  return `${p.slot}-${p.id}-${n}`;
+};
+/** Where the focus goes once pin `i` is removed (L6ui r1): the next pin's row, else the one before, else "Pin a
+ *  favourite"; and back on its own row after Undo. */
+const pinFocus = (pins: readonly Pin[], i: number): { now: string; undo: string } => {
+  const left = pins.filter((_, j) => j !== i),
+    to = i < left.length ? i : i - 1;
+  return {
+    now: `[data-opener="pin${to >= 0 ? `-${pinKey(left, to)}` : ''}"]`,
+    undo: `[data-opener="pin-${pinKey(pins, i)}"]`,
+  };
+};
 
 export function MealPrefs(): ReactNode {
   const { prefs, readOnly } = loadIdeaPrefs(cfg()),
+    flags = pinFlags(cfg(), prefs),
     set = (x: Partial<IdeaPrefs>, msg?: string): void => A.saveIdeaPrefs({ ...prefs, ...x }, msg);
   if (readOnly)
     return (
@@ -100,25 +103,57 @@ export function MealPrefs(): ReactNode {
         Meal ideas follow these, from today. An idea is only a suggestion: nothing is logged until you say so.
       </small>
       <Group id="mp-fav" title="Pinned favourites">
-        {prefs.pins.map((p) => {
-          const shown = pinShown(prefs, p);
+        {prefs.pins.map((p, i) => {
+          const key = pinKey(prefs.pins, i);
+          const flag = flags.find((f) => f.pin === p),
+            shown = pinShown(prefs, p, flag),
+            where = `${SLOTN[p.slot]}, ${daysText(p.days)}`,
+            drop = (): void =>
+              A.saveIdeaPrefs(
+                { ...prefs, pins: prefs.pins.filter((x) => x !== p) },
+                'Unpinned',
+                pinFocus(prefs.pins, i),
+              );
           return (
-            <div className="row" key={`${p.slot}-${p.id}-${p.days.join('')}`}>
-              <span className="lbl">
-                <span className="what">{shown.name}</span>
-                <small>
-                  {SLOTN[p.slot]} · {daysText(p.days)}
-                  {shown.note ? ` · ${shown.note}` : ''}
-                </small>
-              </span>
+            <div className="row" key={key}>
+              {/* Tapping a pin changes it (Phase L6): its meal, favourite or days. */}
               <button
                 type="button"
-                className="iconbtn x"
-                aria-label={`Unpin ${shown.name} (${SLOTN[p.slot]}, ${daysText(p.days)})`}
-                onClick={() => set({ pins: prefs.pins.filter((x) => x !== p) }, 'Unpinned')}
+                className="rowbtn"
+                aria-haspopup="dialog"
+                data-opener={`pin-${key}`}
+                onClick={() => openSheet({ k: 'pin', i })}
               >
-                ×
+                <span className="lbl">
+                  <span className="what">
+                    <span className="sr">Change </span>
+                    {shown.name}
+                  </span>
+                  <small>
+                    {SLOTN[p.slot]} · {daysText(p.days)}
+                    {shown.note ? ` · ${shown.note}` : ''}
+                  </small>
+                </span>
               </button>
+              {flag ? (
+                <button
+                  type="button"
+                  className="btn text sm"
+                  aria-label={`Remove ${shown.name} (${where})`}
+                  onClick={drop}
+                >
+                  Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="iconbtn x"
+                  aria-label={`Unpin ${shown.name} (${where})`}
+                  onClick={drop}
+                >
+                  ×
+                </button>
+              )}
             </div>
           );
         })}
@@ -146,9 +181,9 @@ export function MealPrefs(): ReactNode {
       </section>
       <section className="card">
         <h2>What suits you</h2>
-        <h3>What you eat</h3>
-        <Choices label="What you eat" items={DIETS} value={prefs.diet} onPick={(v) => set({ diet: v })} />
-        <small>Built-in ideas are all vegetarian.</small>
+        <h3>Your diet</h3>
+        <DietPicker />
+        <small>{FROM_TODAY}</small>
         <h3>Budget</h3>
         <RadioGrid label="Budget" items={BUDGETS} value={prefs.budget} onPick={(v) => set({ budget: v })} />
         <h3>Time to cook</h3>

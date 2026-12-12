@@ -374,11 +374,14 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
 
   // Eat → Meal ideas, Shopping list.
   await page.click('#tabs button:has-text("Diet")');
-  await app.getByRole('button', { name: 'Meal ideas', exact: true }).click();
+  await page.locator('#app > :not(.topbar)').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(title(page, 'Meal ideas')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/ideas$/);
   await app.getByRole('button', { name: 'Back to Diet' }).click();
-  await app.getByRole('button', { name: /^Shopping list/ }).click();
+  await page
+    .locator('#app > :not(.topbar)')
+    .getByRole('button', { name: /^Shopping list/ })
+    .click();
   await expect(title(page, 'Shopping list')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/shopping$/);
   // A reload stays, and Back with nothing behind goes up to Eat.
@@ -412,7 +415,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await app.getByRole('button', { name: /^Week review/ }).click();
   await expect(title(page, 'Week review')).toBeVisible();
   await expect(app.locator('table.weekgrid')).toBeVisible();
-  await app.locator('.weekgrid thead button').nth(2).click();
+  await app.locator('.weekgrid tbody th button').nth(2).click(); // a day to a row since the small fixes (11 Dec)
   await expect(title(page, 'Today')).toBeVisible();
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
   // Its own address too, and the old one.
@@ -467,11 +470,10 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/trends');
   await page.reload();
   await expect(title(page, 'Trends')).toBeVisible();
-  // Back with nothing behind (a reload) goes up to You, and Done closes You.
+  // Back with nothing behind (a reload) goes up to You: a tab since the owner's navigation (11 Dec), with the tab bar.
   await app.getByRole('button', { name: 'Back to You' }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');
-  await app.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs button[aria-current="page"]')).toContainText('You');
   await page.goto('/#progress/trends');
   await expect(title(page, 'Trends')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/trends');
@@ -585,12 +587,12 @@ test('at 320px with large text, rows never break mid-word and segmented controls
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
     0,
   );
-  // The account card's sync line stays inside the card (on You since Phase L1).
+  // The account's sync line stays inside its row (on You since Phase L1; the You tab's profile row since 11 Dec).
   await page.goto('/#you');
   await big();
-  await expect(page.locator('.group.acct')).toContainText('narrowrows@example.com');
+  await expect(page.locator('.youprof')).toContainText('narrowrows@example.com');
   const spill = await page
-    .locator('.group.acct')
+    .locator('.youprof')
     .evaluate((c) =>
       [...c.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 0.5),
     );

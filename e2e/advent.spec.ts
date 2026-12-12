@@ -52,7 +52,7 @@ async function huntAll(page: Page): Promise<void> {
   await expect(page.getByText('All found!')).toBeVisible();
 }
 
-/** Settings, from You (Phase L1): the initial button opens You, and Settings is a row on it. */
+/** Settings, from You: the You tab, and Settings is the gear in its top bar (the owner's navigation, 11 Dec). */
 async function toSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'You', exact: true }).tap();
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
@@ -248,20 +248,20 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
 
-  // The Logbook, from You (Phase L1; it was on Progress): the Advent stamp earned stays.
+  // The Logbook, You's second view (the owner's navigation, 11 Dec; a page of You in Phase L1): the Advent stamp
+  // earned stays.
   await page.getByRole('button', { name: 'You', exact: true }).tap();
   // With Seasonal fun off, You has no Advent row either.
   await expect(page.getByRole('button', { name: /^Advent calendar/ })).toHaveCount(0);
-  await page.getByRole('button', { name: /^Logbook/ }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: 'Logbook' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Logbook' }).tap();
+  await expect(page.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true');
   const list = page.locator('ul.stamps');
   await expect(list.getByText(stampOf(9))).toBeVisible();
   await expect(list.getByText('9 Dec')).toBeVisible();
   // With Seasonal fun off there is no way into the calendar from here.
   await expect(page.getByRole('button', { name: 'Advent calendar' })).toHaveCount(0);
 
-  // Back on: Today's card for door 10.
-  await page.getByRole('button', { name: 'Back to You' }).tap();
+  // Back on: Today's card for door 10. (Settings is You's gear.)
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('switch', { name: 'Seasonal fun' }).tap();
   await toTab(page, 'Today');
@@ -295,5 +295,69 @@ test('door 24 unlocks the festive accent: Use it now (with Undo), then it is in 
   // Back to Berry: Festive stays on offer.
   await page.getByRole('radio', { name: 'Berry' }).tap();
   await expect(page.getByRole('radio', { name: 'Festive' })).toHaveAttribute('aria-checked', 'false');
+  await page.context().close();
+});
+
+test('a door that can’t be played shows the doors, and the first Back leaves the calendar (J-int r2 nit 1)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'adventlink@example.com');
+  // A door still to come, from an address: the doors show, and the address and the way back say so.
+  await page.goto('/#today/advent/20');
+  await expect(page.getByRole('button', { name: 'Door 20, opens on 20 December' })).toBeDisabled();
+  await expect(page).toHaveURL(/#today\/advent$/);
+  await page.getByRole('button', { name: 'Back to Today' }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  // A door opened in December and reloaded in January: the phone's first Back leaves the calendar.
+  await page.goto('/#today/advent');
+  await page.getByRole('button', { name: 'Door 3, ready' }).tap();
+  await expect(page).toHaveURL(/#today\/advent\/3$/);
+  await page.clock.setFixedTime(new Date('2027-01-02T12:00:00Z'));
+  await page.reload();
+  await expect(page.getByText('The calendar opens on 1 December.')).toBeVisible();
+  await expect(page).toHaveURL(/#today\/advent$/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await page.context().close();
+});
+
+test('a round’s end: its heading isn’t a status, the result is still said, and Play again starts the new board (J-int r2 nit 3)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'adventsay@example.com');
+  await page.goto('/#today/advent');
+  await page.getByRole('button', { name: 'Door 3, ready' }).tap();
+  await expect(page.getByRole('heading', { name: 'Door 3 · Hunt' })).toBeFocused();
+  // The game's live region, marked so the test can tell the end is said by the same one.
+  const live = page.locator('.game [aria-live="polite"]');
+  await expect(live).toHaveCount(1);
+  await live.evaluate((e) => {
+    e.setAttribute('data-mark', 'same');
+  });
+  await huntAll(page);
+  const head = page.getByRole('heading', { name: 'All found!' });
+  await expect(head).toBeFocused();
+  // Focus reads the heading; it is not inside a status (which would say it all again).
+  expect(await head.evaluate((e) => !!e.closest('[role="status"], [aria-live]'))).toBe(false);
+  await expect(page.locator('.gresult [role="status"]')).toHaveCount(0);
+  // The result's line is said by the live region that spoke during the game.
+  await expect(page.locator('.game [aria-live="polite"][data-mark="same"]')).toContainText('You found all 5');
+  // Play again: the focus goes to the start of the new round, its first hiding place.
+  await page.getByRole('button', { name: 'Play again' }).tap();
+  await expect(page.getByText('0 of 5 presents found')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Hiding places' }).getByRole('button').first()).toBeFocused();
+  // Catch (door 1), without a clock: Play again puts the focus on the basket.
+  await page.getByRole('button', { name: 'Skip the game' }).tap();
+  await page.getByRole('button', { name: 'Back to the calendar' }).tap();
+  await page.getByRole('button', { name: 'Door 1, ready' }).tap();
+  await page.getByRole('switch', { name: 'Play without a clock' }).tap();
+  for (let i = 0; i < 60 && !(await page.getByRole('button', { name: 'Play again' }).isVisible()); i++)
+    await page.getByRole('button', { name: 'Wait' }).tap();
+  await page.getByRole('button', { name: 'Play again' }).tap();
+  await expect(page.getByRole('slider', { name: /^Basket/ })).toBeFocused();
   await page.context().close();
 });

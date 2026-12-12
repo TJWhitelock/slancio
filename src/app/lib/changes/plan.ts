@@ -32,6 +32,7 @@ import { dropSplit } from '../../../shared/model/exerciseplan.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
 import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
 import { ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
+import { cleanHas, type FoodTag } from '../../../shared/model/diet.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
 
 /* The weekly schedule is changed through weekplan.ts (Phase I: setWeekday, copyWeekday, addWorkoutDay), from actions.ts,
@@ -306,9 +307,11 @@ export function saveMealOption(
   kcal: number | null,
   p: number | null,
   al?: { allergens: Allergen[]; none: boolean },
-): void {
+  has?: FoodTag[],
+): boolean {
   const m = cfg().meals[s][i];
-  if (!m) return;
+  if (!m) return false;
+  const was = JSON.stringify(m);
   if (n.trim()) m.n = cleanText(n.trim(), 120);
   m.kcal = kcal ?? 0;
   m.p = p ?? 0;
@@ -321,7 +324,12 @@ export function saveMealOption(
     if (al.none && !ticked.length) m.none = true;
     else delete m.none;
   }
+  // Phase L6: what the person ticked it has ("What's in it"), when they ticked any; it decides its tags for the diet.
+  if (has) m.has = cleanHas(has) ?? [];
+  // Save with nothing changed writes nothing.
+  if (JSON.stringify(m) === was) return false;
   save('cfg');
+  return true;
 }
 export function deleteMealOption(s: Slot, i: number): void {
   cfg().meals[s].splice(i, 1);

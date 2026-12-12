@@ -4,11 +4,13 @@ import { useState, type ReactNode } from 'react';
 import { addD, fmtD, num, today } from '../../../shared/model/dates.ts';
 import { SLOTN } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
+import { FOOD_TAGS, type FoodTag, ownTags } from '../../../shared/model/diet.ts';
 import type { Slot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { mealIdeas, rowFor } from '../../lib/ideas.ts';
 import { recentMeals } from '../../lib/mealweek.ts';
+import { ideaMacros } from '../../lib/eat.ts';
 import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { Input, RowBtn } from '../ui.tsx';
 import { TimeField } from '../pickers.tsx';
@@ -66,8 +68,10 @@ export function MealSheet({ slot: sl }: { slot: Slot }): ReactNode {
               </button>
             )
           ) : null}
+          {idea && !idea.out ? <small className="num">{ideaMacros(idea, kcal)}</small> : null}
           {idea?.note ? <small>{idea.note}</small> : null}
-          {inWindow(d) ? (
+          {/* Eating out only picks the ideas: none while meal suggestions are off (Phase L6). */}
+          {inWindow(d) && !('quiet' in row) ? (
             <div className="list">
               {idea?.out ? (
                 <RowBtn
@@ -154,6 +158,54 @@ export function AllergenTicks(p: {
   );
 }
 
+/** The tags in plain words, for the ticks. */
+const HAS_NAME: Record<FoodTag, string> = {
+  meat: 'Meat',
+  poultry: 'Poultry',
+  fish: 'Fish',
+  shellfish: 'Shellfish',
+  egg: 'Eggs',
+  dairy: 'Dairy',
+  honey: 'Honey',
+  gelatine: 'Gelatine',
+};
+/**
+ * "What's in it" for one of the person's own meals (Phase L6): meat, fish, eggs, dairy and the rest, so its ideas follow
+ * the diet. `on` is what was ticked, or null when nothing has been: then the ticks show what its name suggests and
+ * nothing is stored, so the name keeps being read. L6ui r1: they show exactly what the ideas use (ownTags), so the
+ * allergens ticked below count too (Milk is Dairy) and "Contains none of these" takes no dairy or egg from the name.
+ */
+export function HasTicks(p: {
+  n: string;
+  on: FoodTag[] | null;
+  allergens: Allergen[];
+  none: boolean;
+  set: (v: FoodTag[]) => void;
+}): ReactNode {
+  const shown = ownTags({ n: p.n, allergens: p.allergens, none: p.none, has: p.on ?? undefined });
+  return (
+    <fieldset className="opts allergens">
+      <legend>What's in it</legend>
+      <div className="chips wrap">
+        {FOOD_TAGS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={`chip tap${shown.includes(t) ? ' on' : ''}`}
+            aria-pressed={shown.includes(t)}
+            onClick={() => p.set(shown.includes(t) ? shown.filter((x) => x !== t) : [...shown, t])}
+          >
+            {HAS_NAME[t]}
+          </button>
+        ))}
+      </div>
+      <small>
+        {p.on ? 'Meal ideas use these to follow your diet.' : 'Ticked from its name. Change any that are wrong.'}
+      </small>
+    </fieldset>
+  );
+}
+
 export function MfpSheet(): ReactNode {
   const cur = readDay(ui.date).mfp;
   const [v, setV] = useState(macroText(cur ?? {}));
@@ -178,7 +230,8 @@ export function AteSheet({ slot: sl }: { slot: Slot }): ReactNode {
   const [n, setN] = useState(m?.n ?? ''),
     [v, setV] = useState(macroText(m && !m.nomac ? m : {})),
     [keep, setKeep] = useState(false),
-    [al, setAl] = useState<{ on: Allergen[]; none: boolean }>({ on: [], none: false });
+    [al, setAl] = useState<{ on: Allergen[]; none: boolean }>({ on: [], none: false }),
+    [has, setHas] = useState<FoodTag[] | null>(null);
   return (
     <SheetPage
       title="What you had"
@@ -189,7 +242,7 @@ export function AteSheet({ slot: sl }: { slot: Slot }): ReactNode {
             n,
             ...macroNums(v),
             keep,
-            ...(keep ? { allergens: al.on, none: al.none } : {}),
+            ...(keep ? { allergens: al.on, none: al.none, ...(has ? { has } : {}) } : {}),
           }),
       }}
       size="full"
@@ -205,7 +258,12 @@ export function AteSheet({ slot: sl }: { slot: Slot }): ReactNode {
         </span>
         <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
       </label>
-      {keep ? <AllergenTicks on={al.on} none={al.none} set={(on, none) => setAl({ on, none })} /> : null}
+      {keep ? (
+        <>
+          <HasTicks n={n} on={has} allergens={al.on} none={al.none} set={setHas} />
+          <AllergenTicks on={al.on} none={al.none} set={(on, none) => setAl({ on, none })} />
+        </>
+      ) : null}
     </SheetPage>
   );
 }

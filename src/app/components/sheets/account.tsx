@@ -1,12 +1,14 @@
-// Sheets for the account and its data: restore, backup, sign out, delete everything, reset the plan.
+// Sheets for the account and its data: restore, backup, sign out, delete everything (kept 7 days, or for good), restore
+// or erase what was kept, reset the plan.
 import { useRef, useState, type ReactNode } from 'react';
+import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
-import { hasBloods } from '../../lib/plan.ts';
 import { pendingCount } from '../../lib/journal.ts';
-import { deleteAccountData, signOut } from '../../lib/sync.ts';
-import { fail, toast } from '../../lib/ui.ts';
+import { deleteAccountData, eraseKept, kept, restoreKept, signOut } from '../../lib/sync.ts';
+import { closeSheet, fail, toast } from '../../lib/ui.ts';
+import { anythingSince, keptDate } from '../KeptCard.tsx';
 import { FilePick, Input } from '../ui.tsx';
-import { SheetPage } from './frame.tsx';
+import { SheetPage, Step } from './frame.tsx';
 
 export function RestoreSheet(): ReactNode {
   const [txt, setTxt] = useState('');
@@ -79,29 +81,134 @@ export function SignOutSheet(): ReactNode {
   );
 }
 
-export function DeleteAllSheet(): ReactNode {
-  const [word, setWord] = useState(''),
-    [busy, setBusy] = useState(false);
-  const ok = word.trim().toUpperCase() === 'DELETE';
-  const go = async (): Promise<void> => {
-    if (!ok || busy) return;
+/** Runs a change to the whole account, showing "busy" on its button until it answers, and the problem beside the form
+ *  if it can't be made. A change that works reloads the page (or closes the sheet). */
+function useWhole(): [boolean, (go: () => Promise<true | string>) => Promise<void>] {
+  const [busy, setBusy] = useState(false);
+  const run = async (go: () => Promise<true | string>): Promise<void> => {
+    if (busy) return;
     setBusy(true);
-    if (!(await deleteAccountData())) {
+    const r = await go();
+    if (r !== true) {
       setBusy(false);
-      fail('Could not reach your account. Check your connection and try again.');
+      fail(r);
     }
   };
+  return [busy, run];
+}
+
+/** "Delete for good now": irreversible, so it is confirmed by typing DELETE. */
+function ForeverConfirm({ what, go }: { what: ReactNode; go: () => Promise<true | string> }): ReactNode {
+  const [word, setWord] = useState(''),
+    [busy, run] = useWhole();
+  const ok = word.trim().toUpperCase() === 'DELETE';
   return (
-    <SheetPage title="Delete all data">
+    <>
       <small>
-        This permanently removes your plan, every logged day,{' '}
-        {hasBloods() ? 'your weight, measurements and blood results' : 'your weight and measurements'} from your
-        account, then signs you out. It can't be undone. If you want a copy, save a backup file first.
+        <b>This can't be undone.</b> {what}
       </small>
       <Input label="Type DELETE to confirm" value={word} onChange={setWord} max={10} />
-      <button type="button" className="btn text bad" disabled={!ok || busy} onClick={() => void go()}>
-        {busy ? 'Deleting…' : 'Delete everything'}
+      <button type="button" className="btn text bad" disabled={!ok || busy} onClick={() => void run(go)}>
+        {busy ? 'Deleting…' : 'Delete for good'}
       </button>
+    </>
+  );
+}
+
+const saveBackup = (): void => void A.saveFile(`slancio-backup-${today()}.json`, A.backupText());
+
+export function DeleteAllSheet(): ReactNode {
+  const [busy, run] = useWhole(),
+    [forever, setForever] = useState(false);
+  // Deleting again after setting up anew: the newer data is kept, and the older kept copy goes (worker api.ts).
+  const older = kept && anythingSince() ? kept : null;
+  return (
+    <SheetPage title="Delete all data">
+      <p className="m0">
+        <b>Delete all your data?</b>
+      </p>
+      <small>
+        You'll go back to set-up and start again. You can undo this for 7 days; after that it's gone for good.
+      </small>
+      {older ? (
+        <small>
+          The older data you could restore until {keptDate(older.until)} is erased for good, and this is kept in its
+          place.
+        </small>
+      ) : null}
+      <button type="button" className="btn tonal" onClick={saveBackup}>
+        Download a backup first
+      </button>
+      <button
+        type="button"
+        className="btn text bad"
+        disabled={busy}
+        onClick={() => void run(() => deleteAccountData())}
+      >
+        {busy ? 'Deleting…' : 'Delete all data'}
+      </button>
+      <button type="button" className="btn text bad" disabled={busy} onClick={() => setForever(true)}>
+        Delete for good now
+      </button>
+      <Step open={forever} title="Delete for good now" onBack={() => setForever(false)}>
+        <ForeverConfirm
+          what={
+            <>
+              Everything is erased now{kept ? ', with the older data you could restore' : ''}, and you go back to
+              set-up. Nothing is kept to restore.
+            </>
+          }
+          go={() => deleteAccountData(true)}
+        />
+      </Step>
+    </SheetPage>
+  );
+}
+
+/** Restore, from the card: puts the kept data back. Says first if it replaces anything set up since. */
+export function RestoreKeptSheet(): ReactNode {
+  const [busy, run] = useWhole();
+  if (!kept)
+    return (
+      <SheetPage title="Restore your old data" done>
+        <small>Your old data is no longer kept, so it can't be restored.</small>
+      </SheetPage>
+    );
+  return (
+    <SheetPage title="Restore your old data">
+      <small>Your data comes back as it was when you deleted it, on every device you use.</small>
+      <small>Reminders don't come back: switch them on again in Settings › Reminders.</small>
+      {anythingSince() ? (
+        <small>
+          <b>What you've set up since will be replaced.</b> It's kept for 7 days, so you can undo this the same way.
+        </small>
+      ) : null}
+      <button type="button" className="btn" disabled={busy} onClick={() => void run(restoreKept)}>
+        {busy ? 'Restoring…' : 'Restore'}
+      </button>
+    </SheetPage>
+  );
+}
+
+/** "Delete for good now", from the card: erases the kept data. What there is now stays. */
+export function EraseKeptSheet(): ReactNode {
+  return (
+    <SheetPage title="Delete old data for good">
+      <ForeverConfirm
+        what={
+          kept
+            ? `Your old data, kept until ${keptDate(kept.until)}, is erased now and can't be restored. What you have now stays.`
+            : 'Your old data is erased now and can’t be restored. What you have now stays.'
+        }
+        go={async () => {
+          const r = await eraseKept();
+          if (r === true) {
+            closeSheet();
+            toast('Your old data has been deleted for good');
+          }
+          return r;
+        }}
+      />
     </SheetPage>
   );
 }

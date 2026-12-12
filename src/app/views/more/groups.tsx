@@ -5,14 +5,13 @@ import type { ReactNode } from 'react';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { PROGRAMMES } from '../../../shared/model/programmes.ts';
 import type { Block } from '../../../shared/model/types.ts';
-import { DIET_NAME, DIETS, dietNow } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { go, openWeekPage } from '../../lib/ui.ts';
 import { plannerFrom } from '../../lib/setup.ts';
 import * as A from '../../lib/actions.ts';
 import { fixedText, shownAct } from '../../lib/changes/setup.ts';
-import { ChoiceRows, RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { goalsValue } from './goals.tsx';
 import { Group } from './parts.tsx';
@@ -138,29 +137,6 @@ export function Cardio(): ReactNode {
       <Group id="cd-brisk" title="Walking">
         <NumRow k="brisk" />
       </Group>
-    </>
-  );
-}
-
-/** Diet → Diet: the diet type, from today. */
-export function DietType(): ReactNode {
-  const d = dietNow(cfg());
-  return (
-    <>
-      <NavBar title="Diet" />
-      <ChoiceRows label="Diet" className="group">
-        {DIETS.map((v) => (
-          <RowBtn
-            key={v}
-            title={DIET_NAME[v]}
-            checked={v === d}
-            onClick={() => {
-              if (v !== d) A.setDietType(v);
-            }}
-          />
-        ))}
-      </ChoiceRows>
-      <small className="foot">Meal ideas, ready-made weeks and shopping follow it from today.</small>
     </>
   );
 }

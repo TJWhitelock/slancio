@@ -4,6 +4,7 @@
 // If any setting is missing, the Worker refuses every request (it fails closed).
 import { verifyAccess } from './access.ts';
 import { handleApi, type Db } from './api.ts';
+import { purgeKept } from './gen.ts';
 import { type PushEnv, runReminders } from './push.ts';
 import { handlePush } from './pushapi.ts';
 import { text, withHeaders } from './headers.ts';
@@ -39,11 +40,13 @@ const route = (path: string): string =>
     ? '/api/docs'
     : path.startsWith('/api/docs/')
       ? '/api/docs/:name'
-      : path === '/api/push' || path.startsWith('/api/push/')
-        ? '/api/push'
-        : path.startsWith('/api/')
-          ? '/api/other'
-          : 'app';
+      : path === '/api/kept' || path.startsWith('/api/kept/')
+        ? '/api/kept'
+        : path === '/api/push' || path.startsWith('/api/push/')
+          ? '/api/push'
+          : path.startsWith('/api/')
+            ? '/api/other'
+            : 'app';
 
 /** One line per refused, failed or deleting request: what, how it ended, and why. Never bodies or emails. */
 async function log(request: Request, status: number, reason: string, user: string | null): Promise<void> {
@@ -96,14 +99,12 @@ export default {
       return text(500, 'Something went wrong. Please try again.');
     }
   },
-  /** Every 15 minutes: send the reminders that are due. Needs no sign-in: it only reads the reminders table. */
+  /** Every 15 minutes: send the reminders that are due, and erase deleted data whose 7 days are up (gen.ts). Needs no
+   *  sign-in: it reads only the reminders table, and erases only by date. */
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
-    ctx.waitUntil(
-      runReminders(env).catch((e: unknown) =>
-        console.log(
-          JSON.stringify({ at: 'slancio', job: 'reminders', error: e instanceof Error ? e.name : 'unknown' }),
-        ),
-      ),
-    );
+    const failed = (job: string) => (e: unknown) =>
+      console.log(JSON.stringify({ at: 'slancio', job, error: e instanceof Error ? e.name : 'unknown' }));
+    ctx.waitUntil(runReminders(env).catch(failed('reminders')));
+    if (env.DB) ctx.waitUntil(purgeKept(env.DB).catch(failed('kept')));
   },
 };

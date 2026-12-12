@@ -3,12 +3,14 @@
 // in the placeholders.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup, fixtureProfile } from './fixture.ts';
-import { openSettings, openYou, toTab, toTrends, toWeekReview } from './shell.ts';
+import { lastWeek, openSettings, openYou, toTab, toTrends, toWeekReview } from './shell.ts';
 
-async function open(browser: Browser, baseURL: string, user: string, data: boolean): Promise<Page> {
+async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  // The phone's clock, fixed at `at` (the made-up data then ends the day before it).
+  if (at) await page.clock.setFixedTime(at);
   await page.goto('/');
   const welcome = page.getByText('Import a profile');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
@@ -37,9 +39,9 @@ test('Study and Diet each lead with one hero and number tiles; Trends has none',
   await expect(timer.locator('.bigtime')).toHaveText(/0:00/);
   await expect(timer.locator('.btn:not(.tonal):not(.text)')).toHaveText(['Start timer']);
   // Phase L5 (design), deliberately: each study plan's card, with its exams, in place of the number tiles. The week's
-  // hours are the tab's top line (L1 r1a #6).
+  // hours: the tab's top line until the owner's navigation (11 Dec); now the plan's card.
   await expect(page.locator('#app dl.figs')).toHaveCount(0);
-  await expect(page.locator('#app .pagehead .ctx')).toHaveText(/this week$/);
+  await expect(page.locator('#app .plancard .pline').first()).toContainText(/this week/);
   await expect(page.getByRole('list', { name: 'Exams for Practice Exam' })).toContainText(/in 60 days/);
   await expect(page.getByRole('heading', { level: 2, name: 'Hours by week' })).toBeVisible();
   await expect(page.locator('.chart svg[aria-label="Study hours by week"]')).toBeVisible();
@@ -73,7 +75,8 @@ test('Study and Diet each lead with one hero and number tiles; Trends has none',
 
 test('the week grid is drawn as fills, and the week plan says what each choice means', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'weekfills@example.com', true);
+  // Last week's Wednesday: the data ends the day before, so its week has days done on any day the test runs.
+  const page = await open(browser, baseURL, 'weekfills@example.com', true, lastWeek(2));
   await toWeekReview(page);
   const cells = page.locator('.weekgrid tbody td');
   expect(await cells.count()).toBeGreaterThan(20);
@@ -90,7 +93,7 @@ test('the week grid is drawn as fills, and the week plan says what each choice m
   await expect(page.getByText('Done out of planned for each day. Tap a day to open it.')).toHaveCount(0);
   // The week's plan is on Plan week (Phase L1), from Today's schedule heading.
   await toTab(page, 'Today');
-  await page.getByRole('button', { name: 'Plan week', exact: true }).click();
+  await page.locator('#yd-week').click();
   const plan = page.getByRole('radiogroup', { name: 'Plan the week as' });
   await expect(plan.getByRole('radio', { name: /^Busy/ })).toContainText(/2 workouts.*2 h 30 study/);
   await expect(plan.getByRole('radio', { name: /^Away/ })).toContainText('Days off from today');
@@ -131,10 +134,10 @@ test('a new person sees a faint example, one kind line and one action, never an 
   await expect(ghost).toHaveCount(1);
   await expect(ghost.locator('.sampleart svg').first()).toBeAttached();
   await expect(ghost.getByRole('button')).toHaveText(['Go to Today']);
-  // The weigh-in is on You, under Body.
+  // You's Body row (the owner's navigation, 11 Dec: it was a section with a weigh-in button) opens the Body log.
   await openYou(page);
-  await page.getByRole('region', { name: 'Body' }).getByRole('button', { name: 'Add a weigh-in' }).click();
-  await expect(page.locator('#sheet').getByLabel('Weight in kg')).toBeVisible();
+  await page.locator('#app').getByRole('button', { name: /^Body/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Body log' })).toBeVisible();
   await page.context().close();
 });
 
@@ -345,33 +348,40 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'narrowall@example.com', true);
+  // 09:00 on Monday of this week: a weekday, so Today has a study row whatever day the tests run (final review r1 S1).
+  const n = new Date();
+  const monday = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0);
+  const page = await open(browser, baseURL, 'narrowall@example.com', true, monday);
   await page.setViewportSize({ width: 320, height: 700 });
   const big = async (): Promise<void> => {
     await page.evaluate(() => document.documentElement.style.setProperty('--fs', '1.35'));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   };
-  // The tabs, and (Phase L1) You and its pages, which took over from Progress, and Plan week.
+  // The tabs, and (Phase L1) You and its pages, which took over from Progress, and Plan week. You's Logbook too (the
+  // owner's navigation, 11 Dec).
   for (const [tab, view] of [
     ['Today', ''],
     ['Study', ''],
     ['Exercise', ''],
     ['Diet', ''],
     ['You', ''],
+    ['You', 'Logbook'],
     ['You', 'Week review'],
     ['You', 'Trends'],
     ['Today', 'Plan week'],
   ] as const) {
     if (tab === 'You') {
       await openYou(page);
-      if (view)
+      if (view === 'Logbook') await page.getByRole('tab', { name: 'Logbook' }).click();
+      else if (view)
         await page
           .locator('#app')
           .getByRole('button', { name: new RegExp(`^${view}`) })
           .click();
     } else {
       await toTab(page, tab);
-      if (view) await page.getByRole('button', { name: view, exact: true }).click();
+      // Today's own Plan week (the top bar has the same shortcut since the owner's navigation, 11 Dec).
+      if (view) await page.locator('#app > :not(.topbar)').getByRole('button', { name: view, exact: true }).click();
     }
     await big();
     expect(await overflow(page), `${tab} ${view}`).toEqual([]);

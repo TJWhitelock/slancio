@@ -21,6 +21,7 @@ import {
 import { cfg, save } from './docs.ts';
 import { emit, subscribe } from './events.ts';
 import { adventYear, DOORS, doorContent, openDoor } from './seasons.ts';
+import { HELD, lsDel, lsPut, readJson } from './storage.ts';
 import { account, confirmed } from './sync.ts';
 
 const rewards = (): Rewards => cfg().rewards ?? {};
@@ -53,10 +54,22 @@ export function bankWeeks(weeks: readonly string[]): void {
 /**
  * Doors opened before the server confirmed the account in this visit, and what they keep, for the account the phone's
  * copy belonged to then. Shown at once, as if saved; saved once the account is confirmed (savedHeld), or dropped if
- * someone else turns out to be signed in. Only in memory: a reload before then forgets them, and the door is simply
- * still there to open.
+ * someone else turns out to be signed in. Kept on the phone too (storage HELD), so a reload before then doesn't forget
+ * a door whose reward said it was in the Logbook (J-int r2 nit 2).
  */
-let held: { who: string; year: number; doors: number[]; kept: string[] } | null = null;
+type Held = { who: string; year: number; doors: number[]; kept: string[] };
+let held: Held | null = readHeld();
+function readHeld(): Held | null {
+  const h = readJson(HELD);
+  return typeof h.who === 'string' && h.who && typeof h.year === 'number' && Number.isInteger(h.year)
+    ? { who: h.who, year: h.year, doors: cleanDoors(h.doors), kept: cleanKept(h.kept) }
+    : null;
+}
+function hold(h: Held | null): void {
+  held = h;
+  if (h) lsPut(HELD, JSON.stringify(h));
+  else lsDel(HELD);
+}
 /** What is held for the account on the phone now (nothing for anyone else). */
 const heldNow = (): typeof held => (held && held.who === account ? held : null);
 
@@ -99,14 +112,14 @@ function store(year: number, doors: readonly number[], add: readonly string[]): 
 export function savedHeld(): void {
   if (!held || !confirmed) return;
   const h = heldNow();
-  held = null;
+  hold(null);
   if (h) store(h.year, h.doors, h.kept);
 }
 // Any change in the app (the account confirmed among them) is a chance to save what is held.
 subscribe(savedHeld);
 /** For unit tests: forget anything held. */
 export function _dropHeldForTest(): void {
-  held = null;
+  hold(null);
 }
 /**
  * Opens door n (after its game, whatever happened in it). Only a door whose date has come opens; one opened before
@@ -124,12 +137,12 @@ export function openAdventDoor(now: Date, n: number): boolean {
   if (next.length === doors.length && !add.length) return true;
   if (!confirmed) {
     const h = heldNow();
-    held = {
+    hold({
       who: account,
       year,
       doors: cleanDoors([...(h?.year === year ? h.doors : []), n]),
       kept: cleanKept([...(h?.kept ?? []), ...add]),
-    };
+    });
     emit();
     return true;
   }

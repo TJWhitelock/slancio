@@ -2,12 +2,11 @@
 // subjects (Phase L5: behind the timer's "···"; the plan is the hero's chip).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { hadIdea, toTab, openSettings } from './shell.ts';
+import { hadIdea, lastWeek, toTab, openSettings, youStudy } from './shell.ts';
 
-/** Monday of this week at a time: the test plan has study from 19:30 to 20:30 on weekdays. */
+/** Monday of last week at a time (lastWeek in shell.ts): the test plan has study from 19:30 to 20:30 on weekdays. */
 function monday(h: number, m: number): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), h, m);
+  return lastWeek(0, h, m);
 }
 async function open(browser: Browser, baseURL: string, user: string, at: [number, number]): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -19,7 +18,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(monday(12, 0)));
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -62,13 +61,12 @@ test('the Study tab timer: a subject, keeps running after a reload, and logs the
   await expect(page.getByRole('button', { name: 'Start timer' })).toBeFocused();
   // The study block is ticked with the real time, and the hours count straight away.
   await expect(page.getByRole('region', { name: 'Study timer' })).toBeVisible();
-  // The week's hours: the tab's top line (L1 r1a #6).
-  const week = page.locator('#app .pagehead .ctx');
-  await expect(week).toContainText('42 min');
   const subj = page.getByRole('region', { name: /By subject/ });
   await expect(subj).toContainText('Subject A');
   await expect(subj).toContainText('42 min');
   await expect(page.getByRole('region', { name: 'Today' }).locator('li.row.done')).toHaveCount(1);
+  // The week's hours: the tab's top line (L1 r1a #6) until the owner's navigation (11 Dec); You's Study tile now.
+  await expect(await youStudy(page)).toContainText('42 min');
   await page.context().close();
 });
 
@@ -100,7 +98,7 @@ test('Today offers the timer for the study block coming up, shows it running, an
   const today = page.getByRole('region', { name: 'Today' });
   await expect(today.locator('li.row.done')).toHaveCount(1);
   await expect(today.locator('li.row')).toHaveCount(1);
-  await expect(page.locator('#app .pagehead .ctx')).toContainText('25 min');
+  await expect(await youStudy(page)).toContainText('25 min');
   await toTab(page, 'Today');
   // Undo puts the timer back, still running.
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
@@ -112,7 +110,7 @@ test('Today offers the timer for the study block coming up, shows it running, an
     .getByRole('button', { name: 'Stop without logging' })
     .click();
   await expect(page.locator('#toast')).toContainText('nothing logged');
-  await expect(page.locator('#app .pagehead .ctx')).toHaveText(/(^| · )0 min\b/);
+  await expect(await youStudy(page)).toHaveText(/^0 min\b/);
   await page.context().close();
 });
 
@@ -165,10 +163,7 @@ test('a timer forgotten earlier in the week shows, says when it started, and can
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: 'studystray@example.com', url: baseURL }]);
   const page = await ctx.newPage();
-  const m = (() => {
-    const n = new Date();
-    return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + 2, 19, 0);
-  })();
+  const m = lastWeek(2, 19, 0);
   await page.clock.install({ time: m });
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });

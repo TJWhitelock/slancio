@@ -1,5 +1,6 @@
 // A made-up profile for the tests. It is the starter plan with names nobody would type, so the tests can tell
 // whose plan is on screen. It holds no real person's data.
+import { iso, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 
 export const MARK = {
@@ -8,8 +9,11 @@ export const MARK = {
   block: 'Fixtureblock Reading',
 } as const;
 
-export function fixtureProfile(): string {
+/** The plan starts on this week's Monday, as the starter plan does, or with `week` on the Monday of that day's week
+ *  (for a test whose phone's clock is in another week). */
+export function fixtureProfile(week?: Date): string {
   const cfg = defaultCfg();
+  if (week) cfg.settings.start = wkStart(iso(week));
   const lowerA = cfg.workouts.lowerA;
   if (!lowerA) throw new Error('starter plan has no lowerA');
   lowerA.name = MARK.workout;
