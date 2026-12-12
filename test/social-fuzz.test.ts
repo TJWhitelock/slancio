@@ -219,7 +219,7 @@ async function check(): Promise<void> {
       j = jwt[i] as string;
     const mine = await call('/api/social', { jwt: j });
     expect(mine.status).toBe(200);
-    expect(mine.text).not.toMatch(/example\.com/);
+    expect(mine.text).not.toContain('example.com');
     const m = JSON.parse(mine.text) as {
       me: { handle: string } | null;
       paused?: { until: number };
@@ -267,7 +267,7 @@ async function check(): Promise<void> {
       continue;
     }
     expect(s.status).toBe(200);
-    expect(s.text).not.toMatch(/example\.com/);
+    expect(s.text).not.toContain('example.com');
     const got = (JSON.parse(s.text).results as { handle: string }[]).map((x) => x.handle).sort();
     const may = t.profiles
       .filter((x) => x.user !== me && x.findable === 1 && x.until === null && !t.blocked(me, x.user))
