@@ -37,6 +37,10 @@ export function Misfits({ meals, prefs }: { meals: LibMeal[]; prefs: MealPrefs }
   );
 }
 
+/** What the ideas' pages say while meal suggestions are off. */
+export const SUGGESTIONS_OFF =
+  'Meal suggestions are off, so there are no meal ideas. Logging what you eat still works. Switch them on in Settings › Diet.';
+
 /** A day's name in the week of ideas: "Today", "Tomorrow", or "Thursday 10 Dec". */
 const dayTitle = (d: string): string =>
   d === today() ? 'Today' : d === addD(today(), 1) ? 'Tomorrow' : `${dayFull(dow(d))} ${fmtS(d)}`;
@@ -59,6 +63,16 @@ export function MealPlan(): ReactNode {
     );
   const ideas = mealIdeas(),
     week = ideaWeek(c, ideas.prefs, today(), readDay, ideas.st);
+  // Meal suggestions off (Phase L6): no week of ideas, and nothing to pin a ready-made week into.
+  if (!week.shown)
+    return (
+      <>
+        <NavBar title="Meal ideas" />
+        <section className="card">
+          <p className="m0">{SUGGESTIONS_OFF}</p>
+        </section>
+      </>
+    );
   return (
     <>
       <NavBar title="Meal ideas" />

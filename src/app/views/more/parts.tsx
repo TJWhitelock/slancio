@@ -35,3 +35,26 @@ export function Choices<T extends string | number>(p: {
     </ChoiceRows>
   );
 }
+
+/** A switch row that saves when flipped. */
+export function Switch(p: { id: string; title: string; sub: string; on: boolean; flip: () => void }): ReactNode {
+  return (
+    <button
+      type="button"
+      className="row rowb"
+      role="switch"
+      aria-checked={p.on}
+      aria-labelledby={`${p.id}-t`}
+      aria-describedby={`${p.id}-d`}
+      onClick={p.flip}
+    >
+      <span className="lbl">
+        <span className="what" id={`${p.id}-t`}>
+          {p.title}
+        </span>
+        <small id={`${p.id}-d`}>{p.sub}</small>
+      </span>
+      <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
+    </button>
+  );
+}

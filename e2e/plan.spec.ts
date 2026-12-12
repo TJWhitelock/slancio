@@ -4,12 +4,11 @@
 // the shopping list), the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { finishWorkout, openSettings } from './shell.ts';
+import { finishWorkout, lastWeek, openSettings } from './shell.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, m);
+  return lastWeek(plus, h, m);
 }
 const iso = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -290,11 +289,12 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await expect(page.locator('.ideaday').first()).toContainText('Greek yoghurt, fruit and granola');
   // An allergy to milk: the pinned yoghurt is never shown again, anywhere in the week (and the pin says why).
   await settings(page, /^Meal preferences/);
-  // Anything and Pescatarian stay, and it says the built-in ideas are vegetarian (I-int r1a decision).
+  // The diet type picker (Phase L6, deliberately: it replaced "Built-in ideas are all vegetarian."), from today.
   await expect(page.getByRole('radio', { name: 'Pescatarian' })).toBeVisible();
-  await expect(page.locator('#app')).toContainText('Built-in ideas are all vegetarian.');
+  await expect(page.locator('#app')).toContainText('Changes apply from today. Days gone by keep what they had.');
   await page.getByRole('button', { name: 'Milk', exact: true }).click();
-  await expect(page.locator('#app')).toContainText('Not shown: it has an allergen you picked');
+  // The pin is kept and flagged (Phase L6's wording, deliberately).
+  await expect(page.locator('#app')).toContainText('Not shown · Has milk');
   await page.goto('/#food/ideas');
   await expect(page.locator('#app')).not.toContainText('Greek yoghurt, fruit and granola');
   // A food to leave out: its ideas go too.
@@ -473,6 +473,10 @@ test('a day and a week gone by show the targets they had: Today’s protein figu
   // The week view: last Monday's hour is the whole of its day's share (seven hours a week then), not half.
   await page.goto('/#you/week');
   await page.getByRole('button', { name: 'Previous week' }).click();
-  await expect(page.locator('tr.s-study td').first().locator('.fill')).toHaveAttribute('style', /--p: ?100%/);
+  // (Monday is the first row since the small fixes, 11 Dec: a day to a row, study a column.)
+  await expect(page.locator('table.weekgrid tbody tr').first().locator('td.s-study .fill')).toHaveAttribute(
+    'style',
+    /--p: ?100%/,
+  );
   await page.context().close();
 });

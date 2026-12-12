@@ -3,11 +3,11 @@
 // adding to the day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { lastWeek } from './shell.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, m);
+  return lastWeek(plus, h, m);
 }
 async function open(browser: Browser, baseURL: string, user: string, at: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -16,7 +16,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('Import a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
@@ -320,7 +320,7 @@ test('other days read kindly: the weekday, what was ticked off, or what is plann
   const page = await ctx.newPage();
   await page.clock.setFixedTime(day(2, 9));
   await page.goto('/');
-  const prof = JSON.parse(fixtureProfile());
+  const prof = JSON.parse(fixtureProfile(day(0, 12)));
   const c = prof.docs.cfg.data;
   for (const k of Object.keys(c.schedule))
     c.schedule[k] = [{ id: `w${k}`, s: '07:00', e: '', label: 'Wake up', kind: 'note' }];

@@ -2,7 +2,6 @@
 // exams of every study plan as each day had them; L6's protein guide counts L4's cardio plan; the Planner's hidden meal
 // windows come from L6's moved meal blocks while L4's split and L5's study blocks stay; eating and classes follow
 // training's dates while study follows the exam of any plan. Made-up plans and days only.
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveExam } from '../src/app/lib/changes/study.ts';
 import { setFollow } from '../src/app/lib/changes/exercise.ts';
@@ -196,28 +195,8 @@ describe('eating and classes follow training’s dates; study follows the exam o
   });
 });
 
-// Phase L5 (screens), deliberately changed: with several plans the top line counts them and the week ("2 plans · …"), as
-// the design has it; each plan's card under it counts down to its own exams (test/studyui-L5.test.ts).
-describe('Study’s top line counts the study plans (L1 TODO(L5), then L5 screens)', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(`${D(10)}T12:00:00`));
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-  it('the plans and the week, with no exam and no dated study goal, before and after each exam', async () => {
-    const { contextLine } = (await import(
-      /* @vite-ignore */ fileURLToPath(new URL('../src/app/components/TopBar.tsx', import.meta.url))
-    )) as { contextLine: (tab: string, t?: string) => string };
-    setDocs({}, (c) => {
-      c.goals = { v: 1, training: { kind: 'ongoing' }, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
-    });
-    const c = cleanCfg(cfg());
-    putPlanDoc(withHistory(c, { ...c, settings: withStudyPlans(c.settings, plans(D(200), D(40)), MON) }, MON));
-    for (const d of [D(10), D(40), D(41)]) expect(contextLine('study', d), d).toMatch(/^2 plans · .+ this week$/);
-  });
-});
+// Study's top line ("2 plans · … this week", Phase L5) went with the owner's navigation (11 Dec), deliberately: the top
+// bar has the tab's name and shortcuts; the week's study is You's Study tile (test/nav-you.test.ts, studyui-L5.test.ts).
 
 // Keep the module's docs clean for whatever runs next in this worker.
 afterEach(() => {

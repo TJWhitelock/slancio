@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type Ref,
   useEffect,
   useReducer,
   useRef,
@@ -77,9 +78,9 @@ function useRound<S, V extends ViewBase>(
 }
 
 /** What a screen reader hears: the game's latest announcement, written afresh each time it says something new. */
-function Say({ v }: { v: ViewBase }): ReactNode {
+function Say({ v, at }: { v: ViewBase; at?: Ref<HTMLParagraphElement> }): ReactNode {
   return (
-    <p className="sr" aria-live="polite">
+    <p className="sr" aria-live="polite" ref={at}>
       <span key={v.sayId}>{v.say}</span>
     </p>
   );
@@ -118,9 +119,8 @@ function CatchBoard({ seed, skin, calm, after, skip }: BoardProps): ReactNode {
     if (!r?.width) return;
     send({ k: 'point', x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
   };
-  if (v.phase === 'done') return <Result v={v} send={send} after={after} />;
   return (
-    <>
+    <Round v={v} send={send} after={after}>
       <div
         ref={board}
         className={`gboard catch${v.animate ? ' anim' : ''}`}
@@ -181,9 +181,8 @@ function CatchBoard({ seed, skin, calm, after, skip }: BoardProps): ReactNode {
       <p className="gstat num">
         {v.calm ? `${v.itemsLeft ?? 0} to go` : `${v.secondsLeft ?? 0} s left`} · {v.caught} caught
       </p>
-      <Say v={v} />
       {skip}
-    </>
+    </Round>
   );
 }
 
@@ -218,9 +217,8 @@ function Grid(p: {
 
 function PairsBoard({ seed, skin, calm, after, skip }: BoardProps): ReactNode {
   const [v, send] = useRound(pairs, seed, skin, calm);
-  if (v.phase === 'done') return <Result v={v} send={send} after={after} />;
   return (
-    <>
+    <Round v={v} send={send} after={after}>
       <Grid
         cols={v.cols}
         rows={v.rows}
@@ -236,17 +234,15 @@ function PairsBoard({ seed, skin, calm, after, skip }: BoardProps): ReactNode {
       <p className="gstat num">
         {v.found} of {v.pairs} pairs{v.secondsLeft === null ? '' : ` · ${v.secondsLeft} s left`}
       </p>
-      <Say v={v} />
       {skip}
-    </>
+    </Round>
   );
 }
 
 function HuntBoard({ seed, skin, calm, after, skip }: BoardProps): ReactNode {
   const [v, send] = useRound(hunt, seed, skin, calm);
-  if (v.phase === 'done') return <Result v={v} send={send} after={after} />;
   return (
-    <>
+    <Round v={v} send={send} after={after}>
       <Grid
         cols={v.cols}
         rows={v.rows}
@@ -265,14 +261,40 @@ function HuntBoard({ seed, skin, calm, after, skip }: BoardProps): ReactNode {
         {/* The ringed row, said in words too, so the ring never looks like a selection (J-int r1a #4). */}
         {v.hint === null ? '' : ` · Try row ${v.hint + 1}`}
       </p>
-      <Say v={v} />
       {skip}
+    </Round>
+  );
+}
+
+/**
+ * A round on screen: its board while it is played, then its result. The live region stays the same element throughout,
+ * so the result's line is said by the region that spoke during the game, while the focus reads the result's heading
+ * once (J-int r2 nit 3). After Play again the focus goes to the start of the new round: the basket, or the first card or
+ * hiding place.
+ */
+function Round(p: { v: ViewBase; send: (i: Input) => void; after: ReactNode; children: ReactNode }): ReactNode {
+  const { v, send } = p;
+  const say = useRef<HTMLParagraphElement>(null),
+    again = useRef(false);
+  useEffect(() => {
+    if (!again.current || v.phase !== 'play') return;
+    again.current = false;
+    say.current?.parentElement?.querySelector<HTMLElement>('.gboard, .gcell')?.focus();
+  });
+  const replay = (): void => {
+    again.current = true;
+    send({ k: 'replay' });
+  };
+  return (
+    <>
+      {v.phase === 'done' ? <Result v={v} again={replay} after={p.after} /> : p.children}
+      <Say v={v} at={say} />
     </>
   );
 }
 
 /** The end of a round: a kind line and "Play again". There is nothing to lose. */
-function Result({ v, send, after }: { v: ViewBase; send: (i: Input) => void; after: ReactNode }): ReactNode {
+function Result({ v, again, after }: { v: ViewBase; again: () => void; after: ReactNode }): ReactNode {
   // The cell or button last tapped has gone with the board: the focus goes to the result, not the page (J-int r1a #2).
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -280,14 +302,14 @@ function Result({ v, send, after }: { v: ViewBase; send: (i: Input) => void; aft
   }, []);
   return (
     <div className="gresult">
-      <div role="status">
+      <div>
         <h3 ref={head} tabIndex={-1}>
           {v.result?.title}
         </h3>
         <p className="m0">{v.result?.line}</p>
       </div>
       {after}
-      <button type="button" className="btn tonal" onClick={() => send({ k: 'replay' })}>
+      <button type="button" className="btn tonal" onClick={again}>
         Play again
       </button>
     </div>

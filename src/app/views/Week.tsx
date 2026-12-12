@@ -1,7 +1,7 @@
-// The week at a glance, Week review on You (Phase L1; it was on Progress): a grid of the seven days by area (plan,
-// training, food, move, study), each day drawn as a fill of what is done (review L6), and the week's targets against
-// what is done so far. Tapping a day opens it on Today. Planning the week as Normal, Busy or Away moved to Plan week
-// (PlanWeek), opened from Today.
+// The week at a glance, Week review on You (Phase L1; it was on Progress): a grid of the seven days (a row each) by
+// area (plan, training, food, move, study), each day drawn as a fill of what is done (review L6), and the week's
+// targets against what is done so far. Tapping a day opens it on Today. Planning the week as Normal, Busy or Away moved
+// to Plan week (PlanWeek), opened from Today.
 import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
 import { weekStudy } from '../lib/dated.ts';
@@ -76,7 +76,12 @@ export function Week(): ReactNode {
     targets = weekTargets(d),
     // The week as it was (Phase I): study tracked then, and that week's target.
     { on: study, dayShare } = weekStudy(d),
-    thisWeek = ws === wkStart(t);
+    thisWeek = ws === wkStart(t),
+    // The areas across the top: the parts tracked, then study.
+    cols = [
+      ...parts.map((p) => ({ k: p, l: PARTS.find((x) => x.k === p)?.l ?? '' })),
+      ...(study ? [{ k: 'study', l: 'Study' }] : []),
+    ];
   useRefocus();
   // Changing week or day redraws the page: put the focus back on the same arrow, the heading, or the day opened.
   const goDay = (x: string) =>
@@ -98,45 +103,48 @@ export function Week(): ReactNode {
       )}
       <section className="tsec weekgrid-card" aria-label="Each day">
         <div className="surf weekgrid-wrap">
+          {/* A day to a row, so each day's button is the width of its column and at least 44px each way (small
+              fixes, 11 Dec): seven columns across a phone were 37px wide at 390px and 27px at 320px. */}
           <table className="weekgrid">
             <caption className="sr">The week by day: what was done out of what was planned</caption>
             <thead>
               <tr>
                 <td />
-                {days.map((x) => (
-                  <th key={x.d} scope="col" className={x.d === t ? 'today' : undefined}>
-                    <button type="button" onClick={goDay(x.d)} aria-current={x.d === t ? 'date' : undefined}>
-                      <span className="full">{dayName(dow(x.d))}</span>
-                      <span className="short" aria-hidden="true">
-                        {dayName(dow(x.d)).slice(0, 1)}
-                      </span>{' '}
-                      <b className="num">{Number(x.d.slice(8))}</b>
-                      <span className="sr"> {fmtD(x.d).split(' ').slice(2).join(' ')}</span>
-                    </button>
+                {cols.map((c) => (
+                  <th key={c.k} scope="col">
+                    <span className="full">{c.l}</span>
+                    <span className="short" aria-hidden="true">
+                      {c.l.slice(0, 1)}
+                    </span>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {parts.map((p) => (
-                <tr key={p} className={`s-${p}`}>
-                  <th scope="row">{PARTS.find((x) => x.k === p)?.l}</th>
-                  {days.map((x) => {
+              {days.map((x) => (
+                <tr key={x.d}>
+                  <th scope="row" className={x.d === t ? 'today' : undefined}>
+                    <button type="button" onClick={goDay(x.d)} aria-current={x.d === t ? 'date' : undefined}>
+                      <span>{dayName(dow(x.d))}</span> <b className="num">{Number(x.d.slice(8))}</b>
+                      <span className="sr"> {fmtD(x.d).split(' ').slice(2).join(' ')}</span>
+                    </button>
+                  </th>
+                  {parts.map((p) => {
                     const c = x.parts[p];
                     if (x.off)
                       return (
-                        <td key={x.d} className="off">
+                        <td key={p} className={`s-${p} off`}>
                           Off
                         </td>
                       );
                     if (!c?.total || x.before)
                       return (
-                        <td key={x.d} className="none">
+                        <td key={p} className={`s-${p} none`}>
                           {NONE}
                         </td>
                       );
                     return (
-                      <td key={x.d} className={`${cls(c.done, c.total)}${x.future ? ' future' : ''}`}>
+                      <td key={p} className={`s-${p} ${cls(c.done, c.total)}${x.future ? ' future' : ''}`}>
                         <Fill f={c.done / c.total} />
                         <span className="sr">
                           {c.done} of {c.total}
@@ -145,13 +153,8 @@ export function Week(): ReactNode {
                       </td>
                     );
                   })}
-                </tr>
-              ))}
-              {study ? (
-                <tr className="s-study">
-                  <th scope="row">Study</th>
-                  {days.map((x) => (
-                    <td key={x.d} className={x.off && !x.study ? 'off' : x.study ? 'full study' : 'none'}>
+                  {study ? (
+                    <td className={`s-study ${x.off && !x.study ? 'off' : x.study ? 'full study' : 'none'}`}>
                       {x.study ? (
                         <>
                           {/* Filled against a day's share of the weekly target (all of it without a target). */}
@@ -164,9 +167,9 @@ export function Week(): ReactNode {
                         NONE
                       )}
                     </td>
-                  ))}
+                  ) : null}
                 </tr>
-              ) : null}
+              ))}
             </tbody>
           </table>
         </div>

@@ -10,7 +10,7 @@ import { RowBtn } from '../components/ui.tsx';
 import * as A from '../lib/actions.ts';
 import { festiveUnlocked, openAdventDoor, openedDoors, seasonalOn } from '../lib/rewards.ts';
 import { adventDoors, adventYear, type Door, doorContent, londonDate, type Reward, seasonOn } from '../lib/seasons.ts';
-import { back, go, showDoor, ui } from '../lib/ui.ts';
+import { back, dropDoor, go, showDoor, ui } from '../lib/ui.ts';
 import { today } from '../../shared/model/dates.ts';
 import { appearanceOf } from '../../shared/model/defaults.ts';
 import { cfg } from '../lib/docs.ts';
@@ -84,6 +84,16 @@ export function AdventPage(): ReactNode {
   useEffect(() => {
     if (showing.endsWith('reward')) head.current?.focus({ preventScroll: true });
   }, [showing]);
+  // A door that can't be played (still to come, the calendar shut, or Seasonal fun off) shows the doors, or what is
+  // said instead: its address goes too, so the first Back leaves the calendar (J-int r2 nit 1).
+  const playable =
+    shown !== null &&
+    seasonalOn() &&
+    openedDoors(now) !== null &&
+    (adventDoors(now, [])?.[shown - 1]?.state ?? 'locked') !== 'locked';
+  useEffect(() => {
+    if (shown !== null && !playable) dropDoor();
+  });
   if (!seasonalOn())
     return (
       <>

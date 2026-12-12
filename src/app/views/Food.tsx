@@ -4,11 +4,13 @@ import { SLOTS } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
 import { dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { mealIdeas } from '../lib/ideas.ts';
+import { suggestionsOn } from '../lib/diet.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { cfg, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
+import { words } from '../lib/words.ts';
 import { Acc, RowBtn, Tile } from '../components/ui.tsx';
 import { Group } from './more/parts.tsx';
 import { Ghost, NumberTiles, type NumTile } from '../components/Charts.tsx';
@@ -33,7 +35,7 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
             action={
               // Adding food is the hero's button; ideas are the next useful step on an empty week (when meals are
               // planned here: MyFitnessPal mode has no meal ideas).
-              trackingOn(d).food === 'meals' ? (
+              trackingOn(d).food === 'meals' && suggestionsOn(cfg(), d) ? (
                 <button type="button" className="btn sm tonal" onClick={() => go('more', 'mealplan')}>
                   See meal ideas
                 </button>
@@ -175,10 +177,17 @@ function EatHero({ d }: { d: string }): ReactNode {
     // MyFitnessPal totals can leave out protein or calories: say so, rather than show them as 0.
     mfp = readDay(d).mfp,
     noP = mfp != null && mfp.p == null,
-    noK = mfp != null && mfp.kcal == null;
+    noK = mfp != null && mfp.kcal == null,
+    // Phase L6: meals logged from a protein-only idea have no calories, so the day's calories are short by them;
+    // that is said apart from meals with no numbers at all.
+    meals = SLOTS.map((x) => readDay(d).meals?.[x]).filter((m) => m?.done),
+    unknown = ft.nokcal ? meals.filter((m) => m?.nokcal).length : 0,
+    noMacros = meals.some((m) => m?.nomac || m?.out);
   const sub = [
     kcalOn ? (noK ? 'Calories not entered' : `${Math.round(ft.kcal)}${s.kcal > 0 ? ` of ${s.kcal}` : ''} kcal`) : '',
-    ft.mfp ? 'From MyFitnessPal' : ft.est ? 'An estimate: a meal has no macros' : '',
+    ft.mfp ? 'From MyFitnessPal' : '',
+    !ft.mfp && unknown && kcalOn ? `Calories not known for ${words(unknown)} ${unknown === 1 ? 'meal' : 'meals'}` : '',
+    !ft.mfp && (unknown ? noMacros : ft.est) ? 'An estimate: a meal has no macros' : '',
   ].filter(Boolean);
   return (
     <section className="card hero tabhero eathero" aria-labelledby="eh-o">
@@ -277,7 +286,9 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <small className="foot">Your MyFitnessPal totals count today; meals logged here are your own record.</small>
         ) : null}
       </section>
-      {tr.food === 'meals' && !day ? <MealRows /> : null}
+      {/* The ways to the week ahead's ideas and shopping list: from today on only. Meal suggestions off (Phase L6):
+          logging only, so no way to ideas or a list made from them. */}
+      {tr.food === 'meals' && !day && d >= today() && suggestionsOn(cfg(), d) ? <MealRows /> : null}
       <section className="tsec" aria-labelledby="ae-h">
         <div className="secth">
           <h2 id="ae-h">Anything else</h2>

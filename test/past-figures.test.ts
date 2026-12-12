@@ -10,8 +10,8 @@
 //   shown, rows and all), and after another later change.
 // Screens: Today, Eat (Diet) and Train (Exercise), and the day pages of Exercise and Diet (L1 r1), for every day up to
 // today, the week view (Week review) and Plan week
-// for every week, Study, Trends (every range; Progress's charts since Phase L1), You, the top line of each tab, and
-// the Logbook (its page, each day's stamps, each week good or not, the line's points and the
+// for every week, Study, Trends (every range; Progress's charts since Phase L1), the You tab (its last 12 weeks, this
+// week and the 12-week trends; the owner's navigation, 11 Dec), the top bar of each tab, and the Logbook (You's second view, each day's stamps, each week good or not, the line's points and the
 // shelf; J-int r1b #1), with an exam gone by or to come. The plan's edits cover every dated part: each number target,
 // the areas tracked, the rows shown, the weigh-in days, the habits (added, removed, renamed, counted), the weekly
 // schedule, the exam date and easing before it, the exercise plan (a split and the cardio plan, Phase L4), the study
@@ -76,9 +76,9 @@ const V: Record<
   | 'Week'
   | 'Trends'
   | 'Train'
-  | 'PageHead'
-  | 'LogbookPage'
-  | 'YouPage'
+  | 'TopBar'
+  | 'LogbookView'
+  | 'YouTab'
   | 'PlanWeekPage'
   | 'ExerciseDayPage'
   | 'DietDayPage',
@@ -100,16 +100,16 @@ beforeAll(async () => {
   // Phase L1: Progress's charts are Trends (a page of You); the lifts are on Exercise and the food by week on Diet,
   // which are rendered below with them. You and Plan week are new screens with figures of their own.
   await load('Progress.tsx', 'Trends');
-  await load('You.tsx', 'YouPage');
+  await load('You.tsx', 'YouTab');
   await load('PlanWeek.tsx', 'PlanWeekPage');
   await load('views/train/Home.tsx', 'Train');
   // L1 r1b #1: a day other than today has pages of its own in Exercise and Diet, opened from Today.
   await load('views/train/Home.tsx', 'ExerciseDayPage');
   await load('Food.tsx', 'DietDayPage');
-  // The top of each tab, with its one line (Today's good weeks, Exercise's week, Study's hours, Diet's protein).
-  await load('components/TopBar.tsx', 'PageHead');
+  // The top bar of each tab (its name and shortcuts; the one line it had went with the owner's navigation, 11 Dec).
+  await load('components/TopBar.tsx', 'TopBar');
   // Phase J's Logbook: good weeks, the 14-day line, the study shelf and every stamp (J-int r1b #1).
-  await load('Logbook.tsx', 'LogbookPage');
+  await load('Logbook.tsx', 'LogbookView');
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T20:30:00`));
 });
@@ -541,10 +541,11 @@ function screens(): Record<string, string> {
     out[`Trends ${range}`] = html(V.Trends);
   }
   setUi({ range: '1m' });
-  out.You = html(V.YouPage);
-  for (const tab of ['today', 'gym', 'study', 'food'] as const) {
+  setUi({ you: 'progress' });
+  out.You = html(V.YouTab);
+  for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
     setUi({ tab });
-    out[`Head ${tab}`] = html(V.PageHead);
+    out[`Head ${tab}`] = html(V.TopBar);
   }
   setUi({ tab: 'today' });
   delete ui.open['eat-more'];
@@ -552,7 +553,7 @@ function screens(): Record<string, string> {
   // today is checked against every day and week gone by: each day's stamps, each week good or not, and the line's
   // points. The page keeps its good weeks for one version of the store: a new version, as every change makes.
   emit();
-  out.Logbook = html(V.LogbookPage);
+  out.Logbook = html(V.LogbookView);
   const src = appSource(TODAY),
     gw = goodWeeks(src);
   for (const s of stamps(src, gw.weeks)) out[`${s.d} Stamps`] = `${out[`${s.d} Stamps`] ?? ''}${s.id} ${s.label}|`;
@@ -834,9 +835,10 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
     expect(norm(html(V.Today))).toBe(norm(was));
   });
 
-  it('the good weeks at the top of Today count weeks gone by as they were, frozen or not (Phase L1)', () => {
+  // The owner's navigation (11 Dec): the line moved from the top of Today to the profile row of the You tab.
+  it('the good weeks on You count weeks gone by as they were, frozen or not (Phase L1)', () => {
     // Every day for ten weeks a habit done, on days with nothing else planned: the plan's own habit then, removed from
-    // the plan three weeks ago (and since then some study done too). Today's line counts the good weeks, back into
+    // the plan three weeks ago (and since then some study done too). You's line counts the good weeks, back into
     // the days compacted. (It replaced the streak, which counted the same days.)
     const days: Record<string, Day> = {};
     for (const d of DAYS)
@@ -863,7 +865,7 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
     const head = (): string => {
       setUi({ tab: 'today', date: TODAY });
       emit();
-      return html(V.PageHead);
+      return /<span class="gw num">[^<]*<\/span>/.exec(html(V.YouTab))?.[0] ?? '';
     };
     const was = head();
     expect(was).toMatch(/>\d+ good weeks?( · \d+ in a row)?</);

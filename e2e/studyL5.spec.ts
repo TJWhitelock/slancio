@@ -3,10 +3,10 @@
 // timer, days gone by unchanged, and the names a screen reader hears. Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup } from './fixture.ts';
-import { openSettings, toTab } from './shell.ts';
+import { lastWeek, openSettings, toTab } from './shell.ts';
 import { pickDate } from './pick.ts';
 
-/** This week's Wednesday (or `dayOffset` from Monday) at a time: the fixture has study from 19:30 to 20:30 on weekdays. */
+/** This week's Monday plus `dayOffset` days at a time: the fixture has study from 19:30 to 20:30 on weekdays. */
 function weekday(dayOffset: number, h: number, m: number): Date {
   const n = new Date();
   return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + dayOffset, h, m);
@@ -37,7 +37,9 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const wed = weekday(2, 12, 0),
+  // Last week's Wednesday: it has a Monday before it on any day the test runs, and its saves are never refused as ahead
+  // of the server's clock (which would show "Not saving" on Today, in the text compared at the end).
+  const wed = lastWeek(2, 12, 0),
     page = await open(browser, baseURL, 'studyplans@example.com', wed);
   // Monday, a day gone by, as Today shows it before any plan changes.
   await page.locator('.daynav .dayb').first().tap();
@@ -63,7 +65,8 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   const spanish = plans.locator('.plancard', { hasText: 'Spanish' });
   await expect(spanish).toContainText('Daily · 30 min · no exam');
   await expect(spanish).toContainText('0 of 30 min today');
-  await expect(page.locator('#app .pagehead .ctx')).toHaveText(/^2 plans · .+ this week$/);
+  // The tab's "2 plans · … this week" line went with the owner's navigation (11 Dec): the week's study is You's tile.
+  await expect(page.locator('#app .topbar')).toHaveText('Study');
   // Nothing of Spanish is planned today: "Plan it" goes to Plan week.
   await spanish.getByRole('button', { name: 'Plan it for Spanish, 30 min not planned' }).tap();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan week' })).toBeVisible();

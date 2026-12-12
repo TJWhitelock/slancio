@@ -51,13 +51,13 @@ beforeAll(async () => {
   await load('views/Today.tsx', 'Today');
   await load('views/Week.tsx', 'WeekReviewPage');
   await load('views/PlanWeek.tsx', 'PlanWeekPage');
-  await load('views/You.tsx', 'YouPage');
+  await load('views/You.tsx', 'YouTab');
   await load('views/Study.tsx', 'Study');
   await load('views/Progress.tsx', 'Trends');
   await load('views/Progress.tsx', 'LiftsSection');
   await load('views/Progress.tsx', 'MacroSection');
   await load('views/today/Hero.tsx', 'Hero');
-  await load('components/TopBar.tsx', 'PageHead');
+  await load('components/TopBar.tsx', 'TopBar');
   await load('components/sheets/day.tsx', 'BlockMenuSheet');
   await load('components/sheets/day.tsx', 'ExtraSheet');
 });
@@ -264,32 +264,33 @@ describe('r1a #5, r1b #2: the lifts and the food by week have their ranges, and 
   });
 });
 
-describe('r1a #6: the top line never repeats what is under it', () => {
-  it('Diet: the week’s protein days, not today’s protein (the hero)', () => {
-    setUi({ tab: 'food' });
-    const h = html('PageHead');
-    expect(h).toMatch(/>\d+ of 7 protein days this week</);
-    expect(h).not.toContain('g protein today');
-  });
-  it('Exercise with no dated goal: the last workout, not the programme (its row) or the week (the card)', () => {
-    setUi({ tab: 'gym' });
-    expect(html('PageHead')).toMatch(/<p class="ctx num"><\/p>/);
+// The owner's navigation (11 Dec), deliberately: the top line went (the top bar has the tab's name and shortcuts).
+// The week's figures it had are You's "this week" tiles; Exercise's "Last workout" is on its History page only.
+describe('r1a #6, then the owner’s navigation: no top line; the week’s figures are on You', () => {
+  it('has no line in any top bar', () => {
     useDocs({ [MON2]: { gym: { choice: 'upper', done: true, sets: { 0: [{ w: 40, r: 8 }] } } } });
-    expect(html('PageHead')).toContain('>Last workout Mon 23 Nov<');
-    useDocs({ [TUE2]: { gym: { choice: 'upper', done: true, sets: { 0: [{ w: 40, r: 8 }] } } } });
-    expect(html('PageHead')).toContain('>Last workout yesterday<');
+    for (const tab of ['today', 'gym', 'study', 'food'] as const) {
+      setUi({ tab });
+      const h = html('TopBar');
+      expect(h, tab).not.toMatch(/this week|Last workout|good week|protein/);
+    }
   });
-  it('Study: the week’s hours are the line, with no "This week" tile under it', () => {
+  it('has the week’s protein days, workouts and study on You', () => {
+    const h = html('YouTab');
+    expect(h).toMatch(/<dt>Protein<\/dt><dd class="num"><b>\d+ of 7<\/b> <small>days on target<\/small>/);
+    expect(h).toMatch(/<dt>Workouts<\/dt><dd class="num"><b>\d+ of \d+<\/b> <small>this week<\/small>/);
+    expect(h).toMatch(/<dt>Study<\/dt><dd class="num"><b>[^<]+<\/b> <small>(of [^<]+|this week)<\/small>/);
+  });
+  it('Study: still no "This week" tile on the tab', () => {
     setUi({ tab: 'study' });
-    expect(html('PageHead')).toMatch(/this week</);
     expect(html('Study')).not.toContain('<dt>This week</dt>');
   });
 });
 
 describe('r1a #7, r1b #4: You', () => {
-  it("gives the Diet tile a target, and says there's nothing to count before anything is logged", () => {
-    const h = html('YouPage');
-    expect(h).toContain('/ 7 protein days');
+  it("gives the protein tile a target, and says there's nothing to count before anything is logged", () => {
+    const h = html('YouTab');
+    expect(h).toContain('days on target');
     expect(h).toContain('Nothing to count yet');
     expect(h).not.toMatch(/\d+ of \d+ days</);
   });

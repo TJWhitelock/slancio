@@ -85,6 +85,44 @@ describe('loading from the account', () => {
     expect(docs.readDay('2026-11-20').brisk).toBeUndefined();
     expect(ls.getItem('plantracker:m-2026-11')).toBeNull();
   });
+  it.each([
+    ['someone else signs in: the previous person’s reminders stop on this phone', 'sam@example.com', 1],
+    ['the same person signs in again: they carry on', 'alex@example.com', 0],
+    [
+      'the same person under a new account name (deleted or restored elsewhere): theirs, so they carry on',
+      'alEx@example.com',
+      0,
+    ],
+  ] as const)('reminders when %s', async (_, user, stops) => {
+    // An earlier test's own switch of account may still be loading notify.ts: let it, then start afresh.
+    await vi.dynamicImportSettled();
+    vi.resetModules();
+    const unsubscribeOnly = vi.fn(async () => {});
+    vi.doMock('../src/app/lib/notify.ts', () => ({ unsubscribeOnly }));
+    ls.setItem('plantracker:who', 'alex@example.com');
+    fakeServer([ok({ user, docs: {} })]);
+    const { sync } = await load();
+    await sync.pull();
+    expect(sync.account).toBe(user);
+    // notify.ts is loaded only when needed: wait for it.
+    if (stops) await vi.waitFor(() => expect(unsubscribeOnly).toHaveBeenCalledTimes(1));
+    await vi.dynamicImportSettled();
+    expect(unsubscribeOnly).toHaveBeenCalledTimes(stops);
+    vi.doUnmock('../src/app/lib/notify.ts');
+  });
+  it('a first sign-in on a phone with no one’s copy stops nothing', async () => {
+    // An earlier test's own switch of account may still be loading notify.ts: let it, then start afresh.
+    await vi.dynamicImportSettled();
+    vi.resetModules();
+    const unsubscribeOnly = vi.fn(async () => {});
+    vi.doMock('../src/app/lib/notify.ts', () => ({ unsubscribeOnly }));
+    fakeServer([ok({ user: 'sam@example.com', docs: {} })]);
+    const { sync } = await load();
+    await sync.pull();
+    await vi.dynamicImportSettled();
+    expect(unsubscribeOnly).not.toHaveBeenCalled();
+    vi.doUnmock('../src/app/lib/notify.ts');
+  });
   it('calls it offline only when there is no answer, and "not saving" when the server answers badly', async () => {
     fakeServer([down(), ok({ error: 'boom' }, 500)]);
     const { sync } = await load();
@@ -240,6 +278,53 @@ describe('rewards never bring back an old plan (J-int r1b #2)', () => {
       data: { settings: { goal: 'edited on the other device' }, rewards: { advent: { v: 1, year: 2026, doors: [9] } } },
     });
     expect(docs.cfg().settings.goal).toBe('edited on the other device');
+  });
+  it('a door opened before the account is confirmed is still opened after a reload, and saved once it is', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 100, data: plan('phone copy') }));
+    ls.setItem('plantracker:sv', JSON.stringify({ cfg: 100 }));
+    const dec9 = new Date('2026-12-09T12:00:00Z');
+    // Opened offline, then the app is closed and opened again (still offline at first).
+    await load();
+    expect((await import('../src/app/lib/rewards.ts')).openAdventDoor(dec9, 9)).toBe(true);
+    vi.resetModules();
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 300, data: plan('edited on the other device') } } }),
+      ok({ ok: true, t: 301 }),
+    ]);
+    const { sync, docs } = await load();
+    const rewards = await import('../src/app/lib/rewards.ts');
+    expect(rewards.openedDoors(dec9)).toEqual([9]);
+    // And its stamp, which its reward card said is in the Logbook.
+    const r = (await import('../src/app/lib/seasons.ts')).doorContent(9, 2026).reward;
+    expect(r.kind === 'stamp' && rewards.kept()).toContain(r.kind === 'stamp' ? r.id : 'a stamp');
+    await sync.pull();
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls[1]?.body).toMatchObject({
+      base: 300,
+      data: { settings: { goal: 'edited on the other device' }, rewards: { advent: { v: 1, year: 2026, doors: [9] } } },
+    });
+    expect(docs.cfg().rewards?.advent).toEqual({ v: 1, year: 2026, doors: [9] });
+  });
+  it('a door held over a reload never reaches someone else’s account, and is forgotten', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 100, data: plan('phone copy') }));
+    const dec9 = new Date('2026-12-09T12:00:00Z');
+    await load();
+    (await import('../src/app/lib/rewards.ts')).openAdventDoor(dec9, 9);
+    vi.resetModules();
+    const calls = fakeServer([ok({ user: 'sam@example.com', docs: { cfg: { t: 5, data: plan('sam') } } })]);
+    const { sync, docs } = await load();
+    const rewards = await import('../src/app/lib/rewards.ts');
+    await sync.pull();
+    await vi.runOnlyPendingTimersAsync();
+    expect(calls).toHaveLength(1);
+    expect(docs.cfg().rewards).toBeUndefined();
+    expect(rewards.openedDoors(dec9)).toEqual([]);
+    // Nothing of it is left on the phone either.
+    expect(Array.from({ length: ls.length }, (_, i) => ls.getItem(ls.key(i) ?? '') ?? '').join()).not.toMatch(
+      /"doors"/,
+    );
   });
   it('a door opened before the account is confirmed never reaches someone else’s account', async () => {
     ls.setItem('plantracker:who', 'alex@example.com');
@@ -487,14 +572,21 @@ describe('whose copy is on the phone', () => {
 });
 
 describe('deleting everything', () => {
-  it('sends DELETE with the account it is for, then signs out and clears the phone', async () => {
-    const calls = fakeServer([ok({ user: 'alex@example.com', docs: {} }), ok({ ok: true, deleted: 3 })]);
+  // Changed with delete-and-undo (approved 11 Dec): no sign-out; the phone is cleared and reloads into set-up
+  // (more in delete-undo-app.test.ts).
+  it('sends DELETE with the account it is for, then clears the phone without signing out', async () => {
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: {} }),
+      ok({ ok: true, deleted: 3, user: 'alEx@example.com' }),
+    ]);
     const { sync } = await load();
     await sync.pull();
     expect(await sync.deleteAccountData()).toBe(true);
     expect(calls[1]).toMatchObject({ method: 'DELETE', path: '/api/docs' });
     expect(calls[1]?.headers['X-Slancio-Account']).toBe('alex@example.com');
-    expect(ls.length).toBe(0);
-    expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+    const left = Array.from({ length: ls.length }, (_, i) => ls.key(i) ?? '');
+    expect(left.filter((k) => /^plantracker:(cfg|body|m-)/.test(k))).toEqual([]);
+    expect(ls.getItem('plantracker:who')).toBe('alEx@example.com');
+    expect(location.assign).not.toHaveBeenCalled();
   });
 });

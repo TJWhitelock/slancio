@@ -13,14 +13,46 @@ export async function closeSettings(page: Page): Promise<void> {
   if (await workout.count()) await page.getByRole('button', { name: 'Minimise workout' }).click();
   await expect(tabs).toBeVisible();
 }
-/** Opens You (Phase L1) from the initial button at the top of a tab: You, Settings and their pages are drawn over the
- *  tabs, so any of them open is closed first. */
+/** Opens the You tab (the owner's navigation, 11 Dec; it was a layer behind the initial button in Phase L1) on its
+ *  Progress view. Settings and the pages are drawn over the tabs, so any of them open is closed first. */
 export async function openYou(page: Page): Promise<void> {
   await closeSettings(page);
-  await page.locator('#app .pagehead .me').click();
-  await expect(page.locator('#app.v-more').getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  await page.locator('#tabs').getByRole('button', { name: 'You', exact: true }).click();
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  const progress = page.getByRole('tab', { name: 'Progress' });
+  if ((await progress.getAttribute('aria-selected')) !== 'true') await progress.click();
 }
-/** Opens Settings: You first, then its Settings row (the initial button opened Settings itself before Phase L1). */
+/** You's "this week" Study tile (the owner's navigation, 11 Dec: the week's study was the Study tab's top line). Opens
+ *  the You tab. */
+export async function youStudy(page: Page): Promise<Locator> {
+  await openYou(page);
+  return page.locator('#app dl.figs > div', { has: page.locator('dt', { hasText: /^Study$/ }) }).locator('dd');
+}
+/** Today's weigh-in from You, without changing the day on Today: Trends' "Log body" (on its charts, so once there is
+ *  data), then Weigh-in. (You's own "Add a weigh-in" button went with the owner's navigation, 11 Dec: its Body section
+ *  is a row to the Body log.) */
+export async function weighFromYou(page: Page): Promise<void> {
+  await toTrends(page);
+  await page.getByRole('button', { name: 'Log body' }).first().click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Weigh-in/ })
+    .click();
+  await expect(page.locator('#sheet').getByLabel('Weight in kg')).toBeVisible();
+}
+/** Today's weigh-in from Today's add button, on today (for a new person, whose Trends has no charts yet). */
+export async function weighToday(page: Page): Promise<void> {
+  await toTab(page, 'Today');
+  const back = page.getByRole('button', { name: 'Back to today' });
+  if (await back.count()) await back.click();
+  await page.getByRole('button', { name: 'Add to today' }).click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Weigh-in/ })
+    .click();
+  await expect(page.locator('#sheet').getByLabel('Weight in kg')).toBeVisible();
+}
+/** Opens Settings: the You tab, then the gear in its top bar (You's Settings row in Phase L1). */
 export async function openSettings(page: Page): Promise<void> {
   await openYou(page);
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
@@ -143,6 +175,20 @@ export async function swipe(
   };
   if (!hold) await lift();
   return lift;
+}
+
+/**
+ * A time last week for the phone's clock: Monday of last week plus `plus` days, at h:m on the runner's clock.
+ * - Tuesday to Sunday (`plus` 1 to 6) has earlier days in its week on whatever day the tests run. This week has none
+ *   on a real Monday.
+ * - Every time last week is before the server's now, so the page is never ahead of it. A save stamped more than a day
+ *   ahead of the server's clock is refused (src/worker/api.ts, isSave).
+ * - Other values of `plus` give the days around that week, for a test's other days and labels.
+ * Each call reads the runner's clock, so a value worked out once keeps its week if the run crosses midnight on Sunday.
+ */
+export function lastWeek(plus: number, h = 12, m = 0): Date {
+  const n = new Date();
+  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) - 7 + plus, h, m);
 }
 
 /**

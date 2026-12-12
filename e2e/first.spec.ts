@@ -95,12 +95,16 @@ test('a new person builds a plan that runs until their exam, and can change its 
   const marker = page.locator('li.row.info.k-note').first();
   await expect(marker).toHaveCSS('opacity', '1');
   await expect(marker).toHaveCSS('background-image', 'none');
-  // Phase L1: the dated goal's week is Exercise's line now (the overline on Today went).
-  const over = page.locator('.pagehead .ctx');
-  await page.click('#tabs button:has-text("Exercise")');
+  // The dated goal's week: Exercise's line in Phase L1; since the owner's navigation (11 Dec) the value of You's
+  // Goals row (the line went).
+  const over = page
+    .locator('#app')
+    .getByRole('button', { name: /^Goals/ })
+    .locator('.val');
+  await page.click('#tabs button:has-text("You")');
   await expect(over).toHaveText(/ of 12( · |$)/);
 
-  // Settings › Goals (Phase K: how long training runs is a goal): change the length, and Exercise's line follows.
+  // Settings › Goals (Phase K: how long training runs is a goal): change the length, and You's Goals row follows.
   const sheet = page.locator('#sheet');
   const training = page.getByRole('radiogroup', { name: 'Training' });
   await openSettings(page);

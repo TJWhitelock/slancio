@@ -2,7 +2,7 @@
 // meals first with protein up front; quick protein adds; and one weigh-in sheet used from Today and Progress.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { closeSettings, openSettings, openYou, toTab, toTrends } from './shell.ts';
+import { closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -147,9 +147,9 @@ test('one weigh-in sheet, from Today and from You', async ({ browser, baseURL })
   await row.getByRole('button').first().click();
   await expect(sheet.getByLabel('Weight in kg')).toHaveValue('67.6');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
-  // You (Phase L1: it was Progress) uses the same sheet, for today, without changing the day picked on Today.
-  await openYou(page);
-  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  // You (Phase L1: it was Progress) uses the same sheet, for today, without changing the day picked on Today. (Its
+  // "Add a weigh-in" button went with the owner's navigation, 11 Dec: Trends' Log body has it.)
+  await weighFromYou(page);
   await expect(page.locator('#sheet').getByLabel('Weight in kg')).toHaveValue('67.6');
   await expect(page.locator('#sheet')).toContainText('Clear this weigh-in'); // today's own weigh-in
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
@@ -164,31 +164,32 @@ test('clearing a weigh-in can be undone, and saving from the first-week card kee
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'firstweigh@example.com');
-  // The weigh-in is on You (Phase L1); Trends shows the faint first-week example until there is data.
+  // Trends shows the faint first-week example until there is data. The weigh-in was a button on You (Phase L1); a new
+  // person's is Today's add button since the owner's navigation (11 Dec), then Trends' Log body once it has charts.
   await toTrends(page);
   await expect(page.locator('#app .sample')).toHaveCount(1);
-  await openYou(page);
-  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  await weighToday(page);
   const sheet = page.locator('#sheet');
+  const weigh = async (): Promise<void> => {
+    await page.getByRole('button', { name: 'Log body' }).first().click();
+    await sheet.getByRole('button', { name: /^Weigh-in/ }).click();
+  };
   await sheet.getByLabel('Weight in kg').fill('70.2');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toHaveCount(0);
-  // The focus is back on the button that opened the sheet (it stays), not lost to the page; the example has gone.
-  await expect(page.locator('#app .youbody').getByRole('button', { name: 'Add a weigh-in' })).toBeFocused();
-  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  // The focus is back on the page, not lost to its body; the example has gone.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('#app') !== null)).toBe(true);
+  await toTrends(page);
+  await expect(page.locator('#app .sample')).toHaveCount(0);
+  await weigh();
   await expect(sheet.getByLabel('Weight in kg')).toHaveValue('70.2');
   await sheet.getByRole('button', { name: 'Clear this weigh-in' }).click();
   await expect(page.locator('#toast')).toContainText('Weigh-in cleared');
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  await weigh();
   await expect(sheet.getByLabel('Weight in kg')).toHaveValue('70.2');
   await expect(sheet.getByRole('button', { name: 'Clear this weigh-in' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Cancel' }).click();
-  await page
-    .locator('#app')
-    .getByRole('button', { name: /^Trends/ })
-    .click();
-  await expect(page.locator('#app .sample')).toHaveCount(0);
   // The Body log page refuses a typo rather than deleting the weigh-in.
   await page.getByRole('button', { name: 'Log body' }).first().click();
   await sheet.getByRole('button', { name: /^Measurements, photos|^Body log/ }).click();
@@ -198,7 +199,8 @@ test('clearing a weigh-in can be undone, and saving from the first-week card kee
   await expect(page.getByRole('alert')).toContainText('less than 300');
   await page.getByRole('button', { name: 'Back to Trends' }).click();
   await page.getByRole('button', { name: 'Back to You' }).click();
-  await page.getByRole('button', { name: 'Add a weigh-in' }).click();
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  await weighFromYou(page);
   await expect(sheet.getByLabel('Weight in kg')).toHaveValue('70.2');
   await page.context().close();
 });

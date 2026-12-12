@@ -10,11 +10,13 @@ export type { Range } from './stats.ts';
 import { UI_KEY, lsGet, lsPut } from './storage.ts';
 import { keepRest, keepStep, restOf, stepOf } from './clock.ts';
 
-/** The four tabs (Phase L1: Today, Exercise, Study, Diet; their ids are the old ones, so saved state still reads), and
- *  'more': the layer over them (You, Settings and their pages: see go()). */
-export type Tab = 'today' | 'study' | 'gym' | 'food' | 'more';
+/** The five tabs (the owner's navigation, 11 Dec: Today, Exercise, Study, Diet and You; the area tabs' ids are the old
+ *  ones, so saved state still reads), and 'more': the layer over them (Settings and the pages: see go()). */
+export type Tab = 'today' | 'study' | 'gym' | 'food' | 'you' | 'more';
 /** One of the tabs: what is on screen, or under the layer. */
 export type TabName = Exclude<Tab, 'more'>;
+/** The two views of the You tab (option C): its Progress and its Logbook. */
+export type YouView = 'progress' | 'logbook';
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
   | {
@@ -31,6 +33,9 @@ export type Sheet =
         | 'restore'
         | 'signOut'
         | 'deleteAll'
+        /** For 7 days after deleting everything (the restore card): put the old data back, or erase it now. */
+        | 'restoreKept'
+        | 'eraseKept'
         | 'resetPlan'
         /** Logging the body: a weigh-in, or the Body log page (from the body charts and Today's + button). */
         | 'body'
@@ -63,7 +68,7 @@ export type Sheet =
   /** "Move…" a workout or a study block on day `d`: just this week or every week, then the day. */
   | { k: 'move'; id: string; d: string }
   /** Meal preferences: pin a favourite to a meal on chosen weekdays. */
-  | { k: 'pin' }
+  | { k: 'pin'; i?: number }
   /** Something added to the day on screen only. */
   | { k: 'extra'; id: string }
   | { k: 'addItem'; weekday?: number }
@@ -128,6 +133,8 @@ export interface Ui {
   week: string;
   /** The range of Exercise's lifts and Diet's food by week (L1 r1: they lost Trends' ranges when they moved). */
   areaRange: Range;
+  /** Which of You's two views is open: kept for the visit, and named in the address (#you, #you/logbook). */
+  you: YouView;
 }
 export const ui: Ui = {
   tab: 'today',
@@ -148,6 +155,7 @@ export const ui: Ui = {
   door: null,
   week: wkStart(today()),
   areaRange: '3m',
+  you: 'progress',
 };
 
 /* ---------- open and closed sections ---------- */
@@ -196,10 +204,9 @@ export const PAGES: Record<string, string> = {
   guide: 'The plan in one page',
   appearance: 'Appearance',
   body: 'Body log',
-  logbook: 'Logbook',
   advent: 'Advent calendar',
-  // Phase L1: You (behind the avatar) and its pages, which took over from the Progress tab, and Plan week on Today.
-  you: 'You',
+  // Phase L1: You's pages, which took over from the Progress tab, and Plan week on Today. (You itself and its Logbook
+  // are the You tab since the owner's navigation, 11 Dec.)
   week: 'Week review',
   trends: 'Trends',
   planweek: 'Plan week',
@@ -242,10 +249,11 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
 };
 /**
  * Phase L1: the pages that belong to You, not to a tab or to Settings (#you/week). They open over whichever tab is on
- * show, as You does, and Back with nothing behind goes up to You. Body log was on Progress (#progress/body), opened
- * from the weight chart and Today's + button; the Logbook too; Week review and Trends were Progress's two views.
+ * show, and Back with nothing behind goes up to the You tab. Body log was on Progress (#progress/body), opened from the
+ * weight chart and Today's + button; Week review and Trends were Progress's two views. The Logbook was one too; it is
+ * now the You tab's second view (#you/logbook).
  */
-export const YOU_PAGES: readonly string[] = ['week', 'trends', 'body', 'logbook'];
+export const YOU_PAGES: readonly string[] = ['week', 'trends', 'body'];
 const isYouPage = (p: string | null | undefined): boolean => !!p && YOU_PAGES.includes(p);
 /**
  * L1 r1: the day pages. Exercise and Diet show today only, so a day gone by (or to come) opens on a page of its own from
@@ -255,7 +263,6 @@ const isYouPage = (p: string | null | undefined): boolean => !!p && YOU_PAGES.in
 export const DAY_PAGES: Readonly<Record<string, 'gym' | 'food'>> = { exday: 'gym', dietday: 'food' };
 const dayPageOf = (p: string | null | undefined): 'gym' | 'food' | undefined =>
   p && Object.hasOwn(DAY_PAGES, p) ? DAY_PAGES[p] : undefined;
-/** A real day, written as the app writes days. */
 /** A real date from an address, written out again from the calendar (never the address's own text), or null. Keys
  *  in the stored data are dates, so nothing from an address reaches them unchecked (CodeQL: remote property injection). */
 const dayOf = (s: string): string | null => {
@@ -275,9 +282,16 @@ export const TAB_TITLES: Record<TabName, string> = {
   gym: 'Exercise',
   study: 'Study',
   food: 'Diet',
+  you: 'You',
 };
 /** Each tab's address (Phase L1: Train became Exercise and Eat became Diet; the ids stayed). */
-const TAB_SLUGS: Record<TabName, string> = { today: 'today', gym: 'exercise', study: 'study', food: 'diet' };
+const TAB_SLUGS: Record<TabName, string> = {
+  today: 'today',
+  gym: 'exercise',
+  study: 'study',
+  food: 'diet',
+  you: 'you',
+};
 /** Every name a tab has had in an address: its own, its id, and the names before Phase L1. */
 const TAB_ALIASES: Record<string, TabName> = {
   today: 'today',
@@ -288,6 +302,9 @@ const TAB_ALIASES: Record<string, TabName> = {
   diet: 'food',
   food: 'food',
   eat: 'food',
+  // You was a layer behind the initial button (Phase L1), and Progress a tab before that.
+  you: 'you',
+  progress: 'you',
 };
 const tabNamed = (h: string): TabName | null => (Object.hasOwn(TAB_ALIASES, h) ? (TAB_ALIASES[h] ?? null) : null);
 /** A page's current name, or null when there is no such page. */
@@ -298,7 +315,9 @@ export const pageName = (p: string | null | undefined): string | null => {
 };
 
 /** What a hash asks for, or null when it names nothing (the app then stays where it is). */
-export type Route = Partial<Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week'>>;
+export type Route = Partial<Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you'>>;
+/** The You tab on one of its views. */
+const youTab = (you: YouView): Route => ({ tab: 'you', settings: false, morePage: null, workout: false, you });
 export function parseHash(hash: string): Route | null {
   const h = hash.replace(/^#/, '');
   // An Advent door's game or reward (#today/advent/9), over the calendar.
@@ -308,11 +327,15 @@ export function parseHash(hash: string): Route | null {
   // Body log page, on You now.
   if (h === 'home') return { tab: 'today', settings: false, morePage: null, workout: false };
   if (h === 'body') return { settings: true, morePage: 'body' };
-  // You and its pages (Phase L1). The Progress tab went: its address opens You, its week and trends their pages.
-  if (h === 'you' || h === 'progress') return { settings: true, morePage: 'you' };
+  // The You tab, on Progress or the Logbook; and You's pages (Phase L1). The Progress tab went: its address opens You,
+  // its week and trends their pages. #more/you and #more/logbook were You and the Logbook as Settings pages.
+  if (h === 'you' || h === 'progress' || h === 'more/you') return youTab('progress');
+  if (h === 'more/logbook') return youTab('logbook');
   const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
+  if (you === 'logbook') return youTab('logbook');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
   const tab = tabNamed(h);
+  if (tab === 'you') return youTab('progress');
   if (tab) return { tab, settings: false, morePage: null, workout: false };
   // Workout mode, over Train: a reload in the middle of a workout comes back to it.
   if (h === 'workout') return { tab: 'gym', settings: false, morePage: null, workout: true };
@@ -352,6 +375,7 @@ export function hashOf(
     door?: number | null;
     date?: string;
     week?: string;
+    you?: YouView;
   },
 ): string {
   if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
@@ -362,12 +386,12 @@ export function hashOf(
   if (r.settings && r.morePage === 'planweek' && r.week && wkStart(r.week) !== wkStart(today()))
     return `#today/plan/${wkStart(r.week)}`;
   if (r.settings && home) return `#${TAB_SLUGS[home.tab]}/${home.slug}`;
-  if (r.settings && r.morePage === 'you') return '#you';
   if (r.settings && isYouPage(r.morePage)) return `#you/${r.morePage}`;
-  return r.settings ? (r.morePage ? `#more/${r.morePage}` : '#more') : r.workout ? '#workout' : tabHash(r.tab);
+  return r.settings ? (r.morePage ? `#more/${r.morePage}` : '#more') : r.workout ? '#workout' : tabHash(r.tab, r.you);
 }
-/** A tab's address. */
-export const tabHash = (tab: TabName): string => `#${TAB_SLUGS[tab] ?? tab}`;
+/** A tab's address: You's names its view when it is the Logbook. */
+export const tabHash = (tab: TabName, you: YouView = ui.you): string =>
+  tab === 'you' && you === 'logbook' ? '#you/logbook' : `#${TAB_SLUGS[tab] ?? tab}`;
 /** A short name for where a hash goes, for "Back to …". */
 export function hashTitle(hash: string): string {
   const r = parseHash(hash);
@@ -455,7 +479,7 @@ function leaving(): void {
 }
 
 /* Where the focus goes back to. Opening Settings or one of its pages notes the button that did it, so closing the page
-   puts the focus back there; without one, the initial button or the title. The screen is drawn afresh, so the button
+   puts the focus back there; without one, the title. The screen is drawn afresh, so the button
    is found again by its key (data-opener), which stays the same when its words change (a row showing its current value)
    and tells repeated buttons apart; failing that, by its accessible name, then by its words. */
 interface Opener {
@@ -485,12 +509,13 @@ export const claimFocus = (el: Element | null): void => {
   claimed = el;
 };
 /** Focuses an element once the screen has drawn it (it may not be there yet: a card brought back by Undo). Gives up
- *  after a few frames. */
+ *  after a few frames. Only an element that can't take the focus itself gets tabindex="-1": a button keeps its place
+ *  in the Tab order (L6ui r1). */
 export function focusWhenDrawn(sel: string, frames = 20): void {
   if (typeof document === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
   const el = document.querySelector<HTMLElement>(sel);
   if (el) {
-    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (!el.hasAttribute('tabindex') && !el.matches('button, a[href], input, select, textarea')) el.tabIndex = -1;
     el.focus({ preventScroll: false });
   } else if (frames > 0) requestAnimationFrame(() => focusWhenDrawn(sel, frames - 1));
 }
@@ -530,7 +555,8 @@ export function focusAfter(at: string, from: string): HTMLElement | null {
       (o.label
         ? all.find((b) => b.getAttribute('aria-label') === o.label)
         : all.find((b) => !b.getAttribute('aria-label') && b.textContent === o.text)));
-  return el ?? (ui.settings ? title() : document.querySelector<HTMLElement>('#app .pagehead .me'));
+  // Without the button (gone, or never noted), the page's or the tab's title.
+  return el ?? title();
 }
 
 export function setUi(patch: Partial<Ui>): void {
@@ -580,6 +606,11 @@ export function closeStep(): void {
 
 /** Opens a tab, or Settings (`go('more')`) on one of its pages (`go('more', 'habits')`). */
 export function go(tab: Tab, sub: string | null = null): void {
+  if (tab === 'more' && (sub === 'you' || sub === 'logbook')) {
+    // You and its Logbook were pages of the layer (Phase L1); they are the You tab now.
+    ui.you = sub === 'logbook' ? 'logbook' : 'progress';
+    tab = 'you';
+  }
   if (tab === 'more') {
     openSettings(sub);
     return;
@@ -591,6 +622,15 @@ export function go(tab: Tab, sub: string | null = null): void {
   if (was) shutSettings();
   if (ui.workout) shutWorkout();
   replace(tabHash(tab));
+  emit();
+}
+
+/** Shows one of the You tab's views (Progress or the Logbook). The address names it, replaced rather than added to the
+ *  history, as a tab is. */
+export function setYouView(v: YouView): void {
+  if (ui.you === v) return;
+  ui.you = v;
+  if (!ui.settings && !ui.workout && ui.tab === 'you') replace(tabHash('you'));
   emit();
 }
 
@@ -719,10 +759,11 @@ export function back(): void {
     ui.morePage = null;
     ui.tab = home.tab;
   } else if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) {
-    // You's pages and the Settings hub (opened from You's Settings row) go up to You (Phase L1).
-    ui.morePage = 'you';
-    replace(hashOf(ui));
-  } else if (ui.settings && ui.morePage && ui.morePage !== 'you') {
+    // You's pages and the Settings hub (opened from You's gear) go up to the You tab.
+    ui.settings = false;
+    ui.morePage = null;
+    ui.tab = 'you';
+  } else if (ui.settings && ui.morePage) {
     // Nothing behind (opened from a link, or reloaded): a Settings page goes up to the hub.
     ui.morePage = null;
     replace(hashOf(ui));
@@ -743,6 +784,20 @@ export function showDoor(n: number): void {
     const e = entry(),
       from = here();
     H()?.pushState({ from, sd: (e.sd ?? 0) + 1, under: e.under ?? from } satisfies Entry, '', hash);
+  });
+  emit();
+}
+/** An Advent door that can't be played (one still to come, or a door's address kept past December) shows the doors:
+ *  the address says so too, so the first Back leaves the calendar rather than only closing the door (J-int r2 nit 1).
+ *  A door opened from the doors gives up its own entry, as Back would; one opened from a link takes the doors' address. */
+export function dropDoor(): void {
+  if (ui.door === null) return;
+  ui.door = null;
+  later(() => {
+    const e = entry(),
+      to = e.from && e.sd ? parseHash(e.from) : null;
+    if (to?.morePage === 'advent' && !to.door) goBack(1);
+    else if (location.hash !== hashOf(ui)) H()?.replaceState(H()?.state ?? null, '', hashOf(ui));
   });
   emit();
 }
@@ -796,7 +851,7 @@ export function backTitle(): string {
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
-  if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return PAGES.you ?? 'You';
+  if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return TAB_TITLES.you;
   return 'Settings';
 }
 

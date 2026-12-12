@@ -5,12 +5,11 @@
 // data only.
 import { type Browser, type CDPSession, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { openSettings, toTab } from './shell.ts';
+import { lastWeek, openSettings, toTab } from './shell.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, 0);
+  return lastWeek(plus, h);
 }
 async function open(browser: Browser, baseURL: string, user: string, at: Date, width = 390): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
@@ -19,7 +18,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('Import a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;

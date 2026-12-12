@@ -42,21 +42,21 @@ b,strong,th{font-weight:600}
 small,.muted{color:var(--ink2);font-size:var(--t2)}
 .num{font-variant-numeric:tabular-nums}
 
-/* The top of each tab (Phase L1): one line about the tab, with its area's dot, and the initial button for You. No
-   title: the tab bar says where you are (the heading is there for screen readers). It scrolls with the page. */
-.pagehead{display:flex;align-items:center;gap:var(--s3);min-height:var(--tap)}
-.pagehead .ctx{flex:1;min-width:0;margin:0;display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sub);line-height:calc(20 / 15);font-weight:600;color:var(--ink2)}
-.pagehead .ctx:not(:empty)::before{content:"";flex:none;width:8px;height:8px;border-radius:var(--r-full);background:var(--area,var(--accent))}
-.pagehead.a-today .ctx{color:var(--accent)}
+/* The top bar of each tab (the owner's navigation, 11 Dec, layout A): one slim row, 52px with its hairline, that stays
+   at the top. The tab's name on the left as the page's heading, 1 or 2 shortcut icons (44px) on the right. */
+.topbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:var(--s1);min-height:51px;margin:0 calc(-1 * var(--s5));padding:env(safe-area-inset-top) var(--s2) 0 var(--s5);border-bottom:1px solid var(--line);background:var(--bar)}
+.topbar h1{flex:1;min-width:0;margin:0;font-size:var(--t-title2);line-height:calc(26 / 20);font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.topbar h1:focus{outline:none}
+.topbar .iconbtn{border-radius:var(--r-ctl)}
+.topbar .iconbtn svg.ic{width:22px;height:22px}
+#app:has(> .topbar){padding-top:0}
+/* What is scrolled into view (the focus moving to it, a link to it) stops below the bar, not under it. */
+html:has(#app > .topbar){scroll-padding-top:calc(60px + env(safe-area-inset-top))}
 .a-today{--area:var(--plan)}
 .a-gym{--area:var(--train)}
 .a-study{--area:var(--study)}
 .a-food{--area:var(--eat)}
 .over{margin:0;font-size:var(--t-over);line-height:calc(14 / 11);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
-/* The initial: a 40px circle on the fill, inside a 44px tap area. */
-.me{width:44px;height:44px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle closest-side,var(--fill) 90%,transparent 91%);color:var(--ink);font-weight:600;font-size:var(--t-head);display:grid;place-items:center;flex:none}
-.me:active{background:radial-gradient(circle closest-side,var(--fill-2) 90%,transparent 91%)}
-.me svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 /* A pushed page's bar (NavBar.tsx): back chevron, centred title, one action at the end. It stays at the top. */
 .navbar{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,auto) minmax(44px,1fr);align-items:center;gap:var(--s1);min-height:44px;margin:0 calc(-1 * var(--s5));padding:env(safe-area-inset-top) var(--s2) 0;background:var(--bar)}
 .navbar h1{font-size:var(--t-head);line-height:calc(22 / 17);font-weight:600;letter-spacing:0;text-align:center;padding:var(--s2) 0}
@@ -361,6 +361,11 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 #tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #tabs button.on{color:var(--ink)}
 #tabs button.on svg{stroke-width:2.4;color:var(--accent)}
+/* You's tab: the person's initial in a 24px circle on the fill, filled with the accent when it is the open tab. */
+#tabs .avt{width:24px;height:24px;border-radius:var(--r-full);background:var(--fill);color:var(--ink);display:grid;place-items:center;font-size:11px;line-height:1;font-weight:700}
+#tabs .avt svg{width:18px;height:18px;stroke-width:1.9}
+#tabs button.on .avt{background:var(--accent);color:var(--accent-ink)}
+#tabs button.on .avt svg{color:var(--accent-ink)}
 /* Bars are the page colour at 86%, blurred, where the browser can mix colours; elsewhere they stay solid. */
 @supports (color:color-mix(in srgb,red 50%,blue)){
 #tabs,.navbar,.wdock,#wip{background:color-mix(in srgb,var(--bar) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(20px);backdrop-filter:saturate(1.6) blur(20px)}
@@ -426,7 +431,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
   #tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.pagehead,.navbar,.daynav,.seg,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
+  #app > :is(.topbar,.navbar,.daynav,.seg,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
   #app.v-more{columns:1;max-width:640px}
   #app.v-workout{display:flex;columns:auto;max-width:520px}
   .sheet{align-items:center}
@@ -674,6 +679,10 @@ svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .acct b{font-size:var(--t-head);font-weight:600}
 .acct .badge{font-weight:400;color:var(--ink2);white-space:normal}
 .group.acctnote{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
+/* For 7 days after deleting everything (KeptCard): stands out from the rows around it, on set-up's card too, where
+   it stretches (set-up's card lines things up at the start, and a .group sizes from its container, not its words). */
+section.group.keptcard{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4);margin-top:var(--s2);background:var(--accent-soft);color:var(--ink);align-self:stretch}
+section.group.keptcard .btns{align-items:center}
 /* At very large text a badge or an email may not fit one line: they wrap rather than push the page sideways. */
 .acctnote .badge{white-space:normal}
 .acctnote small{overflow-wrap:anywhere}
@@ -720,26 +729,23 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .tsec > .surf.weekgrid-wrap{padding:var(--s3) var(--s2)}
 .wkarrow{min-width:var(--tap);min-height:var(--tap);border:0;background:transparent;color:var(--ink);display:grid;place-items:center;border-radius:var(--rf)}
 .weekgrid{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-size:var(--t1)}
-/* The grid fits the width it has (F review r2 #4): on a small phone or with large text the day names become initials
-   (the full name is still read out) and the row names narrow. */
+/* A day to a row (small fixes, 11 Dec): each day's button fills the first column, at least 44px each way at any width
+   and text size. The grid fits the width it has (F review r2 #4): when the areas' names across the top would not fit
+   (a phone, or large text), they become initials, and the full name is still read out. */
 .weekgrid-wrap{container-type:inline-size}
-.weekgrid .short{display:none}
-.weekgrid th[scope=row]{text-align:left;font-weight:600;color:var(--ink2);padding:0;white-space:nowrap}
-/* With a fixed layout the first row sets the columns, so the empty corner cell carries the row names' width. */
-.weekgrid thead td,.weekgrid th[scope=row]{width:4.6em}
-@container (max-width:17.5em){
+.weekgrid thead .short{display:none}
+.weekgrid thead th{padding:0 0 2px;font-weight:600;color:var(--ink2);text-align:center;white-space:nowrap;overflow:hidden}
+/* With a fixed layout the first row sets the columns, so the empty corner cell carries the days' width. */
+.weekgrid thead td,.weekgrid th[scope=row]{width:max(var(--tap),3.8em)}
+@container (max-width:32em){
   .weekgrid{border-spacing:2px}
-  /* Wide enough for the longest row name ("Exercise" since Phase L1) at the largest text (G r2 #2); a smaller size
-     keeps the days room. */
-  .weekgrid th[scope=row]{font-size:.82em}
-  .weekgrid thead td,.weekgrid th[scope=row]{width:4em}
-  .weekgrid .full{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .weekgrid .short{display:inline}
+  .weekgrid thead .full{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .weekgrid thead .short{display:inline}
 }
-.weekgrid thead th{padding:0}
-.weekgrid thead button{width:100%;min-height:var(--tap);border:0;background:transparent;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:var(--r1);padding:2px 0}
-.weekgrid thead th.today button{background:var(--accent-soft);color:var(--accent)}
-.weekgrid thead b{font-size:var(--t2);color:var(--ink)}
+.weekgrid th[scope=row]{padding:0}
+.weekgrid th[scope=row] button{width:100%;min-width:var(--tap);min-height:var(--tap);border:0;background:transparent;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:var(--r1);padding:2px 0}
+.weekgrid th.today button{background:var(--accent-soft);color:var(--accent)}
+.weekgrid th[scope=row] b{font-size:var(--t2);color:var(--ink)}
 .weekgrid td{position:relative;text-align:center;border-radius:6px;height:34px;padding:0;background:var(--fill);color:var(--ink2);font-weight:600;overflow:hidden}
 /* Each day is a fill of what is done, in the area's colour, rising from the bottom of its cell (review L6). */
 .weekgrid td .cell{position:absolute;inset:0;display:block}
@@ -1144,7 +1150,7 @@ ul.plans{list-style:none;margin:0;padding:0;background:var(--surface);border-rad
 .plancard .phead .ptgt{flex:0 1 auto;font-size:var(--t-sub);color:var(--ink2)}
 .plancard .bar b{background:var(--c)}
 .plancard .pline{display:flex;flex-direction:column;align-items:flex-start;font-size:var(--t-sub);color:var(--ink2)}
-.plancard .pline .textbtn{font-size:var(--t-sub);padding:0 var(--s2);margin-right:calc(-1 * var(--s2))}
+.plancard .pline .textbtn{font-size:var(--t-sub);padding:0 var(--s2)}
 .plancard .np{display:inline-flex;align-items:center;flex-wrap:wrap}
 ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:var(--s2)}
 .examchips li{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s2) var(--s3);display:flex;flex-direction:column;gap:2px}
@@ -1160,3 +1166,31 @@ ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-te
 .shades [role="radio"]:nth-child(1)::before{background:var(--sh0)}.shades [role="radio"]:nth-child(2)::before{background:var(--sh1)}.shades [role="radio"]:nth-child(3)::before{background:var(--sh2)}.shades [role="radio"]:nth-child(4)::before{background:var(--sh3)}.shades [role="radio"]:nth-child(5)::before{background:var(--sh4)}.shades [role="radio"]:nth-child(6)::before{background:var(--sh5)}
 .perday{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5em,1fr));gap:var(--s2)}
 .logends{margin:0;font-size:var(--t-cap);color:var(--ink2)}
+/* The You tab (the owner's option C, 11 Dec): the profile row, Progress | Logbook, the last 12 weeks, this week's
+   tiles and the 12-week trends. */
+.youprof{display:flex;align-items:center;gap:var(--s4)}
+.youprof .av{flex:none;width:56px;height:56px;border-radius:var(--r-full);background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:var(--t-title2);font-weight:700}
+.youprof .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.youprof b{font-size:var(--t-head);font-weight:700}
+.youprof .gw{font-size:var(--t-sub);color:var(--ink2)}
+.youprof .badge{font-weight:400;color:var(--ink2);white-space:normal}
+.youseg button{font-weight:600}
+.youpanel{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.youheat .secth{padding:0}
+.youheat .secth small{font-size:var(--t-cap)}
+.heat{display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,18px);gap:4px;justify-content:space-between}
+.hd{aspect-ratio:1;border-radius:4px;background:var(--fill)}
+.hd.none{background:transparent;box-shadow:inset 0 0 0 1px var(--fill)}
+.hd.l1,.hd.l2,.hd.l3{background:var(--accent)}
+.hd.l1{opacity:.3}
+.hd.l2{opacity:.65}
+@supports (color:color-mix(in srgb,red 50%,blue)){
+.hd.l1,.hd.l2{opacity:1}
+.hd.l1{background:color-mix(in srgb,var(--accent) 28%,var(--surface))}
+.hd.l2{background:color-mix(in srgb,var(--accent) 62%,var(--surface))}
+}
+.trends12 .row{gap:var(--s3)}
+.trends12 .val{font-weight:600;color:var(--ink)}
+.trends12 .spark{flex:none;width:88px;height:28px}
+.trends12 .spark polyline{fill:none;stroke:var(--c);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:359px){.trends12 .spark{width:56px}}

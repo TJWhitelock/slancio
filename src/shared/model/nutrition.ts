@@ -72,13 +72,16 @@ export const proteinFoods = (diet: Diet, allergens: readonly Allergen[] = []): P
 
 /**
  * Snack ideas made from the table, where a food is a snack on its own (the app's style: a short name and its portion).
- * Their protein is the table's per portion; their calories aren't in the brief, so `noKcal` says so (the app shows
- * protein only for them, and logs no calories). Skyr has no number: `label` says to read the pack. Foods that are part
- * of a meal (mince, lentils, tofu) stay in the list above; eggs and edamame are snack ideas already.
+ * Their protein is the table's per portion. Their calories (not in the brief) are per portion from UK CoFID or the same
+ * FoodData Central entry, checked against typical UK labels (small fixes, 11 Dec); null where no figure agrees with the
+ * protein, so `noKcal` says so (the app shows protein only, and logs no calories). Skyr has no number: `label` says to
+ * read the pack. Foods that are part of a meal (mince, lentils, tofu) stay in the list above; eggs and edamame are
+ * snack ideas already.
  */
 const snack = (
   id: string,
   n: string,
+  kcal: number | null,
   p: number,
   diet: LibMeal['diet'],
   allergens: Allergen[],
@@ -88,38 +91,56 @@ const snack = (
   id: `lib-pf-${id}`,
   slot: 'snack',
   n,
-  kcal: 0,
+  kcal: kcal ?? 0,
   p,
   mins: 2,
   cost: 1,
   diet,
   allergens,
   ing: [ing],
-  noKcal: true,
+  ...(kcal === null ? { noKcal: true as const } : {}),
   ...more,
 });
 export const PROTEIN_SNACKS: readonly LibMeal[] = [
-  snack('cottage', 'Cottage cheese (100 g)', 12, 'veg', ['milk'], ['Cottage cheese', 100, 'g', 'dairy']),
+  snack('cottage', 'Cottage cheese (100 g)', 100, 12, 'veg', ['milk'], ['Cottage cheese', 100, 'g', 'dairy']),
   snack(
     'greek',
     'Low-fat Greek-style yoghurt (150 g)',
+    110,
     15,
     'veg',
     ['milk'],
     ['Low-fat Greek-style yoghurt', 150, 'g', 'dairy'],
   ),
-  snack('milk', 'A glass of milk (250 ml)', 8, 'veg', ['milk'], ['Semi-skimmed milk', 250, 'ml', 'dairy']),
-  snack('soya', 'A glass of fortified soya drink (250 ml)', 7, 'vegan', ['soya'], ['Soya milk', 250, 'ml', 'chilled']),
-  snack('almonds', 'A handful of almonds (30 g)', 6, 'vegan', ['nuts'], ['Almonds', 30, 'g', 'cupboard'], {
+  snack('milk', 'A glass of milk (250 ml)', 120, 8, 'veg', ['milk'], ['Semi-skimmed milk', 250, 'ml', 'dairy']),
+  snack(
+    'soya',
+    'A glass of fortified soya drink (250 ml)',
+    80,
+    7,
+    'vegan',
+    ['soya'],
+    ['Soya milk', 250, 'ml', 'chilled'],
+  ),
+  snack('almonds', 'A handful of almonds (30 g)', 185, 6, 'vegan', ['nuts'], ['Almonds', 30, 'g', 'cupboard'], {
     cost: 2,
   }),
-  snack('tuna', 'Tuna in water (100 g, drained)', 19, 'fish', ['fish'], ['Tuna (tins)', 1, '', 'cupboard'], {
+  snack('tuna', 'Tuna in water (100 g, drained)', null, 19, 'fish', ['fish'], ['Tuna (tins)', 1, '', 'cupboard'], {
     mins: 3,
   }),
-  snack('chicken', 'Cold roast chicken breast (120 g)', 37, 'meat', [], ['Cooked chicken breast', 120, 'g', 'meat'], {
-    cost: 2,
-  }),
-  snack('skyr', 'A pot of skyr', 0, 'veg', ['milk'], ['Skyr', 150, 'g', 'dairy'], { label: true }),
+  snack(
+    'chicken',
+    'Cold roast chicken breast (120 g)',
+    185,
+    37,
+    'meat',
+    [],
+    ['Cooked chicken breast', 120, 'g', 'meat'],
+    {
+      cost: 2,
+    },
+  ),
+  snack('skyr', 'A pot of skyr', null, 0, 'veg', ['milk'], ['Skyr', 150, 'g', 'dairy'], { label: true }),
 ];
 
 /* ----- protein guidance (§4.2) ----- */

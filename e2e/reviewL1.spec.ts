@@ -5,12 +5,11 @@
 // (r1a #16). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { openSettings, openYou, toTab } from './shell.ts';
+import { lastWeek, openSettings, openYou, toTab } from './shell.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, m);
+  return lastWeek(plus, h, m);
 }
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -24,7 +23,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('Import a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
@@ -85,7 +84,7 @@ test('Plan week and Week review have their own week: Today stays on its day (r1a
   const lastWed = day(-5, 10);
   await expect(chosen(page)).toContainText(String(lastWed.getDate()));
   // Plan week opens on Today's week, and its arrows move its own week only.
-  await page.getByRole('button', { name: 'Plan week', exact: true }).click();
+  await page.locator('#yd-week').click();
   await expect(page.locator('.weeknav h2')).toHaveText(`Week of ${fmtD(day(-7, 10))}`);
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).click();
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).click();
@@ -166,9 +165,9 @@ test('the now line, You, Settings and pages of an area switched off (r1a #4, #7,
   const now = page.locator('.nowline .nl b');
   await expect(now).toHaveText('12:10');
   expect(Number.parseFloat(await now.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(11);
-  // You: Diet against the week's days.
+  // You: protein against the week's days ("4 of 7 days on target", the owner's option C, 11 Dec).
   await openYou(page);
-  await expect(page.locator('#app dl.figs > div.s-eat')).toContainText(/\d+\s*\/ 7 protein days/);
+  await expect(page.locator('#app dl.figs > div.s-eat')).toContainText(/\d+ of 7\s*days on target/);
   // Settings' Back says where it goes.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to You' })).toHaveText('You');

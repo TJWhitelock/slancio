@@ -1,14 +1,16 @@
-// The Logbook (Phase J), opened from Progress until Phase L's "You" page takes it: good weeks (a total that never
-// drops, and "in a row" only from 2, gone quietly when a run ends), the last fortnight's momentum, the study shelf,
-// and every stamp, the Advent calendar's included, newest first. Nothing here can show a broken streak.
+// The Logbook (Phase J), the You tab's second view since the owner's navigation (11 Dec; it was a page of You): good
+// weeks (a total that never drops, and "in a row" only from 2, gone quietly when a run ends), the Advent calendar in
+// its season, the last fortnight's momentum, the study shelf, and every stamp, the Advent calendar's included, newest
+// first. Nothing here can show a broken streak.
 import { type ReactNode, useEffect, useState } from 'react';
-import { NavBar } from '../components/NavBar.tsx';
 import { RowBtn } from '../components/ui.tsx';
 import { getVersion } from '../lib/events.ts';
 import { type GoodWeeks, goodWeeks, momentum, type Shelf, shelf, type StampKind, stamps } from '../lib/logbook.ts';
 import { appSource } from '../lib/logsource.ts';
 import { adventStamps, bankWeeks, savedWeeks, seasonalOn } from '../lib/rewards.ts';
-import { adventDoors } from '../lib/seasons.ts';
+import { adventDoors, seasonOn } from '../lib/seasons.ts';
+import { openedDoors } from '../lib/rewards.ts';
+import { doorToday } from './Advent.tsx';
 import { go } from '../lib/ui.ts';
 import { fmtS, hm, today } from '../../shared/model/dates.ts';
 
@@ -28,24 +30,6 @@ export function useBank(gw: GoodWeeks): void {
 }
 
 export const weeksText = (n: number): string => `${n} good ${n === 1 ? 'week' : 'weeks'}`;
-/** Progress's Logbook row: the good weeks, or before the first, what it holds (J-int r1a #11). */
-export function LogbookRow(): ReactNode {
-  const gw = goodWeeksNow();
-  useBank(gw);
-  return (
-    <div className="group logrow">
-      <RowBtn
-        title="Logbook"
-        meta={gw.total ? undefined : 'Good weeks and stamps'}
-        value={gw.total ? weeksText(gw.total) : undefined}
-        chevron
-        opener="page-logbook"
-        onClick={() => go('more', 'logbook')}
-      />
-    </div>
-  );
-}
-
 const STAMP_EMOJI: Record<StampKind, string> = {
   workout: '🏋️',
   best: '⭐',
@@ -110,7 +94,16 @@ function ShelfPart({ sh }: { sh: Shelf }): ReactNode {
   );
 }
 
-export function LogbookPage(): ReactNode {
+/** The Advent row's line, as You's Rewards had it: today's door when it is still shut, then any left to open. */
+function adventMeta(now: Date): string {
+  const opened = openedDoors(now) ?? [],
+    ready = seasonOn(now) === 'advent' && !opened.includes(doorToday(now)) ? doorToday(now) : 0,
+    left = (adventDoors(now, opened) ?? []).filter((d) => d.state === 'open').length;
+  return ready ? `Door ${ready} is ready to open` : left ? `${left} still to open` : 'Every door opened';
+}
+
+/** The Logbook, as You's second view (a tab panel: the You tab's top bar is its heading). */
+export function LogbookView(): ReactNode {
   const gw = goodWeeksNow();
   useBank(gw);
   const [all, setAll] = useState(false);
@@ -127,7 +120,6 @@ export function LogbookPage(): ReactNode {
   const advent = seasonalOn() && adventDoors(new Date(), []) !== null;
   return (
     <>
-      <NavBar title="Logbook" />
       <section className="card hero lbhero" aria-labelledby="lb-weeks">
         <p className="over hl">Good weeks</p>
         <h2 id="lb-weeks" className="daytitle num">
@@ -145,6 +137,7 @@ export function LogbookPage(): ReactNode {
                 🎄
               </span>
             }
+            meta={adventMeta(new Date())}
             chevron
             opener="page-advent"
             onClick={() => go('more', 'advent')}

@@ -1,0 +1,267 @@
+// The owner's navigation (11 Dec): five tabs with You last (the initial as its icon), a slim sticky top bar on every
+// tab with the tab's name as its heading and one or two shortcuts, and You as a tab (Progress | Logbook). Old addresses
+// still work, Back and Forward behave, the focus goes somewhere sensible, and it all fits at 320px with large text in
+// dark. Made-up people and data only.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { fixtureBackup } from './fixture.ts';
+
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  o: { w?: number; h?: number; dark?: boolean; still?: boolean } = {},
+): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width: o.w ?? 390, height: o.h ?? 844 },
+    colorScheme: o.dark ? 'dark' : 'light',
+    reducedMotion: o.still ? 'reduce' : 'no-preference',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const welcome = page.getByText('Import a profile');
+  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
+  if (await welcome.isVisible()) {
+    const t = await page.evaluate(() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    });
+    await welcome.click();
+    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(t));
+    await page.click('text=Import and start');
+  }
+  await expect(page.locator('#tabs')).toBeVisible();
+  return page;
+}
+const tab = (p: Page, name: string) => p.locator('#tabs').getByRole('button', { name, exact: true });
+const h1 = (p: Page, name: string) => p.getByRole('heading', { level: 1, name, exact: true });
+const bar = (p: Page) => p.locator('#app .topbar');
+const hash = (p: Page) => p.evaluate(() => location.hash);
+const box = async (p: Page, sel: string) =>
+  p.locator(sel).evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { top: r.top, h: r.height, w: r.width };
+  });
+
+test('five tabs, You last; a top bar on every tab with its name and its shortcuts', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'navfive@example.com');
+  await expect(page.locator('#tabs button')).toHaveText(['Today', 'Exercise', 'Study', 'Diet', /You$/]);
+  // The initial is the You tab's icon (hidden from screen readers: the tab says "You").
+  await expect(tab(page, 'You').locator('.avt')).toHaveAttribute('aria-hidden', 'true');
+  await expect(tab(page, 'You').locator('.avt')).toHaveText(/^\S$/);
+  // No initial button at the top any more, and no one-line context.
+  await expect(page.locator('#app .me, #app .pagehead, #app .ctx')).toHaveCount(0);
+  const want: [string, string[]][] = [
+    ['Today', ['Plan week']],
+    ['Exercise', ['Workout history', 'Cardio plan']],
+    ['Study', ['Log time', 'Plans and exams']],
+    ['Diet', ['Shopping list', 'Meal ideas']],
+    ['You', ['Settings']],
+  ];
+  for (const [name, labels] of want) {
+    await tab(page, name).click();
+    await expect(tab(page, name)).toHaveAttribute('aria-current', 'page');
+    // The tab's name is the page's visible heading, in a bar about 52px tall at the top.
+    await expect(bar(page).getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(h1(page, name)).toBeVisible();
+    const b = await box(page, '#app .topbar');
+    expect(b.h, name).toBeGreaterThanOrEqual(50);
+    expect(b.h, name).toBeLessThanOrEqual(54);
+    const btns = bar(page).getByRole('button');
+    await expect(btns, name).toHaveCount(labels.length);
+    for (const [i, l] of labels.entries()) {
+      await expect(btns.nth(i)).toHaveAttribute('aria-label', l);
+      const s = await btns.nth(i).boundingBox();
+      expect(s?.width, l).toBeGreaterThanOrEqual(44);
+      expect(s?.height, l).toBeGreaterThanOrEqual(44);
+    }
+  }
+  // It stays at the top as the page scrolls.
+  await tab(page, 'Today').click();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(500);
+  expect((await box(page, '#app .topbar')).top).toBeCloseTo(0, 0);
+  // Something brought into view (as the focus moving to it does) is not hidden under the bar.
+  await page.locator('#yd-week').evaluate((e) => e.scrollIntoView());
+  const under = (await box(page, '#app .topbar')).h,
+    shown = await box(page, '#yd-week');
+  expect(shown.top).toBeGreaterThanOrEqual(under);
+  await page.context().close();
+});
+
+test('each shortcut opens the page or sheet the app already has, and Back comes to the tab', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'navbar@example.com');
+  const pages: [string, string, string, string][] = [
+    ['Today', 'Plan week', 'Plan week', '#today'],
+    ['Exercise', 'Workout history', 'History', '#exercise'],
+    ['Exercise', 'Cardio plan', 'Cardio plan', '#exercise'],
+    ['Study', 'Plans and exams', 'Plans and exams', '#study'],
+    ['Diet', 'Shopping list', 'Shopping list', '#diet'],
+    ['Diet', 'Meal ideas', 'Meal ideas', '#diet'],
+    ['You', 'Settings', 'Settings', '#you'],
+  ];
+  for (const [t, l, title, back] of pages) {
+    await tab(page, t).click();
+    await bar(page).getByRole('button', { name: l, exact: true }).click();
+    await expect(page.locator('#app .navbar h1'), l).toHaveText(title);
+    await page.evaluate(() => history.back());
+    await expect(tab(page, t)).toHaveAttribute('aria-current', 'page');
+    await expect.poll(() => hash(page), l).toBe(back);
+    // The focus goes back to the shortcut that opened it.
+    await expect(bar(page).getByRole('button', { name: l, exact: true }), l).toBeFocused();
+  }
+  // Study's Log time opens its sheet.
+  await tab(page, 'Study').click();
+  await bar(page).getByRole('button', { name: 'Log time', exact: true }).click();
+  await expect(page.locator('#sheet')).toBeVisible();
+  await expect(bar(page).getByRole('button', { name: 'Log time', exact: true })).toHaveAttribute(
+    'aria-haspopup',
+    'dialog',
+  );
+  await page.context().close();
+});
+
+test('You is a tab: Progress | Logbook, its rows, addresses, Back and Forward, and focus', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'navyou@example.com');
+  await tab(page, 'You').click();
+  await expect.poll(() => hash(page)).toBe('#you');
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  // The tab bar stays: You is a tab, not a layer.
+  await expect(page.locator('#tabs')).toBeVisible();
+  // Switching tab leaves the focus on the tab bar.
+  await expect(tab(page, 'You')).toBeFocused();
+  const tabs = page.getByRole('tablist', { name: 'You' });
+  const progress = tabs.getByRole('tab', { name: 'Progress' }),
+    logbook = tabs.getByRole('tab', { name: 'Logbook' });
+  await expect(progress).toHaveAttribute('aria-selected', 'true');
+  await expect(logbook).toHaveAttribute('aria-selected', 'false');
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toHaveAttribute('aria-labelledby', (await progress.getAttribute('id')) ?? 'x');
+  await expect(panel.getByText('Last 12 weeks')).toBeVisible();
+  await expect(panel.getByRole('img', { name: /^Days done over the last 12 weeks/ })).toBeVisible();
+  await expect(panel.locator('.hd')).toHaveCount(84);
+  for (const x of ['Workouts', 'Study', 'Protein'])
+    await expect(panel.locator('dl.figs dt', { hasText: x })).toHaveCount(1);
+  for (const x of ['Week review', 'Trends', 'Body', 'Goals'])
+    await expect(panel.getByRole('button', { name: new RegExp(`^${x}`) })).toBeVisible();
+  // No social counts until Social exists.
+  await expect(page.locator('#app')).not.toContainText(/followers?|following/i);
+
+  // Arrow keys move between the two tabs, and choosing one names it in the address (replaced, not pushed).
+  await progress.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(logbook).toBeFocused();
+  await expect(logbook).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => hash(page)).toBe('#you/logbook');
+  await expect(page.getByRole('tabpanel')).toContainText('Good weeks');
+  await expect(page.getByRole('tabpanel')).toContainText('Stamps');
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Progress' }).click();
+  await expect.poll(() => hash(page)).toBe('#you');
+
+  // A row opens its page; Back comes to You with the focus on the row.
+  await page.getByRole('button', { name: /^Week review/ }).click();
+  await expect(h1(page, 'Week review')).toBeVisible();
+  await expect.poll(() => hash(page)).toBe('#you/week');
+  await expect(page.locator('#tabs')).toHaveCount(0);
+  await page.evaluate(() => history.back());
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Week review/ })).toBeFocused();
+  // Forward goes to it again, and its chevron back.
+  await page.evaluate(() => history.forward());
+  await expect(h1(page, 'Week review')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to You' }).click();
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  await page.getByRole('button', { name: /^Goals/ }).click();
+  await expect(h1(page, 'Goals')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to You' }).click();
+  await expect(page.locator('#app.v-you')).toBeVisible();
+
+  // Settings from the gear: Done and Escape come back to You, with the focus on the gear.
+  await bar(page).getByRole('button', { name: 'Settings' }).click();
+  await expect(h1(page, 'Settings')).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  await expect(bar(page).getByRole('button', { name: 'Settings' })).toBeFocused();
+
+  // Every old address still opens You.
+  for (const [old, now, seg] of [
+    ['#progress', '#you', 'Progress'],
+    ['#more/you', '#you', 'Progress'],
+    ['#progress/logbook', '#you/logbook', 'Logbook'],
+    ['#more/logbook', '#you/logbook', 'Logbook'],
+  ] as const) {
+    await page.goto(`/${old}`);
+    await expect(page.locator('#app.v-you'), old).toBeVisible();
+    await expect(page.getByRole('tab', { name: seg }), old).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => hash(page), old).toBe(now);
+  }
+  // A You page opened from a link goes up to the You tab. (A second "up" within 400ms is taken for a double tap.)
+  await page.waitForTimeout(450);
+  await page.goto('/#progress/trends');
+  await expect(h1(page, 'Trends')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to You' }).click();
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  // On the view last open in this visit (the Logbook, from #more/logbook above).
+  await expect.poll(() => hash(page)).toBe('#you/logbook');
+  await expect(page.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true');
+  // So does the Settings hub opened from a link.
+  await page.waitForTimeout(450);
+  await page.goto('/#more');
+  await expect(h1(page, 'Settings')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to You' }).click();
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  await page.context().close();
+});
+
+test('at 320px with large text in dark: every tab fits, targets are 44px, and the switch keeps still', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'navnarrow@example.com', { w: 320, h: 640, dark: true, still: true });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '125%';
+  });
+  for (const name of ['Today', 'Exercise', 'Study', 'Diet', 'You']) {
+    await tab(page, name).click();
+    await expect(h1(page, name)).toBeVisible();
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(wide, name).toBeLessThanOrEqual(0);
+    for (const b of await page.locator('#tabs button').all()) {
+      const s = await b.boundingBox();
+      expect(s?.height, name).toBeGreaterThanOrEqual(44);
+    }
+    const t = await bar(page).boundingBox();
+    expect(t?.width, name).toBeLessThanOrEqual(320);
+  }
+  // The open tab's initial is filled with the accent.
+  const avt = tab(page, 'You').locator('.avt');
+  const [bg, accent] = await avt.evaluate((e) => {
+    const i = document.createElement('i');
+    i.style.color = 'var(--accent)';
+    document.body.append(i);
+    const a = getComputedStyle(i).color;
+    i.remove();
+    return [getComputedStyle(e).backgroundColor, a];
+  });
+  expect(bg).toBe(accent);
+  // The two tabs are 44px, and with reduced motion the switch doesn't slide.
+  for (const t of await page.getByRole('tab').all()) expect((await t.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const dur = await page.locator('.youseg').evaluate((e) => getComputedStyle(e, '::before').transitionDuration);
+  expect(dur).toBe('0s');
+  // The grid fits its card.
+  const grid = await box(page, '.heat');
+  expect(grid.w).toBeLessThanOrEqual(320 - 2 * 16);
+  await page.context().close();
+});

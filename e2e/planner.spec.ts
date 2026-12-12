@@ -54,7 +54,7 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   await expect(app.getByRole('button', { name: 'Work, Rota, 4 on 4 off' })).toBeFocused();
   // Plan week from Today: this week's work, a row a day.
   await toTab(page, 'Today');
-  await app.getByRole('button', { name: 'Plan week' }).tap();
+  await app.locator('#yd-week').tap();
   const work = app.locator('section[aria-labelledby="pw-work"]');
   await expect(work.getByRole('button')).toHaveCount(8); // "Work pattern" and seven days
   // Today: a late shift, just this day.

@@ -4,13 +4,12 @@
 // now), shown on the Exercise tab once ticked. Made-up data only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { openSettings, toTab } from './shell.ts';
+import { lastWeek, openSettings, toTab } from './shell.ts';
 import { pickTime } from './pick.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, 0);
+  return lastWeek(plus, h);
 }
 async function open(browser: Browser, baseURL: string, user: string, at: Date, width: number, height = 844) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
@@ -19,7 +18,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('Import a profile file').tap();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.getByRole('button', { name: 'Import and start' }).tap();
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
