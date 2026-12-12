@@ -85,6 +85,14 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
   );
 }
 
+/** After an import: Today from its top, with the focus on its title (Today is already the screen on record behind
+    set-up, so nothing else resets the scroll). */
+function start(): void {
+  window.scrollTo(0, 0);
+  go('today');
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('#app h1')?.focus({ preventScroll: true }));
+}
+
 function ImportBox({ onBack }: { onBack: () => void }): ReactNode {
   const [txt, setTxt] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -97,12 +105,12 @@ function ImportBox({ onBack }: { onBack: () => void }): ReactNode {
       }
       f.text().then(
         (t) => {
-          if (A.restoreFrom(t)) go('today');
+          if (A.restoreFrom(t)) start();
         },
         () => toast('Could not read that file'),
       );
     } else if (txt.trim()) {
-      if (A.restoreFrom(txt)) go('today');
+      if (A.restoreFrom(txt)) start();
     } else toast('Choose your profile file or paste its text');
   };
   return (
