@@ -176,6 +176,39 @@ describe('toolchain', () => {
     expect(on).toBe('  push:\n    branches: [main]\n  pull_request:\n');
   });
 
+  it('CodeQL and the dependency audit also run on a weekly schedule, so unchanged code meets new advisories', () => {
+    // One day a week, at a set hour, off the busy top of the hour (minute 1-59).
+    const weekly = (file: string) => {
+      const cron = read(`.github/workflows/${file}`).match(/^ {2}schedule:\n {4}- cron: '(\d+) (\d+) \* \* ([0-6])'$/m);
+      return cron !== null && Number(cron[1]) >= 1 && Number(cron[1]) <= 59 && Number(cron[2]) <= 23;
+    };
+    expect(weekly('codeql.yml'), 'codeql.yml runs weekly').toBe(true);
+    // The weekly audit runs exactly the audit commands CI runs on every change, not a weaker copy.
+    const audits = [...read('.github/workflows/ci.yml').matchAll(/^\s+(npm audit (?!signatures)\S.*)$/gm)].map(
+      (m) => m[1],
+    );
+    expect(audits).toEqual(['npm audit --audit-level=high', 'npm audit --prefix deploy --audit-level=high']);
+    const lines = (file: string) =>
+      read(`.github/workflows/${file}`)
+        .split('\n')
+        .map((line) => line.trim());
+    // `run: <command>` on one line, or the command alone on a line of a `run: |` block.
+    const runs = (file: string, a: string) => lines(file).some((l) => l === a || l === `run: ${a}`);
+    const scheduled = readdirSync('.github/workflows').filter(
+      (file) => weekly(file) && audits.every((a) => runs(file, a ?? '')),
+    );
+    expect(scheduled, 'a weekly workflow runs both audits').toHaveLength(1);
+    // Nothing quietly switches it off: no failure ignored, and no condition except "keep going when one audit fails".
+    const audit = read(`.github/workflows/${scheduled[0]}`);
+    expect(audit).not.toMatch(/continue-on-error|\|\|\s*true/);
+    const conditions = [...audit.matchAll(/^\s*if:\s*(.*)$/gm)].map((m) => m[1]);
+    const keepGoing = ['$', '{{ !cancelled() }}'].join('');
+    expect(
+      conditions.every((c) => c === keepGoing),
+      `conditions: ${conditions.join(', ')}`,
+    ).toBe(true);
+  });
+
   it('type-checks the tests: the root tsconfig.json names every project `npm run check` checks, tests included', () => {
     const check: string = JSON.parse(read('package.json')).scripts.check;
     const checked = [...check.matchAll(/tsc --noEmit -p (\S+)/g)].map((m) => `./${m[1]}`).sort();

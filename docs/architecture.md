@@ -57,6 +57,8 @@ with no extra privileges. The CLI CI uses to start it is installed from its own 
 
 CI (`ci.yml`) scans the whole history for secrets, lints, type checks, runs the unit and browser tests, checks
 package signatures and known vulnerabilities, and produces an SBOM. CodeQL and the OpenSSF Scorecard run alongside.
+CodeQL and the dependency audit (`audit.yml`, CI's `npm audit` lines only) also run weekly, so code that hasn't
+changed is re-checked against newly published vulnerabilities.
 
 `release.yml` builds once, attests the package's provenance, verifies that attestation, and hands the package to
 Octopus Deploy, signing in with OpenID Connect so GitHub stores no Octopus key and no Cloudflare credential.
