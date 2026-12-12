@@ -41,6 +41,8 @@ const ACTS: { v: Act; l: string }[] = [
 /** Puts the focus on the screen's heading once the card has gone, so a screen reader carries on from the top. */
 function afterDone(): void {
   requestAnimationFrame(() => {
+    // The tab is drawn afresh in place of the card: show it from its top, not where Done was.
+    window.scrollTo(0, 0);
     const h = document.querySelector<HTMLElement>('#app h1');
     if (h && !h.hasAttribute('tabindex')) h.tabIndex = -1;
     h?.focus({ preventScroll: true });
