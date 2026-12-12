@@ -146,3 +146,14 @@ export const Route = (): ReactNode => (
     <circle cx="18" cy="6" r="2" />
   </Svg>
 );
+/* Social, stage 1: Friends (Lucide's users) and the search box's magnifier (Lucide's search), ISC licence. */
+export const People = (): ReactNode => (
+  <Svg d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75">
+    <circle cx="9" cy="7" r="4" />
+  </Svg>
+);
+export const Search = (): ReactNode => (
+  <Svg d="m21 21-4.3-4.3">
+    <circle cx="11" cy="11" r="8" />
+  </Svg>
+);

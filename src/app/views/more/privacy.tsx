@@ -27,6 +27,17 @@ export function Privacy(): ReactNode {
           notifications. The notification itself says only that it is time to look at your plan. It is encrypted, so the
           push service can see that one was sent and when, but not what it says.
         </small>
+        <h2>Friends, if you use it</h2>
+        <small>
+          The @handle and display name you choose, whether people can find you in search, who you follow or have asked
+          to follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name
+          or @handle (unless you turn off being found in search) and see only your name, @handle and initial. Your
+          followers, and the people you follow, see that too, and nothing else yet: nothing is shared until you choose
+          what to share. Nobody is shown your email address. Someone you block isn't told, and neither of you can find
+          the other. If you block someone, the block stays even if they delete their account. If someone blocked you,
+          that block stays after you delete. When you change your handle, the database keeps the handle you gave up, for
+          30 days, so nobody else can take it straight away.
+        </small>
         <h2>Where</h2>
         <small>
           In a database at Cloudflare, the service that runs Slancio, in an account belonging to the person who set up
@@ -43,10 +54,13 @@ export function Privacy(): ReactNode {
         <h2>How long</h2>
         <small>
           Until you delete it. Deleted data is kept for 7 days so you can restore it, then erased, unless you delete it
-          for good straight away. After that the database keeps only your email and a count of how many times you've
-          deleted or restored your data, so a phone with an old copy can't bring your data back. Once your data is
-          erased, Cloudflare's database recovery (D1 Time Travel) can keep it for up to about 30 days before it is gone
-          everywhere.
+          for good straight away. Deleting also hides you in Friends for those 7 days, and then removes your handle,
+          name, follows and blocks with the rest (at once, if there is no data to keep). After that the database keeps
+          only your email and a count of how many times you've deleted or restored your data, so a phone with an old
+          copy can't bring your data back; your email in any block someone else placed on you, so it still applies if
+          you come back; and the handle you gave up, for 30 days, so nobody else can take it straight away. Once your
+          data is erased, Cloudflare's database recovery (D1 Time Travel) can keep it for up to about 30 days before it
+          is gone everywhere.
         </small>
         <h2>Your choices</h2>
         <small>

@@ -8,6 +8,7 @@ import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { suggestionsOn } from '../lib/diet.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
+import { friendsDot, friendsLabel, loadSocialSoon } from '../lib/social.ts';
 import {
   Basket,
   Calendar,
@@ -17,6 +18,7 @@ import {
   Gear,
   History,
   Lightbulb,
+  People,
   Route,
   Target,
 } from './icons.tsx';
@@ -34,6 +36,8 @@ interface Shortcut {
   opener: string;
   /** It opens a sheet (a dialog), not a page. */
   sheet?: boolean;
+  /** A small dot on the icon: something new there (Friends: requests to answer; its label says so too). */
+  dot?: boolean;
   go: () => void;
 }
 
@@ -45,8 +49,8 @@ function logTime(): void {
 
 /**
  * Each tab's shortcuts (the owner's navigation, 11 Dec), one or two, each only when what it opens is there:
- * - Today: Plan week, the Planner's (Phase L2), for the week on show. Friends (Social, to come) goes here too, before
- *   it; nothing is drawn for it until then.
+ * - Today: Friends (Social, stage 1), with a dot when there are requests to answer, always; then Plan week, the
+ *   Planner's (Phase L2), for the week on show.
  * - Exercise: the workouts done (History) and the cardio plan, the rows of "Your plan".
  * - Study: Log time (its sheet) and Plans and exams (the Settings page).
  * - Diet: the shopping list and meal ideas, as the rows under the meals: only with meals logged here and meal
@@ -56,10 +60,17 @@ function logTime(): void {
 export function shortcutsFor(tab: TabName): Shortcut[] {
   const t = today();
   switch (tab) {
-    case 'today':
-      // Slot for Friends (Social): { label: 'Friends', … } goes first here once Social exists.
+    case 'today': {
+      const friends: Shortcut = {
+        label: friendsLabel(),
+        icon: <People />,
+        opener: 'tb-friends',
+        dot: friendsDot(),
+        go: () => go('more', 'friends'),
+      };
       return areaOn('planner')
         ? [
+            friends,
             {
               label: 'Plan week',
               icon: <Calendar />,
@@ -67,7 +78,8 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
               go: () => openWeekPage('planweek', ui.date),
             },
           ]
-        : [];
+        : [friends];
+    }
     case 'gym':
       return [
         { label: 'Workout history', icon: <History />, opener: 'tb-history', go: () => go('more', 'exhistory') },
@@ -97,6 +109,10 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
  */
 export function TopBar(): ReactNode {
   const tab = ui.tab;
+  // Friends' dot: loaded once the account has answered, then at most once a minute while Today is drawn.
+  useEffect(() => {
+    if (ui.tab === 'today') loadSocialSoon();
+  });
   return (
     <header className={`topbar a-${tab}`}>
       <h1 tabIndex={-1}>{TAB_TITLES[tab]}</h1>
@@ -111,6 +127,7 @@ export function TopBar(): ReactNode {
           onClick={s.go}
         >
           {s.icon}
+          {s.dot ? <span className="tbdot" aria-hidden="true" /> : null}
         </button>
       ))}
     </header>

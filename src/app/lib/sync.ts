@@ -100,11 +100,17 @@ export function bootTimeout(): void {
 }
 
 /* ---------- this phone's copy ---------- */
+/** What else forgets the last person when the account changes (Friends' lists, social.ts: held only in memory). */
+const onAccountChange: (() => void)[] = [];
+export function whenAccountChanges(forget: () => void): void {
+  onAccountChange.push(forget);
+}
 /** Forgets this phone's copy and everything about the last person (storage, documents, sync bookkeeping). */
 function forgetPhoneCopy(): void {
   wipeLocal();
   resetJournal();
   account = '';
+  for (const forget of onAccountChange) forget();
 }
 /** Reloads the page, so nothing on screen or waiting to be undone still holds the copy that has gone. It opens at the
  *  start (set-up, or Today), not on the page that was showing (Settings, where deleting is). */

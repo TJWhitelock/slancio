@@ -7,6 +7,7 @@ import { handleApi, type Db } from './api.ts';
 import { purgeKept } from './gen.ts';
 import { type PushEnv, runReminders } from './push.ts';
 import { handlePush } from './pushapi.ts';
+import { handleSocial } from './social.ts';
 import { text, withHeaders } from './headers.ts';
 
 export interface Env extends PushEnv {
@@ -44,9 +45,11 @@ const route = (path: string): string =>
         ? '/api/kept'
         : path === '/api/push' || path.startsWith('/api/push/')
           ? '/api/push'
-          : path.startsWith('/api/')
-            ? '/api/other'
-            : 'app';
+          : path === '/api/social' || path.startsWith('/api/social/')
+            ? '/api/social'
+            : path.startsWith('/api/')
+              ? '/api/other'
+              : 'app';
 
 /** One line per refused, failed or deleting request: what, how it ended, and why. Never bodies or emails. */
 async function log(request: Request, status: number, reason: string, user: string | null): Promise<void> {
@@ -85,7 +88,9 @@ export default {
         const r =
           url.pathname === '/api/push' || url.pathname.startsWith('/api/push/')
             ? await handlePush(request, env, url, user)
-            : await handleApi(request, env.DB, url, user);
+            : url.pathname === '/api/social' || url.pathname.startsWith('/api/social/')
+              ? await handleSocial(request, env.DB, url, user)
+              : await handleApi(request, env.DB, url, user);
         if (r.reason) await log(request, r.res.status, r.reason, user);
         return r.res;
       }

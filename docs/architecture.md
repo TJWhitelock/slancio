@@ -14,8 +14,9 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | Path | What it holds | May import from |
 |---|---|---|
 | `src/shared/limits.ts` | Document names and size limits | nothing |
+| `src/shared/social.ts` | Social's rules: what an @handle, a display name and a search may be | `src/shared` only |
 | `src/shared/model/` | Data types, the starter plan, date helpers, the cleaners (`validate.ts`) and the day-by-day merge | `src/shared` only |
-| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (data kept 7 days after a delete, and the delete count that stops old copies coming back) | `src/shared` only (enforced by `tsconfig.worker.json`) |
+| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (data kept 7 days after a delete, and the delete count that stops old copies coming back), `social.ts` and `socialdb.ts` (Social: profiles, follows and blocks, and what a delete does to them) | `src/shared` only (enforced by `tsconfig.worker.json`) |
 | `src/app/lib/` | App state and logic, with no React | `src/shared`, other `lib` files |
 | `src/app/lib/changes/` | Every change to the data, one file per area. Each takes the day it changes and returns an outcome; none touches the screen | `docs.ts`, `plan.ts`, `src/shared` |
 | `src/app/components/`, `src/app/views/` | React. `views/` are the five tabs and setup; `components/sheets/` are the edit forms | anything in `src/app/lib` |
@@ -36,6 +37,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | `plan.ts` | Reading the plan: what is scheduled, weekly targets, which workout is next, counting a day |
 | `stats.ts`, `reminders.ts` | The Progress numbers and the Today reminders, as plain functions |
 | `setup.ts`, `ics.ts`, `theme.ts` | The setup questions, the calendar file, light and dark colours |
+| `social.ts` | Social, stage 1: your @handle, the people you follow and who follow you, finding people. Loaded from the account when needed, never kept on the phone |
 
 ## Rules that keep it safe
 
@@ -43,6 +45,9 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
   known fields of the right type and size are stored.
 - The account always comes from the Access token, never from the request. Every write must come from the same site
   and name the account it is for (`X-Slancio-Account`).
+- Social names people to each other only by @handle and display name. The email each row is keyed on never leaves the
+  server, and no name may hold an @. Search returns only people who can be found, never yourself, anyone blocked
+  either way, or anyone whose deleted data is being kept.
 - React escapes all text. There is no `dangerouslySetInnerHTML`, and the Content Security Policy enforces Trusted Types.
 - The person's data never goes in the project files or the zip. The e2e test uses a made-up profile (`e2e/fixture.ts`).
 

@@ -38,3 +38,44 @@ CREATE TABLE IF NOT EXISTS kept (
   PRIMARY KEY (user, name)
 );
 CREATE INDEX IF NOT EXISTS kept_until ON kept (until);
+
+-- Social, stage 1 (src/worker/socialdb.ts): each person's @handle, display name and whether they can be found in
+-- search; who follows whom (asked, or approved); and who has blocked whom. `user`, `follower`, `followee`, `blocker`
+-- and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
+-- people are named to each other only by @handle. `until` is set while the person's deleted data is kept (7 days): the
+-- profile and its follows are hidden from everyone until Restore, and erased with the kept data. The Worker also makes
+-- these tables itself on first use.
+CREATE TABLE IF NOT EXISTS profiles (
+  user     TEXT PRIMARY KEY,
+  handle   TEXT NOT NULL UNIQUE,
+  name     TEXT NOT NULL,
+  fold     TEXT NOT NULL,
+  findable INTEGER NOT NULL DEFAULT 1,
+  created  INTEGER NOT NULL,
+  until    INTEGER
+);
+CREATE INDEX IF NOT EXISTS profiles_until ON profiles (until);
+CREATE TABLE IF NOT EXISTS follows (
+  follower TEXT NOT NULL,
+  followee TEXT NOT NULL,
+  status   TEXT NOT NULL CHECK (status IN ('pending', 'approved')),
+  created  INTEGER NOT NULL,
+  PRIMARY KEY (follower, followee)
+);
+CREATE INDEX IF NOT EXISTS follows_followee ON follows (followee);
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker TEXT NOT NULL,
+  blocked TEXT NOT NULL,
+  ref     TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+  PRIMARY KEY (blocker, blocked)
+);
+CREATE INDEX IF NOT EXISTS blocks_blocked ON blocks (blocked);
+CREATE TABLE IF NOT EXISTS held_handles (
+  handle TEXT PRIMARY KEY,
+  owner  TEXT NOT NULL,
+  at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS held_handles_at ON held_handles (at);
+CREATE TRIGGER IF NOT EXISTS held_handles_one AFTER INSERT ON held_handles BEGIN
+  DELETE FROM held_handles WHERE owner = NEW.owner AND handle <> NEW.handle;
+END;

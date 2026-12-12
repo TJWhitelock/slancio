@@ -9,6 +9,7 @@
 // which every version of the app answers by loading the account again; it then sees a different name and drops its
 // copy, unsaved changes included, before taking the account's (sync.ts load). So an old copy never reaches the account.
 import type { Db } from './api.ts';
+import { purgeSocial } from './socialdb.ts';
 
 /** How long deleted data is kept. */
 export const KEEP_MS = 7 * 86_400_000;
@@ -73,8 +74,9 @@ export async function keptUntil(db: Db, user: string, now = Date.now()): Promise
   return r && r.n > 0 && r.until !== null && r.until > now ? r.until : null;
 }
 
-/** The scheduled run: erases kept data whose 7 days are up, for everyone. */
+/** The scheduled run: erases kept data whose 7 days are up, for everyone, and the Social profiles it hid. */
 export async function purgeKept(db: Db, now = Date.now()): Promise<void> {
   await ensureKeptTables(db);
   await db.prepare('DELETE FROM kept WHERE until <= ?').bind(now).run();
+  await purgeSocial(db, now);
 }
