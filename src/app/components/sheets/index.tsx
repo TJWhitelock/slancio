@@ -3,7 +3,15 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { closeSheet, type Sheet as SheetState, sheetKey, ui } from '../../lib/ui.ts';
 import { trapTab, useDragToClose } from './frame.tsx';
-import { BackupSheet, DeleteAllSheet, ResetPlanSheet, RestoreSheet, SignOutSheet } from './account.tsx';
+import {
+  BackupSheet,
+  DeleteAllSheet,
+  EraseKeptSheet,
+  ResetPlanSheet,
+  RestoreKeptSheet,
+  RestoreSheet,
+  SignOutSheet,
+} from './account.tsx';
 import {
   AddItemSheet,
   AddSheet,
@@ -70,7 +78,7 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'move':
       return <MoveSheet id={sh.id} d={sh.d} />;
     case 'pin':
-      return <PinSheet />;
+      return <PinSheet {...(sh.i != null ? { i: sh.i } : {})} />;
     case 'extra':
       return <ExtraSheet id={sh.id} />;
     case 'logStudy':
@@ -118,6 +126,10 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <SignOutSheet />;
     case 'deleteAll':
       return <DeleteAllSheet />;
+    case 'restoreKept':
+      return <RestoreKeptSheet />;
+    case 'eraseKept':
+      return <EraseKeptSheet />;
     case 'resetPlan':
       return <ResetPlanSheet />;
     case 'body':

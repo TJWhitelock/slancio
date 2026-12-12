@@ -16,6 +16,10 @@ const tab = async (page: Page, t: string): Promise<void> => {
   await page.click(`#tabs button:has-text("${t}")`);
 };
 const check = (name: string, ok: boolean) => expect.soft(ok, name).toBe(true);
+/** Every phone's clock: Monday of this week at 09:00, a weekday, so Today has more than one row to tick whatever day
+ *  the test runs (the test plan's weekend has one: final review r1 S1). */
+const n = new Date();
+const AT = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0);
 
 async function phone(
   browser: Browser,
@@ -31,6 +35,7 @@ async function phone(
   });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
   page.on('pageerror', (e) => errors.push(`${user} pageerror: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() === 'error' && !m.text().includes('Failed to load resource'))
@@ -121,7 +126,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   );
 
   // Two phones change the same month at once: both changes survive.
-  const td = new Date(),
+  const td = new Date(AT),
     yd = new Date(td.getTime() - 86_400_000);
   if (yd.getMonth() === td.getMonth()) {
     const yBtn = (p: Page) =>
@@ -314,16 +319,18 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.waitForTimeout(1500);
   check("switching back loads Alex's data from her account", (await a.innerText('#app')).includes(evil));
 
-  // Sam deletes all his data.
+  // Sam deletes all his data (kept 7 days, so it can be restored: delete-undo.spec.ts). He stays signed in.
   await tab(t, 'Settings');
   await t.click('text=Backup and export');
   await t.click('button:has-text("Delete all my data")');
+  await t.click('#sheet button:has-text("Delete for good now")');
   check(
-    'deleting needs the word DELETE typed first',
-    await t.locator('#sheet button:has-text("Delete everything")').isDisabled(),
+    'deleting for good needs the word DELETE typed first',
+    await t.locator('#sheet').getByRole('button', { name: 'Delete for good', exact: true }).isDisabled(),
   );
-  await t.fill('#sheet input', 'delete');
-  await Promise.all([t.waitForNavigation(), t.click('#sheet button:has-text("Delete everything")')]);
+  await t.click('#sheet button[aria-label="Back to Delete all data"]');
+  await Promise.all([t.waitForNavigation(), t.click('#sheet button:has-text("Delete all data")')]);
+  await t.getByRole('region', { name: /^Your old data can be restored until/ }).waitFor();
   const afterDelete = await db(a);
   check(
     'deleting removes every row for that person and nobody else',

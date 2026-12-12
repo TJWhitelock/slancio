@@ -4,11 +4,11 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { lastWeek } from './shell.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, m);
+  return lastWeek(plus, h, m);
 }
 const iso = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -41,11 +41,19 @@ const sheet = (p: Page) => p.locator('#sheet');
 const toast = (p: Page) => p.locator('#toast');
 const undo = (p: Page) => toast(p).getByRole('button', { name: 'Undo' }).click();
 const app = (p: Page) => p.locator('#app');
-/** The line at the top of a tab (Phase L1: it replaced the "date · Week x of y" overline). Exercise's says the dated
- *  training goal's week and phase, or the programme for an ongoing one; Study's the exam countdown. */
+/** Where the goals' figures are said. The owner's navigation (11 Dec), deliberately: the one line at the top of each
+ *  tab went. The dated training goal's week (else study's countdown) is the value of You's Goals row, as of Settings'
+ *  Goals row; Today's top bar is its name only; Study's week is its plan card's line. */
 async function lineOn(p: Page, tab: 'exercise' | 'study' | 'today'): Promise<Locator> {
+  if (tab === 'exercise') {
+    await p.goto('/#you');
+    return p
+      .locator('#app')
+      .getByRole('button', { name: /^Goals/ })
+      .locator('.val');
+  }
   await p.goto(`/#${tab}`);
-  return p.locator('.pagehead .ctx');
+  return tab === 'study' ? p.locator('#app .plancard .pline > span').first() : p.locator('#app .topbar');
 }
 
 test('goals: ongoing by default; Settings → Goals makes training dated and back with Undo, and past days keep theirs', async ({
@@ -123,6 +131,7 @@ test('a plan from before goals: the one-off note, and "Keep my end date" gives t
   await expect(note).toHaveCount(0);
   // Exactly the old plan's labels: week 3 of 26, and its block.
   await expect(await lineOn(page, 'exercise')).toHaveText(/^Week 3 of 26/);
+  await page.goto('/#exercise');
   await expect(page.locator('.traincard')).toContainText('Block 1');
   // Undo brings the note back.
   await page.goto('/#today');
@@ -312,7 +321,8 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await expect(ex.getByText(/^No end date/)).toBeVisible();
   await ex.getByRole('button', { name: 'Done' }).click();
   await expect(ex).toHaveCount(0);
-  await expect(page.locator('.pagehead .ctx')).not.toContainText('Week');
+  await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
+  await page.goto('/#exercise');
   await expect(page.getByRole('button', { name: /^Programme, Full body 2 · 2 days/ })).toBeVisible();
   await ctx.close();
 });

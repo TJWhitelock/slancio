@@ -133,3 +133,16 @@ export const Grip = (): ReactNode => (
   </svg>
 );
 export const MoveDay = (): ReactNode => <Svg d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />;
+/** The top bar's shortcuts (the owner's navigation, 11 Dec): Settings, workout history, the cardio plan. */
+export const Gear = (): ReactNode => (
+  <Svg d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1">
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+export const History = (): ReactNode => <Svg d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2" />;
+export const Route = (): ReactNode => (
+  <Svg d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7">
+    <circle cx="6" cy="18" r="2" />
+    <circle cx="18" cy="6" r="2" />
+  </Svg>
+);

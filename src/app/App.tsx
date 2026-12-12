@@ -23,7 +23,7 @@ import { dayPageShown, firstDay } from './lib/dated.ts';
 import { tabShown, workoutUnderWay } from './lib/plan.ts';
 import { applyLook } from './lib/theme.ts';
 import { stepOf } from './lib/clock.ts';
-import { PageHead, showDays } from './components/TopBar.tsx';
+import { showDays, TopBar } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
 import { Sheet } from './components/sheets/index.tsx';
 import { RestWatch, Toast, WorkoutBar } from './components/Overlays.tsx';
@@ -33,13 +33,14 @@ import { Today } from './views/Today.tsx';
 import { Train } from './views/train/Home.tsx';
 import { Workout } from './views/train/Workout.tsx';
 import { Food } from './views/Food.tsx';
+import { YouTab } from './views/You.tsx';
 import { More } from './views/more/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
-// The tabs keep their old ids (gym for Exercise, food for Diet) so saved state still reads. You and Settings are not
-// among them: they are drawn over the tabs (below). Progress is no longer a tab (Phase L1): its parts went to the areas'
-// tabs and to You.
-const VIEWS = { today: Today, study: Study, gym: Train, food: Food } as const;
+// The tabs keep their old ids (gym for Exercise, food for Diet) so saved state still reads. You is the fifth (the
+// owner's navigation, 11 Dec); Settings is not a tab: it is drawn over the tabs (below). Progress is no longer a tab
+// (Phase L1): its parts went to the areas' tabs and to You.
+const VIEWS = { today: Today, study: Study, gym: Train, food: Food, you: YouTab } as const;
 
 /** Whether the page on show belongs to an area that is on: a tab's page needs its tab, and a day page its area on that
  *  day (a day gone by keeps what it tracked). Pages of You and Settings always show. */
@@ -103,7 +104,7 @@ export function App(): ReactNode {
     }
   }, [at]);
   // Opening Settings or one of its pages puts the focus on its title, so a screen reader starts there; closing one
-  // puts it back on the button that opened it (or the initial button). See focusAfter in ui.ts.
+  // puts it back on the button that opened it (or the screen's title). See focusAfter in ui.ts.
   useEffect(() => {
     const from = was.current;
     was.current = at;
@@ -217,15 +218,9 @@ export function App(): ReactNode {
   // How the new screen comes in (styles.css): a page pushed on slides in from the right, going back slides in from the
   // left, and a tab fades in. A new day or exercise on the same screen is drawn afresh without moving.
   if (moved.current.key !== viewKey) {
-    // You is the layer's first page, then Settings and You's pages, then Settings' pages.
+    // The tabs (You among them), then Settings and You's pages, then Settings' pages.
     const depth = (w: string): number =>
-        !w.startsWith('more/')
-          ? 0
-          : w === 'more/you'
-            ? 1
-            : w === 'more/' || /^more\/(week|trends|body|logbook)/.test(w)
-              ? 2
-              : 3,
+        !w.startsWith('more/') ? 0 : w === 'more/' || /^more\/(week|trends|body)/.test(w) ? 1 : 2,
       a = depth(moved.current.at),
       b = depth(at);
     moved.current = {
@@ -260,7 +255,7 @@ export function App(): ReactNode {
           <Workout />
         ) : (
           <>
-            <PageHead />
+            <TopBar />
             {/* Phase L2: an area chosen at the start is set up in place the first time its tab is opened. */}
             {setupArea ? <AreaSetup area={setupArea} /> : <View />}
           </>

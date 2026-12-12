@@ -174,13 +174,14 @@ describe('#4 a protein snack whose calories aren’t known says so', () => {
     useDocs({}, (x) => {
       x.settings.diet = 'any';
     });
-    const idea = ideaPool(cfg(), loadIdeaPrefs(cfg()).prefs, 'snack', 1).find((i) => i.id === 'lib-pf-chicken');
+    // Tuna since the small fixes (11 Dec): the other protein snacks have real calories now.
+    const idea = ideaPool(cfg(), loadIdeaPrefs(cfg()).prefs, 'snack', 1).find((i) => i.id === 'lib-pf-tuna');
     if (!idea) throw new Error('no idea');
     const r = logIdea(cfg(), readDay, TODAY, 'snack', idea);
     if (!r.ok) throw new Error(r.problem);
-    expect(r.days[TODAY]?.meals?.snack).toMatchObject({ p: 37, kcal: 0, nokcal: true });
+    expect(r.days[TODAY]?.meals?.snack).toMatchObject({ p: 19, kcal: 0, nokcal: true });
     commit(r);
-    expect(foodTotals(TODAY)).toMatchObject({ p: 37, est: true, nokcal: true });
+    expect(foodTotals(TODAY)).toMatchObject({ p: 19, est: true, nokcal: true });
     expect(cleanDay(readDay(TODAY)).meals?.snack?.nokcal).toBe(true);
     // A meal with its calories doesn't say so.
     const other = ideaPool(cfg(), loadIdeaPrefs(cfg()).prefs, 'lunch', 1)[0];

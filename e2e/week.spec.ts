@@ -3,12 +3,11 @@
 // "Plan week" (both were on the Progress tab).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTab, toWeekReview } from './shell.ts';
+import { lastWeek, toTab, toWeekReview } from './shell.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, 0);
+  return lastWeek(plus, h);
 }
 async function open(browser: Browser, baseURL: string, user: string, at: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -17,7 +16,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('Import a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
@@ -41,11 +40,16 @@ test('the week view: a grid of the days, targets, other weeks, and a day opens f
   // Planning the week is on Plan week now, not here.
   await expect(page.getByRole('radiogroup', { name: 'Plan the week as' })).toHaveCount(0);
   const grid = page.locator('table.weekgrid');
-  await expect(grid.locator('thead th')).toHaveCount(7);
-  await expect(grid.getByRole('rowheader')).toHaveText(['Plan', 'Exercise', 'Diet', 'Move', 'Study']);
-  // Wednesday's column shows the tick just made, in whichever area it was.
+  // A day to a row since the small fixes (11 Dec), so each day is a 44px target; the areas are across the top.
+  await expect(grid.getByRole('rowheader')).toHaveCount(7);
+  // Read out in full (on a phone they show as initials).
+  const areas = grid.getByRole('columnheader');
+  await expect(areas).toHaveCount(5);
+  for (const [i, name] of ['Plan', 'Exercise', 'Diet', 'Move', 'Study'].entries())
+    await expect(areas.nth(i)).toHaveAccessibleName(name);
+  // Wednesday's row shows the tick just made, in whichever area it was.
   // (Drawn as a fill since Phase G; the count is read out.)
-  await expect(grid.locator('tbody tr td:nth-of-type(3) .sr').filter({ hasText: /^1 of / })).toHaveCount(1);
+  await expect(grid.locator('tbody tr:nth-of-type(3) td .sr').filter({ hasText: /^1 of / })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Targets so far' })).toContainText('Days on plan');
   // Another week, and back.
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).click();
@@ -71,7 +75,7 @@ test('a week planned as busy has lighter targets, and away makes the days off', 
     plan = page.getByRole('radiogroup', { name: 'Plan the week as' }),
     planWeek = async (): Promise<void> => {
       await toTab(page, 'Today');
-      await page.getByRole('button', { name: 'Plan week', exact: true }).click();
+      await page.locator('#yd-week').click();
       await expect(page.locator('#app .navbar h1')).toHaveText('Plan week');
     };
   await toWeekReview(page);
@@ -89,8 +93,10 @@ test('a week planned as busy has lighter targets, and away makes the days off', 
   await plan.getByRole('radio', { name: 'Away' }).click();
   await toWeekReview(page);
   await expect(page.locator('table.weekgrid td.off')).toHaveCount(5 * 7); // five areas by seven days
-  // Back on Today, the day is now a day off.
+  // Back on Today, the day is now a day off. (Escape closes Week review to You, the tab it opens from since the
+  // owner's navigation, 11 Dec.)
   await page.keyboard.press('Escape');
+  await toTab(page, 'Today');
   await expect(page.locator('.todayhero .over')).toHaveText('Day off');
   await expect(page.locator('.todayhero h2')).toHaveText('Holiday');
   // Undo puts the week back as it was: busy, with no days off.
@@ -146,4 +152,39 @@ test('on Monday it looks back at last week, once the plan has run a week', async
   await expect(card).toContainText('Last week');
   await expect(card).toContainText(/0 of 7 days on plan/);
   await ctx.close();
+});
+
+test('every day in Week review is a 44px target, at 390 and 320 and with large text, with nothing clipped', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'weektaps@example.com', day(2, 20));
+  await toWeekReview(page);
+  for (const [w, fs] of [
+    [390, 1],
+    [320, 1],
+    [320, 1.3],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: 844 });
+    await page.evaluate((f) => document.documentElement.style.setProperty('--fs', String(f)), fs);
+    const days = page.locator('table.weekgrid').getByRole('button');
+    await expect(days).toHaveCount(7);
+    for (const b of await days.all()) {
+      const box = await b.boundingBox();
+      expect(box?.width ?? 0, `${w}px, text ×${fs}`).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0, `${w}px, text ×${fs}`).toBeGreaterThanOrEqual(44);
+    }
+    // Nothing off the side, and no heading cut short.
+    expect(await page.locator('.weekgrid-wrap').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page
+        .locator('.weekgrid th')
+        .evaluateAll((ts) => ts.filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent)),
+    ).toEqual([]);
+  }
+  // Still the same way in: a day opens on Today.
+  await page.locator('table.weekgrid').getByRole('button', { name: /^Fri/ }).click();
+  await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText('Fri');
+  await page.context().close();
 });

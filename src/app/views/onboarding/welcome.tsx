@@ -1,11 +1,12 @@
 // The first screen: import a profile file, or start answering questions.
 import { useRef, useState, type ReactNode } from 'react';
-import { account, sync } from '../../lib/sync.ts';
+import { account, shownAccount, sync } from '../../lib/sync.ts';
 import { go, toast } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Logo } from '../../components/Logo.tsx';
 import { FilePick, RowLink } from '../../components/ui.tsx';
 import { MiniRing } from '../../components/Rings.tsx';
+import { KeptCard } from '../../components/KeptCard.tsx';
 
 /** The three things a new person gets, each with a small picture. */
 const PREVIEW: { t: string; d: string; icon: ReactNode }[] = [
@@ -40,6 +41,8 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
       <Logo size={64} />
       <h1 tabIndex={-1}>Welcome to Slancio</h1>
       <p className="m0">Your training, food and study in one daily plan.</p>
+      {/* After deleting everything, set-up is where the app lands: the old data can be restored from here. */}
+      <KeptCard at="welcome" />
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="preview3" role="list">
         {PREVIEW.map((x) => (
@@ -77,7 +80,7 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
         Other people who use Slancio can't see your plan. The person who runs it has admin access to the database for
         support. No adverts or trackers.
       </small>
-      {account ? <small className="center">Signed in as {account}</small> : null}
+      {account ? <small className="center">Signed in as {shownAccount()}</small> : null}
     </section>
   );
 }

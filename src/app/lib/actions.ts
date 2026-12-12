@@ -50,7 +50,7 @@ import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME } from './areas.ts';
 import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
-import type { Diet } from '../../shared/model/diet.ts';
+import type { Diet, FoodTag } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
 import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
@@ -585,18 +585,23 @@ export const logRecent = (s: Slot, f: { n: string; kcal: number; p: number }): b
 /** What was typed, with optional numbers; kept as an option for the meal when asked, with its allergens. */
 export const logAte = (s: Slot, o: Omit<mw.AteInput, 'slot'>): boolean =>
   logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, { at: tickTime(date()) }), 'Saved');
-/** Saves the meal preferences (with Undo when asked for), and chooses the ideas again under them from today. */
-export function saveIdeaPrefs(prefs: mw.IdeaPrefs, msg?: string): void {
+/** Saves the meal preferences (with Undo when asked for), and chooses the ideas again under them from today. `focus`
+ *  (selectors) is where the focus goes now, as a removed row goes, and after Undo. */
+export function saveIdeaPrefs(prefs: mw.IdeaPrefs, msg?: string, focus?: { now: string; undo: string }): void {
   if (mw.loadIdeaPrefs(cfg()).readOnly) {
     toast(mw.IDEAS_READ_ONLY);
     return;
   }
   const undo = commit(mw.saveIdeaPrefs(fresh(), prefs));
   freshIdeas();
+  if (focus) focusWhenDrawn(focus.now);
   if (msg)
     toast(msg, () => {
       const why = undo();
-      if (!why) freshIdeas();
+      if (!why) {
+        freshIdeas();
+        if (focus) focusWhenDrawn(focus.undo);
+      }
       return why;
     });
 }
@@ -900,16 +905,38 @@ export function setDietType(d: Diet): void {
   toast(`Diet: ${DIET_NAME[d]}`, () => {
     const m = undo();
     freshIdeas();
+    // The focus goes back to the diet in use again (the Undo button goes with the message).
+    // A frame on, as the page is drawn again after Undo.
+    if (!m && typeof requestAnimationFrame !== 'undefined')
+      requestAnimationFrame(() => focusWhenDrawn('[role="radiogroup"][aria-label="Diet"] [aria-checked="true"]'));
     return m;
+  });
+}
+/** Settings → Diet: the protein suggestion's "Use it" (Phase L6): the target from today (days gone by keep theirs),
+ *  with Undo. Only ever on the person's tap; the same figure again does nothing. The focus goes to the target line,
+ *  as "Use it" goes, and back to "Use it" on Undo. */
+export function takeProtein(g: number): void {
+  if (cfg().settings.protein === g) return;
+  const back = snapshot(['cfg']);
+  plan.setNumSetting('protein', String(g));
+  focusWhenDrawn('#dp-target');
+  const undo = guarded(back, ['cfg']);
+  toast(`Protein target: ${g} g a day`, () => {
+    const why = undo();
+    if (!why) focusWhenDrawn('#dp-use');
+    return why;
   });
 }
 /** Settings → Diet: meal suggestions on or off, from today, with Undo. */
 export function setMealSuggestions(on: boolean): void {
+  // The switch that was flipped, to take the focus back on Undo.
+  const from = typeof document === 'undefined' ? null : document.activeElement;
   const undo = commit(setSuggestions(cfg(), on, today()));
   freshIdeas();
   toast(on ? 'Meal suggestions on' : 'Meal suggestions off', () => {
     const m = undo();
     freshIdeas();
+    if (!m && from instanceof HTMLElement && from.isConnected) requestAnimationFrame(() => from.focus());
     return m;
   });
 }
@@ -943,11 +970,13 @@ export function saveMealOption(
   kcal: number | null,
   p: number | null,
   al?: { allergens: Allergen[]; none: boolean },
+  has?: FoodTag[],
 ): void {
-  plan.saveMealOption(ui.editingSlot, i, n, kcal, p, al);
-  // The ideas follow the options (and their allergens) from today.
-  freshIdeas();
+  const changed = plan.saveMealOption(ui.editingSlot, i, n, kcal, p, al, has);
   closeSheet();
+  if (!changed) return;
+  // The ideas follow the options (their allergens and what's in them) from today.
+  freshIdeas();
   toast('Saved');
 }
 export function deleteMealOption(i: number): void {

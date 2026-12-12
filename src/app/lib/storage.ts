@@ -23,6 +23,9 @@ export const IDEAS = `${LS}ideas`;
 /** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
  *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
 export const CARRY = `${LS}carry`;
+/** Advent doors opened before the server confirmed the account, with the account they are for (rewards.ts), so a
+ *  reload doesn't forget them. Not a document: saved into the plan once the account is confirmed. */
+export const HELD = `${LS}held`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,
   WHO,
@@ -34,6 +37,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   SHOP,
   IDEAS,
   CARRY,
+  HELD,
 ]);
 
 export function lsGet(k: string): string | null {

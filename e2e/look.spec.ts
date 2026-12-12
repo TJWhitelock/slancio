@@ -36,19 +36,20 @@ const tab = (p: Page, name: string): Promise<void> => p.click(`#tabs button:has-
 /** Opens today's workout full screen, whether or not an earlier test already started it. */
 const startWorkout = toWorkout;
 
-test('the top shows one line and the day once', async ({ browser, baseURL }) => {
+// The owner's navigation (11 Dec), deliberately changed: a slim top bar with the tab's name, which stays at the top.
+test('the top bar shows the tab’s name and stays; the day is shown once', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await tab(page, 'Today');
-  // No global header, plan bar or 26-week strip: each tab has its one line at the top (Phase L1: no title shown).
+  // No global header, plan bar or 26-week strip: each tab has its own top bar.
   await expect(page.locator('#top, .planbar, .strip')).toHaveCount(0);
-  await expect(page.locator('.pagehead')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1, name: 'Today', exact: true })).toHaveClass('sr');
+  await expect(page.locator('.topbar')).toHaveCount(1);
+  await expect(page.locator('.topbar').getByRole('heading', { level: 1, name: 'Today', exact: true })).toBeVisible();
   // No "date · Week x of y" overline (the owner's decision, 10 Dec): the strip says which day it is.
-  await expect(page.locator('.pagehead .over')).toHaveCount(0);
-  // Nothing sticks to the top as the page scrolls.
+  await expect(page.locator('.topbar .over')).toHaveCount(0);
+  // The bar stays at the top as the page scrolls.
   await page.evaluate(() => window.scrollTo(0, 400));
-  expect(await page.locator('.pagehead').evaluate((h) => h.getBoundingClientRect().bottom)).toBeLessThan(0);
+  expect(await page.locator('.topbar').evaluate((h) => Math.round(h.getBoundingClientRect().top))).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 0));
   // The day: the strip only. No second date line under it, and no date above the greeting.
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeVisible();
@@ -99,19 +100,19 @@ test('each tab has one line at the top and no title, and a see-through tab bar w
   const page = await open(browser, baseURL);
   for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
     await tab(page, name);
-    // Phase L1 (Option A): the tab's name is its heading for screen readers only; no "date · Week x of y" line.
+    // The owner's navigation (11 Dec), deliberately: the tab's name is its visible heading (bold, at the title size
+    // less the density), and no "date · Week x of y" line; the shortcuts are 44px.
     const h1 = page.getByRole('heading', { level: 1 });
     await expect(h1, name).toHaveText(name);
-    await expect(h1, name).toHaveClass('sr');
-    await expect(page.locator('.pagehead .over'), name).toHaveCount(0);
-    // The line is 15px at the default size less the 90% density (13.5px), never below the 12px caption floor.
-    const fs = Number.parseFloat(await page.locator('.pagehead .ctx').evaluate((e) => getComputedStyle(e).fontSize));
-    expect(fs, name).toBeGreaterThanOrEqual(12);
-    // The initial: a 40px circle with no ring, in a 44px button at the end of the row.
-    const me = page.locator('.pagehead button[aria-label="You"]');
-    const box = await me.boundingBox();
-    expect(Math.round(box?.width ?? 0), name).toBe(44);
-    expect(await me.evaluate((b) => getComputedStyle(b).backgroundImage), name).toMatch(/radial-gradient/);
+    await expect(h1, name).not.toHaveClass('sr');
+    await expect(h1, name).toHaveCSS('font-weight', '700');
+    await expect(page.locator('.topbar .over'), name).toHaveCount(0);
+    const fs = Number.parseFloat(await h1.evaluate((e) => getComputedStyle(e).fontSize));
+    expect(fs, name).toBeGreaterThanOrEqual(18);
+    for (const b of await page.locator('.topbar .iconbtn').all()) {
+      const box = await b.boundingBox();
+      expect(Math.round(box?.width ?? 0), name).toBe(44);
+    }
   }
   const bar = page.locator('#tabs');
   expect(await bar.evaluate((b) => getComputedStyle(b).backdropFilter)).toContain('blur(20px)');

@@ -629,10 +629,11 @@ describe('protein-rich foods from the research table', () => {
     expect(proteinFoods('pescatarian').map((x) => x.id)).not.toContain('beef');
     expect(proteinFoods('vegan', ['soya']).map((x) => x.id)).not.toContain('tofu');
   });
-  it('the snack ideas made from them use the table’s figures and log protein only (calories aren’t known)', () => {
+  // Changed with the small fixes (11 Dec): most now have real calories (small-fixes.test.ts); tuna and skyr still don't.
+  it('the snack ideas made from them use the table’s figures; one without calories logs protein only', () => {
     for (const s of PROTEIN_SNACKS) {
       expect(s.slot).toBe('snack');
-      expect(s.noKcal).toBe(true);
+      expect(s.noKcal).toBe(s.id === 'lib-pf-tuna' || s.id === 'lib-pf-skyr' ? true : undefined);
       if (!s.label)
         expect(
           PROTEIN_FOODS.some((f) => f.perPortion === s.p),
@@ -645,17 +646,24 @@ describe('protein-rich foods from the research table', () => {
     const prefs = loadIdeaPrefs(cfg()).prefs,
       pool = ideaPool(cfg(), prefs, 'snack', 1),
       chicken = pool.find((i) => i.id === 'lib-pf-chicken'),
+      tuna = pool.find((i) => i.id === 'lib-pf-tuna'),
       skyr = pool.find((i) => i.id === 'lib-pf-skyr');
-    expect(chicken).toMatchObject({ p: 37, noKcal: true, tags: ['poultry'] });
+    expect(chicken).toMatchObject({ p: 37, kcal: 185, tags: ['poultry'] });
+    expect(chicken?.noKcal).toBeUndefined();
+    expect(tuna).toMatchObject({ p: 19, noKcal: true, tags: ['fish'] });
     expect(skyr).toMatchObject({ label: true });
-    const a = logIdea(cfg(), readDay, TODAY, 'snack', chicken as never);
+    const a = logIdea(cfg(), readDay, TODAY, 'snack', tuna as never);
     if (!a.ok) throw new Error(a.problem);
-    expect(a.days[TODAY]?.meals?.snack).toMatchObject({ n: 'Cold roast chicken breast (120 g)', p: 37, kcal: 0 });
+    expect(a.days[TODAY]?.meals?.snack).toMatchObject({ n: 'Tuna in water (100 g, drained)', p: 19, kcal: 0 });
     expect(a.days[TODAY]?.meals?.snack?.nomac).toBeUndefined();
+    const c = logIdea(cfg(), readDay, TODAY, 'snack', chicken as never);
+    if (!c.ok) throw new Error(c.problem);
+    expect(c.days[TODAY]?.meals?.snack).toMatchObject({ n: 'Cold roast chicken breast (120 g)', p: 37, kcal: 185 });
+    expect(c.days[TODAY]?.meals?.snack?.nokcal).toBeUndefined();
     const b = logIdea(cfg(), readDay, TODAY, 'snack', skyr as never);
     if (!b.ok) throw new Error(b.problem);
     expect(b.days[TODAY]?.meals?.snack).toMatchObject({ n: 'A pot of skyr', p: 0, kcal: 0, nomac: true });
-    // Ready-made weeks leave them out (their calories aren't known).
+    // Ready-made weeks leave them out.
     for (const r of rotations(answersNow(cfg()), 120).list)
       for (const m of Object.values(r.meals).flat()) expect(m.id.startsWith('lib-pf-')).toBe(false);
   });

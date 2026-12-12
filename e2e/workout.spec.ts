@@ -4,12 +4,11 @@
 // at the finish. A workout starts or changes only on today, here too.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { chooseAnother, finishWorkout } from './shell.ts';
+import { chooseAnother, finishWorkout, lastWeek } from './shell.ts';
 
-/** This week's Monday plus `plus` days, at a time. */
+/** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + plus, h, m);
+  return lastWeek(plus, h, m);
 }
 async function open(browser: Browser, baseURL: string, user: string, at: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -18,7 +17,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('Import a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
@@ -402,7 +401,7 @@ test('on a 320px phone, and with large text, every kg and reps box is at least 4
   await page.clock.setFixedTime(day(0, 18, 0));
   await page.goto('/');
   await page.getByText('Import a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await start(page);
   await type(kg(page, 1), '102.5');

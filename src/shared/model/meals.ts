@@ -625,6 +625,6 @@ export const MEAL_LIBRARY: readonly LibMeal[] = [
 ];
 
 /** Every built-in idea: the meals above and the protein-rich snacks from the research table (Phase L6). Ready-made
- *  weeks use the meals only, as their snacks' calories aren't known. */
+ *  weeks use the meals only. */
 export const IDEA_LIBRARY: readonly LibMeal[] = [...MEAL_LIBRARY, ...PROTEIN_SNACKS];
 export const libMeal = (id: string): LibMeal | undefined => IDEA_LIBRARY.find((x) => x.id === id);

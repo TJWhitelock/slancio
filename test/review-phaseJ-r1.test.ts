@@ -4,7 +4,7 @@
 // device asks, a newer version of a part winning whole, with anything stored badly made safe first (#3, fuzzed).
 // Sync with a fake server is in sync.test.ts; the Logbook's past figures in logbook.test.ts and past-figures.test.ts.
 // Also the smaller fixes: the door's own address (r1a #1), Today's row after Christmas (owner's decision), what opened
-// doors are called (r1a #12), the Logbook row before the first good week (r1a #11), festive colours told apart (r1b
+// doors are called (r1a #12), You's good-weeks line before the first good week (r1a #11, now on the You tab), festive colours told apart (r1b
 // #5) and setup files without the festive accent (r1b #8). The browser side is in e2e/advent.spec.ts.
 // Made-up data only.
 import { fileURLToPath } from 'node:url';
@@ -231,7 +231,7 @@ describe('two devices’ rewards combined (J-int r1b #3)', () => {
 
 /* ----- the smaller fixes ----- */
 type Screen = FunctionComponent;
-const V: Record<'AdventCard' | 'AdventPage' | 'LogbookRow', Screen> = {} as never;
+const V: Record<'AdventCard' | 'AdventPage' | 'YouTab', Screen> = {} as never;
 beforeAll(async () => {
   // Loaded by path: the test type-check has no JSX, and these are only rendered.
   const load = async (file: string) =>
@@ -240,10 +240,10 @@ beforeAll(async () => {
       Screen
     >;
   const advent = await load('Advent.tsx'),
-    logbook = await load('Logbook.tsx');
+    you = await load('You.tsx');
   V.AdventCard = advent.AdventCard as Screen;
   V.AdventPage = advent.AdventPage as Screen;
-  V.LogbookRow = logbook.LogbookRow as Screen;
+  V.YouTab = you.YouTab as Screen;
 });
 const html = (C: Screen): string => renderToStaticMarkup(createElement(C));
 const at = (iso: string): void => {
@@ -307,11 +307,15 @@ describe('opened doors say what is behind them (J-int r1a #12)', () => {
   });
 });
 
-describe('Progress’s Logbook row before the first good week (J-int r1a #11)', () => {
-  it('says what the Logbook holds', () => {
+// The owner's navigation (11 Dec), deliberately: the Logbook row went (the Logbook is the You tab's second view, its
+// tab named Logbook). Before the first good week, You's profile line says what is coming, never "0 good weeks".
+describe('You before the first good week (J-int r1a #11)', () => {
+  it('says what is on its way', () => {
     useDocs();
     at('2026-12-09T12:00:00Z');
-    expect(html(V.LogbookRow)).toContain('Good weeks and stamps');
+    const h = html(V.YouTab);
+    expect(h).toMatch(/<span class="gw num">(\d of \d days to a good week|Your first good week is on its way)<\/span>/);
+    expect(h).not.toMatch(/0 good weeks/);
   });
 });
 

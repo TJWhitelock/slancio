@@ -65,8 +65,8 @@ beforeAll(async () => {
   await load('views/setup/AreaSetup.tsx', 'AreaSetup');
   await load('views/setup/AreaSetup.tsx', 'SetupNudge');
   await load('views/more/index.tsx', 'More');
-  await load('views/You.tsx', 'YouPage');
-  await load('components/TopBar.tsx', 'PageHead');
+  await load('views/You.tsx', 'YouTab');
+  await load('components/Tabs.tsx', 'Tabs');
   await load('views/PlanWeek.tsx', 'PlanWeekPage');
   await load('views/Today.tsx', 'Today');
   await load('views/train/Home.tsx', 'ExerciseDayPage');
@@ -651,14 +651,15 @@ describe('Settings: grouped by area, each row with its value', () => {
 });
 
 describe('You shows the name', () => {
-  it('in place of the account, with its initial on the button that opens You', () => {
+  // The owner's navigation (11 Dec): the initial is the You tab's icon (it was a button at the top of each tab).
+  it('in place of the account, with its initial on the You tab', () => {
     useDocs({}, (c) => {
       c.settings.name = 'Sam';
     });
     expect(displayName()).toBe('Sam');
-    expect(html('YouPage')).toContain('<b class="clip">Sam</b>');
+    expect(html('YouTab')).toContain('<b class="clip">Sam</b>');
     setUi({ tab: 'today' });
-    expect(html('PageHead')).toMatch(/aria-label="You">S<\/button>/);
+    expect(html('Tabs')).toMatch(/<span class="avt" aria-hidden="true">S<\/span>You<\/button>/);
     expect(initialOf('', 'alex@example.com')).toBe('A');
     expect(initialOf('élodie', '')).toBe('É');
     expect(initialOf('', '')).toBe('');

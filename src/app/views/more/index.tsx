@@ -1,9 +1,10 @@
-// Settings, opened from You (Phase L1; it was the initial button's, review mockup 3): grouped rows that show their
+// Settings, opened from the gear in the You tab's top bar (the owner's navigation, 11 Dec; from You's Settings row in Phase L1): grouped rows that show their
 // current value and open a page, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
 // lib/ui.ts. Pick a programme, meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
 import type { ReactNode } from 'react';
 import { RowBtn } from '../../components/ui.tsx';
 import { SettingsBar } from '../../components/NavBar.tsx';
+import { KeptCard } from '../../components/KeptCard.tsx';
 import {
   Bell,
   Book,
@@ -55,7 +56,6 @@ import { MealPlan } from './mealplan.tsx';
 import { Shopping } from './shopping.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
 import { BodyLog, Trends } from '../Progress.tsx';
-import { YouPage } from '../You.tsx';
 import { WeekReviewPage } from '../Week.tsx';
 import { PlanWeekPage } from '../PlanWeek.tsx';
 import { ExerciseDayPage } from '../train/Home.tsx';
@@ -64,16 +64,15 @@ import { OwnSplitPage } from '../train/OwnSplit.tsx';
 import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
-import { LogbookPage } from '../Logbook.tsx';
 import { AdventPage } from '../Advent.tsx';
 import { seasonalOn } from '../../lib/rewards.ts';
 import * as A from '../../lib/actions.ts';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
+import { DietType } from './diet.tsx';
 import {
   Cardio,
   cardioValue,
-  DietType,
   plannerValues,
   plansValue,
   stepsValue,
@@ -165,6 +164,7 @@ function Hub(): ReactNode {
   return (
     <>
       <SettingsBar />
+      <KeptCard at="settings" />
       {areaOn('exercise', c) ? (
         <Group id="st-ex" title="Exercise">
           <PageRow k="weights" icon={<Dumbbell />} value={weightsValue()} />
@@ -337,12 +337,8 @@ export function More(): ReactNode {
       return <Appearance />;
     case 'body':
       return <BodyLog />;
-    case 'logbook':
-      return <LogbookPage />;
     case 'advent':
       return <AdventPage />;
-    case 'you':
-      return <YouPage />;
     case 'week':
       return <WeekReviewPage />;
     case 'trends':

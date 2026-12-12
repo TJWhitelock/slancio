@@ -5,6 +5,9 @@ import { AISLE_NAME } from '../../../shared/model/meals.ts';
 import { TickRow } from '../../components/ui.tsx';
 import { amountText, flipShopTick, listText, shopTicks, shoppingList } from '../../lib/shopping.ts';
 import { toast } from '../../lib/ui.ts';
+import { cfg } from '../../lib/docs.ts';
+import { suggestionsOn } from '../../lib/diet.ts';
+import { SUGGESTIONS_OFF } from './mealplan.tsx';
 
 import { NavBar } from '../../components/NavBar.tsx';
 
@@ -81,6 +84,11 @@ export function Shopping(): ReactNode {
             <textarea className="input" readOnly rows={12} value={text} aria-label="Shopping list as text" />
           </details>
         </>
+      ) : !suggestionsOn(cfg(), today()) ? (
+        // Phase L6: the list is made from the ideas, and there are none while suggestions are off.
+        <section className="card">
+          <p className="m0">{SUGGESTIONS_OFF}</p>
+        </section>
       ) : (
         <section className="card">
           <p className="m0">No meal ideas are planned for the next seven days, so there's nothing to buy yet.</p>

@@ -12,6 +12,11 @@ the document; `data` is JSON. Types are in `src/shared/model/types.ts` and every
 
 A document may not be larger than 256 KB (`MAX_DOC_BYTES`).
 
+Deleting everything moves the documents to `kept (user, name, t, data, until)` for 7 days, hidden from the app, so they
+can be restored; the scheduled run erases them after that. `gens (user, gen)` counts each person's deletes and
+restores (`src/worker/gen.ts`). The Worker makes both tables on first use, as it does `push`, so a deploy needs no
+manual step.
+
 ## A day
 
 | Field | Meaning |

@@ -57,6 +57,8 @@ const FILES = [
   'test/screens-fixes.test.ts',
   // Screens review r1's fixes.
   'test/screens-r1.test.ts',
+  // Phase L6 screens.
+  'test/dietui-L6.test.ts',
 ];
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /** Domains reserved for examples and tests (RFC 2606 and RFC 6761), in any case. */
