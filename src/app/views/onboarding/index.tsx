@@ -43,8 +43,12 @@ export function Onboarding(): ReactNode {
           type="button"
           className="btn"
           onClick={() => {
+            // Today is already the screen on record behind set-up, so nothing else resets the scroll: start at its
+            // top (before go, so the position it notes for Today is the top too), with the focus on its title.
+            window.scrollTo(0, 0);
             setPlan(buildPlan(a));
             go('today');
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('#app h1')?.focus({ preventScroll: true }));
           }}
         >
           Create my plan
