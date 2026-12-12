@@ -1,0 +1,30 @@
+# Weekly re-check of the dependencies against newly published vulnerabilities, even when no code has changed.
+# It runs only CI's two `npm audit` lines (ci.yml), so CI itself still runs once per change. npm audit reads the
+# lockfiles and asks the npm registry: it installs nothing and runs no project code, so, like the secret scan, it runs
+# directly instead of in the Dev Container. CodeQL has its own weekly run (codeql.yml).
+# Actions are pinned to a full commit (not a movable tag), each at least two weeks old when chosen.
+name: Dependency audit (weekly)
+on:
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    name: npm audit (high and critical)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Audit the project
+        run: npm audit --audit-level=high
+      # Runs even when the project's audit failed, so one week's run reports both.
+      - name: Audit the deploy tool
+        if: ${{ !cancelled() }}
+        run: npm audit --prefix deploy --audit-level=high
