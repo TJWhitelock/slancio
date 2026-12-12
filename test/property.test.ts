@@ -224,6 +224,7 @@ describe('r2 reviewer property: apply then undo restores exactly', () => {
     expect(applied).toBeGreaterThan(1000);
     expect(combos).toBeGreaterThan(100);
     expect(keyChecks).toBeGreaterThan(1000);
-    // An explicit limit: 3,000 runs take about 3 seconds here, under the 5-second default only by a little.
-  }, 20_000);
+    // An explicit, generous limit: about 9 seconds on a laptop, and CI's shared machines run two to three times
+    // slower with other random tests alongside (it timed out at 20 seconds once, on 12 Dec 2026).
+  }, 120_000);
 });
