@@ -23,9 +23,14 @@ describe('addresses', () => {
   });
   it('opens Settings and each of its pages, and the old page names', () => {
     expect(parseHash('#more')).toEqual({ settings: true, morePage: null });
+    // Social's pages open over Today at their own addresses (#friends, #friends/find); a profile needs its handle.
+    const friends = ['friends', 'findpeople', 'friend'];
     for (const p of Object.keys(PAGES))
-      if (!(p in TAB_PAGES) && !(p in DAY_PAGES))
+      if (!(p in TAB_PAGES) && !(p in DAY_PAGES) && !friends.includes(p))
         expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: p });
+    expect(parseHash('#more/friends')).toMatchObject({ tab: 'today', settings: true, morePage: 'friends' });
+    expect(parseHash('#more/findpeople')).toMatchObject({ tab: 'today', settings: true, morePage: 'findpeople' });
+    expect(parseHash('#more/friend')).toEqual({ settings: true, morePage: null });
     // A day page needs its day, which only its own address has (#exercise/day/2026-12-07, L1 r1): the hub instead.
     for (const p of Object.keys(DAY_PAGES)) expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: null });
     // (You and its pages have their own addresses, #you and #you/week, which #more/you and the like still reach.)

@@ -218,9 +218,16 @@ export function App(): ReactNode {
   // How the new screen comes in (styles.css): a page pushed on slides in from the right, going back slides in from the
   // left, and a tab fades in. A new day or exercise on the same screen is drawn afresh without moving.
   if (moved.current.key !== viewKey) {
-    // The tabs (You among them), then Settings and You's pages, then Settings' pages.
+    // The tabs (You among them), then Settings and You's pages, then Settings' pages (Friends among them), then Find
+    // people and a profile, which open from Friends.
     const depth = (w: string): number =>
-        !w.startsWith('more/') ? 0 : w === 'more/' || /^more\/(week|trends|body)/.test(w) ? 1 : 2,
+        !w.startsWith('more/')
+          ? 0
+          : w === 'more/' || /^more\/(week|trends|body)/.test(w)
+            ? 1
+            : /^more\/(findpeople|friend)$/.test(w)
+              ? 3
+              : 2,
       a = depth(moved.current.at),
       b = depth(at);
     moved.current = {

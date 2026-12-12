@@ -1,0 +1,413 @@
+// Social, stage 1: find people and approve followers. Nothing about anyone is shared yet beyond their @handle and
+// display name (the app draws the initial from the name). People are named to each other only by @handle: the email
+// each row is keyed on (the signed-in email in lower case, as for the documents) never leaves the server.
+//   GET  /api/social              your profile (or that Friends is paused after a delete), requests, following,
+//                                  followers, blocked, and the counts
+//   PUT  /api/social/me           { handle, name, findable? }  choose or change your handle, name and search setting
+//   GET  /api/social/search?q=    up to 20 people you may find, by handle or name (two characters at least)
+//   GET  /api/social/p/:handle    one person's name and handle, and where you stand with them
+//   POST /api/social/request | cancel | approve | decline | unfollow | remove | block | unblock   { handle, since? }
+//   POST /api/social/unblock      { ref }   lifts a block on someone who has since left (their row in Blocked)
+// Every change comes from this site, for the signed-in account (api.ts checkWrite), and acts only on that person's own
+// follows and blocks. Every query uses bound parameters. Search, a profile and trying a handle share a stricter rate
+// limit than the rest. An answer never says whether a handle exists for someone you can't see, or that someone is
+// paused: that is the same "not found" as for a handle nobody has (and unblock always says yes).
+// `since`, from a list: when the follow or request on that row began. Unfollow, Remove and Block then act only if that
+// is still the follow between you, so a handle that has changed hands since the list was drawn is "not found".
+import { isHandle, SEARCH_CAP, searchQuery, socialName, fold } from '../shared/social.ts';
+import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
+import { json } from './headers.ts';
+import { ensureSocialTables, HOLD_MS, handleOwner } from './socialdb.ts';
+
+const MAX_BODY = 1024;
+/** The most people one person can follow or ask to follow at once: a brake on runaway use. */
+export const MAX_FOLLOWING = 500;
+/** The most rows a list returns (the counts are always the whole number). */
+const LIST_CAP = 1000;
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const ok = (body: unknown): ApiResult => ({ res: json(200, body) });
+
+type Person = { handle: string; name: string; since?: number };
+type Me = { handle: string; name: string; findable: number; until: number | null };
+type State = 'none' | 'requested' | 'following';
+const stateOf = (status: unknown): State =>
+  status === 'approved' ? 'following' : status === 'pending' ? 'requested' : 'none';
+
+/** Shown to others: a profile not hidden by a delete. */
+const SHOWN = 'until IS NULL';
+/** No block either way between ? and the user in column `col`. Takes (me, me). */
+const unblocked = (col: string) =>
+  `NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker = ? AND blocked = ${col}) OR (blocker = ${col} AND blocked = ?))`;
+
+const readMe = (db: Db, user: string) =>
+  db.prepare('SELECT handle, name, findable, until FROM profiles WHERE user = ?').bind(user).first<Me>();
+/** Someone by handle, if they are shown to anyone at all. Their key stays here. */
+const shownByHandle = (db: Db, handle: string) =>
+  db
+    .prepare(`SELECT user, handle, name, findable FROM profiles WHERE handle = ? AND ${SHOWN}`)
+    .bind(handle)
+    .first<{ user: string; handle: string; name: string; findable: number }>();
+
+/** Your own profile, shown: or why you can't act yet (none chosen, or paused while deleted data is kept). */
+async function needMe(db: Db, user: string): Promise<Me | ApiResult> {
+  const me = await readMe(db, user);
+  if (!me) return refuse(409, 'no profile', 'no social profile');
+  if (me.until !== null) return refuse(409, 'paused', 'social paused');
+  return me;
+}
+const failed = (v: unknown): v is ApiResult => isObj(v) && v.res instanceof Response;
+
+/** Checks a change and reads its body: same site, right account, JSON, small, an object. */
+async function readChange(request: Request, url: URL, user: string): Promise<ApiResult | Record<string, unknown>> {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
+  if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
+  const b = await readBody(request, MAX_BODY);
+  if (b.tooBig) return refuse(413, 'too large', 'too large');
+  if (!isObj(b.value)) return refuse(400, 'bad request', 'bad social body');
+  return b.value;
+}
+
+/** GET /api/social. */
+async function mine(db: Db, user: string): Promise<ApiResult> {
+  if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  const empty = {
+    requests: [],
+    following: [],
+    followers: [],
+    blocked: [],
+    counts: { requests: 0, following: 0, followers: 0 },
+  };
+  const me = await readMe(db, user);
+  if (!me) return ok({ me: null, ...empty });
+  if (me.until !== null) return ok({ me: null, paused: { until: me.until }, ...empty });
+  // Each list: the other person shown (not hidden by a delete), by handle and name only; for a follow or request,
+  // when it began (`since`), which a change from the list sends back.
+  const list = (sql: string) =>
+    db
+      .prepare(`${sql} ORDER BY p.handle LIMIT ${LIST_CAP}`)
+      .bind(user)
+      .all<Person>()
+      .then((r) =>
+        r.results.map((x) =>
+          typeof x.since === 'number'
+            ? { handle: x.handle, name: x.name, since: x.since }
+            : { handle: x.handle, name: x.name },
+        ),
+      );
+  const count = async (sql: string): Promise<number> =>
+    (await db.prepare(`SELECT COUNT(*) AS n ${sql}`).bind(user).first<{ n: number }>())?.n ?? 0;
+  const IN = `FROM follows f JOIN profiles p ON p.user = f.follower AND p.${SHOWN} WHERE f.followee = ?`;
+  const OUT = `FROM follows f JOIN profiles p ON p.user = f.followee AND p.${SHOWN} WHERE f.follower = ?`;
+  const requests = `${IN} AND f.status = 'pending'`,
+    followers = `${IN} AND f.status = 'approved'`,
+    following = `${OUT} AND f.status = 'approved'`;
+  // Blocked: each person shown, by handle and name; and anyone who has since left Slancio (no profile now; the block
+  // stays, socialdb.ts) only as "left" with the block's random ref, so it can be lifted without naming them.
+  const blocked = (
+    await db
+      .prepare(
+        `SELECT p.handle, p.name, b.ref FROM blocks b LEFT JOIN profiles p ON p.user = b.blocked
+         WHERE b.blocker = ? AND (p.user IS NULL OR p.${SHOWN})
+         ORDER BY p.handle IS NULL, p.handle, b.ref LIMIT ${LIST_CAP}`,
+      )
+      .bind(user)
+      .all<{ handle: string | null; name: string | null; ref: string }>()
+  ).results.map((x) =>
+    x.handle !== null && x.name !== null ? { handle: x.handle, name: x.name } : { left: true, ref: x.ref },
+  );
+  return ok({
+    me: { handle: me.handle, name: me.name, findable: me.findable === 1 },
+    requests: await list(`SELECT p.handle, p.name, f.created AS since ${requests}`),
+    following: await list(`SELECT p.handle, p.name, f.created AS since ${following}`),
+    followers: await list(`SELECT p.handle, p.name, f.created AS since ${followers}`),
+    blocked,
+    counts: { requests: await count(requests), following: await count(following), followers: await count(followers) },
+  });
+}
+
+/** PUT /api/social/me. */
+async function setMe(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const v = await readChange(request, url, user);
+  if (failed(v)) return v;
+  if (!isHandle(v.handle)) return refuse(400, 'bad handle', 'bad handle');
+  const name = socialName(v.name);
+  if (name === null) return refuse(400, 'bad name', 'bad name');
+  if (v.findable !== undefined && typeof v.findable !== 'boolean') return refuse(400, 'bad request', 'bad findable');
+  const handle = v.handle,
+    me = await readMe(db, user);
+  if (me && me.until !== null) return refuse(409, 'paused', 'social paused');
+  // Trying a handle that isn't already yours says whether it is taken: a look-up, on search's budget.
+  if (handle !== me?.handle && overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
+  const findable = typeof v.findable === 'boolean' ? (v.findable ? 1 : 0) : (me?.findable ?? 1);
+  const taken = (): ApiResult => refuse(409, 'handle taken', 'handle taken');
+  const holder = await db.prepare('SELECT user FROM profiles WHERE handle = ?').bind(handle).first<{ user: string }>();
+  if (holder && holder.user !== user) return taken();
+  // A handle someone else let go in the last 30 days is held for them (socialdb.ts).
+  const owner = await handleOwner(user),
+    at = Date.now(),
+    heldFrom = at - HOLD_MS;
+  const NOT_HELD = 'NOT EXISTS (SELECT 1 FROM held_handles WHERE handle = ? AND owner <> ? AND at > ?)';
+  const held = await db
+    .prepare('SELECT 1 AS y FROM held_handles WHERE handle = ? AND owner <> ? AND at > ?')
+    .bind(handle, owner, heldFrom)
+    .first();
+  if (held) return taken();
+  // Once the handle is yours, nothing is held for it any more.
+  const unhold = db
+    .prepare(
+      'DELETE FROM held_handles WHERE handle = ? AND EXISTS (SELECT 1 FROM profiles WHERE user = ? AND handle = ?)',
+    )
+    .bind(handle, user, handle);
+  try {
+    if (!me)
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO profiles (user, handle, name, fold, findable, created) SELECT ?, ?, ?, ?, ?, ? WHERE ${NOT_HELD}
+             ON CONFLICT(user) DO NOTHING`,
+          )
+          .bind(user, handle, name, fold(name), findable, at, handle, owner, heldFrom),
+        unhold,
+      ]);
+    // Only while not hidden: a delete landing meanwhile leaves the profile as the delete left it. The handle let go is
+    // held for you, in the same transaction.
+    else
+      await db.batch([
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO held_handles (handle, owner, at) SELECT handle, ?, ? FROM profiles
+             WHERE user = ? AND handle <> ? AND ${SHOWN} AND ${NOT_HELD}`,
+          )
+          .bind(owner, at, user, handle, handle, owner, heldFrom),
+        db
+          .prepare(
+            `UPDATE profiles SET handle = ?, name = ?, fold = ?, findable = ? WHERE user = ? AND ${SHOWN} AND ${NOT_HELD}`,
+          )
+          .bind(handle, name, fold(name), findable, user, handle, owner, heldFrom),
+        unhold,
+      ]);
+  } catch {
+    // Someone took the handle at the same moment (the UNIQUE rule refused it).
+    return taken();
+  }
+  const now = await readMe(db, user);
+  // No profile yet and none made: the handle was taken or held meanwhile.
+  if (!now && !me) return taken();
+  if (!now || now.until !== null) return refuse(409, 'paused', 'social paused');
+  if (now.handle !== handle) return taken();
+  return ok({ me: { handle: now.handle, name: now.name, findable: now.findable === 1 } });
+}
+
+/** GET /api/social/search?q=. Only people who can be found, shown, not you, and with no block either way. */
+async function search(db: Db, url: URL, user: string): Promise<ApiResult> {
+  if (overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
+  const q = searchQuery(url.searchParams.get('q'));
+  if (q === null) return refuse(400, 'bad search', 'bad search');
+  const me = await needMe(db, user);
+  if (failed(me)) return me;
+  const { results } = await db
+    .prepare(
+      `SELECT p.handle, p.name, (SELECT status FROM follows WHERE follower = ? AND followee = p.user) AS status
+       FROM profiles p
+       WHERE p.findable = 1 AND p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
+         AND (instr(p.handle, ?) > 0 OR instr(p.fold, ?) > 0)
+       ORDER BY CASE WHEN p.handle = ? THEN 0 WHEN instr(p.handle, ?) = 1 OR instr(p.fold, ?) = 1 THEN 1 ELSE 2 END,
+         p.handle
+       LIMIT ${SEARCH_CAP}`,
+    )
+    .bind(user, user, user, user, q, q, q, q, q)
+    .all<Person & { status: string | null }>();
+  return ok({ results: results.map((r) => ({ handle: r.handle, name: r.name, state: stateOf(r.status) })) });
+}
+
+/** Someone you may see: shown, not you, no block either way, and findable or linked to you by a follow either way. */
+async function visible(db: Db, user: string, handle: string) {
+  return db
+    .prepare(
+      `SELECT p.user, p.handle, p.name, (SELECT status FROM follows WHERE follower = ? AND followee = p.user) AS status
+       FROM profiles p
+       WHERE p.handle = ? AND p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
+         AND (p.findable = 1 OR EXISTS (SELECT 1 FROM follows WHERE (follower = p.user AND followee = ?)
+                                                         OR (follower = ? AND followee = p.user)))`,
+    )
+    .bind(user, handle, user, user, user, user, user)
+    .first<{ user: string; handle: string; name: string; status: string | null }>();
+}
+
+/** GET /api/social/p/:handle. A look-up by handle, so on search's budget as well. */
+async function profile(db: Db, user: string, handle: string): Promise<ApiResult> {
+  if (overLimit(user, 'read') || overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
+  if (!isHandle(handle)) return refuse(400, 'bad handle', 'bad handle');
+  const me = await needMe(db, user);
+  if (failed(me)) return me;
+  const p = await visible(db, user, handle);
+  if (!p) return refuse(404, 'not found', 'not found');
+  return ok({ profile: { handle: p.handle, name: p.name, state: stateOf(p.status) } });
+}
+
+const notFound = (): ApiResult => refuse(404, 'not found', 'not found');
+/** Whether the row (follower, followee) has this status, and began at `since` if that is given. */
+const hasRow = async (db: Db, follower: string, followee: string, status: 'pending' | 'approved', since?: number) =>
+  !!(await db
+    .prepare(
+      `SELECT 1 AS y FROM follows WHERE follower = ? AND followee = ? AND status = ?${since === undefined ? '' : ' AND created = ?'}`,
+    )
+    .bind(...[follower, followee, status, ...(since === undefined ? [] : [since])])
+    .first());
+
+/** Someone you may block: as for seeing their profile (shown, not you, not blocking you, and found in search or linked
+ *  to you by a follow or request either way), or someone you have already blocked. Anyone else is "not found". */
+const blockable = (db: Db, user: string, handle: string) =>
+  db
+    .prepare(
+      `SELECT p.user FROM profiles p
+       WHERE p.handle = ? AND p.${SHOWN} AND p.user <> ?
+         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocker = p.user AND blocked = ?)
+         AND (p.findable = 1
+              OR EXISTS (SELECT 1 FROM follows WHERE (follower = p.user AND followee = ?) OR (follower = ? AND followee = p.user))
+              OR EXISTS (SELECT 1 FROM blocks WHERE blocker = ? AND blocked = p.user))`,
+    )
+    .bind(handle, user, user, user, user, user)
+    .first<{ user: string }>();
+
+/** POST /api/social/<what> { handle, since? }. */
+async function change(request: Request, db: Db, url: URL, user: string, what: string): Promise<ApiResult> {
+  const v = await readChange(request, url, user);
+  if (failed(v)) return v;
+  if (what === 'unblock' && v.ref !== undefined) {
+    // A block on someone who has since left, by its ref (from your Blocked list). Only ever your own block.
+    if (typeof v.ref !== 'string' || !/^[0-9a-f]{32}$/.test(v.ref)) return refuse(400, 'bad request', 'bad ref');
+    const me = await needMe(db, user);
+    if (failed(me)) return me;
+    await db.prepare('DELETE FROM blocks WHERE blocker = ? AND ref = ?').bind(user, v.ref).run();
+    return ok({ ok: true });
+  }
+  if (!isHandle(v.handle)) return refuse(400, 'bad handle', 'bad handle');
+  const handle = v.handle;
+  const since = v.since;
+  if (since !== undefined && !(Number.isSafeInteger(since) && (since as number) >= 0))
+    return refuse(400, 'bad request', 'bad since');
+  const at = since as number | undefined;
+  const me = await needMe(db, user);
+  if (failed(me)) return me;
+  if (handle === me.handle) return refuse(400, 'that is you', 'self');
+
+  if (what === 'request') {
+    const them = await visible(db, user, handle);
+    if (!them) return notFound();
+    if (them.status) return ok({ ok: true, state: stateOf(them.status) });
+    const n =
+      (await db.prepare('SELECT COUNT(*) AS n FROM follows WHERE follower = ?').bind(user).first<{ n: number }>())?.n ??
+      0;
+    if (n >= MAX_FOLLOWING) return refuse(409, 'too many', 'social limit');
+    // In one statement, so a block, a delete or a change of search setting landing meanwhile is still respected.
+    await db
+      .prepare(
+        `INSERT INTO follows (follower, followee, status, created)
+         SELECT ?, p.user, 'pending', ? FROM profiles p
+         WHERE p.handle = ? AND p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
+           AND EXISTS (SELECT 1 FROM profiles WHERE user = ? AND ${SHOWN})
+           AND (p.findable = 1 OR EXISTS (SELECT 1 FROM follows WHERE follower = p.user AND followee = ?))
+         ON CONFLICT(follower, followee) DO NOTHING`,
+      )
+      .bind(user, Date.now(), handle, user, user, user, user, user)
+      .run();
+    const now = await visible(db, user, handle);
+    if (!now?.status) return notFound();
+    return ok({ ok: true, state: stateOf(now.status) });
+  }
+
+  if (what === 'block') {
+    // Anyone you could see (found in search or not). Ends any follow either way; they are not told. From a list, only
+    // while the follow on that row is still the one between you.
+    const them = await blockable(db, user, handle);
+    if (!them) return notFound();
+    if (
+      at !== undefined &&
+      !(await db
+        .prepare(
+          'SELECT 1 AS y FROM follows WHERE ((follower = ? AND followee = ?) OR (follower = ? AND followee = ?)) AND created = ?',
+        )
+        .bind(user, them.user, them.user, user, at)
+        .first())
+    )
+      return notFound();
+    await db.batch([
+      db
+        .prepare('DELETE FROM follows WHERE (follower = ? AND followee = ?) OR (follower = ? AND followee = ?)')
+        .bind(user, them.user, them.user, user),
+      db.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user, them.user),
+    ]);
+    return ok({ ok: true });
+  }
+  if (what === 'unblock') {
+    // Only your own block, of someone shown. Always the same answer, whether or not there was one or they exist.
+    await db
+      .prepare(
+        `DELETE FROM blocks WHERE blocker = ? AND blocked = (SELECT user FROM profiles WHERE handle = ? AND ${SHOWN})`,
+      )
+      .bind(user, handle)
+      .run();
+    return ok({ ok: true });
+  }
+  const them = await shownByHandle(db, handle);
+  if (what === 'approve') {
+    // Only a request made to you (followee is you), still waiting, from someone still shown. No request, no such
+    // person and someone paused are the same "not found".
+    if (them)
+      await db
+        .prepare(
+          `UPDATE follows SET status = 'approved' WHERE follower = ? AND followee = ? AND status = 'pending'
+           AND EXISTS (SELECT 1 FROM profiles WHERE user = ? AND ${SHOWN})`,
+        )
+        .bind(them.user, user, them.user)
+        .run();
+    if (!them || !(await hasRow(db, them.user, user, 'approved'))) return notFound();
+    return ok({ ok: true });
+  }
+  if (!them) return notFound();
+
+  // The rest end a follow between you and them: (follower, followee) is the row, and one of them is you.
+  const row = {
+    cancel: [user, them.user, 'pending'],
+    unfollow: [user, them.user, 'approved'],
+    decline: [them.user, user, 'pending'],
+    remove: [them.user, user, 'approved'],
+  } as const;
+  const r = Object.hasOwn(row, what) ? row[what as keyof typeof row] : undefined;
+  if (!r) return notFound();
+  const [follower, followee, status] = r;
+  if (!(await hasRow(db, follower, followee, status, at))) return refuse(404, 'not found', 'no such follow');
+  await db
+    .prepare(
+      `DELETE FROM follows WHERE follower = ? AND followee = ? AND status = ?${at === undefined ? '' : ' AND created = ?'}`,
+    )
+    .bind(...[follower, followee, status, ...(at === undefined ? [] : [at])])
+    .run();
+  return ok({ ok: true });
+}
+
+const CHANGES = new Set(['request', 'cancel', 'approve', 'decline', 'unfollow', 'remove', 'block', 'unblock']);
+
+export async function handleSocial(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const path = url.pathname,
+    method = request.method;
+  const sub = path.slice('/api/social'.length);
+  const p = /^\/p\/([^/]+)$/.exec(sub)?.[1];
+  const known =
+    (sub === '' && method === 'GET') ||
+    (sub === '/me' && method === 'PUT') ||
+    (sub === '/search' && method === 'GET') ||
+    (p !== undefined && method === 'GET') ||
+    (CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST');
+  if (!known) return refuse(404, 'not found', 'not found');
+  await ensureSocialTables(db);
+  if (sub === '') return mine(db, user);
+  if (sub === '/me') return setMe(request, db, url, user);
+  if (sub === '/search') return search(db, url, user);
+  if (p !== undefined) return profile(db, user, p);
+  return change(request, db, url, user, sub.slice(1));
+}

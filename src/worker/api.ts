@@ -1,11 +1,21 @@
 // The data API: load all of your documents, save one, delete everything (kept for 7 days, or for good), and restore
-// or erase what was kept (gen.ts). Every query uses bound parameters, so nothing typed in the app can change the SQL.
+// or erase what was kept (gen.ts). A delete hides the person's Social profile in the same way (socialdb.ts). Every
+// query uses bound parameters, so nothing typed in the app can change the SQL.
 import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
 import { carrySave, needsStored, saveFmt } from '../shared/model/carry.ts';
 import { cleanDoc } from '../shared/model/validate.ts';
 import { accountTag, KEEP_MS, keptUntil, readGen } from './gen.ts';
 import { json } from './headers.ts';
 import { ensurePushTable, localNow } from './push.ts';
+import {
+  ensureSocialTables,
+  eraseHiddenSocial,
+  eraseSocial,
+  eraseUnkeptSocial,
+  handleOwner,
+  hideSocial,
+  showSocial,
+} from './socialdb.ts';
 
 /** One statement with its values. */
 export interface Stmt {
@@ -67,8 +77,9 @@ export async function readBody(request: Request, max = MAX_DOC_BYTES): Promise<{
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /* A simple per-person limit. Each Cloudflare server keeps its own count, so this is a brake on runaway or
-   abusive use by a signed-in person, not an exact quota. */
-const LIMITS = { read: 60, write: 120, del: 5, test: 5 } as const;
+   abusive use by a signed-in person, not an exact quota. Searching for people (social.ts) has a tighter one of its
+   own, so nobody can page through everyone quickly. */
+const LIMITS = { read: 60, write: 120, del: 5, test: 5, search: 30 } as const;
 const hits = new Map<string, { n: number; until: number }>();
 export function overLimit(user: string, kind: keyof typeof LIMITS, now = Date.now()): boolean {
   const k = `${kind}:${user}`,
@@ -201,9 +212,13 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
   const g = await sameGen(request, db, user);
   if (typeof g !== 'number') return g;
   const deleted = await countDocs(db, user),
-    until = Date.now() + KEEP_MS;
-  // Reminders too: they are this phone's and the others', and set-up starts without them.
+    now = Date.now(),
+    until = now + KEEP_MS,
+    owner = await handleOwner(user);
+  // Reminders too: they are this phone's and the others', and set-up starts without them. The Social profile is hidden
+  // until the kept copy runs out, or removed with everything else, or at once if nothing is kept (socialdb.ts).
   await ensurePushTable(db);
+  await ensureSocialTables(db);
   const has = 'EXISTS (SELECT 1 FROM docs WHERE user = ?)';
   const gen = await nextGen(
     db,
@@ -214,6 +229,7 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
           ['DELETE FROM kept WHERE user = ?', [user]],
           ['DELETE FROM docs WHERE user = ?', [user]],
           ['DELETE FROM push WHERE user = ?', [user]],
+          ...eraseSocial(user, owner, now),
         ]
       : [
           [`DELETE FROM kept WHERE user = ? AND ${has}`, [user, user]],
@@ -223,6 +239,8 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
           ],
           ['DELETE FROM docs WHERE user = ?', [user]],
           ['DELETE FROM push WHERE user = ?', [user]],
+          ...hideSocial(user, until),
+          ...eraseUnkeptSocial(user, owner, now),
         ],
   );
   if (gen === null) return changedElsewhere();
@@ -251,8 +269,9 @@ async function restoreKept(request: Request, db: Db, url: URL, user: string): Pr
   // A few seconds' margin, so the scheduled run can't erase it while it is being put back.
   if ((await keptUntil(db, user, now + 10_000)) === null) return refuse(404, 'nothing to restore', 'nothing kept');
   // The current documents step aside under names no document can have ('~' first), the kept ones come back with a
-  // new version, and the ones that stepped aside become the kept copy.
+  // new version, and the ones that stepped aside become the kept copy. The Social profile is seen again.
   const aside = "substr(name, 1, 1) = '~'";
+  await ensureSocialTables(db);
   const gen = await nextGen(db, user, g, [
     [
       "INSERT INTO kept (user, name, t, data, until) SELECT user, '~' || name, t, data, ? FROM docs WHERE user = ?",
@@ -265,6 +284,7 @@ async function restoreKept(request: Request, db: Db, url: URL, user: string): Pr
     ],
     [`DELETE FROM kept WHERE user = ? AND NOT ${aside}`, [user]],
     [`UPDATE kept SET name = substr(name, 2) WHERE user = ? AND ${aside}`, [user]],
+    ...showSocial(user),
   ]);
   if (gen === null) return changedElsewhere();
   return {
@@ -281,8 +301,16 @@ async function eraseKept(request: Request, db: Db, url: URL, user: string): Prom
   const g = await sameGen(request, db, user);
   if (typeof g !== 'number') return g;
   // Only while still on that generation: a delete or restore landing meanwhile changes what is kept, and that is not
-  // what this phone meant to erase. It is then left as it is, and the phone loads again.
+  // what this phone meant to erase. It is then left as it is, and the phone loads again. A Social profile hidden by the
+  // delete goes with it (socialdb.ts), under the same check: a Restore landing in between shows it again instead.
   await db.prepare(`DELETE FROM kept WHERE user = ? AND ${ON_GEN}`).bind(user, user, g).run();
+  await ensureSocialTables(db);
+  const owner = await handleOwner(user);
+  await db.batch(
+    eraseHiddenSocial(user, owner, Date.now()).map(([sql, v]) =>
+      db.prepare(`${sql} AND ${ON_GEN}`).bind(...v, user, g),
+    ),
+  );
   if ((await readGen(db, user)) !== g) return changedElsewhere();
   return { res: json(200, { ok: true }), reason: 'erased kept data' };
 }

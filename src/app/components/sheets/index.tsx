@@ -43,6 +43,7 @@ import { SplitSheet } from './trainer.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
+import { FriendMenuSheet, SocialHandleSheet, SocialSettingsSheet } from './social.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
@@ -160,6 +161,12 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <OwnDaySheet day={sh.day} />;
     case 'ownEx':
       return <OwnExSheet day={sh.day} i={sh.i} />;
+    case 'socialHandle':
+      return <SocialHandleSheet />;
+    case 'socialSettings':
+      return <SocialSettingsSheet />;
+    case 'friendMenu':
+      return <FriendMenuSheet handle={sh.handle} name={sh.name} list={sh.list} since={sh.since} />;
     default: {
       const unhandled: never = sh; // every kind of sheet is handled above
       return unhandled;

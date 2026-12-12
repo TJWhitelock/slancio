@@ -53,7 +53,8 @@ test('five tabs, You last; a top bar on every tab with its name and its shortcut
   // No initial button at the top any more, and no one-line context.
   await expect(page.locator('#app .me, #app .pagehead, #app .ctx')).toHaveCount(0);
   const want: [string, string[]][] = [
-    ['Today', ['Plan week']],
+    // Social, stage 1: Friends comes first on Today.
+    ['Today', ['Friends', 'Plan week']],
     ['Exercise', ['Workout history', 'Cardio plan']],
     ['Study', ['Log time', 'Plans and exams']],
     ['Diet', ['Shopping list', 'Meal ideas']],

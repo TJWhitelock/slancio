@@ -17,7 +17,7 @@ const ASSETS = {
 export const env: Env = {
   TEAM_DOMAIN: TEAM,
   POLICY_AUD: AUD,
-  ALLOWED_EMAILS: 'Alex@Example.com, sam@example.com',
+  ALLOWED_EMAILS: 'Alex@Example.com, sam@example.com, kim@example.com, jo@example.com',
   DB: db,
   ASSETS,
 };

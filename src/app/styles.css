@@ -1194,3 +1194,36 @@ ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-te
 .trends12 .spark{flex:none;width:88px;height:28px}
 .trends12 .spark polyline{fill:none;stroke:var(--c);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:359px){.trends12 .spark{width:56px}}
+/* Social, stage 1: Friends' dot on Today's bar, people's initials and rows, the search box, and a profile before
+   approval. */
+.topbar .iconbtn{position:relative}
+.tbdot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
+.av{flex:none;display:grid;place-items:center;border-radius:var(--r-full);font-weight:700}
+.av.sm{width:40px;height:40px;font-size:var(--t-head);background:var(--accent-soft);color:var(--ink)}
+.av.big{width:88px;height:88px;font-size:var(--t-display);background:var(--accent-soft);color:var(--ink)}
+.frprof{margin-top:var(--s3)}
+.frprof .lbl > span{color:var(--ink2);font-size:var(--t-sub)}
+.frsearch{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--tap);margin-top:var(--s4);padding:0 var(--s3);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink2);font-size:max(var(--t3),16px);text-align:left}
+.frsearch svg.ic,.frfind svg.ic{width:20px;height:20px;flex:none}
+.frfind{position:relative;display:flex;align-items:center;margin-top:var(--s3)}
+.frfind svg.ic{position:absolute;left:var(--s3);color:var(--ink2);pointer-events:none}
+.frfind input[type=search]{-webkit-appearance:none;appearance:none;background:var(--fill);border:0;border-radius:var(--r-ctl);padding:var(--s3) var(--s3) var(--s3) calc(var(--s3) + 28px);min-width:0;width:100%;min-height:var(--tap);font-size:max(var(--t3),16px);color:var(--ink)}
+.frrow .lbl{min-width:0}
+.frbtns{display:flex;gap:var(--s2);flex:none}
+/* A request's two buttons go under the name when the row is too narrow for both and the name (320px). */
+.frwrap{flex-wrap:wrap}
+.frwrap .lbl{flex:1 1 5em;min-width:5em}
+.frwrap .frbtns{margin-left:auto}
+.frwho{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s3);min-height:var(--tap);padding:0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;border-radius:var(--r-ctl)}
+.frstate{flex:none;padding:0 var(--s2);color:var(--ink2);font-size:var(--t-sub);font-weight:600}
+.frstate.big{display:block;padding:var(--s3);text-align:center}
+.frhead{display:flex;flex-direction:column;align-items:center;gap:var(--s1);margin:var(--s5) 0 var(--s4);text-align:center}
+.frhead h2{max-width:100%;margin-top:var(--s2);font-size:var(--t-title2)}
+.frhead > span:last-child{max-width:100%;color:var(--ink2)}
+.frlocked{margin-top:var(--s4)}
+.frnote,.frhint{display:block;margin-top:var(--s4)}
+.frhint{margin-top:var(--s2);color:var(--ink2)}
+.frnone{margin:0;color:var(--ink2);font-size:var(--t-sub)}
+.athandle{position:relative;display:flex;align-items:center}
+.athandle > span{position:absolute;left:var(--s3);color:var(--ink2);font-size:max(var(--t3),16px);pointer-events:none}
+.athandle input[type=text]{padding-left:calc(var(--s3) + 1.1em)}

@@ -9,6 +9,7 @@ import type { Range } from './stats.ts';
 export type { Range } from './stats.ts';
 import { UI_KEY, lsGet, lsPut } from './storage.ts';
 import { keepRest, keepStep, restOf, stepOf } from './clock.ts';
+import { isHandle } from '../../shared/social.ts';
 
 /** The five tabs (the owner's navigation, 11 Dec: Today, Exercise, Study, Diet and You; the area tabs' ids are the old
  *  ones, so saved state still reads), and 'more': the layer over them (Settings and the pages: see go()). */
@@ -100,7 +101,11 @@ export type Sheet =
   /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }
-  | { k: 'ownEx'; day: string; i: number };
+  | { k: 'ownEx'; day: string; i: number }
+  /** Social: choosing your @handle and name (the first time Friends opens, and from its settings), Friends' settings,
+   *  and the "···" of someone you follow or who follows you. */
+  | { k: 'socialHandle' | 'socialSettings' }
+  | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
@@ -135,6 +140,8 @@ export interface Ui {
   areaRange: Range;
   /** Which of You's two views is open: kept for the visit, and named in the address (#you, #you/logbook). */
   you: YouView;
+  /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or null. Only ever a value, never a key. */
+  friend: string | null;
 }
 export const ui: Ui = {
   tab: 'today',
@@ -156,6 +163,7 @@ export const ui: Ui = {
   week: wkStart(today()),
   areaRange: '3m',
   you: 'progress',
+  friend: null,
 };
 
 /* ---------- open and closed sections ---------- */
@@ -226,7 +234,17 @@ export const PAGES: Record<string, string> = {
   cardioplan: 'Cardio plan',
   cardiofixed: 'Fixed sessions',
   exhistory: 'History',
+  // Social, stage 1: Friends (from Today's top bar), finding people, and someone's profile (FRIEND_PAGES).
+  friends: 'Friends',
+  findpeople: 'Find people',
+  friend: 'Profile',
 };
+/**
+ * Social's pages, over Today with addresses of their own: #friends, #friends/find and #friends/p/<handle>. Back from
+ * Friends goes to Today; from Find people or a profile, to Friends.
+ */
+const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'friend'];
+const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
  * Back goes to it. They are drawn like Settings pages (full screen with a back chevron). Their keys are the old Settings
@@ -315,7 +333,24 @@ export const pageName = (p: string | null | undefined): string | null => {
 };
 
 /** What a hash asks for, or null when it names nothing (the app then stays where it is). */
-export type Route = Partial<Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you'>>;
+export type Route = Partial<
+  Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you' | 'friend'>
+>;
+/** Social's pages from their address. A handle is taken only when it is one (isHandle: the shape, not reserved), so
+ *  nothing else from the address reaches the page, and it is only ever used as a value (CodeQL: remote property
+ *  injection). */
+function friendRoute(h: string): Route | null {
+  const at = (morePage: string, friend: string | null = null): Route => ({
+    tab: 'today',
+    settings: true,
+    morePage,
+    friend,
+  });
+  if (h === 'friends') return at('friends');
+  if (h === 'friends/find') return at('findpeople');
+  const handle = /^friends\/p\/([a-z0-9_]{1,20})$/.exec(h)?.[1];
+  return handle !== undefined && isHandle(handle) ? at('friend', handle) : null;
+}
 /** The You tab on one of its views. */
 const youTab = (you: YouView): Route => ({ tab: 'you', settings: false, morePage: null, workout: false, you });
 export function parseHash(hash: string): Route | null {
@@ -340,6 +375,7 @@ export function parseHash(hash: string): Route | null {
   // Workout mode, over Train: a reload in the middle of a workout comes back to it.
   if (h === 'workout') return { tab: 'gym', settings: false, morePage: null, workout: true };
   if (h === 'more') return { settings: true, morePage: null };
+  if (h === 'friends' || h.startsWith('friends/')) return friendRoute(h);
   // A day page (#exercise/day/2026-12-07, or under an old name of the tab): over Today, on that day.
   const day = /^([a-z]+)\/day\/(\d{4}-\d{2}-\d{2})$/.exec(h),
     dayTab = day ? tabNamed(day[1] ?? '') : null,
@@ -349,9 +385,12 @@ export function parseHash(hash: string): Route | null {
     return dayPage && date ? { tab: 'today', settings: true, morePage: dayPage, date } : null;
   }
   if (h.startsWith('more/')) {
-    // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is.
-    const p = dayPageOf(pageName(h.slice(5))) ? null : pageName(h.slice(5)),
+    // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is. So
+    // does a profile its handle. Friends and Find people open over Today, as from their own addresses.
+    const n = pageName(h.slice(5)),
+      p = dayPageOf(n) || n === 'friend' ? null : n,
       home = p ? TAB_PAGES[p] : undefined;
+    if (p === 'friends' || p === 'findpeople') return friendRoute(p === 'friends' ? 'friends' : 'friends/find');
     // An old Settings address of a page that now lives in a tab opens it there.
     return home ? { tab: home.tab, settings: true, morePage: p } : { settings: true, morePage: p };
   }
@@ -376,9 +415,13 @@ export function hashOf(
     date?: string;
     week?: string;
     you?: YouView;
+    friend?: string | null;
   },
 ): string {
   if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
+  if (r.settings && r.morePage === 'friends') return '#friends';
+  if (r.settings && r.morePage === 'findpeople') return '#friends/find';
+  if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
   const dayTab = r.settings ? dayPageOf(r.morePage) : undefined;
   if (dayTab) return `#${TAB_SLUGS[dayTab]}/day/${r.date ?? today()}`;
   const home = r.morePage && Object.hasOwn(TAB_PAGES, r.morePage) ? TAB_PAGES[r.morePage] : undefined;
@@ -682,6 +725,7 @@ function openSettings(sub: string | null): void {
   ui.settings = true;
   ui.morePage = p;
   ui.door = null;
+  if (p !== 'friend') ui.friend = null;
   freshPage = true;
   // A page opened afresh starts at its top.
   scrolled[where()] = 0;
@@ -698,6 +742,7 @@ function shutSettings(): void {
   ui.settings = false;
   ui.morePage = null;
   ui.door = null;
+  ui.friend = null;
   for (const k of Object.keys(openers)) if (k.startsWith('more/')) delete openers[k];
   later(() => {
     const e = entry();
@@ -726,7 +771,7 @@ export function back(): void {
     to = e.from ? parseHash(e.from) : null;
   if (to && e.sd && !e.sheet) {
     leaving();
-    Object.assign(ui, { settings: false, morePage: null, door: null }, to);
+    Object.assign(ui, { settings: false, morePage: null, door: null, friend: null }, to);
     goBack(1);
     emit();
     return;
@@ -737,6 +782,18 @@ export function back(): void {
   upAt = now;
   leaving();
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
+  if (ui.settings && isFriendPage(ui.morePage)) {
+    // Social's pages opened from a link or reloaded: Friends goes up to Today; Find people and a profile to Friends.
+    if (ui.morePage === 'friends') {
+      Object.assign(ui, { settings: false, morePage: null, friend: null, tab: 'today' });
+      replace(tabHash(ui.tab));
+    } else {
+      Object.assign(ui, { morePage: 'friends', friend: null });
+      replace(hashOf(ui));
+    }
+    emit();
+    return;
+  }
   if (ui.settings && dayPageOf(ui.morePage)) {
     // A day page opened from a link or reloaded goes up to Today, on its day (L1 r1).
     ui.settings = false;
@@ -841,6 +898,13 @@ export function openWeekPage(page: 'planweek' | 'week', ws = wkStart(today())): 
   ui.week = wkStart(ws);
   openSettings(page);
 }
+/** Social: someone's profile (#friends/p/<handle>), an entry of its own over Friends or Find people. */
+export function openFriend(handle: string): void {
+  if (!isHandle(handle)) return;
+  if (ui.settings && ui.morePage === 'friend') return;
+  ui.friend = handle;
+  openSettings('friend');
+}
 
 /** What the back chevron goes back to. */
 export function backTitle(): string {
@@ -849,6 +913,7 @@ export function backTitle(): string {
   // An Advent door opened from a link or reloaded goes up to the doors (see back).
   if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
+  if (ui.settings && isFriendPage(ui.morePage)) return ui.morePage === 'friends' ? TAB_TITLES.today : 'Friends';
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
   if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return TAB_TITLES.you;
@@ -865,8 +930,8 @@ export function followHash(): void {
   if (dayTab && r.date === today()) Object.assign(r, { tab: dayTab, settings: false, morePage: null });
   // A day page names its day: the workout's step is that day's (as setUi does for a new day).
   if (r.date && r.date !== ui.date) ui.gymStep = r.date === today() ? (stepOf(r.date) ?? 0) : 0;
-  // The address says whether an Advent door is open: one that names none closes it.
-  Object.assign(ui, { door: null }, r);
+  // The address says whether an Advent door is open: one that names none closes it. The same for a profile.
+  Object.assign(ui, { door: null, friend: null }, r);
   // The new name for an old link (#home, #more/look, #body, #gym, #progress/week).
   replace(hashOf(ui));
 }
