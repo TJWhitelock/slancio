@@ -32,10 +32,6 @@ import { Bubble, Gear, Kudos, Search } from '../components/icons.tsx';
 import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
-/** The letter drawn for someone: their name's first, or a dot. */
-const NOTE =
-  'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share.';
-
 /** Asks the account for your profile and lists (and the cards of the people you follow) when the page opens, and
  *  again when the app comes back to the front. */
 function useSocial(): void {
@@ -88,7 +84,6 @@ function ChooseHandle(): ReactNode {
   return (
     <section className="card" aria-labelledby="fr-choose">
       <h2 id="fr-choose">Choose your @handle</h2>
-      <small>People find you by your name or @handle. Pick a handle to start; you can change it later.</small>
       <button
         type="button"
         className="btn self-start"
@@ -197,7 +192,6 @@ export function FriendsPage(): ReactNode {
           {isOpen('fr-people') ? (
             <div role="tabpanel" id="fr-panel-people" aria-labelledby="fr-tab-people">
               <Lists following={s.following} followers={s.followers} cards={s.cards} />
-              <small className="foot frnote">{NOTE}</small>
             </div>
           ) : (
             <div role="tabpanel" id="fr-panel-feed" aria-labelledby="fr-tab-feed">
@@ -525,10 +519,6 @@ export function PostPage(): ReactNode {
               Post
             </button>
           </form>
-          <small className="foot frnote">
-            Only {pp.post.own ? 'your' : `${pp.post.name}’s`} followers see this post and its comments. Up to{' '}
-            {COMMENT_MAX} characters, no links.
-          </small>
         </>
       )}
     </>
@@ -775,9 +765,6 @@ export function FindPeoplePage(): ReactNode {
           ) : results && query !== null ? (
             <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
           ) : null}
-          <small className="foot frnote">
-            Results show a name, @handle and initial only. Nothing else about anyone until they approve you.
-          </small>
         </>
       )}
     </>
@@ -813,15 +800,11 @@ export function FriendPage(): ReactNode {
           </section>
           <StateButton f={f} big />
           {f.state === 'following' ? (
-            <>
-              <WeekCard name={f.name} card={thisWeeksCard(f.card)} />
-              <small className="foot frnote">
-                {f.name} chooses what to share. Weight and measurements are never shared.
-              </small>
-            </>
+            <WeekCard name={f.name} card={thisWeeksCard(f.card)} />
           ) : (
+            // One line, as an empty state (review r1: without it the page is just a name and a button).
             <section className="card frlocked">
-              <small>Approved followers only. Once {f.name} approves you, you’ll see what they share.</small>
+              <small>Once {f.name} approves you, you’ll see what they share.</small>
             </section>
           )}
         </>

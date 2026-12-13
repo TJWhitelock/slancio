@@ -288,9 +288,10 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await expect(page.locator('.ideaday').first()).toContainText('Greek yoghurt, fruit and granola');
   // An allergy to milk: the pinned yoghurt is never shown again, anywhere in the week (and the pin says why).
   await settings(page, /^Meal preferences/);
-  // The diet type picker (Phase L6, deliberately: it replaced "Built-in ideas are all vegetarian."), from today.
+  // The diet type picker (Phase L6, deliberately: it replaced "Built-in ideas are all vegetarian."). "Changes apply
+  // from today" is said once, on the Settings hub (13 Dec).
   await expect(page.getByRole('radio', { name: 'Pescatarian' })).toBeVisible();
-  await expect(page.locator('#app')).toContainText('Changes apply from today. Days gone by keep what they had.');
+  await expect(page.locator('#app')).not.toContainText('Changes apply from today');
   await page.getByRole('button', { name: 'Milk', exact: true }).click();
   // The pin is kept and flagged (Phase L6's wording, deliberately).
   await expect(page.locator('#app')).toContainText('Not shown · Has milk');
@@ -430,9 +431,9 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
   await dayRows.getByRole('button', { name: /^Exercise/ }).click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
-  // Exercise is read-only too (I-int r1b #5): what was logged, and why it can't change, with no way to start or
-  // finish.
-  await expect(page.locator('#app')).toContainText("Plan changes don't touch days gone by.");
+  // Exercise is read-only too (I-int r1b #5): what was logged, with no way to start or finish (the "days gone by"
+  // line went, 13 Dec).
+  await expect(page.locator('#app')).not.toContainText("Plan changes don't touch days gone by.");
   await expect(
     page.locator('#app').getByRole('button', {
       name: /^(Start workout|Resume workout|Open workout|Choose another|Not training today|Carry on)/,

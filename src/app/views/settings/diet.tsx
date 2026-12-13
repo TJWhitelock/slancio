@@ -10,7 +10,6 @@ import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, Input, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
-import { FROM_TODAY } from '../../components/sheets/study.tsx';
 import { Group, Switch } from './parts.tsx';
 
 /** The diet type as choice rows: picking another applies it from today, with Undo (the same diet again does
@@ -125,7 +124,7 @@ export function DietType(): ReactNode {
           Your diet
         </h2>
         <DietPicker />
-        <small className="foot">{FROM_TODAY} Meal ideas, ready-made weeks and shopping follow it.</small>
+        <small className="foot">Meal ideas, ready-made weeks and shopping follow it.</small>
       </section>
       <Group id="dt-ideas" title="Meal ideas">
         <Switch

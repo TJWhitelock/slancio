@@ -13,7 +13,6 @@ import { go, openSheet } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
-import { FROM_TODAY } from '../../components/sheets/study.tsx';
 import { goalsValue } from './goals.tsx';
 import { Group } from './parts.tsx';
 import { Subjects, TaperSwitch } from './targets.tsx';
@@ -30,7 +29,6 @@ export function StudySet(): ReactNode {
   return (
     <>
       <NavBar title="Plans and exams" />
-      <small className="foot">{FROM_TODAY}</small>
       {plans.map((p) => (
         <section className="sgroup" key={p.id} aria-labelledby={`pl-${p.id}`}>
           <h2 className="sr" id={`pl-${p.id}`}>

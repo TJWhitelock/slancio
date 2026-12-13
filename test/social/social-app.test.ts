@@ -238,9 +238,8 @@ describe('the pages', () => {
     expect(t).toContain('Requests');
     expect(t).toContain('Following');
     expect(t).toContain('Followers');
-    expect(t).toContain(
-      'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share.',
-    );
+    // The note under the lists went with the helper text (13 Dec).
+    expect(t).not.toContain('People find you');
     const l = labels(h);
     expect(l).toEqual(
       expect.arrayContaining(['Friends settings', 'Decline Jo', 'Approve Jo', 'More for Sam', 'More for Kim']),
@@ -256,16 +255,14 @@ describe('the pages', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
     expect(text(html('FriendsPage'))).toMatch(/paused/);
   });
-  it('Find people: the box and the note, and nothing found before two characters', () => {
+  it('Find people: the box, no note under it, and nothing found before two characters', () => {
     _setSocialForTest(LINKED);
     setUi({ tab: 'today', settings: true, morePage: 'findpeople' });
     const t = text(html('FindPeoplePage'));
-    expect(t).toContain(
-      'Results show a name, @handle and initial only. Nothing else about anyone until they approve you.',
-    );
+    expect(t).not.toContain('Results show');
     expect(html('FindPeoplePage')).toContain('aria-label="Search by name or @handle"');
   });
-  it('a profile before approval: the initial, name, @handle, Request to follow and what approval means', () => {
+  it('a profile before approval: the initial, name, @handle, Request to follow and one line on approval', () => {
     _setSocialForTest({ ...LINKED, seen: { handle: 'sam_p', name: 'Sam', state: 'none' }, seenFor: 'sam_p' });
     setUi({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' });
     const h = html('FriendPage'),
@@ -273,7 +270,9 @@ describe('the pages', () => {
     expect(t).toContain('Sam');
     expect(t).toContain('@sam_p');
     expect(t).toContain('Request to follow');
-    expect(t).toContain('Approved followers only. Once Sam approves you, you’ll see what they share.');
+    expect(t).toContain('Once Sam approves you, you’ll see what they share.');
+    expect(t).not.toContain('Approved followers only');
+    expect(t).not.toContain('This week');
     expect(h).toMatch(/class="av big"[^>]*>S</);
   });
 });

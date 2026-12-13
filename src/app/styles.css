@@ -1292,8 +1292,7 @@ button.ycount{cursor:pointer}
 .frhead h2{max-width:100%;margin-top:var(--s2);font-size:var(--t-title2)}
 .frhead > span:last-child{max-width:100%;color:var(--ink2)}
 .frlocked{margin-top:var(--s4)}
-.frnote,.frhint{display:block;margin-top:var(--s4)}
-.frhint{margin-top:var(--s2);color:var(--ink2)}
+.frhint{display:block;margin-top:var(--s2);color:var(--ink2)}
 .frnone{margin:0;color:var(--ink2);font-size:var(--t-sub)}
 .athandle{position:relative;display:flex;align-items:center}
 .athandle > span{position:absolute;left:var(--s3);color:var(--ink2);font-size:max(var(--t3),16px);pointer-events:none}

@@ -122,12 +122,10 @@ function PomSwitch(): ReactNode {
       role="switch"
       aria-checked={on}
       aria-labelledby="pom-t"
-      aria-describedby="pom-d"
       onClick={() => A.setStudyPom(!on)}
     >
       <span className="lbl">
         <span id="pom-t">25/5 breaks</span>
-        <small id="pom-d">{`${POM.study} min of study, then a ${POM.rest}-minute break. Only study counts`}</small>
       </span>
       <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
     </button>

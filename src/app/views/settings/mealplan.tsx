@@ -76,7 +76,6 @@ export function MealPlan(): ReactNode {
   return (
     <>
       <NavBar title="Meal ideas" />
-      <small>Ideas for the week ahead. Shuffle any of them; nothing is logged until you say what you had.</small>
       <div className="list group">
         <RowBtn
           title="Meal preferences"

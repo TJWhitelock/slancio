@@ -58,7 +58,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
   await expect(sheet(page)).toContainText('About 3 h 30 a week');
-  await expect(sheet(page)).toContainText('Changes apply from today.');
+  await expect(sheet(page)).not.toContainText('Changes apply from today.');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.locator('#toast')).toContainText('Study plan added');
@@ -74,7 +74,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   // Its exams, Part A and Part B, on Settings › Plans and exams.
   await openSettings(page);
   await page.getByRole('button', { name: /^Plans and exams/ }).tap();
-  await expect(page.locator('#app')).toContainText('Changes apply from today.');
+  await expect(page.locator('#app')).not.toContainText('Changes apply from today.');
   for (const [name, days] of [
     ['Part A', 40],
     ['Part B', 120],

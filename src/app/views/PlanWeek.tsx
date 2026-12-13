@@ -147,7 +147,6 @@ function Fit({ ws }: { ws: string }): ReactNode {
           Around work
         </h2>
       </div>
-      <small>Gym, cardio, classes and study, around work, waking and bedtime. Nothing moves unless you move it.</small>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="fitweek" role="list">
         {days.map((d) => (

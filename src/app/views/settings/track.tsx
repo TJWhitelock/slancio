@@ -116,10 +116,8 @@ export function Track(): ReactNode {
         <AreaChoices on={on} set={A.setArea} />
         <h2 className="over">Also track</h2>
         <MoreChoices t={c.settings.track} set={A.setTrack} />
-        <small>
-          Switching something off hides it and stops it counting towards your day. Nothing is deleted: switch it back on
-          and it is all still there.
-        </small>
+        {/* What switching off does to your data (kept: review r1). */}
+        <small>Nothing is deleted: switch it back on and it is all still there.</small>
       </section>
     </>
   );

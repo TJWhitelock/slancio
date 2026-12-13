@@ -75,7 +75,7 @@ export function SocialHandleSheet(): ReactNode {
             autoCapitalize="none"
             spellCheck={false}
             aria-invalid={hErr ? true : undefined}
-            aria-describedby={hErr ? 'sh-herr sh-hint' : 'sh-hint'}
+            aria-describedby={hErr ? 'sh-herr' : undefined}
             onChange={(e) => {
               setHandle(typedHandle(e.target.value));
               if (err?.at === 'handle') setErr(null);
@@ -88,9 +88,6 @@ export function SocialHandleSheet(): ReactNode {
           {hErr}
         </p>
       ) : null}
-      <small id="sh-hint">
-        3 to 20 lowercase letters, numbers or _, starting with a letter. You can change it later in Friends settings.
-      </small>
       <label className="f">
         Display name
         <input
@@ -111,9 +108,6 @@ export function SocialHandleSheet(): ReactNode {
           {nErr}
         </p>
       ) : null}
-      <small>
-        People see your name, @handle and initial. Your followers see only what you switch on in What I share.
-      </small>
     </SheetPage>
   );
 }
@@ -217,9 +211,6 @@ function PicRow(): ReactNode {
           ) : null}
         </div>
       </div>
-      <small>
-        Anyone who can see your profile sees your picture. Only the picture is sent: not where or when it was taken.
-      </small>
     </>
   );
 }
@@ -294,7 +285,6 @@ export function ShareSheet(): ReactNode {
   );
   return (
     <SheetPage title="What I share" save={{ l: 'Save', on: save, off: busy || !known }}>
-      <small>The same for all your followers. Nothing is shared until you switch it on and save.</small>
       <h3>Exercise</h3>
       <div className="list">
         {row('workouts', 'Finished workouts', 'Name and length, e.g. Lower A · 52 min')}

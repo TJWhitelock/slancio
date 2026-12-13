@@ -440,7 +440,6 @@ export function BodyLog(): ReactNode {
             ) : (
               <Empty>Weekly averages appear after your first weigh-in.</Empty>
             )}
-            <small>Single days swing with salt, sleep and hormones. Compare weekly averages only.</small>
           </div>
         </section>
       ) : null}
@@ -450,7 +449,6 @@ export function BodyLog(): ReactNode {
             <h2>Measurements</h2>
           </div>
           <div className="surf">
-            <small>Every two weeks. Waist at the navel, hips at the widest point.</small>
             <div className="grid2">
               <Input type="number" label="Waist (cm)" value={waist} onChange={setWaist} step="0.5" />
               <Input type="number" label="Hips (cm)" value={hips} onChange={setHips} step="0.5" />
@@ -513,7 +511,6 @@ export function BodyLog(): ReactNode {
             <h2>Photos</h2>
           </div>
           <div className="surf">
-            <small>Every four weeks, same light and clothes. They stay in your phone's album.</small>
             <button type="button" className="btn tonal" onClick={A.logPhotos}>
               I took photos on {fmtS(d)}
             </button>
@@ -543,7 +540,6 @@ export function BodyLog(): ReactNode {
             <h2>Blood results</h2>
           </div>
           <div className="surf">
-            <small>Record what the GP gives you. Leave blanks for anything not tested.</small>
             <div className="grid2">
               <Input type="number" label="Ferritin" value={bl.f} onChange={(v) => setBl({ ...bl, f: v })} />
               <Input type="number" label="Haemoglobin" value={bl.h} onChange={(v) => setBl({ ...bl, h: v })} />

@@ -58,7 +58,6 @@ export function Look(): ReactNode {
           {c.settings.track.weight ? tg('weigh', 'Weigh-in', 'On your weigh-in days') : null}
           {c.settings.track.weight ? tg('period', 'Period button', 'Explains weight jumps on the chart') : null}
         </ul>
-        <small>Hidden items stop counting towards your daily ticks.</small>
       </section>
     </>
   );
