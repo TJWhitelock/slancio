@@ -161,7 +161,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   const page = await phone(browser, baseURL, 'areaswitch@example.com');
   await firstRun(page, '', ['Study', 'Planner']);
   await expect(page.locator('#tabs button', { hasText: 'Study' })).toHaveCount(0);
-  await expect(page.locator('#yd-week')).toHaveCount(0);
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toHaveCount(0);
   const nudge = page.locator('.setupnudge');
   await expect(nudge.getByRole('button', { name: /^Finish setting up/ })).toHaveCount(2);
   // The lines can be hidden (with Undo); the cards stay on their tabs.
@@ -188,7 +188,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await expect(page.locator('#tabs button', { hasText: 'Diet' })).toHaveCount(0);
   await expect(nudge.getByRole('button', { name: 'Finish setting up Study' })).toBeVisible();
   await expect(nudge.getByRole('button', { name: 'Finish setting up Planner' })).toBeVisible();
-  await expect(page.locator('#yd-week')).toBeVisible();
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toBeVisible();
   await toTab(page, 'Study');
   await expect(card(page, 'Study')).toBeVisible();
   await page.context().close();
@@ -210,7 +210,7 @@ test('an existing plan has nothing to set up, and You shows the account until a 
     await expect(page.locator('.setupcard'), t).toHaveCount(0);
   }
   await toTab(page, 'Today');
-  await page.locator('#yd-week').click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
   await expect(page.getByText('Plan the week as')).toBeVisible();
   await expect(page.locator('.setupcard')).toHaveCount(0);
   await openYou(page);

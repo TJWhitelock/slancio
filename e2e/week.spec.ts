@@ -75,7 +75,7 @@ test('a week planned as busy has lighter targets, and away makes the days off', 
     plan = page.getByRole('radiogroup', { name: 'Plan the week as' }),
     planWeek = async (): Promise<void> => {
       await toTab(page, 'Today');
-      await page.locator('#yd-week').click();
+      await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
       await expect(page.locator('#app .navbar h1')).toHaveText('Plan week');
     };
   await toWeekReview(page);

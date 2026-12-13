@@ -240,8 +240,9 @@ describe('screen-reader names on the Exercise tab and its pages', () => {
     expect(h).toContain('id="tw-h"');
     expect(h).toContain('This week');
     expect(h).toContain('aria-label="Programme, Upper/lower 4 · 4 days"');
-    expect(h).toMatch(/aria-label="Cardio plan, 3 a week"/);
-    expect(h).toMatch(/aria-label="History, 0 workouts"/);
+    // Cardio plan and History open from the top bar (13 Dec): only Programme is a row here.
+    expect(h).not.toMatch(/aria-label="Cardio plan/);
+    expect(h).not.toMatch(/aria-label="History/);
     expect(h).toMatch(/Lifts<\/span><\/span><span class="wkdots" aria-hidden="true">/);
   });
   it('the cardio plan page: the plan in a line, the week keyed by day, pinned fixed sessions, the set-up', async () => {

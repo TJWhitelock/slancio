@@ -80,25 +80,25 @@ describe('the top bar', () => {
   });
   it("has each tab's shortcuts", () => {
     const want = {
-      // Social, stage 1: Friends comes first on Today.
-      today: ['Friends', 'Plan week'],
+      // 13 Dec: each shortcut is the one way in, and Friends moved from Today to You (beside Settings).
+      today: ['Plan week'],
       gym: ['Workout history', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
       food: ['Shopping list', 'Meal ideas'],
-      you: ['Settings'],
+      you: ['Friends', 'Settings'],
     } as const;
     for (const [tab, labels] of Object.entries(want)) {
       setUi({ tab: tab as keyof typeof want });
       expect(shortcuts(html('TopBar')), tab).toEqual(labels);
     }
   });
-  it('leaves out Plan week without the Planner (Friends stays), and the ideas and list while meal suggestions are off', () => {
+  it('leaves out Plan week without the Planner (Today then has none), and the ideas and list while meal suggestions are off', () => {
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
       c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });
-    expect(shortcuts(html('TopBar'))).toEqual(['Friends']);
+    expect(shortcuts(html('TopBar'))).toEqual([]);
     setUi({ tab: 'food' });
     expect(shortcuts(html('TopBar'))).toEqual([]);
   });

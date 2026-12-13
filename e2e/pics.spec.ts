@@ -35,8 +35,9 @@ const app = (page: Page) => page.locator('#app');
 const sheet = (page: Page) => page.locator('#sheet');
 const bar = (page: Page) => page.locator('#app .topbar');
 
-/** Today's Friends button, then the first-time sheet: the handle (the name is already filled in). */
+/** You's Friends button (13 Dec: it was on Today), then the first-time sheet: the handle (the name is already filled in). */
 async function chooseHandle(page: Page, handle: string, name: string): Promise<void> {
+  await page.goto('/#you');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
@@ -48,9 +49,9 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await expect(sheet(page)).toHaveCount(0);
   await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
 }
-/** Today, then Friends from its top bar (loading the lists afresh, as opening it does). */
+/** You, then Friends from its top bar (loading the lists afresh, as opening it does). */
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#today');
+  await page.goto('/#you');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();

@@ -143,10 +143,10 @@ describe('the Meal suggestions switch', () => {
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
-  it('on: the ideas and their rows are there', () => {
+  it('on: the ideas are there (Meal ideas and the shopping list open from the top bar, 13 Dec)', () => {
     const t = text(html('Food'));
     expect(t).toContain('Idea:');
-    expect(t).toContain('Meal ideas');
+    expect(t).not.toContain('Shopping list');
   });
   it('off: Meal ideas and Shopping list say suggestions are off', () => {
     A.setMealSuggestions(false);

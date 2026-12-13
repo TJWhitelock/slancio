@@ -56,12 +56,12 @@ test('five tabs, You last; a top bar on every tab with its name and its shortcut
   // No initial button at the top any more, and no one-line context.
   await expect(page.locator('#app .me, #app .pagehead, #app .ctx')).toHaveCount(0);
   const want: [string, string[]][] = [
-    // Social, stage 1: Friends comes first on Today.
-    ['Today', ['Friends', 'Plan week']],
+    // 13 Dec: Friends moved to You (beside Settings); Today keeps Plan week.
+    ['Today', ['Plan week']],
     ['Exercise', ['Workout history', 'Cardio plan']],
     ['Study', ['Log time', 'Plans and exams']],
     ['Diet', ['Shopping list', 'Meal ideas']],
-    ['You', ['Settings']],
+    ['You', ['Friends', 'Settings']],
   ];
   for (const [name, labels] of want) {
     await tab(page, name).click();
@@ -87,9 +87,9 @@ test('five tabs, You last; a top bar on every tab with its name and its shortcut
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(500);
   expect((await box(page, '#app .topbar')).top).toBeCloseTo(0, 0);
   // Something brought into view (as the focus moving to it does) is not hidden under the bar.
-  await page.locator('#yd-week').evaluate((e) => e.scrollIntoView());
+  await page.locator('#yd-h').evaluate((e) => e.scrollIntoView());
   const under = (await box(page, '#app .topbar')).h,
-    shown = await box(page, '#yd-week');
+    shown = await box(page, '#yd-h');
   expect(shown.top).toBeGreaterThanOrEqual(under);
   await page.context().close();
 });
@@ -108,6 +108,7 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
     ['Diet', 'Shopping list', 'Shopping list', '#diet'],
     ['Diet', 'Meal ideas', 'Meal ideas', '#diet'],
     ['You', 'Settings', 'Settings', '#you'],
+    // (Friends, on You since 13 Dec, opens its handle sheet the first time: e2e/shortcuts.spec.ts.)
   ];
   for (const [t, l, title, back] of pages) {
     await tab(page, t).click();

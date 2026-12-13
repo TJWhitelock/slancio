@@ -11,12 +11,11 @@ import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
-import { Acc, RowBtn, Tile } from '../components/ui.tsx';
-import { Group } from './settings/parts.tsx';
+import { Acc } from '../components/ui.tsx';
 import { Ghost, NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { MacroSection } from './Progress.tsx';
 import { NavBar } from '../components/NavBar.tsx';
-import { Basket, Lightbulb, Plus } from '../components/icons.tsx';
+import { Plus } from '../components/icons.tsx';
 
 /** The week's protein: a line on how it went, and a bar a day (or a faint example on a new week). */
 function ProteinWeek({ d }: { d: string }): ReactNode {
@@ -126,37 +125,6 @@ function QuickAdd({ d }: { d: string }): ReactNode {
         </div>
       ) : null}
     </>
-  );
-}
-
-/** Meal ideas and the shopping list, under the day's meals (review N1: they used to be in Settings). */
-function MealRows(): ReactNode {
-  return (
-    <Group id="eat-more">
-      <RowBtn
-        title="Meal ideas"
-        lead={
-          <Tile>
-            <Lightbulb />
-          </Tile>
-        }
-        chevron
-        opener="page-mealplan"
-        onClick={() => go('more', 'mealplan')}
-      />
-      <RowBtn
-        title="Shopping list"
-        meta="What this week's meals need"
-        lead={
-          <Tile>
-            <Basket />
-          </Tile>
-        }
-        chevron
-        opener="page-shopping"
-        onClick={() => go('more', 'shopping')}
-      />
-    </Group>
   );
 }
 
@@ -286,9 +254,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <small className="foot">Your MyFitnessPal totals count today; meals logged here are your own record.</small>
         ) : null}
       </section>
-      {/* The ways to the week ahead's ideas and shopping list: from today on only. Meal suggestions off (Phase L6):
-          logging only, so no way to ideas or a list made from them. */}
-      {tr.food === 'meals' && !day && d >= today() && suggestionsOn(cfg(), d) ? <MealRows /> : null}
+      {/* Meal ideas and the shopping list are the top bar's (13 Dec: the one way in, no copy here). */}
       <section className="tsec" aria-labelledby="ae-h">
         <div className="secth">
           <h2 id="ae-h">Anything else</h2>

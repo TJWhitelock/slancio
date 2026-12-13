@@ -288,7 +288,7 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
   // Saturday morning.
   const page = await open(browser, baseURL, 'cardioplan@example.com', day(5, 8));
   await toTab(page, 'Exercise');
-  await app(page).getByRole('button', { name: 'Cardio plan, None' }).click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Cardio plan');
   await app(page).getByRole('button', { name: 'Start a cardio plan' }).click();
   await expect(app(page).locator('#cp-h')).toHaveText('3 runs a week');

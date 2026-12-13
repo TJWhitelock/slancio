@@ -7,7 +7,7 @@ import { PROGRAMMES } from '../../../shared/model/programmes.ts';
 import type { Block } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
-import { go, openWeekPage } from '../../lib/ui.ts';
+import { go } from '../../lib/ui.ts';
 import { plannerFrom } from '../../lib/setup.ts';
 import * as A from '../../lib/actions.ts';
 import { fixedText, shownAct } from '../../lib/changes/setup.ts';
@@ -140,6 +140,3 @@ export function Cardio(): ReactNode {
     </>
   );
 }
-
-/** Planner → Plan week, for this week. */
-export const toPlanWeek = (): void => openWeekPage('planweek');

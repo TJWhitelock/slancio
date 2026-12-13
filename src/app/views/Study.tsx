@@ -223,11 +223,9 @@ export function Study(): ReactNode {
       <StudyTimer />
       <Plans />
       <section className="tsec" aria-labelledby="st-h">
+        {/* Log time is the top bar's (13 Dec: the one way in, no copy here). */}
         <div className="secth">
           <h2 id="st-h">Today</h2>
-          <button type="button" className="textbtn" aria-haspopup="dialog" onClick={logTime}>
-            Log time
-          </button>
         </div>
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ul className="rows group timeline" role="list">

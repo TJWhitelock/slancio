@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
 import { dayTargets, firstDay, isFrozen, planOn, recordTimeline, trackingOn } from '../lib/dated.ts';
-import { areaOn } from '../lib/areas.ts';
 import { SetupNudge } from './setup/AreaSetup.tsx';
 import { cfg, readDay } from '../lib/docs.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
@@ -226,7 +225,7 @@ function Fab({ d }: { d: string }): ReactNode {
   );
 }
 
-/** Plan week (Phase L1), for the week of `date`: "Plan week" by the schedule's heading, and the Sunday review. Its
+/** Plan week (Phase L1), for the week of `date`: the Sunday review's Plan next week (the top bar opens it itself). Its
  *  week is its own, so the day on Today stays where it is (L1 r1a #1). */
 function planWeek(date: string): void {
   openWeekPage('planweek', date);
@@ -351,12 +350,7 @@ function DayView(): ReactNode {
           <h2 id="yd-h" tabIndex={-1}>
             Schedule
           </h2>
-          {/* Plan week is the Planner's (Phase L2). */}
-          {areaOn('planner') ? (
-            <button type="button" className="textbtn" id="yd-week" onClick={() => planWeek(ui.date)}>
-              Plan week
-            </button>
-          ) : null}
+          {/* Plan week is the top bar's (13 Dec: the one way in, no copy here). */}
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
         {frozen ? <small className="m0">Plan changes don't touch days gone by.</small> : null}

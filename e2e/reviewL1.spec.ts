@@ -84,7 +84,7 @@ test('Plan week and Week review have their own week: Today stays on its day (r1a
   const lastWed = day(-5, 10);
   await expect(chosen(page)).toContainText(String(lastWed.getDate()));
   // Plan week opens on Today's week, and its arrows move its own week only.
-  await page.locator('#yd-week').click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
   await expect(page.locator('.weeknav h2')).toHaveText(`Week of ${fmtD(day(-7, 10))}`);
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).click();
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).click();

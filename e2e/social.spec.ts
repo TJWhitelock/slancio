@@ -1,6 +1,6 @@
 // Social, stage 1, in a real browser with two made-up people side by side: choosing handles (the first time Friends
 // opens, the name filled in from Slancio), finding each other (two characters at least), asking, cancelling and asking
-// again, the dot on Today for a request, approving, unfollowing, removing a follower, blocking and unblocking,
+// again, the dot on You for a request, approving, unfollowing, removing a follower, blocking and unblocking,
 // everyone being findable (no search switch since 13 Dec), a profile before approval, and the screens at 320px in dark with 44px targets.
 // Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -37,8 +37,9 @@ const app = (page: Page) => page.locator('#app');
 const sheet = (page: Page) => page.locator('#sheet');
 const bar = (page: Page) => page.locator('#app .topbar');
 
-/** Today's Friends button, then the first-time sheet: the handle (the name is already filled in). */
+/** You's Friends button (13 Dec: it was on Today), then the first-time sheet: the handle (the name is already filled in). */
 async function chooseHandle(page: Page, handle: string, name: string): Promise<void> {
+  await page.goto('/#you');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
@@ -51,9 +52,9 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
   await toPeople(page);
 }
-/** Today, then Friends from its top bar (loading the lists afresh, as opening it does). */
+/** You, then Friends from its top bar (loading the lists afresh, as opening it does). */
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#today');
+  await page.goto('/#you');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
@@ -88,7 +89,8 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   if (!baseURL) throw new Error('no baseURL');
   const a = await open(browser, baseURL, 'sociala@example.com', 'Alex');
   const b = await open(browser, baseURL, 'socialb@example.com', 'Sam');
-  // Today has Friends (no dot yet) beside Plan week.
+  // You has Friends (no dot yet) beside Settings (13 Dec: it was on Today).
+  await a.goto('/#you');
   await expect(bar(a).getByRole('button', { name: 'Friends', exact: true })).toBeVisible();
   await expect(bar(a).locator('.tbdot')).toHaveCount(0);
   await chooseHandle(a, 'sa_alex', 'Alex');
@@ -141,17 +143,21 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
     app(a).getByText('Approved followers only. Once Sam approves you, you’ll see what they share.'),
   ).toBeVisible();
   await expect(app(a).getByRole('button', { name: 'Requested. Cancel your request to Sam' })).toBeVisible();
-  // Back: Find people, Friends, Today.
+  // Back: Find people, Friends, You.
   await app(a).getByRole('button', { name: 'Back to Find people' }).click();
   await expect(a).toHaveURL(/#friends\/find$/);
   await app(a).getByRole('button', { name: 'Back to Friends' }).click();
   await expect(a).toHaveURL(/#friends$/);
-  await app(a).getByRole('button', { name: 'Back to Today' }).click();
-  await expect(a).toHaveURL(/#today$/);
+  await app(a).getByRole('button', { name: 'Back to You' }).click();
+  await expect(a).toHaveURL(/#you$/);
 
-  // Sam opens the app: the dot on Today, and the request.
-  await b.goto('/#today');
+  // Sam opens the app: a dot on the You tab (whichever tab is open), then on Friends, and the request.
+  // Opened on Study (not a tab with Friends on it): the dot still loads.
+  await b.goto('/#study');
   await b.reload();
+  await expect(b.locator('#tabs .tabdot')).toHaveCount(1);
+  await expect(b.locator('#tabs button.t-you')).toHaveAccessibleName('You, 1 new request');
+  await b.locator('#tabs button.t-you').click();
   const friends = bar(b).getByRole('button', { name: 'Friends, 1 new request' });
   await expect(friends).toBeVisible();
   await expect(friends.locator('.tbdot')).toHaveCount(1);
@@ -161,8 +167,9 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(toast(b)).toContainText('Alex now follows you');
   await expect(app(b).getByText('0 following · 1 follower')).toBeVisible();
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toHaveCount(0);
-  await app(b).getByRole('button', { name: 'Back to Today' }).click();
+  await app(b).getByRole('button', { name: 'Back to You' }).click();
   await expect(bar(b).getByRole('button', { name: 'Friends', exact: true })).toBeVisible();
+  await expect(b.locator('#tabs .tabdot')).toHaveCount(0);
 
   // Alex follows Sam now; then unfollows from the ··· menu.
   await toFriends(a);
@@ -278,6 +285,7 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
   const h = await open(browser, baseURL, 'socialh@example.com', 'Kim', { size, dark: true });
   await chooseHandle(h, 'sg_taken', 'Kim');
   const g = await open(browser, baseURL, 'socialg@example.com', 'Practice Exam', { size, dark: true });
+  await g.goto('/#you');
   await bar(g).getByRole('button', { name: 'Friends', exact: true }).click();
   const s = sheet(g);
   await expect(s.getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
