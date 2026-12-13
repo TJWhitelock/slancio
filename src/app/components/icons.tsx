@@ -9,6 +9,16 @@ const Svg = ({ d, className = 'ic', children }: { d: string; className?: string;
   </svg>
 );
 export const ChevronLeft = (): ReactNode => <Svg d="M15 5l-7 7 7 7" />;
+/* The segments' icons (13 Dec, as You's tabs have): Today, Feed, and the three areas (the old bottom tabs' icons). */
+export const SegToday = (): ReactNode => <Svg d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />;
+export const SegFeed = (): ReactNode => <Svg d="M4 4h16v7H4zM4 15h16M4 19h11" />;
+export const SegExercise = (): ReactNode => <Svg d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11" />;
+export const SegStudy = (): ReactNode => (
+  <Svg d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
+);
+export const SegDiet = (): ReactNode => (
+  <Svg d="M4 11h16a8 8 0 0 1-16 0zM9 7.5c0-1.5 1.5-1.5 1.5-3M13.5 7.5c0-1.5 1.5-1.5 1.5-3" />
+);
 export const ChevronRight = (): ReactNode => <Svg d="M9 5l7 7-7 7" />;
 export const ChevronDown = (): ReactNode => <Svg d="M6 9l6 6 6-6" />;
 export const ChevronUp = (): ReactNode => <Svg d="M6 15l6-6 6 6" />;

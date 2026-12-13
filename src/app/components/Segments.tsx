@@ -4,10 +4,19 @@
 // You's do). Each segment is a tab of its own in ui.ts (its address, its top bar's shortcuts), so choosing one is going
 // to it.
 import type { KeyboardEvent, ReactNode } from 'react';
+import { SegDiet, SegExercise, SegFeed, SegStudy, SegToday } from './icons.tsx';
 import { friendsDot, requestsWords } from '../lib/social.ts';
 import { areasOn, go, groupOf, GROUP_TITLES, TAB_TITLES, type TabName, ui } from '../lib/ui.ts';
 
 const segId = (t: TabName): string => `seg-${t}`;
+/** Each segment's icon, above its name (as You's tabs). */
+const ICON: Partial<Record<TabName, () => ReactNode>> = {
+  today: SegToday,
+  feed: SegFeed,
+  gym: SegExercise,
+  study: SegStudy,
+  food: SegDiet,
+};
 
 /** The segments of the tab on show: none for You, or for Track with one area on. */
 export function segmentsOf(tab: TabName): TabName[] {
@@ -67,10 +76,11 @@ export function Segments(): ReactNode {
             aria-label={withDot ? `${TAB_TITLES[t]}, ${requestsWords()}` : undefined}
             onClick={() => choose(t)}
           >
-            <span className="segl">
-              {TAB_TITLES[t]}
+            <span className="segi">
+              {ICON[t]?.()}
               {withDot ? <span className="segdot" aria-hidden="true" /> : null}
             </span>
+            {TAB_TITLES[t]}
           </button>
         );
       })}
