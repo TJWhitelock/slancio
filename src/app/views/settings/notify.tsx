@@ -1,9 +1,12 @@
-// More: reminder notifications on this phone, in the morning and the evening.
+// Settings: reminder notifications on this phone, in the morning, the evening and at meals chosen.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { TimeField } from '../../components/pickers.tsx';
 import {
+  anyOn,
   EVENING,
   loadReminders,
+  MEAL_AT,
+  type MealSlot,
   MORNING,
   type Reminders,
   type ReminderState,
@@ -26,10 +29,24 @@ const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   error: 'Couldn’t reach Slancio to check your reminders. Check your signal and try again.',
 };
 
-const ROWS: { k: keyof Reminders; t: string; d: string; at: string }[] = [
+const ROWS: { k: 'morning' | 'evening'; t: string; d: string; at: string }[] = [
   { k: 'morning', t: 'Morning', d: 'Your plan for today is ready', at: MORNING },
   { k: 'evening', t: 'Evening', d: 'A minute to tick off today?', at: EVENING },
 ];
+/** Meal reminders: the notification says only which meal it is. */
+const MEALS: { k: MealSlot; t: string; d: string }[] = [
+  { k: 'breakfast', t: 'Breakfast', d: 'Time for breakfast.' },
+  { k: 'lunch', t: 'Lunch', d: 'Time for lunch.' },
+  { k: 'snack', t: 'Snack', d: 'Time for a snack.' },
+  { k: 'dinner', t: 'Dinner', d: 'Time for dinner.' },
+];
+/** The meals with `slot` set to `at`, or taken out (null). */
+const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders => {
+  const meals = { ...r.meals };
+  if (at) meals[slot] = at;
+  else delete meals[slot];
+  return { morning: r.morning, evening: r.evening, meals };
+};
 
 export function Notify(): ReactNode {
   const [st, setSt] = useState<ReminderState>({ k: 'loading' }),
@@ -81,7 +98,7 @@ export function Notify(): ReactNode {
     setSt(r);
     if (r.k === 'ready') {
       last.current = r;
-      toast(r.morning || r.evening ? 'Reminders saved.' : 'Reminders are off on this phone.');
+      toast(anyOn(r) ? 'Reminders saved.' : 'Reminders are off on this phone.');
     }
   };
   const ready = st.k === 'ready' ? st : null;
@@ -90,8 +107,9 @@ export function Notify(): ReactNode {
       <NavBar title="Reminders" />
       <section className="card">
         <small>
-          A notification on this phone, once in the morning and once in the evening. It only says it is time to look at
-          your plan: nothing from your plan goes into it. Each phone is set up on its own.
+          A notification on this phone, in the morning, in the evening and at the meals you choose. It only says it is
+          time to look at your plan, or which meal it is: nothing from your plan goes into it. Each phone is set up on
+          its own.
         </small>
         {st.k === 'loading' ? (
           <p className="muted" role="status">
@@ -99,7 +117,10 @@ export function Notify(): ReactNode {
           </p>
         ) : ready ? (
           <>
-            <ul className="rows">
+            <h2 className="over" id="ntf-day">
+              Your day
+            </h2>
+            <ul className="rows" aria-labelledby="ntf-day">
               {ROWS.map((r) => {
                 const at = ready[r.k];
                 return (
@@ -112,9 +133,7 @@ export function Notify(): ReactNode {
                       aria-labelledby={`ntf-${r.k}`}
                       aria-describedby={`ntf-${r.k}-d`}
                       aria-busy={busy}
-                      onClick={() =>
-                        void save({ morning: ready.morning, evening: ready.evening, [r.k]: at ? null : r.at })
-                      }
+                      onClick={() => void save({ ...ready, [r.k]: at ? null : r.at })}
                     >
                       <span className="lbl">
                         <b id={`ntf-${r.k}`}>{r.t} reminder</b>
@@ -127,14 +146,50 @@ export function Notify(): ReactNode {
                         lazy
                         label={`${r.t} reminder time`}
                         value={at}
-                        onChange={(v) => void save({ morning: ready.morning, evening: ready.evening, [r.k]: v })}
+                        onChange={(v) => void save({ ...ready, [r.k]: v })}
                       />
                     ) : null}
                   </li>
                 );
               })}
             </ul>
-            {ready.morning || ready.evening ? (
+            <h2 className="over" id="ntf-meals">
+              Meal reminders
+            </h2>
+            <ul className="rows" aria-labelledby="ntf-meals">
+              {MEALS.map((r) => {
+                const at = ready.meals[r.k];
+                return (
+                  <li className="row ntf" key={r.k}>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      role="switch"
+                      aria-checked={!!at}
+                      aria-labelledby={`ntf-${r.k}`}
+                      aria-describedby={`ntf-${r.k}-d`}
+                      aria-busy={busy}
+                      onClick={() => void save(withMeal(ready, r.k, at ? null : MEAL_AT[r.k]))}
+                    >
+                      <span className="lbl">
+                        <b id={`ntf-${r.k}`}>{r.t} reminder</b>
+                        <small id={`ntf-${r.k}-d`}>“{r.d}”</small>
+                      </span>
+                      <span className={`switch${at ? ' on' : ''}`} aria-hidden="true" />
+                    </button>
+                    {at ? (
+                      <TimeField
+                        lazy
+                        label={`${r.t} reminder time`}
+                        value={at}
+                        onChange={(v) => void save(withMeal(ready, r.k, v))}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            {anyOn(ready) ? (
               <>
                 <small>It can arrive up to 15 minutes after the time you pick.</small>
                 <button

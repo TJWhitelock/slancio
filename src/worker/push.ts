@@ -5,7 +5,39 @@
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
 
-export type Kind = 'm' | 'e' | 't';
+export type Kind = 'm' | 'e' | 't' | MealKind;
+/** Meal reminders: each push says only which meal it is (breakfast, lunch, snack, dinner); the words are on the phone. */
+export type MealKind = 'b' | 'l' | 's' | 'd';
+export const MEAL_KINDS = { breakfast: 'b', lunch: 'l', snack: 's', dinner: 'd' } as const satisfies Record<
+  string,
+  MealKind
+>;
+export type MealSlot = keyof typeof MEAL_KINDS;
+const MEAL_SLOTS = Object.keys(MEAL_KINDS) as MealSlot[];
+/** A phone's meal reminder times, as sent: an object of meal → "HH:MM", only the four meals. Null if anything is off. */
+export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null {
+  if (v === undefined) return {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out: Partial<Record<MealSlot, string>> = {};
+  for (const [k, at] of Object.entries(v)) {
+    if (!(MEAL_SLOTS as string[]).includes(k) || typeof at !== 'string' || !TIME.test(at)) return null;
+    out[k as MealSlot] = at;
+  }
+  return out;
+}
+/** The "sent" record as a JSON object: itself when it is one, otherwise (missing, or junk never written by the app) an
+ *  empty object, so a day's claim always sticks and nothing is sent twice. */
+const IS_OBJ = "json_valid(meals_sent) AND json_type(meals_sent) = 'object'";
+const SENT_OBJ = `CASE WHEN ${IS_OBJ} THEN meals_sent ELSE '{}' END`;
+/** The stored JSON read back (meal times, or the dates each was sent): an empty object for anything unexpected. */
+export function readMap(s: string | null | undefined): Record<string, string> {
+  try {
+    const v = JSON.parse(s ?? '{}') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
 /** Bytes in a plain ArrayBuffer, as WebCrypto wants them. */
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -114,17 +146,24 @@ export interface Sub {
   evening: string | null;
   m_sent: string | null;
   e_sent: string | null;
+  /** Meal reminder times (JSON: meal → "HH:MM"), and the day each was last sent (JSON: meal → date). */
+  meals: string | null;
+  meals_sent: string | null;
 }
 
 /** How late a reminder may still go out (the check runs every 15 minutes, and can itself run late). */
 export const LATE_MINS = 60;
-/** The reminders due now: their time has passed today, by less than an hour, and they have not been sent today. */
-export function due(s: Sub, now: Date): ('m' | 'e')[] {
+/** The reminders due now: their time has passed today, by less than an hour, and they have not been sent today.
+ *  Morning and evening first, then the meals in the order of the day. */
+export function due(s: Sub, now: Date): ('m' | 'e' | MealKind)[] {
   const { date, mins } = localNow(now, s.tz),
-    out: ('m' | 'e')[] = [];
+    out: ('m' | 'e' | MealKind)[] = [];
+  const meals = cleanMeals(readMap(s.meals)) ?? {},
+    sentOn = readMap(s.meals_sent);
   for (const [k, at, sent] of [
     ['m', s.morning, s.m_sent],
     ['e', s.evening, s.e_sent],
+    ...MEAL_SLOTS.map((m) => [MEAL_KINDS[m], meals[m] ?? null, sentOn[m] ?? null] as const),
   ] as const) {
     if (!at || !TIME.test(at) || sent === date) continue;
     const [h, m] = at.split(':').map(Number),
@@ -289,12 +328,18 @@ export async function ensurePushTable(db: Db): Promise<void> {
         evening  TEXT,
         m_sent   TEXT,
         e_sent   TEXT,
-        t        INTEGER NOT NULL
+        t        INTEGER NOT NULL,
+        meals    TEXT,
+        meals_sent TEXT
       )`,
     )
     .bind()
     .run();
   await db.prepare('CREATE INDEX IF NOT EXISTS push_user ON push (user)').bind().run();
+  // A table made before meal reminders: add whichever of their two columns it lacks.
+  const { results } = await db.prepare('PRAGMA table_info(push)').bind().all<{ name: string }>();
+  for (const col of ['meals', 'meals_sent'])
+    if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
   ready = true;
 }
 export const _resetPushTableForTest = (): void => {
@@ -318,15 +363,26 @@ export async function runReminders(
     if (!isTz(s.tz)) continue;
     for (const k of due(s, now))
       jobs.push(async () => {
-        const col = k === 'm' ? 'm_sent' : 'e_sent',
-          date = localNow(now, s.tz).date;
+        const date = localNow(now, s.tz).date,
+          meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),
+          col = k === 'm' ? 'm_sent' : 'e_sent', // morning and evening only
+          path = `$.${meal}`; // meals only
         // Claim today's reminder first, so two overlapping runs can never both send it.
-        const claimed = await db
-          .prepare(
-            `UPDATE push SET ${col} = ? WHERE endpoint = ? AND (${col} IS NULL OR ${col} <> ?) RETURNING endpoint`,
-          )
-          .bind(date, s.endpoint, date)
-          .first();
+        const claimed = meal
+          ? await db
+              .prepare(
+                `UPDATE push SET meals_sent = json_set(${SENT_OBJ}, ?, ?)
+                 WHERE endpoint = ? AND COALESCE(CASE WHEN ${IS_OBJ} THEN json_extract(meals_sent, ?) END, '') IS NOT ?
+                 RETURNING endpoint`,
+              )
+              .bind(path, date, s.endpoint, path, date)
+              .first()
+          : await db
+              .prepare(
+                `UPDATE push SET ${col} = ? WHERE endpoint = ? AND (${col} IS NULL OR ${col} <> ?) RETURNING endpoint`,
+              )
+              .bind(date, s.endpoint, date)
+              .first();
         if (!claimed) return;
         const status = await sendPush(s, k, env, fetchFn);
         if (status >= 200 && status < 300) n.sent++;
@@ -337,10 +393,21 @@ export async function runReminders(
           // Not delivered: give it back, so the next run can try again while it is still within the hour.
           n.failed++;
           codes[status] = (codes[status] ?? 0) + 1;
-          await db
-            .prepare(`UPDATE push SET ${col} = ? WHERE endpoint = ?`)
-            .bind(k === 'm' ? s.m_sent : s.e_sent, s.endpoint)
-            .run();
+          if (meal) {
+            const before = readMap(s.meals_sent)[meal];
+            await db
+              .prepare(
+                typeof before === 'string'
+                  ? `UPDATE push SET meals_sent = json_set(${SENT_OBJ}, ?, ?) WHERE endpoint = ?`
+                  : `UPDATE push SET meals_sent = json_remove(${SENT_OBJ}, ?) WHERE endpoint = ?`,
+              )
+              .bind(...(typeof before === 'string' ? [path, before, s.endpoint] : [path, s.endpoint]))
+              .run();
+          } else
+            await db
+              .prepare(`UPDATE push SET ${col} = ? WHERE endpoint = ?`)
+              .bind(k === 'm' ? s.m_sent : s.e_sent, s.endpoint)
+              .run();
         }
       });
   }

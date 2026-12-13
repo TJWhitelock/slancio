@@ -18,7 +18,9 @@ CREATE TABLE IF NOT EXISTS push (
   evening  TEXT,
   m_sent   TEXT,
   e_sent   TEXT,
-  t        INTEGER NOT NULL
+  t        INTEGER NOT NULL,
+  meals    TEXT, -- meal reminder times (JSON: meal -> "HH:MM")
+  meals_sent TEXT -- the day each meal reminder was last sent (JSON: meal -> date)
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 
