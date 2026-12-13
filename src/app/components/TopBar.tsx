@@ -109,9 +109,10 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
  */
 export function TopBar(): ReactNode {
   const tab = ui.tab;
-  // Friends' dot: loaded once the account has answered, then at most once a minute while Today is drawn.
+  // Friends' dot (Today) and You's follower counts: loaded once the account has answered, then at most once a minute
+  // while either is drawn.
   useEffect(() => {
-    if (ui.tab === 'today') loadSocialSoon();
+    if (ui.tab === 'today' || ui.tab === 'you') loadSocialSoon();
   });
   return (
     <header className={`topbar a-${tab}`}>

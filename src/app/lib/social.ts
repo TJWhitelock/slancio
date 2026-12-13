@@ -180,7 +180,7 @@ if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') loadedAt = 0;
   });
-/** For Today's dot: loads once the account is confirmed, then at most once a minute. */
+/** For Today's dot and You's counts: loads once the account is confirmed, then at most once a minute. */
 export function loadSocialSoon(): void {
   if (!confirmed || Date.now() - loadedAt < 60_000 || typeof fetch === 'undefined') return;
   loadedAt = Date.now();

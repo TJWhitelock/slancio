@@ -136,7 +136,7 @@ describe('the tab bar', () => {
 });
 
 describe('You (option C)', () => {
-  it('has the profile row, Progress | Logbook as real tabs, and no social counts', () => {
+  it('has the profile row, Progress | Activity | Logbook as real tabs, and no social counts before a handle', () => {
     useDocs({}, (c) => {
       c.settings.name = 'Robin';
     });
@@ -144,8 +144,10 @@ describe('You (option C)', () => {
     const h = html('YouTab');
     expect(h).toContain('>Robin<');
     expect(h).toMatch(/role="tablist" aria-label="You"/);
-    expect(h).toMatch(/role="tab" [^>]*aria-selected="true"[^>]*>Progress</);
-    expect(h).toMatch(/role="tab" [^>]*aria-selected="false"[^>]*>Logbook</);
+    // Each tab: its icon (read as nothing), then its name (12 Dec, Strava-style).
+    expect(h).toMatch(/role="tab" [^>]*aria-selected="true"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Progress</);
+    expect(h).toMatch(/role="tab" [^>]*aria-selected="false"[^>]*><svg[\s\S]*?<\/svg>Activity</);
+    expect(h).toMatch(/role="tab" [^>]*aria-selected="false"[^>]*><svg[\s\S]*?<\/svg>Logbook</);
     expect(h).toMatch(/role="tabpanel"/);
     for (const x of ['following', 'follower', 'Following', 'Followers']) expect(h, x).not.toContain(x);
   });
@@ -160,7 +162,7 @@ describe('You (option C)', () => {
   it('shows the Logbook on Logbook', () => {
     setUi({ tab: 'you', you: 'logbook' });
     const h = html('YouTab');
-    expect(h).toMatch(/aria-selected="true"[^>]*>Logbook</);
+    expect(h).toMatch(/aria-selected="true"[^>]*><svg[\s\S]*?<\/svg>Logbook</);
     expect(h).toContain('Good weeks');
     expect(h).toContain('Stamps');
     expect(h).not.toContain('Last 12 weeks');

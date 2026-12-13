@@ -127,7 +127,7 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
   await page.context().close();
 });
 
-test('You is a tab: Progress | Logbook, its rows, addresses, Back and Forward, and focus', async ({
+test('You is a tab: Progress | Activity | Logbook, its rows, addresses, Back and Forward, and focus', async ({
   browser,
   baseURL,
 }) => {
@@ -157,8 +157,12 @@ test('You is a tab: Progress | Logbook, its rows, addresses, Back and Forward, a
   // No social counts until Social exists.
   await expect(page.locator('#app')).not.toContainText(/followers?|following/i);
 
-  // Arrow keys move between the two tabs, and choosing one names it in the address (replaced, not pushed).
+  // Arrow keys move between the tabs (Progress, Activity, Logbook since 12 Dec), and choosing one names it in the
+  // address (replaced, not pushed).
   await progress.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => hash(page)).toBe('#you/activity');
   await page.keyboard.press('ArrowRight');
   await expect(logbook).toBeFocused();
   await expect(logbook).toHaveAttribute('aria-selected', 'true');
@@ -257,10 +261,9 @@ test('at 320px with large text in dark: every tab fits, targets are 44px, and th
     return [getComputedStyle(e).backgroundColor, a];
   });
   expect(bg).toBe(accent);
-  // The two tabs are 44px, and with reduced motion the switch doesn't slide.
+  // The three tabs are 44px or more (an underline marks the open one: nothing slides).
   for (const t of await page.getByRole('tab').all()) expect((await t.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  const dur = await page.locator('.youseg').evaluate((e) => getComputedStyle(e, '::before').transitionDuration);
-  expect(dur).toBe('0s');
+  await expect(page.getByRole('tab')).toHaveCount(3);
   // The grid fits its card.
   const grid = await box(page, '.heat');
   expect(grid.w).toBeLessThanOrEqual(320 - 2 * 16);
