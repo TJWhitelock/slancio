@@ -5,24 +5,30 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Face } from '../components/Face.tsx';
 import {
+  addComment,
+  type FeedPost,
   type Found,
   findPeople,
+  giveKudos,
   loadCards,
+  loadFeed,
   loadFriend,
+  loadPost,
   loadSocial,
   type Person,
+  postWords,
   social,
   socialAct,
   type Standing,
 } from '../lib/social.ts';
 import { cardRows, summaryLine, weekDates } from '../lib/sharecard.ts';
-import { today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
-import { go, openFriend, openSheet, toast, ui } from '../lib/ui.ts';
-import { looksLikeEmail, searchQuery } from '../../shared/social.ts';
+import { go, isOpen, openFriend, openPost, openSheet, toast, toggleOpen, ui } from '../lib/ui.ts';
+import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
-import { Gear, Search } from '../components/icons.tsx';
+import { Bubble, Gear, Kudos, Search } from '../components/icons.tsx';
 import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
@@ -187,12 +193,353 @@ export function FriendsPage(): ReactNode {
               ))}
             </Group>
           ) : null}
-          <Lists following={s.following} followers={s.followers} cards={s.cards} />
-          <small className="foot frnote">{NOTE}</small>
+          <FriendsTabs />
+          {isOpen('fr-people') ? (
+            <div role="tabpanel" id="fr-panel-people" aria-labelledby="fr-tab-people">
+              <Lists following={s.following} followers={s.followers} cards={s.cards} />
+              <small className="foot frnote">{NOTE}</small>
+            </div>
+          ) : (
+            <div role="tabpanel" id="fr-panel-feed" aria-labelledby="fr-tab-feed">
+              <Feed />
+            </div>
+          )}
         </>
       )}
     </>
   );
+}
+
+/** Feed | People: real tabs (arrow keys move between them), kept for the visit. Feed first. */
+function FriendsTabs(): ReactNode {
+  const people = isOpen('fr-people');
+  const pick = (to: 'feed' | 'people'): void => {
+    if ((to === 'people') !== people) toggleOpen('fr-people', people);
+    requestAnimationFrame(() => document.getElementById(`fr-tab-${to}`)?.focus());
+  };
+  const tab = (k: 'feed' | 'people', l: string): ReactNode => {
+    const on = (k === 'people') === people;
+    return (
+      <button
+        type="button"
+        role="tab"
+        id={`fr-tab-${k}`}
+        aria-selected={on}
+        // Only the panel on screen is on the page.
+        {...(on ? { 'aria-controls': `fr-panel-${k}` } : {})}
+        tabIndex={on ? 0 : -1}
+        className={on ? 'on' : undefined}
+        onClick={() => pick(k)}
+      >
+        {l}
+      </button>
+    );
+  };
+  return (
+    <div
+      className="frtabs"
+      role="tablist"
+      aria-label="Friends"
+      onKeyDown={(e) => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+          e.preventDefault();
+          pick(e.key === 'Home' ? 'feed' : e.key === 'End' ? 'people' : people ? 'feed' : 'people');
+        }
+      }}
+    >
+      {tab('feed', 'Feed')}
+      {tab('people', 'People')}
+    </div>
+  );
+}
+
+/** When a post's day was: Today, Yesterday, the weekday this week, else the date. */
+function dayOf(d: string): string {
+  const t = today();
+  if (!d || d === t) return 'Today';
+  if (d === addD(t, -1)) return 'Yesterday';
+  return wkStart(d) === wkStart(t) ? dayName(dow(d)) : fmtD(d);
+}
+
+/** The heart and the speech bubble under a post: kudos (pressed when given) and its comments. */
+function PostActions({ p, onComments }: { p: FeedPost; onComments?: () => void }): ReactNode {
+  return (
+    <div className="postacts">
+      <button
+        type="button"
+        className="postact"
+        aria-pressed={p.given}
+        aria-label={`Kudos, ${p.kudos}`}
+        onClick={() => void giveKudos(p.pid, !p.given).then((r) => r !== true && toast(r))}
+      >
+        <Kudos on={p.given} />
+        <span className="num">{p.kudos}</span>
+      </button>
+      {onComments ? (
+        <button
+          type="button"
+          className="postact"
+          aria-label={`Comments, ${p.comments}`}
+          data-opener={`fr-post-${p.pid}`}
+          onClick={onComments}
+        >
+          <Bubble />
+          <span className="num">{p.comments}</span>
+        </button>
+      ) : (
+        <span className="postact">
+          <Bubble />
+          <span className="num">{p.comments}</span>
+          <span className="sr"> comments</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** A post: who, when, what (a workout, the study target, an exam or plan), and its kudos and comments. */
+function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
+  const w = postWords(p);
+  const who = p.own ? 'You' : p.name;
+  return (
+    <article className="card post" aria-label={`${who}: ${w.title}`}>
+      <div className="posthead">
+        <Face
+          name={p.own ? (social.me?.name ?? p.name) : p.name}
+          handle={p.handle}
+          {...(p.pic ? { pic: p.pic } : {})}
+          size="sm"
+        />
+        <span className="lbl">
+          <b className="clip">{who}</b>
+          <small>{dayOf(p.d)}</small>
+        </span>
+      </div>
+      <div className="postbody">
+        <span className={`adot k-${p.kind === 'w' ? 'gym' : 'study'}`} aria-hidden="true" />
+        <span className="lbl">
+          <b>{w.title}</b>
+          {w.sub ? <small>{w.sub}</small> : null}
+        </span>
+      </div>
+      <PostActions p={p} {...(page ? {} : { onComments: () => openPost(p.pid) })} />
+    </article>
+  );
+}
+
+/** The feed: your posts and those of people you follow, newest first, by day. */
+function Feed(): ReactNode {
+  const f = social.feed,
+    [more, setMore] = useState(false);
+  useEffect(() => {
+    void loadFeed();
+  }, []);
+  if (!f)
+    return (
+      <p className="empty" aria-busy="true">
+        Loading…
+      </p>
+    );
+  if (!f.length)
+    return (
+      <section className="card">
+        <small>
+          Workouts, study targets and exams from you and the people you follow show here, once they’re switched on in
+          What I share.
+        </small>
+      </section>
+    );
+  const t = today(),
+    group = (p: FeedPost): string =>
+      p.d === t ? 'Today' : wkStart(p.d) === wkStart(t) ? 'Earlier this week' : 'Earlier';
+  const groups: [string, FeedPost[]][] = [];
+  for (const p of f) {
+    const g = group(p),
+      last = groups[groups.length - 1];
+    if (last && last[0] === g) last[1].push(p);
+    else groups.push([g, [p]]);
+  }
+  return (
+    <>
+      {groups.map(([g, ps], n) => (
+        <section key={g} className="postgrp" aria-labelledby={`fr-g-${n}`}>
+          <h2 className="over" id={`fr-g-${n}`}>
+            {g}
+          </h2>
+          {ps.map((p) => (
+            <PostCard key={p.pid} p={p} />
+          ))}
+        </section>
+      ))}
+      {social.feedMore ? (
+        <button
+          type="button"
+          className="btn tonal"
+          disabled={more}
+          aria-busy={more}
+          onClick={() => {
+            setMore(true);
+            void loadFeed(true).then((ok) => {
+              setMore(false);
+              if (!ok) toast('Couldn’t load more. Check your connection.');
+            });
+          }}
+        >
+          {more ? 'Loading…' : 'Show earlier'}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** A post's page (#friends/post/<pid>): the post, who gave kudos, its comments, and a box to add one. */
+export function PostPage(): ReactNode {
+  const pid = ui.friend ?? '';
+  const [text, setText] = useState(''),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!social.loaded) void loadSocial();
+    if (pid) void loadPost(pid);
+  }, [pid]);
+  const pp = social.postFor === pid ? (social.post ?? null) : undefined;
+  const send = async (): Promise<void> => {
+    setBusy(true);
+    const r = await addComment(pid, text);
+    setBusy(false);
+    if (r === true) {
+      setText('');
+      toast('Comment posted');
+    } else toast(r);
+  };
+  return (
+    <>
+      <NavBar title={pp ? postWords(pp.post).title : 'Post'} />
+      {pp === undefined && social.postFailed === pid ? (
+        <section className="card">
+          <h2>This post didn’t load</h2>
+          <small>Check your connection, then try again.</small>
+          <button type="button" className="btn tonal" onClick={() => void loadPost(pid)}>
+            Try again
+          </button>
+        </section>
+      ) : pp === undefined ? (
+        <p className="empty" aria-busy="true">
+          Loading…
+        </p>
+      ) : pp === null ? (
+        <section className="card">
+          <h2>This post can’t be seen</h2>
+          <small>It may be more than 8 weeks old, or no longer shared.</small>
+        </section>
+      ) : (
+        <>
+          <PostCard p={pp.post} page />
+          {pp.kudos.length ? (
+            <button
+              type="button"
+              className="linkrow"
+              aria-haspopup="dialog"
+              data-opener={`fr-kudos-${pid}`}
+              onClick={() => openSheet({ k: 'kudos', pid })}
+            >
+              <b>Kudos</b> from {kudosNames(pp.kudos)}
+            </button>
+          ) : null}
+          <h2 className="over" id="fr-comments">
+            Comments
+          </h2>
+          {pp.comments.length ? (
+            <ul className="comments" aria-labelledby="fr-comments">
+              {pp.comments.map((c) => (
+                <li key={c.cid} className="comment">
+                  <Face name={c.name} handle={c.handle} {...(c.pic ? { pic: c.pic } : {})} size="sm" />
+                  <span className="lbl">
+                    <span>
+                      <b>{c.mine ? 'You' : c.name}</b> {c.text}
+                    </span>
+                    <small>{whenAt(c.created)}</small>
+                  </span>
+                  {c.canDelete ? (
+                    <button
+                      type="button"
+                      className="iconbtn dots"
+                      aria-label={`Options for ${c.mine ? 'your' : `${c.name}’s`} comment`}
+                      aria-haspopup="dialog"
+                      data-opener={`fr-c-${c.cid}`}
+                      onClick={() =>
+                        openSheet({
+                          k: 'commentMenu',
+                          pid,
+                          cid: c.cid,
+                          handle: c.handle,
+                          name: c.name,
+                          mine: c.mine,
+                          ownPost: pp.post.own,
+                        })
+                      }
+                    >
+                      <MoreIcon />
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <small className="foot">No comments yet.</small>
+          )}
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
+            <label className="sr" htmlFor="fr-comment">
+              Add a comment
+            </label>
+            <input
+              id="fr-comment"
+              type="text"
+              // Characters as the account counts them (an emoji is one) are checked on Post; this only stops a paste
+              // far too long.
+              maxLength={COMMENT_MAX * 2}
+              placeholder="Add a comment"
+              value={text}
+              autoComplete="off"
+              enterKeyHint="send"
+              onChange={(e) => setText(e.currentTarget.value)}
+            />
+            <button type="submit" className="btn" disabled={busy || !text.trim()}>
+              Post
+            </button>
+          </form>
+          <small className="foot frnote">
+            Only {pp.post.own ? 'your' : `${pp.post.name}’s`} followers see this post and its comments. Up to{' '}
+            {COMMENT_MAX} characters, no links.
+          </small>
+        </>
+      )}
+    </>
+  );
+}
+
+/** "Sam and you", "Sam, Jo and 2 others". */
+export function kudosNames(k: Person[]): string {
+  const meH = social.me?.handle,
+    named = k.filter((x) => x.handle !== meH).map((x) => x.name),
+    you = k.some((x) => x.handle === meH);
+  const shown = named.slice(0, 2),
+    rest = named.length - shown.length,
+    parts = [...shown, ...(rest > 0 ? [`${rest} ${rest === 1 ? 'other' : 'others'}`] : []), ...(you ? ['you'] : [])];
+  return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+/** A comment's time: HH:MM today, else the day. */
+function whenAt(ms: number): string {
+  if (!ms) return '';
+  const d = new Date(ms),
+    hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return day === today() ? hhmm : dayOf(day);
 }
 
 function Lists({

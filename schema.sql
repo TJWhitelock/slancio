@@ -107,3 +107,31 @@ CREATE TABLE IF NOT EXISTS pics (
   img  TEXT NOT NULL,
   v    INTEGER NOT NULL
 );
+-- Stage 3 (src/worker/posts.ts): posts made from cards, kudos and comments.
+CREATE TABLE IF NOT EXISTS posts (
+  pid     TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(8)))),
+  owner   TEXT NOT NULL,
+  key     TEXT NOT NULL,
+  kind    TEXT NOT NULL CHECK (kind IN ('w', 't', 'x')),
+  d       TEXT NOT NULL,
+  data    TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (owner, key)
+);
+CREATE INDEX IF NOT EXISTS posts_created ON posts (created);
+CREATE TABLE IF NOT EXISTS kudos (
+  pid     TEXT NOT NULL,
+  giver   TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (pid, giver)
+);
+CREATE INDEX IF NOT EXISTS kudos_giver ON kudos (giver);
+CREATE TABLE IF NOT EXISTS comments (
+  cid     TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(12)))),
+  pid     TEXT NOT NULL,
+  author  TEXT NOT NULL,
+  text    TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_pid ON comments (pid);
+CREATE INDEX IF NOT EXISTS comments_author ON comments (author);

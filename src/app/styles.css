@@ -1222,6 +1222,31 @@ button.ycount{cursor:pointer}
 .topbar .iconbtn{position:relative}
 .tbdot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
 .av{flex:none;display:grid;place-items:center;border-radius:var(--r-full);font-weight:700}
+/* Friends, stage 3: Feed | People tabs, posts, kudos and comments. */
+.frtabs{display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line)}
+.frtabs button{position:relative;flex:1;min-height:48px;border:0;background:none;color:var(--ink2);font-size:var(--t-sub);font-weight:400}
+.frtabs button.on{color:var(--ink);font-weight:600}
+.frtabs button.on::after{content:"";position:absolute;left:20%;right:20%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.postgrp{display:flex;flex-direction:column;gap:var(--s3)}
+.post{display:flex;flex-direction:column;gap:var(--s2)}
+.posthead,.postbody{display:flex;align-items:center;gap:var(--s3);min-width:0}
+.posthead .lbl,.postbody .lbl,.comment .lbl{display:flex;flex-direction:column;min-width:0;flex:1}
+.postbody{align-items:flex-start}
+.postbody .adot{margin-top:7px}
+.postbody b{font-size:var(--t-head)}
+.post small,.comment small{color:var(--ink2);font-size:var(--t-cap)}
+.postacts{display:flex;gap:var(--s1);margin:0 calc(-1 * var(--s2)) calc(-1 * var(--s2))}
+.postact{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);min-width:var(--tap);padding:0 var(--s2);border:0;background:none;color:var(--ink);font-size:var(--t-sub);font-weight:600}
+.postact svg.ic{width:20px;height:20px}
+.heart{fill:none;stroke:var(--accent);stroke-width:1.8}
+.heart.on{fill:var(--accent)}
+.linkrow{min-height:var(--tap);border:0;background:none;padding:0;text-align:left;color:var(--ink2);font-size:var(--t-sub)}
+.linkrow b{color:var(--ink);font-weight:600}
+.comments{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.comment{display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s2) 0}
+.comment b{font-weight:600}
+.composer{display:flex;gap:var(--s2);align-items:center}
+.composer input{flex:1;min-width:0;min-height:var(--tap)}
 /* A profile picture covers the letter, which shows if it can't load. */
 .av{position:relative;overflow:hidden}
 .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}

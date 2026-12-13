@@ -16,6 +16,8 @@ import { displayName } from '../../lib/areas.ts';
 import { publishNow } from '../../lib/sharecard.ts';
 import {
   blockedName,
+  deleteComment,
+  loadPost,
   loadShare,
   savePic,
   saveProfile,
@@ -384,6 +386,67 @@ export function FriendMenuSheet(p: {
           />
         </div>
       )}
+    </SheetPage>
+  );
+}
+
+/** Who gave kudos to a post (stage 3): as the post's page has them. */
+export function KudosSheet(p: { pid: string }): ReactNode {
+  const list = social.postFor === p.pid ? (social.post?.kudos ?? []) : [];
+  return (
+    <SheetPage title={`Kudos · ${list.length}`} done>
+      <div className="list">
+        {list.map((k) => (
+          <div className="row frrow" key={k.handle}>
+            <Face name={k.name} handle={k.handle} {...(k.pic ? { pic: k.pic } : {})} size="sm" />
+            <span className="lbl">
+              <span className="what clip">{k.handle === social.me?.handle ? 'You' : k.name}</span>
+              <small className="clip">@{k.handle}</small>
+            </span>
+          </div>
+        ))}
+      </div>
+    </SheetPage>
+  );
+}
+
+/** A comment's options (stage 3): delete it (yours, or any on your own post); on your own post, remove its author. */
+export function CommentMenuSheet(p: {
+  pid: string;
+  cid: string;
+  handle: string;
+  name: string;
+  mine: boolean;
+  ownPost: boolean;
+}): ReactNode {
+  const done = (r: true | string, msg: string): void => {
+    if (r === true) {
+      closeSheet();
+      toast(msg);
+    } else toast(r);
+  };
+  return (
+    <SheetPage title={p.mine ? 'Your comment' : `${p.name}’s comment`}>
+      <div className="list">
+        <RowBtn
+          title="Delete comment"
+          bad
+          meta={p.mine ? 'It goes for everyone.' : `It goes for everyone. ${p.name} isn’t told.`}
+          onClick={() => void deleteComment(p.pid, p.cid).then((r) => done(r, 'Comment deleted'))}
+        />
+        {p.ownPost && !p.mine ? (
+          <RowBtn
+            title={`Remove ${p.name} as a follower`}
+            meta="Their comments on your posts go too. They can ask to follow you again."
+            onClick={() =>
+              void socialAct('remove', p.handle).then(async (r) => {
+                if (r === true) await loadPost(p.pid);
+                done(r, `${p.name} no longer follows you`);
+              })
+            }
+          />
+        ) : null}
+      </div>
     </SheetPage>
   );
 }

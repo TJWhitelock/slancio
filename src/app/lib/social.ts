@@ -2,7 +2,16 @@
 // approving and blocking (stage 1); what you share and the weekly cards of the people you follow (stage 2; your own
 // card is built in sharecard.ts). The server's routes are in src/worker/social.ts. None of this is kept on the phone:
 // it is loaded from the account when needed, so signing out or deleting leaves nothing of it behind.
-import { type Card, looksLikeEmail, parseCard, parseShare, searchQuery, type Share } from '../../shared/social.ts';
+import {
+  type Card,
+  COMMENT_MAX,
+  checkComment,
+  looksLikeEmail,
+  parseCard,
+  parseShare,
+  searchQuery,
+  type Share,
+} from '../../shared/social.ts';
 import { emit } from './events.ts';
 import { account, confirmed, pull, whenAccountChanges } from './sync.ts';
 
@@ -49,6 +58,47 @@ export interface SocialState {
   share?: Share | null;
   /** This week's card of each person you follow, by handle (null: nothing this week), once loaded. */
   cards?: Record<string, Card | null>;
+  /** Stage 3: the feed (newest first), once loaded; `feedMore` when there are older posts to load. */
+  feed?: FeedPost[];
+  feedMore?: boolean;
+  /** The post on screen (#friends/post/<pid>), once loaded for `postFor`; null when it can't be seen. */
+  post?: PostPage | null;
+  postFor?: string;
+  /** The post (by id) the page couldn't ask for (no connection, or the account busy): the page offers to try again. */
+  postFailed?: string | undefined;
+}
+/** A post in the feed (stage 3): made from someone's weekly card, by kind. */
+export interface FeedPost extends Person {
+  pid: string;
+  /** w: a workout finished; t: the week's study target hit; x: an exam sat or a plan finished. */
+  kind: 'w' | 't' | 'x';
+  d: string;
+  data: { name?: string; mins?: number; hit?: string[]; plan?: string; exam?: string; end?: boolean };
+  kudos: number;
+  given: boolean;
+  comments: number;
+  own: boolean;
+}
+export interface PostComment extends Person {
+  cid: string;
+  text: string;
+  created: number;
+  mine: boolean;
+  canDelete: boolean;
+}
+export interface PostPage {
+  post: FeedPost;
+  kudos: Person[];
+  comments: PostComment[];
+}
+/** A post's headline and the line under it, in the app's words. */
+export function postWords(p: FeedPost): { title: string; sub: string } {
+  const d = p.data;
+  if (p.kind === 'w') return { title: `Finished ${d.name ?? 'a workout'}`, sub: d.mins ? `${d.mins} min` : '' };
+  if (p.kind === 't') return { title: 'Hit this week’s study target', sub: (d.hit ?? []).join(', ') };
+  return d.end
+    ? { title: `Finished ${d.plan ?? 'a plan'}`, sub: 'Plan finished' }
+    : { title: `Finished ${d.exam ?? 'an exam'}`, sub: d.plan ?? '' };
 }
 const EMPTY: SocialState = {
   loaded: false,
@@ -169,6 +219,8 @@ export function loadSocial(): Promise<void> {
         ...(social.seenFor !== undefined ? { seen: social.seen ?? null, seenFor: social.seenFor } : {}),
         ...(social.share !== undefined ? { share: social.share } : {}),
         ...(social.cards ? { cards: social.cards } : {}),
+        ...(social.feed ? { feed: social.feed, feedMore: social.feedMore ?? false } : {}),
+        ...(social.postFor !== undefined ? { post: social.post ?? null, postFor: social.postFor } : {}),
       };
       loadedAt = Date.now();
       // Redrawn only when something changed, so a look that finds the same leaves the screen as it is.
@@ -331,5 +383,170 @@ export async function savePic(img: string | null): Promise<true | string> {
         ? 'Friends is paused while your deleted data is kept'
         : whyNot(a);
   await loadSocial();
+  return true;
+}
+
+/* ---------- stage 3: the feed, kudos and comments ---------- */
+const textOr = (v: unknown, max = 300): string | null => (typeof v === 'string' && v.length <= max ? v : null);
+const names = (v: unknown): string[] | undefined =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 40).slice(0, 20) : undefined;
+/** A post as the account sent it, read carefully (null if it isn't one). */
+function postOf(v: unknown): FeedPost | null {
+  if (!v || typeof v !== 'object') return null;
+  const x = v as Record<string, unknown>;
+  const [person] = people([x]);
+  if (!person || typeof x.pid !== 'string' || !/^[0-9a-f]{16}$/.test(x.pid)) return null;
+  if (x.kind !== 'w' && x.kind !== 't' && x.kind !== 'x') return null;
+  const d = (x.data && typeof x.data === 'object' ? x.data : {}) as Record<string, unknown>;
+  const data: FeedPost['data'] = {};
+  for (const k of ['name', 'plan', 'exam'] as const) {
+    const t = textOr(d[k], 40);
+    if (t) data[k] = t;
+  }
+  if (Number.isSafeInteger(d.mins) && (d.mins as number) > 0) data.mins = d.mins as number;
+  const hit = names(d.hit);
+  if (hit?.length) data.hit = hit;
+  if (d.end === true) data.end = true;
+  return {
+    ...person,
+    pid: x.pid,
+    kind: x.kind,
+    d: typeof x.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : '',
+    data,
+    kudos: num(x.kudos),
+    given: x.given === true,
+    comments: num(x.comments),
+    own: x.own === true,
+  };
+}
+const posts = (v: unknown): FeedPost[] =>
+  Array.isArray(v) ? v.map(postOf).filter((x): x is FeedPost => x !== null) : [];
+
+/** Loads the feed: the newest posts, or (`more`) the next older ones after the last one shown. False if it couldn't. */
+export async function loadFeed(more = false): Promise<boolean> {
+  const before = more && social.feed?.length ? social.feed[social.feed.length - 1]?.pid : undefined;
+  const a = await ask('GET', `/api/social/feed${before ? `?before=${before}` : ''}`);
+  if (a?.status !== 200) return false;
+  const got = posts(a.json.posts),
+    list = before ? [...(social.feed ?? []), ...got.filter((p) => !social.feed?.some((q) => q.pid === p.pid))] : got;
+  social = { ...social, feed: list, feedMore: got.length >= 30 };
+  emit();
+  return true;
+}
+
+/** The post the page last asked for: an answer for any other (opened before it, answering late) is not used. */
+let wanted: string | null = null;
+/** Loads a post for its page: null if it can't be seen (the account says not found); `postFailed` if it couldn't be
+ *  asked. `quiet`: only the same post in the feed is brought up to date (after a change made from the feed). */
+export async function loadPost(pid: string, quiet = false): Promise<void> {
+  if (!quiet) {
+    wanted = pid;
+    // Trying again: back to "Loading…" while it asks.
+    if (social.postFailed === pid) {
+      social = { ...social, postFailed: undefined };
+      emit();
+    }
+  }
+  const a = await ask('GET', `/api/social/post/${encodeURIComponent(pid)}`);
+  if (quiet) {
+    const post = a?.status === 200 ? postOf(a.json.post) : null;
+    if (post && social.feed) {
+      social = { ...social, feed: social.feed.map((p) => (p.pid === pid ? post : p)) };
+      emit();
+    }
+    return;
+  }
+  if (wanted !== pid) return;
+  if (a?.status === 200) {
+    const post = postOf(a.json.post);
+    const comments = Array.isArray(a.json.comments)
+      ? (a.json.comments as Record<string, unknown>[]).flatMap((c): PostComment[] => {
+          const [who] = people([c]);
+          const text = textOr(c.text, 1200);
+          return who && typeof c.cid === 'string' && /^[0-9a-f]{24}$/.test(c.cid) && text
+            ? [
+                {
+                  ...who,
+                  cid: c.cid,
+                  text,
+                  created: num(c.created),
+                  mine: c.mine === true,
+                  canDelete: c.canDelete === true,
+                },
+              ]
+            : [];
+        })
+      : [];
+    social = {
+      ...social,
+      postFor: pid,
+      post: post ? { post, kudos: people(a.json.kudos), comments } : null,
+      // The same post in the feed, brought up to date.
+      ...(post && social.feed ? { feed: social.feed.map((p) => (p.pid === pid ? post : p)) } : {}),
+      postFailed: undefined,
+    };
+  } else if (a?.status === 404) social = { ...social, postFor: pid, post: null, postFailed: undefined };
+  else social = { ...social, postFailed: pid };
+  emit();
+}
+
+/** After a change to a post: that post loaded again (on its page, and in the feed). */
+async function againAfter(pid: string): Promise<void> {
+  if (social.postFor === pid && wanted === pid) await loadPost(pid);
+  else if (social.feed?.some((p) => p.pid === pid)) await loadPost(pid, true);
+}
+/** A change to a post refused: why, in the app's words. */
+function postWhyNot(a: Answer | null): string {
+  if (a?.status === 404) return 'This post can’t be seen any more';
+  if (a?.json.error === 'post full') return 'This post has as many comments as it can take';
+  return whyNot(a);
+}
+/** Kudos on their way, by post: a second tap meanwhile is ignored. */
+const sending = new Set<string>();
+/** Gives kudos to a post, or takes it back. True, or why not. */
+export async function giveKudos(pid: string, on: boolean): Promise<true | string> {
+  if (sending.has(pid)) return true;
+  sending.add(pid);
+  // Shown at once; only this change undone if the account says no.
+  const flip =
+    (to: boolean) =>
+    (p: FeedPost): FeedPost =>
+      p.pid === pid && p.given !== to ? { ...p, given: to, kudos: Math.max(0, p.kudos + (to ? 1 : -1)) } : p;
+  const show = (to: boolean): void => {
+    social = {
+      ...social,
+      ...(social.feed ? { feed: social.feed.map(flip(to)) } : {}),
+      ...(social.post && social.post.post.pid === pid
+        ? { post: { ...social.post, post: flip(to)(social.post.post) } }
+        : {}),
+    };
+    emit();
+  };
+  show(on);
+  const a = await ask('POST', '/api/social/kudos', { pid, on });
+  sending.delete(pid);
+  if (a?.status !== 200) {
+    show(!on);
+    return postWhyNot(a);
+  }
+  await againAfter(pid);
+  return true;
+}
+/** Adds a comment (checked as the account will: shared/social.ts checkComment). True, or why not. */
+export async function addComment(pid: string, text: string): Promise<true | string> {
+  const c = checkComment(text);
+  if (c === 'empty') return 'Write a comment first';
+  if (c === 'long') return `Keep it to ${COMMENT_MAX} characters`;
+  if (c === 'link') return 'Comments can’t have links or @';
+  const a = await ask('POST', '/api/social/comment', { pid, text: c.text });
+  if (a?.status !== 200) return postWhyNot(a);
+  await againAfter(pid);
+  return true;
+}
+/** Deletes a comment: your own, or one on your own post. True, or why not. */
+export async function deleteComment(pid: string, cid: string): Promise<true | string> {
+  const a = await ask('POST', '/api/social/uncomment', { cid });
+  if (a?.status !== 200) return postWhyNot(a);
+  await againAfter(pid);
   return true;
 }
