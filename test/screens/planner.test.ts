@@ -54,7 +54,9 @@ describe('work hours: what a day’s work is', () => {
     process.env.TZ = 'Europe/London';
   });
   afterAll(() => {
-    process.env.TZ = tz;
+    // Unset again if it was unset (assigning undefined would set the text "undefined").
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
   });
   it('the same each week: each weekday its own hours or a day off', () => {
     expect(patternShift(SAME, '2026-12-07')).toEqual(NINE); // a Monday

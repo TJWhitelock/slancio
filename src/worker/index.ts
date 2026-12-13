@@ -43,13 +43,15 @@ const route = (path: string): string =>
       ? '/api/docs/:name'
       : path === '/api/kept' || path.startsWith('/api/kept/')
         ? '/api/kept'
-        : path === '/api/push' || path.startsWith('/api/push/')
-          ? '/api/push'
-          : path === '/api/social' || path.startsWith('/api/social/')
-            ? '/api/social'
-            : path.startsWith('/api/')
-              ? '/api/other'
-              : 'app';
+        : path === '/api/forget'
+          ? '/api/forget'
+          : path === '/api/push' || path.startsWith('/api/push/')
+            ? '/api/push'
+            : path === '/api/social' || path.startsWith('/api/social/')
+              ? '/api/social'
+              : path.startsWith('/api/')
+                ? '/api/other'
+                : 'app';
 
 /** One line per refused, failed or deleting request: what, how it ended, and why. Never bodies or emails. */
 async function log(request: Request, status: number, reason: string, user: string | null): Promise<void> {

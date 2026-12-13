@@ -359,8 +359,9 @@ describe('the feed', () => {
     expect(ids.length).toBe(33 + 3); // and the card's own workout, target and exam posts
     const days = seen.map((p) => p.d);
     expect([...days].sort().reverse()).toEqual(days);
-    // A post the viewer can't see as the place to start: nothing.
-    expect(j(await api(KIM, `/api/social/feed?before=${ids[0]}`)).posts).toEqual([]);
+    // A post the viewer can't see as the place to start: nothing, and the answer says so (the app then starts from
+    // an earlier post it has).
+    expect(j(await api(KIM, `/api/social/feed?before=${ids[0]}`))).toEqual({ posts: [], anchor: false });
     expect((await api(ALEX, '/api/social/feed?before=nope')).status).toBe(200);
   });
 });
@@ -407,6 +408,34 @@ describe('comments', () => {
     expect(r.status).toBe(409);
     expect(j(r).error).toBe('post full');
     expect((j(await post(ALEX, pid)) as PostPage).comments).toHaveLength(200);
+  });
+  it('the 200-comment limit counts only comments that show: not those of people removed, blocked or paused (13 Dec)', async () => {
+    await samShares();
+    await follows(KIM, SAM, 'sam_p', 'kim_r');
+    const pid = (await samsWorkout()).pid;
+    const add = sqlite.prepare('INSERT INTO comments (pid, author, text, created) VALUES (?, ?, ?, ?)');
+    for (let i = 0; i < 199; i++) add.run(pid, SAM, `Note ${i}`, i);
+    add.run(pid, KIM, 'From Kim', 500);
+    expect((await comment(ALEX, pid, 'One more')).status).toBe(409);
+    // Sam removes Kim: her comment no longer shows, so it no longer counts.
+    await act(SAM, 'remove', 'kim_r');
+    expect((await comment(ALEX, pid, 'One more')).status).toBe(200);
+    expect((await comment(ALEX, pid, 'And another')).status).toBe(409);
+    // A comment from someone the owner blocked doesn't count either: Alex's own comment out, Jo's in, so 200 show.
+    sqlite.prepare('DELETE FROM comments WHERE author = ? AND text = ?').run(ALEX, 'One more');
+    await follows(JO, SAM, 'sam_p', 'jo_b');
+    add.run(pid, JO, 'From Jo', 600);
+    expect((await comment(ALEX, pid, 'Not yet')).status).toBe(409);
+    // The block itself (as a row: blocking in the app also ends the follow, which on its own would take Jo out).
+    const block = sqlite.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?)');
+    block.run(SAM, JO);
+    expect((await comment(ALEX, pid, 'Now it fits')).status).toBe(200);
+    // Unblocked: Jo's comment shows again. Then paused by a delete: it doesn't.
+    sqlite.prepare('DELETE FROM comments WHERE author = ? AND text = ?').run(ALEX, 'Now it fits');
+    sqlite.prepare('DELETE FROM blocks WHERE blocker = ? AND blocked = ?').run(SAM, JO);
+    expect((await comment(ALEX, pid, 'Still full')).status).toBe(409);
+    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, JO);
+    expect((await comment(ALEX, pid, 'Room again')).status).toBe(200);
   });
   it('refuses links, @ and anything too long', async () => {
     await samShares();

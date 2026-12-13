@@ -130,7 +130,12 @@ export function friendsLabel(s: SocialState = social): string {
 /* ---------- talking to the server ---------- */
 const NO_REACH = "Can't reach your account. Check your connection and try again.";
 type Answer = { status: number; json: Record<string, unknown> };
+/** Counts account changes on this phone: an answer asked for before one is not used (it is the last person's). */
+let epoch = 0;
+/** The answer to a question asked for the last person: nothing to show or say (not a failure to reach the account). */
+const STALE: Answer = { status: -1, json: {} };
 async function ask(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Answer | null> {
+  const asked = epoch;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-Slancio-Account'] = account;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -145,6 +150,7 @@ async function ask(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, body
     });
     if (!(r.headers.get('content-type') ?? '').startsWith('application/json')) return null;
     const json = (await r.json()) as unknown;
+    if (asked !== epoch) return STALE;
     return { status: r.status, json: json && typeof json === 'object' ? (json as Record<string, unknown>) : {} };
   } catch {
     return null;
@@ -153,6 +159,8 @@ async function ask(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, body
 /** Why a change didn't happen, in the app's words. */
 function whyNot(a: Answer | null): string {
   if (!a) return NO_REACH;
+  // Asked for the last person on this phone: nothing to say to this one (toast ignores an empty message).
+  if (a.status === -1) return '';
   const e = a.json.error;
   if (a.status === 429) return 'Too many tries. Wait a minute, then try again.';
   if (e === 'handle taken') return 'That handle is taken';
@@ -197,6 +205,9 @@ let loading: Promise<void> | null = null,
 whenAccountChanges(() => {
   social = { ...EMPTY };
   loadedAt = 0;
+  epoch++;
+  // A load for the last person is not joined: the next asks afresh.
+  loading = null;
 });
 /** Loads your profile and lists. One at a time: a call while one is under way waits for that one. */
 export function loadSocial(): Promise<void> {
@@ -232,10 +243,15 @@ export function loadSocial(): Promise<void> {
         emit();
       }
     }
-  })().finally(() => {
-    loading = null;
-  });
-  return loading;
+  })();
+  const mine = loading;
+  // Cleared only if it is still this load (an account change may have started another).
+  void mine
+    .finally(() => {
+      if (loading === mine) loading = null;
+    })
+    .catch(() => undefined);
+  return mine;
 }
 // Coming back to the app looks again, at once (for the You tab's dot).
 if (typeof document !== 'undefined')
@@ -291,7 +307,7 @@ export async function loadFriend(handle: string): Promise<void> {
             }
           : null,
     };
-  } else if (a) social = { ...social, seenFor: handle, seen: null };
+  } else if (a && a.status !== -1) social = { ...social, seenFor: handle, seen: null };
   emit();
 }
 
@@ -428,15 +444,50 @@ const posts = (v: unknown): FeedPost[] =>
   Array.isArray(v) ? v.map(postOf).filter((x): x is FeedPost => x !== null) : [];
 
 /** Loads the feed: the newest posts, or (`more`) the next older ones after the last one shown. False if it couldn't. */
+/** Goes up each time the feed is loaded afresh: an earlier page asked before that would leave a gap, so it is dropped. */
+let feedGen = 0;
 export async function loadFeed(more = false): Promise<boolean> {
-  const before = more && social.feed?.length ? social.feed[social.feed.length - 1]?.pid : undefined;
-  const a = await ask('GET', `/api/social/feed${before ? `?before=${before}` : ''}`);
-  if (a?.status !== 200) return false;
-  const got = posts(a.json.posts),
-    list = before ? [...(social.feed ?? []), ...got.filter((p) => !social.feed?.some((q) => q.pid === p.pid))] : got;
-  social = { ...social, feed: list, feedMore: got.length >= 30 };
-  emit();
-  return true;
+  if (!more || !social.feed?.length) {
+    const a = await ask('GET', '/api/social/feed');
+    if (a?.status === -1) return true;
+    if (a?.status !== 200) return false;
+    const got = posts(a.json.posts);
+    feedGen++;
+    social = { ...social, feed: got, feedMore: got.length >= 30 };
+    emit();
+    return true;
+  }
+  // From the last post shown; if that one has just gone (hidden, or deleted), from the one before it, and so on (at
+  // most a few tries), taking the ones that went off the list.
+  const gone = new Set<string>(),
+    gen = feedGen;
+  let list = social.feed;
+  for (let tries = 0; tries < 5 && list.length; tries++) {
+    const from = list[list.length - 1]?.pid ?? '';
+    const a = await ask('GET', `/api/social/feed?before=${from}`);
+    if (a?.status === -1) return true;
+    // The feed was loaded afresh meanwhile: these come after a post that may not be its last any more.
+    if (gen !== feedGen) return true;
+    if (a?.status !== 200) return false;
+    if (a.json.anchor === false) {
+      gone.add(from);
+      list = list.slice(0, -1);
+      continue;
+    }
+    // Built on the feed as it is now (a delete, kudos or refresh made while this was loading stays), less the posts
+    // that went, plus the earlier ones.
+    const got = posts(a.json.posts),
+      now = (social.feed ?? []).filter((p) => !gone.has(p.pid));
+    social = {
+      ...social,
+      feed: [...now, ...got.filter((p) => !now.some((q) => q.pid === p.pid))],
+      feedMore: got.length >= 30,
+    };
+    emit();
+    return true;
+  }
+  // Nothing left to start from: the newest again.
+  return loadFeed(false);
 }
 
 /** The post the page last asked for: an answer for any other (opened before it, answering late) is not used. */
@@ -444,6 +495,8 @@ let wanted: string | null = null;
 /** Loads a post for its page: null if it can't be seen (the account says not found); `postFailed` if it couldn't be
  *  asked. `quiet`: only the same post in the feed is brought up to date (after a change made from the feed). */
 export async function loadPost(pid: string, quiet = false): Promise<void> {
+  // A kudos tap on this post after this was asked: its own refresh follows; this answer would undo it for a moment.
+  const tapped = taps.get(pid) ?? 0;
   if (!quiet) {
     wanted = pid;
     // Trying again: back to "Loading…" while it asks.
@@ -453,8 +506,16 @@ export async function loadPost(pid: string, quiet = false): Promise<void> {
     }
   }
   const a = await ask('GET', `/api/social/post/${encodeURIComponent(pid)}`);
+  // A kudos tap since this was asked (or still on its way): the answer is drawn, but its kudos (the count, whether you
+  // gave it, who did) are the ones already on screen, so it never undoes the tap for a moment (review r2).
+  const since = (taps.get(pid) ?? 0) !== tapped || sending.has(pid);
+  const shown = social.postFor === pid && social.post ? social.post : null,
+    keep = (p: FeedPost | null): FeedPost | null => {
+      const cur = shown?.post ?? social.feed?.find((q) => q.pid === pid);
+      return p && since && cur ? { ...p, kudos: cur.kudos, given: cur.given } : p;
+    };
   if (quiet) {
-    const post = a?.status === 200 ? postOf(a.json.post) : null;
+    const post = a?.status === 200 ? keep(postOf(a.json.post)) : null;
     if (post && social.feed) {
       social = { ...social, feed: social.feed.map((p) => (p.pid === pid ? post : p)) };
       emit();
@@ -463,7 +524,7 @@ export async function loadPost(pid: string, quiet = false): Promise<void> {
   }
   if (wanted !== pid) return;
   if (a?.status === 200) {
-    const post = postOf(a.json.post);
+    const post = keep(postOf(a.json.post));
     const comments = Array.isArray(a.json.comments)
       ? (a.json.comments as Record<string, unknown>[]).flatMap((c): PostComment[] => {
           const [who] = people([c]);
@@ -485,13 +546,13 @@ export async function loadPost(pid: string, quiet = false): Promise<void> {
     social = {
       ...social,
       postFor: pid,
-      post: post ? { post, kudos: people(a.json.kudos), comments } : null,
+      post: post ? { post, kudos: since && shown ? shown.kudos : people(a.json.kudos), comments } : null,
       // The same post in the feed, brought up to date.
       ...(post && social.feed ? { feed: social.feed.map((p) => (p.pid === pid ? post : p)) } : {}),
       postFailed: undefined,
     };
   } else if (a?.status === 404) social = { ...social, postFor: pid, post: null, postFailed: undefined };
-  else social = { ...social, postFailed: pid };
+  else if (a?.status !== -1) social = { ...social, postFailed: pid };
   emit();
 }
 
@@ -508,10 +569,13 @@ function postWhyNot(a: Answer | null): string {
 }
 /** Kudos on their way, by post: a second tap meanwhile is ignored. */
 const sending = new Set<string>();
+/** Kudos taps so far, by post: a post's answer asked before the latest tap is not drawn. */
+const taps = new Map<string, number>();
 /** Gives kudos to a post, or takes it back. True, or why not. */
 export async function giveKudos(pid: string, on: boolean): Promise<true | string> {
   if (sending.has(pid)) return true;
   sending.add(pid);
+  taps.set(pid, (taps.get(pid) ?? 0) + 1);
   // Shown at once; only this change undone if the account says no.
   const flip =
     (to: boolean) =>

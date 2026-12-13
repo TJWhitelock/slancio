@@ -67,13 +67,14 @@ Three more tables (`src/worker/socialdb.ts`; read and written in `src/worker/pos
 |---|---|
 | `posts (pid, owner, key, kind, d, data, created)` | A post made from the owner's card when their app sends it: a workout finished (`w`), the week's study target hit (`t`), or an exam sat or a plan finished (`x`). `pid` is a random public id; `key` stops the same thing being posted twice; `d` is its day. `created` orders the feed and ends the post after 8 weeks; it is never sent to anyone |
 | `kudos (pid, giver, created)` | Who gave a post kudos (once each) |
-| `comments (cid, pid, author, text, created)` | A comment: one paragraph, at most 280 characters, no links or @ (`src/shared/social.ts` `checkComment`); at most 200 on a post |
+| `comments (cid, pid, author, text, created)` | A comment: one paragraph, at most 280 characters, no links or @ (`src/shared/social.ts` `checkComment`); at most 200 that show on a post (a post's page shows the first 200) |
 | `posts_gone (owner, key, created)` | A post its owner deleted: `key` is a SHA-256 of the owner and the post's key (so the note doesn't show the workout, plan or exam name or the day, though someone who guessed them could check), so sending the card again doesn't make it again; kept 8 weeks |
 
 Every read goes through one gate (posts.ts `GATE`): the owner or an approved follower, no block either way, both
 shown, the area switched on now, and less than 8 weeks old. Kudos and comments count only from the owner and their
 approved followers, and never from someone blocked either way with the viewer. Routes: `GET /api/social/feed`
-(`?before=<pid>` for the next page), `GET /api/social/post/:pid`, and `POST /api/social/kudos | comment | uncomment | unpost` (unpost: the owner deletes one post, with its kudos and
+(`?before=<pid>` for the next page; `{ posts: [], anchor: false }` if that post can no longer be seen, and the app
+tries the one before), `GET /api/social/post/:pid`, and `POST /api/social/kudos | comment | uncomment | unpost` (unpost: the owner deletes one post, with its kudos and
 comments).
 Deleting removes the person's posts with every kudos and comment on them, and their kudos and comments on anyone's
 posts, and their deleted-post notes; the scheduled run ends posts and notes after 8 weeks.

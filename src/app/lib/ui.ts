@@ -1074,6 +1074,8 @@ const hideToast = (): void => {
 /** A short message at the bottom. `ms` keeps a longer message up for longer (it defaults to 4 s, 7 s with Undo);
  *  no message stays past TOAST_MAX. */
 export function toast(m: string, undo?: () => string | undefined, ms?: number): void {
+  // Nothing to say (e.g. an answer for the last person on this phone): no toast.
+  if (!m) return;
   toastMsg = m;
   toastUndo = undo ?? null;
   // Without an Undo there is nothing left to hold the focus, so a focus hold ends with the old message.

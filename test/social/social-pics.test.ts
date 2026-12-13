@@ -376,6 +376,48 @@ describe('who sees it: whoever may see your profile', () => {
     expect(hit).toBeGreaterThan(0);
     expect((await api(SAM, '/api/social/search?q=kim')).status).toBe(429);
   });
+  it('signing out or deleting clears pictures from this browser’s cache at once (review leftovers, 13 Dec)', async () => {
+    await three();
+    const tag = (await docsOf(ALEX)).user as string;
+    const raw = await worker.fetch(
+      new Request(`${HOST}/api/forget`, {
+        method: 'POST',
+        headers: { 'cf-access-jwt-assertion': jwt[ALEX] as string, Origin: HOST, 'X-Slancio-Account': tag },
+      }),
+      env,
+    );
+    expect(raw.status).toBe(200);
+    expect(raw.headers.get('Clear-Site-Data')).toBe('"cache"');
+    // From another site: refused, and nothing cleared.
+    const other = await worker.fetch(
+      new Request(`${HOST}/api/forget`, {
+        method: 'POST',
+        headers: {
+          'cf-access-jwt-assertion': jwt[ALEX] as string,
+          Origin: 'https://evil.example',
+          'X-Slancio-Account': tag,
+        },
+      }),
+      env,
+    );
+    expect(other.status).toBe(403);
+    expect(other.headers.get('Clear-Site-Data')).toBeNull();
+    // Delete all my data says the same.
+    await saveMonth(ALEX);
+    const d = await worker.fetch(
+      new Request(`${HOST}/api/docs`, {
+        method: 'DELETE',
+        headers: {
+          'cf-access-jwt-assertion': jwt[ALEX] as string,
+          Origin: HOST,
+          'X-Slancio-Account': (await docsOf(ALEX)).user,
+        },
+      }),
+      env,
+    );
+    expect(d.status).toBe(200);
+    expect(d.headers.get('Clear-Site-Data')).toBe('"cache"');
+  });
   it('has a budget of its own, roomy enough for a long list', async () => {
     await three();
     await putPic(ALEX, b64(jpeg()));

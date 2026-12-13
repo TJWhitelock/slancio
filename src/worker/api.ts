@@ -246,14 +246,29 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
   );
   if (gen === null) return changedElsewhere();
   return {
-    res: json(200, {
-      ok: true,
-      deleted,
-      user: accountTag(user, gen),
-      ...restoreOffer(forever ? null : await keptUntil(db, user)),
-    }),
+    res: clearCache(
+      json(200, {
+        ok: true,
+        deleted,
+        user: accountTag(user, gen),
+        ...restoreOffer(forever ? null : await keptUntil(db, user)),
+      }),
+    ),
     reason: forever ? 'deleted all data for good' : 'deleted all data, kept 7 days',
   };
+}
+
+/** Tells the browser to drop its HTTP cache for this site: other people's profile pictures (cached a few minutes,
+ *  pics.ts) go at once on sign-out and on Delete all my data. */
+function clearCache(res: Response): Response {
+  res.headers.set('Clear-Site-Data', '"cache"');
+  return res;
+}
+/** POST /api/forget: the app's sign-out asks this first (Cloudflare's sign-out page is not ours to add a header to). */
+function forget(request: Request, url: URL, user: string): ApiResult {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  return { res: clearCache(json(200, { ok: true })) };
 }
 
 /**
@@ -400,6 +415,7 @@ export async function handleApi(request: Request, db: Db, url: URL, user: string
     if (method === 'DELETE') return deleteAll(request, db, url, user);
   }
   if (path === '/api/kept' && method === 'DELETE') return eraseKept(request, db, url, user);
+  if (path === '/api/forget' && method === 'POST') return forget(request, url, user);
   if (path === '/api/kept/restore' && method === 'POST') return restoreKept(request, db, url, user);
   const name = /^\/api\/docs\/([^/]+)$/.exec(path)?.[1];
   if (name !== undefined && method === 'PUT') {
