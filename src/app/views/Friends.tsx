@@ -21,7 +21,7 @@ import {
   socialAct,
   type Standing,
 } from '../lib/social.ts';
-import { cardRows, summaryLine, weekDates } from '../lib/sharecard.ts';
+import { cardRows, summaryLine, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
 import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
 import { go, isOpen, openFriend, openPost, openSheet, toast, toggleOpen, ui } from '../lib/ui.ts';
@@ -814,7 +814,7 @@ export function FriendPage(): ReactNode {
           <StateButton f={f} big />
           {f.state === 'following' ? (
             <>
-              <WeekCard name={f.name} card={f.card ?? null} />
+              <WeekCard name={f.name} card={thisWeeksCard(f.card)} />
               <small className="foot frnote">
                 {f.name} chooses what to share. Weight and measurements are never shared.
               </small>

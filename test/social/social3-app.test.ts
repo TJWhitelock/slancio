@@ -11,7 +11,9 @@ import {
   deletePost,
   giveKudos,
   loadFeed,
+  loadFriend,
   loadPost,
+  loadSocial,
   postWords,
   type SocialState,
   social,
@@ -272,6 +274,229 @@ describe('talking to the account (review r1)', () => {
     expect(calls).toBe(1);
     expect(social.feed?.find((p) => p.pid === x)).toMatchObject({ given: false, kudos: 0 });
     expect(social.feed?.find((p) => p.pid === y)?.kudos).toBe(5);
+  });
+  it('a refresh after kudos never undoes a newer tap still on its way (13 Dec)', async () => {
+    const x = 'd'.repeat(16);
+    _setSocialForTest({ ...BASE, feed: [post({ pid: x })] });
+    let releaseGet: () => void = () => {},
+      releasePost2: () => void = () => {};
+    const getWait = new Promise<void>((r) => {
+        releaseGet = r;
+      }),
+      post2Wait = new Promise<void>((r) => {
+        releasePost2 = r;
+      });
+    let posts = 0;
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === '/api/social/kudos') {
+        posts++;
+        if (posts === 2) await post2Wait;
+        return json(200, { ok: true });
+      }
+      // The refresh after the first tap: kudos given (as it was then).
+      await getWait;
+      return json(200, { post: post({ pid: x, kudos: 1, given: true }), kudos: [], comments: [] });
+    });
+    const first = giveKudos(x, true);
+    await vi.waitFor(() => expect(posts).toBe(1));
+    await new Promise((r) => setTimeout(r, 0));
+    // Taken back while the refresh is still on its way.
+    const second = giveKudos(x, false);
+    expect(social.feed?.[0]).toMatchObject({ given: false, kudos: 0 });
+    releaseGet();
+    await first;
+    expect(social.feed?.[0]).toMatchObject({ given: false, kudos: 0 });
+    releasePost2();
+    await second;
+  });
+  it('an answer that arrives after another person signed in on this phone is not used (13 Dec)', async () => {
+    const sync = await import('../../src/app/lib/sync.ts');
+    _setSocialForTest({ ...BASE, loaded: false, me: null });
+    let release: () => void = () => {};
+    const wait = new Promise<void>((r) => {
+      release = r;
+    });
+    vi.stubGlobal('fetch', async () => {
+      await wait;
+      return json(200, {
+        me: { handle: 'alex_k', name: 'Alex', findable: true },
+        requests: [],
+        following: [],
+        followers: [],
+        blocked: [],
+        counts: { requests: 0, following: 0, followers: 0 },
+      });
+    });
+    const load = loadSocial();
+    sync._forgetPhoneCopyForTest();
+    release();
+    await load;
+    expect(social.me).toBeNull();
+  });
+  it('after another person signs in, loading asks afresh rather than joining the last person’s load (review r1)', async () => {
+    const sync = await import('../../src/app/lib/sync.ts');
+    _setSocialForTest({ ...BASE, loaded: false, me: null });
+    let release: () => void = () => {};
+    const wait = new Promise<void>((r) => {
+      release = r;
+    });
+    let asks = 0;
+    const lists = { requests: [], following: [], followers: [], blocked: [] };
+    vi.stubGlobal('fetch', async () => {
+      asks++;
+      if (asks === 1) await wait;
+      return json(200, {
+        me: { handle: asks === 1 ? 'alex_k' : 'kim_r', name: asks === 1 ? 'Alex' : 'Kim', findable: true },
+        ...lists,
+        counts: { requests: 0, following: 0, followers: 0 },
+      });
+    });
+    const first = loadSocial();
+    sync._forgetPhoneCopyForTest();
+    const second = loadSocial();
+    expect(second).not.toBe(first);
+    await second;
+    expect(social.me?.handle).toBe('kim_r');
+    // The first person's answer, arriving late, changes nothing; and the second load is not cleared by the first.
+    release();
+    await first;
+    expect(social.me?.handle).toBe('kim_r');
+    expect(asks).toBe(2);
+  });
+  it('a profile asked for by the last person on this phone, answering late, doesn’t say "can’t be found" (review r2)', async () => {
+    const sync = await import('../../src/app/lib/sync.ts');
+    let release: () => void = () => {};
+    const wait = new Promise<void>((r) => {
+      release = r;
+    });
+    vi.stubGlobal('fetch', async () => {
+      await wait;
+      return json(200, { profile: { handle: 'sam_p', name: 'Sam', state: 'none' } });
+    });
+    const asked = loadFriend('sam_p');
+    sync._forgetPhoneCopyForTest();
+    release();
+    await asked;
+    expect(social.seenFor).toBeUndefined();
+    expect(social.seen).toBeUndefined();
+  });
+  it('a post opened while a kudos tap on it is on its way still shows, with the tap kept (review r2)', async () => {
+    const x = 'e'.repeat(16);
+    _setSocialForTest({ ...BASE, feed: [post({ pid: x })] });
+    let releaseTap: () => void = () => {};
+    const tapWait = new Promise<void>((r) => {
+      releaseTap = r;
+    });
+    let given = false;
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === '/api/social/kudos') {
+        await tapWait;
+        given = true;
+        return json(200, { ok: true });
+      }
+      // Before the tap reaches the account: no kudos yet.
+      return json(200, {
+        post: post({ pid: x, given, kudos: given ? 1 : 0 }),
+        kudos: given ? [ME] : [],
+        comments: [],
+      });
+    });
+    const tap = giveKudos(x, true);
+    expect(social.feed?.[0]).toMatchObject({ given: true, kudos: 1 });
+    await loadPost(x);
+    // The page shows (not "Loading…" for good), with the tap as made.
+    expect(social.postFor).toBe(x);
+    expect(social.post?.post).toMatchObject({ given: true, kudos: 1 });
+    releaseTap();
+    await tap;
+    // The refresh after the tap: the account's answer, now with the kudos.
+    expect(social.post?.post).toMatchObject({ given: true, kudos: 1 });
+    expect(social.post?.kudos.map((k) => k.handle)).toEqual(['alex_k']);
+  });
+  it('Show earlier: if the last post shown has just gone, it carries on from the one before (13 Dec)', async () => {
+    const gone = 'f'.repeat(16),
+      before = 'e'.repeat(16),
+      older = 'c'.repeat(16);
+    _setSocialForTest({
+      ...BASE,
+      feed: [post({ pid: 'a'.repeat(16) }), post({ pid: before }), post({ pid: gone })],
+      feedMore: true,
+    });
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (path: string) => {
+      asked.push(path);
+      return path.endsWith(gone)
+        ? json(200, { posts: [], anchor: false })
+        : json(200, { posts: [post({ pid: older })] });
+    });
+    expect(await loadFeed(true)).toBe(true);
+    expect(asked).toEqual([`/api/social/feed?before=${gone}`, `/api/social/feed?before=${before}`]);
+    // The post that went is taken off the list too.
+    expect(social.feed?.map((p) => p.pid)).toEqual(['a'.repeat(16), before, older]);
+  });
+  it('Show earlier: if every post it could start from has gone, it loads the newest again (review r1)', async () => {
+    const one = 'a'.repeat(16),
+      two = 'b'.repeat(16),
+      fresh = 'd'.repeat(16);
+    _setSocialForTest({ ...BASE, feed: [post({ pid: one }), post({ pid: two })], feedMore: true });
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (path: string) => {
+      asked.push(path);
+      return path.includes('before=')
+        ? json(200, { posts: [], anchor: false })
+        : json(200, { posts: [post({ pid: fresh })] });
+    });
+    expect(await loadFeed(true)).toBe(true);
+    expect(asked).toEqual([`/api/social/feed?before=${two}`, `/api/social/feed?before=${one}`, '/api/social/feed']);
+    expect(social.feed?.map((p) => p.pid)).toEqual([fresh]);
+  });
+  it('Show earlier: a page asked for before the feed was loaded afresh is dropped (it would leave a gap) (review r2)', async () => {
+    const [p1, p2, p3, p9] = ['1', '2', '3', '9'].map((c) => c.repeat(16)) as [string, string, string, string];
+    _setSocialForTest({ ...BASE, feed: [post({ pid: p1 }), post({ pid: p2 }), post({ pid: p3 })], feedMore: true });
+    let release: () => void = () => {};
+    const wait = new Promise<void>((r) => {
+      release = r;
+    });
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === '/api/social/feed') return json(200, { posts: [post({ pid: p1 }), post({ pid: p2 })] });
+      await wait;
+      return json(200, { posts: [post({ pid: p9 })] });
+    });
+    const more = loadFeed(true);
+    await loadFeed(false);
+    release();
+    expect(await more).toBe(true);
+    expect(social.feed?.map((p) => p.pid)).toEqual([p1, p2]);
+  });
+  it('Show earlier: a failure part-way says so and leaves the list as it was (review r1)', async () => {
+    const one = 'a'.repeat(16),
+      two = 'b'.repeat(16);
+    _setSocialForTest({ ...BASE, feed: [post({ pid: one }), post({ pid: two })], feedMore: true });
+    vi.stubGlobal('fetch', async (path: string) =>
+      path.endsWith(two) ? json(200, { posts: [], anchor: false }) : json(500, {}),
+    );
+    expect(await loadFeed(true)).toBe(false);
+    expect(social.feed?.map((p) => p.pid)).toEqual([one, two]);
+  });
+  it('Show earlier keeps a change made while it loads (a post deleted meanwhile stays gone) (review r1)', async () => {
+    const last = 'f'.repeat(16),
+      deleted = 'b'.repeat(16),
+      older = 'c'.repeat(16);
+    _setSocialForTest({ ...BASE, feed: [post({ pid: deleted, own: true }), post({ pid: last })], feedMore: true });
+    let release: () => void = () => {};
+    const wait = new Promise<void>((r) => {
+      release = r;
+    });
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === '/api/social/unpost') return json(200, { ok: true });
+      await wait;
+      return json(200, { posts: [post({ pid: older })] });
+    });
+    const more = loadFeed(true);
+    expect(await deletePost(deleted)).toBe(true);
+    release();
+    expect(await more).toBe(true);
+    expect(social.feed?.map((p) => p.pid)).toEqual([last, older]);
   });
   it('Show earlier asks for the posts after the last one shown, by its id', async () => {
     const last = 'f'.repeat(16);

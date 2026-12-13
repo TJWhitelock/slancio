@@ -179,6 +179,14 @@ test('scrolled down, the tabs stay right under the You bar, as one block with no
     expect(panel.y, `${who} panel under the tabs`).toBeGreaterThanOrEqual(t2.y + t2.height - 0.5);
     expect(panel.y, `${who} panel at its start`).toBeLessThan(t2.y + t2.height + 40);
     await expect(app(p).getByRole('tab', { name: 'Activity' })).toBeFocused();
+    // Something brought into view (as the focus moving to it does) stops below the tabs, large text included.
+    const last = app(p).locator('#you-panel > div').last();
+    await last.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const shown = await last.boundingBox(),
+      t3 = await tabs.boundingBox();
+    if (!shown || !t3) throw new Error('not drawn');
+    expect(shown.y, `${who} brought into view below the tabs`).toBeGreaterThanOrEqual(t3.y + t3.height - 0.5);
     // Other tabs keep the line under their bar.
     await p.goto('/#today');
     await expect(app(p).getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();

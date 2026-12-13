@@ -1,5 +1,7 @@
 // Social, stage 3 (approved 13 Dec): the feed, kudos and comments.
-//   GET  /api/social/feed?before=   { posts }  the newest 30 posts you may see (yours and those of people you follow)
+//   GET  /api/social/feed?before=   { posts }  the newest 30 posts you may see (yours and those of people you follow);
+//                                   with ?before=<pid>, the 30 after that post, or { posts: [], anchor: false } if you
+//                                   may no longer see it
 //   GET  /api/social/post/:pid      { post, kudos, comments }  one post, who gave kudos, and its comments
 //   POST /api/social/kudos          { pid, on }   give kudos, or take it back
 //   POST /api/social/comment        { pid, text } a comment (shared/social.ts commentText: no links, no @, 280 at most)
@@ -159,7 +161,7 @@ async function gate(db: Db, viewer: string, pid: string, now: number): Promise<R
 /** The feed's order: newest day first, then newest made, then by id (so every post has one place). */
 const ORDER = 'ORDER BY po.d DESC, po.created DESC, po.pid DESC';
 /** GET /api/social/feed[?before=<pid>]: the newest posts, or those after the post `before` (which must be one the
- *  viewer may still see; if not, nothing). */
+ *  viewer may still see; if not, no posts and `anchor: false`, so the app starts from an earlier one). */
 export async function readFeed(db: Db, viewer: string, url: URL, now = Date.now()): Promise<ApiResult> {
   if (overLimit(viewer, 'read')) return refuse(429, 'too many requests', 'rate limit');
   const before = url.searchParams.get('before');
@@ -167,7 +169,8 @@ export async function readFeed(db: Db, viewer: string, url: URL, now = Date.now(
     from: [string, number, string] | [] = [];
   if (before !== null) {
     const at = isPid(before) ? await gate(db, viewer, before, now) : null;
-    if (!at) return ok({ posts: [] });
+    // Not one the viewer may see (any more): nothing, and the answer says so, so the app starts from an earlier one.
+    if (!at) return ok({ posts: [], anchor: false });
     after = 'AND (po.d, po.created, po.pid) < (?3, ?4, ?5)';
     from = [at.d, at.created, at.pid];
   }
@@ -275,11 +278,16 @@ export async function changePost(
     if (text === null) return refuse(400, 'bad comment', 'bad comment');
     if (overLimit(user, 'comment')) return refuse(429, 'too many requests', 'rate limit');
     if (!(await gate(db, user, v.pid, now))) return notFound();
-    // At most LIST_CAP comments on a post (all of them show on its page).
+    // At most LIST_CAP comments on a post. Only those that show count (13 Dec): from the owner or an approved follower
+    // of theirs, shown (not paused by a delete), with no block between them and the owner. (Hidden ones that come back,
+    // with a re-approval, an unblock or a restore, can take a post over the limit; its page shows the first LIST_CAP.)
     const r = (await db
       .prepare(
         `INSERT INTO comments (pid, author, text, created) SELECT ?1, ?2, ?3, ?4
-         WHERE (SELECT COUNT(*) FROM comments WHERE pid = ?1) < ${LIST_CAP}`,
+         WHERE (SELECT COUNT(*) FROM comments c JOIN posts po ON po.pid = c.pid
+                WHERE c.pid = ?1 AND ${PART('c.author')}
+                  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = po.owner AND b.blocked = c.author)
+                       OR (b.blocker = c.author AND b.blocked = po.owner))) < ${LIST_CAP}`,
       )
       .bind(v.pid, user, text, now)
       .run()) as { meta?: { changes?: number } } | null;

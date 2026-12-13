@@ -28,6 +28,7 @@ import {
 import { proteinWeek, trackingOn } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { onLocalChange } from './journal.ts';
+import { londonDate } from './seasons.ts';
 import { classLabel, isWorkout, liftDone } from './plan.ts';
 import { forgetShare, loadShare, sendCard, social } from './social.ts';
 import { exerciseNames } from './stats.ts';
@@ -188,8 +189,15 @@ export function weekDates(week: string): string {
 const dayWord = (d: string, now: string): string =>
   d === now ? 'today' : d === addD(now, -1) ? 'yesterday' : dayFull(dow(d));
 
+/** Today in London: the account's weeks are London's (cards.ts weekNow), wherever the phone is. */
+const londonToday = (): string => londonDate(new Date());
+/** Someone's card if it is this week's (London's), else null: a card held from before Monday midnight, until the next
+ *  load, is nothing this week. */
+export const thisWeeksCard = (c: Card | null | undefined, week: string = wkStart(londonToday())): Card | null =>
+  c && c.week === week ? c : null;
 /** Friends' one line for someone you follow: "3 workouts this week · study target hit", or "Not sharing yet". */
-export function summaryLine(c: Card | null | undefined): string {
+export function summaryLine(held: Card | null | undefined, week?: string): string {
+  const c = thisWeeksCard(held, week);
   if (!c) return 'Not sharing yet';
   const parts: string[] = [];
   if (c.workouts) parts.push(`${plural(c.workouts.n, 'workout', 'workouts')} this week`);
@@ -260,7 +268,8 @@ export async function publish(): Promise<void> {
     if (social.share === undefined) await loadShare();
     const on = social.share;
     if (!on) return;
-    const card = buildCard(on),
+    // London's day, as the account counts weeks (a phone abroad would otherwise send the wrong week near midnight).
+    const card = buildCard(on, londonToday()),
       body = JSON.stringify(card);
     if (body === sent) return;
     if ((await sendCard(card)) === true) sent = body;
@@ -293,7 +302,7 @@ export function startSharing(): void {
     if (document.visibilityState === 'visible') publishSoon(1000);
   });
   setInterval(() => {
-    const w = wkStart(today());
+    const w = wkStart(londonToday());
     if (w !== week) {
       week = w;
       publishSoon(0);
