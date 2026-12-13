@@ -4,6 +4,18 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(path, 'utf8');
+/** Dependabot's npm entries, each as its text (from its "- package-ecosystem: npm" line to the next entry). */
+const npmEntries = (y: string): string[] =>
+  y.split(/\n(?= {2}- package-ecosystem: )/).filter((e) => /^ {2}- package-ecosystem: ["']?npm["']?\n/.test(e));
+/** Every folder an npm entry covers, from "directory: /x" or "directories: ["/", "/x"]". */
+function npmFolders(entries: string[] = npmEntries(read('.github/dependabot.yml'))): string[] {
+  return entries.flatMap((e) => {
+    const one = e.match(/\n {4}directory: (\S+)/)?.[1];
+    if (one) return [one];
+    const many = e.match(/\n {4}directories: \[([^\]]*)\]/)?.[1] ?? '';
+    return [...many.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? '');
+  });
+}
 const lockVersion = (path: string, pkg: string): string =>
   JSON.parse(read(path)).packages[`node_modules/${pkg}`]?.version ?? 'missing';
 // devcontainer.json allows comments; drop whole-line ones before parsing.
@@ -96,7 +108,7 @@ describe('toolchain', () => {
     const root = JSON.parse(read('package.json'));
     expect(Object.keys(deployPkg.dependencies ?? {})).toEqual(['wrangler']);
     expect(deployPkg.devDependencies).toBeUndefined();
-    // After a wrangler update, bring the deploy copy along:
+    // Dependabot updates both in one pull request (the wrangler group). If they ever differ, bring the deploy copy along:
     //   npm --prefix deploy install --ignore-scripts --save-exact wrangler@<the project's version>
     expect(deployPkg.dependencies.wrangler, 'deploy with the same wrangler the project builds with').toBe(
       root.devDependencies.wrangler,
@@ -156,12 +168,29 @@ describe('toolchain', () => {
     }
   });
 
+  it('updates the deploy copy of wrangler in the same pull request as the project’s, so the two always match', () => {
+    // One npm entry covers / and /deploy; wrangler is its own group, one pull request across both folders
+    // (group-by: dependency-name), and the minor-and-patch group leaves it out. The wrangler test above still fails
+    // any change where the two differ.
+    const y = read('.github/dependabot.yml');
+    const entry = npmEntries(y).find((e) => /directories:/.test(e)) ?? '';
+    expect(entry).toMatch(/directories: \["\/", "\/deploy"\]/);
+    expect(entry).toMatch(/\n {6}wrangler:\n {8}patterns: \["wrangler"\]\n {8}group-by: dependency-name\n/);
+    expect(entry).toMatch(
+      /\n {6}minor-and-patch:\n {8}update-types: \[minor, patch\]\n {8}exclude-patterns: \["wrangler"\]\n/,
+    );
+    // The wrangler group comes first: Dependabot puts an update in the first group it matches.
+    expect(entry.indexOf('      wrangler:')).toBeLessThan(entry.indexOf('      minor-and-patch:'));
+  });
+
   it('keeps every npm folder Dependabot updates outside .github/, where it is allowed to open pull requests', () => {
     // GitHub refuses Dependabot's npm pull requests that change files under .github/ (only GitHub Actions
     // updates may), so a locked tool kept there would silently stop getting updates.
-    const dirs = [...read('.github/dependabot.yml').matchAll(/package-ecosystem: npm\n\s+directory: (\S+)/g)].map(
-      (m) => m[1] ?? '',
-    );
+    // Every npm entry is found (however it is written), and each names at least one folder: none can drop out unseen.
+    const y = read('.github/dependabot.yml');
+    expect(npmEntries(y)).toHaveLength([...y.matchAll(/package-ecosystem:\s*["']?npm["']?\s*$/gm)].length);
+    for (const e of npmEntries(y)) expect(npmFolders([e]), e).not.toEqual([]);
+    const dirs = npmFolders();
     expect(dirs.length).toBeGreaterThan(1);
     for (const dir of dirs) {
       expect(dir, dir).not.toMatch(/^\/?\.github(\/|$)/);
