@@ -7,13 +7,13 @@ import type { Answers, SplitId } from '../../shared/model/trainer.ts';
 import { emit } from './events.ts';
 import type { Range } from './stats.ts';
 export type { Range } from './stats.ts';
-import { UI_KEY, lsGet, lsPut } from './storage.ts';
+import { AREA_KEY, UI_KEY, lsGet, lsPut } from './storage.ts';
 import { keepRest, keepStep, restOf, stepOf } from './clock.ts';
 import { isHandle } from '../../shared/social.ts';
 
-/** The five tabs (the owner's navigation, 11 Dec: Today, Exercise, Study, Diet and You; the area tabs' ids are the old
- *  ones, so saved state still reads), and 'more': the layer over them (Settings and the pages: see go()). */
-export type Tab = 'today' | 'study' | 'gym' | 'food' | 'you' | 'more';
+/** Where you can be (layout D, 13 Dec): Home's Today and Feed, Track's areas (their ids are the old ones, so saved
+ *  state still reads) and You; and 'more': the layer over them (Settings and the pages: see go()). */
+export type Tab = 'today' | 'feed' | 'study' | 'gym' | 'food' | 'you' | 'more';
 /** One of the tabs: what is on screen, or under the layer. */
 export type TabName = Exclude<Tab, 'more'>;
 /** The two views of the You tab (option C): its Progress and its Logbook. */
@@ -104,7 +104,7 @@ export type Sheet =
   | { k: 'ownEx'; day: string; i: number }
   /** Social: choosing your @handle and name (the first time Friends opens, and from its settings), Friends' settings,
    *  and the "···" of someone you follow or who follows you. */
-  | { k: 'socialHandle' | 'socialSettings' | 'socialShare' }
+  | { k: 'socialHandle' | 'socialSettings' | 'socialShare' | 'socialPic' }
   | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number }
   // Stage 3: who gave kudos to a post, and a comment's options (delete; on your own post, remove its author).
   | { k: 'kudos'; pid: string }
@@ -249,8 +249,9 @@ export const PAGES: Record<string, string> = {
   friendpost: 'Post',
 };
 /**
- * Social's pages, over You (since 13 Dec) with addresses of their own: #friends, #friends/find, #friends/p/<handle> and
- * #friends/post/<pid>. Back from Friends goes to You; from Find people or a profile, to Friends.
+ * Social's pages, over Home's Feed (layout D, 13 Dec; they were over You) with addresses of their own: #friends,
+ * #friends/find, #friends/p/<handle> and #friends/post/<pid>. Back from Friends goes to Feed; from Find people or a
+ * profile, to Friends.
  */
 const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'friend', 'friendpost'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
@@ -304,8 +305,10 @@ const ALIASES: Record<string, string> = {
   plans: 'studyset',
   exams: 'studyset',
 };
+/** Each tab's name as a segment (layout D: Today and Feed are Home's; Exercise, Study and Diet are Track's). */
 export const TAB_TITLES: Record<TabName, string> = {
   today: 'Today',
+  feed: 'Feed',
   gym: 'Exercise',
   study: 'Study',
   food: 'Diet',
@@ -314,6 +317,7 @@ export const TAB_TITLES: Record<TabName, string> = {
 /** Each tab's address (Phase L1: Train became Exercise and Eat became Diet; the ids stayed). */
 const TAB_SLUGS: Record<TabName, string> = {
   today: 'today',
+  feed: 'feed',
   gym: 'exercise',
   study: 'study',
   food: 'diet',
@@ -322,6 +326,8 @@ const TAB_SLUGS: Record<TabName, string> = {
 /** Every name a tab has had in an address: its own, its id, and the names before Phase L1. */
 const TAB_ALIASES: Record<string, TabName> = {
   today: 'today',
+  home: 'today',
+  feed: 'feed',
   study: 'study',
   exercise: 'gym',
   gym: 'gym',
@@ -349,9 +355,9 @@ export type Route = Partial<
  *  nothing else from the address reaches the page, and it is only ever used as a value (CodeQL: remote property
  *  injection). */
 function friendRoute(h: string): Route | null {
-  // Friends' pages belong to You (13 Dec: its button moved there from Today).
+  // Friends' pages belong to Home's Feed (layout D, 13 Dec: its button is on Feed's top bar).
   const at = (morePage: string, friend: string | null = null): Route => ({
-    tab: 'you',
+    tab: 'feed',
     settings: true,
     morePage,
     friend,
@@ -678,10 +684,49 @@ export function go(tab: Tab, sub: string | null = null): void {
   const was = ui.settings;
   if (ui.sheet) setUi({ sheet: null });
   ui.tab = tab;
+  if (isArea(tab)) keepArea(tab);
   if (was) shutSettings();
   if (ui.workout) shutWorkout();
   replace(tabHash(tab));
   emit();
+}
+
+/* ---------- layout D's tabs (the owner, 13 Dec) ---------- */
+/** Track's areas, in the old tab order. */
+export const AREAS = ['gym', 'study', 'food'] as const;
+export type Area = (typeof AREAS)[number];
+export const isArea = (t: string): t is Area => (AREAS as readonly string[]).includes(t);
+/** The bottom bar's three tabs, and which of ui.tab's values each holds. */
+export type Group = 'home' | 'track' | 'you';
+export const groupOf = (t: TabName): Group => (t === 'today' || t === 'feed' ? 'home' : isArea(t) ? 'track' : 'you');
+export const GROUP_TITLES: Record<Group, string> = { home: 'Home', track: 'Track', you: 'You' };
+/** The area Track was last on, kept on this phone (and in memory, where the phone can't keep it). */
+let lastArea: string | null = lsGet(AREA_KEY);
+function keepArea(a: Area): void {
+  if (lastArea === a) return;
+  lastArea = a;
+  lsPut(AREA_KEY, a);
+}
+/** The area on show, however it was reached (a link, a reminder, a reload): Track opens there next (review r1). */
+export function noteArea(t: TabName): void {
+  if (isArea(t) && areaShown(t)) keepArea(t);
+}
+/** Another person signed in on this phone: Track opens on its first area again (storage is cleared by sync.ts). */
+export function forgetArea(): void {
+  lastArea = null;
+}
+/** Set by plan.ts (which knows which areas are switched on): whether an area's segment is shown. */
+let areaShown: (a: Area) => boolean = () => true;
+export function setAreaShown(f: (a: Area) => boolean): void {
+  areaShown = f;
+}
+/** The areas switched on, in order. */
+export const areasOn = (): Area[] => AREAS.filter((a) => areaShown(a));
+/** Where Track opens: the area used last if it is still on, else the first that is (null: none on). */
+export function trackTab(): Area | null {
+  const last = lastArea,
+    on = areasOn();
+  return last && isArea(last) && on.includes(last) ? last : (on[0] ?? null);
 }
 
 /** Shows one of the You tab's views (Progress, Activity or the Logbook). The address names it, replaced rather than added to the
@@ -799,9 +844,9 @@ export function back(): void {
   leaving();
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (ui.settings && isFriendPage(ui.morePage)) {
-    // Social's pages opened from a link or reloaded: Friends goes up to You; Find people and a profile to Friends.
+    // Social's pages opened from a link or reloaded: Friends goes up to Feed; Find people and a profile to Friends.
     if (ui.morePage === 'friends') {
-      Object.assign(ui, { settings: false, morePage: null, friend: null, tab: 'you' });
+      Object.assign(ui, { settings: false, morePage: null, friend: null, tab: 'feed' });
       replace(tabHash(ui.tab));
     } else {
       Object.assign(ui, { morePage: 'friends', friend: null });
@@ -937,7 +982,7 @@ export function backTitle(): string {
   // An Advent door opened from a link or reloaded goes up to the doors (see back).
   if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
-  if (ui.settings && isFriendPage(ui.morePage)) return ui.morePage === 'friends' ? TAB_TITLES.you : 'Friends';
+  if (ui.settings && isFriendPage(ui.morePage)) return ui.morePage === 'friends' ? TAB_TITLES.feed : 'Friends';
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
   if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return TAB_TITLES.you;

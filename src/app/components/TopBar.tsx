@@ -3,12 +3,12 @@ import { addD, dayName, dow, pd, today, wkStart } from '../../shared/model/dates
 import { dayCounts } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
-import { claimFocus, go, openSheet, openWeekPage, setUi, TAB_TITLES, type TabName, ui } from '../lib/ui.ts';
+import { claimFocus, go, GROUP_TITLES, groupOf, openSheet, openWeekPage, setUi, type TabName, ui } from '../lib/ui.ts';
 import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { suggestionsOn } from '../lib/diet.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
-import { friendsDot, friendsLabel, loadSocialSoon } from '../lib/social.ts';
+import { loadSocialSoon } from '../lib/social.ts';
 import {
   Basket,
   Calendar,
@@ -55,7 +55,8 @@ function logTime(): void {
  * - Study: Log time (its sheet) and Plans and exams (the Settings page).
  * - Diet: the shopping list and meal ideas: only with meals logged here and meal suggestions on (both are made from the
  *   ideas; Phase L6).
- * - You: Friends (Social; moved from Today on 13 Dec), with a dot when there are requests to answer, and Settings.
+ * - Feed: Friends (Social; on You until layout D, 13 Dec). Requests to answer are at the top of Feed.
+ * - You: Settings.
  */
 export function shortcutsFor(tab: TabName): Shortcut[] {
   const t = today();
@@ -89,18 +90,12 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
             { label: 'Meal ideas', icon: <Lightbulb />, opener: 'tb-ideas', go: () => go('more', 'mealplan') },
           ]
         : [];
+    case 'feed':
+      // Friends (layout D: it was on You). No dot of its own (the owner, 13 Dec: one is enough): requests are at the
+      // top of Feed, and the Feed segment has the dot.
+      return [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => go('more', 'friends') }];
     case 'you':
-      // Friends beside Settings (13 Dec: it was on Today), with the dot for requests to answer.
-      return [
-        {
-          label: friendsLabel(),
-          icon: <People />,
-          opener: 'tb-friends',
-          dot: friendsDot(),
-          go: () => go('more', 'friends'),
-        },
-        { label: 'Settings', icon: <Gear />, opener: 'tb-settings', go: () => go('more') },
-      ];
+      return [{ label: 'Settings', icon: <Gear />, opener: 'tb-settings', go: () => go('more') }];
   }
 }
 
@@ -118,7 +113,8 @@ export function TopBar(): ReactNode {
   });
   return (
     <header className={`topbar a-${tab}`}>
-      <h1 tabIndex={-1}>{TAB_TITLES[tab]}</h1>
+      {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
+      <h1 tabIndex={-1}>{GROUP_TITLES[groupOf(tab)]}</h1>
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"

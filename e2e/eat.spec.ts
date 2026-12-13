@@ -1,5 +1,6 @@
 // Eat: protein through the week, today's five bars, meals as a list with the same round tick as Today, and a menu.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { goTab } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 const USER = 'eat@example.com';
@@ -17,7 +18,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Diet');
   return page;
 }
 
@@ -74,13 +75,13 @@ test('meals are a list of ideas with a round tick: logging the idea counts, a sh
   // On another day nothing is read out until a shuffle there (I-int r2 #7). Diet shows today only (Phase L1), so
   // another day's meals are on Today: a day to come when the week has one, as it has ideas too.
   await expect(page.locator('.daynav')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   const strip = page.locator('.daynav'),
     other = strip.locator((await strip.locator('.dayb.fut').count()) ? '.dayb.fut' : '.dayb:not(.tdy)').first();
   await other.click();
   await expect(other).toHaveAttribute('aria-current', 'true');
   for (const st of await page.locator('ul.timeline [role="status"]').all()) await expect(st).toHaveText('');
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Diet');
   await expect(row).not.toHaveClass(/\bdone\b/);
   await expect(protein).toHaveText(before);
   // "I had the idea" logs it: the row is ticked (a round tick) and today's protein moves.

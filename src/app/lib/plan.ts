@@ -38,6 +38,7 @@ import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
 import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
 import { easierOn } from '../../shared/model/exerciseplan.ts';
 import { getVersion } from './events.ts';
+import { setAreaShown } from './ui.ts';
 import { setsOn } from '../../shared/model/exercise.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
@@ -156,6 +157,8 @@ export function hiddenKind(k: Kind, t: Track = tracking()): boolean {
 export function tabShown(tab: string, t: Track = tracking()): boolean {
   return tab === 'gym' ? t.train : tab === 'food' ? t.food !== 'off' : tab === 'study' ? t.study : true;
 }
+// Track's segments are the areas shown (layout D).
+setAreaShown((a) => tabShown(a));
 /** MyFitnessPal totals count as entered once any one of the numbers is filled in. */
 export const totalsIn = (m: Mfp | undefined): boolean => !!m && [m.kcal, m.p, m.c, m.f, m.fi].some((x) => x != null);
 

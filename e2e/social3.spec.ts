@@ -37,20 +37,20 @@ const bar = (page: Page) => page.locator('#app .topbar');
 const toast = (page: Page) => page.locator('#toast');
 
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#you');
+  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
+  await page.goto('/#feed');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its tabs), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('tab', { name: 'People' });
+  const tabs = app(page).getByRole('button', { name: 'Search by name or @handle' });
   await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
-/** Friends' People tab (stage 3 put Feed first): the lists. Kept for the visit once chosen. */
+/** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await app(page).getByRole('tab', { name: 'People' }).click();
-  await expect(app(page).getByRole('tab', { name: 'People' })).toHaveAttribute('aria-selected', 'true');
+  await expect(app(page).getByRole('button', { name: 'Search by name or @handle' })).toBeVisible();
 }
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await toFriends(page);
@@ -97,14 +97,11 @@ async function finishAWorkout(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
 }
 
-/** Friends' Feed tab. */
+/** Home's Feed (layout D, 13 Dec; it was a tab of Friends), opened afresh from Today (as a person would, so it loads). */
 async function toFeed(page: Page): Promise<void> {
-  await page.goto('/#you');
-  await bar(page)
-    .getByRole('button', { name: /^Friends/ })
-    .click();
-  await app(page).getByRole('tab', { name: 'Feed' }).click();
-  await expect(app(page).getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true');
+  await page.goto('/#today');
+  await app(page).getByRole('tab', { name: /^Feed/ }).click();
+  await expect(app(page).getByRole('tab', { name: /^Feed/ })).toHaveAttribute('aria-selected', 'true');
 }
 /** Sam shares finished workouts and finishes one; Alex follows Sam. */
 async function samWorkedOut(
@@ -154,9 +151,9 @@ test('the feed: a follower sees a finished workout, gives kudos and comments; th
   await box.press('Enter');
   await expect(app(a).getByRole('listitem').filter({ hasText: 'Strong session!' })).toBeVisible();
   await expect(box).toHaveValue('');
-  // Back goes to the feed.
+  // Back goes to the feed (Home's Feed, layout D).
   await a.goBack();
-  await expect(a).toHaveURL(/#friends$/);
+  await expect(a).toHaveURL(/#feed$/);
   await expect(
     app(a)
       .getByRole('article', { name: /^Sam: Finished / })
@@ -212,19 +209,21 @@ test('deleting your own post: “···” on it, Delete post, gone for you and 
     .getByRole('button', { name: /^Delete post/ })
     .click();
   await expect(toast(b)).toContainText('Post deleted');
-  await expect(b).toHaveURL(/#friends$/);
+  await expect(b).toHaveURL(/#feed$/);
   await expect(app(b).getByRole('article', { name: /^You: Finished / })).toHaveCount(0);
   // Opening the app again sends the card again: the post doesn't come back.
   await b.reload();
   await toFeed(b);
   await expect(app(b).getByText(/Workouts, study targets and exams/)).toBeVisible();
+  // (Opened afresh: Feed looks again at most every few seconds, so a reload stands for coming back later.)
+  await a.reload();
   await toFeed(a);
   await expect(app(a).getByRole('article', { name: /^Sam: Finished / })).toHaveCount(0);
   await a.context().close();
   await b.context().close();
 });
 
-test('Feed | People are tabs: arrow keys move between them, and the choice is kept for the visit', async ({
+test('Home is Today | Feed: arrow keys move between them, and Friends is Feed’s top-bar button (layout D)', async ({
   browser,
   baseURL,
 }) => {
@@ -233,15 +232,23 @@ test('Feed | People are tabs: arrow keys move between them, and the choice is ke
   await chooseHandle(a, 'al_tabs');
   await toFeed(a);
   const feed = app(a).getByRole('tab', { name: 'Feed' }),
-    people = app(a).getByRole('tab', { name: 'People' });
-  await feed.focus();
-  await a.keyboard.press('ArrowRight');
-  await expect(people).toHaveAttribute('aria-selected', 'true');
-  await expect(people).toBeFocused();
-  await expect(app(a).getByRole('heading', { name: 'Following' })).toBeVisible();
-  await a.keyboard.press('Home');
-  await expect(feed).toHaveAttribute('aria-selected', 'true');
+    todayTab = app(a).getByRole('tab', { name: 'Today' });
   await expect(app(a).getByText(/Workouts, study targets and exams/)).toBeVisible();
+  await feed.focus();
+  await a.keyboard.press('ArrowLeft');
+  await expect(todayTab).toHaveAttribute('aria-selected', 'true');
+  await expect(todayTab).toBeFocused();
+  await expect(a).toHaveURL(/#today$/);
+  await a.keyboard.press('End');
+  await expect(feed).toHaveAttribute('aria-selected', 'true');
+  await expect(feed).toBeFocused();
+  await bar(a)
+    .getByRole('button', { name: /^Friends/ })
+    .click();
+  await expect(app(a).getByRole('heading', { name: 'Following' })).toBeVisible();
+  // Back from Friends goes to Feed.
+  await a.goBack();
+  await expect(feed).toHaveAttribute('aria-selected', 'true');
   await a.context().close();
 });
 

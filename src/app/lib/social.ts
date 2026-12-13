@@ -13,6 +13,7 @@ import {
   type Share,
 } from '../../shared/social.ts';
 import { emit } from './events.ts';
+import { forgetArea } from './ui.ts';
 import { account, confirmed, pull, whenAccountChanges } from './sync.ts';
 
 export interface Person {
@@ -43,6 +44,8 @@ export const blockedName = (b: BlockedOne): string => ('left' in b ? LEFT : b.na
 export interface SocialState {
   /** The account has answered at least once in this visit. */
   loaded: boolean;
+  /** The last look at the account didn't get an answer (offline, or the site failed): Feed says so, with Try again. */
+  failed?: true;
   me: { handle: string; name: string; pic?: number } | null;
   /** While deleted data is kept: Friends is paused (hidden from everyone) until then. */
   paused?: { until: number };
@@ -114,7 +117,7 @@ export function _setSocialForTest(s: SocialState): void {
   social = s;
 }
 
-/** Friends' button (You's top bar) and the You tab have a dot when there are requests to answer. */
+/** The Home tab and Feed's segment have a dot when there are requests to answer (layout D). */
 export const friendsDot = (s: SocialState = social): boolean =>
   s.loaded && !!s.me && !s.paused && s.counts.requests > 0;
 /** The requests to answer, in words: "1 new request", "3 new requests". */
@@ -203,6 +206,8 @@ let loading: Promise<void> | null = null,
 // Another person signed in on this phone (or this copy is from before a delete or restore): nothing of the last
 // person's Friends stays on screen or in the You tab's dot, and the next look asks the account at once.
 whenAccountChanges(() => {
+  // Track's last area was the last person's too.
+  forgetArea();
   social = { ...EMPTY };
   loadedAt = 0;
   epoch++;
@@ -242,6 +247,9 @@ export function loadSocial(): Promise<void> {
         social = next;
         emit();
       }
+    } else if (a?.status !== -1 && !social.failed) {
+      social = { ...social, failed: true };
+      emit();
     }
   })();
   const mine = loading;
@@ -261,6 +269,15 @@ if (typeof document !== 'undefined')
     loadSocialSoon();
   });
 /** For the You tab's dot and You's counts: loads once the account is confirmed, then at most once a minute. */
+/** Try again after no answer: back to "Loading…" at once (so the tap shows), then a fresh look (review r2). */
+export function retrySocial(): Promise<void> {
+  if (social.failed) {
+    const { failed: _gone, ...rest } = social;
+    social = rest;
+    emit();
+  }
+  return loadSocial();
+}
 export function loadSocialSoon(): void {
   if (!confirmed || Date.now() - loadedAt < 60_000 || typeof fetch === 'undefined') return;
   loadedAt = Date.now();

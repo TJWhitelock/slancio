@@ -165,6 +165,12 @@ export const People = (): ReactNode => (
     <circle cx="9" cy="7" r="4" />
   </Svg>
 );
+/** A camera: your profile picture can be changed (the badge on You's picture). */
+export const Camera = (): ReactNode => (
+  <Svg d="M4 8h3l2-3h6l2 3h3v11H4z">
+    <circle cx="12" cy="13" r="3.5" />
+  </Svg>
+);
 export const Search = (): ReactNode => (
   <Svg d="m21 21-4.3-4.3">
     <circle cx="11" cy="11" r="8" />

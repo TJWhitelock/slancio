@@ -4,7 +4,7 @@
 // the shopping list), the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { finishWorkout, lastWeek, openSettings } from './shell.ts';
+import { finishWorkout, lastWeek, openSettings, goTab } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -239,12 +239,12 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   await expect(gymRow(page)).toContainText(/Fixturelift|Lower|Upper/);
   expect(Number((await ring()).match(/of (\d+)/)?.[1])).toBe(Number(before.match(/of (\d+)/)?.[1]) + 1);
   // On Train: it is the day's workout, started there and finished.
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app.v-workout')).toBeVisible();
   await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
   await finishWorkout(page);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await expect(gymRow(page)).toHaveClass(/\bdone\b/);
   await page.context().close();
 });
@@ -441,7 +441,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   ).toHaveCount(0);
   // The tabs themselves show today, with their buttons.
   await page.getByRole('button', { name: 'Back to Today' }).click();
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Diet');
   await expect(page.locator('#app .saved')).toHaveCount(0);
   await expect(page.locator('#app .eathero').getByRole('button', { name: 'Add food' })).toBeVisible();
   await page.context().close();

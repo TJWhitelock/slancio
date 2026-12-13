@@ -175,6 +175,9 @@ describe('redesign A: tokens and type', () => {
     [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter((m) => (m[1] ?? '').split(',').some((s) => s.trim() === sel))
       .map((m) => m[2] ?? '');
+  it('keeps Exercise’s This week counts whole: wrapped between words at most, never a letter a line (13 Dec)', () => {
+    expect(bodies('.thisweek .row .val').join()).toContain('min-width:min-content');
+  });
   const root = /:root\{([^}]*)\}/.exec(css)?.[1] ?? '';
   it('has the type scale as tokens, sized by --fs, and the old sizes mapped onto it (no 18px)', () => {
     for (const [t, rem] of [

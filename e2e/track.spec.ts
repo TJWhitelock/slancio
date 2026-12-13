@@ -2,7 +2,7 @@
 // set-up can make a study-only plan.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { closeSettings, toTab, toTrends, openSettings } from './shell.ts';
+import { closeSettings, toTab, toTrends, openSettings, here } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -34,11 +34,20 @@ async function setSwitch(page: Page, name: string, on: boolean): Promise<void> {
   if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
-/** The tabs shown, seen from a tab (Settings covers the tab bar, so it is closed first). */
+/** Where you can go, in the old tabs' names: Today, the areas on (Track's segments, layout D), You. The bottom bar is
+ *  always Home, Track and You, whatever is on. */
 const tabNames = async (page: Page): Promise<string[]> => {
   if (await page.locator('#app.v-more').count()) await closeSettings(page);
-  // The You tab (the owner's navigation, 11 Dec) is always last; its initial is drawn, not part of its name.
-  return (await page.locator('#tabs button').allInnerTexts()).map((t) => t.split('\n').pop()?.trim() ?? '');
+  // The You tab is always last; its initial is drawn, not part of its name.
+  const bottom = (await page.locator('#tabs button').allInnerTexts()).map((t) => t.split('\n').pop()?.trim() ?? '');
+  expect(bottom).toEqual(['Home', 'Track', 'You']);
+  await page.locator('#tabs button.t-track').click();
+  const segs = page.getByRole('tablist', { name: 'Track' }).getByRole('tab');
+  // One area on: no segments, and Track is that area.
+  const areas = (await segs.count())
+    ? (await segs.allInnerTexts()).map((t) => t.trim())
+    : [{ '#exercise': 'Exercise', '#study': 'Study', '#diet': 'Diet' }[new URL(page.url()).hash] ?? '?'];
+  return ['Today', ...areas, 'You'];
 };
 /** The ring's parts, from its key (which opens when the ring is tapped). */
 async function ringKey(page: Page): Promise<string[]> {
@@ -86,10 +95,10 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   // The ring of that day (today is day one here, whose ring counts the getting-started steps: L1 r1a #9).
   expect(await ringKey(page)).toEqual(['Plan', 'Diet', 'Move']);
   await page.getByRole('button', { name: 'Back to today' }).click();
-  // A saved link to the hidden tab lands on Today.
+  // A saved link to the hidden area lands on Track's next area that is on (layout D, review r1).
   await page.goto('/#gym');
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
-  await expect(page).toHaveURL(/#today$/);
+  await expect(here(page)).toHaveText('Study');
+  await expect(page).toHaveURL(/#study$/);
 
   await trackPage(page);
   await setSwitch(page, 'Exercise', true);

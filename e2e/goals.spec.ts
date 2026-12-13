@@ -4,7 +4,7 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek } from './shell.ts';
+import { lastWeek, goTab } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -165,7 +165,7 @@ test('a plan from before goals in its lighter week, with a coach store: the note
   expect(c.coach.dismissed).toEqual({ 'lighter:x': 'kept' });
   // So this week's sets are one fewer: Exercise's lighter week (it shows today only since Phase L1, so next week's
   // full sets are no longer on screen to compare; the stored lighter week above is what makes the difference).
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const rows = app(page).locator('li.exrow');
   await expect(rows.first()).toBeVisible();
   const shown = await rows.evaluateAll((els) =>
@@ -194,7 +194,7 @@ test('the note shows on Today once, then on Train only; "No thanks" keeps traini
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
   await expect(app(page).locator('.goalnote')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const note = app(page).locator('.goalnote');
   await expect(note).toBeVisible();
   // "No thanks" stands out from the note it sits on (K-int r1a #8), in light and dark.
@@ -226,7 +226,7 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
     day(2, 10),
     profile((c) => (c.goals = ONGOING)),
   );
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   // Phase L4: the Programme row opens the split picker; the personal trainer is one row further on.
   await app(page).getByRole('button', { name: 'Programme, Your own · 3 days' }).click();
   await app(page)
@@ -300,7 +300,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await page.getByRole('button', { name: 'Build my plan' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const ex = page.getByRole('region', { name: 'Set up Exercise' });
   await ex.getByRole('button', { name: 'Help me choose' }).click();
   await page
@@ -354,7 +354,7 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'coachcards@example.com', day(2, 10), coachProfile());
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const coach = app(page).locator('section.coach');
   const card = (title: RegExp) =>
     coach.locator('article.coachcard', { has: page.getByRole('heading', { name: title }) });
@@ -426,7 +426,7 @@ test('something hurts: stop and swap from workout mode, with the GP or physio li
     day(2, 10),
     profile((c) => (c.goals = ONGOING)),
   );
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await app(page).getByRole('button', { name: 'Start workout' }).click();
   const name = (await page.locator('#wex-h').innerText()).trim();
   await page.getByRole('button', { name: 'More for this workout' }).click();
@@ -475,7 +475,7 @@ test('the end of a dated goal: once on Today, then on Train; Carry on with Undo,
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
   await expect(fin).toHaveCount(0);
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await expect(fin).toBeVisible();
   await fin.getByRole('button', { name: 'Carry on' }).click();
   await expect(toast(page)).toContainText('Carrying on, no end date');
@@ -504,7 +504,7 @@ test('the end of an exam goal says "Exam done, nice work" on Study', async ({ br
   });
   const page = await open(browser, baseURL, 'goalexam@example.com', day(2, 10), text);
   await expect(app(page).locator('.card.finish')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   await expect(app(page).locator('.card.finish').getByRole('heading', { name: 'Exam done, nice work' })).toBeVisible();
   await page.context().close();
 });

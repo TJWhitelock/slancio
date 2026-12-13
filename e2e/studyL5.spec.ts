@@ -3,7 +3,7 @@
 // timer, days gone by unchanged, and the names a screen reader hears. Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup } from './fixture.ts';
-import { lastWeek, openSettings, toTab } from './shell.ts';
+import { lastWeek, openSettings, toTab, here } from './shell.ts';
 import { pickDate } from './pick.ts';
 
 /** This week's Monday plus `dayOffset` days at a time: the fixture has study from 19:30 to 20:30 on weekdays. */
@@ -66,7 +66,8 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await expect(spanish).toContainText('Daily · 30 min · no exam');
   await expect(spanish).toContainText('0 of 30 min today');
   // The tab's "2 plans · … this week" line went with the owner's navigation (11 Dec): the week's study is You's tile.
-  await expect(page.locator('#app .topbar')).toHaveText('Study');
+  await expect(page.locator('#app .topbar h1')).toHaveText('Track');
+  await expect(here(page)).toHaveText('Study');
   // Nothing of Spanish is planned today: "Plan it" goes to Plan week.
   await spanish.getByRole('button', { name: 'Plan it for Spanish, 30 min not planned' }).tap();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan week' })).toBeVisible();

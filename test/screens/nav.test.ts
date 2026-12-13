@@ -29,8 +29,8 @@ describe('addresses', () => {
     for (const p of Object.keys(PAGES))
       if (!(p in TAB_PAGES) && !(p in DAY_PAGES) && !friends.includes(p))
         expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: p });
-    expect(parseHash('#more/friends')).toMatchObject({ tab: 'you', settings: true, morePage: 'friends' });
-    expect(parseHash('#more/findpeople')).toMatchObject({ tab: 'you', settings: true, morePage: 'findpeople' });
+    expect(parseHash('#more/friends')).toMatchObject({ tab: 'feed', settings: true, morePage: 'friends' });
+    expect(parseHash('#more/findpeople')).toMatchObject({ tab: 'feed', settings: true, morePage: 'findpeople' });
     expect(parseHash('#more/friend')).toEqual({ settings: true, morePage: null });
     expect(parseHash('#more/friendpost')).toEqual({ settings: true, morePage: null });
     // A day page needs its day, which only its own address has (#exercise/day/2026-12-07, L1 r1): the hub instead.

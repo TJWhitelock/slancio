@@ -2,7 +2,7 @@
 // Accent, with every old saved look still showing its own colours; one value per sheet, with dates as a second step;
 // programmes on Exercise, meal ideas and the shopping list on Diet, the week on You (Phase L1); and the old addresses.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { openYou, toTrends } from './shell.ts';
+import { openYou, toTrends, goTab, here } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 /** Signs in as `user` (letters only, @example.com), importing the test plan with `settings` changed when it is new. */
@@ -357,13 +357,14 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   const page = await open(browser, baseURL, 'featurehomes@example.com');
   const app = page.locator('#app');
   // Train → Programme.
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   // Phase L4: the Programme row opens the split picker, with the trainer and every programme one row further on.
   await app.getByRole('button', { name: 'Programme, Your own · 3 days' }).click();
   await expect(title(page, 'Your split')).toBeVisible();
   expect(page.url()).toMatch(/#exercise\/split$/);
   await app.getByRole('button', { name: 'Back to Exercise' }).click();
-  await expect(title(page, 'Exercise')).toBeVisible();
+  await expect(title(page, 'Track')).toBeVisible();
+  await expect(here(page)).toHaveText('Exercise');
   await expect(app.getByRole('button', { name: /^Programme/ })).toBeFocused();
   // Settings → Workouts no longer sends people off to pick one.
   await page.goto('/#more/workouts');
@@ -373,7 +374,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await page.keyboard.press('Escape');
 
   // Eat → Meal ideas, Shopping list.
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Diet');
   await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(title(page, 'Meal ideas')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/ideas$/);
@@ -385,7 +386,8 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await page.reload();
   await expect(title(page, 'Shopping list')).toBeVisible();
   await app.getByRole('button', { name: 'Back to Diet' }).click();
-  await expect(title(page, 'Diet')).toBeVisible();
+  await expect(title(page, 'Track')).toBeVisible();
+  await expect(here(page)).toHaveText('Diet');
   // Settings → Meals no longer has them.
   await page.goto('/#more/meals');
   await expect(title(page, 'Meals')).toBeVisible();
@@ -393,14 +395,14 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await page.keyboard.press('Escape');
 
   // Habits are edited from Today's Habits section too; back returns there, to the same button.
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await app.getByRole('button', { name: 'Edit habits' }).click();
   await expect(title(page, 'Habits')).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
   await expect(app.getByRole('button', { name: 'Edit habits' })).toBeFocused();
 
   // Today's "Plan week" opens Plan week (Phase L1), at its own address; Back goes to Today.
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await app.locator('.topbar').getByRole('button', { name: 'Plan week' }).click();
   await expect(title(page, 'Plan week')).toBeVisible();
   expect(page.url()).toMatch(/#today\/plan$/);
@@ -413,7 +415,8 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(title(page, 'Week review')).toBeVisible();
   await expect(app.locator('table.weekgrid')).toBeVisible();
   await app.locator('.weekgrid tbody th button').nth(2).click(); // a day to a row since the small fixes (11 Dec)
-  await expect(title(page, 'Today')).toBeVisible();
+  await expect(title(page, 'Home')).toBeVisible();
+  await expect(here(page)).toHaveText('Today');
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
   // Its own address too, and the old one.
   await page.goto('/#you/week');
@@ -442,7 +445,7 @@ test('old addresses and page keys still open the pages, in their new homes', asy
     // A tab's page sits over its tab: closing it shows that tab (F review r1b #5).
     if (back !== 'Settings') {
       await page.keyboard.press('Escape');
-      await expect(page.locator('#tabs button[aria-current="page"]'), old).toHaveText(back);
+      await expect(here(page), old).toHaveText(back);
     }
   }
   // The old links to Log body open the Body log page, on You since Phase L1 (F review r1a #3).
@@ -470,13 +473,13 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   // Back with nothing behind (a reload) goes up to You: a tab since the owner's navigation (11 Dec), with the tab bar.
   await app.getByRole('button', { name: 'Back to You' }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');
-  await expect(page.locator('#tabs button[aria-current="page"]')).toContainText('You');
+  await expect(here(page)).toContainText('You');
   await page.goto('/#progress/trends');
   await expect(title(page, 'Trends')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/trends');
   await page.keyboard.press('Escape');
   // A weigh-in first, so Trends has its charts.
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await page.getByRole('button', { name: 'Add to today' }).click();
   await sheet(page)
     .getByRole('button', { name: /^Weigh-in/ })
@@ -492,7 +495,8 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await expect(title(page, 'Body log')).toBeVisible();
   await expect(app.getByRole('heading', { name: 'Measurements' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
-  await expect(title(page, 'Today')).toBeVisible();
+  await expect(title(page, 'Home')).toBeVisible();
+  await expect(here(page)).toHaveText('Today');
   await toTrends(page);
   // The + on the weight chart: a weigh-in, or the whole body log.
   await app.getByRole('button', { name: 'Log body' }).first().click();

@@ -2,7 +2,7 @@
 // the streak explained, a quiet profile-file link on the welcome screen, and missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTrends } from './shell.ts';
+import { toTrends, goTab } from './shell.ts';
 
 const USER = 'quick@example.com';
 
@@ -61,7 +61,7 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
 test('swiping changes the week on the day strip, on Today, and nothing elsewhere', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, USER, true);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   const chosen = page.locator('.daynav .dayb[aria-current="true"]');
   const label = async (): Promise<string> => (await chosen.locator('.sr').textContent()) ?? '';
   const iso = (n: number): Promise<string> =>
@@ -82,10 +82,10 @@ test('swiping changes the week on the day strip, on Today, and nothing elsewhere
   await page.getByRole('button', { name: 'Back to today' }).click();
   await expect(page.getByText(/Swipe left or right/)).toHaveCount(0);
   // Exercise is about today (Phase L1): it has no strip, and a swipe on it changes nothing.
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await expect(page.locator('.daynav')).toHaveCount(0);
   await swipe(page, '#app section.card', -150);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await expect(chosen).toContainText('today');
   await page.context().close();
 });
@@ -96,7 +96,7 @@ test('the week arrows sit at the ends of the strip, and the top of Today counts 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   // Phase L1: the arrows are inside the strip, at its two ends (no row of their own), as tall as the days. At 390px the
   // seven days keep 44px each and the arrows take what is left (41px wide, 58 tall: more than a 44px square to tap).
   const days = await page.locator('.daynav .dayb').evaluateAll((b) => b.map((x) => x.getBoundingClientRect()));
@@ -117,7 +117,7 @@ test('the week arrows sit at the ends of the strip, and the top of Today counts 
   await expect(page.locator('.weekbar')).toHaveCount(0);
   // Good weeks replaced the streak (the owner's decision): a line that never shows a broken run, and no pill. On the
   // You tab's profile row since the owner's navigation (11 Dec; it was Today's top line).
-  await page.click('#tabs button:has-text("You")');
+  await goTab(page, 'You');
   await expect(page.locator('#app .youprof .gw')).toHaveText(
     /^(\d+ good weeks?( · \d+ in a row)?|\d of \d days to a good week)$/,
   );
@@ -130,7 +130,7 @@ test('the day strip fits a 320 px phone at large text', async ({ browser, baseUR
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '150%';
   });
@@ -226,7 +226,7 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const start = page.locator('#app').getByRole('button', { name: 'Start workout' }),
     resume = page.locator('#app').getByRole('button', { name: 'Resume workout' }),
     going = page.locator('#app.v-workout');
@@ -245,7 +245,7 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
 test('a number typed on one day and left by swiping the strip stays on that day', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'saveday@example.com', true);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   const box = page.getByLabel('Brisk walking minutes');
   await box.fill('33');
   await expect(box).toBeFocused();

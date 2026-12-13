@@ -3,7 +3,7 @@
 // time box, the calendar as a step with a back chevron, ticks that draw themselves in place, and reduced motion.
 import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, closeSettings, swapWorkout, toTab, toWorkout, openSettings } from './shell.ts';
+import { addToToday, closeSettings, swapWorkout, toTab, toWorkout, openSettings, goTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, opts: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
@@ -293,7 +293,7 @@ test('Back from a second step goes back one step and keeps what was typed', asyn
   await page.waitForTimeout(300);
   await page.evaluate(() => history.back());
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   // Picking in the step goes back too, and Back afterwards closes the sheet, not a step that has gone.
   await addToToday(page);
   await sheet(page)
@@ -945,7 +945,7 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
   const sheet = page.locator('#sheet');
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Diet');
   await expect(page.getByRole('region', { name: 'Set up Diet' })).toBeVisible();
   const sex = page.getByRole('button', { name: /^Sex/ });
   await sex.click();
@@ -959,7 +959,7 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   await expect(sheet.getByRole('radiogroup', { name: 'A typical week' })).toBeVisible();
   await sheet.getByRole('radio').last().click();
   await expect(sheet).toHaveCount(0);
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   await page.getByRole('button', { name: /^Exam date/ }).click();
   await expect(sheet.getByRole('group', { name: 'Exam date: choose a date' })).toBeVisible();
   await expect(page.locator('#app').getByRole('group', { name: 'Exam date: choose a date' })).toHaveCount(0);

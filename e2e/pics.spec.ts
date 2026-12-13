@@ -35,9 +35,10 @@ const app = (page: Page) => page.locator('#app');
 const sheet = (page: Page) => page.locator('#sheet');
 const bar = (page: Page) => page.locator('#app .topbar');
 
-/** You's Friends button (13 Dec: it was on Today), then the first-time sheet: the handle (the name is already filled in). */
+/** Feed's Friends button (layout D; it was on You), then the first-time sheet: the handle (the name is already filled in). */
 async function chooseHandle(page: Page, handle: string, name: string): Promise<void> {
-  await page.goto('/#you');
+  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
+  await page.goto('/#feed');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
@@ -49,9 +50,10 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await expect(sheet(page)).toHaveCount(0);
   await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
 }
-/** You, then Friends from its top bar (loading the lists afresh, as opening it does). */
+/** Feed, then Friends from its top bar (loading the lists afresh, as opening it does). */
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#you');
+  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
+  await page.goto('/#feed');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();

@@ -218,7 +218,7 @@ test('Back from a game or a reward goes to the doors, with the focus on the door
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Door 5, ready' })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await page.context().close();
 });
 
@@ -244,7 +244,7 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
   await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'));
   await page.reload();
   await toTab(page, 'Today');
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
 
   // The Logbook, You's second view (the owner's navigation, 11 Dec; a page of You in Phase L1): the Advent stamp
@@ -308,7 +308,7 @@ test('a door that can’t be played shows the doors, and the first Back leaves t
   await expect(page.getByRole('button', { name: 'Door 20, opens on 20 December' })).toBeDisabled();
   await expect(page).toHaveURL(/#today\/advent$/);
   await page.getByRole('button', { name: 'Back to Today' }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   // A door opened in December and reloaded in January: the phone's first Back leaves the calendar.
   await page.goto('/#today/advent');
   await page.getByRole('button', { name: 'Door 3, ready' }).tap();
@@ -318,7 +318,7 @@ test('a door that can’t be played shows the doors, and the first Back leaves t
   await expect(page.getByText('The calendar opens on 1 December.')).toBeVisible();
   await expect(page).toHaveURL(/#today\/advent$/);
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await page.context().close();
 });
 

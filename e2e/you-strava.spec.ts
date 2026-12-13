@@ -187,10 +187,11 @@ test('scrolled down, the tabs stay right under the You bar, as one block with no
       t3 = await tabs.boundingBox();
     if (!shown || !t3) throw new Error('not drawn');
     expect(shown.y, `${who} brought into view below the tabs`).toBeGreaterThanOrEqual(t3.y + t3.height - 0.5);
-    // Other tabs keep the line under their bar.
+    // Home's bar and its Today | Feed segments are one block the same way (layout D): the line is under the segments.
     await p.goto('/#today');
-    await expect(app(p).getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-    await expect(bar).toHaveCSS('border-bottom-width', '1px');
+    await expect(app(p).getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
+    await expect(bar).toHaveCSS('border-bottom-width', '0px');
+    await expect(app(p).locator('.segtabs')).toHaveCSS('border-bottom-width', '1px');
     await p.context().close();
   }
 });
