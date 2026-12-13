@@ -1,7 +1,8 @@
 // The reminders API. Each phone that switches reminders on has one row, which only its own person can read or change.
 //   GET    /api/push/key   the site's public key, or 404 if reminders are not set up on this site
-//   POST   /api/push/get   { endpoint }                                → { morning, evening } or { sub: null }
-//   PUT    /api/push       { endpoint, keys: { p256dh, auth }, tz, morning, evening }
+//   POST   /api/push/get   { endpoint }                                → { morning, evening, meals } or { sub: null }
+//   PUT    /api/push       { endpoint, keys: { p256dh, auth }, tz, morning, evening, meals? }
+// meals: an object of meal (breakfast, lunch, snack, dinner) → "HH:MM"; left out by older apps, which means none.
 //   DELETE /api/push       { endpoint }
 //   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
@@ -11,6 +12,8 @@ import {
   isB64u,
   isPhoneKey,
   isPushEndpoint,
+  cleanMeals,
+  readMap,
   isTz,
   type PushEnv,
   sendPush,
@@ -68,7 +71,14 @@ export async function handlePush(
   if (path === '/api/push/get') {
     if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
     const row = await mine(db, user, endpoint);
-    return { res: json(200, row ? { morning: row.morning, evening: row.evening } : { sub: null }) };
+    return {
+      res: json(
+        200,
+        row
+          ? { morning: row.morning, evening: row.evening, meals: cleanMeals(readMap(row.meals)) ?? {} }
+          : { sub: null },
+      ),
+    };
   }
   if (path === '/api/push/test') {
     if (overLimit(user, 'test')) return refuse(429, 'too many requests', 'rate limit');
@@ -88,15 +98,17 @@ export async function handlePush(
     return { res: json(200, { ok: true }) };
   }
   // PUT: switch reminders on (or change their times) for this phone.
-  const keys = v.keys;
+  const keys = v.keys,
+    meals = cleanMeals(v.meals);
   if (
+    !meals ||
     !isObj(keys) ||
     !(await isPhoneKey(keys.p256dh)) ||
     !isB64u(keys.auth, 16) ||
     !isTz(v.tz) ||
     !timeOrNull(v.morning) ||
     !timeOrNull(v.evening) ||
-    (v.morning === null && v.evening === null)
+    (v.morning === null && v.evening === null && Object.keys(meals).length === 0)
   )
     return refuse(400, 'bad subscription', 'bad push body');
   const existing = await db
@@ -111,15 +123,16 @@ export async function handlePush(
   // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
   await db
     .prepare(
-      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
-         morning = excluded.morning, evening = excluded.evening, t = excluded.t,
+         morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, t = excluded.t,
+         meals_sent = CASE WHEN push.user = excluded.user THEN push.meals_sent ELSE NULL END,
          m_sent = CASE WHEN push.user = excluded.user THEN push.m_sent ELSE NULL END,
          e_sent = CASE WHEN push.user = excluded.user THEN push.e_sent ELSE NULL END,
          user = excluded.user`,
     )
-    .bind(endpoint, user, keys.p256dh, keys.auth, v.tz, v.morning, v.evening, Date.now())
+    .bind(endpoint, user, keys.p256dh, keys.auth, v.tz, v.morning, v.evening, JSON.stringify(meals), Date.now())
     .run();
   return { res: json(200, { ok: true }) };
 }

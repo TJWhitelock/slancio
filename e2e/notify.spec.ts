@@ -135,6 +135,38 @@ test('reminders: on, a new time, kept on the server, and off again', { tag: '@sm
   await page.context().close();
 });
 
+test('meal reminders: lunch on its own, a new time, kept on the server, and off again', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifymeal@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const lunch = page.getByRole('switch', { name: 'Lunch reminder' });
+  for (const n of ['Breakfast', 'Snack', 'Dinner'])
+    await expect(page.getByRole('switch', { name: `${n} reminder` })).toHaveAttribute('aria-checked', 'false');
+  await expect(lunch).toHaveAttribute('aria-checked', 'false');
+  // The notification says only which meal it is.
+  await expect(page.getByText('“Time for lunch.”')).toBeVisible();
+  await lunch.click();
+  await expect(lunch).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders saved.' })).toBeVisible();
+  await expect(page.getByLabel('Lunch reminder time')).toHaveValue('12:30');
+  await expect(page.getByRole('switch', { name: 'Morning reminder' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
+  await pickTime(page, 'Lunch reminder time', '13:15');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
+  await expect(page.getByLabel('Lunch reminder time')).toHaveValue('13:15');
+  // Off, with nothing else on: this phone is forgotten.
+  await lunch.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders are off on this phone.' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __push: string[] }).__push)).toContain('unsubscribe');
+  await page.context().close();
+});
+
 test('a new reminder time is kept when leaving the page straight away, and a cleared box puts the time back', async ({
   browser,
   baseURL,

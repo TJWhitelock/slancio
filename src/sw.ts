@@ -73,12 +73,21 @@ const NOTE: Record<string, { title: string; body: string }> = {
   m: { title: 'Good morning', body: 'Your plan for today is ready.' },
   e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
   t: { title: 'Reminders are working', body: 'This is how Slancio will remind you.' },
+  // Meals: only which meal it is.
+  b: { title: 'Breakfast', body: 'Time for breakfast.' },
+  l: { title: 'Lunch', body: 'Time for lunch.' },
+  s: { title: 'Snack', body: 'Time for a snack.' },
+  d: { title: 'Dinner', body: 'Time for dinner.' },
 };
 self.addEventListener('push', (e) => {
-  let n = { title: 'Slancio', body: 'Time to look at your plan.' }; // if the message can't be read
+  let n = { title: 'Slancio', body: 'Time to look at your plan.' }, // if the message can't be read
+    kind = 'plain';
   try {
     const v = (e.data?.json() as { k?: unknown } | undefined)?.k;
-    if (typeof v === 'string' && Object.hasOwn(NOTE, v)) n = NOTE[v] ?? n;
+    if (typeof v === 'string' && Object.hasOwn(NOTE, v)) {
+      n = NOTE[v] ?? n;
+      kind = v;
+    }
   } catch {
     /* browsers require something to be shown for every push, so the plain note above is used */
   }
@@ -87,7 +96,8 @@ self.addEventListener('push', (e) => {
       body: n.body,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      tag: 'slancio-reminder',
+      // One per kind, so a meal's never silently replaces an unread morning one (or the other way round).
+      tag: `slancio-reminder-${kind}`,
     }),
   );
 });

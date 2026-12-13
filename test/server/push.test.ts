@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
+  _resetPushTableForTest,
   due,
   encrypt,
   fromB64u,
@@ -135,6 +136,8 @@ describe('when a reminder is due', () => {
     evening: null,
     m_sent: null,
     e_sent: null,
+    meals: null,
+    meals_sent: null,
     ...o,
   });
   const at = (iso: string) => new Date(iso);
@@ -158,6 +161,22 @@ describe('when a reminder is due', () => {
   it('can have both, each on its own', () => {
     expect(due(s({ morning: '21:00', evening: '21:00' }), at('2026-12-08T21:10:00Z'))).toEqual(['m', 'e']);
     expect(due(s({ morning: null, evening: '21:00' }), at('2026-12-08T21:10:00Z'))).toEqual(['e']);
+  });
+  it('meal reminders: each meal at its own time, once a day, by a letter that names only the meal', () => {
+    const meals = JSON.stringify({ breakfast: '08:00', lunch: '12:30', snack: '16:00', dinner: '19:00' });
+    const m = (o: Partial<Sub> = {}) => s({ morning: null, meals, ...o });
+    expect(due(m(), at('2026-12-08T07:59:00Z'))).toEqual([]);
+    expect(due(m(), at('2026-12-08T08:10:00Z'))).toEqual(['b']);
+    expect(due(m(), at('2026-12-08T12:45:00Z'))).toEqual(['l']);
+    expect(due(m(), at('2026-12-08T16:00:00Z'))).toEqual(['s']);
+    expect(due(m(), at('2026-12-08T19:59:00Z'))).toEqual(['d']);
+    expect(due(m(), at('2026-12-08T20:00:00Z'))).toEqual([]);
+    expect(due(m({ meals_sent: JSON.stringify({ lunch: '2026-12-08' }) }), at('2026-12-08T12:45:00Z'))).toEqual([]);
+    expect(due(m({ meals_sent: JSON.stringify({ lunch: '2026-12-07' }) }), at('2026-12-08T12:45:00Z'))).toEqual(['l']);
+    // With the morning one at the same time; and junk in the stored copy sends nothing rather than failing.
+    expect(due(m({ morning: '08:00' }), at('2026-12-08T08:05:00Z'))).toEqual(['m', 'b']);
+    for (const junk of ['{', '[]', '"x"', JSON.stringify({ lunch: '25:00', brunch: '11:00' })])
+      expect(due(m({ meals: junk }), at('2026-12-08T12:45:00Z')), junk).toEqual([]);
   });
 });
 
@@ -276,6 +295,11 @@ describe('the reminders API', () => {
       { tz: 'Mars/Olympus' },
       { morning: '25:00' },
       { morning: null, evening: null },
+      { morning: null, evening: null, meals: {} },
+      { meals: { brunch: '11:00' } },
+      { meals: { lunch: '12:60' } },
+      { meals: ['12:30'] },
+      { meals: 'lunch' },
     ])
       expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub(o) })).status, JSON.stringify(o)).toBe(400);
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: 'x'.repeat(3000) })).status).toBe(413);
@@ -284,17 +308,28 @@ describe('the reminders API', () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ evening: '21:00' }) })).status).toBe(200);
     const get = (jwt: string) =>
       call('/api/push/get', { method: 'POST', jwt, body: JSON.stringify({ endpoint: FCM }) });
-    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00' });
+    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {} });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
     // Someone else can't delete it, or send to it.
     await call('/api/push', { method: 'DELETE', jwt: sam, body: JSON.stringify({ endpoint: FCM }) });
     expect(
       (await call('/api/push/test', { method: 'POST', jwt: sam, body: JSON.stringify({ endpoint: FCM }) })).status,
     ).toBe(404);
-    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00' });
+    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {} });
     // Its own person can.
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
     expect(JSON.parse((await get(alex)).text)).toEqual({ sub: null });
+  });
+  it('saves meal reminders alone or with the others, and reads them back', async () => {
+    const get = () => call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
+    const meals = { lunch: '12:30', dinner: '19:00' };
+    expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, meals }) })).status).toBe(
+      200,
+    );
+    expect(JSON.parse((await get()).text)).toEqual({ morning: null, evening: null, meals });
+    // An older app's save (no meals) keeps working, and clears them.
+    expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
+    expect(JSON.parse((await get()).text)).toEqual({ morning: '07:30', evening: null, meals: {} });
   });
   it('hands a phone over to whoever signs in on it next', async () => {
     await call('/api/push', { method: 'PUT', jwt: alex, body: sub() });
@@ -369,6 +404,49 @@ describe('the scheduled run', () => {
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:00:00Z'))).sent).toBe(0);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:05:00Z'))).sent).toBe(1);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-09T07:31:00Z'))).sent).toBe(1);
+  });
+  it('sends each meal reminder once, saying only which meal', async () => {
+    await add({ morning: null, meals: { lunch: '12:30', dinner: '19:00' } });
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'))).sent).toBe(1);
+    expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"l"}');
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:55:00Z'))).sent).toBe(0);
+    reply = 500;
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T19:05:00Z'))).failed).toBe(1);
+    reply = 201;
+    // Given back after the failure, so the next run sends it; lunch stays sent.
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T19:20:00Z'))).sent).toBe(1);
+    expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"d"}');
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T19:35:00Z'))).sent).toBe(0);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-09T12:31:00Z'))).sent).toBe(1);
+  });
+  it('junk in the stored "sent" record (never written by the app) never sends a meal twice, or stops the run', async () => {
+    for (const junk of ['[]', '"x"', '5', 'null', '{', JSON.stringify({ lunch: { a: 1 } })]) {
+      sqlite.exec('DELETE FROM push');
+      sent.length = 0;
+      await add({ morning: null, meals: { lunch: '12:30' } });
+      sqlite.prepare('UPDATE push SET meals_sent = ?').run(junk);
+      for (const t of ['12:31', '12:46', '13:01', '13:16'])
+        await runReminders({ ...env, DB: db }, new Date(`2026-12-08T${t}:00Z`));
+      expect(sent.length, junk).toBe(1);
+    }
+    // A failed send with junk there: given back cleanly, and the run carries on to the next phone.
+    sqlite.exec('DELETE FROM push');
+    await add({ morning: null, meals: { lunch: '12:30' } });
+    sqlite.prepare('UPDATE push SET meals_sent = ?').run(JSON.stringify({ lunch: { a: 1 } }));
+    reply = 500;
+    const r = await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'));
+    expect(r.failed).toBe(1);
+    reply = 201;
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:55:00Z'))).sent).toBe(1);
+  });
+  it('a phone made before meal reminders (no meal columns) is brought up to date', async () => {
+    sqlite.exec('DROP TABLE push');
+    sqlite.exec(
+      'CREATE TABLE push (endpoint TEXT PRIMARY KEY, user TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, tz TEXT NOT NULL, morning TEXT, evening TEXT, m_sent TEXT, e_sent TEXT, t INTEGER NOT NULL)',
+    );
+    _resetPushTableForTest();
+    await add({ morning: null, meals: { lunch: '12:30' } });
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'))).sent).toBe(1);
   });
   it('sends once even when two runs overlap', async () => {
     await add();
