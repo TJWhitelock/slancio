@@ -4,6 +4,9 @@
 //   POST /api/social/kudos          { pid, on }   give kudos, or take it back
 //   POST /api/social/comment        { pid, text } a comment (shared/social.ts commentText: no links, no @, 280 at most)
 //   POST /api/social/uncomment      { cid }       deletes a comment: your own, or any on your own post
+//   POST /api/social/unpost         { pid }       deletes one of your own posts, with its kudos and comments; a
+//                                                 note (posts_gone: a fingerprint of which post) stops the card
+//                                                 making it again
 // A post is made from the card the owner's own app sends (cards.ts), never from anyone's documents: a workout finished,
 // the week's study target hit, an exam sat or a plan finished. The card is already filtered by "What I share", so a
 // post is only made for an area switched on, and is shown only while that area is on.
@@ -56,18 +59,29 @@ export function postsFrom(c: Card, today: string): Made[] {
   return out;
 }
 
+/** What a deleted post's note keeps of it (posts_gone.key): a SHA-256 of the owner and the post's key, so the note
+ *  doesn't show the workout, plan or exam name or the day (though someone who guessed them could check). */
+async function goneKey(owner: string, key: string): Promise<string> {
+  const h = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`slancio post\n${owner}\n${key}`)),
+  );
+  return [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Keeps the posts a card makes: new ones added, a workout's length brought up to date, none past the cap. */
 export async function recordPosts(db: Db, user: string, c: Card, today: string, now = Date.now()): Promise<void> {
   const made = postsFrom(c, today);
   if (!made.length) return;
-  const stmts = made.map((m) =>
+  const gone = await Promise.all(made.map((m) => goneKey(user, m.key)));
+  const stmts = made.map((m, i) =>
     db
       .prepare(
         `INSERT INTO posts (owner, key, kind, d, data, created) SELECT ?1, ?2, ?3, ?4, ?5, ?6
          WHERE (SELECT COUNT(*) FROM posts WHERE owner = ?1) < ${MAX_POSTS}
+           AND NOT EXISTS (SELECT 1 FROM posts_gone WHERE owner = ?1 AND key = ?7)
          ON CONFLICT(owner, key) DO UPDATE SET data = excluded.data WHERE posts.kind = 'w'`,
       )
-      .bind(user, m.key, m.kind, m.d, JSON.stringify(m.data), now),
+      .bind(user, m.key, m.kind, m.d, JSON.stringify(m.data), now, gone[i]),
   );
   await db.batch(stmts);
 }
@@ -211,14 +225,37 @@ export async function readPost(db: Db, viewer: string, pid: string, now = Date.n
   });
 }
 
-/** POST /api/social/kudos | comment | uncomment, once social.ts has checked the change (site, account, JSON, size). */
+/** POST /api/social/kudos | comment | uncomment | unpost, once social.ts has checked the change (site, account, JSON,
+ *  size). */
 export async function changePost(
   db: Db,
   user: string,
-  what: 'kudos' | 'comment' | 'uncomment',
+  what: 'kudos' | 'comment' | 'uncomment' | 'unpost',
   v: Record<string, unknown>,
   now = Date.now(),
 ): Promise<ApiResult> {
+  if (what === 'unpost') {
+    // Only your own: anyone else's, or an id nobody has, is the same "not found".
+    if (!isPid(v.pid)) return notFound();
+    const p = await db
+      .prepare('SELECT key FROM posts WHERE pid = ? AND owner = ?')
+      .bind(v.pid, user)
+      .first<{ key: string }>();
+    if (!p) return notFound();
+    // The note only while the post is still there: a delete of the account landing meanwhile leaves none behind.
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO posts_gone (owner, key, created) SELECT ?1, ?2, ?3
+           WHERE EXISTS (SELECT 1 FROM posts WHERE pid = ?4 AND owner = ?1) ON CONFLICT DO NOTHING`,
+        )
+        .bind(user, await goneKey(user, p.key), now, v.pid),
+      db.prepare('DELETE FROM kudos WHERE pid = ?').bind(v.pid),
+      db.prepare('DELETE FROM comments WHERE pid = ?').bind(v.pid),
+      db.prepare('DELETE FROM posts WHERE pid = ? AND owner = ?').bind(v.pid, user),
+    ]);
+    return ok({ ok: true });
+  }
   if (what === 'uncomment') {
     if (!isCid(v.cid)) return notFound();
     const c = await db

@@ -38,7 +38,7 @@ const ok =
 const ALEX = 'alex@example.com',
   SAM = 'sam@example.com';
 const LISTS = {
-  me: { handle: 'alex_k', name: 'Alex', findable: true },
+  me: { handle: 'alex_k', name: 'Alex' },
   requests: [
     { handle: 'jo_b', name: 'Jo', since: 300 },
     { handle: 'kim_r', name: 'Kim', since: 301 },

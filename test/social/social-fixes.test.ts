@@ -72,7 +72,7 @@ async function callVia(via: Db, who: Who, path: string, o: { method?: string; bo
 const j = (r: { text: string }) => JSON.parse(r.text);
 type P = { handle: string; name: string; since?: number };
 type Mine = {
-  me: { handle: string; name: string; findable: boolean } | null;
+  me: { handle: string; name: string } | null;
   paused?: { until: number };
   requests: P[];
   following: P[];
@@ -264,21 +264,18 @@ describe('S1: errors say nothing about whether a handle exists, or about a delet
   /** Kim can't be found and has no link with Alex; Jo has blocked Alex; Sam is in his 7-day undo. */
   async function hidden(): Promise<void> {
     await four();
+    // Kim once hid from search; since 13 Dec everyone can be found, so she counts as someone Alex can see.
     expect((await setMe(KIM, { handle: 'kim_r', name: 'Kim', findable: false })).status).toBe(200);
     expect((await act(JO, 'block', 'alex_k')).status).toBe(200);
     expect((await saveMonth(SAM)).status).toBe(200);
     await del(SAM);
   }
-  it('approve and decline: one body and status for no request, no such handle, hidden, blocking you or paused', async () => {
+  it('approve and decline: one body and status for no request, no such handle, blocking you or paused', async () => {
     await hidden();
     for (const what of ['approve', 'decline']) {
       const none = await act(ALEX, what, 'nobody_x');
       expect(none.status).toBe(404);
       for (const h of ['kim_r', 'jo_b', 'sam_p']) same(await act(ALEX, what, h), none, `${what} ${h}`);
-      // Someone Alex can see but who hasn't asked: the same.
-      expect((await setMe(KIM, { handle: 'kim_r', name: 'Kim', findable: true })).status).toBe(200);
-      same(await act(ALEX, what, 'kim_r'), none, `${what} kim_r, no request`);
-      expect((await setMe(KIM, { handle: 'kim_r', name: 'Kim', findable: false })).status).toBe(200);
     }
     // And the rest of the changes, already uniform, stay so.
     for (const what of ['cancel', 'unfollow', 'remove']) {
@@ -292,20 +289,17 @@ describe('S1: errors say nothing about whether a handle exists, or about a delet
     expect(none.status).toBe(200);
     for (const h of ['kim_r', 'jo_b', 'sam_p']) same(await act(ALEX, 'unblock', h), none, h);
     // And it still unblocks.
-    expect((await act(ALEX, 'block', 'kim_r', {})).status).toBe(404); // can't see Kim: see below
-    expect((await setMe(KIM, { handle: 'kim_r', name: 'Kim', findable: true })).status).toBe(200);
     expect((await act(ALEX, 'block', 'kim_r')).status).toBe(200);
     same(await act(ALEX, 'unblock', 'kim_r'), none, 'a real unblock');
     expect(rows('blocks')).toEqual([{ blocker: JO, blocked: ALEX }]);
   });
-  it('block: "not found" unless you could see them (found in search, or a follow or request either way)', async () => {
+  it('block: "not found" for someone blocking you or paused, as for a handle nobody has; anyone else can be', async () => {
     await hidden();
     const none = await act(ALEX, 'block', 'nobody_x');
     expect(none.status).toBe(404);
-    for (const h of ['kim_r', 'jo_b', 'sam_p']) same(await act(ALEX, 'block', h), none, h);
+    for (const h of ['jo_b', 'sam_p']) same(await act(ALEX, 'block', h), none, h);
     expect(rows('blocks')).toEqual([{ blocker: JO, blocked: ALEX }]);
-    // Linked by a request (Kim asked Alex), Kim can be blocked though she can't be found.
-    expect((await act(KIM, 'request', 'alex_k')).status).toBe(200);
+    // Kim (who once hid from search) can be blocked like anyone else.
     expect((await act(ALEX, 'block', 'kim_r')).status).toBe(200);
     // Blocking again is still fine: it is your own block.
     expect((await act(ALEX, 'block', 'kim_r')).status).toBe(200);
@@ -321,10 +315,10 @@ describe('S1: errors say nothing about whether a handle exists, or about a delet
     // Sam's unblock didn't lift Alex's block.
     expect(rows('blocks')).toEqual([{ blocker: ALEX, blocked: SAM }]);
   });
-  it('"handle taken" with the other routes no longer tells a paused person from anyone hidden', async () => {
+  it('"handle taken" with the other routes no longer tells a paused person from a handle nobody has', async () => {
     await hidden();
     for (const what of ['approve', 'block', 'unblock'])
-      same(await act(ALEX, what, 'sam_p'), await act(ALEX, what, 'kim_r'), what);
+      same(await act(ALEX, what, 'sam_p'), await act(ALEX, what, 'nobody_x'), what);
   });
 });
 
@@ -370,16 +364,6 @@ describe('S4: each single-statement guard holds against a change landing between
     const r = await act(ALEX, 'request', 'sam_p', {}, race.db);
     expect(race.fired()).toBe(true);
     same(r, await act(ALEX, 'request', 'nobody_x'), 'not found');
-    expect(rows('follows')).toEqual([]);
-  });
-  it('request: switching off being found meanwhile is respected (the findable check in the INSERT)', async () => {
-    await four();
-    const race = racing(INSERT_FOLLOW, () =>
-      sqlite.prepare('UPDATE profiles SET findable = 0 WHERE user = ?').run(SAM),
-    );
-    const r = await act(ALEX, 'request', 'sam_p', {}, race.db);
-    expect(race.fired()).toBe(true);
-    expect(r.status).toBe(404);
     expect(rows('follows')).toEqual([]);
   });
   it('request: the asker’s own delete landing meanwhile is respected (the asker-still-shown check)', async () => {
@@ -664,8 +648,8 @@ describe('N7: profile and handle look-ups share search’s budget of 30 a minute
     for (let i = 0; i < 30; i++) overLimit(ALEX, 'search');
     const r = await setMe(ALEX, { handle: 'kim_r', name: 'Alex' });
     expect(r.status).toBe(429);
-    expect((await setMe(ALEX, { handle: 'alex_new', name: 'Alex', findable: false })).status).toBe(200);
-    expect((await mine(ALEX)).me).toEqual({ handle: 'alex_new', name: 'Alex', findable: false });
+    expect((await setMe(ALEX, { handle: 'alex_new', name: 'Alex' })).status).toBe(200);
+    expect((await mine(ALEX)).me).toEqual({ handle: 'alex_new', name: 'Alex' });
   });
 });
 

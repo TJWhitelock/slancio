@@ -346,7 +346,7 @@ describe('the rows of a card', () => {
 
 const NONE: SocialState = {
   loaded: true,
-  me: { handle: 'alex_k', name: 'Alex', findable: true },
+  me: { handle: 'alex_k', name: 'Alex' },
   requests: [],
   following: [
     { handle: 'sam_p', name: 'Sam', since: 1 },
@@ -414,7 +414,7 @@ describe('the pages', () => {
     expect(text(html('FriendPage'))).toContain('Kim isn’t sharing anything yet.');
     expect(text(html('FriendPage'))).not.toContain('This week');
   });
-  it('What I share: the defaults before saving, "Never shared" for weight, and search moved here', () => {
+  it('What I share: the defaults before saving, "Never shared" for weight, and no search switch (13 Dec)', () => {
     _setSocialForTest({ ...NONE, share: null });
     const h = html('ShareSheet'),
       t = text(h);
@@ -430,9 +430,9 @@ describe('the pages', () => {
       'The days you hit it, never your meals',
       'Weight and measurements',
       'Never shared',
-      'Let people find me in search',
     ])
       expect(t, s).toContain(s);
+    expect(t).not.toContain('find me in search');
     const on = [...h.matchAll(/role="switch" aria-checked="(true|false)"[^>]*aria-labelledby="([^"]+)"/g)].map(
       (m) => `${m[2]}:${m[1]}`,
     );
@@ -442,7 +442,6 @@ describe('the pages', () => {
       'sh-target-t:true',
       'sh-names-t:false',
       'sh-protein-t:false',
-      'sh-find-t:true',
     ]);
     // Saved: as saved.
     _setSocialForTest({ ...NONE, share: { ...SHARE_OFF, protein: true } });

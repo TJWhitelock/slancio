@@ -34,7 +34,7 @@ import { Group } from './settings/parts.tsx';
 
 /** The letter drawn for someone: their name's first, or a dot. */
 const NOTE =
-  'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share. You can turn off being found in search.';
+  'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share.';
 
 /** Asks the account for your profile and lists (and the cards of the people you follow) when the page opens, and
  *  again when the app comes back to the front. */
@@ -314,6 +314,18 @@ function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
           <b className="clip">{who}</b>
           <small>{dayOf(p.d)}</small>
         </span>
+        {p.own ? (
+          <button
+            type="button"
+            className="iconbtn dots"
+            aria-label={`Options for your post, ${w.title}`}
+            aria-haspopup="dialog"
+            data-opener={`fr-pm-${p.pid}`}
+            onClick={() => openSheet({ k: 'postMenu', pid: p.pid })}
+          >
+            <MoreIcon />
+          </button>
+        ) : null}
       </div>
       <div className="postbody">
         <span className={`adot k-${p.kind === 'w' ? 'gym' : 'study'}`} aria-hidden="true" />
@@ -790,7 +802,7 @@ export function FriendPage(): ReactNode {
       ) : f === null ? (
         <section className="card">
           <h2>This person can’t be found</h2>
-          <small>They may have changed their handle or turned off being found in search.</small>
+          <small>They may have changed their handle.</small>
         </section>
       ) : (
         <>

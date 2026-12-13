@@ -47,8 +47,8 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 - The account always comes from the Access token, never from the request. Every write must come from the same site
   and name the account it is for (`X-Slancio-Account`).
 - Social names people to each other only by @handle and display name. The email each row is keyed on never leaves the
-  server, and no name may hold an @. Search returns only people who can be found, never yourself, anyone blocked
-  either way, or anyone whose deleted data is being kept.
+  server, and no name may hold an @. Search finds anyone (there is no switch for it), but never yourself, anyone
+  blocked either way, or anyone whose deleted data is being kept.
 - The server never reads one person's documents for another. Each person's own app builds their weekly card and sends
   it; the server checks it against an allow-list (`parseCard`), keeps only the areas switched on, and shows it only
   through one permission check (`cards.ts readCards`): to the owner and their approved followers, with no block either

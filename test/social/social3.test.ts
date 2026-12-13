@@ -39,6 +39,7 @@ const TABLES = [
   'posts',
   'kudos',
   'comments',
+  'posts_gone',
 ];
 beforeEach(async () => {
   // The tables are made on first use; the first test makes them.
@@ -435,6 +436,107 @@ describe('comments', () => {
     let last = 0;
     for (let i = 0; i < 21; i++) last = (await comment(ALEX, pid, `Note ${i}`)).status;
     expect(last).toBe(429);
+  });
+});
+
+describe('deleting a post (13 Dec)', () => {
+  const unpost = (who: Who, pid: unknown) => api(who, '/api/social/unpost', { method: 'POST', body: { pid } });
+  it('the owner deletes one post: it goes for everyone, with its kudos and comments', async () => {
+    await samShares();
+    const pid = (await samsWorkout()).pid;
+    await kudos(ALEX, pid);
+    await comment(ALEX, pid, 'Good work');
+    const others = (await feed(SAM)).filter((p) => p.pid !== pid).map((p) => p.pid);
+    expect((await unpost(SAM, pid)).status).toBe(200);
+    expect((await feed(ALEX)).some((p) => p.pid === pid)).toBe(false);
+    expect((await feed(SAM)).map((p) => p.pid)).toEqual(others);
+    expect((await post(SAM, pid)).status).toBe(404);
+    for (const t of ['posts', 'kudos', 'comments'])
+      expect(sqlite.prepare(`SELECT 1 FROM ${t} WHERE pid = ?`).get(pid), t).toBeUndefined();
+  });
+  it('sending the card again doesn’t make it again; the same kind of thing on another day still posts', async () => {
+    await samShares();
+    const pid = (await samsWorkout()).pid;
+    await unpost(SAM, pid);
+    expect((await putCard(SAM, full())).status).toBe(200);
+    expect((await feed(ALEX)).filter((p) => p.handle === 'sam_p' && p.kind === 'w')).toEqual([]);
+    // The note keeps a fingerprint of which post it was: not the workout's name or day (review r1).
+    const notes = sqlite.prepare('SELECT * FROM posts_gone').all() as Record<string, string>[];
+    expect(notes).toHaveLength(1);
+    expect(Object.keys(notes[0] ?? {}).sort()).toEqual(['created', 'key', 'owner']);
+    expect(notes[0]?.key).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(notes)).not.toMatch(/Lower A|\d{4}-\d{2}-\d{2}/);
+    // A different workout later (a new key) posts as usual.
+    const c = full();
+    c.workouts = { n: 4, last: { name: 'Upper B', d: c.week, mins: 40 } };
+    await putCard(SAM, c);
+    expect((await feed(ALEX)).filter((p) => p.handle === 'sam_p' && p.kind === 'w')).toHaveLength(1);
+  });
+  it('nobody else can delete it: a follower, someone blocked, or an unknown id are the same “not found”', async () => {
+    await samShares();
+    await follows(KIM, SAM, 'sam_p', 'kim_r');
+    const pid = (await samsWorkout()).pid;
+    const nobody = await unpost(ALEX, 'f'.repeat(16));
+    expect(nobody.status).toBe(404);
+    expect((await unpost(ALEX, pid)).text).toBe(nobody.text);
+    expect((await unpost(JO, pid)).text).toBe(nobody.text);
+    expect((await unpost(ALEX, 'not a pid')).status).toBe(404);
+    expect((await samsWorkout()).pid).toBe(pid);
+  });
+  it('twice: done, then “not found”; another person’s same workout still posts; paused, refused', async () => {
+    await samShares();
+    await follows(SAM, ALEX, 'alex_k', 'sam_p');
+    await share(ALEX, ALL);
+    await putCard(ALEX, full()); // the very same card: the same keys as Sam's
+    const pid = (await samsWorkout()).pid;
+    expect((await unpost(SAM, pid)).status).toBe(200);
+    expect((await unpost(SAM, pid)).status).toBe(404);
+    expect((await feed(SAM)).some((p) => p.handle === 'alex_k' && p.kind === 'w')).toBe(true);
+    // Paused by a delete: refused, and the post stays.
+    const alexs = (await feed(ALEX)).find((p) => p.own && p.kind === 'w')?.pid as string;
+    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, ALEX);
+    expect((await unpost(ALEX, alexs)).status).toBe(409);
+    expect(sqlite.prepare('SELECT 1 FROM posts WHERE pid = ?').get(alexs)).toBeDefined();
+  });
+  it('a delete that keeps data keeps the note through Restore, so the post still doesn’t come back', async () => {
+    await samShares();
+    await unpost(SAM, (await samsWorkout()).pid);
+    await saveMonth(SAM);
+    await del(SAM);
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeDefined();
+    expect(await _restore(SAM)).toBe(200);
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeDefined();
+    // The card again, as Sam's app sends it after the Restore (with the account as it is now).
+    const tag = (await docsOf(SAM)).user as string;
+    expect((await putCard(SAM, full(), { 'X-Slancio-Account': tag })).status).toBe(200);
+    expect((await feed(ALEX)).filter((p) => p.handle === 'sam_p' && p.kind === 'w')).toEqual([]);
+    // Delete for good now (from the restore card), and a delete with nothing kept: the notes go.
+    await del(SAM);
+    expect(await _eraseKept(SAM)).toBe(200);
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeUndefined();
+    expect((await share(KIM, ALL)).status).toBe(200);
+    expect((await putCard(KIM, full())).status).toBe(200);
+    expect((await unpost(KIM, (await feed(KIM)).find((p) => p.kind === 'w')?.pid as string)).status).toBe(200);
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeDefined();
+    await del(KIM);
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeUndefined();
+  });
+  it('the notes go with the account, and after 8 weeks', async () => {
+    await samShares();
+    await unpost(SAM, (await samsWorkout()).pid);
+    await saveMonth(SAM);
+    await del(SAM, true);
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeUndefined();
+    // Kim deletes one of hers; eight weeks on, the note goes too.
+    await share(KIM, ALL);
+    await putCard(KIM, full());
+    const kims = (await feed(KIM)).find((p) => p.kind === 'w')?.pid as string;
+    expect((await unpost(KIM, kims)).status).toBe(200);
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeDefined();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + (POST_WEEKS * 7 + 1) * 86_400_000);
+    await purgeSocial(db, Date.now());
+    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeUndefined();
   });
 });
 

@@ -185,6 +185,45 @@ test('the feed: a follower sees a finished workout, gives kudos and comments; th
   await b.context().close();
 });
 
+test('deleting your own post: “···” on it, Delete post, gone for you and your followers (13 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const { a, b } = await samWorkedOut(browser, baseURL, 'del');
+  await expect(async () => {
+    await toFeed(a);
+    await expect(app(a).getByRole('article', { name: /^Sam: Finished / })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
+  // Only your own posts have the “···”.
+  await expect(app(a).getByRole('button', { name: 'Options for your post' })).toHaveCount(0);
+  // From the post's own page: deleted, and back to the feed (review r1: it stayed on the page).
+  await toFeed(b);
+  await app(b)
+    .getByRole('article', { name: /^You: Finished / })
+    .getByRole('button', { name: /^Comments/ })
+    .click();
+  await expect(b).toHaveURL(/#friends\/post\//);
+  await app(b)
+    .getByRole('button', { name: /^Options for your post/ })
+    .click();
+  await expect(sheet(b).getByRole('heading', { name: 'Your post' })).toBeVisible();
+  await sheet(b)
+    .getByRole('button', { name: /^Delete post/ })
+    .click();
+  await expect(toast(b)).toContainText('Post deleted');
+  await expect(b).toHaveURL(/#friends$/);
+  await expect(app(b).getByRole('article', { name: /^You: Finished / })).toHaveCount(0);
+  // Opening the app again sends the card again: the post doesn't come back.
+  await b.reload();
+  await toFeed(b);
+  await expect(app(b).getByText(/Workouts, study targets and exams/)).toBeVisible();
+  await toFeed(a);
+  await expect(app(a).getByRole('article', { name: /^Sam: Finished / })).toHaveCount(0);
+  await a.context().close();
+  await b.context().close();
+});
+
 test('Feed | People are tabs: arrow keys move between them, and the choice is kept for the visit', async ({
   browser,
   baseURL,

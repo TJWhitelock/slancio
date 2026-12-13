@@ -43,7 +43,7 @@ export const blockedName = (b: BlockedOne): string => ('left' in b ? LEFT : b.na
 export interface SocialState {
   /** The account has answered at least once in this visit. */
   loaded: boolean;
-  me: { handle: string; name: string; findable: boolean; pic?: number } | null;
+  me: { handle: string; name: string; pic?: number } | null;
   /** While deleted data is kept: Friends is paused (hidden from everyone) until then. */
   paused?: { until: number };
   requests: Person[];
@@ -208,7 +208,7 @@ export function loadSocial(): Promise<void> {
         loaded: true,
         me:
           me && typeof me.handle === 'string' && typeof me.name === 'string'
-            ? { handle: me.handle, name: me.name, findable: me.findable !== false, ...picOf(me.pic) }
+            ? { handle: me.handle, name: me.name, ...picOf(me.pic) }
             : null,
         ...(paused && typeof paused.until === 'number' ? { paused: { until: paused.until } } : {}),
         requests: people(j.requests),
@@ -246,9 +246,9 @@ export function loadSocialSoon(): void {
   void loadSocial();
 }
 
-/** Chooses or changes your handle, name and search setting. True, or why not. */
-export async function saveProfile(handle: string, name: string, findable: boolean): Promise<true | string> {
-  const a = await ask('PUT', '/api/social/me', { handle, name, findable });
+/** Chooses or changes your handle and name. True, or why not. */
+export async function saveProfile(handle: string, name: string): Promise<true | string> {
+  const a = await ask('PUT', '/api/social/me', { handle, name });
   if (a?.status !== 200) return whyNot(a);
   await loadSocial();
   return true;
@@ -541,6 +541,19 @@ export async function addComment(pid: string, text: string): Promise<true | stri
   const a = await ask('POST', '/api/social/comment', { pid, text: c.text });
   if (a?.status !== 200) return postWhyNot(a);
   await againAfter(pid);
+  return true;
+}
+/** Deletes one of your own posts, with its kudos and comments: gone from the feed at once (its page, if open, is left
+ *  by the sheet, and says "can't be seen" if opened again). True, or why not. */
+export async function deletePost(pid: string): Promise<true | string> {
+  const a = await ask('POST', '/api/social/unpost', { pid });
+  if (a?.status !== 200) return postWhyNot(a);
+  social = {
+    ...social,
+    ...(social.feed ? { feed: social.feed.filter((p) => p.pid !== pid) } : {}),
+    ...(social.postFor === pid ? { postFor: undefined, post: undefined } : {}),
+  };
+  emit();
   return true;
 }
 /** Deletes a comment: your own, or one on your own post. True, or why not. */

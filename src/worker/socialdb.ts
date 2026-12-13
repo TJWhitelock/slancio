@@ -105,6 +105,15 @@ const TABLES = [
   )`,
   'CREATE INDEX IF NOT EXISTS comments_pid ON comments (pid)',
   'CREATE INDEX IF NOT EXISTS comments_author ON comments (author)',
+  // A post its owner deleted: which one (owner and key, nothing it held), so sending the card again doesn't make it
+  // again. Kept 8 weeks, as posts are.
+  `CREATE TABLE IF NOT EXISTS posts_gone (
+    owner   TEXT NOT NULL,
+    key     TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    PRIMARY KEY (owner, key)
+  )`,
+  'CREATE INDEX IF NOT EXISTS posts_gone_created ON posts_gone (created)',
 ];
 
 /** How long posts are kept (posts.ts POST_WEEKS), in ms. Here so this file needs nothing from posts.ts. */
@@ -150,8 +159,8 @@ export const showSocial = (user: string): Step[] => [['UPDATE profiles SET until
 
 /** Removing someone from Social: their handle is held for them (as for a changed handle), then their card, what
  *  they shared and their picture, their posts with every kudos and comment on them, their own kudos and comments on
- *  anyone's posts, the profile, every follow to or from them and every block they made go (blocks on them stay).
- *  Each step only when `only` holds, if given. */
+ *  anyone's posts, the notes of posts they deleted, the profile, every follow to or from them and every block they
+ *  made go (blocks on them stay). Each step only when `only` holds, if given. */
 function erase(user: string, owner: string, now: number, only?: Step): Step[] {
   const steps: Step[] = [
     [
@@ -165,6 +174,7 @@ function erase(user: string, owner: string, now: number, only?: Step): Step[] {
     ['DELETE FROM kudos WHERE (giver = ? OR pid IN (SELECT pid FROM posts WHERE owner = ?))', [user, user]],
     ['DELETE FROM comments WHERE (author = ? OR pid IN (SELECT pid FROM posts WHERE owner = ?))', [user, user]],
     ['DELETE FROM posts WHERE owner = ?', [user]],
+    ['DELETE FROM posts_gone WHERE owner = ?', [user]],
     ['DELETE FROM follows WHERE (follower = ? OR followee = ?)', [user, user]],
     // Only their own blocks: one someone else placed on them is that person's, and stays (they are still blocked if
     // they come back).
@@ -188,8 +198,9 @@ export const eraseUnkeptSocial = (user: string, owner: string, now: number): Ste
   erase(user, owner, now, ['NOT EXISTS (SELECT 1 FROM kept WHERE user = ? AND until > ?)', [user, now]]);
 
 /** The scheduled run: everyone whose kept data has run out goes, as for deleting for good (their card, switches,
- *  picture, posts, kudos and comments too; blocks on them stay), in one transaction; posts more than 8 weeks old go,
- *  with their kudos and comments; and handles held for more than 30 days are let go. */
+ *  picture, posts, kudos, comments and deleted-post notes too; blocks on them stay), in one transaction; posts and
+ *  deleted-post notes more than 8 weeks old go, posts with their kudos and comments; and handles held for more than
+ *  30 days are let go. */
 export async function purgeSocial(db: Db, now: number): Promise<void> {
   await ensureSocialTables(db);
   const gone = 'SELECT user FROM profiles WHERE until <= ?';
@@ -217,10 +228,12 @@ export async function purgeSocial(db: Db, now: number): Promise<void> {
       )
       .bind(now, now),
     db.prepare(`DELETE FROM posts WHERE owner IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM posts_gone WHERE owner IN (${gone})`).bind(now),
     // Posts are kept 8 weeks (posts.ts), with their kudos and comments.
     db.prepare('DELETE FROM kudos WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
     db.prepare('DELETE FROM comments WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
     db.prepare('DELETE FROM posts WHERE created <= ?').bind(now - POST_MS),
+    db.prepare('DELETE FROM posts_gone WHERE created <= ?').bind(now - POST_MS),
     db.prepare(`DELETE FROM follows WHERE follower IN (${gone}) OR followee IN (${gone})`).bind(now, now),
     db.prepare(`DELETE FROM blocks WHERE blocker IN (${gone})`).bind(now),
     db.prepare('DELETE FROM profiles WHERE until <= ?').bind(now),

@@ -37,7 +37,7 @@ const NONE: SocialState = {
   blocked: [],
   counts: { requests: 0, following: 0, followers: 0 },
 };
-const ME = { handle: 'alex_k', name: 'Alex', findable: true };
+const ME = { handle: 'alex_k', name: 'Alex' };
 const LINKED: SocialState = {
   ...NONE,
   me: ME,
@@ -228,7 +228,7 @@ describe('the pages', () => {
     expect(t).toContain('Following');
     expect(t).toContain('Followers');
     expect(t).toContain(
-      'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share. You can turn off being found in search.',
+      'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share.',
     );
     const l = labels(h);
     expect(l).toEqual(
@@ -273,9 +273,13 @@ describe('the privacy page', () => {
     expect(t).toContain('Friends, if you use it');
     for (const bit of [
       'The @handle and display name you choose',
-      'whether people can find you in search',
+      'your profile picture if you add one',
       'who you follow or have asked to follow, who follows you, and anyone you’ve blocked',
-      'see only your name, @handle and initial',
+      'can find you by your name or @handle and see only your name, @handle, initial and picture',
+      // Stage 3: posts, kudos and comments, and what you can delete.
+      'kept for 8 weeks, with the kudos and comments your followers give them',
+      'You can delete any of your posts, any comment on them while they’re shared, and your own comments anywhere.',
+      'the database keeps a fingerprint of which post it was for 8 weeks (not what it said)',
       'Nobody is shown your email address',
       'hides you in Friends for those 7 days, and then removes your handle, name, follows and blocks',
       // Review r1: what a delete with nothing kept does (N3), and the 30-day hold on a handle let go (S5).
@@ -290,5 +294,7 @@ describe('the privacy page', () => {
       expect(t).toContain(bit);
     // The hold's owner code is an unsalted hash: nothing calls it anonymous or one-way (review r2).
     expect(t).not.toMatch(/one-way|anonymous/i);
+    // There is no switch for search since 13 Dec, so the page mentions none.
+    expect(t).not.toMatch(/turn off being found|whether people can find you/);
   });
 });
