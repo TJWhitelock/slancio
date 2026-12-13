@@ -5,7 +5,8 @@
 // never leaves the server.
 //   GET  /api/social              your profile (or that Friends is paused after a delete), requests, following,
 //                                  followers, blocked, and the counts
-//   PUT  /api/social/me           { handle, name, findable? }  choose or change your handle, name and search setting
+//   PUT  /api/social/me           { handle, name }  choose or change your handle and name (anyone can find you by
+//                                  either: there is no switch for it since 13 Dec; `findable` from an older app is ignored)
 //   GET  /api/social/search?q=    up to 20 people you may find, by handle or name (two characters at least)
 //   GET  /api/social/p/:handle    one person's name and handle, and where you stand with them; once you follow them
 //                                  (approved), their card for this week (null: nothing shared this week)
@@ -20,6 +21,7 @@
 //   GET  /api/social/feed[?before=<pid>]   { posts }  your posts and those of people you follow (posts.ts)
 //   GET  /api/social/post/:pid    { post, kudos, comments }  one post, with who gave kudos and its comments
 //   POST /api/social/kudos { pid, on } | comment { pid, text } | uncomment { cid }   on a post you may see
+//   POST /api/social/unpost { pid }   deletes one of your own posts
 // Every change comes from this site, for the signed-in account (api.ts checkWrite), and acts only on that person's own
 // follows and blocks, or their own switches and card. Every query uses bound parameters. Search, a profile and trying
 // a handle share a stricter rate limit than the rest, and sending a card has a budget of its own. Every read of a card
@@ -56,7 +58,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const ok = (body: unknown): ApiResult => ({ res: json(200, body) });
 
 type Person = { handle: string; name: string; since?: number; pic?: number | null };
-type Me = { handle: string; name: string; findable: number; until: number | null; pic: number | null };
+type Me = { handle: string; name: string; until: number | null; pic: number | null };
 /** A person's picture version, for a row whose person is in column `col`. */
 const PIC = (col: string) => `(SELECT v FROM pics WHERE pics.user = ${col}) AS pic`;
 /** `pic` only when there is one. */
@@ -74,15 +76,15 @@ const unblocked = (col: string) =>
 
 const readMe = (db: Db, user: string) =>
   db
-    .prepare(`SELECT handle, name, findable, until, ${PIC('profiles.user')} FROM profiles WHERE user = ?`)
+    .prepare(`SELECT handle, name, until, ${PIC('profiles.user')} FROM profiles WHERE user = ?`)
     .bind(user)
     .first<Me>();
 /** Someone by handle, if they are shown to anyone at all. Their key stays here. */
 const shownByHandle = (db: Db, handle: string) =>
   db
-    .prepare(`SELECT user, handle, name, findable FROM profiles WHERE handle = ? AND ${SHOWN}`)
+    .prepare(`SELECT user, handle, name FROM profiles WHERE handle = ? AND ${SHOWN}`)
     .bind(handle)
-    .first<{ user: string; handle: string; name: string; findable: number }>();
+    .first<{ user: string; handle: string; name: string }>();
 
 /** Your own profile, shown: or why you can't act yet (none chosen, or paused while deleted data is kept). */
 async function needMe(db: Db, user: string): Promise<Me | ApiResult> {
@@ -162,7 +164,7 @@ async function mine(db: Db, user: string): Promise<ApiResult> {
     x.handle !== null && x.name !== null ? { handle: x.handle, name: x.name } : { left: true, ref: x.ref },
   );
   return ok({
-    me: withPic({ handle: me.handle, name: me.name, findable: me.findable === 1 }, me.pic),
+    me: withPic({ handle: me.handle, name: me.name }, me.pic),
     requests: await list(`SELECT p.handle, p.name, f.created AS since, ${PIC('p.user')} ${requests}`),
     following: await list(`SELECT p.handle, p.name, f.created AS since, ${PIC('p.user')} ${following}`),
     followers: await list(`SELECT p.handle, p.name, f.created AS since, ${PIC('p.user')} ${followers}`),
@@ -178,13 +180,13 @@ async function setMe(request: Request, db: Db, url: URL, user: string): Promise<
   if (!isHandle(v.handle)) return refuse(400, 'bad handle', 'bad handle');
   const name = socialName(v.name);
   if (name === null) return refuse(400, 'bad name', 'bad name');
-  if (v.findable !== undefined && typeof v.findable !== 'boolean') return refuse(400, 'bad request', 'bad findable');
   const handle = v.handle,
     me = await readMe(db, user);
   if (me && me.until !== null) return refuse(409, 'paused', 'social paused');
   // Trying a handle that isn't already yours says whether it is taken: a look-up, on search's budget.
   if (handle !== me?.handle && overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
-  const findable = typeof v.findable === 'boolean' ? (v.findable ? 1 : 0) : (me?.findable ?? 1);
+  // Everyone can be found (13 Dec): the column stays 1 (older rows may say 0; nothing reads it).
+  const findable = 1;
   const taken = (): ApiResult => refuse(409, 'handle taken', 'handle taken');
   const holder = await db.prepare('SELECT user FROM profiles WHERE handle = ?').bind(handle).first<{ user: string }>();
   if (holder && holder.user !== user) return taken();
@@ -241,10 +243,10 @@ async function setMe(request: Request, db: Db, url: URL, user: string): Promise<
   if (!now && !me) return taken();
   if (!now || now.until !== null) return refuse(409, 'paused', 'social paused');
   if (now.handle !== handle) return taken();
-  return ok({ me: withPic({ handle: now.handle, name: now.name, findable: now.findable === 1 }, now.pic) });
+  return ok({ me: withPic({ handle: now.handle, name: now.name }, now.pic) });
 }
 
-/** GET /api/social/search?q=. Only people who can be found, shown, not you, and with no block either way. */
+/** GET /api/social/search?q=. Anyone shown (everyone can be found), not you, and with no block either way. */
 async function search(db: Db, url: URL, user: string): Promise<ApiResult> {
   if (overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
   const q = searchQuery(url.searchParams.get('q'));
@@ -256,7 +258,7 @@ async function search(db: Db, url: URL, user: string): Promise<ApiResult> {
       `SELECT p.handle, p.name, (SELECT status FROM follows WHERE follower = ? AND followee = p.user) AS status,
          ${PIC('p.user')}
        FROM profiles p
-       WHERE p.findable = 1 AND p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
+       WHERE p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
          AND (instr(p.handle, ?) > 0 OR instr(p.fold, ?) > 0)
        ORDER BY CASE WHEN p.handle = ? THEN 0 WHEN instr(p.handle, ?) = 1 OR instr(p.fold, ?) = 1 THEN 1 ELSE 2 END,
          p.handle
@@ -269,18 +271,16 @@ async function search(db: Db, url: URL, user: string): Promise<ApiResult> {
   });
 }
 
-/** Someone you may see: shown, not you, no block either way, and findable or linked to you by a follow either way. */
+/** Someone you may see: shown, not you, and no block either way (everyone can be found). */
 async function visible(db: Db, user: string, handle: string) {
   return db
     .prepare(
       `SELECT p.user, p.handle, p.name, (SELECT status FROM follows WHERE follower = ? AND followee = p.user) AS status,
          ${PIC('p.user')}
        FROM profiles p
-       WHERE p.handle = ? AND p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
-         AND (p.findable = 1 OR EXISTS (SELECT 1 FROM follows WHERE (follower = p.user AND followee = ?)
-                                                         OR (follower = ? AND followee = p.user)))`,
+       WHERE p.handle = ? AND p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}`,
     )
-    .bind(user, handle, user, user, user, user, user)
+    .bind(user, handle, user, user, user)
     .first<{ user: string; handle: string; name: string; status: string | null; pic: number | null }>();
 }
 
@@ -381,19 +381,16 @@ const hasRow = async (db: Db, follower: string, followee: string, status: 'pendi
     .bind(...[follower, followee, status, ...(since === undefined ? [] : [since])])
     .first());
 
-/** Someone you may block: as for seeing their profile (shown, not you, not blocking you, and found in search or linked
- *  to you by a follow or request either way), or someone you have already blocked. Anyone else is "not found". */
+/** Someone you may block: anyone shown who isn't you and isn't blocking you (as for seeing their profile), or someone
+ *  you have already blocked. Anyone else is "not found". */
 const blockable = (db: Db, user: string, handle: string) =>
   db
     .prepare(
       `SELECT p.user FROM profiles p
        WHERE p.handle = ? AND p.${SHOWN} AND p.user <> ?
-         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocker = p.user AND blocked = ?)
-         AND (p.findable = 1
-              OR EXISTS (SELECT 1 FROM follows WHERE (follower = p.user AND followee = ?) OR (follower = ? AND followee = p.user))
-              OR EXISTS (SELECT 1 FROM blocks WHERE blocker = ? AND blocked = p.user))`,
+         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocker = p.user AND blocked = ?)`,
     )
-    .bind(handle, user, user, user, user, user)
+    .bind(handle, user, user)
     .first<{ user: string }>();
 
 /** POST /api/social/<what> { handle, since? }. */
@@ -426,17 +423,16 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
       (await db.prepare('SELECT COUNT(*) AS n FROM follows WHERE follower = ?').bind(user).first<{ n: number }>())?.n ??
       0;
     if (n >= MAX_FOLLOWING) return refuse(409, 'too many', 'social limit');
-    // In one statement, so a block, a delete or a change of search setting landing meanwhile is still respected.
+    // In one statement, so a block or a delete landing meanwhile is still respected.
     await db
       .prepare(
         `INSERT INTO follows (follower, followee, status, created)
          SELECT ?, p.user, 'pending', ? FROM profiles p
          WHERE p.handle = ? AND p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
            AND EXISTS (SELECT 1 FROM profiles WHERE user = ? AND ${SHOWN})
-           AND (p.findable = 1 OR EXISTS (SELECT 1 FROM follows WHERE follower = p.user AND followee = ?))
          ON CONFLICT(follower, followee) DO NOTHING`,
       )
-      .bind(user, Date.now(), handle, user, user, user, user, user)
+      .bind(user, Date.now(), handle, user, user, user, user)
       .run();
     const now = await visible(db, user, handle);
     if (!now?.status) return notFound();
@@ -444,8 +440,8 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
   }
 
   if (what === 'block') {
-    // Anyone you could see (found in search or not). Ends any follow either way; they are not told. From a list, only
-    // while the follow on that row is still the one between you.
+    // Anyone you could see. Ends any follow either way; they are not told. From a list, only while the follow on that
+    // row is still the one between you.
     const them = await blockable(db, user, handle);
     if (!them) return notFound();
     if (
@@ -514,7 +510,7 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
 }
 
 const CHANGES = new Set(['request', 'cancel', 'approve', 'decline', 'unfollow', 'remove', 'block', 'unblock']);
-const POST_CHANGES = new Set(['kudos', 'comment', 'uncomment']);
+const POST_CHANGES = new Set(['kudos', 'comment', 'uncomment', 'unpost']);
 
 export async function handleSocial(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
   const path = url.pathname,
@@ -555,7 +551,7 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     // A comment can be 280 characters of 4 bytes each.
     const v = await readChange(request, url, user, 2048);
     if (failed(v)) return v;
-    return changePost(db, user, sub.slice(1) as 'kudos' | 'comment' | 'uncomment', v);
+    return changePost(db, user, sub.slice(1) as 'kudos' | 'comment' | 'uncomment' | 'unpost', v);
   }
   if (sub === '/pic')
     return changePic(request, db, url, user, async (d, u) => {

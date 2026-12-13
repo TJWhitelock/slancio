@@ -84,8 +84,12 @@ async function api(
   });
 }
 const j = (r: { text: string }) => JSON.parse(r.text);
-const setMe = (who: Who, handle: string, name: string, findable = true) =>
-  api(who, '/api/social/me', { method: 'PUT', body: { handle, name, findable } });
+/** `findable` as an older app might still send it (ignored since 13 Dec). */
+const setMe = (who: Who, handle: string, name: string, findable?: boolean) =>
+  api(who, '/api/social/me', {
+    method: 'PUT',
+    body: { handle, name, ...(findable === undefined ? {} : { findable }) },
+  });
 const act = (who: Who, what: string, handle: string) =>
   api(who, `/api/social/${what}`, { method: 'POST', body: { handle } });
 const putPic = (who: Who, img: unknown, headers?: Record<string, string>) =>
@@ -264,12 +268,10 @@ describe('who sees it: whoever may see your profile', () => {
     expect((await getPic(SAM, 'alex_k')).status).toBe(404);
     expect((await getPic(KIM, 'alex_k')).status).toBe(200);
   });
-  it('not found in search: only people linked to you by a follow', async () => {
+  it('anyone shown can be seen (everyone can be found since 13 Dec), even after an older app asked to hide', async () => {
     await three();
     await setMe(ALEX, 'alex_k', 'Alex', false);
     await putPic(ALEX, b64(jpeg()));
-    expect((await getPic(KIM, 'alex_k')).status).toBe(404);
-    expect((await act(ALEX, 'request', 'kim_r')).status).toBe(200);
     expect((await getPic(KIM, 'alex_k')).status).toBe(200);
   });
   it('a handle nobody has, and a paused profile, are the same "not found"', async () => {
@@ -340,19 +342,16 @@ describe('who sees it: whoever may see your profile', () => {
     expect((await getPic(SAM, 'alex_k')).bytes).toEqual(k);
     expect((await getPic(SAM, 'alex_3')).bytes).toEqual(a);
   });
-  it('every “not found” is the same answer: nobody, hidden, blocked, or no picture', async () => {
+  it('every “not found” is the same answer: nobody, blocked, or no picture', async () => {
     await three();
     const raw = async (who: Who, handle: string) => {
       const h = new Headers({ 'cf-access-jwt-assertion': jwt[who] as string });
       const r = await worker.fetch(new Request(`${HOST}/api/social/pic/${handle}`, { headers: h }), env);
       return [r.status, await r.text()];
     };
-    await setMe(KIM, 'kim_r', 'Kim', false);
-    await putPic(KIM, b64(jpeg()));
     await putPic(ALEX, b64(jpeg()));
     const nobody = await raw(SAM, 'nobody_zz');
     expect(nobody[0]).toBe(404);
-    expect(await raw(SAM, 'kim_r')).toEqual(nobody);
     expect(await raw(ALEX, 'sam_p')).toEqual(nobody);
     await act(ALEX, 'block', 'sam_p');
     expect(await raw(SAM, 'alex_k')).toEqual(nobody);

@@ -41,9 +41,9 @@ CREATE TABLE IF NOT EXISTS kept (
 );
 CREATE INDEX IF NOT EXISTS kept_until ON kept (until);
 
--- Social, stage 1 (src/worker/socialdb.ts): each person's @handle, display name and whether they can be found in
--- search; who follows whom (asked, or approved); and who has blocked whom. `user`, `follower`, `followee`, `blocker`
--- and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
+-- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name (`findable` is no longer used:
+-- since 13 Dec everyone can be found); who follows whom (asked, or approved); and who has blocked whom. `user`,
+-- `follower`, `followee`, `blocker` and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
 -- people are named to each other only by @handle. `until` is set while the person's deleted data is kept (7 days): the
 -- profile and its follows are hidden from everyone until Restore, and erased with the kept data. The Worker also makes
 -- these tables itself on first use.
@@ -135,3 +135,11 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 CREATE INDEX IF NOT EXISTS comments_pid ON comments (pid);
 CREATE INDEX IF NOT EXISTS comments_author ON comments (author);
+-- A post its owner deleted (13 Dec): which one, so sending the card again doesn't make it again. Kept 8 weeks.
+CREATE TABLE IF NOT EXISTS posts_gone (
+  owner   TEXT NOT NULL,
+  key     TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (owner, key)
+);
+CREATE INDEX IF NOT EXISTS posts_gone_created ON posts_gone (created);

@@ -25,7 +25,7 @@ versions are unaffected.
 
 | Table | Holds |
 |---|---|
-| `profiles (user, handle, name, fold, findable, created, until)` | The @handle (unique), the display name (and `fold`, the name in lower case for search), whether search can find them, and `until`: set while their deleted data is kept, hiding them from everyone |
+| `profiles (user, handle, name, fold, findable, created, until)` | The @handle (unique), the display name (and `fold`, the name in lower case for search), `findable` (no longer used: since 13 Dec everyone can be found, and new rows say 1), and `until`: set while their deleted data is kept, hiding them from everyone |
 | `follows (follower, followee, status, created)` | Who asked to follow whom (`pending`) or was approved (`approved`) |
 | `blocks (blocker, blocked, ref)` | Who has blocked whom. A block ends any follow either way. It stays if the blocked person deletes (it is the blocker's), so they are still blocked if they come back; `ref` is a random id that lets the blocker lift a block on someone who has left without naming them |
 | `held_handles (handle, owner, at)` | A handle someone let go (changed, or removed with their profile) and when, held for 30 days so nobody else can take it; only the last one each person let go. `owner` is an unsalted SHA-256 of the person's key (not the email itself, but not anonymous to anyone who can read the database and guess the email), so only they can take it back |
@@ -68,13 +68,15 @@ Three more tables (`src/worker/socialdb.ts`; read and written in `src/worker/pos
 | `posts (pid, owner, key, kind, d, data, created)` | A post made from the owner's card when their app sends it: a workout finished (`w`), the week's study target hit (`t`), or an exam sat or a plan finished (`x`). `pid` is a random public id; `key` stops the same thing being posted twice; `d` is its day. `created` orders the feed and ends the post after 8 weeks; it is never sent to anyone |
 | `kudos (pid, giver, created)` | Who gave a post kudos (once each) |
 | `comments (cid, pid, author, text, created)` | A comment: one paragraph, at most 280 characters, no links or @ (`src/shared/social.ts` `checkComment`); at most 200 on a post |
+| `posts_gone (owner, key, created)` | A post its owner deleted: `key` is a SHA-256 of the owner and the post's key (so the note doesn't show the workout, plan or exam name or the day, though someone who guessed them could check), so sending the card again doesn't make it again; kept 8 weeks |
 
 Every read goes through one gate (posts.ts `GATE`): the owner or an approved follower, no block either way, both
 shown, the area switched on now, and less than 8 weeks old. Kudos and comments count only from the owner and their
 approved followers, and never from someone blocked either way with the viewer. Routes: `GET /api/social/feed`
-(`?before=<pid>` for the next page), `GET /api/social/post/:pid`, and `POST /api/social/kudos | comment | uncomment`.
+(`?before=<pid>` for the next page), `GET /api/social/post/:pid`, and `POST /api/social/kudos | comment | uncomment | unpost` (unpost: the owner deletes one post, with its kudos and
+comments).
 Deleting removes the person's posts with every kudos and comment on them, and their kudos and comments on anyone's
-posts; the scheduled run ends posts after 8 weeks.
+posts, and their deleted-post notes; the scheduled run ends posts and notes after 8 weeks.
 
 ## A day
 

@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import {
   _setSocialForTest,
   type FeedPost,
+  deletePost,
   giveKudos,
   loadFeed,
   loadPost,
@@ -39,7 +40,7 @@ const text = (h: string): string =>
     .replace(/\s+/g, ' ');
 
 const TODAY = addD(MON, 31); // a Thursday
-const ME = { handle: 'alex_k', name: 'Alex', findable: true };
+const ME = { handle: 'alex_k', name: 'Alex' };
 const BASE: SocialState = {
   loaded: true,
   me: ME,
@@ -283,5 +284,51 @@ describe('talking to the account (review r1)', () => {
     expect(await loadFeed(true)).toBe(true);
     expect(asked).toBe(`/api/social/feed?before=${last}`);
     expect(social.feedMore).toBe(false);
+  });
+});
+
+describe('deleting your own post (13 Dec)', () => {
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  afterEach(() => vi.unstubAllGlobals());
+  it('a “···” only on your own posts, in the feed and on the post page', () => {
+    _setSocialForTest({
+      ...BASE,
+      feed: [post({ pid: 'a'.repeat(16) }), post({ pid: 'b'.repeat(16), handle: 'alex_k', name: 'Alex', own: true })],
+    });
+    const h = html('FriendsPage');
+    expect(h.match(/aria-label="Options for your post, [^"]+"/g)).toEqual([
+      'aria-label="Options for your post, Finished Lower A"',
+    ]);
+    const pid = 'b'.repeat(16);
+    setUi({ morePage: 'friendpost', friend: pid });
+    _setSocialForTest({
+      ...BASE,
+      postFor: pid,
+      post: { post: post({ pid, handle: 'alex_k', name: 'Alex', own: true }), kudos: [], comments: [] },
+    });
+    expect(html('PostPage')).toContain('aria-label="Options for your post, Finished Lower A"');
+  });
+  it('deleted: gone from the feed at once, and the page asks afresh; refused: nothing changes', async () => {
+    const pid = 'c'.repeat(16);
+    _setSocialForTest({
+      ...BASE,
+      feed: [post({ pid, own: true }), post({ pid: 'd'.repeat(16) })],
+      postFor: pid,
+      post: { post: post({ pid, own: true }), kudos: [], comments: [] },
+    });
+    let sent: unknown = null;
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+      sent = { path, body: JSON.parse(String(init.body)) };
+      return json(404, { error: 'not found' });
+    });
+    expect(await deletePost(pid)).toBe('This post can’t be seen any more');
+    expect(social.feed).toHaveLength(2);
+    expect(sent).toEqual({ path: '/api/social/unpost', body: { pid } });
+    vi.stubGlobal('fetch', async () => json(200, { ok: true }));
+    expect(await deletePost(pid)).toBe(true);
+    expect(social.feed?.map((p) => p.pid)).toEqual(['d'.repeat(16)]);
+    // The page is left by the sheet; opened again, it asks afresh (and gets "can't be seen").
+    expect(social.postFor).toBeUndefined();
   });
 });

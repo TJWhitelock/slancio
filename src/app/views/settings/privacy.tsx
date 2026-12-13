@@ -29,17 +29,21 @@ export function Privacy(): ReactNode {
         </small>
         <h2>Friends, if you use it</h2>
         <small>
-          The @handle and display name you choose, whether people can find you in search, who you follow or have asked
-          to follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name
-          or @handle (unless you turn off being found in search) and see only your name, @handle and initial. The people
-          you approve as followers also see what you switch on in What I share, and nothing else: a card for the week
-          that your phone makes from your data and sends to the database, with your finished workouts, your top sets,
-          whether you hit your study target or finished a plan or an exam, and how many days you hit your protein
-          target. The database keeps that card and your switches. Nothing is shared until you switch it on and save, and
-          your weight, measurements and meals are never shared. Nobody is shown your email address. Someone you block
-          isn't told, and neither of you can find the other. If you block someone, the block stays even if they delete
-          their account. If someone blocked you, that block stays after you delete. When you change your handle, the
-          database keeps the handle you gave up, for 30 days, so nobody else can take it straight away.
+          The @handle and display name you choose, your profile picture if you add one, who you follow or have asked to
+          follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name or
+          @handle and see only your name, @handle, initial and picture. The people you approve as followers also see
+          what you switch on in What I share, and nothing else: a card for the week that your phone makes from your data
+          and sends to the database, with your finished workouts, your top sets, whether you hit your study target or
+          finished a plan or an exam, and how many days you hit your protein target. The database keeps that card and
+          your switches. Nothing is shared until you switch it on and save, and your weight, measurements and meals are
+          never shared. From that card come posts in your followers' feed (a finished workout, the week's study target
+          hit, a plan or exam finished), kept for 8 weeks, with the kudos and comments your followers give them. You can
+          delete any of your posts, any comment on them while they're shared, and your own comments anywhere. When you
+          delete a post, the database keeps a fingerprint of which post it was for 8 weeks (not what it said), so it
+          isn't posted again. Nobody is shown your email address. Someone you block isn't told, and neither of you can
+          find the other. If you block someone, the block stays even if they delete their account. If someone blocked
+          you, that block stays after you delete. When you change your handle, the database keeps the handle you gave
+          up, for 30 days, so nobody else can take it straight away.
         </small>
         <h2>Where</h2>
         <small>

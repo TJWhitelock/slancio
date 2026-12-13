@@ -45,6 +45,7 @@ import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } f
 import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 import {
   CommentMenuSheet,
+  PostMenuSheet,
   FriendMenuSheet,
   KudosSheet,
   ShareSheet,
@@ -189,6 +190,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
           ownPost={sh.ownPost}
         />
       );
+    case 'postMenu':
+      return <PostMenuSheet pid={sh.pid} />;
     default: {
       const unhandled: never = sh; // every kind of sheet is handled above
       return unhandled;

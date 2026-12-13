@@ -108,7 +108,8 @@ export type Sheet =
   | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number }
   // Stage 3: who gave kudos to a post, and a comment's options (delete; on your own post, remove its author).
   | { k: 'kudos'; pid: string }
-  | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean };
+  | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean }
+  | { k: 'postMenu'; pid: string };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
@@ -500,6 +501,8 @@ function settle(): void {
   clearTimeout(backTimer);
   while (!goingBack && waiting.length) run(waiting.shift() as () => void);
 }
+/** Runs `f` once the history has settled (after a sheet's close has gone back), as the next change to it. */
+export const afterHistory = (f: () => void): void => later(f);
 /** Goes n entries back, for a change already made on screen. */
 function goBack(n: number): void {
   const h = H();
