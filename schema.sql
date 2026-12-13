@@ -101,3 +101,9 @@ CREATE TABLE IF NOT EXISTS cards (
   data    TEXT NOT NULL,
   updated INTEGER NOT NULL
 );
+-- Profile pictures (src/worker/pics.ts): a small JPEG as base64, and its version.
+CREATE TABLE IF NOT EXISTS pics (
+  user TEXT PRIMARY KEY,
+  img  TEXT NOT NULL,
+  v    INTEGER NOT NULL
+);

@@ -71,6 +71,12 @@ const TABLES = [
     data    TEXT NOT NULL,
     updated INTEGER NOT NULL
   )`,
+  // Profile pictures (pics.ts): the picture (base64 of a small JPEG) and its version (when it was set).
+  `CREATE TABLE IF NOT EXISTS pics (
+    user TEXT PRIMARY KEY,
+    img  TEXT NOT NULL,
+    v    INTEGER NOT NULL
+  )`,
 ];
 
 /** How long a released handle is held for the person who released it. */
@@ -112,8 +118,8 @@ export const hideSocial = (user: string, fallback: number): Step[] => [
 /** Restore: seen again, with everything it had. */
 export const showSocial = (user: string): Step[] => [['UPDATE profiles SET until = NULL WHERE user = ?', [user]]];
 
-/** Removing someone from Social: their handle is held for them (as for a changed handle), then their card and what
- *  they shared, the profile, every follow to or from them and every block they made go (blocks on them stay). Each
+/** Removing someone from Social: their handle is held for them (as for a changed handle), then their card, what
+ *  they shared and their picture, the profile, every follow to or from them and every block they made go (blocks on them stay). Each
  *  step only when `only` holds, if given. */
 function erase(user: string, owner: string, now: number, only?: Step): Step[] {
   const steps: Step[] = [
@@ -123,6 +129,7 @@ function erase(user: string, owner: string, now: number, only?: Step): Step[] {
     ],
     ['DELETE FROM cards WHERE user = ?', [user]],
     ['DELETE FROM shares WHERE user = ?', [user]],
+    ['DELETE FROM pics WHERE user = ?', [user]],
     ['DELETE FROM follows WHERE (follower = ? OR followee = ?)', [user, user]],
     // Only their own blocks: one someone else placed on them is that person's, and stays (they are still blocked if
     // they come back).
@@ -165,6 +172,7 @@ export async function purgeSocial(db: Db, now: number): Promise<void> {
     ...holds,
     db.prepare(`DELETE FROM cards WHERE user IN (${gone})`).bind(now),
     db.prepare(`DELETE FROM shares WHERE user IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM pics WHERE user IN (${gone})`).bind(now),
     db.prepare(`DELETE FROM follows WHERE follower IN (${gone}) OR followee IN (${gone})`).bind(now, now),
     db.prepare(`DELETE FROM blocks WHERE blocker IN (${gone})`).bind(now),
     db.prepare('DELETE FROM profiles WHERE until <= ?').bind(now),

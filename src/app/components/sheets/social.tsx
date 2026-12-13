@@ -14,7 +14,18 @@ import {
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { displayName } from '../../lib/areas.ts';
 import { publishNow } from '../../lib/sharecard.ts';
-import { blockedName, loadShare, saveProfile, saveShare, social, socialAct, unblock } from '../../lib/social.ts';
+import {
+  blockedName,
+  loadShare,
+  savePic,
+  saveProfile,
+  saveShare,
+  social,
+  socialAct,
+  unblock,
+} from '../../lib/social.ts';
+import { makePic } from '../../lib/pics.ts';
+import { Face } from '../Face.tsx';
 import { closeSheet, openSheet, toast } from '../../lib/ui.ts';
 import { RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
@@ -139,6 +150,7 @@ export function SocialSettingsSheet(): ReactNode {
           onClick={() => openSheet({ k: 'socialHandle' })}
         />
       </div>
+      <PicRow />
       {social.blocked.length ? (
         <>
           <h3>Blocked</h3>
@@ -163,6 +175,57 @@ export function SocialSettingsSheet(): ReactNode {
         </>
       ) : null}
     </SheetPage>
+  );
+}
+
+/** Your profile picture: choose a photo (made small and square on this phone, nothing else from it sent), or remove
+ *  it. Anyone who can see your profile sees it. */
+function PicRow(): ReactNode {
+  const me = social.me,
+    [busy, setBusy] = useState(false);
+  if (!me) return null;
+  const run = async (img: Promise<string | null> | null): Promise<void> => {
+    setBusy(true);
+    const made = img === null ? null : await img;
+    if (img !== null && made === null) {
+      setBusy(false);
+      toast('That photo can’t be used. Try another.');
+      return;
+    }
+    const r = await savePic(made);
+    setBusy(false);
+    toast(r === true ? (made === null ? 'Profile picture removed' : 'Profile picture saved') : r);
+  };
+  return (
+    <>
+      <h3>Profile picture</h3>
+      <div className="picrow">
+        <Face name={me.name} handle={me.handle} {...(me.pic ? { pic: me.pic } : {})} size="big" />
+        <div className="acts">
+          <label className={busy ? 'btn tonal busy' : 'btn tonal'}>
+            {me.pic ? 'Change photo' : 'Choose a photo'}
+            <input
+              type="file"
+              accept="image/*"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
+                if (f) void run(makePic(f));
+              }}
+            />
+          </label>
+          {me.pic ? (
+            <button type="button" className="btn tonal" disabled={busy} onClick={() => void run(null)}>
+              Remove
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <small>
+        Anyone who can see your profile sees your picture. Only the picture is sent: not where or when it was taken.
+      </small>
+    </>
   );
 }
 

@@ -22,8 +22,9 @@ export function fakeD1(): { db: Db; sqlite: DatabaseSync } {
               return (st.get(...args) as T | undefined) ?? null;
             },
             async run() {
-              st.run(...args);
-              return { success: true };
+              // As D1 answers: how many rows the statement changed.
+              const r = st.run(...args);
+              return { success: true, meta: { changes: Number(r.changes) } };
             },
           };
           runs.set(s, () => void st.run(...args));

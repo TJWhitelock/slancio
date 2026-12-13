@@ -10,7 +10,8 @@ import { trackingOn, weekOnPlan, weekStats } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
-import { displayName, initialOf } from '../lib/areas.ts';
+import { displayName } from '../lib/areas.ts';
+import { Face } from '../components/Face.tsx';
 import { go, openDay, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
 import { DAY, refocusThen } from '../components/TopBar.tsx';
 import { activityWeeks, type ActivityItem, workoutCount } from '../lib/activity.ts';
@@ -68,9 +69,7 @@ function Profile(): ReactNode {
   return (
     <section className="youprof yme" aria-label="Your account">
       <div className="youhead">
-        <span className="av" aria-hidden="true">
-          {initialOf(name, account) || '·'}
-        </span>
+        <Face name={name} fallback={account} {...(me?.pic ? { handle: me.handle, pic: me.pic } : {})} />
         <span className="lbl">
           {/* Phase L2: the name given at the start, in place of the account's email. */}
           <b className="clip">{name || shownAccount()}</b>
