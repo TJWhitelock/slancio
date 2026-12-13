@@ -44,7 +44,7 @@ import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, r
 import { readCards, readShare, weekNow, writeCard, writeShare } from './cards.ts';
 import { json } from './headers.ts';
 import { changePic, servePic } from './pics.ts';
-import { changePost, readFeed, readPost, recordPosts } from './posts.ts';
+import { changePost, markSeen, readActivity, readFeed, readPost, recordPosts, unseenCount } from './posts.ts';
 import { localNow } from './push.ts';
 import { ensureSocialTables, HOLD_MS, handleOwner } from './socialdb.ts';
 
@@ -170,6 +170,8 @@ async function mine(db: Db, user: string): Promise<ApiResult> {
     followers: await list(`SELECT p.handle, p.name, f.created AS since, ${PIC('p.user')} ${followers}`),
     blocked,
     counts: { requests: await count(requests), following: await count(following), followers: await count(followers) },
+    // How many of the bell's items came since it was last opened (stage 4): the dot on Home and Feed.
+    unseen: await unseenCount(db, user),
   });
 }
 
@@ -424,7 +426,7 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
       0;
     if (n >= MAX_FOLLOWING) return refuse(409, 'too many', 'social limit');
     // In one statement, so a block or a delete landing meanwhile is still respected.
-    await db
+    const made = (await db
       .prepare(
         `INSERT INTO follows (follower, followee, status, created)
          SELECT ?, p.user, 'pending', ? FROM profiles p
@@ -433,10 +435,12 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
          ON CONFLICT(follower, followee) DO NOTHING`,
       )
       .bind(user, Date.now(), handle, user, user, user, user)
-      .run();
+      .run()) as { meta?: { changes?: number } } | null;
     const now = await visible(db, user, handle);
     if (!now?.status) return notFound();
-    return ok({ ok: true, state: stateOf(now.status) });
+    const res = ok({ ok: true, state: stateOf(now.status) });
+    // A new request: the person asked hears of it (stage 4). Asking again changes nothing, so says nothing.
+    return made?.meta?.changes ? { ...res, notify: { to: now.user, kind: 'r' } } : res;
   }
 
   if (what === 'block') {
@@ -530,6 +534,8 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     (sub === '/pic' && (method === 'PUT' || method === 'DELETE')) ||
     (picOf !== undefined && method === 'GET') ||
     (sub === '/feed' && method === 'GET') ||
+    (sub === '/activity' && method === 'GET') ||
+    (sub === '/seen' && method === 'POST') ||
     (pid !== undefined && method === 'GET') ||
     (POST_CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST') ||
     (CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST');
@@ -543,10 +549,23 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
   if (sub === '/cards') return followingCards(db, user);
   if (p !== undefined) return profile(db, user, p);
   if (picOf !== undefined) return pic(db, url, user, picOf);
-  if (sub === '/feed' || pid !== undefined || POST_CHANGES.has(sub.slice(1))) {
+  if (
+    sub === '/feed' ||
+    sub === '/activity' ||
+    sub === '/seen' ||
+    pid !== undefined ||
+    POST_CHANGES.has(sub.slice(1))
+  ) {
     const me = await needMe(db, user);
     if (failed(me)) return me;
     if (sub === '/feed') return readFeed(db, user, url);
+    // The bell (stage 4): what friends did, and opening it.
+    if (sub === '/activity') return readActivity(db, user);
+    if (sub === '/seen') {
+      const v = await readChange(request, url, user, 64);
+      if (failed(v)) return v;
+      return markSeen(db, user, v.upTo);
+    }
     if (pid !== undefined) return readPost(db, user, pid);
     // A comment can be 280 characters of 4 bytes each.
     const v = await readChange(request, url, user, 2048);

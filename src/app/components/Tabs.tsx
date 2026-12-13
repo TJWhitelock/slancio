@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { friendsDot, picUrl, requestsWords, social } from '../lib/social.ts';
+import { friendsDot, picUrl, newWords, social } from '../lib/social.ts';
 import { displayName, initialOf } from '../lib/areas.ts';
 import { account } from '../lib/sync.ts';
 import { go, type Group, groupOf, trackTab, ui } from '../lib/ui.ts';
@@ -40,7 +40,7 @@ export function Tabs(): ReactNode {
           className={`t-home${g === 'home' ? ' on' : ''}`}
           aria-current={g === 'home' ? 'page' : undefined}
           // With requests to answer, it says so (they are on Feed).
-          aria-label={dot ? `Home, ${requestsWords()}` : undefined}
+          aria-label={dot ? `Home, ${newWords()}` : undefined}
           // Home opens on Today (Feed is a segment away).
           onClick={tap('home', () => go('today'))}
         >

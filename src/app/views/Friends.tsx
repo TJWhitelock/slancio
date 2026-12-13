@@ -135,7 +135,7 @@ function Unreachable({ again }: { again: () => void }): ReactNode {
   );
 }
 
-/** Follow requests to answer, with Approve and Decline: on Feed (at the top) and on Friends. */
+/** Follow requests to answer, with Approve and Decline, on Friends (and in Feed's bell: Bell.tsx). */
 function Requests(): ReactNode {
   const s = social;
   return s.requests.length ? (
@@ -167,8 +167,9 @@ function Requests(): ReactNode {
 }
 
 /**
- * Home's Feed (layout D, the owner, 13 Dec): requests to answer at the top, then the posts of the people you follow
- * and your own. Friends (people, search) is its top bar's button. Before a handle is chosen, the card to choose one.
+ * Home's Feed (layout D, the owner, 13 Dec): the posts of the people you follow and your own. The bell (what friends
+ * did, requests included: stage 4) and Friends (people, search) are its top bar's buttons. Before a handle is chosen,
+ * the card to choose one.
  */
 export function FeedTab(): ReactNode {
   useEffect(() => {
@@ -197,10 +198,8 @@ export function FeedTab(): ReactNode {
   ) : !s.me ? (
     <ChooseHandle auto={false} />
   ) : (
-    <>
-      <Requests />
-      <Feed />
-    </>
+    // Just the posts (stage 4): requests waiting are in the bell, and on Friends.
+    <Feed />
   );
 }
 

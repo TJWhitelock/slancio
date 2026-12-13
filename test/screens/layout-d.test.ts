@@ -131,6 +131,7 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
   it('keeps every shortcut, with Friends now on Feed', () => {
     const want = {
       today: ['Plan week'],
+      // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
       gym: ['Workout history', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
@@ -292,5 +293,26 @@ describe('review r2', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('one dot on Feed (stage 4)', () => {
+  it('the Feed segment has it from Today; on Feed itself only the bell does', () => {
+    _setSocialForTest({
+      loaded: true,
+      me: { handle: 'alex_k', name: 'Alex' },
+      requests: [],
+      following: [],
+      followers: [],
+      blocked: [],
+      counts: { requests: 0, following: 0, followers: 0 },
+      unseen: 1,
+    });
+    setUi({ tab: 'today' });
+    expect(html('Segments')).toContain('segdot');
+    expect(html('Segments')).toContain('aria-label="Feed, 1 new notification"');
+    setUi({ tab: 'feed' });
+    expect(html('Segments')).not.toContain('segdot');
+    expect(html('TopBar')).toMatch(/data-opener="tb-bell"[^>]*>.*tbdot/s);
   });
 });

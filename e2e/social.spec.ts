@@ -143,17 +143,18 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(a).toHaveURL(/#feed$/);
 
-  // Sam opens the app: a dot on the Home tab (whichever tab is open), then on Feed, and the request at its top.
-  // Opened on Study (not a tab with Friends on it): the dot still loads.
+  // Sam opens the app: a dot on the Home tab (whichever tab is open), then on Feed and its bell (stage 4); the request
+  // is in the bell and on Friends. Opened on Study (not a tab with Friends on it): the dot still loads.
   await b.goto('/#study');
   await b.reload();
   await expect(b.locator('#tabs .tabdot')).toHaveCount(1);
-  await expect(b.locator('#tabs button.t-home')).toHaveAccessibleName('Home, 1 new request');
+  await expect(b.locator('#tabs button.t-home')).toHaveAccessibleName('Home, 1 new notification');
   await b.locator('#tabs button.t-home').click();
-  await expect(app(b).getByRole('tab', { name: 'Feed, 1 new request' })).toBeVisible();
-  await app(b).getByRole('tab', { name: 'Feed, 1 new request' }).click();
-  // The request is at the top of Feed, and on Friends (whose button has no dot: one is enough, the owner, 13 Dec).
-  await expect(app(b).getByRole('button', { name: 'Approve Alex' })).toBeVisible();
+  await expect(app(b).getByRole('tab', { name: 'Feed, 1 new notification' })).toBeVisible();
+  await app(b).getByRole('tab', { name: 'Feed, 1 new notification' }).click();
+  await expect(bar(b).getByRole('button', { name: 'Notifications, 1 new notification' })).toBeVisible();
+  // Feed itself is just the posts; Friends' button has no dot (one is enough, the owner, 13 Dec).
+  await expect(app(b).getByRole('button', { name: 'Approve Alex' })).toHaveCount(0);
   const friends = bar(b).getByRole('button', { name: 'Friends', exact: true });
   await expect(friends).toBeVisible();
   await expect(friends.locator('.tbdot')).toHaveCount(0);

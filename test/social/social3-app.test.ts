@@ -127,7 +127,7 @@ describe('Friends: Feed | People', () => {
     expect(t).toContain('Following');
     expect(t).not.toContain('Workouts, study targets and exams');
   });
-  it('Home’s Feed puts requests to answer at the top, with Approve and Decline', () => {
+  it('Home’s Feed is just the posts: requests waiting are in the bell and on Friends (stage 4)', () => {
     _setSocialForTest({
       ...BASE,
       requests: [{ handle: 'jo_b', name: 'Jo' }],
@@ -135,8 +135,9 @@ describe('Friends: Feed | People', () => {
       feed: [post({})],
     });
     const h = html('FeedTab');
-    expect(h.indexOf('Approve Jo')).toBeGreaterThan(-1);
-    expect(h.indexOf('Decline Jo')).toBeLessThan(h.indexOf('Lower A'));
+    expect(h).not.toContain('Approve Jo');
+    expect(h).toContain('Lower A');
+    expect(html('FriendsPage')).toContain('Approve Jo');
   });
   it('the feed in groups, newest first, with kudos and comments on each post', () => {
     _setSocialForTest({

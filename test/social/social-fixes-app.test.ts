@@ -47,6 +47,7 @@ const LISTS = {
   followers: [{ handle: 'kim_r', name: 'Kim', since: 200 }],
   blocked: [],
   counts: { requests: 2, following: 1, followers: 1 },
+  unseen: 2,
 };
 const EMPTY_LISTS = {
   me: null,
@@ -202,12 +203,12 @@ describe('N5: another person signing in on the phone', () => {
     social.loadSocialSoon();
     await vi.waitFor(() => expect(social.social.loaded).toBe(true));
     expect(social.friendsDot()).toBe(true);
-    expect(social.friendsLabel()).toBe('Friends, 2 new requests');
+    expect(social.newWords()).toBe('2 new notifications');
     // Sam signs in on this phone.
     await sync.pull();
     expect(sync.account).toBe(SAM);
     expect(social.friendsDot()).toBe(false);
-    expect(social.friendsLabel()).toBe('Friends');
+    expect(social.newWords()).toBe('0 new notifications');
     expect(social.social.loaded).toBe(false);
     expect(social.social.requests).toEqual([]);
     expect(social.social.followers).toEqual([]);

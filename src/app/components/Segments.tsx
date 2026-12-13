@@ -5,7 +5,7 @@
 // to it.
 import type { KeyboardEvent, ReactNode } from 'react';
 import { SegDiet, SegExercise, SegFeed, SegStudy, SegToday } from './icons.tsx';
-import { friendsDot, requestsWords } from '../lib/social.ts';
+import { friendsDot, newWords } from '../lib/social.ts';
 import { areasOn, go, groupOf, GROUP_TITLES, TAB_TITLES, type TabName, ui } from '../lib/ui.ts';
 
 const segId = (t: TabName): string => `seg-${t}`;
@@ -62,8 +62,9 @@ export function Segments(): ReactNode {
     <div className="segtabs" role="tablist" aria-label={GROUP_TITLES[groupOf(tab)]} onKeyDown={onKey}>
       {list.map((t) => {
         const on = t === tab,
-          // Feed says when there are requests to answer (as the Home tab does).
-          withDot = t === 'feed' && dot;
+          // Feed says when something is new (as the Home tab does), until you are on it: there the bell says it
+          // (the owner, 13 Dec: one dot is enough).
+          withDot = t === 'feed' && dot && !on;
         return (
           <button
             type="button"
@@ -73,7 +74,7 @@ export function Segments(): ReactNode {
             aria-selected={on}
             tabIndex={on ? 0 : -1}
             className={on ? 'on' : undefined}
-            aria-label={withDot ? `${TAB_TITLES[t]}, ${requestsWords()}` : undefined}
+            aria-label={withDot ? `${TAB_TITLES[t]}, ${newWords()}` : undefined}
             onClick={() => choose(t)}
           >
             <span className="segi">

@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS push (
   e_sent   TEXT,
   t        INTEGER NOT NULL,
   meals    TEXT, -- meal reminder times (JSON: meal -> "HH:MM")
-  meals_sent TEXT -- the day each meal reminder was last sent (JSON: meal -> date)
+  meals_sent TEXT, -- the day each meal reminder was last sent (JSON: meal -> date)
+  friends  TEXT, -- Friends notifications on (stage 4): letters from "rkc" (requests, kudos, comments); none: off
+  friends_sent TEXT -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 
@@ -143,3 +145,8 @@ CREATE TABLE IF NOT EXISTS posts_gone (
   PRIMARY KEY (owner, key)
 );
 CREATE INDEX IF NOT EXISTS posts_gone_created ON posts_gone (created);
+-- Stage 4 (src/worker/posts.ts): when each person last opened the bell, so what came after counts as new.
+CREATE TABLE IF NOT EXISTS social_seen (
+  user TEXT PRIMARY KEY,
+  at   INTEGER NOT NULL
+);

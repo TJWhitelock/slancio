@@ -99,7 +99,7 @@ export async function goTab(page: Page, name: string): Promise<void> {
   // Drawn before the segments are counted (review r2).
   await expect(bottom).toHaveAttribute('aria-current', 'page');
   if (group === 'You') return;
-  // Feed's name says when requests are waiting ("Feed, 1 new request").
+  // Feed's name says when something is new ("Feed, 1 new notification").
   const seg = page.getByRole('tablist', { name: group }).getByRole('tab', { name: new RegExp(`^${name}(,|$)`) });
   // Track with one area on has no segments: the tab is that area already.
   if (group === 'Track' && !(await page.getByRole('tablist', { name: 'Track' }).count())) return;

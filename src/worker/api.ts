@@ -1,6 +1,7 @@
 // The data API: load all of your documents, save one, delete everything (kept for 7 days, or for good), and restore
 // or erase what was kept (gen.ts). A delete hides the person's Social profile in the same way (socialdb.ts). Every
 // query uses bound parameters, so nothing typed in the app can change the SQL.
+import type { FriendNote } from './push.ts';
 import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
 import { carrySave, needsStored, saveFmt } from '../shared/model/carry.ts';
 import { cleanDoc } from '../shared/model/validate.ts';
@@ -98,6 +99,8 @@ export const _resetLimitsForTest = (): void => hits.clear();
 export interface ApiResult {
   res: Response;
   reason?: string;
+  /** A Friends notification to send once the answer has gone (stage 4: index.ts). */
+  notify?: FriendNote;
 }
 export const refuse = (status: number, error: string, reason: string): ApiResult => ({
   res: json(status, { error }),

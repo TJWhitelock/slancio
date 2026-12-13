@@ -4,6 +4,8 @@ import { TimeField } from '../../components/pickers.tsx';
 import {
   anyOn,
   EVENING,
+  type FriendSwitch,
+  friendsOf,
   loadReminders,
   MEAL_AT,
   type MealSlot,
@@ -45,8 +47,19 @@ const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders =>
   const meals = { ...r.meals };
   if (at) meals[slot] = at;
   else delete meals[slot];
-  return { morning: r.morning, evening: r.evening, meals };
+  return { morning: r.morning, evening: r.evening, meals, friends: r.friends };
 };
+/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
+const FRIENDS: { k: FriendSwitch; t: string; d: string }[] = [
+  { k: 'r', t: 'Follow requests', d: 'New follow request' },
+  { k: 'k', t: 'Kudos on your posts', d: 'New kudos' },
+  { k: 'c', t: 'Comments on your posts', d: 'New comment' },
+];
+/** The switches with `k` on or off, in their order. */
+const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
+  ...r,
+  friends: friendsOf(on ? r.friends + k : r.friends.replace(k, '')),
+});
 
 export function Notify(): ReactNode {
   const [st, setSt] = useState<ReminderState>({ k: 'loading' }),
@@ -180,6 +193,34 @@ export function Notify(): ReactNode {
                         onChange={(v) => void save(withMeal(ready, r.k, v))}
                       />
                     ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <h2 className="over" id="ntf-friends">
+              Friends
+            </h2>
+            <ul className="rows" aria-labelledby="ntf-friends">
+              {FRIENDS.map((r) => {
+                const on = ready.friends.includes(r.k);
+                return (
+                  <li className="row ntf" key={r.k}>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      role="switch"
+                      aria-checked={on}
+                      aria-labelledby={`ntf-f${r.k}`}
+                      aria-describedby={`ntf-f${r.k}-d`}
+                      aria-busy={busy}
+                      onClick={() => void save(withFriend(ready, r.k, !on))}
+                    >
+                      <span className="lbl">
+                        <b id={`ntf-f${r.k}`}>{r.t}</b>
+                        <small id={`ntf-f${r.k}-d`}>“{r.d}”</small>
+                      </span>
+                      <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
+                    </button>
                   </li>
                 );
               })}

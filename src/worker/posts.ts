@@ -277,7 +277,8 @@ export async function changePost(
     const text = commentText(v.text);
     if (text === null) return refuse(400, 'bad comment', 'bad comment');
     if (overLimit(user, 'comment')) return refuse(429, 'too many requests', 'rate limit');
-    if (!(await gate(db, user, v.pid, now))) return notFound();
+    const post = await gate(db, user, v.pid, now);
+    if (!post) return notFound();
     // At most LIST_CAP comments on a post. Only those that show count (13 Dec): from the owner or an approved follower
     // of theirs, shown (not paused by a delete), with no block between them and the owner. (Hidden ones that come back,
     // with a re-approval, an unblock or a restore, can take a post over the limit; its page shows the first LIST_CAP.)
@@ -292,17 +293,119 @@ export async function changePost(
       .bind(v.pid, user, text, now)
       .run()) as { meta?: { changes?: number } } | null;
     if (!r?.meta?.changes) return refuse(409, 'post full', 'too many comments');
-    return ok({ ok: true });
+    // The owner hears of it (stage 4), unless it is their own.
+    return withNote(ok({ ok: true }), post.owner, user, 'c', v.pid);
   }
   if (typeof v.on !== 'boolean') return refuse(400, 'bad request', 'bad kudos');
-  if (!(await gate(db, user, v.pid, now))) return notFound();
-  await db
+  const post = await gate(db, user, v.pid, now);
+  if (!post) return notFound();
+  const k = (await db
     .prepare(
       v.on
         ? 'INSERT INTO kudos (pid, giver, created) VALUES (?, ?, ?) ON CONFLICT DO NOTHING'
         : 'DELETE FROM kudos WHERE pid = ? AND giver = ?',
     )
     .bind(...(v.on ? [v.pid, user, now] : [v.pid, user]))
+    .run()) as { meta?: { changes?: number } } | null;
+  // Only new kudos is news (not one taken back, or given again while still there).
+  return v.on && k?.meta?.changes ? withNote(ok({ ok: true }), post.owner, user, 'k', v.pid) : ok({ ok: true });
+}
+/** A Friends notification for `owner` with the answer (stage 4): never for something people did themselves. */
+const withNote = (r: ApiResult, owner: string, actor: string, kind: 'k' | 'c', pid: string): ApiResult =>
+  owner === actor ? r : { ...r, notify: { to: owner, kind, pid } };
+
+/* ---------- the bell (stage 4, approved 13 Dec) ---------- */
+/** How far back the bell looks for kudos and comments (a request waiting stays until it is answered). */
+export const BELL_MS = 14 * 86_400_000;
+/** The most the bell lists. */
+export const BELL_CAP = 30;
+/** The post's area is still shared by its owner (as the gate asks): a post in one switched off since can't be opened,
+ *  so it isn't listed (review r1). */
+const SHARED = `EXISTS (SELECT 1 FROM shares s WHERE s.user = po.owner
+  AND ((po.kind = 'w' AND s.workouts = 1) OR (po.kind = 't' AND s.target = 1) OR (po.kind = 'x' AND s.names = 1)))`;
+/** What the bell lists for ?1 (the owner), from ?2 (two weeks ago): requests waiting from people shown; kudos and
+ *  comments on their posts from the owner's approved followers who are shown, with no block either way (as the post's
+ *  page shows them), never their own. One row each: kind, who, the post (kudos and comments), the comment, when. */
+const BELL = `
+  SELECT 'r' AS kind, p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user) AS pic,
+         NULL AS pid, NULL AS text, NULL AS pkind, NULL AS pdata, NULL AS pd, f.created AS at
+    FROM follows f JOIN profiles p ON p.user = f.follower AND p.until IS NULL
+   WHERE f.followee = ?1 AND f.status = 'pending'
+  UNION ALL
+  SELECT 'k', p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user),
+         po.pid, NULL, po.kind, po.data, po.d, k.created
+    FROM kudos k JOIN posts po ON po.pid = k.pid JOIN profiles p ON p.user = k.giver
+   WHERE po.owner = ?1 AND k.giver <> ?1 AND k.created > ?2 AND ${SHARED} AND ${PART('k.giver')} AND ${CLEAR('k.giver')}
+  UNION ALL
+  SELECT 'c', p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user),
+         po.pid, c.text, po.kind, po.data, po.d, c.created
+    FROM comments c JOIN posts po ON po.pid = c.pid JOIN profiles p ON p.user = c.author
+   WHERE po.owner = ?1 AND c.author <> ?1 AND c.created > ?2 AND ${SHARED} AND ${PART('c.author')} AND ${CLEAR('c.author')}`;
+interface BellRow {
+  kind: 'r' | 'k' | 'c';
+  handle: string;
+  name: string;
+  pic: number | null;
+  pid: string | null;
+  text: string | null;
+  pkind: string | null;
+  pdata: string | null;
+  pd: string | null;
+  at: number;
+}
+/** What the bell says of the post: a workout's name, an exam's; a study target's plan names never (as on the feed
+ *  while names are off), just that it was hit. */
+function bellData(kind: string | null, raw: string | null): Record<string, unknown> {
+  if (kind === 't' || !raw) return {};
+  try {
+    const d = JSON.parse(raw) as unknown;
+    return d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+/** When `user` last opened the bell (0: never). */
+const seenAt = async (db: Db, user: string): Promise<number> =>
+  (await db.prepare('SELECT at FROM social_seen WHERE user = ?').bind(user).first<{ at: number }>())?.at ?? 0;
+/** How many of the bell's items came after it was last opened (for the dot, on Friends' own answer). */
+export async function unseenCount(db: Db, user: string, now = Date.now()): Promise<number> {
+  const r = await db
+    .prepare(`SELECT COUNT(*) AS n FROM (${BELL}) WHERE at > ?3`)
+    .bind(user, now - BELL_MS, await seenAt(db, user))
+    .first<{ n: number }>();
+  return Math.min(r?.n ?? 0, BELL_CAP);
+}
+/** GET /api/social/activity: the bell's items, newest first, and when it was last opened. */
+export async function readActivity(db: Db, user: string, now = Date.now()): Promise<ApiResult> {
+  if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  const { results } = await db
+    .prepare(`SELECT * FROM (${BELL}) ORDER BY at DESC LIMIT ${BELL_CAP}`)
+    .bind(user, now - BELL_MS)
+    .all<BellRow>();
+  const items = results.map((x) => ({
+    kind: x.kind,
+    handle: x.handle,
+    name: x.name,
+    ...(typeof x.pic === 'number' ? { pic: x.pic } : {}),
+    ...(x.pid ? { pid: x.pid, post: { kind: x.pkind, d: x.pd, data: bellData(x.pkind, x.pdata) } } : {}),
+    ...(x.text ? { text: x.text } : {}),
+    // To the minute: "5 min ago" needs no more (review r1).
+    at: Math.floor(x.at / 60_000) * 60_000,
+  }));
+  return ok({ items, seen: await seenAt(db, user) });
+}
+/** POST /api/social/seen { upTo }: the bell was opened, and what it showed, up to `upTo` (the newest item's time) is
+ *  seen. Anything that came after it was loaded stays new (review r1). Never later than now, and never back. */
+export async function markSeen(db: Db, user: string, upTo: unknown, now = Date.now()): Promise<ApiResult> {
+  if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
+  if (typeof upTo !== 'number' || !Number.isFinite(upTo) || upTo < 0) return refuse(400, 'bad request', 'bad seen');
+  // The list gives times to the minute: the end of that minute, so the item itself counts as seen.
+  const at = Math.min(now, Math.floor(upTo / 60_000) * 60_000 + 59_999);
+  await db
+    .prepare(
+      'INSERT INTO social_seen (user, at) VALUES (?, ?) ON CONFLICT(user) DO UPDATE SET at = MAX(social_seen.at, excluded.at)',
+    )
+    .bind(user, at)
     .run();
   return ok({ ok: true });
 }

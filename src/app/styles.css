@@ -1300,6 +1300,19 @@ html:has(#app > .segtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,cal
 .frfind input[type=search]{-webkit-appearance:none;appearance:none;background:var(--fill);border:0;border-radius:var(--r-ctl);padding:var(--s3) var(--s3) var(--s3) calc(var(--s3) + 28px);min-width:0;width:100%;min-height:var(--tap);font-size:max(var(--t3),16px);color:var(--ink)}
 .frrow .lbl{min-width:0}
 .frbtns{display:flex;gap:var(--s2);flex:none}
+/* Stage 4: Feed's bell and its small box at the top right, under the top bar. */
+.bellwrap{display:contents}
+.bellbox{position:absolute;top:calc(100% + 4px);right:var(--s2);z-index:6;width:min(360px,calc(100vw - 2 * var(--s2)));max-height:min(70dvh,520px);overflow:auto;overscroll-behavior:contain;background:var(--surface);border-radius:var(--r-card);box-shadow:var(--e2);padding:var(--s1)}
+.bellbox:focus{outline:none}
+.bellbox ul{margin:0;padding:0;list-style:none}
+.bellbox li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:var(--s1);border-radius:var(--r-ctl)}
+.bellbox li.new{background:var(--accent-soft)}
+.bellbox .bellrow{flex:1 1 180px;min-width:0;min-height:var(--tap);display:flex;align-items:center;gap:var(--s3);padding:var(--s1);border:0;background:none;color:inherit;text-align:left;font:inherit}
+.bellbox .bellrow .lbl{display:flex;flex-direction:column;min-width:0}
+.bellbox .bellwhat{font-size:var(--t-sub);overflow-wrap:break-word}
+.bellbox .bellrow small{color:var(--ink2);font-size:var(--t-cap)}
+.bellbox .frbtns{margin-left:auto}
+.bellnone{margin:0;padding:var(--s3);color:var(--ink2);font-size:var(--t-sub)}
 /* A request's two buttons go under the name when the row is too narrow for both and the name (320px). */
 .frwrap{flex-wrap:wrap}
 .frwrap .lbl{flex:1 1 5em;min-width:5em}
