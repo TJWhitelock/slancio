@@ -20,7 +20,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   return page;
 }
 
-test('correct the time of a ticked study block', async ({ browser, baseURL }) => {
+test('correct the time of a ticked study block', { tag: '@smoke' }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Today")');

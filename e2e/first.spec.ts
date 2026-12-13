@@ -4,10 +4,9 @@ import { test, expect } from '@playwright/test';
 import { openSettings } from './shell.ts';
 import { pickDate } from './pick.ts';
 
-test('a new person builds a plan that runs until their exam, and can change its length later', async ({
-  browser,
-  baseURL,
-}) => {
+test('a new person builds a plan that runs until their exam, and can change its length later', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: 'first@example.com', url: baseURL }]);

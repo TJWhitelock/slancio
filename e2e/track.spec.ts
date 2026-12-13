@@ -47,10 +47,9 @@ async function ringKey(page: Page): Promise<string[]> {
   return page.locator('ul.ringkey li b').allInnerTexts();
 }
 
-test('switching Exercise off hides the Exercise tab, the workout and its part of the ring; on brings them back', async ({
-  browser,
-  baseURL,
-}) => {
+test('switching Exercise off hides the Exercise tab, the workout and its part of the ring; on brings them back', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await withPlan(browser, baseURL);
   await trackPage(page);

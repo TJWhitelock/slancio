@@ -49,7 +49,7 @@ async function phone(
   return [ctx, page];
 }
 
-test('the whole app, end to end', async ({ browser, baseURL }) => {
+test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const errors: string[] = [];
   const alex = 'alex@example.com',

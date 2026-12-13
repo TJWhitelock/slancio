@@ -34,7 +34,7 @@ import { Train } from './views/train/Home.tsx';
 import { Workout } from './views/train/Workout.tsx';
 import { Food } from './views/Food.tsx';
 import { YouTab } from './views/You.tsx';
-import { More } from './views/more/index.tsx';
+import { More } from './views/settings/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
 // The tabs keep their old ids (gym for Exercise, food for Diet) so saved state still reads. You is the fifth (the

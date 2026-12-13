@@ -20,7 +20,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | `src/app/lib/` | App state and logic, with no React | `src/shared`, other `lib` files |
 | `src/app/lib/changes/` | Every change to the data, one file per area. Each takes the day it changes and returns an outcome; none touches the screen | `docs.ts`, `plan.ts`, `src/shared` |
 | `src/app/components/`, `src/app/views/` | React. `views/` are the five tabs and setup; `components/sheets/` are the edit forms | anything in `src/app/lib` |
-| `test/` | Unit and server tests (Vitest), one file per module | |
+| `test/` | Unit and server tests (Vitest), in a folder per area (data, exercise, study, diet, goals, screens, social, server) | |
 | `e2e/` | The whole app in a real browser (Playwright), with a made-up profile | |
 
 ## App modules (`src/app/lib`)
@@ -63,7 +63,7 @@ image, on developers' machines and in CI alike. The image is built on the shared
 [dev-base](https://github.com/TJWhitelock/dev-base) image, pinned to one exact build, and runs as a non-root user
 with no extra privileges. The CLI CI uses to start it is installed from its own lockfile
 (`tools/devcontainer-cli/`), and the image's test browser from `.devcontainer/playwright/`.
-`test/toolchain.test.ts` keeps those versions in step and the container's hardening in place.
+`test/server/toolchain.test.ts` keeps those versions in step and the container's hardening in place.
 
 CI (`ci.yml`) scans the whole history for secrets, lints, type checks, runs the unit and browser tests, checks
 package signatures and known vulnerabilities, and produces an SBOM. CodeQL and the OpenSSF Scorecard run alongside.

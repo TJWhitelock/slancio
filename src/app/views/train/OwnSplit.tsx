@@ -28,7 +28,7 @@ import { NavBar } from '../../components/NavBar.tsx';
 import { ChevronDown, ChevronUp, Grip } from '../../components/icons.tsx';
 import { MoreIcon } from '../../components/ui.tsx';
 import { DayPicker } from '../onboarding/fields.tsx';
-import { daysText } from '../more/trainer.tsx';
+import { daysText } from '../settings/trainer.tsx';
 
 /** Where a drag came from: an exercise of a day, or the library. */
 type Src = { day: string; i: number } | { lib: string };

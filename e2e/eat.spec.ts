@@ -21,7 +21,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   return page;
 }
 
-test('Eat shows protein this week and all five of today’s bars', async ({ browser, baseURL }) => {
+test('Eat shows protein this week and all five of today’s bars', { tag: '@smoke' }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const week = page.getByRole('region', { name: 'Protein this week' });

@@ -24,7 +24,7 @@ import { NavBar } from '../components/NavBar.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
 import { Gear, Search } from '../components/icons.tsx';
 import { MoreIcon } from '../components/ui.tsx';
-import { Group } from './more/parts.tsx';
+import { Group } from './settings/parts.tsx';
 
 /** The letter drawn for someone: their name's first, or a dot. */
 const initial = (name: string): string => initialOf(name, '') || '·';

@@ -55,7 +55,7 @@ export const MAC = {
 export type MacKey = keyof typeof MAC;
 
 // Colour palettes. Each sets every colour the app uses; plan, train, eat and move are the day ring's four parts.
-// Plain #rrggbb only (test/look.test.ts checks this and the 4.5:1 contrast of text and buttons).
+// Plain #rrggbb only (test/screens/look.test.ts checks this and the 4.5:1 contrast of text and buttons).
 // Values are the design review's "Quiet Ledger" roles (section 3.2). Surfaces are told apart by colour steps, not
 // outlines: bg (page) → surface (lists, tiles, sheets) → fill (inputs, tonal buttons) → fill-2 (pressed, tracks).
 // card is kept as another name for surface so older rules keep working. ink-3 is for non-text marks only. bar is the

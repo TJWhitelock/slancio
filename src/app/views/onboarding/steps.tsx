@@ -9,8 +9,8 @@ import { toast } from '../../lib/ui.ts';
 import { Input } from '../../components/ui.tsx';
 
 import { Num, Suggest } from './fields.tsx';
-import { AreaChoices } from '../more/track.tsx';
-import { SplitChoice, TrainerQuestions } from '../more/trainer.tsx';
+import { AreaChoices } from '../settings/track.tsx';
+import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
 export type SetAnswer = <K extends keyof SetupAnswers>(k: K, v: SetupAnswers[K]) => void;

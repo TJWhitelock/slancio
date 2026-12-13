@@ -1133,7 +1133,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){.dragghost{transition:none}}
 .cphero > p.hsub{margin:0;color:var(--ink2);font-size:var(--t-sub);line-height:calc(20 / 15)}
 /* Phase L5: study plans each have a shade (lib/studyview.ts SHADE_NAMES): 3:1 or more on the card, the page and the
-   fill, light and dark (test/studyui-L5.test.ts). .sh0 is the Study colour. */
+   fill, light and dark (test/study/study-screens.test.ts). .sh0 is the Study colour. */
 :root{--sh0:#5d45b8;--sh1:#7b5fd0;--sh2:#0e7482;--sh3:#b3471c;--sh4:#2f5bc7;--sh5:#8a5a00}
 :root[data-mode="dark"]{--sh0:#a993f5;--sh1:#cdbdff;--sh2:#5cc8d6;--sh3:#f2936b;--sh4:#7fa2f5;--sh5:#e6b955}
 @media (prefers-color-scheme: dark){:root:not([data-mode]){--sh0:#a993f5;--sh1:#cdbdff;--sh2:#5cc8d6;--sh3:#f2936b;--sh4:#7fa2f5;--sh5:#e6b955}}

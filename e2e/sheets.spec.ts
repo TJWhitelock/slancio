@@ -60,10 +60,9 @@ async function steadyBox(l: Locator): Promise<{ x: number; y: number; width: num
 const fixtureRow = (p: Page) => p.locator('ul.timeline li.row', { hasText: MARK.block }).first();
 const menuOf = (p: Page) => fixtureRow(p).getByRole('button', { name: `Options for ${MARK.block}` });
 
-test('a sheet has Cancel and Save at the top, and drags down to close from its grabber or header', async ({
-  browser,
-  baseURL,
-}) => {
+test('a sheet has Cancel and Save at the top, and drags down to close from its grabber or header', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheet@example.com');
   await toTab(page, 'Today');

@@ -12,7 +12,7 @@ description = "A real D1 database id in a Wrangler config. Database ids come fro
 regex = '''database_id"\s*:\s*"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"'''
 keywords = ["database_id"]
 [[rules.allowlists]]
-description = "The made-up id used by test/deploy-config.test.ts"
+description = "The made-up id used by test/server/deploy-config.test.ts"
 regexes = ['''66666666-7777-8888-9999-000000000000''']
 
 [[rules]]

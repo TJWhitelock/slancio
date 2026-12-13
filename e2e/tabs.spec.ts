@@ -27,7 +27,10 @@ async function open(browser: Browser, baseURL: string, user: string, data: boole
   return page;
 }
 
-test('Study and Diet each lead with one hero and number tiles; Trends has none', async ({ browser, baseURL }) => {
+test('Study and Diet each lead with one hero and number tiles; Trends has none', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'herodata@example.com', true);
   const hero = page.locator('#app .hero');

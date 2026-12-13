@@ -90,10 +90,9 @@ async function finishAWorkout(page: Page): Promise<void> {
 const NOTHING = (name: string) =>
   `${name} isn’t sharing anything yet. When ${name} turns sharing on, their week shows here.`;
 
-test('nothing until saved; a finished workout reaches a follower; switched off it is gone at once; unfollowed, nothing', async ({
-  browser,
-  baseURL,
-}) => {
+test('nothing until saved; a finished workout reaches a follower; switched off it is gone at once; unfollowed, nothing', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const a = await open(browser, baseURL, 'sharea@example.com', 'Alex');
   const b = await open(browser, baseURL, 'shareb@example.com', 'Sam');

@@ -16,7 +16,7 @@ import { go } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
-import { daysText, onChooseSplit, SplitChoice, startAnswers } from '../more/trainer.tsx';
+import { daysText, onChooseSplit, SplitChoice, startAnswers } from '../settings/trainer.tsx';
 
 /** The split (or programme) in use today in a few words: "Upper/lower 4", "Your own", or a programme's name. Read
  *  through the dated plan, so a change dated later doesn't show early. */

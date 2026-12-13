@@ -12,7 +12,7 @@ import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
 import { Acc, RowBtn, Tile } from '../components/ui.tsx';
-import { Group } from './more/parts.tsx';
+import { Group } from './settings/parts.tsx';
 import { Ghost, NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { MacroSection } from './Progress.tsx';
 import { NavBar } from '../components/NavBar.tsx';

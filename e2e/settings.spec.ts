@@ -42,7 +42,7 @@ const saved = (p: Page) =>
     return j.docs?.cfg?.data?.settings ?? {};
   });
 
-test('the hub: grouped rows with their values, Appearance, Add to Calendar and Sign out', async ({
+test('the hub: grouped rows with their values, Appearance, Add to Calendar and Sign out', { tag: '@smoke' }, async ({
   browser,
   baseURL,
 }) => {

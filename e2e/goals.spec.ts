@@ -56,10 +56,9 @@ async function lineOn(p: Page, tab: 'exercise' | 'study' | 'today'): Promise<Loc
   return tab === 'study' ? p.locator('#app .plancard .pline > span').first() : p.locator('#app .topbar');
 }
 
-test('goals: ongoing by default; Settings → Goals makes training dated and back with Undo, and past days keep theirs', async ({
-  browser,
-  baseURL,
-}) => {
+test('goals: ongoing by default; Settings → Goals makes training dated and back with Undo, and past days keep theirs', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(
     browser,

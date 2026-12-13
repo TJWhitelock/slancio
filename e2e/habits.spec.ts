@@ -25,7 +25,10 @@ async function habitsPage(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
 }
 
-test('add a counted habit, log it on Today, change it, and remove it with Undo', async ({ browser, baseURL }) => {
+test('add a counted habit, log it on Today, change it, and remove it with Undo', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'habits@example.com');
   await habitsPage(page);

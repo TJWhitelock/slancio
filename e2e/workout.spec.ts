@@ -48,10 +48,9 @@ async function type(box: ReturnType<typeof kg>, v: string): Promise<void> {
   await box.press('Enter');
 }
 
-test('the set table: a weight typed once fills the sets to come, a finished set carries into the next, and last time is one tap away', async ({
-  browser,
-  baseURL,
-}) => {
+test('the set table: a weight typed once fills the sets to come, a finished set carries into the next, and last time is one tap away', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   // Monday last week, in the evening: Fixturelift Alpha, one set of hip thrusts at 40 kg × 9.
   const page = await open(browser, baseURL, 'carry@example.com', day(-7, 18, 10));
@@ -545,7 +544,7 @@ test('a workout chosen for a day still to come (by an older version) is only pla
   await expect(mode(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Set 1 done' })).toHaveCount(0);
   // Tuesday's Exercise page (L1 r1b #1), from its row under the schedule: planned, with Cancel. (A workout day's row
-  // menu offers "Clear the chosen workout" too: review-L1-r1.test.ts.)
+  // menu offers "Clear the chosen workout" too: test/screens/layout-fixes.test.ts.)
   const row = page.locator('#app .daypages').getByRole('button', { name: /^Exercise/ });
   await expect(row).toContainText('planned');
   await row.click();
