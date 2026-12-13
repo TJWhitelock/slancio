@@ -233,7 +233,7 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
    under the status bar; the body scrolls under the header. */
 /* The scrim takes no pan (the page behind must not scroll) but still lets people pinch to zoom; the grabber and
    header take no touch gestures at all, as they are dragged. */
-.sheet{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;z-index:10;overscroll-behavior:contain;touch-action:pinch-zoom}
+.sheet{position:fixed;inset:var(--kbt,0px) 0 var(--kb,0px);display:none;align-items:flex-end;justify-content:center;z-index:10;overscroll-behavior:contain;touch-action:pinch-zoom}
 .sheet.on{display:flex}
 /* The scrim is a layer of its own, so a drag fades it by opacity (--scrim, set by frame.tsx) without repainting. */
 .sheet::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.4);opacity:var(--scrim,1);transition:opacity var(--scrim-t,var(--d2)) var(--ease-out);animation:fade var(--d2) var(--ease-out)}
@@ -242,8 +242,8 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 .sheet.out::before{animation:fadeout var(--d2) var(--ease-in-out) forwards}
 .sheet.out .in{animation:down var(--d2) var(--ease-in-out) forwards}
 @keyframes down{to{transform:translateY(100%)}}
-.sheet .in{position:relative;background:var(--surface);box-shadow:var(--e2);width:100%;max-width:520px;border-radius:var(--r-sheet) var(--r-sheet) 0 0;display:flex;flex-direction:column;max-height:60dvh;overflow:hidden;animation:up var(--d3) var(--ease-out)}
-.sheet .in:has(> .spage.full){height:calc(100dvh - env(safe-area-inset-top) - 12px);max-height:none}
+.sheet .in{position:relative;background:var(--surface);box-shadow:var(--e2);width:100%;max-width:520px;border-radius:var(--r-sheet) var(--r-sheet) 0 0;display:flex;flex-direction:column;max-height:min(60dvh,100%);overflow:hidden;animation:up var(--d3) var(--ease-out)}
+.sheet .in:has(> .spage.full){height:min(calc(100dvh - env(safe-area-inset-top) - 12px),calc(100% - 12px));max-height:none}
 @keyframes up{from{transform:translateY(100%)}}
 .sheet .grab{flex:none;height:13px;display:flex;justify-content:center;align-items:flex-end;touch-action:none;cursor:grab}
 .sheet .grab::before{content:"";width:36px;height:5px;border-radius:var(--r-full);background:var(--ink-3);opacity:.5}

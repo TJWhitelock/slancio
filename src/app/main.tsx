@@ -7,6 +7,7 @@ import { bootTimeout, loadPhoneCopy, pull, pushAll } from './lib/sync.ts';
 import { followHash, hashOf, onPop, startHistory, ui } from './lib/ui.ts';
 import { applyLook } from './lib/theme.ts';
 import { startSharing } from './lib/sharecard.ts';
+import { watchKeyboard } from './lib/keyboard.ts';
 import './styles.css';
 
 if (window.top !== window.self) {
@@ -14,6 +15,8 @@ if (window.top !== window.self) {
 } else {
   loadPhoneCopy();
   startHistory();
+  // Sheets above the on-screen keyboard (iPhone Safari and Android Chrome lay it over the page).
+  watchKeyboard();
   const root = document.getElementById('root');
   if (root)
     createRoot(root).render(
