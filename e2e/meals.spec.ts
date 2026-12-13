@@ -24,7 +24,7 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   const page = await open(browser, baseURL, 'mealweek@example.com');
   // Meal ideas are on Eat, under the day's meals; the answers they follow are the meal preferences (Phase I).
   await toTab(page, 'Diet');
-  await page.locator('#app > :not(.topbar)').getByRole('button', { name: 'Meal ideas', exact: true }).click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
   await page.getByRole('button', { name: /^Meal preferences/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Meal preferences' })).toBeVisible();
@@ -71,10 +71,8 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
     new RegExp(lunch.map((x) => x.replace(/[()]/g, '.')).join('|')),
   );
   // The shopping list: grouped by aisle, and ticks are kept on this phone.
-  await page
-    .locator('#app > :not(.topbar)')
-    .getByRole('button', { name: /^Shopping list/ })
-    .click();
+  // From the top bar (13 Dec: the one way in).
+  await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeVisible();
   // The next seven days' ideas, grouped by aisle, never meat.
   await expect(page.getByRole('heading', { name: 'Fruit and veg' })).toBeVisible();

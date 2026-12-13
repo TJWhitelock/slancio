@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { tabShown } from '../lib/plan.ts';
+import { friendsDot, requestsWords } from '../lib/social.ts';
 import { displayName, initialOf } from '../lib/areas.ts';
 import { account } from '../lib/sync.ts';
 import { go, type TabName, ui } from '../lib/ui.ts';
 
 /** The tabs (the owner's navigation, 11 Dec): Today, an area tab for each area switched on, and You, always last, with
  *  the person's initial as its icon. Settings is not a tab: it opens from You's top bar, and the bar is hidden while it
- *  is open. Social, to come, goes behind Today's top bar, not here. */
+ *  is open. Friends opens from You's top bar too (13 Dec), so a follow request to answer puts a dot on You. */
 const TABS: { t: TabName; l: string; icon: ReactNode }[] = [
   { t: 'today', l: 'Today', icon: <path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5" /> },
   { t: 'gym', l: 'Exercise', icon: <path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11" /> },
@@ -37,6 +38,7 @@ function toTop(): void {
 }
 
 export function Tabs(): ReactNode {
+  const dot = friendsDot();
   return (
     <nav id="tabs" aria-label="Sections">
       <div>
@@ -59,11 +61,14 @@ export function Tabs(): ReactNode {
           type="button"
           className={`t-you${ui.tab === 'you' ? ' on' : ''}`}
           aria-current={ui.tab === 'you' ? 'page' : undefined}
+          // With requests to answer, it says so (Friends is on You's top bar).
+          aria-label={dot ? `You, ${requestsWords()}` : undefined}
           onClick={() => (ui.tab === 'you' ? toTop() : go('you'))}
         >
           {/* The initial (or a person, with no name or account to take one from) is drawn, not read: the tab says You. */}
           <span className="avt" aria-hidden="true">
             {initialOf(displayName(), account) || <MeIcon />}
+            {dot ? <span className="tabdot" /> : null}
           </span>
           You
         </button>

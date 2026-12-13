@@ -1,4 +1,4 @@
-// Social (the approved designs): Friends, from Today's top bar (#friends), with a line for each person you follow from
+// Social (the approved designs): Friends, from You's top bar (#friends), with a line for each person you follow from
 // their weekly card; Find people (#friends/find); and someone's profile (#friends/p/<handle>): before you follow them,
 // their name and Request to follow; once they approve you, their week as they choose to share it (stage 2). People
 // find each other by name or @handle and ask to follow; each one is approved.

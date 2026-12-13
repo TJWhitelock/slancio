@@ -71,10 +71,7 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
 
   // The chevron goes back the same way, to where the page was opened from: the shopping list from Eat goes back to Eat.
   await page.click('#tabs button:has-text("Diet")');
-  await page
-    .locator('#app > :not(.topbar)')
-    .getByRole('button', { name: /^Shopping list/ })
-    .click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
   await expect(title(page, 'Shopping list')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/shopping$/);
   await page.getByRole('button', { name: 'Back to Diet' }).click();
@@ -247,8 +244,8 @@ test('closing a page puts the focus back on the button that opened it, and Done 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Diet")');
-  // The row under the meals (the top bar's shortcut has its own test: navyou.spec.ts).
-  const shop = page.locator('#app > :not(.topbar)').getByRole('button', { name: /^Shopping list/ });
+  // The top bar's shortcut (13 Dec: the one way in).
+  const shop = page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' });
   await shop.click();
   await expect(title(page, 'Shopping list')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Diet' }).click();

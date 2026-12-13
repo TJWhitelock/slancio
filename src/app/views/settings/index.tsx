@@ -71,16 +71,7 @@ import * as A from '../../lib/actions.ts';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { DietType } from './diet.tsx';
-import {
-  Cardio,
-  cardioValue,
-  plannerValues,
-  plansValue,
-  stepsValue,
-  toPlanWeek,
-  Weights,
-  weightsValue,
-} from './groups.tsx';
+import { Cardio, cardioValue, plannerValues, plansValue, stepsValue, Weights, weightsValue } from './groups.tsx';
 import { areaOn, displayName, SETUP_AREAS } from '../../lib/areas.ts';
 import { DIET_NAME, dietNow, suggestionsOn } from '../../lib/diet.ts';
 import { today } from '../../../shared/model/dates.ts';
@@ -212,17 +203,7 @@ function Hub(): ReactNode {
               opener="page-gymtimes"
             />
           ) : null}
-          <RowBtn
-            title="Plan week"
-            lead={
-              <Tile>
-                <Calendar />
-              </Tile>
-            }
-            chevron
-            opener="page-planweek"
-            onClick={toPlanWeek}
-          />
+          {/* Plan week is Today's top bar's (13 Dec: the one way in; this is for settings). */}
         </Group>
       ) : null}
       <Group id="st-plan" title="Your plan">

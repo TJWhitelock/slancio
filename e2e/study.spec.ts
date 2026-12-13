@@ -80,7 +80,7 @@ test('log study time for a day, and it counts straight away', async ({ browser, 
   const page = await open(browser, baseURL);
   await page.click('#tabs button:has-text("Study")');
   // Phase L5: Log time takes when it started (now less the minutes), so it lands at its real time.
-  await page.getByRole('region', { name: 'Today', exact: true }).getByRole('button', { name: 'Log time' }).click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Log study time');
   await sheet.getByLabel('Minutes', { exact: true }).fill('1');

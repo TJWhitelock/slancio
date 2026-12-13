@@ -96,7 +96,7 @@ test('the week grid is drawn as fills, and the week plan says what each choice m
   await expect(page.getByText('Done out of planned for each day. Tap a day to open it.')).toHaveCount(0);
   // The week's plan is on Plan week (Phase L1), from Today's schedule heading.
   await toTab(page, 'Today');
-  await page.locator('#yd-week').click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
   const plan = page.getByRole('radiogroup', { name: 'Plan the week as' });
   await expect(plan.getByRole('radio', { name: /^Busy/ })).toContainText(/2 workouts.*2 h 30 study/);
   await expect(plan.getByRole('radio', { name: /^Away/ })).toContainText('Days off from today');
@@ -383,8 +383,8 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
           .click();
     } else {
       await toTab(page, tab);
-      // Today's own Plan week (the top bar has the same shortcut since the owner's navigation, 11 Dec).
-      if (view) await page.locator('#app > :not(.topbar)').getByRole('button', { name: view, exact: true }).click();
+      // Plan week from Today's top bar (13 Dec: the one way in).
+      if (view) await page.locator('#app .topbar').getByRole('button', { name: view, exact: true }).click();
     }
     await big();
     expect(await overflow(page), `${tab} ${view}`).toEqual([]);

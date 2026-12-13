@@ -242,16 +242,15 @@ export const PAGES: Record<string, string> = {
   cardioplan: 'Cardio plan',
   cardiofixed: 'Fixed sessions',
   exhistory: 'History',
-  // Social, stage 1: Friends (from Today's top bar), finding people, and someone's profile (FRIEND_PAGES).
+  // Social, stage 1: Friends (from You's top bar since 13 Dec), finding people, and someone's profile (FRIEND_PAGES).
   friends: 'Friends',
   findpeople: 'Find people',
   friend: 'Profile',
   friendpost: 'Post',
 };
 /**
- * Social's pages, over Today with addresses of their own: #friends, #friends/find, #friends/p/<handle> and
- * #friends/post/<pid>. Back from
- * Friends goes to Today; from Find people or a profile, to Friends.
+ * Social's pages, over You (since 13 Dec) with addresses of their own: #friends, #friends/find, #friends/p/<handle> and
+ * #friends/post/<pid>. Back from Friends goes to You; from Find people or a profile, to Friends.
  */
 const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'friend', 'friendpost'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
@@ -272,7 +271,7 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   shopping: { tab: 'food', slug: 'shopping' },
   // The Advent calendar opens from Today's seasonal card (and from You in December).
   advent: { tab: 'today', slug: 'advent' },
-  // Phase L1: planning the week, from the Schedule heading on Today (it was "Plan the week as" on Progress's week).
+  // Phase L1: planning the week, from Today's top bar (it was "Plan the week as" on Progress's week).
   planweek: { tab: 'today', slug: 'plan' },
 };
 /**
@@ -350,8 +349,9 @@ export type Route = Partial<
  *  nothing else from the address reaches the page, and it is only ever used as a value (CodeQL: remote property
  *  injection). */
 function friendRoute(h: string): Route | null {
+  // Friends' pages belong to You (13 Dec: its button moved there from Today).
   const at = (morePage: string, friend: string | null = null): Route => ({
-    tab: 'today',
+    tab: 'you',
     settings: true,
     morePage,
     friend,
@@ -399,7 +399,7 @@ export function parseHash(hash: string): Route | null {
   }
   if (h.startsWith('more/')) {
     // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is. So
-    // does a profile its handle. Friends and Find people open over Today, as from their own addresses.
+    // does a profile its handle. Friends and Find people open over You, as from their own addresses.
     const n = pageName(h.slice(5)),
       p = dayPageOf(n) || n === 'friend' || n === 'friendpost' ? null : n,
       home = p ? TAB_PAGES[p] : undefined;
@@ -799,9 +799,9 @@ export function back(): void {
   leaving();
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (ui.settings && isFriendPage(ui.morePage)) {
-    // Social's pages opened from a link or reloaded: Friends goes up to Today; Find people and a profile to Friends.
+    // Social's pages opened from a link or reloaded: Friends goes up to You; Find people and a profile to Friends.
     if (ui.morePage === 'friends') {
-      Object.assign(ui, { settings: false, morePage: null, friend: null, tab: 'today' });
+      Object.assign(ui, { settings: false, morePage: null, friend: null, tab: 'you' });
       replace(tabHash(ui.tab));
     } else {
       Object.assign(ui, { morePage: 'friends', friend: null });
@@ -937,7 +937,7 @@ export function backTitle(): string {
   // An Advent door opened from a link or reloaded goes up to the doors (see back).
   if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
-  if (ui.settings && isFriendPage(ui.morePage)) return ui.morePage === 'friends' ? TAB_TITLES.today : 'Friends';
+  if (ui.settings && isFriendPage(ui.morePage)) return ui.morePage === 'friends' ? TAB_TITLES.you : 'Friends';
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
   if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return TAB_TITLES.you;

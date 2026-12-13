@@ -117,7 +117,7 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   const page = await open(browser, baseURL, 'studylog@example.com', weekday(0, 21, 0));
   await toTab(page, 'Study');
   const today = page.getByRole('region', { name: 'Today', exact: true });
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await expect(sheet(page).getByRole('heading', { name: 'Log study time' })).toBeVisible();
   // Starts now less the minutes: 45 minutes from 20:15, ending now. It overlaps the 19:30–20:30 block.
   await sheet(page).getByRole('radiogroup', { name: 'Minutes studied' }).getByRole('radio', { name: '45 min' }).tap();
@@ -134,13 +134,13 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   await expect(block.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
   await expect(block).toContainText('Studied 45 min · 20:15–21:00');
   // Again, inside the block: added, never replaced (the span from the first start to the last finish).
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('20');
   await sheet(page).getByLabel('Started at').fill('19:40');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(block).toContainText('Studied 1 h 5 min · 19:40–21:00');
   // Outside any block: a row of its own at its real times.
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('25');
   await sheet(page).getByLabel('Started at').fill('17:00');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
@@ -148,13 +148,13 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   await expect(own).toContainText('17:00–17:25 · 25 min');
   await expect(own.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
   // Ending after now is refused, with the reason beside the form.
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('30');
   await sheet(page).getByLabel('Started at').fill('20:50');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(sheet(page).getByText('That would end after now.', { exact: false })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Cancel' }).tap();
-  await expect(today.getByRole('button', { name: 'Log time' })).toBeFocused();
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Log time' })).toBeFocused();
   await page.context().close();
 });
 

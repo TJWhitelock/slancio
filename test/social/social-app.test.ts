@@ -1,5 +1,5 @@
 // Social, stage 1, in the app: the addresses of Friends, Find people and a profile (read safely from the address), the
-// way back from each, Today's Friends button with its dot, the handle rules shared with the server, and the pages as
+// way back from each, You's Friends button and the You tab's dot, the handle rules shared with the server, and the pages as
 // drawn. Made-up people only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -49,6 +49,7 @@ const LINKED: SocialState = {
 
 beforeAll(async () => {
   await load('components/TopBar.tsx', 'TopBar');
+  await load('components/Tabs.tsx', 'Tabs');
   await load('views/Friends.tsx', 'FriendsPage');
   await load('views/Friends.tsx', 'FindPeoplePage');
   await load('views/Friends.tsx', 'FriendPage');
@@ -64,13 +65,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('addresses', () => {
+  // Over You since 13 Dec (Friends' button moved there from Today).
   const page = (morePage: string, friend: string | null = null) => ({
-    tab: 'today',
+    tab: 'you',
     settings: true,
     morePage,
     friend,
   });
-  it('opens #friends, #friends/find and #friends/p/<handle> over Today', () => {
+  it('opens #friends, #friends/find and #friends/p/<handle> over You', () => {
     expect(parseHash('#friends')).toEqual(page('friends'));
     expect(parseHash('#friends/find')).toEqual(page('findpeople'));
     expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
@@ -80,9 +82,9 @@ describe('addresses', () => {
     expect(hashTitle('#friends/find')).toBe('Find people');
   });
   it('writes each back as its address', () => {
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'friends' })).toBe('#friends');
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
+    expect(hashOf({ tab: 'you', settings: true, morePage: 'friends' })).toBe('#friends');
+    expect(hashOf({ tab: 'you', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
+    expect(hashOf({ tab: 'you', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
     // An old-style address of the page gets its own.
     expect(parseHash('#more/friends')).toEqual(page('friends'));
   });
@@ -120,49 +122,58 @@ describe('the way back', () => {
     at += 10_000;
     vi.setSystemTime(new Date(`${TODAY}T10:00:00`).getTime() + at);
   });
-  it('from Friends opened from a link goes to Today', () => {
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(backTitle()).toBe('Today');
+  it('from Friends opened from a link goes to You', () => {
+    // Starting from another tab, so it really goes to You.
+    setUi({ tab: 'study', settings: true, morePage: 'friends' });
+    expect(backTitle()).toBe('You');
     back();
-    expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'today']);
+    expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'you']);
   });
   it('from Find people or a profile opened from a link goes to Friends', () => {
-    setUi({ tab: 'today', settings: true, morePage: 'findpeople' });
+    setUi({ tab: 'you', settings: true, morePage: 'findpeople' });
     expect(backTitle()).toBe('Friends');
     back();
     expect([ui.settings, ui.morePage]).toEqual([true, 'friends']);
     vi.setSystemTime(Date.now() + 1000);
-    setUi({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' });
+    setUi({ tab: 'you', settings: true, morePage: 'friend', friend: 'sam_p' });
     expect(backTitle()).toBe('Friends');
     back();
     expect([ui.settings, ui.morePage, ui.friend]).toEqual([true, 'friends', null]);
   });
 });
 
-describe('Today’s Friends button', () => {
-  it('comes first in Today’s top bar, before Plan week', () => {
-    expect(labels(html('TopBar'))).toEqual(['Friends', 'Plan week']);
-  });
-  it('shows even with the Planner off', () => {
+describe('Friends’ button (on You since 13 Dec)', () => {
+  it('is beside Settings on You, with or without the Planner', () => {
+    setUi({ tab: 'you' });
+    expect(labels(html('TopBar'))).toEqual(['Friends', 'Settings']);
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
     });
-    expect(labels(html('TopBar'))).toEqual(['Friends']);
+    expect(labels(html('TopBar'))).toEqual(['Friends', 'Settings']);
   });
-  it('is only on Today', () => {
-    for (const tab of ['gym', 'study', 'food', 'you'] as const) {
+  it('is only on You', () => {
+    for (const tab of ['today', 'gym', 'study', 'food'] as const) {
       setUi({ tab });
       expect(labels(html('TopBar')), tab).not.toContain('Friends');
     }
   });
-  it('has a dot and says so when there are requests to answer', () => {
+  it('has a dot and says so when there are requests to answer, and so does the You tab', () => {
+    setUi({ tab: 'you' });
     expect(html('TopBar')).not.toContain('tbdot');
+    expect(html('Tabs')).not.toContain('tabdot');
     _setSocialForTest(LINKED);
     const h = html('TopBar');
     expect(labels(h)[0]).toBe('Friends, 1 new request');
     expect(h).toMatch(/data-opener="tb-friends"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
+    // On the tab bar too, from any tab: a dot on You's initial, and the tab says so.
+    setUi({ tab: 'study' });
+    const t = html('Tabs');
+    expect(t).toContain('class="tabdot"');
+    expect(t).toContain('aria-label="You, 1 new request"');
     _setSocialForTest({ ...LINKED, counts: { ...LINKED.counts, requests: 3 } });
+    setUi({ tab: 'you' });
     expect(labels(html('TopBar'))[0]).toBe('Friends, 3 new requests');
+    expect(html('Tabs')).toContain('aria-label="You, 3 new requests"');
   });
 });
 

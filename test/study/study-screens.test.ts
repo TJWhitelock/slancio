@@ -220,10 +220,11 @@ describe('old addresses', () => {
     const h = html('OldExamSheet');
     expect(h).toContain('value="Part A"');
     expect(text(h)).toContain('Remove this exam');
-    // Targets and dates: "Study plans" in place of the Study minimum.
+    // Targets and dates: no Study minimum (each plan's target is on Plans and exams), and no row pointing there
+    // (13 Dec: Plans and exams opens from Study's top bar and Settings > Study).
     setUi({ settings: true, morePage: 'targets' });
     const t = text(html('More'));
-    expect(t).toContain('Study plans 2 plans');
+    expect(t).not.toContain('Study plans');
     expect(t).not.toContain('Study minimum');
   });
 });

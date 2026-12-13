@@ -12,11 +12,6 @@ import { NavBar } from '../../components/NavBar.tsx';
 
 /** The days a workout was finished, newest first. */
 export const workoutDays = (): string[] => allDays().filter(liftDone).reverse();
-/** "38 workouts". */
-export function historyValue(): string {
-  const n = workoutDays().length;
-  return `${n} ${n === 1 ? 'workout' : 'workouts'}`;
-}
 
 const FIRST = 30;
 export function HistoryPage(): ReactNode {

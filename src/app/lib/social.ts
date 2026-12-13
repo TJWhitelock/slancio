@@ -114,14 +114,17 @@ export function _setSocialForTest(s: SocialState): void {
   social = s;
 }
 
-/** Today's Friends button has a dot when there are requests to answer. */
+/** Friends' button (You's top bar) and the You tab have a dot when there are requests to answer. */
 export const friendsDot = (s: SocialState = social): boolean =>
   s.loaded && !!s.me && !s.paused && s.counts.requests > 0;
+/** The requests to answer, in words: "1 new request", "3 new requests". */
+export function requestsWords(s: SocialState = social): string {
+  const n = s.counts.requests;
+  return `${n} new ${n === 1 ? 'request' : 'requests'}`;
+}
 /** The Friends button's name: "Friends", or "Friends, 1 new request". */
 export function friendsLabel(s: SocialState = social): string {
-  if (!friendsDot(s)) return 'Friends';
-  const n = s.counts.requests;
-  return `Friends, ${n} new ${n === 1 ? 'request' : 'requests'}`;
+  return friendsDot(s) ? `Friends, ${requestsWords(s)}` : 'Friends';
 }
 
 /* ---------- talking to the server ---------- */
@@ -190,7 +193,7 @@ const standing = (v: unknown): Standing => (v === 'requested' || v === 'followin
 let loading: Promise<void> | null = null,
   loadedAt = 0;
 // Another person signed in on this phone (or this copy is from before a delete or restore): nothing of the last
-// person's Friends stays on screen or in Today's dot, and the next look asks the account at once.
+// person's Friends stays on screen or in the You tab's dot, and the next look asks the account at once.
 whenAccountChanges(() => {
   social = { ...EMPTY };
   loadedAt = 0;
@@ -234,12 +237,14 @@ export function loadSocial(): Promise<void> {
   });
   return loading;
 }
-// Coming back to the app looks again (the next time Today or Friends is drawn).
+// Coming back to the app looks again, at once (for the You tab's dot).
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') loadedAt = 0;
+    if (document.visibilityState !== 'visible') return;
+    loadedAt = 0;
+    loadSocialSoon();
   });
-/** For Today's dot and You's counts: loads once the account is confirmed, then at most once a minute. */
+/** For the You tab's dot and You's counts: loads once the account is confirmed, then at most once a minute. */
 export function loadSocialSoon(): void {
   if (!confirmed || Date.now() - loadedAt < 60_000 || typeof fetch === 'undefined') return;
   loadedAt = Date.now();

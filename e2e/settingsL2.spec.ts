@@ -86,8 +86,8 @@ test('Settings: a group per area, rows with their values; each opens its page an
   await expect(app.getByRole('radiogroup', { name: 'Your work pattern' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: /^Work,/ })).toBeFocused();
-  await app.getByRole('button', { name: 'Plan week' }).tap();
-  await expect(app.getByRole('radiogroup', { name: 'Plan the week as' })).toBeVisible();
+  // Plan week opens from Today's top bar only (13 Dec): no row here.
+  await expect(app.getByRole('button', { name: 'Plan week' })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -153,7 +153,7 @@ test('day page addresses: today opens the tab; Diet to come and days before the 
   }
   // Plan week on next week: its address names the week, so a reload keeps it.
   await toTab(page, 'Today');
-  await page.locator('#yd-week').tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).tap();
   const head = page.locator('.weeknav h2');
   const thisWeek = await head.innerText();
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).tap();

@@ -374,14 +374,11 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
 
   // Eat → Meal ideas, Shopping list.
   await page.click('#tabs button:has-text("Diet")');
-  await page.locator('#app > :not(.topbar)').getByRole('button', { name: 'Meal ideas', exact: true }).click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(title(page, 'Meal ideas')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/ideas$/);
   await app.getByRole('button', { name: 'Back to Diet' }).click();
-  await page
-    .locator('#app > :not(.topbar)')
-    .getByRole('button', { name: /^Shopping list/ })
-    .click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
   await expect(title(page, 'Shopping list')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/shopping$/);
   // A reload stays, and Back with nothing behind goes up to Eat.
@@ -404,12 +401,12 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
 
   // Today's "Plan week" opens Plan week (Phase L1), at its own address; Back goes to Today.
   await page.click('#tabs button:has-text("Today")');
-  await app.locator('#yd-week').click();
+  await app.locator('.topbar').getByRole('button', { name: 'Plan week' }).click();
   await expect(title(page, 'Plan week')).toBeVisible();
   expect(page.url()).toMatch(/#today\/plan$/);
   await expect(app.getByRole('radiogroup', { name: 'Plan the week as' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
-  await expect(app.locator('#yd-week')).toBeFocused();
+  await expect(app.locator('.topbar').getByRole('button', { name: 'Plan week' })).toBeFocused();
   // The week itself is Week review, on You; a day in it opens that day on Today.
   await openYou(page);
   await app.getByRole('button', { name: /^Week review/ }).click();

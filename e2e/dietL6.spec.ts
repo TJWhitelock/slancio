@@ -110,8 +110,8 @@ test('suggestions off: the Diet tab has no idea rows, and logging a meal still w
   const page = await open(browser, baseURL, 'dietquiet@example.com', { width: 320, height: 640 });
   await toTab(page, 'Diet');
   await expect(app(page)).toContainText('Idea:');
-  // The row under the meals (the top bar has the same shortcut since the owner's navigation, 11 Dec).
-  await expect(page.locator('#app > :not(.topbar)').getByRole('button', { name: /^Meal ideas/ })).toBeVisible();
+  // Meal ideas opens from the top bar only (13 Dec: no copy under the meals).
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas' })).toBeVisible();
   await dietPage(page);
   await app(page).getByRole('switch', { name: 'Meal suggestions' }).tap();
   await toTab(page, 'Diet');

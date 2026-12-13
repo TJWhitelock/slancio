@@ -37,7 +37,7 @@ const bar = (page: Page) => page.locator('#app .topbar');
 const toast = (page: Page) => page.locator('#toast');
 
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#today');
+  await page.goto('/#you');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
@@ -99,7 +99,7 @@ async function finishAWorkout(page: Page): Promise<void> {
 
 /** Friends' Feed tab. */
 async function toFeed(page: Page): Promise<void> {
-  await page.goto('/#today');
+  await page.goto('/#you');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();

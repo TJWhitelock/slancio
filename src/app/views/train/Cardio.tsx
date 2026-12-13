@@ -23,7 +23,6 @@ import {
   cardioWeekOf,
   EXERCISE_READ_ONLY,
   exercisePlan,
-  exercisePlanOn,
 } from '../../lib/exercise.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
@@ -79,11 +78,6 @@ export function fixedText(p: CardioPlan): string {
     .sort((a, b) => order(a.day) - order(b.day))
     .map((s) => `${DN[s.day]} ${s.km && s.act !== 'class' ? `${s.km} km` : lower(sessionName(s))}`)
     .join(', ');
-}
-/** The Exercise tab's and Settings' row value: "3 a week", or "None" (the plan in effect today). */
-export function cardioValue(): string {
-  const p = exercisePlanOn(today())?.cardio;
-  return p ? `${p.perWeek} a week` : 'None';
 }
 
 /** A planned session's second line: what to do, then fixed or suggested, the big-jump and same-day notes. */

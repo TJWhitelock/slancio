@@ -364,10 +364,13 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 #tabs button.on{color:var(--ink)}
 #tabs button.on svg{stroke-width:2.4;color:var(--accent)}
 /* You's tab: the person's initial in a 24px circle on the fill, filled with the accent when it is the open tab. */
-#tabs .avt{width:24px;height:24px;border-radius:var(--r-full);background:var(--fill);color:var(--ink);display:grid;place-items:center;font-size:11px;line-height:1;font-weight:700}
+#tabs .avt{position:relative;width:24px;height:24px;border-radius:var(--r-full);background:var(--fill);color:var(--ink);display:grid;place-items:center;font-size:11px;line-height:1;font-weight:700}
 #tabs .avt svg{width:18px;height:18px;stroke-width:1.9}
 #tabs button.on .avt{background:var(--accent);color:var(--accent-ink)}
 #tabs button.on .avt svg{color:var(--accent-ink)}
+/* A follow request to answer (Friends is on You's top bar): a dot on the You tab's initial. */
+#tabs .tabdot{position:absolute;top:-2px;right:-3px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
+#tabs button.on .tabdot{background:var(--ink)}
 /* Bars are the page colour at 86%, blurred, where the browser can mix colours; elsewhere they stay solid. */
 @supports (color:color-mix(in srgb,red 50%,blue)){
 #tabs,.navbar,.wdock,#wip{background:color-mix(in srgb,var(--bar) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(20px);backdrop-filter:saturate(1.6) blur(20px)}
@@ -1226,7 +1229,7 @@ button.ycount{cursor:pointer}
 .trends12 .spark{flex:none;width:88px;height:28px}
 .trends12 .spark polyline{fill:none;stroke:var(--c);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:359px){.trends12 .spark{width:56px}}
-/* Social, stage 1: Friends' dot on Today's bar, people's initials and rows, the search box, and a profile before
+/* Social, stage 1: Friends' dot on You's bar, people's initials and rows, the search box, and a profile before
    approval. */
 .topbar .iconbtn{position:relative}
 .tbdot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
