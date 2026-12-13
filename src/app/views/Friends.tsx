@@ -3,7 +3,7 @@
 // their name and Request to follow; once they approve you, their week as they choose to share it (stage 2). People
 // find each other by name or @handle and ask to follow; each one is approved.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { initialOf } from '../lib/areas.ts';
+import { Face } from '../components/Face.tsx';
 import {
   type Found,
   findPeople,
@@ -27,7 +27,6 @@ import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
 /** The letter drawn for someone: their name's first, or a dot. */
-const initial = (name: string): string => initialOf(name, '') || '·';
 const NOTE =
   'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share. You can turn off being found in search.';
 
@@ -53,9 +52,7 @@ function useSocial(): void {
 function PersonRow({ p, children, wrap }: { p: Person; children?: ReactNode; wrap?: boolean }): ReactNode {
   return (
     <div className={wrap ? 'row frrow frwrap' : 'row frrow'}>
-      <span className="av sm" aria-hidden="true">
-        {initial(p.name)}
-      </span>
+      <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
       <span className="lbl">
         <span className="what clip">{p.name}</span>
         <small className="clip">@{p.handle}</small>
@@ -151,9 +148,7 @@ export function FriendsPage(): ReactNode {
       ) : (
         <>
           <section className="youprof frprof" aria-label="Your profile">
-            <span className="av" aria-hidden="true">
-              {initial(me.name)}
-            </span>
+            <Face name={me.name} handle={me.handle} {...(me.pic ? { pic: me.pic } : {})} />
             <span className="lbl">
               <b className="clip">{me.name}</b>
               <span className="clip">@{me.handle}</span>
@@ -245,9 +240,7 @@ function Lists({
                   aria-label={`${p.name}, @${p.handle}${line ? `. ${line}` : ''}`}
                   onClick={() => openFriend(p.handle)}
                 >
-                  <span className="av sm" aria-hidden="true">
-                    {initial(p.name)}
-                  </span>
+                  <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
                   <span className="lbl">
                     <span className="what clip">{p.name}</span>
                     <small className="clip">@{p.handle}</small>
@@ -410,9 +403,7 @@ export function FindPeoplePage(): ReactNode {
                     aria-label={`${f.name}, @${f.handle}`}
                     onClick={() => openFriend(f.handle)}
                   >
-                    <span className="av sm" aria-hidden="true">
-                      {initial(f.name)}
-                    </span>
+                    <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="sm" />
                     <span className="lbl">
                       <span className="what clip">{f.name}</span>
                       <small className="clip">@{f.handle}</small>
@@ -457,9 +448,7 @@ export function FriendPage(): ReactNode {
       ) : (
         <>
           <section className="frhead" aria-label={`${f.name}, @${f.handle}`}>
-            <span className="av big" aria-hidden="true">
-              {initial(f.name)}
-            </span>
+            <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="big" />
             <h2 className="clip">{f.name}</h2>
             <span className="clip">@{f.handle}</span>
           </section>

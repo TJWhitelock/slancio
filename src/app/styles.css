@@ -1222,6 +1222,16 @@ button.ycount{cursor:pointer}
 .topbar .iconbtn{position:relative}
 .tbdot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
 .av{flex:none;display:grid;place-items:center;border-radius:var(--r-full);font-weight:700}
+/* A profile picture covers the letter, which shows if it can't load. */
+.av{position:relative;overflow:hidden}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.picrow{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.picrow .acts{display:flex;gap:var(--s2);flex-wrap:wrap}
+.picrow input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* The file input is hidden inside its label: the label shows the keyboard focus, and looks unavailable while busy. */
+.picrow label.btn{position:relative}
+.picrow label.btn:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.picrow label.btn.busy{opacity:.5;pointer-events:none}
 .av.sm{width:40px;height:40px;font-size:var(--t-head);background:var(--accent-soft);color:var(--ink)}
 .av.big{width:88px;height:88px;font-size:var(--t-display);background:var(--accent-soft);color:var(--ink)}
 .frprof{margin-top:var(--s3)}

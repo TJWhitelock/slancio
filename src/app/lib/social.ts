@@ -11,7 +11,13 @@ export interface Person {
   name: string;
   /** For a follow or request: when it began, as the account said. A change from the list sends it back. */
   since?: number;
+  /** Their profile picture's version, when they have one (its address: picUrl). */
+  pic?: number;
 }
+/** The address of someone's profile picture (the version makes a new picture a new address). */
+export const picUrl = (handle: string, pic: number): string => `/api/social/pic/${encodeURIComponent(handle)}?v=${pic}`;
+const picOf = (v: unknown): { pic?: number } =>
+  Number.isSafeInteger(v) && (v as number) > 0 ? { pic: v as number } : {};
 /** Where you stand with someone: not following, asked and waiting, or following. */
 export type Standing = 'none' | 'requested' | 'following';
 export interface Found extends Person {
@@ -28,7 +34,7 @@ export const blockedName = (b: BlockedOne): string => ('left' in b ? LEFT : b.na
 export interface SocialState {
   /** The account has answered at least once in this visit. */
   loaded: boolean;
-  me: { handle: string; name: string; findable: boolean } | null;
+  me: { handle: string; name: string; findable: boolean; pic?: number } | null;
   /** While deleted data is kept: Friends is paused (hidden from everyone) until then. */
   paused?: { until: number };
   requests: Person[];
@@ -71,7 +77,7 @@ export function friendsLabel(s: SocialState = social): string {
 /* ---------- talking to the server ---------- */
 const NO_REACH = "Can't reach your account. Check your connection and try again.";
 type Answer = { status: number; json: Record<string, unknown> };
-async function ask(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<Answer | null> {
+async function ask(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Answer | null> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-Slancio-Account'] = account;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -113,11 +119,12 @@ const people = (v: unknown): Person[] =>
   Array.isArray(v)
     ? v
         .filter((x): x is Person => !!x && typeof x.handle === 'string' && typeof x.name === 'string')
-        .map((x) =>
-          Number.isSafeInteger(x.since)
-            ? { handle: x.handle, name: x.name, since: x.since }
-            : { handle: x.handle, name: x.name },
-        )
+        .map((x) => ({
+          handle: x.handle,
+          name: x.name,
+          ...(Number.isSafeInteger(x.since) ? { since: x.since } : {}),
+          ...picOf(x.pic),
+        }))
     : [];
 const blockedOnes = (v: unknown): BlockedOne[] =>
   Array.isArray(v)
@@ -151,7 +158,7 @@ export function loadSocial(): Promise<void> {
         loaded: true,
         me:
           me && typeof me.handle === 'string' && typeof me.name === 'string'
-            ? { handle: me.handle, name: me.name, findable: me.findable !== false }
+            ? { handle: me.handle, name: me.name, findable: me.findable !== false, ...picOf(me.pic) }
             : null,
         ...(paused && typeof paused.until === 'number' ? { paused: { until: paused.until } } : {}),
         requests: people(j.requests),
@@ -218,7 +225,13 @@ export async function loadFriend(handle: string): Promise<void> {
       seenFor: handle,
       seen:
         typeof p.handle === 'string' && typeof p.name === 'string'
-          ? { handle: p.handle, name: p.name, state, ...(state === 'following' ? { card: cardOf(p.card) } : {}) }
+          ? {
+              handle: p.handle,
+              name: p.name,
+              state,
+              ...picOf(p.pic),
+              ...(state === 'following' ? { card: cardOf(p.card) } : {}),
+            }
           : null,
     };
   } else if (a) social = { ...social, seenFor: handle, seen: null };
@@ -304,4 +317,19 @@ export async function loadCards(): Promise<void> {
     social = { ...social, cards };
     emit();
   }
+}
+
+/* ---------- your profile picture ---------- */
+/** Sets your profile picture (a small square JPEG as base64, made by pics.ts), or takes it away (null). True, or why
+ *  not. */
+export async function savePic(img: string | null): Promise<true | string> {
+  const a = img === null ? await ask('DELETE', '/api/social/pic', {}) : await ask('PUT', '/api/social/pic', { img });
+  if (a?.status !== 200)
+    return a?.json.error === 'bad picture'
+      ? 'That photo can’t be used. Try another.'
+      : a?.status === 409
+        ? 'Friends is paused while your deleted data is kept'
+        : whyNot(a);
+  await loadSocial();
+  return true;
 }
