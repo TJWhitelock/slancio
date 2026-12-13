@@ -106,11 +106,6 @@ export function Notify(): ReactNode {
     <>
       <NavBar title="Reminders" />
       <section className="card">
-        <small>
-          A notification on this phone, in the morning, in the evening and at the meals you choose. It only says it is
-          time to look at your plan, or which meal it is: nothing from your plan goes into it. Each phone is set up on
-          its own.
-        </small>
         {st.k === 'loading' ? (
           <p className="muted" role="status">
             Checking this phone…
@@ -190,22 +185,19 @@ export function Notify(): ReactNode {
               })}
             </ul>
             {anyOn(ready) ? (
-              <>
-                <small>It can arrive up to 15 minutes after the time you pick.</small>
-                <button
-                  type="button"
-                  className="btn tonal"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    const ok = await testReminder();
-                    setBusy(false);
-                    toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
-                  }}
-                >
-                  Send a test
-                </button>
-              </>
+              <button
+                type="button"
+                className="btn tonal"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  const ok = await testReminder();
+                  setBusy(false);
+                  toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
+                }}
+              >
+                Send a test
+              </button>
             ) : null}
           </>
         ) : (

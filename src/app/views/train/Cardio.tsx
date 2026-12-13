@@ -158,10 +158,6 @@ export function CardioPlanPage(): ReactNode {
           <h2 id="cp-none" className="exn">
             No cardio plan yet
           </h2>
-          <p className="hsub">
-            Pick what you do and how often. The app suggests the week around any sessions you fix to a day: mostly easy,
-            one hard, a long one at the weekend.
-          </p>
           <button
             type="button"
             className="btn"
@@ -266,7 +262,6 @@ export function CardioPlanPage(): ReactNode {
       <div className="list group">
         <RowBtn title="Stop the cardio plan" bad onClick={() => A.saveCardioPlan(null, 'Cardio plan stopped')} />
       </div>
-      <small className="foot">Changes apply from today. Days gone by keep the sessions they had.</small>
     </>
   );
 }
@@ -282,9 +277,6 @@ export function CardioFixedPage(): ReactNode {
       {readOnly ? <p className="callout">{EXERCISE_READ_ONLY}</p> : null}
       {p && !readOnly ? (
         <>
-          <p className="m0 hsub">
-            Sessions on set days stay as you set them. The app plans the rest of the week around them.
-          </p>
           {p.fixed.length ? (
             <div className="list group">
               {[...p.fixed]

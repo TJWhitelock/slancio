@@ -353,7 +353,6 @@ function DayView(): ReactNode {
           {/* Plan week is the top bar's (13 Dec: the one way in, no copy here). */}
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        {frozen ? <small className="m0">Plan changes don't touch days gone by.</small> : null}
         <Timeline
           d={d}
           rec={rec}

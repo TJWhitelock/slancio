@@ -211,6 +211,8 @@ function Hub(): ReactNode {
         <PageRow k="targets" icon={<Target />} />
         <PageRow k="goals" icon={<Flag />} value={v.goals} />
       </Group>
+      {/* Said once, here, for every plan setting (13 Dec): it was on seven pages. */}
+      <small className="foot">Changes apply from today. Days gone by keep what they had.</small>
       <Group id="st-app" title="App">
         <PageRow k="habits" icon={<Repeat />} value={v.habits} />
         <PageRow k="appearance" icon={<Contrast />} value={v.appearance} />

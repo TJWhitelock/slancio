@@ -471,9 +471,7 @@ export function WeighSheet({ d }: { d: string }): ReactNode {
   };
   return (
     <SheetPage title="Morning weigh-in" save={{ l: 'Save', on: () => A.saveWeighIn(d, x) }}>
-      <small>
-        {fmtD(d)}. Before eating, after the loo. Only the weekly average counts, so one high day doesn't matter.
-      </small>
+      <small>{fmtD(d)}</small>
       <Input label="Weight in kg" type="number" step="0.1" mode="decimal" value={v} onChange={setV} />
       <div className="btns fill">
         <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(-0.1)}>

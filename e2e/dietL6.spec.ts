@@ -57,7 +57,8 @@ test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it
   const diet = app(page).getByRole('radiogroup', { name: 'Diet' });
   await expect(diet.getByRole('radio')).toHaveText(['Vegetarian', 'Vegan', 'Pescatarian', 'Anything']);
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app(page)).toContainText(FROM_TODAY);
+  // Said once, on the Settings hub (13 Dec).
+  await expect(app(page)).not.toContainText(FROM_TODAY);
   const watch = app(page).getByRole('region', { name: 'Worth watching' });
   await expect(watch).toContainText('B12');
   await expect(watch).not.toContainText('Calcium');

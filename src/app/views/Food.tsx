@@ -243,7 +243,6 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        {frozen ? <small className="m0">Plan changes don't touch days gone by.</small> : null}
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ul className="rows group meals" role="list">
           {SLOTS.map((sl) => (

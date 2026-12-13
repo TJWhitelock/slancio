@@ -126,7 +126,6 @@ export function LogbookView(): ReactNode {
           {gw.total ? weeksText(gw.total) : 'Your first good week is on its way'}
         </h2>
         {gw.inRow ? <p className="hsub num">{gw.inRow} in a row</p> : null}
-        <p className="hsub">A good week is 4 days on plan (or every planned day). Days off never count against you.</p>
       </section>
       {advent ? (
         <div className="group">
@@ -151,7 +150,6 @@ export function LogbookView(): ReactNode {
         </div>
         <div className="surf">
           <MomentumLine pts={mo} />
-          <small>Days on plan lift the line. A missed day only dips it a little.</small>
         </div>
       </section>
       {sh ? <ShelfPart sh={sh} /> : null}

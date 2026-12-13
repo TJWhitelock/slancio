@@ -408,7 +408,7 @@ describe('the pages', () => {
     expect(t).toContain('4 days this week');
     expect(t).not.toContain(' of ');
     expect(t).toContain('Squat · 80 kg × 5');
-    expect(t).toContain('Sam chooses what to share. Weight and measurements are never shared.');
+    expect(t).not.toContain('chooses what to share');
     expect(t).not.toContain('isn’t sharing');
   });
   it('a profile you follow that shares nothing this week', () => {

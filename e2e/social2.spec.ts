@@ -155,7 +155,7 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   await expect(app(a).getByRole('heading', { name: 'This week' })).toBeVisible();
   await expect(app(a).getByText('1 workout', { exact: true })).toBeVisible();
   await expect(app(a).getByText(/^Last: .+, today$/)).toBeVisible();
-  await expect(app(a).getByText('Sam chooses what to share. Weight and measurements are never shared.')).toBeVisible();
+  await expect(app(a).getByText('chooses what to share', { exact: false })).toHaveCount(0);
   expect(await app(a).innerText()).not.toContain('example.com');
 
   // Sam switches finished workouts off: gone from Alex's screen on the next look, at once.

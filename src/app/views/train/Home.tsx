@@ -482,7 +482,6 @@ function SavedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
           {sets} {sets === 1 ? 'set' : 'sets'} logged{g.done ? ' · finished' : ''}
         </p>
       ) : null}
-      <p className="m0">Plan changes don't touch days gone by.</p>
     </section>
   );
 }

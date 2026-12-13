@@ -22,7 +22,6 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         </label>
         <label className="lbl" htmlFor={`brisk-${d}`}>
           <span className="what">Brisk walking or cardio</span>
-          <small>You can talk but not sing. Enter minutes.</small>
         </label>
         <span className="numin">
           <SaveOnLeave

@@ -244,7 +244,6 @@ function Library({ own, handle }: { own: OwnSplit; handle: Handle }): ReactNode 
     list = library(own.place).filter((x) => !q.trim() || x.n.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Acc k="own-lib" title="Exercise library" sum={`${list.length}`}>
-      <small>Drag an exercise into a day by its handle. Or use Add exercise on the day.</small>
       <Input label="Search" value={q} onChange={setQ} placeholder="e.g. row" />
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="ownlib" role="list">
@@ -276,10 +275,6 @@ export function OwnSplitPage(): ReactNode {
   return (
     <>
       <NavBar title="Your own split" />
-      <p className="m0 hsub">
-        Drag exercises by their handle to reorder them, move them to another day, or out to take them out. The arrows
-        and the ··· button do the same.
-      </p>
       {/* What the last change did, for screen readers. */}
       <p className="sr" aria-live="polite">
         {d.said}
@@ -333,7 +328,6 @@ export function OwnSplitPage(): ReactNode {
           </button>
         ) : null}
       </div>
-      <small className="foot">Changes apply from today. Days gone by keep the workouts you logged.</small>
       <Library own={own} handle={handle} />
       {drag ? (
         <>

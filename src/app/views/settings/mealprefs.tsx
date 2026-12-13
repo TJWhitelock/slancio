@@ -18,7 +18,6 @@ import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
 import { Choices, Group, Switch } from './parts.tsx';
 import { DietPicker } from './diet.tsx';
-import { FROM_TODAY } from '../../components/sheets/study.tsx';
 
 const BUDGETS: { v: Budget; l: string }[] = [
   { v: 'tight', l: 'Tight' },
@@ -183,7 +182,6 @@ export function MealPrefs(): ReactNode {
         <h2>What suits you</h2>
         <h3>Your diet</h3>
         <DietPicker />
-        <small>{FROM_TODAY}</small>
         <h3>Budget</h3>
         <RadioGrid label="Budget" items={BUDGETS} value={prefs.budget} onPick={(v) => set({ budget: v })} />
         <h3>Time to cook</h3>

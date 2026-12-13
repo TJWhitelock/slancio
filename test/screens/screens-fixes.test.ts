@@ -236,6 +236,13 @@ describe('B6: cardio sessions a week below the fixed sessions', () => {
     expect(cfg().exercise && JSON.stringify(cfg().exercise)).toContain('"perWeek":3');
     expect(setCardio(2, 'run', MON).ok).toBe(true);
   });
+  it('the Settings hub says once that changes apply from today (13 Dec: it was on seven pages)', () => {
+    setUi({ settings: true, morePage: null });
+    const t = text(html('More'));
+    expect(t.split('Changes apply from today. Days gone by keep what they had.').length).toBe(2);
+    setUi({ settings: true, morePage: 'cardio' });
+    expect(text(html('More'))).not.toContain('Changes apply from today');
+  });
   it('Settings › Cardio and classes offers no fewer than the fixed sessions, and says why', () => {
     withCardio();
     setUi({ settings: true, morePage: 'cardio' });

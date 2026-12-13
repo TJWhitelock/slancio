@@ -24,7 +24,6 @@ import * as A from '../../lib/actions.ts';
 import { ChoiceRows, FormError, Input, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { DateField, TimeField } from '../../components/pickers.tsx';
 import { InfoButton } from '../../components/sheets/about.tsx';
-import { FROM_TODAY } from '../../components/sheets/study.tsx';
 import { PlanLengthField } from '../../components/PlanLength.tsx';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
 import { FOOD } from '../settings/track.tsx';
@@ -332,7 +331,6 @@ function DietSetup(): ReactNode {
             />
           ))}
         </ChoiceRows>
-        <small>{FROM_TODAY}</small>
         <SwitchRow
           id="su-ideas"
           t="Meal suggestions"

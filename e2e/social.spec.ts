@@ -95,11 +95,8 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(bar(a).locator('.tbdot')).toHaveCount(0);
   await chooseHandle(a, 'sa_alex', 'Alex');
   await expect(app(a).getByText('0 following · 0 followers')).toBeVisible();
-  await expect(
-    app(a).getByText('People find you by your name or @handle and ask to follow; you approve each one.', {
-      exact: false,
-    }),
-  ).toBeVisible();
+  // No note under the lists (13 Dec: helper text that says the obvious went).
+  await expect(app(a).getByText('People find you', { exact: false })).toHaveCount(0);
   await chooseHandle(b, 'sa_sam', 'Sam');
 
   // Alex finds Sam: nothing before two characters. An email address is never searched for: it would go in the URL.
@@ -119,11 +116,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   expect(searched.length).toBeGreaterThan(0);
   for (const u of searched) expect(u).not.toMatch(/%40|@/);
   await expect(app(a).getByText('@sa_sam')).toBeVisible();
-  await expect(
-    app(a).getByText(
-      'Results show a name, @handle and initial only. Nothing else about anyone until they approve you.',
-    ),
-  ).toBeVisible();
+  await expect(app(a).getByText('Results show', { exact: false })).toHaveCount(0);
   // Alex isn't in her own results.
   await search(a, 'sa_');
   await expect(app(a).getByRole('button', { name: /^Alex, @sa_alex/ })).toHaveCount(0);
@@ -139,9 +132,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   // The profile before approval.
   await app(a).getByRole('button', { name: 'Sam, @sa_sam' }).click();
   await expect(a).toHaveURL(/#friends\/p\/sa_sam$/);
-  await expect(
-    app(a).getByText('Approved followers only. Once Sam approves you, you’ll see what they share.'),
-  ).toBeVisible();
+  await expect(app(a).getByText('Once Sam approves you, you’ll see what they share.')).toBeVisible();
   await expect(app(a).getByRole('button', { name: 'Requested. Cancel your request to Sam' })).toBeVisible();
   // Back: Find people, Friends, You.
   await app(a).getByRole('button', { name: 'Back to Find people' }).click();
