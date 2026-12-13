@@ -5,7 +5,14 @@
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
 
-export type Kind = 'm' | 'e' | 't' | MealKind;
+export type Kind = 'm' | 'e' | 't' | MealKind | FriendKind;
+/** Friends notifications (stage 4): a follow request, kudos, a comment. The push says only which, and for kudos and
+ *  comments the post's random id (so a tap opens it): no names, no text. */
+export type FriendKind = 'fr' | 'fk' | 'fc';
+/** The switch letter of each: requests, kudos, comments. */
+export type FriendSwitch = 'r' | 'k' | 'c';
+/** A phone's Friends switches: letters from "rkc", each once (none: off). */
+export const isFriends = (v: unknown): v is string => typeof v === 'string' && /^(?!.*(.).*\1)[rkc]{0,3}$/.test(v);
 /** Meal reminders: each push says only which meal it is (breakfast, lunch, snack, dinner); the words are on the phone. */
 export type MealKind = 'b' | 'l' | 's' | 'd';
 export const MEAL_KINDS = { breakfast: 'b', lunch: 'l', snack: 's', dinner: 'd' } as const satisfies Record<
@@ -149,6 +156,10 @@ export interface Sub {
   /** Meal reminder times (JSON: meal → "HH:MM"), and the day each was last sent (JSON: meal → date). */
   meals: string | null;
   meals_sent: string | null;
+  /** Friends notifications on (stage 4): letters from "rkc"; null or "": off. */
+  friends?: string | null;
+  /** When each friend kind was last sent here (JSON: kind -> ms). */
+  friends_sent?: string | null;
 }
 
 /** How late a reminder may still go out (the check runs every 15 minutes, and can itself run late). */
@@ -289,10 +300,11 @@ export async function sendPush(
   kind: Kind,
   env: PushEnv,
   fetchFn: typeof fetch = fetch,
+  pid?: string,
 ): Promise<number> {
   if (!isPushEndpoint(s.endpoint)) return 0;
   try {
-    const body = await encrypt(utf8(JSON.stringify({ k: kind })), s.p256dh, s.auth);
+    const body = await encrypt(utf8(JSON.stringify(pid ? { k: kind, p: pid } : { k: kind })), s.p256dh, s.auth);
     const r = await fetchFn(s.endpoint, {
       method: 'POST',
       redirect: 'manual',
@@ -336,9 +348,9 @@ export async function ensurePushTable(db: Db): Promise<void> {
     .bind()
     .run();
   await db.prepare('CREATE INDEX IF NOT EXISTS push_user ON push (user)').bind().run();
-  // A table made before meal reminders: add whichever of their two columns it lacks.
+  // A table made before meal reminders or Friends notifications: add whichever of their columns it lacks.
   const { results } = await db.prepare('PRAGMA table_info(push)').bind().all<{ name: string }>();
-  for (const col of ['meals', 'meals_sent'])
+  for (const col of ['meals', 'meals_sent', 'friends', 'friends_sent'])
     if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
   ready = true;
 }
@@ -417,3 +429,51 @@ export async function runReminders(
   if (jobs.length) console.log(JSON.stringify({ at: 'slancio', job: 'reminders', ...n, codes }));
   return n;
 }
+
+/** Friends notifications: at most one of each kind per phone in this long (the owner, 13 Dec). */
+export const FRIEND_GAP_MS = 15 * 60_000;
+/** Something a friend did that the person `to` may hear about (stage 4): set by the social routes, sent after the
+ *  answer (index.ts). Never for something people did themselves (the routes see to that). */
+export interface FriendNote {
+  to: string;
+  kind: FriendSwitch;
+  pid?: string;
+}
+/** Sends a Friends notification to each of `to`'s phones with that switch on, at most one of each kind per phone in
+ *  15 minutes (claimed in the database first, so two at once can't both go). Forgets phones that have gone. */
+export async function sendFriendPush(
+  env: PushEnv & { DB?: Db },
+  n: FriendNote,
+  now = Date.now(),
+  fetchFn: typeof fetch = fetch,
+): Promise<number> {
+  if (!env.DB || !(await vapidReady(env))) return 0;
+  const db = env.DB;
+  await ensurePushTable(db);
+  const { results } = await db
+    .prepare("SELECT * FROM push WHERE user = ? AND instr(COALESCE(friends, ''), ?) > 0")
+    .bind(n.to, n.kind)
+    .all<Sub>();
+  let sent = 0;
+  const path = `$.${n.kind}`;
+  for (const s of results) {
+    const claimed = await db
+      .prepare(
+        `UPDATE push SET friends_sent = json_set(${FRIENDS_SENT}, ?, ?)
+         WHERE endpoint = ? AND user = ? AND instr(COALESCE(friends, ''), ?) > 0
+           AND COALESCE(CASE WHEN ${FRIENDS_IS_OBJ} THEN json_extract(friends_sent, ?) END, 0) <= ?
+         RETURNING endpoint`,
+      )
+      .bind(path, now, s.endpoint, n.to, n.kind, path, now - FRIEND_GAP_MS)
+      .first();
+    if (!claimed) continue;
+    const status = await sendPush(s, `f${n.kind}` as FriendKind, env, fetchFn, n.kind === 'r' ? undefined : n.pid);
+    if (status >= 200 && status < 300) sent++;
+    else if (status === 404 || status === 410)
+      await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
+  }
+  return sent;
+}
+/** friends_sent as a JSON object (anything else, or nothing, starts again from {}). */
+const FRIENDS_IS_OBJ = "json_valid(friends_sent) AND json_type(friends_sent) = 'object'";
+const FRIENDS_SENT = `CASE WHEN ${FRIENDS_IS_OBJ} THEN friends_sent ELSE '{}' END`;

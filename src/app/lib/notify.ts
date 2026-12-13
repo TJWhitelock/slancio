@@ -5,7 +5,19 @@ import { lsDel, lsPut, readJson, REMIND } from './storage.ts';
 import { account } from './sync.ts';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
-export type Reminders = { morning: string | null; evening: string | null; meals: Partial<Record<MealSlot, string>> };
+export type Reminders = {
+  morning: string | null;
+  evening: string | null;
+  meals: Partial<Record<MealSlot, string>>;
+  /** Friends notifications on this phone (stage 4): letters from "rkc" (requests, kudos, comments); "": off. */
+  friends: string;
+};
+/** A Friends switch: follow requests, kudos, comments. */
+export type FriendSwitch = 'r' | 'k' | 'c';
+/** The switches as sent: only r, k and c, once each, in that order. */
+export function friendsOf(v: unknown): string {
+  return typeof v === 'string' ? (['r', 'k', 'c'] as const).filter((k) => v.includes(k)).join('') : '';
+}
 /** Meal reminders' first times, when one is switched on. */
 export const MEAL_AT: Record<MealSlot, string> = {
   breakfast: '08:00',
@@ -26,8 +38,8 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
   return out;
 }
 /** Whether any reminder is on. */
-export const anyOn = (r: Reminders): boolean => !!(r.morning || r.evening || Object.keys(r.meals).length);
-const NONE: Reminders = { morning: null, evening: null, meals: {} };
+export const anyOn = (r: Reminders): boolean => !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends);
+const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '' };
 export type ReminderState =
   | { k: 'loading' }
   | { k: 'unsupported' } // this browser can't show web notifications
@@ -133,7 +145,13 @@ export async function loadReminders(): Promise<ReminderState> {
     const res = await call('POST', '/api/push/get', { endpoint: sub.endpoint });
     if (!res.ok) return { k: 'error' };
     const v = (await res.json()) as Partial<Reminders> & { sub?: null };
-    return { k: 'ready', morning: v.morning ?? null, evening: v.evening ?? null, meals: mealTimes(v.meals) };
+    return {
+      k: 'ready',
+      morning: v.morning ?? null,
+      evening: v.evening ?? null,
+      meals: mealTimes(v.meals),
+      friends: friendsOf(v.friends),
+    };
   } catch {
     return { k: 'error' };
   }
@@ -150,8 +168,9 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     morning: want.morning,
     evening: want.evening,
     meals: want.meals,
+    friends: want.friends,
   });
-  const kept = { morning: want.morning, evening: want.evening, meals: want.meals };
+  const kept = { morning: want.morning, evening: want.evening, meals: want.meals, friends: want.friends };
   if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, ...kept }));
   return r.ok;
 }
@@ -222,6 +241,7 @@ export async function refreshReminders(): Promise<void> {
     morning: typeof was.morning === 'string' ? was.morning : null,
     evening: typeof was.evening === 'string' ? was.evening : null,
     meals: mealTimes(was.meals),
+    friends: friendsOf(was.friends),
   };
   if (!anyOn(want)) return;
   try {

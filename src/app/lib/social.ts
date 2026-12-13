@@ -69,6 +69,18 @@ export interface SocialState {
   postFor?: string;
   /** The post (by id) the page couldn't ask for (no connection, or the account busy): the page offers to try again. */
   postFailed?: string | undefined;
+  /** Stage 4: how many of the bell's items came since it was last opened (the dot on Home and Feed). */
+  unseen?: number;
+  /** The bell's items (newest first) and when it was last opened before now, once loaded. */
+  activity?: { items: BellItem[]; seen: number };
+}
+/** Something a friend did, in the bell (stage 4): a request waiting, kudos or a comment on one of your posts. */
+export interface BellItem extends Person {
+  kind: 'r' | 'k' | 'c';
+  pid?: string;
+  post?: Pick<FeedPost, 'kind' | 'd' | 'data'>;
+  text?: string;
+  at: number;
 }
 /** A post in the feed (stage 3): made from someone's weekly card, by kind. */
 export interface FeedPost extends Person {
@@ -117,17 +129,13 @@ export function _setSocialForTest(s: SocialState): void {
   social = s;
 }
 
-/** The Home tab and Feed's segment have a dot when there are requests to answer (layout D). */
-export const friendsDot = (s: SocialState = social): boolean =>
-  s.loaded && !!s.me && !s.paused && s.counts.requests > 0;
-/** The requests to answer, in words: "1 new request", "3 new requests". */
-export function requestsWords(s: SocialState = social): string {
-  const n = s.counts.requests;
-  return `${n} new ${n === 1 ? 'request' : 'requests'}`;
-}
-/** The Friends button's name: "Friends", or "Friends, 1 new request". */
-export function friendsLabel(s: SocialState = social): string {
-  return friendsDot(s) ? `Friends, ${requestsWords(s)}` : 'Friends';
+/** The Home tab, Feed's segment and the bell have a dot when something came since the bell was last opened (stage 4:
+ *  a request, kudos, a comment). Opening the bell clears it. */
+export const friendsDot = (s: SocialState = social): boolean => s.loaded && !!s.me && !s.paused && (s.unseen ?? 0) > 0;
+/** What is new, in words: "1 new notification", "3 new notifications". */
+export function newWords(s: SocialState = social): string {
+  const n = s.unseen ?? 0;
+  return `${n} new ${n === 1 ? 'notification' : 'notifications'}`;
 }
 
 /* ---------- talking to the server ---------- */
@@ -235,6 +243,8 @@ export function loadSocial(): Promise<void> {
         followers: people(j.followers),
         blocked: blockedOnes(j.blocked),
         counts: { requests: num(c.requests), following: num(c.following), followers: num(c.followers) },
+        unseen: num(j.unseen),
+        ...(social.activity ? { activity: social.activity } : {}),
         ...(social.seenFor !== undefined ? { seen: social.seen ?? null, seenFor: social.seenFor } : {}),
         ...(social.share !== undefined ? { share: social.share } : {}),
         ...(social.cards ? { cards: social.cards } : {}),
@@ -648,4 +658,56 @@ export async function deleteComment(pid: string, cid: string): Promise<true | st
   if (a?.status !== 200) return postWhyNot(a);
   await againAfter(pid);
   return true;
+}
+
+/* ---------- the bell (stage 4) ---------- */
+const BELL_KINDS = new Set(['r', 'k', 'c']);
+const isPid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+/** The bell's items from the account's answer: only what it should hold, each checked. */
+function bellItems(v: unknown): BellItem[] {
+  if (!Array.isArray(v)) return [];
+  return (v as Record<string, unknown>[]).flatMap((x): BellItem[] => {
+    const [who] = people([x]);
+    if (!who || typeof x.kind !== 'string' || !BELL_KINDS.has(x.kind)) return [];
+    const kind = x.kind as BellItem['kind'];
+    if (kind !== 'r' && !isPid(x.pid)) return [];
+    const p = x.post as Record<string, unknown> | undefined,
+      post: BellItem['post'] =
+        p && (p.kind === 'w' || p.kind === 't' || p.kind === 'x')
+          ? {
+              kind: p.kind,
+              d: typeof p.d === 'string' ? p.d : '',
+              data: (p.data && typeof p.data === 'object' ? p.data : {}) as FeedPost['data'],
+            }
+          : undefined;
+    const text = kind === 'c' ? (textOr(x.text, 1200) ?? '') : '';
+    return [
+      {
+        ...who,
+        kind,
+        ...(kind !== 'r' ? { pid: x.pid as string } : {}),
+        ...(post ? { post } : {}),
+        ...(text ? { text } : {}),
+        at: num(x.at),
+      },
+    ];
+  });
+}
+/** Loads the bell's items. False if they couldn't be asked for. */
+export async function loadActivity(): Promise<boolean> {
+  const a = await ask('GET', '/api/social/activity');
+  if (a?.status === -1) return true;
+  if (a?.status !== 200) return false;
+  social = { ...social, activity: { items: bellItems(a.json.items), seen: num(a.json.seen) } };
+  emit();
+  return true;
+}
+/** The bell was opened: what it showed, up to `upTo` (its newest item's time), is seen. The dot goes at once; the
+ *  account is told, and anything that came after the list was loaded stays new there. */
+export async function markSeen(upTo: number): Promise<void> {
+  if ((social.unseen ?? 0) > 0) {
+    social = { ...social, unseen: 0 };
+    emit();
+  }
+  await ask('POST', '/api/social/seen', { upTo });
 }

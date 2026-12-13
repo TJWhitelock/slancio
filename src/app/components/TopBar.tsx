@@ -8,7 +8,8 @@ import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { suggestionsOn } from '../lib/diet.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
-import { loadSocialSoon } from '../lib/social.ts';
+import { loadSocialSoon, social } from '../lib/social.ts';
+import { Bell } from './Bell.tsx';
 import {
   Basket,
   Calendar,
@@ -115,6 +116,9 @@ export function TopBar(): ReactNode {
     <header className={`topbar a-${tab}`}>
       {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
       <h1 tabIndex={-1}>{GROUP_TITLES[groupOf(tab)]}</h1>
+      {/* Feed's bell (stage 4): what friends did, in a small box under it. */}
+      {/* Only for someone who can use it: Friends loaded, a handle chosen, not paused (review r1). */}
+      {tab === 'feed' && social.loaded && social.me && !social.paused ? <Bell /> : null}
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"

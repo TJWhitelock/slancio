@@ -6,7 +6,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { back, backTitle, hashOf, hashTitle, PAGES, parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
-import { _setSocialForTest, friendsDot, friendsLabel, type SocialState } from '../../src/app/lib/social.ts';
+import { _setSocialForTest, friendsDot, newWords, type SocialState } from '../../src/app/lib/social.ts';
 import { handleProblem, isHandle, searchQuery, socialName, typedHandle } from '../../src/shared/social.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -45,6 +45,8 @@ const LINKED: SocialState = {
   following: [{ handle: 'sam_p', name: 'Sam' }],
   followers: [{ handle: 'kim_r', name: 'Kim' }],
   counts: { requests: 1, following: 1, followers: 1 },
+  // Stage 4: one thing new since the bell was last opened (the request).
+  unseen: 1,
 };
 
 beforeAll(async () => {
@@ -145,11 +147,15 @@ describe('the way back', () => {
 describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
   it('is Feed’s top bar’s, with or without the Planner', () => {
     setUi({ tab: 'feed' });
+    // Before a handle: Friends only (stage 4: the bell needs one).
     expect(labels(html('TopBar'))).toEqual(['Friends']);
+    _setSocialForTest({ ...LINKED, unseen: 0 });
+    // With one: the bell first, then Friends.
+    expect(labels(html('TopBar'))).toEqual(['Notifications', 'Friends']);
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
     });
-    expect(labels(html('TopBar'))).toEqual(['Friends']);
+    expect(labels(html('TopBar'))).toEqual(['Notifications', 'Friends']);
   });
   it('is only on Feed', () => {
     for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
@@ -157,35 +163,38 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
       expect(labels(html('TopBar')), tab).not.toContain('Friends');
     }
   });
-  it('has no dot of its own (the owner, 13 Dec: one is enough); the Home tab has it and says so', () => {
+  it('has no dot of its own: the bell has it (stage 4), and the Home tab, which says so', () => {
     setUi({ tab: 'feed' });
     expect(html('TopBar')).not.toContain('tbdot');
     expect(html('Tabs')).not.toContain('tabdot');
     _setSocialForTest(LINKED);
     const h = html('TopBar');
-    expect(labels(h)[0]).toBe('Friends');
-    expect(h).not.toContain('tbdot');
+    expect(labels(h)).toEqual(['Notifications, 1 new notification', 'Friends']);
+    expect(h).toMatch(/data-opener="tb-bell"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
+    expect(h).not.toMatch(/data-opener="tb-friends"[^>]*>(?:(?!<\/button>).)*tbdot/s);
     // On the tab bar too, from any tab: a dot on Home's icon, and the tab says so.
     setUi({ tab: 'study' });
     const t = html('Tabs');
     expect(t).toContain('class="tabdot"');
-    expect(t).toContain('aria-label="Home, 1 new request"');
-    _setSocialForTest({ ...LINKED, counts: { ...LINKED.counts, requests: 3 } });
+    expect(t).toContain('aria-label="Home, 1 new notification"');
+    _setSocialForTest({ ...LINKED, unseen: 3 });
     setUi({ tab: 'feed' });
-    expect(labels(html('TopBar'))[0]).toBe('Friends');
-    expect(html('Tabs')).toContain('aria-label="Home, 3 new requests"');
+    expect(labels(html('TopBar'))[0]).toBe('Notifications, 3 new notifications');
+    expect(html('Tabs')).toContain('aria-label="Home, 3 new notifications"');
   });
 });
 
 describe('the dot', () => {
-  it('shows only with a profile, not paused, and a request waiting', () => {
+  it('shows only with a profile, not paused, and something new since the bell was opened (stage 4)', () => {
     expect(friendsDot(NONE)).toBe(false);
     expect(friendsDot({ ...NONE, loaded: false })).toBe(false);
-    expect(friendsDot({ ...LINKED, counts: { ...LINKED.counts, requests: 0 } })).toBe(false);
+    expect(friendsDot({ ...LINKED, unseen: 0 })).toBe(false);
+    // A request still waiting but already seen in the bell: no dot.
+    expect(friendsDot({ ...LINKED, unseen: 0, counts: { ...LINKED.counts, requests: 1 } })).toBe(false);
     expect(friendsDot({ ...LINKED, me: null, paused: { until: 1 } })).toBe(false);
     expect(friendsDot(LINKED)).toBe(true);
-    expect(friendsLabel(NONE)).toBe('Friends');
-    expect(friendsLabel(LINKED)).toBe('Friends, 1 new request');
+    expect(newWords(LINKED)).toBe('1 new notification');
+    expect(newWords({ ...LINKED, unseen: 4 })).toBe('4 new notifications');
   });
 });
 

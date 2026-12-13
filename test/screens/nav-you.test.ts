@@ -90,6 +90,7 @@ describe('the top bar', () => {
     const want = {
       // 13 Dec: each shortcut is the one way in; Friends moved from Today to You, then (layout D) to Feed.
       today: ['Plan week'],
+      // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
       gym: ['Workout history', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],

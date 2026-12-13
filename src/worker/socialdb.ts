@@ -114,6 +114,11 @@ const TABLES = [
     PRIMARY KEY (owner, key)
   )`,
   'CREATE INDEX IF NOT EXISTS posts_gone_created ON posts_gone (created)',
+  // Stage 4 (posts.ts): when each person last opened the bell (Feed's notifications), so what came after is new.
+  `CREATE TABLE IF NOT EXISTS social_seen (
+    user TEXT PRIMARY KEY,
+    at   INTEGER NOT NULL
+  )`,
 ];
 
 /** How long posts are kept (posts.ts POST_WEEKS), in ms. Here so this file needs nothing from posts.ts. */
@@ -175,6 +180,7 @@ function erase(user: string, owner: string, now: number, only?: Step): Step[] {
     ['DELETE FROM comments WHERE (author = ? OR pid IN (SELECT pid FROM posts WHERE owner = ?))', [user, user]],
     ['DELETE FROM posts WHERE owner = ?', [user]],
     ['DELETE FROM posts_gone WHERE owner = ?', [user]],
+    ['DELETE FROM social_seen WHERE user = ?', [user]],
     ['DELETE FROM follows WHERE (follower = ? OR followee = ?)', [user, user]],
     // Only their own blocks: one someone else placed on them is that person's, and stays (they are still blocked if
     // they come back).
@@ -229,6 +235,7 @@ export async function purgeSocial(db: Db, now: number): Promise<void> {
       .bind(now, now),
     db.prepare(`DELETE FROM posts WHERE owner IN (${gone})`).bind(now),
     db.prepare(`DELETE FROM posts_gone WHERE owner IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM social_seen WHERE user IN (${gone})`).bind(now),
     // Posts are kept 8 weeks (posts.ts), with their kudos and comments.
     db.prepare('DELETE FROM kudos WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
     db.prepare('DELETE FROM comments WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),

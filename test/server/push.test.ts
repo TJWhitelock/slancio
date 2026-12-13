@@ -308,14 +308,14 @@ describe('the reminders API', () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ evening: '21:00' }) })).status).toBe(200);
     const get = (jwt: string) =>
       call('/api/push/get', { method: 'POST', jwt, body: JSON.stringify({ endpoint: FCM }) });
-    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {} });
+    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {}, friends: '' });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
     // Someone else can't delete it, or send to it.
     await call('/api/push', { method: 'DELETE', jwt: sam, body: JSON.stringify({ endpoint: FCM }) });
     expect(
       (await call('/api/push/test', { method: 'POST', jwt: sam, body: JSON.stringify({ endpoint: FCM }) })).status,
     ).toBe(404);
-    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {} });
+    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {}, friends: '' });
     // Its own person can.
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
     expect(JSON.parse((await get(alex)).text)).toEqual({ sub: null });
@@ -326,10 +326,10 @@ describe('the reminders API', () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, meals }) })).status).toBe(
       200,
     );
-    expect(JSON.parse((await get()).text)).toEqual({ morning: null, evening: null, meals });
+    expect(JSON.parse((await get()).text)).toEqual({ morning: null, evening: null, meals, friends: '' });
     // An older app's save (no meals) keeps working, and clears them.
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
-    expect(JSON.parse((await get()).text)).toEqual({ morning: '07:30', evening: null, meals: {} });
+    expect(JSON.parse((await get()).text)).toEqual({ morning: '07:30', evening: null, meals: {}, friends: '' });
   });
   it('hands a phone over to whoever signs in on it next', async () => {
     await call('/api/push', { method: 'PUT', jwt: alex, body: sub() });

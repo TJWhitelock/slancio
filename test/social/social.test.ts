@@ -565,6 +565,7 @@ describe('blocking', () => {
       followers: [],
       blocked: [],
       counts: { requests: 0, following: 0, followers: 0 },
+      unseen: 0,
     });
     // The same "not found" as a handle nobody has.
     const a = await act(SAM, 'request', 'alex_k'),
