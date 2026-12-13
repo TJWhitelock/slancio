@@ -2,7 +2,7 @@
 // Eat, plan length is one wrapping row, cards are neutral, and arrows are drawn icons.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { addToToday, toTab, openSettings } from './shell.ts';
+import { addToToday, toTab, openSettings, goTab } from './shell.ts';
 
 const USER = 'system@example.com';
 async function open(browser: Browser, baseURL: string): Promise<Page> {
@@ -122,7 +122,7 @@ test('cards are neutral, the open tab keeps its colour, and arrows are drawn', a
     return c;
   });
   for (const t of ['Today', 'Exercise', 'Diet']) {
-    await page.click(`#tabs button:has-text("${t}")`);
+    await goTab(page, t);
     const bgs = await page
       .locator('#app .card')
       .evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));

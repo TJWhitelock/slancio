@@ -3,7 +3,7 @@
 // adding to the day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek } from './shell.ts';
+import { lastWeek, goTab, here } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -244,16 +244,16 @@ test('a workout starts only on today: another day shows it as planned or as logg
   // Wednesday morning.
   await page.clock.setFixedTime(day(2, 9));
   await page.reload();
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   const start = page.locator('#app').getByRole('button', { name: 'Start workout' });
   const gymRow = page.locator('ul.timeline li.row.gym');
   /** Exercise is about today whatever day Today shows (Phase L1): no day strip, and today's card. Today is back on
    *  today after it, as Exercise put the day back. */
   const exerciseIsToday = async (): Promise<void> => {
-    await page.click('#tabs button:has-text("Exercise")');
+    await goTab(page, 'Exercise');
     await expect(page.locator('.daynav')).toHaveCount(0);
     await expect(page.locator('.traincard .over')).not.toHaveText(/^(Planned|Not finished|Rest day)$/);
-    await page.click('#tabs button:has-text("Today")');
+    await goTab(page, 'Today');
     await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText('today');
   };
   // Monday, now past: what was logged still shows ("Not finished"), and opens to show the set, but nothing starts.
@@ -280,7 +280,7 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await page.locator('.traincard').getByRole('button', { name: 'Open workout' }).click();
   await expect(page.getByRole('button', { name: 'Set 1 done' }).first()).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Minimise workout' }).click();
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await exerciseIsToday();
   // Last Sunday, past with nothing logged: "Planned: <workout>, no sets logged".
   await page.locator('.daynav').getByRole('button', { name: 'Last week' }).click();
@@ -298,12 +298,12 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await expect(sheet(page).getByRole('button', { name: /Different workout|Start workout/ })).toHaveCount(0);
   await expect(sheet(page).getByRole('button', { name: 'No workout this day' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
+  await expect(here(page)).toHaveText('Today');
   await exerciseIsToday();
   // Today (Wednesday) still starts as before.
   // (Here from its row: at 09:00 the hero is about the 12:00 block. On Monday the hero's own button started it.)
   await gymRow.locator('button.rowbtn').click();
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
+  await expect(here(page)).toHaveText('Exercise');
   await page.getByRole('button', { name: 'Start workout' }).click();
   await expect(page.getByRole('button', { name: 'Set 1 done' }).first()).toBeVisible();
   await page.context().close();

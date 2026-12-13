@@ -14,8 +14,15 @@ import { MON, useDocs } from '../fixtures.ts';
 const tabAt = { settings: false, morePage: null, workout: false };
 
 describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
-  it('names the tabs, with Train now Exercise and Eat now Diet, and no Progress tab (You is the fifth, 11 Dec)', () => {
-    expect(TAB_TITLES).toEqual({ today: 'Today', gym: 'Exercise', study: 'Study', food: 'Diet', you: 'You' });
+  it('names the tabs, with Train now Exercise and Eat now Diet, no Progress tab, and Feed (layout D, 13 Dec)', () => {
+    expect(TAB_TITLES).toEqual({
+      today: 'Today',
+      feed: 'Feed',
+      gym: 'Exercise',
+      study: 'Study',
+      food: 'Diet',
+      you: 'You',
+    });
   });
   it('writes the new addresses, and opens them', () => {
     expect(hashOf({ tab: 'gym', settings: false, morePage: null })).toBe('#exercise');
@@ -118,11 +125,12 @@ describe('L1: the screens', () => {
   // The owner's navigation (11 Dec), deliberately reversed: each tab's name is its visible title, in the top bar; the
   // one line and the initial button went.
   it('has a visible title on each tab, and no line, initial button or overline at the top', () => {
+    // Layout D (13 Dec): the bottom tab's name (Home or Track); the segment is said under it.
     for (const [tab, name] of [
-      ['today', 'Today'],
-      ['gym', 'Exercise'],
-      ['study', 'Study'],
-      ['food', 'Diet'],
+      ['today', 'Home'],
+      ['gym', 'Track'],
+      ['study', 'Track'],
+      ['food', 'Track'],
     ] as const) {
       setUi({ tab });
       const h = html('TopBar');

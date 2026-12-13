@@ -38,20 +38,20 @@ const bar = (page: Page) => page.locator('#app .topbar');
 const toast = (page: Page) => page.locator('#toast');
 
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#you');
+  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
+  await page.goto('/#feed');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its tabs), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('tab', { name: 'People' });
+  const tabs = app(page).getByRole('button', { name: 'Search by name or @handle' });
   await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
-/** Friends' People tab (stage 3 put Feed first): the lists. Kept for the visit once chosen. */
+/** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await app(page).getByRole('tab', { name: 'People' }).click();
-  await expect(app(page).getByRole('tab', { name: 'People' })).toHaveAttribute('aria-selected', 'true');
+  await expect(app(page).getByRole('button', { name: 'Search by name or @handle' })).toBeVisible();
 }
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await toFriends(page);

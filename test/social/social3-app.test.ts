@@ -18,7 +18,7 @@ import {
   type SocialState,
   social,
 } from '../../src/app/lib/social.ts';
-import { parseHash, setUi, toggleOpen, ui } from '../../src/app/lib/ui.ts';
+import { parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { COMMENT_MAX } from '../../src/shared/social.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -68,6 +68,7 @@ const post = (o: Partial<FeedPost>): FeedPost => ({
 
 beforeAll(async () => {
   await load('views/Friends.tsx', 'FriendsPage');
+  await load('views/Friends.tsx', 'FeedTab');
   await load('views/Friends.tsx', 'PostPage');
 });
 beforeEach(() => {
@@ -112,21 +113,30 @@ describe('a post’s words', () => {
 });
 
 describe('Friends: Feed | People', () => {
-  it('opens on Feed: tabs with Feed selected, and the note when there is nothing yet', () => {
+  it('Home’s Feed: the note when there is nothing yet, and no lists (layout D, 13 Dec)', () => {
     _setSocialForTest({ ...BASE, feed: [] });
-    const h = html('FriendsPage'),
-      t = text(h);
-    expect(h).toMatch(/role="tablist"/);
-    expect(h).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Feed|aria-selected="true"[^>]*role="tab"[^>]*>Feed/);
+    const t = text(html('FeedTab'));
     expect(t).toContain('Workouts, study targets and exams from you and the people you follow show here');
     expect(t).not.toContain('Following');
   });
-  it('People: the lists, as before', () => {
+  it('Friends: the people only, with no Feed | People tabs (the feed is on Home now)', () => {
     _setSocialForTest({ ...BASE, feed: [] });
-    toggleOpen('fr-people', false);
-    const t = text(html('FriendsPage'));
+    const h = html('FriendsPage'),
+      t = text(h);
+    expect(h).not.toMatch(/role="tablist"/);
     expect(t).toContain('Following');
     expect(t).not.toContain('Workouts, study targets and exams');
+  });
+  it('Home’s Feed puts requests to answer at the top, with Approve and Decline', () => {
+    _setSocialForTest({
+      ...BASE,
+      requests: [{ handle: 'jo_b', name: 'Jo' }],
+      counts: { ...BASE.counts, requests: 1 },
+      feed: [post({})],
+    });
+    const h = html('FeedTab');
+    expect(h.indexOf('Approve Jo')).toBeGreaterThan(-1);
+    expect(h.indexOf('Decline Jo')).toBeLessThan(h.indexOf('Lower A'));
   });
   it('the feed in groups, newest first, with kudos and comments on each post', () => {
     _setSocialForTest({
@@ -146,7 +156,7 @@ describe('Friends: Feed | People', () => {
       ],
       feedMore: true,
     });
-    const h = html('FriendsPage'),
+    const h = html('FeedTab'),
       t = text(h);
     expect(t.indexOf('Today')).toBeLessThan(t.indexOf('Earlier this week'));
     expect(t.indexOf('Earlier this week')).toBeLessThan(t.lastIndexOf('Earlier '));
@@ -521,7 +531,7 @@ describe('deleting your own post (13 Dec)', () => {
       ...BASE,
       feed: [post({ pid: 'a'.repeat(16) }), post({ pid: 'b'.repeat(16), handle: 'alex_k', name: 'Alex', own: true })],
     });
-    const h = html('FriendsPage');
+    const h = html('FeedTab');
     expect(h.match(/aria-label="Options for your post, [^"]+"/g)).toEqual([
       'aria-label="Options for your post, Finished Lower A"',
     ]);

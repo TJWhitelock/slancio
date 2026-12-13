@@ -3,7 +3,7 @@
 // in the placeholders.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup, fixtureProfile } from './fixture.ts';
-import { lastWeek, openSettings, openYou, toTab, toTrends, toWeekReview } from './shell.ts';
+import { lastWeek, openSettings, openYou, toTab, toTrends, toWeekReview, goTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -426,11 +426,11 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
   await page.getByRole('button', { name: 'Create my plan' }).click();
   // ...and each area's own set-up card.
   for (const t of ['Exercise', 'Study', 'Diet']) {
-    await page.click(`#tabs button:has-text("${t}")`);
+    await goTab(page, t);
     await expect(page.getByRole('region', { name: `Set up ${t}` })).toBeVisible();
     await fits(t);
   }
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await page.getByRole('button', { name: 'Finish setting up Planner' }).click();
   await expect(page.getByRole('region', { name: 'Set up Planner' })).toBeVisible();
   await fits('Planner');

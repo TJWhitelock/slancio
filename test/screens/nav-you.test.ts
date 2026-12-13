@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hashOf, hashTitle, parseHash, setUi, TAB_TITLES, ui } from '../../src/app/lib/ui.ts';
+import { GROUP_TITLES, groupOf, hashOf, hashTitle, parseHash, setUi, TAB_TITLES, ui } from '../../src/app/lib/ui.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { twelveWeeks, trendRows } from '../../src/app/lib/youview.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -43,8 +43,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('addresses: You is a tab', () => {
-  it('names You as the fifth tab', () => {
-    expect(TAB_TITLES).toEqual({ today: 'Today', gym: 'Exercise', study: 'Study', food: 'Diet', you: 'You' });
+  it('names You as a tab (and, since layout D, Feed as Home’s second segment)', () => {
+    expect(TAB_TITLES).toEqual({
+      today: 'Today',
+      feed: 'Feed',
+      gym: 'Exercise',
+      study: 'Study',
+      food: 'Diet',
+      you: 'You',
+    });
   });
   it('opens #you as the tab, on Progress, and #you/logbook on Logbook', () => {
     expect(parseHash('#you')).toEqual({ ...youAt, you: 'progress' });
@@ -69,10 +76,11 @@ describe('addresses: You is a tab', () => {
 
 describe('the top bar', () => {
   it("is one row with the tab's name as the page's visible heading, and no initial button or context line", () => {
-    for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
+    for (const tab of ['today', 'feed', 'gym', 'study', 'food', 'you'] as const) {
       setUi({ tab });
       const h = html('TopBar');
-      expect(h, tab).toContain(`<h1 tabindex="-1">${TAB_TITLES[tab]}</h1>`);
+      // Layout D: the bottom tab's name (Home, Track or You).
+      expect(h, tab).toContain(`<h1 tabindex="-1">${GROUP_TITLES[groupOf(tab)]}</h1>`);
       expect(h, tab).not.toContain('class="sr"');
       expect(h, tab).not.toContain('class="me"');
       expect(h, tab).not.toContain('ctx');
@@ -80,12 +88,13 @@ describe('the top bar', () => {
   });
   it("has each tab's shortcuts", () => {
     const want = {
-      // 13 Dec: each shortcut is the one way in, and Friends moved from Today to You (beside Settings).
+      // 13 Dec: each shortcut is the one way in; Friends moved from Today to You, then (layout D) to Feed.
       today: ['Plan week'],
+      feed: ['Friends'],
       gym: ['Workout history', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
       food: ['Shopping list', 'Meal ideas'],
-      you: ['Friends', 'Settings'],
+      you: ['Settings'],
     } as const;
     for (const [tab, labels] of Object.entries(want)) {
       setUi({ tab: tab as keyof typeof want });
@@ -105,17 +114,15 @@ describe('the top bar', () => {
 });
 
 describe('the tab bar', () => {
-  it('has five tabs, You last with the initial as its icon, filled when it is the open tab', () => {
+  it('has three tabs (layout D), You last with the initial as its icon, filled when it is the open tab', () => {
     useDocs({}, (c) => {
       c.settings.name = 'Robin';
     });
     setUi({ tab: 'today' });
     let h = html('Tabs');
     expect([...h.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => text(m[0]).trim().slice(-8))).toEqual([
-      'Today',
-      'Exercise',
-      'Study',
-      'Diet',
+      'Home',
+      'Track',
       'R You',
     ]);
     expect(h).toMatch(/<span class="avt" aria-hidden="true">R<\/span>You<\/button>/);

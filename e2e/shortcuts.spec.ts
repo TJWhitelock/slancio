@@ -2,8 +2,9 @@
 // page are gone (Today's Plan week by the schedule, Exercise's Cardio plan and History rows, Study's Log time by
 // Today, Diet's Meal ideas and Shopping list rows, Settings' Plan week and Targets' Study plans rows). What has no
 // shortcut keeps its row (Programme), the links that sit with their reason stay (Plan it, Plan next week, See meal
-// ideas on an empty week), and Friends is on You, beside Settings. Made-up data only.
+// ideas on an empty week), and Friends is on Home's Feed (layout D). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { goTab, here } from './shell.ts';
 import { fixtureBackup } from './fixture.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -37,22 +38,22 @@ test('each shortcut is the one way in: no copy of it on the page, and what has n
   if (!baseURL) throw new Error('no baseURL');
   const p = await open(browser, baseURL, 'shortcuta@example.com');
   // Today: Plan week only in the bar.
-  await tab(p, 'Today').click();
+  await goTab(p, 'Today');
   await expect(bar(p).getByRole('button', { name: 'Plan week', exact: true })).toBeVisible();
   await expect(p.getByRole('heading', { name: 'Schedule' })).toBeVisible();
   await expect(body(p).getByRole('button', { name: 'Plan week', exact: true })).toHaveCount(0);
   await expect(bar(p).getByRole('button', { name: /^Friends/ })).toHaveCount(0);
   // Exercise: Programme stays in Your plan; Cardio plan and History only in the bar.
-  await tab(p, 'Exercise').click();
+  await goTab(p, 'Exercise');
   await expect(body(p).getByRole('button', { name: /^Programme/ })).toBeVisible();
   await expect(body(p).getByRole('button', { name: /^Cardio plan/ })).toHaveCount(0);
   await expect(body(p).getByRole('button', { name: /^History/ })).toHaveCount(0);
   // Study: Log time only in the bar.
-  await tab(p, 'Study').click();
+  await goTab(p, 'Study');
   await expect(bar(p).getByRole('button', { name: 'Log time', exact: true })).toBeVisible();
   await expect(body(p).getByRole('button', { name: 'Log time', exact: true })).toHaveCount(0);
   // Diet: Meal ideas and Shopping list only in the bar.
-  await tab(p, 'Diet').click();
+  await goTab(p, 'Diet');
   await expect(bar(p).getByRole('button', { name: 'Meal ideas', exact: true })).toBeVisible();
   await expect(body(p).getByRole('button', { name: /^(Meal ideas|Shopping list)/ })).toHaveCount(0);
   // Settings: no Plan week row (Planner) and no Study plans row on Targets; Plans and exams stays under Study.
@@ -69,13 +70,13 @@ test('each shortcut is the one way in: no copy of it on the page, and what has n
   await p.context().close();
 });
 
-test('Friends lives on You: its button opens it, Back comes to You, and the counts still open it', async ({
+test('Friends lives on Feed (layout D): its button opens it, Back comes to Feed, and You’s counts still open it', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const p = await open(browser, baseURL, 'shortcutb@example.com');
-  await tab(p, 'You').click();
+  await goTab(p, 'Feed');
   await bar(p).getByRole('button', { name: 'Friends', exact: true }).click();
   await expect(p).toHaveURL(/#friends$/);
   // The first time, the handle sheet: chosen, then Friends itself.
@@ -83,19 +84,20 @@ test('Friends lives on You: its button opens it, Back comes to You, and the coun
   await p.locator('#sheet').getByRole('textbox', { name: 'Handle' }).fill('sc_robin');
   await p.locator('#sheet').getByRole('button', { name: 'Save' }).click();
   await expect(p.locator('#sheet')).toHaveCount(0);
-  await expect(p.getByRole('button', { name: 'Back to You' })).toBeVisible();
-  // Back goes to You, with the focus on the Friends button.
-  await p.getByRole('button', { name: 'Back to You' }).click();
-  await expect(p).toHaveURL(/#you$/);
-  await expect(tab(p, 'You')).toHaveAttribute('aria-current', 'page');
+  await expect(p.getByRole('button', { name: 'Back to Feed' })).toBeVisible();
+  // Back goes to Feed, with the focus on the Friends button.
+  await p.getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(p).toHaveURL(/#feed$/);
+  await expect(here(p)).toHaveText('Feed');
   await expect(bar(p).getByRole('button', { name: 'Friends', exact: true })).toBeFocused();
-  // A reload on Friends keeps it on You: its back chevron still goes to You.
+  // A reload on Friends keeps it on Feed: its back chevron still goes to Feed.
   await bar(p).getByRole('button', { name: 'Friends', exact: true }).click();
   await p.reload();
-  await expect(p.getByRole('button', { name: 'Back to You' })).toBeVisible();
-  await p.getByRole('button', { name: 'Back to You' }).click();
-  await expect(p).toHaveURL(/#you$/);
+  await expect(p.getByRole('button', { name: 'Back to Feed' })).toBeVisible();
+  await p.getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(p).toHaveURL(/#feed$/);
   // The follower and following counts on You still open Friends.
+  await goTab(p, 'You');
   await p.locator('#app .ycount').first().click();
   await expect(p).toHaveURL(/#friends$/);
   await p.context().close();

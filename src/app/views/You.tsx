@@ -12,14 +12,14 @@ import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
 import { displayName } from '../lib/areas.ts';
 import { Face } from '../components/Face.tsx';
-import { go, openDay, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
+import { go, openDay, openSheet, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
 import { DAY, refocusThen } from '../components/TopBar.tsx';
 import { activityWeeks, type ActivityItem, workoutCount } from '../lib/activity.ts';
 import { social } from '../lib/social.ts';
 import { fig } from '../lib/studyview.ts';
 import { heat, type TrendRow, trendRows } from '../lib/youview.ts';
 import { RowBtn, RowLink } from '../components/ui.tsx';
-import { Activity, BarChart, Book } from '../components/icons.tsx';
+import { Activity, BarChart, Book, Camera } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
 import { KeptCard } from '../components/KeptCard.tsx';
@@ -69,7 +69,24 @@ function Profile(): ReactNode {
   return (
     <section className="youprof yme" aria-label="Your account">
       <div className="youhead">
-        <Face name={name} fallback={account} {...(me?.pic ? { handle: me.handle, pic: me.pic } : {})} />
+        {me ? (
+          // Your photo is where you change it (the owner, 13 Dec): a tap opens Choose a photo (and Remove).
+          <button
+            type="button"
+            className="youpic"
+            aria-label="Change profile picture"
+            aria-haspopup="dialog"
+            data-opener="you-pic"
+            onClick={() => openSheet({ k: 'socialPic' })}
+          >
+            <Face name={name} fallback={account} {...(me.pic ? { handle: me.handle, pic: me.pic } : {})} />
+            <span className="camb" aria-hidden="true">
+              <Camera />
+            </span>
+          </button>
+        ) : (
+          <Face name={name} fallback={account} />
+        )}
         <span className="lbl">
           {/* Phase L2: the name given at the start, in place of the account's email. */}
           <b className="clip">{name || shownAccount()}</b>

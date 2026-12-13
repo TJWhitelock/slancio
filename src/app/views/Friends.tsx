@@ -15,6 +15,7 @@ import {
   loadFriend,
   loadPost,
   loadSocial,
+  retrySocial,
   type Person,
   postWords,
   social,
@@ -24,7 +25,7 @@ import {
 import { cardRows, summaryLine, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
 import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
-import { go, isOpen, openFriend, openPost, openSheet, toast, toggleOpen, ui } from '../lib/ui.ts';
+import { go, openFriend, openPost, openSheet, toast, ui } from '../lib/ui.ts';
 import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
@@ -74,16 +75,18 @@ async function doing(act: () => Promise<true | string>, done?: string): Promise<
 
 /** Before a handle is chosen: what Friends is, and a way to choose one. Opens the sheet itself the first time. */
 let asked = false;
-function ChooseHandle(): ReactNode {
+function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   useEffect(() => {
-    if (!asked && social.loaded && !social.me && !social.paused && !ui.sheet) {
+    // Opening Friends the first time asks at once; Home's Feed only offers it (layout D: no sheet popping up on Home).
+    if (auto && !asked && social.loaded && !social.me && !social.paused && !ui.sheet) {
       asked = true;
       openSheet({ k: 'socialHandle' });
     }
-  }, []);
+  }, [auto]);
   return (
     <section className="card" aria-labelledby="fr-choose">
       <h2 id="fr-choose">Choose your @handle</h2>
+      {auto ? null : <small>Then follow people and see their posts here.</small>}
       <button
         type="button"
         className="btn self-start"
@@ -115,6 +118,92 @@ function Paused({ until }: { until: number }): ReactNode {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** How soon Feed looks again when it is opened again (a Today | Feed switch): the posts and lists, not on every tap. */
+const FEED_AGAIN = 10_000;
+let feedAt = 0,
+  feedLookAt = 0;
+/** No answer from the account (offline, or the site failed): says so, with Try again (review r1). */
+function Unreachable({ again }: { again: () => void }): ReactNode {
+  return (
+    <section className="card" aria-labelledby="fd-off">
+      <h2 id="fd-off">Can’t reach your account</h2>
+      <small>Check your connection, then try again.</small>
+      <button type="button" className="btn tonal self-start" onClick={again}>
+        Try again
+      </button>
+    </section>
+  );
+}
+
+/** Follow requests to answer, with Approve and Decline: on Feed (at the top) and on Friends. */
+function Requests(): ReactNode {
+  const s = social;
+  return s.requests.length ? (
+    <Group id="fr-req" title="Requests">
+      {s.requests.map((p) => (
+        <PersonRow key={p.handle} p={p} wrap>
+          <span className="frbtns">
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={`Decline ${p.name}`}
+              onClick={() => void doing(() => socialAct('decline', p.handle), `Declined ${p.name}`)}
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              aria-label={`Approve ${p.name}`}
+              onClick={() => void doing(() => socialAct('approve', p.handle), `${p.name} now follows you`)}
+            >
+              Approve
+            </button>
+          </span>
+        </PersonRow>
+      ))}
+    </Group>
+  ) : null;
+}
+
+/**
+ * Home's Feed (layout D, the owner, 13 Dec): requests to answer at the top, then the posts of the people you follow
+ * and your own. Friends (people, search) is its top bar's button. Before a handle is chosen, the card to choose one.
+ */
+export function FeedTab(): ReactNode {
+  useEffect(() => {
+    // Not on every Today | Feed switch (review r1): at most every few seconds, and again when the app comes back.
+    const look = (): void => {
+      if (social.loaded && Date.now() - feedLookAt < FEED_AGAIN) return;
+      feedLookAt = Date.now();
+      void loadSocial();
+    };
+    look();
+    const back = (): void => {
+      if (document.visibilityState === 'visible') look();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+  const s = social;
+  return !s.loaded && s.failed ? (
+    <Unreachable again={() => void retrySocial()} />
+  ) : !s.loaded ? (
+    <p className="empty" aria-busy="true">
+      Loading…
+    </p>
+  ) : s.paused ? (
+    <Paused until={s.paused.until} />
+  ) : !s.me ? (
+    <ChooseHandle auto={false} />
+  ) : (
+    <>
+      <Requests />
+      <Feed />
+    </>
+  );
+}
+
 export function FriendsPage(): ReactNode {
   useSocial();
   const s = social,
@@ -138,7 +227,9 @@ export function FriendsPage(): ReactNode {
           ) : null
         }
       />
-      {!s.loaded ? (
+      {!s.loaded && s.failed ? (
+        <Unreachable again={() => void retrySocial()} />
+      ) : !s.loaded ? (
         <p className="empty" aria-busy="true">
           Loading…
         </p>
@@ -162,88 +253,12 @@ export function FriendsPage(): ReactNode {
             <Search />
             <span>Search by name or @handle</span>
           </button>
-          {s.requests.length ? (
-            <Group id="fr-req" title="Requests">
-              {s.requests.map((p) => (
-                <PersonRow key={p.handle} p={p} wrap>
-                  <span className="frbtns">
-                    <button
-                      type="button"
-                      className="btn tonal sm"
-                      aria-label={`Decline ${p.name}`}
-                      onClick={() => void doing(() => socialAct('decline', p.handle), `Declined ${p.name}`)}
-                    >
-                      Decline
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      aria-label={`Approve ${p.name}`}
-                      onClick={() => void doing(() => socialAct('approve', p.handle), `${p.name} now follows you`)}
-                    >
-                      Approve
-                    </button>
-                  </span>
-                </PersonRow>
-              ))}
-            </Group>
-          ) : null}
-          <FriendsTabs />
-          {isOpen('fr-people') ? (
-            <div role="tabpanel" id="fr-panel-people" aria-labelledby="fr-tab-people">
-              <Lists following={s.following} followers={s.followers} cards={s.cards} />
-            </div>
-          ) : (
-            <div role="tabpanel" id="fr-panel-feed" aria-labelledby="fr-tab-feed">
-              <Feed />
-            </div>
-          )}
+          <Requests />
+          {/* The people (layout D: the posts are on Home's Feed now). */}
+          <Lists following={s.following} followers={s.followers} cards={s.cards} />
         </>
       )}
     </>
-  );
-}
-
-/** Feed | People: real tabs (arrow keys move between them), kept for the visit. Feed first. */
-function FriendsTabs(): ReactNode {
-  const people = isOpen('fr-people');
-  const pick = (to: 'feed' | 'people'): void => {
-    if ((to === 'people') !== people) toggleOpen('fr-people', people);
-    requestAnimationFrame(() => document.getElementById(`fr-tab-${to}`)?.focus());
-  };
-  const tab = (k: 'feed' | 'people', l: string): ReactNode => {
-    const on = (k === 'people') === people;
-    return (
-      <button
-        type="button"
-        role="tab"
-        id={`fr-tab-${k}`}
-        aria-selected={on}
-        // Only the panel on screen is on the page.
-        {...(on ? { 'aria-controls': `fr-panel-${k}` } : {})}
-        tabIndex={on ? 0 : -1}
-        className={on ? 'on' : undefined}
-        onClick={() => pick(k)}
-      >
-        {l}
-      </button>
-    );
-  };
-  return (
-    <div
-      className="frtabs"
-      role="tablist"
-      aria-label="Friends"
-      onKeyDown={(e) => {
-        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
-          e.preventDefault();
-          pick(e.key === 'Home' ? 'feed' : e.key === 'End' ? 'people' : people ? 'feed' : 'people');
-        }
-      }}
-    >
-      {tab('feed', 'Feed')}
-      {tab('people', 'People')}
-    </div>
   );
 }
 
@@ -336,12 +351,23 @@ function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
 /** The feed: your posts and those of people you follow, newest first, by day. */
 function Feed(): ReactNode {
   const f = social.feed,
-    [more, setMore] = useState(false);
+    [more, setMore] = useState(false),
+    [failed, setFailed] = useState(false);
+  const load = (): void => {
+    setFailed(false);
+    feedAt = Date.now();
+    void loadFeed().then((ok) => {
+      if (!ok) setFailed(true);
+    });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once when Feed opens (load is remade each draw)
   useEffect(() => {
-    void loadFeed();
+    if (!social.feed || Date.now() - feedAt >= FEED_AGAIN) load();
   }, []);
   if (!f)
-    return (
+    return failed ? (
+      <Unreachable again={load} />
+    ) : (
       <p className="empty" aria-busy="true">
         Loading…
       </p>

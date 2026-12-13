@@ -1,5 +1,6 @@
 // Study: correcting how long a ticked study block took, adding study with your own minutes, and the Study tab.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { goTab, here } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 const USER = 'study@example.com';
@@ -23,7 +24,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
 test('correct the time of a ticked study block', { tag: '@smoke' }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   // Monday of this week always has a study block in the plan.
   await page.locator('.daynav .dayb').first().click();
   const row = page.locator('li.row', { has: page.locator('.what', { hasText: /^Study$/ }) }).first();
@@ -66,8 +67,9 @@ test('correct the time of a ticked study block', { tag: '@smoke' }, async ({ bro
 test('the Study tab shows this week and each plan', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Study")');
-  await expect(page.locator('#app .topbar h1')).toHaveText('Study');
+  await goTab(page, 'Study');
+  await expect(page.locator('#app .topbar h1')).toHaveText('Track');
+  await expect(here(page)).toHaveText('Study');
   const card = page.getByRole('region', { name: 'Plans', exact: true }).locator('.plancard');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText(/ of \d+ h( \d+)? this week/);
@@ -78,7 +80,7 @@ test('the Study tab shows this week and each plan', async ({ browser, baseURL })
 test('log study time for a day, and it counts straight away', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   // Phase L5: Log time takes when it started (now less the minutes), so it lands at its real time.
   await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).click();
   const sheet = page.locator('#sheet');

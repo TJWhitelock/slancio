@@ -4,7 +4,7 @@
 // in its address). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { openSettings, toTab } from './shell.ts';
+import { openSettings, toTab, here } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -133,10 +133,10 @@ test('day page addresses: today opens the tab; Diet to come and days before the 
   const t = await dayIn(page, 0);
   await page.goto(`/#exercise/day/${t}`);
   await expect(page).toHaveURL(/#exercise$/);
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
+  await expect(here(page)).toHaveText('Exercise');
   await page.goto(`/#diet/day/${t}`);
   await expect(page).toHaveURL(/#diet$/);
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Diet');
+  await expect(here(page)).toHaveText('Diet');
   // Diet for a day to come: nothing to log yet. Today opens on that day.
   const later = await dayIn(page, 2);
   await page.goto(`/#diet/day/${later}`);

@@ -50,6 +50,7 @@ import {
   KudosSheet,
   ShareSheet,
   SocialHandleSheet,
+  SocialPicSheet,
   SocialSettingsSheet,
 } from './social.tsx';
 
@@ -173,6 +174,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <SocialHandleSheet />;
     case 'socialSettings':
       return <SocialSettingsSheet />;
+    case 'socialPic':
+      return <SocialPicSheet />;
     case 'socialShare':
       return <ShareSheet />;
     case 'friendMenu':

@@ -3,7 +3,7 @@
 // "Plan week" (both were on the Progress tab).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek, toTab, toWeekReview } from './shell.ts';
+import { lastWeek, toTab, toWeekReview, here } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
@@ -62,7 +62,7 @@ test('the week view: a grid of the days, targets, other weeks, and a day opens f
   // Tapping Friday opens Friday's day, on Today.
   await grid.getByRole('button', { name: /^Fri/ }).click();
   await expect(page.locator('table.weekgrid')).toHaveCount(0);
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
+  await expect(here(page)).toHaveText('Today');
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText('Fri');
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
   await page.context().close();

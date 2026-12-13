@@ -169,7 +169,7 @@ export function SocialSettingsSheet(): ReactNode {
 
 /** Your profile picture: choose a photo (made small and square on this phone, nothing else from it sent), or remove
  *  it. Anyone who can see your profile sees it. */
-function PicRow(): ReactNode {
+function PicRow({ head = true }: { head?: boolean }): ReactNode {
   const me = social.me,
     [busy, setBusy] = useState(false);
   if (!me) return null;
@@ -187,7 +187,7 @@ function PicRow(): ReactNode {
   };
   return (
     <>
-      <h3>Profile picture</h3>
+      {head ? <h3>Profile picture</h3> : null}
       <div className="picrow">
         <Face name={me.name} handle={me.handle} {...(me.pic ? { pic: me.pic } : {})} size="big" />
         <div className="acts">
@@ -250,6 +250,15 @@ function Switch(p: {
  *  switched on. The first time, the switches start at the defaults (finished workouts and the week's study target);
  *  nothing is shared until Save. Weight and measurements are never shared, and have no switch. (There is no switch
  *  for being found in search: since 13 Dec everyone can be found by name or @handle.) */
+/** Your profile picture on its own (the owner, 13 Dec): opened by tapping your picture at the top of You. */
+export function SocialPicSheet(): ReactNode {
+  return (
+    <SheetPage title="Profile picture" done>
+      <PicRow head={false} />
+    </SheetPage>
+  );
+}
+
 export function ShareSheet(): ReactNode {
   const me = social.me,
     known = social.share !== undefined,

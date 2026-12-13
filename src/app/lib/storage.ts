@@ -5,6 +5,8 @@
 export const LS = 'plantracker:';
 /** Which sections are open, so they stay open next time. */
 export const UI_KEY = 'plantracker-ui';
+/** The area Track was last on (layout D): this phone's, like UI_KEY, and not a document (not under LS). */
+export const AREA_KEY = 'plantracker-area';
 /* Sync bookkeeping, stored next to the documents but never treated as one. */
 export const PEND = `${LS}pending`; // documents changed here and not yet saved to the account
 export const WHO = `${LS}who`; // the email this phone's copy belongs to
@@ -68,7 +70,7 @@ export function lsKeys(): string[] {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k.startsWith(LS) || k === UI_KEY)) ks.push(k);
+      if (k && (k.startsWith(LS) || k === UI_KEY || k === AREA_KEY)) ks.push(k);
     }
   } catch {
     /* storage unavailable */

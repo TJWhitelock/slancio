@@ -4,7 +4,7 @@
 // never taken for a row's swipe.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { swipe } from './shell.ts';
+import { swipe, here } from './shell.ts';
 
 /** This week's Monday plus `plus` days, at a time. */
 function day(plus: number, h: number, m = 0): Date {
@@ -126,7 +126,7 @@ test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or 
   await expect(tickOf(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.swa')).toHaveCount(0);
   await expect(sheet(page)).toBeHidden();
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
+  await expect(here(page)).toHaveText('Today');
   await expect(block(page)).not.toContainText('Skipped');
   await expect(chosen(page)).toHaveText(was);
   // The week strip's own swipe still changes the week.
@@ -145,7 +145,7 @@ test('a workout row: a swipe left offers the workout menu’s options, a swipe r
   const page = await open(browser, baseURL, 'swipegym@example.com', day(0, 11, 10));
   // Right: a workout is ticked off by finishing it, so nothing happens (and Train does not open).
   await swipe(page, gymRow(page), 130);
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
+  await expect(here(page)).toHaveText('Today');
   await expect(gymRow(page).locator('.tick.on')).toHaveCount(0);
   // Left: today's workout menu.
   await swipe(page, gymRow(page), -200);

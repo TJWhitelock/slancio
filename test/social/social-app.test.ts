@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { back, backTitle, hashOf, hashTitle, PAGES, parseHash, setUi, toggleOpen, ui } from '../../src/app/lib/ui.ts';
+import { back, backTitle, hashOf, hashTitle, PAGES, parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
 import { _setSocialForTest, friendsDot, friendsLabel, type SocialState } from '../../src/app/lib/social.ts';
 import { handleProblem, isHandle, searchQuery, socialName, typedHandle } from '../../src/shared/social.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -67,12 +67,12 @@ afterEach(() => vi.useRealTimers());
 describe('addresses', () => {
   // Over You since 13 Dec (Friends' button moved there from Today).
   const page = (morePage: string, friend: string | null = null) => ({
-    tab: 'you',
+    tab: 'feed',
     settings: true,
     morePage,
     friend,
   });
-  it('opens #friends, #friends/find and #friends/p/<handle> over You', () => {
+  it('opens #friends, #friends/find and #friends/p/<handle> over Feed (layout D, 13 Dec)', () => {
     expect(parseHash('#friends')).toEqual(page('friends'));
     expect(parseHash('#friends/find')).toEqual(page('findpeople'));
     expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
@@ -82,9 +82,9 @@ describe('addresses', () => {
     expect(hashTitle('#friends/find')).toBe('Find people');
   });
   it('writes each back as its address', () => {
-    expect(hashOf({ tab: 'you', settings: true, morePage: 'friends' })).toBe('#friends');
-    expect(hashOf({ tab: 'you', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
-    expect(hashOf({ tab: 'you', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
+    expect(hashOf({ tab: 'feed', settings: true, morePage: 'friends' })).toBe('#friends');
+    expect(hashOf({ tab: 'feed', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
+    expect(hashOf({ tab: 'feed', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
     // An old-style address of the page gets its own.
     expect(parseHash('#more/friends')).toEqual(page('friends'));
   });
@@ -122,12 +122,12 @@ describe('the way back', () => {
     at += 10_000;
     vi.setSystemTime(new Date(`${TODAY}T10:00:00`).getTime() + at);
   });
-  it('from Friends opened from a link goes to You', () => {
-    // Starting from another tab, so it really goes to You.
+  it('from Friends opened from a link goes to Feed (layout D)', () => {
+    // Starting from another tab, so it really goes to Feed.
     setUi({ tab: 'study', settings: true, morePage: 'friends' });
-    expect(backTitle()).toBe('You');
+    expect(backTitle()).toBe('Feed');
     back();
-    expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'you']);
+    expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'feed']);
   });
   it('from Find people or a profile opened from a link goes to Friends', () => {
     setUi({ tab: 'you', settings: true, morePage: 'findpeople' });
@@ -142,38 +142,38 @@ describe('the way back', () => {
   });
 });
 
-describe('Friends’ button (on You since 13 Dec)', () => {
-  it('is beside Settings on You, with or without the Planner', () => {
-    setUi({ tab: 'you' });
-    expect(labels(html('TopBar'))).toEqual(['Friends', 'Settings']);
+describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
+  it('is Feed’s top bar’s, with or without the Planner', () => {
+    setUi({ tab: 'feed' });
+    expect(labels(html('TopBar'))).toEqual(['Friends']);
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
     });
-    expect(labels(html('TopBar'))).toEqual(['Friends', 'Settings']);
+    expect(labels(html('TopBar'))).toEqual(['Friends']);
   });
-  it('is only on You', () => {
-    for (const tab of ['today', 'gym', 'study', 'food'] as const) {
+  it('is only on Feed', () => {
+    for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
       setUi({ tab });
       expect(labels(html('TopBar')), tab).not.toContain('Friends');
     }
   });
-  it('has a dot and says so when there are requests to answer, and so does the You tab', () => {
-    setUi({ tab: 'you' });
+  it('has no dot of its own (the owner, 13 Dec: one is enough); the Home tab has it and says so', () => {
+    setUi({ tab: 'feed' });
     expect(html('TopBar')).not.toContain('tbdot');
     expect(html('Tabs')).not.toContain('tabdot');
     _setSocialForTest(LINKED);
     const h = html('TopBar');
-    expect(labels(h)[0]).toBe('Friends, 1 new request');
-    expect(h).toMatch(/data-opener="tb-friends"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
-    // On the tab bar too, from any tab: a dot on You's initial, and the tab says so.
+    expect(labels(h)[0]).toBe('Friends');
+    expect(h).not.toContain('tbdot');
+    // On the tab bar too, from any tab: a dot on Home's icon, and the tab says so.
     setUi({ tab: 'study' });
     const t = html('Tabs');
     expect(t).toContain('class="tabdot"');
-    expect(t).toContain('aria-label="You, 1 new request"');
+    expect(t).toContain('aria-label="Home, 1 new request"');
     _setSocialForTest({ ...LINKED, counts: { ...LINKED.counts, requests: 3 } });
-    setUi({ tab: 'you' });
-    expect(labels(html('TopBar'))[0]).toBe('Friends, 3 new requests');
-    expect(html('Tabs')).toContain('aria-label="You, 3 new requests"');
+    setUi({ tab: 'feed' });
+    expect(labels(html('TopBar'))[0]).toBe('Friends');
+    expect(html('Tabs')).toContain('aria-label="Home, 3 new requests"');
   });
 });
 
@@ -228,7 +228,6 @@ describe('the pages', () => {
   it('Friends: your initial, name, @handle and counts, the search box, requests, following, followers and the note', () => {
     _setSocialForTest(LINKED);
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    toggleOpen('fr-people', false); // the People tab (stage 3 put Feed first)
     const h = html('FriendsPage'),
       t = text(h);
     expect(t).toContain('Alex');

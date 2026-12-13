@@ -190,6 +190,9 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 .row .time{font-size:var(--t-cap);color:var(--ink2);font-weight:600;font-variant-numeric:tabular-nums}
 .row .lead{flex:none;width:24px;display:grid;place-items:center}
 .row .val{flex:0 1 auto;min-width:0;max-width:45%;color:var(--ink2);font-size:var(--t-sub);text-align:right;overflow-wrap:break-word}
+/* Exercise's This week: a count never breaks a letter a line (13 Dec, 320px with large text): it may wrap between
+   words ("0 of" / "3") at the largest sizes, never inside one. */
+.thisweek .row .val{min-width:min-content;overflow-wrap:normal}
 .rowb > svg.ic{flex:none;color:var(--ink-3)}
 .rowb.bad .what{color:var(--bad)}
 .rowb .mark svg{display:block;width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
@@ -369,7 +372,13 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 #tabs .avt svg{width:18px;height:18px;stroke-width:1.9}
 #tabs button.on .avt{background:var(--accent);color:var(--accent-ink)}
 #tabs button.on .avt svg{color:var(--accent-ink)}
-/* A follow request to answer (Friends is on You's top bar): a dot on the You tab's initial. */
+/* A follow request to answer: a dot on the Home tab's house (layout D; requests are at the top of Feed). */
+#tabs .tabic{position:relative;display:grid;place-items:center}
+/* Home's dot sits on the house's corner (the owner, 13 Dec: it looked far off), not out at the box's edge. */
+#tabs .tabic .tabdot{top:1px;right:1px;width:9px;height:9px}
+#tabs .avt{overflow:visible}
+#tabs .avt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#tabs button.on .avt:has(img){box-shadow:0 0 0 2px var(--accent)}
 #tabs .tabdot{position:absolute;top:-2px;right:-3px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
 #tabs button.on .tabdot{background:var(--ink)}
 /* Bars are the page colour at 86%, blurred, where the browser can mix colours; elsewhere they stay solid. */
@@ -437,9 +446,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
   #tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
+  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
   /* As wide as the bar, so nothing scrolls past at its sides once stuck; the buttons stay where they were. */
-  #app > .youtabs{margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
+  #app > :is(.youtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
   #app.v-more{columns:1;max-width:640px}
   #app.v-workout{display:flex;columns:auto;max-width:520px}
   .sheet{align-items:center}
@@ -1186,6 +1195,10 @@ ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-te
 .youprof.yme{flex-direction:column;align-items:stretch;gap:var(--s3)}
 .youhead{display:flex;align-items:center;gap:var(--s4);min-width:0}
 .yme .youhead .av{width:64px;height:64px;font-size:var(--t-title1)}
+/* Your picture on You opens Profile picture (13 Dec): a button the size of the photo, with a camera badge. */
+.youpic{position:relative;flex:none;padding:0;border:0;background:none;border-radius:var(--r-full);min-width:var(--tap);min-height:var(--tap)}
+.youpic .camb{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:var(--r-full);background:var(--surface);color:var(--ink);display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+.youpic .camb svg.ic{width:15px;height:15px}
 .yme .yhandle{font-size:var(--t-sub);color:var(--ink2)}
 .yme .youhead b{font-size:var(--t-title2)}
 .ycounts{display:flex;flex-wrap:wrap;column-gap:var(--s4);row-gap:0;align-items:center}
@@ -1204,6 +1217,15 @@ button.ycount{cursor:pointer}
 .youtabs button svg.ic{width:22px;height:22px}
 .youtabs button.on{color:var(--ink);font-weight:600}
 .youtabs button.on::after{content:"";position:absolute;left:12%;right:12%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+/* Layout D (13 Dec): Home's and Track's segments, stuck under the top bar as one block with it (as You's tabs are). */
+#app:has(> .segtabs) > .topbar{border-bottom:0}
+.segtabs{position:sticky;top:var(--youbar-h);z-index:3;display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line);background:var(--bar)}
+.segtabs button{position:relative;flex:1;min-width:0;padding:var(--s1);min-height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--ink2);font-size:min(var(--t-sub),4.6vw);line-height:1.2;font-weight:400;overflow-wrap:break-word;hyphens:auto;text-align:center}
+.segtabs button.on{color:var(--ink);font-weight:600}
+.segtabs button.on::after{content:"";position:absolute;left:12%;right:12%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.segtabs .segl{position:relative}
+.segtabs .segdot{position:absolute;top:0;right:-10px;width:8px;height:8px;border-radius:var(--r-full);background:var(--accent)}
+html:has(#app > .segtabs){scroll-padding-top:calc(var(--youbar-h) + max(45px,calc(20px + 1.4 * var(--t-sub))) + 9px)}
 /* Activity: a dot in the area's colour for each thing done. */
 .yact{display:flex;flex-direction:column;gap:var(--s2)}
 .yempty{margin:0;color:var(--ink2);font-size:var(--t-sub)}
@@ -1236,10 +1258,6 @@ button.ycount{cursor:pointer}
 .tbdot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
 .av{flex:none;display:grid;place-items:center;border-radius:var(--r-full);font-weight:700}
 /* Friends, stage 3: Feed | People tabs, posts, kudos and comments. */
-.frtabs{display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line)}
-.frtabs button{position:relative;flex:1;min-height:48px;border:0;background:none;color:var(--ink2);font-size:var(--t-sub);font-weight:400}
-.frtabs button.on{color:var(--ink);font-weight:600}
-.frtabs button.on::after{content:"";position:absolute;left:20%;right:20%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
 .postgrp{display:flex;flex-direction:column;gap:var(--s3)}
 .post{display:flex;flex-direction:column;gap:var(--s2)}
 .posthead,.postbody{display:flex;align-items:center;gap:var(--s3);min-width:0}
