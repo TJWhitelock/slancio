@@ -141,6 +141,13 @@ export const Gear = (): ReactNode => (
     <circle cx="12" cy="12" r="3" />
   </Svg>
 );
+/** Kudos (a heart, filled when given) and comments (a speech bubble), on a post. */
+export const Kudos = ({ on }: { on: boolean }): ReactNode => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={on ? 'ic heart on' : 'ic heart'}>
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  </svg>
+);
+export const Bubble = (): ReactNode => <Svg d="M4 5h16v11H9l-5 4z" />;
 /** You's tabs (12 Dec): Progress as rising bars, Activity as a pulse line (Lucide's chart-column and activity, ISC
  *  licence); the Logbook is the Book. */
 export const BarChart = (): ReactNode => <Svg d="M5 20V10M12 20V4M19 20v-7" />;

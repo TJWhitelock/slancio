@@ -17,6 +17,9 @@
 //   POST /api/social/unblock      { ref }   lifts a block on someone who has since left (their row in Blocked)
 //   PUT | DELETE /api/social/pic, GET /api/social/pic/:handle   your profile picture, and others' (pics.ts); each
 //                                  person in a list or a profile has `pic` (its version) when they have one
+//   GET  /api/social/feed[?before=<pid>]   { posts }  your posts and those of people you follow (posts.ts)
+//   GET  /api/social/post/:pid    { post, kudos, comments }  one post, with who gave kudos and its comments
+//   POST /api/social/kudos { pid, on } | comment { pid, text } | uncomment { cid }   on a post you may see
 // Every change comes from this site, for the signed-in account (api.ts checkWrite), and acts only on that person's own
 // follows and blocks, or their own switches and card. Every query uses bound parameters. Search, a profile and trying
 // a handle share a stricter rate limit than the rest, and sending a card has a budget of its own. Every read of a card
@@ -39,6 +42,8 @@ import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, r
 import { readCards, readShare, weekNow, writeCard, writeShare } from './cards.ts';
 import { json } from './headers.ts';
 import { changePic, servePic } from './pics.ts';
+import { changePost, readFeed, readPost, recordPosts } from './posts.ts';
+import { localNow } from './push.ts';
 import { ensureSocialTables, HOLD_MS, handleOwner } from './socialdb.ts';
 
 const MAX_BODY = 1024;
@@ -89,12 +94,17 @@ async function needMe(db: Db, user: string): Promise<Me | ApiResult> {
 const failed = (v: unknown): v is ApiResult => isObj(v) && v.res instanceof Response;
 
 /** Checks a change and reads its body: same site, right account, JSON, small, an object. */
-async function readChange(request: Request, url: URL, user: string): Promise<ApiResult | Record<string, unknown>> {
+async function readChange(
+  request: Request,
+  url: URL,
+  user: string,
+  max = MAX_BODY,
+): Promise<ApiResult | Record<string, unknown>> {
   const bad = checkWrite(request, url, user);
   if (bad) return bad;
   if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
   if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
-  const b = await readBody(request, MAX_BODY);
+  const b = await readBody(request, max);
   if (b.tooBig) return refuse(413, 'too large', 'too large');
   if (!isObj(b.value)) return refuse(400, 'bad request', 'bad social body');
   return b.value;
@@ -347,7 +357,10 @@ async function putCard(request: Request, db: Db, url: URL, user: string): Promis
   if (failed(me)) return me;
   const s = await readShare(db, user);
   if (!s) return refuse(409, 'not sharing', 'not sharing');
-  await writeCard(db, user, filterCard(c, s), gen);
+  const kept = filterCard(c, s);
+  await writeCard(db, user, kept, gen);
+  // Stage 3: the posts this card makes (posts.ts), from the same areas switched on.
+  await recordPosts(db, user, kept, localNow(new Date(), 'Europe/London').date);
   return ok({ ok: true });
 }
 /** GET /api/social/cards: this week's card of everyone you follow (approved), through the one permission check. */
@@ -501,13 +514,15 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
 }
 
 const CHANGES = new Set(['request', 'cancel', 'approve', 'decline', 'unfollow', 'remove', 'block', 'unblock']);
+const POST_CHANGES = new Set(['kudos', 'comment', 'uncomment']);
 
 export async function handleSocial(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
   const path = url.pathname,
     method = request.method;
   const sub = path.slice('/api/social'.length);
   const p = /^\/p\/([^/]+)$/.exec(sub)?.[1],
-    picOf = /^\/pic\/([^/]+)$/.exec(sub)?.[1];
+    picOf = /^\/pic\/([^/]+)$/.exec(sub)?.[1],
+    pid = /^\/post\/([^/]+)$/.exec(sub)?.[1];
   const known =
     (sub === '' && method === 'GET') ||
     (sub === '/me' && method === 'PUT') ||
@@ -518,6 +533,9 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     (sub === '/cards' && method === 'GET') ||
     (sub === '/pic' && (method === 'PUT' || method === 'DELETE')) ||
     (picOf !== undefined && method === 'GET') ||
+    (sub === '/feed' && method === 'GET') ||
+    (pid !== undefined && method === 'GET') ||
+    (POST_CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST') ||
     (CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST');
   if (!known) return refuse(404, 'not found', 'not found');
   await ensureSocialTables(db);
@@ -529,6 +547,16 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
   if (sub === '/cards') return followingCards(db, user);
   if (p !== undefined) return profile(db, user, p);
   if (picOf !== undefined) return pic(db, url, user, picOf);
+  if (sub === '/feed' || pid !== undefined || POST_CHANGES.has(sub.slice(1))) {
+    const me = await needMe(db, user);
+    if (failed(me)) return me;
+    if (sub === '/feed') return readFeed(db, user, url);
+    if (pid !== undefined) return readPost(db, user, pid);
+    // A comment can be 280 characters of 4 bytes each.
+    const v = await readChange(request, url, user, 2048);
+    if (failed(v)) return v;
+    return changePost(db, user, sub.slice(1) as 'kudos' | 'comment' | 'uncomment', v);
+  }
   if (sub === '/pic')
     return changePic(request, db, url, user, async (d, u) => {
       const m = await readMe(d, u);

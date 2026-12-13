@@ -43,7 +43,14 @@ import { SplitSheet } from './trainer.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
-import { FriendMenuSheet, ShareSheet, SocialHandleSheet, SocialSettingsSheet } from './social.tsx';
+import {
+  CommentMenuSheet,
+  FriendMenuSheet,
+  KudosSheet,
+  ShareSheet,
+  SocialHandleSheet,
+  SocialSettingsSheet,
+} from './social.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
@@ -169,6 +176,19 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <ShareSheet />;
     case 'friendMenu':
       return <FriendMenuSheet handle={sh.handle} name={sh.name} list={sh.list} since={sh.since} />;
+    case 'kudos':
+      return <KudosSheet pid={sh.pid} />;
+    case 'commentMenu':
+      return (
+        <CommentMenuSheet
+          pid={sh.pid}
+          cid={sh.cid}
+          handle={sh.handle}
+          name={sh.name}
+          mine={sh.mine}
+          ownPost={sh.ownPost}
+        />
+      );
     default: {
       const unhandled: never = sh; // every kind of sheet is handled above
       return unhandled;

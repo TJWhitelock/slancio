@@ -65,7 +65,7 @@ import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
 import { AdventPage } from '../Advent.tsx';
-import { FindPeoplePage, FriendPage, FriendsPage } from '../Friends.tsx';
+import { FindPeoplePage, FriendPage, FriendsPage, PostPage } from '../Friends.tsx';
 import { seasonalOn } from '../../lib/rewards.ts';
 import * as A from '../../lib/actions.ts';
 import { Group, Tile } from './parts.tsx';
@@ -376,6 +376,8 @@ export function More(): ReactNode {
       return <FindPeoplePage />;
     case 'friend':
       return <FriendPage />;
+    case 'friendpost':
+      return <PostPage />;
     default:
       return <Hub />;
   }

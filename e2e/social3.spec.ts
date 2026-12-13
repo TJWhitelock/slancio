@@ -1,0 +1,240 @@
+// Social, stage 3, in a real browser (approved 13 Dec): Friends' Feed | People, a follower's kudos and comment on a
+// finished workout, the owner seeing who and deleting a comment, and the feed and a post at 320px in dark. Made-up
+// people only.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { fixtureProfile } from './fixture.ts';
+import { toWorkout } from './shell.ts';
+
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  name: string,
+  o: { size?: { width: number; height: number }; dark?: boolean } = {},
+): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: o.size ?? { width: 390, height: 844 },
+    colorScheme: o.dark ? 'dark' : 'light',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const welcome = page.getByText('Import a profile');
+  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
+  if (await welcome.isVisible()) {
+    await welcome.click();
+    const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: { settings: { name: string } } } } };
+    p.docs.cfg.data.settings.name = name;
+    await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(p));
+    await page.getByRole('button', { name: 'Import and start' }).click();
+  }
+  await expect(page.locator('#tabs')).toBeVisible();
+  return page;
+}
+const app = (page: Page) => page.locator('#app');
+const sheet = (page: Page) => page.locator('#sheet');
+const bar = (page: Page) => page.locator('#app .topbar');
+const toast = (page: Page) => page.locator('#toast');
+
+async function toFriends(page: Page): Promise<void> {
+  await page.goto('/#today');
+  await bar(page)
+    .getByRole('button', { name: /^Friends/ })
+    .click();
+  await expect(page).toHaveURL(/#friends$/);
+  // Friends with a handle (its tabs), or the first time (choosing a handle).
+  const tabs = app(page).getByRole('tab', { name: 'People' });
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
+  if (await tabs.isVisible()) await toPeople(page);
+}
+/** Friends' People tab (stage 3 put Feed first): the lists. Kept for the visit once chosen. */
+async function toPeople(page: Page): Promise<void> {
+  await app(page).getByRole('tab', { name: 'People' }).click();
+  await expect(app(page).getByRole('tab', { name: 'People' })).toHaveAttribute('aria-selected', 'true');
+}
+async function chooseHandle(page: Page, handle: string): Promise<void> {
+  await toFriends(page);
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
+  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  await toPeople(page);
+}
+/** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
+async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: string): Promise<void> {
+  await toFriends(a);
+  await app(a).getByRole('button', { name: 'Search by name or @handle' }).click();
+  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).fill(bHandle);
+  await app(a)
+    .getByRole('button', { name: `Request to follow ${bName}` })
+    .click();
+  await expect(app(a).getByRole('button', { name: `Requested. Cancel your request to ${bName}` })).toBeVisible();
+  await toFriends(b);
+  await app(b)
+    .getByRole('button', { name: `Approve ${aName}` })
+    .click();
+  await expect(toast(b)).toContainText(`${aName} now follows you`);
+}
+/** Friends settings → What I share. */
+async function whatIShare(page: Page): Promise<void> {
+  await toFriends(page);
+  await app(page).getByRole('button', { name: 'Friends settings' }).click();
+  await sheet(page)
+    .getByRole('button', { name: /^What I share/ })
+    .click();
+  await expect(sheet(page).getByRole('heading', { name: 'What I share' })).toBeVisible();
+}
+/** Today's workout, one set, then Finish (it asks, with sets still to do). */
+async function finishAWorkout(page: Page): Promise<void> {
+  await page.goto('/#today');
+  await toWorkout(page);
+  await page.getByLabel(/ set 1 weight in kg$/).fill('40');
+  await page.getByLabel(/ set 1 weight in kg$/).press('Enter');
+  await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
+  await page.locator('.wbar').getByRole('button', { name: 'Finish', exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
+}
+
+/** Friends' Feed tab. */
+async function toFeed(page: Page): Promise<void> {
+  await page.goto('/#today');
+  await bar(page)
+    .getByRole('button', { name: /^Friends/ })
+    .click();
+  await app(page).getByRole('tab', { name: 'Feed' }).click();
+  await expect(app(page).getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true');
+}
+/** Sam shares finished workouts and finishes one; Alex follows Sam. */
+async function samWorkedOut(
+  browser: Browser,
+  baseURL: string,
+  tag: string,
+  o: { size?: { width: number; height: number }; dark?: boolean } = {},
+) {
+  const a = await open(browser, baseURL, `fd${tag}a@example.com`, 'Alex', o),
+    b = await open(browser, baseURL, `fd${tag}b@example.com`, 'Sam', o);
+  await chooseHandle(a, `al_${tag}`);
+  await chooseHandle(b, `sa_${tag}`);
+  await follow(a, b, `sa_${tag}`, 'Sam', 'Alex');
+  await whatIShare(b);
+  await sheet(b).getByRole('button', { name: 'Save' }).click();
+  await expect(toast(b)).toContainText('Saved');
+  await finishAWorkout(b);
+  return { a, b };
+}
+
+test('the feed: a follower sees a finished workout, gives kudos and comments; the owner sees who, and deletes a comment', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const { a, b } = await samWorkedOut(browser, baseURL, 'one');
+  // Alex's feed: Sam's workout, after the card has gone.
+  await expect(async () => {
+    await toFeed(a);
+    await expect(app(a).getByRole('article', { name: /^Sam: Finished / })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
+  const post = app(a).getByRole('article', { name: /^Sam: Finished / });
+  await expect(post.getByText('Today')).toBeVisible();
+  // Kudos: pressed, with a count.
+  const heart = post.getByRole('button', { name: /^Kudos, / });
+  await expect(heart).toHaveAttribute('aria-pressed', 'false');
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
+  await expect(heart).toHaveAccessibleName('Kudos, 1');
+  // Comments: the post's page.
+  await post.getByRole('button', { name: 'Comments, 0' }).click();
+  await expect(a).toHaveURL(/#friends\/post\/[0-9a-f]{16}$/);
+  const box = app(a).getByRole('textbox', { name: 'Add a comment' });
+  await box.fill('see example.com');
+  await app(a).getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(toast(a)).toContainText('Comments can’t have links or @');
+  await box.fill('Strong session!');
+  await box.press('Enter');
+  await expect(app(a).getByRole('listitem').filter({ hasText: 'Strong session!' })).toBeVisible();
+  await expect(box).toHaveValue('');
+  // Back goes to the feed.
+  await a.goBack();
+  await expect(a).toHaveURL(/#friends$/);
+  await expect(
+    app(a)
+      .getByRole('article', { name: /^Sam: Finished / })
+      .getByRole('button', { name: 'Comments, 1' }),
+  ).toBeVisible();
+
+  // Sam: their own post, with Alex's kudos and comment.
+  await toFeed(b);
+  const mine = app(b).getByRole('article', { name: /^You: Finished / });
+  await expect(mine.getByRole('button', { name: 'Kudos, 1' })).toBeVisible();
+  await mine.getByRole('button', { name: 'Comments, 1' }).click();
+  await app(b)
+    .getByRole('button', { name: /^Kudos from Alex$/ })
+    .click();
+  await expect(sheet(b).getByRole('heading', { name: 'Kudos · 1' })).toBeVisible();
+  await expect(sheet(b).getByText('@al_one')).toBeVisible();
+  await sheet(b).getByRole('button', { name: 'Done' }).click();
+  await app(b).getByRole('button', { name: 'Options for Alex’s comment' }).click();
+  await expect(sheet(b).getByRole('button', { name: /^Remove Alex as a follower/ })).toBeVisible();
+  await sheet(b)
+    .getByRole('button', { name: /^Delete comment/ })
+    .click();
+  await expect(toast(b)).toContainText('Comment deleted');
+  await expect(app(b).getByText('No comments yet.')).toBeVisible();
+  await a.context().close();
+  await b.context().close();
+});
+
+test('Feed | People are tabs: arrow keys move between them, and the choice is kept for the visit', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const a = await open(browser, baseURL, 'fdtabsa@example.com', 'Alex');
+  await chooseHandle(a, 'al_tabs');
+  await toFeed(a);
+  const feed = app(a).getByRole('tab', { name: 'Feed' }),
+    people = app(a).getByRole('tab', { name: 'People' });
+  await feed.focus();
+  await a.keyboard.press('ArrowRight');
+  await expect(people).toHaveAttribute('aria-selected', 'true');
+  await expect(people).toBeFocused();
+  await expect(app(a).getByRole('heading', { name: 'Following' })).toBeVisible();
+  await a.keyboard.press('Home');
+  await expect(feed).toHaveAttribute('aria-selected', 'true');
+  await expect(app(a).getByText(/Workouts, study targets and exams/)).toBeVisible();
+  await a.context().close();
+});
+
+test('at 320px in dark: the feed and a post fit, with 44px targets', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const size = { width: 320, height: 640 };
+  const { a, b } = await samWorkedOut(browser, baseURL, 'narrow', { size, dark: true });
+  await expect(async () => {
+    await toFeed(a);
+    await expect(app(a).getByRole('article', { name: /^Sam: Finished / })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
+  const fits = async (where: string) => {
+    await a.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
+    expect(await a.evaluate(() => document.documentElement.scrollWidth), where).toBeLessThanOrEqual(320);
+    const small = await app(a)
+      .locator('button:visible, input:visible')
+      .evaluateAll((els) =>
+        els
+          .map((e) => ({ t: e.getAttribute('aria-label') ?? e.textContent ?? '', h: e.getBoundingClientRect().height }))
+          .filter((x) => x.h < 44),
+      );
+    expect(small, where).toEqual([]);
+  };
+  await fits('feed');
+  await app(a)
+    .getByRole('article', { name: /^Sam: Finished / })
+    .getByRole('button', { name: /^Comments/ })
+    .click();
+  await app(a).getByRole('textbox', { name: 'Add a comment' }).fill('Nice one');
+  await app(a).getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(app(a).getByRole('listitem').filter({ hasText: 'Nice one' })).toBeVisible();
+  await fits('post');
+  await a.context().close();
+  await b.context().close();
+});

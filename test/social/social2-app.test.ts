@@ -10,7 +10,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { withHistory } from '../../src/app/lib/history.ts';
 import { buildCard, cardRows, summaryLine, weekDates } from '../../src/app/lib/sharecard.ts';
 import { _setSocialForTest, type SocialState } from '../../src/app/lib/social.ts';
-import { setUi } from '../../src/app/lib/ui.ts';
+import { setUi, toggleOpen } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { type Card, parseCard, SHARE_DEFAULTS, SHARE_OFF, type Share } from '../../src/shared/social.ts';
@@ -361,6 +361,7 @@ describe('the pages', () => {
   it('Friends: each person you follow with their line, tapping opens their profile', () => {
     _setSocialForTest({ ...NONE, cards: { sam_p: CARD, kim_r: null } });
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    toggleOpen('fr-people', false); // the People tab (stage 3 put Feed first)
     const h = html('FriendsPage'),
       t = text(h);
     expect(t).toContain('3 workouts this week · study target hit · protein target hit 4 days');

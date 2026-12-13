@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { back, backTitle, hashOf, hashTitle, parseHash, PAGES, setUi, ui } from '../../src/app/lib/ui.ts';
+import { back, backTitle, hashOf, hashTitle, PAGES, parseHash, setUi, toggleOpen, ui } from '../../src/app/lib/ui.ts';
 import { _setSocialForTest, friendsDot, friendsLabel, type SocialState } from '../../src/app/lib/social.ts';
 import { handleProblem, isHandle, searchQuery, socialName, typedHandle } from '../../src/shared/social.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -217,6 +217,7 @@ describe('the pages', () => {
   it('Friends: your initial, name, @handle and counts, the search box, requests, following, followers and the note', () => {
     _setSocialForTest(LINKED);
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    toggleOpen('fr-people', false); // the People tab (stage 3 put Feed first)
     const h = html('FriendsPage'),
       t = text(h);
     expect(t).toContain('Alex');

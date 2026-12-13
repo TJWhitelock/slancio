@@ -49,6 +49,7 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  await toPeople(page);
 }
 /** Today, then Friends from its top bar (loading the lists afresh, as opening it does). */
 async function toFriends(page: Page): Promise<void> {
@@ -57,6 +58,15 @@ async function toFriends(page: Page): Promise<void> {
     .getByRole('button', { name: /^Friends/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
+  // Friends with a handle (its tabs), or the first time (choosing a handle).
+  const tabs = app(page).getByRole('tab', { name: 'People' });
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
+  if (await tabs.isVisible()) await toPeople(page);
+}
+/** Friends' People tab (stage 3 put Feed first): the lists. Kept for the visit once chosen. */
+async function toPeople(page: Page): Promise<void> {
+  await app(page).getByRole('tab', { name: 'People' }).click();
+  await expect(app(page).getByRole('tab', { name: 'People' })).toHaveAttribute('aria-selected', 'true');
 }
 /** Friends → Find people, and a search. */
 async function search(page: Page, q: string): Promise<void> {

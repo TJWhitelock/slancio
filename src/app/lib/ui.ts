@@ -105,7 +105,10 @@ export type Sheet =
   /** Social: choosing your @handle and name (the first time Friends opens, and from its settings), Friends' settings,
    *  and the "···" of someone you follow or who follows you. */
   | { k: 'socialHandle' | 'socialSettings' | 'socialShare' }
-  | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number };
+  | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number }
+  // Stage 3: who gave kudos to a post, and a comment's options (delete; on your own post, remove its author).
+  | { k: 'kudos'; pid: string }
+  | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
@@ -143,7 +146,8 @@ export interface Ui {
   you: YouView;
   /** You's Activity: how many times "Show earlier" was pressed in this visit (8 more weeks each). */
   youMore?: number;
-  /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or null. Only ever a value, never a key. */
+  /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or on a post's page (#friends/post/<pid>) the
+   *  post's random id; otherwise null. Only ever a value, never a key. */
   friend: string | null;
 }
 export const ui: Ui = {
@@ -241,12 +245,14 @@ export const PAGES: Record<string, string> = {
   friends: 'Friends',
   findpeople: 'Find people',
   friend: 'Profile',
+  friendpost: 'Post',
 };
 /**
- * Social's pages, over Today with addresses of their own: #friends, #friends/find and #friends/p/<handle>. Back from
+ * Social's pages, over Today with addresses of their own: #friends, #friends/find, #friends/p/<handle> and
+ * #friends/post/<pid>. Back from
  * Friends goes to Today; from Find people or a profile, to Friends.
  */
-const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'friend'];
+const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'friend', 'friendpost'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
@@ -352,7 +358,10 @@ function friendRoute(h: string): Route | null {
   if (h === 'friends') return at('friends');
   if (h === 'friends/find') return at('findpeople');
   const handle = /^friends\/p\/([a-z0-9_]{1,20})$/.exec(h)?.[1];
-  return handle !== undefined && isHandle(handle) ? at('friend', handle) : null;
+  if (handle !== undefined) return isHandle(handle) ? at('friend', handle) : null;
+  // A post (stage 3): its random id, kept in `friend` (see Ui.friend).
+  const pid = /^friends\/post\/([0-9a-f]{16})$/.exec(h)?.[1];
+  return pid !== undefined ? at('friendpost', pid) : null;
 }
 /** The You tab on one of its views. */
 const youTab = (you: YouView): Route => ({ tab: 'you', settings: false, morePage: null, workout: false, you });
@@ -391,7 +400,7 @@ export function parseHash(hash: string): Route | null {
     // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is. So
     // does a profile its handle. Friends and Find people open over Today, as from their own addresses.
     const n = pageName(h.slice(5)),
-      p = dayPageOf(n) || n === 'friend' ? null : n,
+      p = dayPageOf(n) || n === 'friend' || n === 'friendpost' ? null : n,
       home = p ? TAB_PAGES[p] : undefined;
     if (p === 'friends' || p === 'findpeople') return friendRoute(p === 'friends' ? 'friends' : 'friends/find');
     // An old Settings address of a page that now lives in a tab opens it there.
@@ -425,6 +434,7 @@ export function hashOf(
   if (r.settings && r.morePage === 'friends') return '#friends';
   if (r.settings && r.morePage === 'findpeople') return '#friends/find';
   if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
+  if (r.settings && r.morePage === 'friendpost') return r.friend ? `#friends/post/${r.friend}` : '#friends';
   const dayTab = r.settings ? dayPageOf(r.morePage) : undefined;
   if (dayTab) return `#${TAB_SLUGS[dayTab]}/day/${r.date ?? today()}`;
   const home = r.morePage && Object.hasOwn(TAB_PAGES, r.morePage) ? TAB_PAGES[r.morePage] : undefined;
@@ -728,7 +738,7 @@ function openSettings(sub: string | null): void {
   ui.settings = true;
   ui.morePage = p;
   ui.door = null;
-  if (p !== 'friend') ui.friend = null;
+  if (p !== 'friend' && p !== 'friendpost') ui.friend = null;
   freshPage = true;
   // A page opened afresh starts at its top.
   scrolled[where()] = 0;
@@ -907,6 +917,14 @@ export function openFriend(handle: string): void {
   if (ui.settings && ui.morePage === 'friend') return;
   ui.friend = handle;
   openSettings('friend');
+}
+
+/** Social, stage 3: a post's page (#friends/post/<pid>), with its kudos and comments, over Friends. */
+export function openPost(pid: string): void {
+  if (!/^[0-9a-f]{16}$/.test(pid)) return;
+  if (ui.settings && ui.morePage === 'friendpost' && ui.friend === pid) return;
+  ui.friend = pid;
+  openSettings('friendpost');
 }
 
 /** What the back chevron goes back to. */
