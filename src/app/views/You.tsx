@@ -237,8 +237,21 @@ const tabId = (v: YouView): string => `you-t-${v}`;
 function YouTabs(): ReactNode {
   const at = VIEWS.findIndex((x) => x.v === ui.you);
   const choose = (v: YouView): void => {
+    // Chosen while stuck under the bar (scrolled down): the new view opens at its start, just under the tabs, not
+    // part-way down. The tab is focused without scrolling, so the page doesn't nudge.
+    const bar = document.querySelector<HTMLElement>('.youtabs'),
+      stuck =
+        !!bar &&
+        window.scrollY > 0 &&
+        bar.getBoundingClientRect().top <= Number.parseFloat(getComputedStyle(bar).top) + 0.5;
     setYouView(v);
-    document.getElementById(tabId(v))?.focus();
+    document.getElementById(tabId(v))?.focus({ preventScroll: true });
+    if (stuck && bar)
+      requestAnimationFrame(() => {
+        const panel = document.getElementById('you-panel');
+        // Measured, not assumed: the tabs grow with large text.
+        if (panel) window.scrollBy(0, panel.getBoundingClientRect().top - bar.getBoundingClientRect().bottom);
+      });
   };
   const onKey = (e: KeyboardEvent): void => {
     const n = VIEWS.length,
