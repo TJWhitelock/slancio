@@ -2,7 +2,7 @@
 // plan in effect then). Each has the signature of the one it replaces; the only change is that every read of the
 // weekly schedule, the habits, the targets, the weigh-in days, the areas tracked and the rows shown goes through the
 // plan in effect on the date (planOn), instead of the plan as it is now (cfg()). With no history they give exactly
-// what the app's own give (test/dated.test.ts checks this day by day). A day's own things (schedule, habits, protein)
+// what the app's own give (test/data/dated.test.ts checks this day by day). A day's own things (schedule, habits, protein)
 // use that day's plan; each of a week's number targets is the lower of those in effect on its first and last day, so
 // a target raised mid-week never makes that week fall short, and a week already over keeps the targets it had. Days
 // and weeks compacted into the history's ledger read their judged results from it (history.ts compactHistory).

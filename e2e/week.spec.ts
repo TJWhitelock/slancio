@@ -22,7 +22,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   return page;
 }
 
-test('the week view: a grid of the days, targets, other weeks, and a day opens from it', async ({
+test('the week view: a grid of the days, targets, other weeks, and a day opens from it', { tag: '@smoke' }, async ({
   browser,
   baseURL,
 }) => {

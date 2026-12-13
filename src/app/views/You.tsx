@@ -22,7 +22,7 @@ import { Activity, BarChart, Book } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
 import { KeptCard } from '../components/KeptCard.tsx';
-import { goalsValue } from './more/goals.tsx';
+import { goalsValue } from './settings/goals.tsx';
 import { goodWeeksNow, LogbookView, useBank, weeksText } from './Logbook.tsx';
 
 /** The profile row's line: the good weeks (and the run, from 2), or before the first, the days to it this week (the

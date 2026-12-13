@@ -72,10 +72,9 @@ async function search(page: Page, q: string): Promise<void> {
 }
 const toast = (page: Page) => page.locator('#toast');
 
-test('choose handles, find each other, ask, cancel, ask again, the dot, approve, a profile, unfollow', async ({
-  browser,
-  baseURL,
-}) => {
+test('choose handles, find each other, ask, cancel, ask again, the dot, approve, a profile, unfollow', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const a = await open(browser, baseURL, 'sociala@example.com', 'Alex');
   const b = await open(browser, baseURL, 'socialb@example.com', 'Sam');

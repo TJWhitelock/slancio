@@ -58,10 +58,9 @@ async function toSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
 }
 
-test('today’s door: a game played to its end (and again), its reward, and the door stays opened', async ({
-  browser,
-  baseURL,
-}) => {
+test('today’s door: a game played to its end (and again), its reward, and the door stays opened', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'advent@example.com');
   const card = page.getByRole('button', { name: 'Advent · door 9 is ready' });

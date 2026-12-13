@@ -48,10 +48,9 @@ async function dietPage(page: Page): Promise<void> {
   await expect(app(page).locator('.navbar h1', { hasText: 'Diet' })).toBeVisible();
 }
 
-test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it", and the nutrients', async ({
-  browser,
-  baseURL,
-}) => {
+test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it", and the nutrients', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dietpage@example.com');
   await dietPage(page);

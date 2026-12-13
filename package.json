@@ -9,6 +9,7 @@
     "test": "vitest run",
     "local": "vite build && node --no-warnings scripts/local.ts",
     "e2e": "npm run build && playwright test",
+    "e2e:smoke": "npm run build && playwright test --grep @smoke",
     "lint": "biome check .",
     "format": "biome format --write ."
   },

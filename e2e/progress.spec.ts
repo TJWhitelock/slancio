@@ -26,7 +26,10 @@ async function open(browser: Browser, baseURL: string, at: Date): Promise<Page> 
   return page;
 }
 
-test('Trends: range, summary, and each section; the lifts on Exercise', async ({ browser, baseURL }) => {
+test('Trends: range, summary, and each section; the lifts on Exercise', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   // Last week's Wednesday: You's Week review row counts the days before today in its week, and a Monday has none.
   const page = await open(browser, baseURL, lastWeek(2));

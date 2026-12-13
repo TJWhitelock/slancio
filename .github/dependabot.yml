@@ -5,7 +5,7 @@
 version: 2
 updates:
   # The project, and the deploy machine's own copy of wrangler (deploy/), which must stay the same version as the
-  # project's (test/toolchain.test.ts). wrangler is its own group, updated in both folders in one pull request.
+  # project's (test/server/toolchain.test.ts). wrangler is its own group, updated in both folders in one pull request.
   # Security updates aren't grouped this way: one for wrangler opens a pull request per folder, so bring the other
   # copy along by hand (npm --prefix deploy install --ignore-scripts --save-exact wrangler@<version>).
   - package-ecosystem: npm
@@ -29,7 +29,7 @@ updates:
     cooldown:
       default-days: 14
   # .devcontainer/playwright is not listed: it must move with the project's Playwright version, and a test
-  # (test/toolchain.test.ts) fails the project's update until both match.
+  # (test/server/toolchain.test.ts) fails the project's update until both match.
   - package-ecosystem: github-actions
     directory: /
     schedule:

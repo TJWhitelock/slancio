@@ -28,7 +28,10 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   return page;
 }
 
-test('Today opens first, with the ring, what is next, and the day as one timeline', async ({ browser, baseURL }) => {
+test('Today opens first, with the ring, what is next, and the day as one timeline', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   // A fresh visit (not straight after set-up), at a set time: Monday 12:15, when the reading block is on.

@@ -53,7 +53,7 @@ async function finishAWorkout(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
 }
 
-test('the header, the three tabs by keyboard and address, and Activity opening the day', async ({
+test('the header, the three tabs by keyboard and address, and Activity opening the day', { tag: '@smoke' }, async ({
   browser,
   baseURL,
 }) => {

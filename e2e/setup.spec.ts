@@ -38,10 +38,9 @@ const isoIn = (page: Page, days: number): Promise<string> =>
     return d.toISOString().slice(0, 10);
   }, days);
 
-test('first run for a new person: a name and the areas, then each tab’s own set-up, in place', async ({
-  browser,
-  baseURL,
-}) => {
+test('first run for a new person: a name and the areas, then each tab’s own set-up, in place', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'firstrun@example.com');
   await page.getByRole('button', { name: 'Build my plan' }).click();

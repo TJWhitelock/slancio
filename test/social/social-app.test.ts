@@ -1,0 +1,293 @@
+// Social, stage 1, in the app: the addresses of Friends, Find people and a profile (read safely from the address), the
+// way back from each, Today's Friends button with its dot, the handle rules shared with the server, and the pages as
+// drawn. Made-up people only.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { back, backTitle, hashOf, hashTitle, parseHash, PAGES, setUi, ui } from '../../src/app/lib/ui.ts';
+import { _setSocialForTest, friendsDot, friendsLabel, type SocialState } from '../../src/app/lib/social.ts';
+import { handleProblem, isHandle, searchQuery, socialName, typedHandle } from '../../src/shared/social.ts';
+import { addD } from '../../src/shared/model/dates.ts';
+import { MON, useDocs } from '../fixtures.ts';
+
+type Screen = FunctionComponent;
+const V: Record<string, Screen> = {};
+async function load(file: string, name: string): Promise<void> {
+  const m = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url))
+  )) as Record<string, Screen>;
+  V[name] = m[name] as Screen;
+}
+const html = (name: string): string => renderToStaticMarkup(createElement(V[name] as Screen));
+const text = (h: string): string =>
+  h
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#x27;/g, '’')
+    .replace(/\s+/g, ' ');
+const labels = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
+
+const TODAY = addD(MON, 30);
+const NONE: SocialState = {
+  loaded: true,
+  me: null,
+  requests: [],
+  following: [],
+  followers: [],
+  blocked: [],
+  counts: { requests: 0, following: 0, followers: 0 },
+};
+const ME = { handle: 'alex_k', name: 'Alex', findable: true };
+const LINKED: SocialState = {
+  ...NONE,
+  me: ME,
+  requests: [{ handle: 'jo_b', name: 'Jo' }],
+  following: [{ handle: 'sam_p', name: 'Sam' }],
+  followers: [{ handle: 'kim_r', name: 'Kim' }],
+  counts: { requests: 1, following: 1, followers: 1 },
+};
+
+beforeAll(async () => {
+  await load('components/TopBar.tsx', 'TopBar');
+  await load('views/Friends.tsx', 'FriendsPage');
+  await load('views/Friends.tsx', 'FindPeoplePage');
+  await load('views/Friends.tsx', 'FriendPage');
+  await load('views/settings/privacy.tsx', 'Privacy');
+});
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
+  useDocs();
+  _setSocialForTest(NONE);
+  setUi({ date: TODAY, settings: false, workout: false, morePage: null, tab: 'today', friend: null });
+});
+afterEach(() => vi.useRealTimers());
+
+describe('addresses', () => {
+  const page = (morePage: string, friend: string | null = null) => ({
+    tab: 'today',
+    settings: true,
+    morePage,
+    friend,
+  });
+  it('opens #friends, #friends/find and #friends/p/<handle> over Today', () => {
+    expect(parseHash('#friends')).toEqual(page('friends'));
+    expect(parseHash('#friends/find')).toEqual(page('findpeople'));
+    expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
+    expect(PAGES.friends).toBe('Friends');
+    expect(PAGES.findpeople).toBe('Find people');
+    expect(hashTitle('#friends')).toBe('Friends');
+    expect(hashTitle('#friends/find')).toBe('Find people');
+  });
+  it('writes each back as its address', () => {
+    expect(hashOf({ tab: 'today', settings: true, morePage: 'friends' })).toBe('#friends');
+    expect(hashOf({ tab: 'today', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
+    expect(hashOf({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
+    // An old-style address of the page gets its own.
+    expect(parseHash('#more/friends')).toEqual(page('friends'));
+  });
+  it('takes only a real handle from the address, and names nothing otherwise', () => {
+    for (const h of [
+      '#friends/p/Sam_P',
+      '#friends/p/__proto__',
+      '#friends/p/constructor/x',
+      '#friends/p/admin',
+      '#friends/p/sa',
+      '#friends/p/',
+      '#friends/p/sam%5Fp',
+      '#friends/p/sam_p?x=1',
+      `#friends/p/${'a'.repeat(21)}`,
+      '#friends/x',
+      '#friends/',
+      '#friends/find/x',
+    ])
+      expect(parseHash(h), h).toBeNull();
+    // A profile needs its handle, which only its own address carries: #more/friend is the Settings hub, as an unknown
+    // page is.
+    expect(parseHash('#more/friend')).toEqual({ settings: true, morePage: null });
+  });
+  it('a handle from the address is never used as a key: the profile page names it only as a value', () => {
+    const r = parseHash('#friends/p/constructor');
+    expect(r?.friend).toBe('constructor');
+    expect(Object.keys(r ?? {})).toEqual(['tab', 'settings', 'morePage', 'friend']);
+  });
+});
+
+describe('the way back', () => {
+  // Going up is ignored for a moment after the last time (a double tap), so each test starts a little later.
+  let at = 0;
+  beforeEach(() => {
+    at += 10_000;
+    vi.setSystemTime(new Date(`${TODAY}T10:00:00`).getTime() + at);
+  });
+  it('from Friends opened from a link goes to Today', () => {
+    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    expect(backTitle()).toBe('Today');
+    back();
+    expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'today']);
+  });
+  it('from Find people or a profile opened from a link goes to Friends', () => {
+    setUi({ tab: 'today', settings: true, morePage: 'findpeople' });
+    expect(backTitle()).toBe('Friends');
+    back();
+    expect([ui.settings, ui.morePage]).toEqual([true, 'friends']);
+    vi.setSystemTime(Date.now() + 1000);
+    setUi({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' });
+    expect(backTitle()).toBe('Friends');
+    back();
+    expect([ui.settings, ui.morePage, ui.friend]).toEqual([true, 'friends', null]);
+  });
+});
+
+describe('Today’s Friends button', () => {
+  it('comes first in Today’s top bar, before Plan week', () => {
+    expect(labels(html('TopBar'))).toEqual(['Friends', 'Plan week']);
+  });
+  it('shows even with the Planner off', () => {
+    useDocs({}, (c) => {
+      c.settings.setup = { todo: [], planner: false, nudge: true };
+    });
+    expect(labels(html('TopBar'))).toEqual(['Friends']);
+  });
+  it('is only on Today', () => {
+    for (const tab of ['gym', 'study', 'food', 'you'] as const) {
+      setUi({ tab });
+      expect(labels(html('TopBar')), tab).not.toContain('Friends');
+    }
+  });
+  it('has a dot and says so when there are requests to answer', () => {
+    expect(html('TopBar')).not.toContain('tbdot');
+    _setSocialForTest(LINKED);
+    const h = html('TopBar');
+    expect(labels(h)[0]).toBe('Friends, 1 new request');
+    expect(h).toMatch(/data-opener="tb-friends"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
+    _setSocialForTest({ ...LINKED, counts: { ...LINKED.counts, requests: 3 } });
+    expect(labels(html('TopBar'))[0]).toBe('Friends, 3 new requests');
+  });
+});
+
+describe('the dot', () => {
+  it('shows only with a profile, not paused, and a request waiting', () => {
+    expect(friendsDot(NONE)).toBe(false);
+    expect(friendsDot({ ...NONE, loaded: false })).toBe(false);
+    expect(friendsDot({ ...LINKED, counts: { ...LINKED.counts, requests: 0 } })).toBe(false);
+    expect(friendsDot({ ...LINKED, me: null, paused: { until: 1 } })).toBe(false);
+    expect(friendsDot(LINKED)).toBe(true);
+    expect(friendsLabel(NONE)).toBe('Friends');
+    expect(friendsLabel(LINKED)).toBe('Friends, 1 new request');
+  });
+});
+
+describe('handle rules (shared with the server)', () => {
+  it('3 to 20 lowercase letters, numbers and _, starting with a letter, not reserved', () => {
+    for (const ok of ['abc', 'a_1', 'alex_k', 'z'.repeat(20), 'constructor']) expect(isHandle(ok), ok).toBe(true);
+    for (const bad of ['ab', 'a'.repeat(21), '1ab', '_ab', 'Abc', 'ab-c', 'ab c', 'äbc', '', 'abc\n'])
+      expect(isHandle(bad), bad).toBe(false);
+    for (const r of ['slancio', 'admin', 'support', 'help', 'settings', 'me', 'you', 'friends'])
+      expect(isHandle(r), r).toBe(false);
+    expect(isHandle(42)).toBe(false);
+  });
+  it('says what is wrong in plain words', () => {
+    expect(handleProblem('ab')).toBe('Use at least three characters');
+    expect(handleProblem('a'.repeat(21))).toBe('Use 20 characters at most');
+    expect(handleProblem('1abc')).toBe('Start with a letter');
+    expect(handleProblem('ab-c')).toBe('Use only lowercase letters, numbers and _');
+    expect(handleProblem('admin')).toBe('That handle is reserved');
+    expect(handleProblem('alex_k')).toBeNull();
+  });
+  it('reads what is typed as a handle could be', () => {
+    expect(typedHandle('  @Alex K ')).toBe('alexk');
+    expect(typedHandle('@@sam_P')).toBe('sam_p');
+  });
+  it('a display name is cleaned as a Slancio name is, and never holds an @', () => {
+    expect(socialName('  Alex  ')).toBe('Alex');
+    expect(socialName('alexorg@example.com')).toBeNull();
+    expect(socialName('')).toBeNull();
+    expect(socialName(7)).toBeNull();
+  });
+  it('a search needs two characters at least, without its @', () => {
+    expect(searchQuery('a')).toBeNull();
+    expect(searchQuery('@a')).toBeNull();
+    expect(searchQuery(' @Al ')).toBe('al');
+    expect(searchQuery('x'.repeat(41))).toBeNull();
+  });
+});
+
+describe('the pages', () => {
+  it('Friends: your initial, name, @handle and counts, the search box, requests, following, followers and the note', () => {
+    _setSocialForTest(LINKED);
+    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    const h = html('FriendsPage'),
+      t = text(h);
+    expect(t).toContain('Alex');
+    expect(t).toContain('@alex_k');
+    expect(t).toContain('1 following · 1 follower');
+    expect(t).toContain('Search by name or @handle');
+    expect(t).toContain('Requests');
+    expect(t).toContain('Following');
+    expect(t).toContain('Followers');
+    expect(t).toContain(
+      'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share. You can turn off being found in search.',
+    );
+    const l = labels(h);
+    expect(l).toEqual(
+      expect.arrayContaining(['Friends settings', 'Decline Jo', 'Approve Jo', 'More for Sam', 'More for Kim']),
+    );
+    expect(h).toMatch(/class="av"[^>]*>A</);
+  });
+  it('Friends with no handle yet asks for one', () => {
+    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    expect(text(html('FriendsPage'))).toContain('Choose your @handle');
+  });
+  it('Friends while a delete is kept says it is paused until the date', () => {
+    _setSocialForTest({ ...NONE, paused: { until: new Date(`${addD(TODAY, 7)}T10:00:00`).getTime() } });
+    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    expect(text(html('FriendsPage'))).toMatch(/paused/);
+  });
+  it('Find people: the box and the note, and nothing found before two characters', () => {
+    _setSocialForTest(LINKED);
+    setUi({ tab: 'today', settings: true, morePage: 'findpeople' });
+    const t = text(html('FindPeoplePage'));
+    expect(t).toContain(
+      'Results show a name, @handle and initial only. Nothing else about anyone until they approve you.',
+    );
+    expect(html('FindPeoplePage')).toContain('aria-label="Search by name or @handle"');
+  });
+  it('a profile before approval: the initial, name, @handle, Request to follow and what approval means', () => {
+    _setSocialForTest({ ...LINKED, seen: { handle: 'sam_p', name: 'Sam', state: 'none' }, seenFor: 'sam_p' });
+    setUi({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' });
+    const h = html('FriendPage'),
+      t = text(h);
+    expect(t).toContain('Sam');
+    expect(t).toContain('@sam_p');
+    expect(t).toContain('Request to follow');
+    expect(t).toContain('Approved followers only. Once Sam approves you, you’ll see what they share.');
+    expect(h).toMatch(/class="av big"[^>]*>S</);
+  });
+});
+
+describe('the privacy page', () => {
+  it('says what Friends keeps, who can see it, and that deleting removes it', () => {
+    const t = text(html('Privacy'));
+    expect(t).toContain('Friends, if you use it');
+    for (const bit of [
+      'The @handle and display name you choose',
+      'whether people can find you in search',
+      'who you follow or have asked to follow, who follows you, and anyone you’ve blocked',
+      'see only your name, @handle and initial',
+      'Nobody is shown your email address',
+      'hides you in Friends for those 7 days, and then removes your handle, name, follows and blocks',
+      // Review r1: what a delete with nothing kept does (N3), and the 30-day hold on a handle let go (S5).
+      'at once, if there is no data to keep',
+      // Review r2: no claim about the hold beyond what it is.
+      'When you change your handle, the database keeps the handle you gave up, for 30 days, so nobody else can take it straight away.',
+      'and the handle you gave up, for 30 days, so nobody else can take it straight away.',
+      // Blocks stick (owner's decision on review B1).
+      'If you block someone, the block stays even if they delete their account. If someone blocked you, that block stays after you delete.',
+      'your email in any block someone else placed on you, so it still applies if you come back',
+    ])
+      expect(t).toContain(bit);
+    // The hold's owner code is an unsalted hash: nothing calls it anonymous or one-way (review r2).
+    expect(t).not.toMatch(/one-way|anonymous/i);
+  });
+});

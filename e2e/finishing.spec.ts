@@ -70,10 +70,9 @@ async function watchFigures(page: Page): Promise<void> {
 const seen = (page: Page): Promise<Seen> => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
 const volume = (page: Page) => page.locator('.donestats > div', { hasText: 'Volume' }).locator('dd');
 
-test('finishing a workout counts the figures up quickly; screen readers get only the final values', async ({
-  browser,
-  baseURL,
-}) => {
+test('finishing a workout counts the figures up quickly; screen readers get only the final values', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'countup@example.com', day(0, 18, 10));
   await twoSets(page);

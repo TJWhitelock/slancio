@@ -25,7 +25,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
   return page;
 }
 
-test('the Study tab timer: a subject, keeps running after a reload, and logs the real time', async ({
+test('the Study tab timer: a subject, keeps running after a reload, and logs the real time', { tag: '@smoke' }, async ({
   browser,
   baseURL,
 }) => {

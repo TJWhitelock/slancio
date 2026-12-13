@@ -79,10 +79,9 @@ async function topOf(el: Locator): Promise<{ x: number; y: number }> {
 }
 const names = (dayCard: Locator): Promise<string[]> => dayCard.locator('li.ownex .what').allInnerTexts();
 
-test('the split picker: days a week, the suggested split and the others, weekdays, and a programme drops it', async ({
-  browser,
-  baseURL,
-}) => {
+test('the split picker: days a week, the suggested split and the others, weekdays, and a programme drops it', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'splitpick@example.com', day(2, 9));
   await toTab(page, 'Exercise');

@@ -15,7 +15,10 @@ const scrolledDown = async (page: Page): Promise<void> => {
 };
 const atTop = (page: Page) => expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
-test('Create my plan opens Today at the top, however far down the button was', async ({ browser, baseURL }) => {
+test('Create my plan opens Today at the top, however far down the button was', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'scrolltopa@example.com');
   await page.getByRole('button', { name: 'Build my plan' }).click();

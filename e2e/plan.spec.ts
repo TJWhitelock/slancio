@@ -69,10 +69,9 @@ async function moveMenu(p: Page): Promise<void> {
   await expect(sheet(p).getByRole('heading', { name: /^Move (?!Gym session)\S/ })).toBeVisible();
 }
 
-test('Your week: edit a day, copy it, add a workout day with Keep or Raise, each with Undo; past days keep theirs', async ({
-  browser,
-  baseURL,
-}) => {
+test('Your week: edit a day, copy it, add a workout day with Keep or Raise, each with Undo; past days keep theirs', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   // Wednesday morning. Five workout days for four workouts and a class: no day spare, so adding one asks.
   const page = await open(

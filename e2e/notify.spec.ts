@@ -95,7 +95,10 @@ async function reminders(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
 }
 
-test('reminders: on, a new time, kept on the server, and off again', async ({ browser, baseURL }) => {
+test('reminders: on, a new time, kept on the server, and off again', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'notify@example.com');
   await page.addInitScript(fakePush, 'granted');

@@ -1,5 +1,5 @@
 // The app's readers as they were before Phase I (commit ad4a540), kept only for tests: they read the plan as it is now
-// for every date. test/dated.test.ts checks the dated readers (which the app now uses) against these, so old data with
+// for every date. test/data/dated.test.ts checks the dated readers (which the app now uses) against these, so old data with
 // no plan history still counts exactly as it did, and shows where these rewrote the past.
 import { addD, dow, today, wkStart } from '../src/shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey, SLOTS } from '../src/shared/model/defaults.ts';

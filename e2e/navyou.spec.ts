@@ -43,7 +43,10 @@ const box = async (p: Page, sel: string) =>
     return { top: r.top, h: r.height, w: r.width };
   });
 
-test('five tabs, You last; a top bar on every tab with its name and its shortcuts', async ({ browser, baseURL }) => {
+test('five tabs, You last; a top bar on every tab with its name and its shortcuts', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'navfive@example.com');
   await expect(page.locator('#tabs button')).toHaveText(['Today', 'Exercise', 'Study', 'Diet', /You$/]);

@@ -27,7 +27,7 @@ import { InfoButton } from '../../components/sheets/about.tsx';
 import { FROM_TODAY } from '../../components/sheets/study.tsx';
 import { PlanLengthField } from '../../components/PlanLength.tsx';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
-import { FOOD } from '../more/track.tsx';
+import { FOOD } from '../settings/track.tsx';
 import { FoodPart, Part, type SetAll, type SetAnswer, TrainerPart } from '../onboarding/steps.tsx';
 
 type Act = NonNullable<SetupAnswers['cardioAct']>;

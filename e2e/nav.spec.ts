@@ -37,7 +37,10 @@ const goBack = (p: Page) => p.evaluate(() => history.back());
 const settingsDepth = (p: Page) => p.evaluate(() => (history.state as { sd?: number } | null)?.sd ?? 0);
 const scrollY = (p: Page) => p.evaluate(() => Math.round(window.scrollY));
 
-test('Back closes the sheet, then the page, then Settings, and stays in the app', async ({ browser, baseURL }) => {
+test('Back closes the sheet, then the page, then Settings, and stays in the app', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await expect(current(page)).toHaveText('Today');
