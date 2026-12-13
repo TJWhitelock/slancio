@@ -1,4 +1,5 @@
-// Social's tables, and what a delete, a restore and the 15-minute run do to them (the routes are in social.ts).
+// Social's tables, and what a delete, a restore and the 15-minute run do to them (the routes are in social.ts; stage
+// 2's weekly cards and share switches are read and written in cards.ts).
 //
 // A delete hides the person's profile for as long as their deleted data is kept: `until` is set to when the kept copy
 // runs out. While it is set, nobody can find them, see them in a list, or ask, approve or act on them, and their
@@ -53,6 +54,23 @@ const TABLES = [
   `CREATE TRIGGER IF NOT EXISTS held_handles_one AFTER INSERT ON held_handles BEGIN
     DELETE FROM held_handles WHERE owner = NEW.owner AND handle <> NEW.handle;
   END`,
+  // Stage 2 (cards.ts): what each person shares (one row once they have saved "What I share"; none: nothing), and
+  // the weekly card their own app last sent, with only the areas switched on.
+  `CREATE TABLE IF NOT EXISTS shares (
+    user     TEXT PRIMARY KEY,
+    workouts INTEGER NOT NULL,
+    tops     INTEGER NOT NULL,
+    target   INTEGER NOT NULL,
+    names    INTEGER NOT NULL,
+    protein  INTEGER NOT NULL,
+    updated  INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS cards (
+    user    TEXT PRIMARY KEY,
+    week    TEXT NOT NULL,
+    data    TEXT NOT NULL,
+    updated INTEGER NOT NULL
+  )`,
 ];
 
 /** How long a released handle is held for the person who released it. */
@@ -81,25 +99,30 @@ export async function handleOwner(user: string): Promise<string> {
 }
 
 /** After a delete has moved the documents to kept: hidden until the kept copy runs out (or 7 days from `fallback` when
- *  there was nothing to keep). Deleting again with nothing set up since leaves the date as it was, as for the data. */
+ *  there was nothing to keep). Deleting again with nothing set up since leaves the date as it was, as for the data.
+ *  The weekly card goes with the data (the app sends a new one after a Restore); the switches wait for Restore. */
 export const hideSocial = (user: string, fallback: number): Step[] => [
   [
     'UPDATE profiles SET until = COALESCE((SELECT MIN(until) FROM kept WHERE user = ?), ?) WHERE user = ?',
     [user, fallback, user],
   ],
+  ['DELETE FROM cards WHERE user = ?', [user]],
 ];
 
 /** Restore: seen again, with everything it had. */
 export const showSocial = (user: string): Step[] => [['UPDATE profiles SET until = NULL WHERE user = ?', [user]]];
 
-/** Removing someone from Social: their handle is held for them (as for a changed handle), then the profile, every
- *  follow to or from them and every block they made go (blocks on them stay). Each step only when `only` holds, if given. */
+/** Removing someone from Social: their handle is held for them (as for a changed handle), then their card and what
+ *  they shared, the profile, every follow to or from them and every block they made go (blocks on them stay). Each
+ *  step only when `only` holds, if given. */
 function erase(user: string, owner: string, now: number, only?: Step): Step[] {
   const steps: Step[] = [
     [
       'INSERT OR REPLACE INTO held_handles (handle, owner, at) SELECT handle, ?, ? FROM profiles WHERE user = ?',
       [owner, now, user],
     ],
+    ['DELETE FROM cards WHERE user = ?', [user]],
+    ['DELETE FROM shares WHERE user = ?', [user]],
     ['DELETE FROM follows WHERE (follower = ? OR followee = ?)', [user, user]],
     // Only their own blocks: one someone else placed on them is that person's, and stays (they are still blocked if
     // they come back).
@@ -122,7 +145,8 @@ export const eraseHiddenSocial = (user: string, owner: string, now: number): Ste
 export const eraseUnkeptSocial = (user: string, owner: string, now: number): Step[] =>
   erase(user, owner, now, ['NOT EXISTS (SELECT 1 FROM kept WHERE user = ? AND until > ?)', [user, now]]);
 
-/** The scheduled run: everyone whose kept data has run out goes, as for deleting for good (blocks on them stay), in one transaction; and
+/** The scheduled run: everyone whose kept data has run out goes, as for deleting for good (their card and switches
+ *  too; blocks on them stay), in one transaction; and
  *  handles held for more than 30 days are let go. */
 export async function purgeSocial(db: Db, now: number): Promise<void> {
   await ensureSocialTables(db);
@@ -139,6 +163,8 @@ export async function purgeSocial(db: Db, now: number): Promise<void> {
   );
   await db.batch([
     ...holds,
+    db.prepare(`DELETE FROM cards WHERE user IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM shares WHERE user IN (${gone})`).bind(now),
     db.prepare(`DELETE FROM follows WHERE follower IN (${gone}) OR followee IN (${gone})`).bind(now, now),
     db.prepare(`DELETE FROM blocks WHERE blocker IN (${gone})`).bind(now),
     db.prepare('DELETE FROM profiles WHERE until <= ?').bind(now),

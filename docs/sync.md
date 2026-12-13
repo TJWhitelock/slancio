@@ -80,3 +80,12 @@ on a long address. Case changes none of that.
 
 The server keeps older app versions working: a save without `base` uses the old newest-stamp-wins rule, with the
 stamp capped at 5 minutes ahead of the server clock.
+
+## Your weekly card (Social, stage 2)
+
+Once "What I share" has been saved, the phone builds a small card of the week from its own copy (`src/app/lib/sharecard.ts`,
+with the dated readers, so a change to the plan never changes a day gone by) and sends it to `PUT /api/social/card` with
+the account name, like a save. It is sent only when it has changed: after each load, a moment after a change made here,
+when the app comes back to the front, when the week turns, and when the switches change. A phone whose copy is from
+before a delete or restore is refused, as for a save. Nothing about the card is kept on the phone, and older app versions
+never send one.

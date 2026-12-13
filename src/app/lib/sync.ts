@@ -105,6 +105,11 @@ const onAccountChange: (() => void)[] = [];
 export function whenAccountChanges(forget: () => void): void {
   onAccountChange.push(forget);
 }
+/** What runs each time the account's copy has loaded (sharecard.ts: your weekly card is sent if it has changed). */
+const onLoaded: (() => void)[] = [];
+export function whenLoaded(then: () => void): void {
+  onLoaded.push(then);
+}
 /** Forgets this phone's copy and everything about the last person (storage, documents, sync bookkeeping). */
 function forgetPhoneCopy(): void {
   wipeLocal();
@@ -343,7 +348,10 @@ async function load(): Promise<void> {
     booted = true;
     emit();
     if (fromBefore) reloadApp();
-    else if (pendingCount()) void pushAll();
+    else {
+      if (pendingCount()) void pushAll();
+      for (const then of onLoaded) then();
+    }
   } catch (e) {
     booted = true;
     failed(e);

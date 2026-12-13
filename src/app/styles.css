@@ -1227,3 +1227,12 @@ ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-te
 .athandle{position:relative;display:flex;align-items:center}
 .athandle > span{position:absolute;left:var(--s3);color:var(--ink2);font-size:max(var(--t3),16px);pointer-events:none}
 .athandle input[type=text]{padding-left:calc(var(--s3) + 1.1em)}
+/* Social, stage 2: a person's line from their card, and their week on their profile. */
+.frsum{display:block;color:var(--ink2);overflow-wrap:anywhere}
+.frweek{margin-top:var(--s4)}
+.frweekh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s3)}
+.frweekh small{color:var(--ink2)}
+.frrows{list-style:none;margin:var(--s3) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--s3)}
+.frrows > li{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.frrows small{color:var(--ink2)}
+.frtops{list-style:none;margin:0;padding:0;color:var(--ink2);font-size:var(--t-sub)}

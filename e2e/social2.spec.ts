@@ -1,0 +1,227 @@
+// Social, stage 2, in a real browser with two made-up people side by side: nothing is shared until "What I share" is
+// saved; Sam saves it (finished workouts on by default) and finishes a workout, and Alex, who follows Sam, sees it on
+// Friends' line and on Sam's profile; Sam switches it off and it is gone from Alex's screen at once; Alex unfollows and
+// sees nothing. Then the pages at 320px in dark with 44px targets and nothing wider than the screen. Made-up people only.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { fixtureProfile } from './fixture.ts';
+import { toWorkout } from './shell.ts';
+
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  name: string,
+  o: { size?: { width: number; height: number }; dark?: boolean } = {},
+): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: o.size ?? { width: 390, height: 844 },
+    colorScheme: o.dark ? 'dark' : 'light',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const welcome = page.getByText('Import a profile');
+  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
+  if (await welcome.isVisible()) {
+    await welcome.click();
+    const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: { settings: { name: string } } } } };
+    p.docs.cfg.data.settings.name = name;
+    await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(p));
+    await page.getByRole('button', { name: 'Import and start' }).click();
+  }
+  await expect(page.locator('#tabs')).toBeVisible();
+  return page;
+}
+const app = (page: Page) => page.locator('#app');
+const sheet = (page: Page) => page.locator('#sheet');
+const bar = (page: Page) => page.locator('#app .topbar');
+const toast = (page: Page) => page.locator('#toast');
+
+async function toFriends(page: Page): Promise<void> {
+  await page.goto('/#today');
+  await bar(page)
+    .getByRole('button', { name: /^Friends/ })
+    .click();
+  await expect(page).toHaveURL(/#friends$/);
+}
+async function chooseHandle(page: Page, handle: string): Promise<void> {
+  await toFriends(page);
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
+  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+}
+/** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
+async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: string): Promise<void> {
+  await toFriends(a);
+  await app(a).getByRole('button', { name: 'Search by name or @handle' }).click();
+  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).fill(bHandle);
+  await app(a)
+    .getByRole('button', { name: `Request to follow ${bName}` })
+    .click();
+  await expect(app(a).getByRole('button', { name: `Requested. Cancel your request to ${bName}` })).toBeVisible();
+  await toFriends(b);
+  await app(b)
+    .getByRole('button', { name: `Approve ${aName}` })
+    .click();
+  await expect(toast(b)).toContainText(`${aName} now follows you`);
+}
+/** Friends settings → What I share. */
+async function whatIShare(page: Page): Promise<void> {
+  await toFriends(page);
+  await app(page).getByRole('button', { name: 'Friends settings' }).click();
+  await sheet(page)
+    .getByRole('button', { name: /^What I share/ })
+    .click();
+  await expect(sheet(page).getByRole('heading', { name: 'What I share' })).toBeVisible();
+}
+/** Today's workout, one set, then Finish (it asks, with sets still to do). */
+async function finishAWorkout(page: Page): Promise<void> {
+  await page.goto('/#today');
+  await toWorkout(page);
+  await page.getByLabel(/ set 1 weight in kg$/).fill('40');
+  await page.getByLabel(/ set 1 weight in kg$/).press('Enter');
+  await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
+  await page.locator('.wbar').getByRole('button', { name: 'Finish', exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
+}
+const NOTHING = (name: string) =>
+  `${name} isn’t sharing anything yet. When ${name} turns sharing on, their week shows here.`;
+
+test('nothing until saved; a finished workout reaches a follower; switched off it is gone at once; unfollowed, nothing', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const a = await open(browser, baseURL, 'sharea@example.com', 'Alex');
+  const b = await open(browser, baseURL, 'shareb@example.com', 'Sam');
+  await chooseHandle(a, 'sh_alex');
+  await chooseHandle(b, 'sh_sam');
+  await follow(a, b, 'sh_sam', 'Sam', 'Alex');
+
+  // Sam finishes a workout before saving "What I share": nothing is sent, so Alex sees that Sam shares nothing.
+  const cards: string[] = [];
+  b.on('request', (r) => {
+    if (r.url().endsWith('/api/social/card')) cards.push(r.postData() ?? '');
+  });
+  await finishAWorkout(b);
+  await b.waitForTimeout(4000);
+  expect(cards).toEqual([]);
+  await a.goto('/#friends/p/sh_sam');
+  await expect(app(a).getByText('✓ Following')).toBeVisible();
+  await expect(app(a).getByText(NOTHING('Sam'))).toBeVisible();
+  await toFriends(a);
+  await expect(app(a).getByRole('button', { name: 'Sam, @sh_sam. Not sharing yet' })).toBeVisible();
+
+  // Sam opens What I share: the defaults (finished workouts and the study target on), weight never; and saves.
+  await whatIShare(b);
+  const s = sheet(b);
+  await expect(s.getByRole('switch', { name: 'Finished workouts' })).toHaveAttribute('aria-checked', 'true');
+  await expect(s.getByRole('switch', { name: 'Top sets' })).toHaveAttribute('aria-checked', 'false');
+  await expect(s.getByRole('switch', { name: 'Hit the week’s target' })).toHaveAttribute('aria-checked', 'true');
+  await expect(s.getByRole('switch', { name: 'Protein target hit' })).toHaveAttribute('aria-checked', 'false');
+  await expect(s.getByText('Never shared')).toBeVisible();
+  await expect(s.getByRole('switch', { name: /Weight/ })).toHaveCount(0);
+  await s.getByRole('button', { name: 'Save' }).click();
+  await expect(toast(b)).toContainText('Saved');
+  // The card goes at once, with the workout and nothing about weight or food.
+  await expect.poll(() => cards.length, { timeout: 15000 }).toBeGreaterThan(0);
+  const sent = JSON.parse(cards.at(-1) ?? '{}') as Record<string, unknown>;
+  expect(Object.keys(sent).sort()).toEqual(['week', 'workouts']);
+
+  // Alex: Friends' line, then Sam's profile with this week's card.
+  await expect(async () => {
+    await toFriends(a);
+    await expect(app(a).getByRole('button', { name: 'Sam, @sh_sam. 1 workout this week' })).toBeVisible({
+      timeout: 2000,
+    });
+  }).toPass({ timeout: 30000 });
+  await expect(app(a).getByText('1 workout this week')).toBeVisible();
+  await app(a)
+    .getByRole('button', { name: /^Sam, @sh_sam/ })
+    .click();
+  await expect(a).toHaveURL(/#friends\/p\/sh_sam$/);
+  await expect(app(a).getByRole('heading', { name: 'This week' })).toBeVisible();
+  await expect(app(a).getByText('1 workout', { exact: true })).toBeVisible();
+  await expect(app(a).getByText(/^Last: .+, today$/)).toBeVisible();
+  await expect(app(a).getByText('Sam chooses what to share. Weight and measurements are never shared.')).toBeVisible();
+  expect(await app(a).innerText()).not.toContain('example.com');
+
+  // Sam switches finished workouts off: gone from Alex's screen on the next look, at once.
+  await whatIShare(b);
+  await sheet(b).getByRole('switch', { name: 'Finished workouts' }).click();
+  await sheet(b).getByRole('button', { name: 'Save' }).click();
+  await expect(toast(b)).toContainText('Saved');
+  await a.reload();
+  await expect(app(a).getByText(NOTHING('Sam'))).toBeVisible();
+  await expect(app(a).getByText('1 workout', { exact: true })).toHaveCount(0);
+  // On again: back.
+  await whatIShare(b);
+  await sheet(b).getByRole('switch', { name: 'Finished workouts' }).click();
+  await sheet(b).getByRole('button', { name: 'Save' }).click();
+  await expect(async () => {
+    await a.reload();
+    await expect(app(a).getByText('1 workout', { exact: true })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
+
+  // Alex unfollows: Sam's profile has no card, and the account gives none.
+  await toFriends(a);
+  await app(a).getByRole('button', { name: 'More for Sam' }).click();
+  await sheet(a).getByRole('button', { name: 'Unfollow' }).click();
+  await expect(toast(a)).toContainText('You no longer follow Sam');
+  await a.goto('/#friends/p/sh_sam');
+  await expect(app(a).getByRole('button', { name: 'Request to follow' })).toBeVisible();
+  await expect(app(a).getByRole('heading', { name: 'This week' })).toHaveCount(0);
+  await expect(app(a).getByText('1 workout', { exact: true })).toHaveCount(0);
+  const profile = await a.request.get('/api/social/p/sh_sam');
+  expect(await profile.json()).toEqual({ profile: { handle: 'sh_sam', name: 'Sam', state: 'none' } });
+  const list = await a.request.get('/api/social/cards');
+  expect(await list.json()).toEqual({ cards: [] });
+  for (const p of [a, b]) expect(await app(p).innerText()).not.toContain('example.com');
+});
+
+test('at 320px in dark: What I share, a profile with its week, and Friends’ lines fit, with 44px targets', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const size = { width: 320, height: 640 };
+  const c = await open(browser, baseURL, 'sharec@example.com', 'Kim', { size, dark: true });
+  const d = await open(browser, baseURL, 'shared@example.com', 'Jo', { size, dark: true });
+  await chooseHandle(c, 'sh_kim');
+  await chooseHandle(d, 'sh_jo');
+  await follow(c, d, 'sh_jo', 'Jo', 'Kim');
+  await whatIShare(d);
+  for (const n of ['Top sets', 'Protein target hit', 'Finished a plan or an exam'])
+    await sheet(d).getByRole('switch', { name: n }).click();
+  const fits = async (p: Page, where: string, scope = app(p)): Promise<void> => {
+    // Once the page has finished sliding in.
+    await p.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
+    expect(await p.evaluate(() => document.documentElement.scrollWidth), where).toBeLessThanOrEqual(320);
+    const small = await scope
+      .locator('button:visible')
+      .evaluateAll((els) =>
+        els
+          .map((e) => ({ t: e.getAttribute('aria-label') ?? e.textContent ?? '', h: e.getBoundingClientRect().height }))
+          .filter((x) => x.h < 44),
+      );
+    expect(small, where).toEqual([]);
+  };
+  await fits(d, 'What I share', sheet(d));
+  await sheet(d).getByRole('button', { name: 'Save' }).click();
+  await expect(toast(d)).toContainText('Saved');
+  await finishAWorkout(d);
+  // Jo's card goes a moment after the workout is saved: Kim looks again until it is there.
+  await c.goto('/#friends/p/sh_jo');
+  await expect(async () => {
+    await c.reload();
+    await expect(app(c).getByRole('heading', { name: 'This week' })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
+  await expect(app(c).getByText('Top sets')).toBeVisible();
+  await fits(c, 'profile');
+  await toFriends(c);
+  await expect(app(c).getByText('1 workout this week')).toBeVisible();
+  await fits(c, 'Friends');
+});

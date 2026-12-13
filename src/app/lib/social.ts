@@ -1,8 +1,8 @@
-// Social, stage 1, in the app: your @handle and name, the people you follow and who follow you, finding people, and
-// asking, approving and blocking (the server's routes are in src/worker/social.ts). Nothing is shared yet beyond a
-// name, @handle and initial. None of this is kept on the phone: it is loaded from the account when needed, so signing
-// out or deleting leaves nothing of it behind.
-import { looksLikeEmail, searchQuery } from '../../shared/social.ts';
+// Social in the app: your @handle and name, the people you follow and who follow you, finding people, and asking,
+// approving and blocking (stage 1); what you share and the weekly cards of the people you follow (stage 2; your own
+// card is built in sharecard.ts). The server's routes are in src/worker/social.ts. None of this is kept on the phone:
+// it is loaded from the account when needed, so signing out or deleting leaves nothing of it behind.
+import { type Card, looksLikeEmail, parseCard, parseShare, searchQuery, type Share } from '../../shared/social.ts';
 import { emit } from './events.ts';
 import { account, confirmed, pull, whenAccountChanges } from './sync.ts';
 
@@ -16,6 +16,8 @@ export interface Person {
 export type Standing = 'none' | 'requested' | 'following';
 export interface Found extends Person {
   state: Standing;
+  /** On a profile you follow: their card for this week (null: nothing shared this week). */
+  card?: Card | null;
 }
 /** Someone you blocked: by handle and name, or, if they have since left Slancio, only the block's random ref (the
  *  block stays, so they are still blocked if they come back). */
@@ -37,6 +39,10 @@ export interface SocialState {
   /** The profile on screen (#friends/p/<handle>), once loaded for handle `seenFor`; null when it can't be seen. */
   seen?: Found | null;
   seenFor?: string;
+  /** What you share: undefined until asked in this visit, null before "What I share" has been saved. */
+  share?: Share | null;
+  /** This week's card of each person you follow, by handle (null: nothing this week), once loaded. */
+  cards?: Record<string, Card | null>;
 }
 const EMPTY: SocialState = {
   loaded: false,
@@ -154,6 +160,8 @@ export function loadSocial(): Promise<void> {
         blocked: blockedOnes(j.blocked),
         counts: { requests: num(c.requests), following: num(c.following), followers: num(c.followers) },
         ...(social.seenFor !== undefined ? { seen: social.seen ?? null, seenFor: social.seenFor } : {}),
+        ...(social.share !== undefined ? { share: social.share } : {}),
+        ...(social.cards ? { cards: social.cards } : {}),
       };
       loadedAt = Date.now();
       // Redrawn only when something changed, so a look that finds the same leaves the screen as it is.
@@ -204,12 +212,13 @@ export async function loadFriend(handle: string): Promise<void> {
   const a = await ask('GET', `/api/social/p/${encodeURIComponent(handle)}`);
   if (a?.status === 200) {
     const p = (a.json.profile ?? {}) as Record<string, unknown>;
+    const state = standing(p.state);
     social = {
       ...social,
       seenFor: handle,
       seen:
         typeof p.handle === 'string' && typeof p.name === 'string'
-          ? { handle: p.handle, name: p.name, state: standing(p.state) }
+          ? { handle: p.handle, name: p.name, state, ...(state === 'following' ? { card: cardOf(p.card) } : {}) }
           : null,
     };
   } else if (a) social = { ...social, seenFor: handle, seen: null };
@@ -247,4 +256,52 @@ export async function socialAct(what: SocialAct, handle: string, since?: number)
   }
   await loadSocial();
   return true;
+}
+
+/* ---------- stage 2: what you share, and the cards of the people you follow ---------- */
+/** A card as the account sent it, read as strictly as the account reads it (this week's, or nothing). */
+function cardOf(v: unknown): Card | null {
+  const week = v && typeof v === 'object' ? (v as { week?: unknown }).week : undefined;
+  return typeof week === 'string' ? parseCard(v, week) : null;
+}
+/** Asks the account what you share (null: not saved yet, or no profile). */
+export async function loadShare(): Promise<void> {
+  const a = await ask('GET', '/api/social/share');
+  if (a?.status === 200) social = { ...social, share: parseShare(a.json.share) };
+  else if (a && (a.status === 409 || a.status === 404)) social = { ...social, share: null };
+  emit();
+}
+/** Forgets what you share, so the next look asks the account again. */
+export function forgetShare(): void {
+  if (social.share === undefined) return;
+  const { share: _, ...rest } = social;
+  social = rest;
+}
+/** Saves the switches on "What I share". True, or why not. */
+export async function saveShare(s: Share): Promise<true | string> {
+  const a = await ask('PUT', '/api/social/share', s);
+  if (a?.status !== 200) return whyNot(a);
+  social = { ...social, share: parseShare(a.json.share) ?? s };
+  emit();
+  return true;
+}
+/** Sends your card for this week (sharecard.ts builds it). True once the account has it. */
+export async function sendCard(c: Card): Promise<true | string> {
+  const a = await ask('PUT', '/api/social/card', c);
+  if (a?.status === 200) return true;
+  // Not shared any more, or paused: ask again what is shared next time.
+  if (a?.status === 409) forgetShare();
+  return whyNot(a);
+}
+/** This week's card of each person you follow, for Friends' lines. */
+export async function loadCards(): Promise<void> {
+  const a = await ask('GET', '/api/social/cards');
+  if (a?.status !== 200) return;
+  const list = Array.isArray(a.json.cards) ? (a.json.cards as Record<string, unknown>[]) : [];
+  const cards: Record<string, Card | null> = {};
+  for (const x of list) if (typeof x.handle === 'string') cards[x.handle] = cardOf(x.card);
+  if (JSON.stringify(cards) !== JSON.stringify(social.cards)) {
+    social = { ...social, cards };
+    emit();
+  }
 }

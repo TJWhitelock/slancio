@@ -59,6 +59,9 @@ const FILES = [
   'test/screens-r1.test.ts',
   // Phase L6 screens.
   'test/dietui-L6.test.ts',
+  // Social, stage 2: the weekly card, built with the dated readers.
+  'test/social2-app.test.ts',
+  'src/app/lib/sharecard.ts',
 ];
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /** Domains reserved for examples and tests (RFC 2606 and RFC 6761), in any case. */

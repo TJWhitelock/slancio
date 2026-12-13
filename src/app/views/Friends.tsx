@@ -1,11 +1,13 @@
-// Social, stage 1 (the approved design): Friends, from Today's top bar (#friends); Find people (#friends/find); and
-// someone's profile before you follow them (#friends/p/<handle>). People find each other by name or @handle and ask to
-// follow; each one is approved. Nothing is shared yet beyond a name, @handle and initial.
+// Social (the approved designs): Friends, from Today's top bar (#friends), with a line for each person you follow from
+// their weekly card; Find people (#friends/find); and someone's profile (#friends/p/<handle>): before you follow them,
+// their name and Request to follow; once they approve you, their week as they choose to share it (stage 2). People
+// find each other by name or @handle and ask to follow; each one is approved.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { initialOf } from '../lib/areas.ts';
 import {
   type Found,
   findPeople,
+  loadCards,
   loadFriend,
   loadSocial,
   type Person,
@@ -13,6 +15,9 @@ import {
   socialAct,
   type Standing,
 } from '../lib/social.ts';
+import { cardRows, summaryLine, weekDates } from '../lib/sharecard.ts';
+import { today, wkStart } from '../../shared/model/dates.ts';
+import type { Card } from '../../shared/social.ts';
 import { go, openFriend, openSheet, toast, ui } from '../lib/ui.ts';
 import { looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
@@ -26,12 +31,18 @@ const initial = (name: string): string => initialOf(name, '') || '·';
 const NOTE =
   'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share. You can turn off being found in search.';
 
-/** Asks the account for your profile and lists when the page opens, and again when the app comes back to the front. */
+/** Asks the account for your profile and lists (and the cards of the people you follow) when the page opens, and
+ *  again when the app comes back to the front. */
 function useSocial(): void {
   useEffect(() => {
-    void loadSocial();
+    const look = (): void => {
+      void loadSocial().then(() => {
+        if (social.me) void loadCards();
+      });
+    };
+    look();
     const back = (): void => {
-      if (document.visibilityState === 'visible') void loadSocial();
+      if (document.visibilityState === 'visible') look();
     };
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
@@ -181,7 +192,7 @@ export function FriendsPage(): ReactNode {
               ))}
             </Group>
           ) : null}
-          <Lists following={s.following} followers={s.followers} />
+          <Lists following={s.following} followers={s.followers} cards={s.cards} />
           <small className="foot frnote">{NOTE}</small>
         </>
       )}
@@ -189,7 +200,15 @@ export function FriendsPage(): ReactNode {
   );
 }
 
-function Lists({ following, followers }: { following: Person[]; followers: Person[] }): ReactNode {
+function Lists({
+  following,
+  followers,
+  cards,
+}: {
+  following: Person[];
+  followers: Person[];
+  cards: Record<string, Card | null> | undefined;
+}): ReactNode {
   const menu = (p: Person, list: 'following' | 'followers') => (
     <button
       type="button"
@@ -214,11 +233,31 @@ function Lists({ following, followers }: { following: Person[]; followers: Perso
     <>
       <Group id="fr-following" title="Following">
         {following.length ? (
-          following.map((p) => (
-            <PersonRow key={p.handle} p={p}>
-              {menu(p, 'following')}
-            </PersonRow>
-          ))
+          following.map((p) => {
+            // Their line from this week's card, once the cards have come (never a guess before).
+            const line = cards ? summaryLine(cards[p.handle]) : null;
+            return (
+              <div className="row frrow" key={p.handle}>
+                <button
+                  type="button"
+                  className="frwho"
+                  data-opener={`fr-p-${p.handle}`}
+                  aria-label={`${p.name}, @${p.handle}${line ? `. ${line}` : ''}`}
+                  onClick={() => openFriend(p.handle)}
+                >
+                  <span className="av sm" aria-hidden="true">
+                    {initial(p.name)}
+                  </span>
+                  <span className="lbl">
+                    <span className="what clip">{p.name}</span>
+                    <small className="clip">@{p.handle}</small>
+                    {line ? <small className="frsum">{line}</small> : null}
+                  </span>
+                </button>
+                {menu(p, 'following')}
+              </div>
+            );
+          })
         ) : (
           <p className="row frnone">You don’t follow anyone yet. Search to find people you know.</p>
         )}
@@ -252,7 +291,12 @@ function StateButton(p: { f: Found; big?: boolean; onState?: (s: Standing) => vo
       })
       .finally(() => setBusy(false));
   };
-  if (f.state === 'following') return <span className={`frstate${big ? ' big' : ''}`}>Following</span>;
+  if (f.state === 'following')
+    return (
+      <span className={`frstate${big ? ' big' : ''}`}>
+        <span aria-hidden="true">✓ </span>Following
+      </span>
+    );
   if (f.state === 'requested')
     return (
       <button
@@ -420,15 +464,58 @@ export function FriendPage(): ReactNode {
             <span className="clip">@{f.handle}</span>
           </section>
           <StateButton f={f} big />
-          <section className="card frlocked">
-            {f.state === 'following' ? (
-              <small>You follow {f.name}. Nothing is shared yet.</small>
-            ) : (
+          {f.state === 'following' ? (
+            <>
+              <WeekCard name={f.name} card={f.card ?? null} />
+              <small className="foot frnote">
+                {f.name} chooses what to share. Weight and measurements are never shared.
+              </small>
+            </>
+          ) : (
+            <section className="card frlocked">
               <small>Approved followers only. Once {f.name} approves you, you’ll see what they share.</small>
-            )}
-          </section>
+            </section>
+          )}
         </>
       )}
     </>
+  );
+}
+
+/** Someone's week as they share it (stage 2): "This week" with its dates, and a row for each area they share; or, with
+ *  nothing this week, that they aren't sharing anything yet. Only ever what they switched on. */
+function WeekCard({ name, card }: { name: string; card: Card | null }): ReactNode {
+  const now = today(),
+    rows = card ? cardRows(card, now) : [];
+  if (!card || !rows.length)
+    return (
+      <section className="card frlocked">
+        <small>
+          {name} isn’t sharing anything yet. When {name} turns sharing on, their week shows here.
+        </small>
+      </section>
+    );
+  return (
+    <section className="card frweek" aria-labelledby="fr-week">
+      <div className="frweekh">
+        <h2 id="fr-week">This week</h2>
+        <small>{weekDates(card.week || wkStart(now))}</small>
+      </div>
+      <ul className="frrows">
+        {rows.map((r, i) => (
+          <li key={`${i}-${r.title}`}>
+            <span className="what">{r.title}</span>
+            {r.sub ? <small>{r.sub}</small> : null}
+            {r.lines ? (
+              <ul className="frtops">
+                {r.lines.map((l, j) => (
+                  <li key={`${j}-${l}`}>{l}</li>
+                ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

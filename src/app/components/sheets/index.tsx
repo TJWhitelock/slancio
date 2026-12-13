@@ -43,7 +43,7 @@ import { SplitSheet } from './trainer.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
-import { FriendMenuSheet, SocialHandleSheet, SocialSettingsSheet } from './social.tsx';
+import { FriendMenuSheet, ShareSheet, SocialHandleSheet, SocialSettingsSheet } from './social.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
@@ -165,6 +165,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <SocialHandleSheet />;
     case 'socialSettings':
       return <SocialSettingsSheet />;
+    case 'socialShare':
+      return <ShareSheet />;
     case 'friendMenu':
       return <FriendMenuSheet handle={sh.handle} name={sh.name} list={sh.list} since={sh.since} />;
     default: {

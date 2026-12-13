@@ -6,6 +6,7 @@ import { emit } from './lib/events.ts';
 import { bootTimeout, loadPhoneCopy, pull, pushAll } from './lib/sync.ts';
 import { followHash, hashOf, onPop, startHistory, ui } from './lib/ui.ts';
 import { applyLook } from './lib/theme.ts';
+import { startSharing } from './lib/sharecard.ts';
 import './styles.css';
 
 if (window.top !== window.self) {
@@ -22,6 +23,8 @@ if (window.top !== window.self) {
         </ErrorBoundary>
       </StrictMode>,
     );
+  // Social, stage 2: your weekly card is sent when it changes (only once "What I share" has been saved).
+  startSharing();
   void pull();
   // Keeps reminders coming if the browser has renewed this phone's subscription or the phone has changed time zone.
   setTimeout(() => void import('./lib/notify.ts').then((m) => m.refreshReminders()), 5000);
