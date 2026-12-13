@@ -1220,12 +1220,13 @@ button.ycount{cursor:pointer}
 /* Layout D (13 Dec): Home's and Track's segments, stuck under the top bar as one block with it (as You's tabs are). */
 #app:has(> .segtabs) > .topbar{border-bottom:0}
 .segtabs{position:sticky;top:var(--youbar-h);z-index:3;display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line);background:var(--bar)}
-.segtabs button{position:relative;flex:1;min-width:0;padding:var(--s1);min-height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--ink2);font-size:min(var(--t-sub),4.6vw);line-height:1.2;font-weight:400;overflow-wrap:break-word;hyphens:auto;text-align:center}
+.segtabs button{position:relative;flex:1;min-width:0;padding:0 var(--s1);min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:none;color:var(--ink2);font-size:min(var(--t-cap),4.2vw);line-height:1.2;font-weight:400;overflow-wrap:break-word;hyphens:auto;text-align:center}
+.segtabs button svg.ic{width:22px;height:22px}
 .segtabs button.on{color:var(--ink);font-weight:600}
 .segtabs button.on::after{content:"";position:absolute;left:12%;right:12%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
-.segtabs .segl{position:relative}
-.segtabs .segdot{position:absolute;top:0;right:-10px;width:8px;height:8px;border-radius:var(--r-full);background:var(--accent)}
-html:has(#app > .segtabs){scroll-padding-top:calc(var(--youbar-h) + max(45px,calc(20px + 1.4 * var(--t-sub))) + 9px)}
+.segtabs .segi{position:relative;display:grid;place-items:center}
+.segtabs .segdot{position:absolute;top:-1px;right:-4px;width:8px;height:8px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
+html:has(#app > .segtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,calc(27px + 1.4 * var(--t-cap))) + 9px)}
 /* Activity: a dot in the area's colour for each thing done. */
 .yact{display:flex;flex-direction:column;gap:var(--s2)}
 .yempty{margin:0;color:var(--ink2);font-size:var(--t-sub)}

@@ -416,9 +416,11 @@ test('motion: sheets slide up, pages push and tabs fade; reduced motion only fad
         .locator(sel)
         .first()
         .evaluate((el) => getComputedStyle(el).animationName);
-    // A tab fades in; nothing slides.
+    // A tab fades in; nothing slides. A segment of the same tab is drawn at once (layout D: no flicker).
+    await page.locator('#tabs button.t-track').click();
+    await expect(page.locator('#app')).toHaveCSS('animation-name', 'fade');
     await toTab(page, 'Study');
-    expect(await anim('#app')).toBe('fade');
+    await expect(page.locator('#app')).toHaveCSS('animation-name', 'none');
     // Settings and its pages push on and slide back (reduced: fade only).
     await openSettings(page);
     expect(await anim('#app')).toBe(reduce ? 'fade' : 'fwd');

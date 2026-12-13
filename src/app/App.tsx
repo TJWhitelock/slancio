@@ -10,6 +10,7 @@ import {
   closeSettings,
   DAY_PAGES,
   focusAfter,
+  groupOf,
   isArea,
   noteArea,
   PAGES,
@@ -19,6 +20,7 @@ import {
   tabHash,
   trackTab,
   TAB_TITLES,
+  type TabName,
   toast,
   ui,
   where,
@@ -239,10 +241,16 @@ export function App(): ReactNode {
               : 2,
       a = depth(moved.current.at),
       b = depth(at);
+    // Two segments of one tab (Today and Feed, or Exercise, Study and Diet): no fade, so the top bar and the segments
+    // stay still and only the page under them changes (the owner, 13 Dec: the bar flickered).
+    const tabOf = (w: string): TabName | null => (Object.hasOwn(TAB_TITLES, w) ? (w as TabName) : null),
+      was = tabOf(moved.current.at),
+      now = tabOf(at),
+      sameTab = !!was && !!now && groupOf(was) === groupOf(now);
     moved.current = {
       at,
       key: viewKey,
-      anim: moved.current.at === at ? '' : b > a ? 'fwd' : b < a ? 'bwd' : 'fade',
+      anim: moved.current.at === at || sameTab ? '' : b > a ? 'fwd' : b < a ? 'bwd' : 'fade',
     };
   }
   // A screen drawn without a slide (a new day) ends any slide cut short by it.
