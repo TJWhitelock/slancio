@@ -31,8 +31,23 @@ versions are unaffected.
 | `held_handles (handle, owner, at)` | A handle someone let go (changed, or removed with their profile) and when, held for 30 days so nobody else can take it; only the last one each person let go. `owner` is an unsalted SHA-256 of the person's key (not the email itself, but not anonymous to anyone who can read the database and guess the email), so only they can take it back |
 
 Deleting hides the profile until the kept copy runs out; Restore shows it again; deleting for good, erasing the kept
-copy, the scheduled run after 7 days, or a delete with nothing to keep removes the profile, every follow to or from
-them and every block they made (blocks others placed on them stay), and holds the handle. The scheduled run lets holds go after 30 days.
+copy, the scheduled run after 7 days, or a delete with nothing to keep removes the profile, their card and switches,
+every follow to or from them and every block they made (blocks others placed on them stay), and holds the handle. Any
+delete removes the card at once; the switches come back with Restore. The scheduled run lets holds go after 30 days.
+
+## Social (stage 2): what you share
+
+Two more tables, made on first use like the others (`src/worker/socialdb.ts`; read and written in `src/worker/cards.ts`).
+Again nothing is in the documents: no document or format number changed, and an older app simply never sends a card.
+
+| Table | Holds |
+|---|---|
+| `shares (user, workouts, tops, target, names, protein, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
+| `cards (user, week, data, updated)` | The weekly card the person's own app last sent (`src/shared/social.ts` `Card`, at most 2 KB): the week's Monday, and only the areas switched on |
+
+A card from another week shows nothing; every read filters it again by the switches as they are now. Routes: `GET` and
+`PUT /api/social/share`, `PUT /api/social/card` (its own budget, 20 a minute), `GET /api/social/cards` (the people you
+follow) and the card on `GET /api/social/p/:handle` once you follow them.
 
 ## A day
 

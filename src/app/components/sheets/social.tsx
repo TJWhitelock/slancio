@@ -1,11 +1,20 @@
-// Social, stage 1's sheets: choosing your @handle and display name (the first time Friends opens, and from its
-// settings), Friends' settings (being found in search, your handle, the people you've blocked), and the "···" of
-// someone you follow or who follows you (Unfollow; Remove or Block).
-import { type ReactNode, useState } from 'react';
-import { handleProblem, typedHandle } from '../../../shared/social.ts';
+// Social's sheets: choosing your @handle and display name (the first time Friends opens, and from its settings),
+// Friends' settings (What I share, your handle, the people you've blocked), "What I share" (stage 2: what your
+// approved followers see of your week, and being found in search), and the "···" of someone you follow or who follows
+// you (Unfollow; Remove or Block).
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  handleProblem,
+  SHARE_DEFAULTS,
+  SHARE_KEYS,
+  type Share,
+  type ShareKey,
+  typedHandle,
+} from '../../../shared/social.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { displayName } from '../../lib/areas.ts';
-import { blockedName, saveProfile, social, socialAct, unblock } from '../../lib/social.ts';
+import { publishNow } from '../../lib/sharecard.ts';
+import { blockedName, loadShare, saveProfile, saveShare, social, socialAct, unblock } from '../../lib/social.ts';
 import { closeSheet, openSheet, toast } from '../../lib/ui.ts';
 import { RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
@@ -95,53 +104,33 @@ export function SocialHandleSheet(): ReactNode {
           {nErr}
         </p>
       ) : null}
-      <small>People see only your name, @handle and initial. Nothing else is shared.</small>
+      <small>
+        People see your name, @handle and initial. Your followers see only what you switch on in What I share.
+      </small>
     </SheetPage>
   );
 }
 
-/** Friends' settings: being found in search (on by default), your handle and name, and anyone you've blocked. */
+/** Friends' settings: What I share (which has being found in search too), your handle and name, and anyone you've
+ *  blocked. */
 export function SocialSettingsSheet(): ReactNode {
-  const me = social.me,
-    [busy, setBusy] = useState(false);
+  const me = social.me;
   if (!me)
     return (
       <SheetPage title="Friends settings" done>
         <small>Choose your @handle first.</small>
       </SheetPage>
     );
-  const flip = (): void => {
-    setBusy(true);
-    void saveProfile(me.handle, me.name, !me.findable).then((r) => {
-      setBusy(false);
-      if (r !== true) toast(r);
-    });
-  };
   return (
     <SheetPage title="Friends settings" done>
       <div className="list">
-        <button
-          type="button"
-          className="row rowb"
-          role="switch"
-          aria-checked={me.findable}
-          aria-labelledby="ss-find-t"
-          aria-describedby="ss-find-d"
-          disabled={busy}
-          onClick={flip}
-        >
-          <span className="lbl">
-            <span className="what" id="ss-find-t">
-              Let people find me in search
-            </span>
-            <small id="ss-find-d">
-              {me.findable
-                ? 'People can find you by your name or @handle.'
-                : 'Only people who already follow you or have asked can see you.'}
-            </small>
-          </span>
-          <span className={`switch${me.findable ? ' on' : ''}`} aria-hidden="true" />
-        </button>
+        <RowBtn
+          title="What I share"
+          meta="What your followers see of your week"
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'socialShare' })}
+        />
         <RowBtn
           title="Handle and name"
           value={`@${me.handle}`}
@@ -173,6 +162,123 @@ export function SocialSettingsSheet(): ReactNode {
           </div>
         </>
       ) : null}
+    </SheetPage>
+  );
+}
+
+/** A switch row: its name, what it means, and on or off. */
+function Switch(p: {
+  id: string;
+  title: string;
+  desc: string;
+  on: boolean;
+  flip: () => void;
+  off?: boolean;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      className="row rowb"
+      role="switch"
+      aria-checked={p.on}
+      aria-labelledby={`${p.id}-t`}
+      aria-describedby={`${p.id}-d`}
+      disabled={p.off}
+      onClick={p.flip}
+    >
+      <span className="lbl">
+        <span className="what" id={`${p.id}-t`}>
+          {p.title}
+        </span>
+        <small id={`${p.id}-d`}>{p.desc}</small>
+      </span>
+      <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** "What I share" (the approved design): the same for every follower, nothing until saved, then exactly what is
+ *  switched on. The first time, the switches start at the defaults (finished workouts and the week's study target);
+ *  nothing is shared until Save. Weight and measurements are never shared, and have no switch. Being found in search
+ *  is here too. */
+export function ShareSheet(): ReactNode {
+  const me = social.me,
+    known = social.share !== undefined,
+    // The switches as changed here; until then, as the account has them (or the defaults, never saved).
+    [edits, setEdits] = useState<Share | null>(null),
+    on = edits ?? social.share ?? SHARE_DEFAULTS,
+    [findable, setFindable] = useState(me?.findable ?? true),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!known) void loadShare();
+  }, [known]);
+  if (!me)
+    return (
+      <SheetPage title="What I share" done>
+        <small>Choose your @handle first.</small>
+      </SheetPage>
+    );
+  const flip = (k: ShareKey) => (): void => setEdits({ ...on, [k]: !on[k] });
+  const save = (): void => {
+    setBusy(true);
+    void (async () => {
+      // A change to search alone saves only that: turning search off must never start sharing the defaults.
+      // Save with nothing changed at all is choosing the switches as shown, so that does share.
+      // (Switches flipped and flipped back count as unchanged.)
+      const shown = social.share ?? SHARE_DEFAULTS,
+        touched = edits !== null && SHARE_KEYS.some((k) => edits[k] !== shown[k]),
+        shareToo = touched || findable === me.findable;
+      const r = shareToo ? await saveShare(on) : true;
+      // The card goes as soon as the switches are saved, even if the search change after them fails.
+      if (r === true && shareToo) publishNow();
+      const f = r === true && findable !== me.findable ? await saveProfile(me.handle, me.name, findable) : r;
+      setBusy(false);
+      if (f !== true) return toast(f);
+      closeSheet();
+      toast('Saved');
+    })();
+  };
+  const row = (k: ShareKey, title: string, desc: string): ReactNode => (
+    <Switch id={`sh-${k}`} title={title} desc={desc} on={on[k]} flip={flip(k)} off={busy || !known} />
+  );
+  return (
+    <SheetPage title="What I share" save={{ l: 'Save', on: save, off: busy || !known }}>
+      <small>The same for all your followers. Nothing is shared until you switch it on and save.</small>
+      <h3>Exercise</h3>
+      <div className="list">
+        {row('workouts', 'Finished workouts', 'Name and length, e.g. Lower A · 52 min')}
+        {row('tops', 'Top sets', 'Your heaviest set for each lift')}
+      </div>
+      <h3>Study</h3>
+      <div className="list">
+        {row('target', 'Hit the week’s target', 'For any study plan, once it’s hit')}
+        {row('names', 'Finished a plan or an exam', 'Plan and exam names')}
+      </div>
+      <h3>Diet and body</h3>
+      <div className="list">
+        {row('protein', 'Protein target hit', 'The days you hit it, never your meals')}
+        <div className="row">
+          <span className="lbl">
+            <span className="what">Weight and measurements</span>
+          </span>
+          <span className="val">Never shared</span>
+        </div>
+      </div>
+      <h3>Search</h3>
+      <div className="list">
+        <Switch
+          id="sh-find"
+          title="Let people find me in search"
+          desc={
+            findable
+              ? 'People can find you by your name or @handle.'
+              : 'Only people who already follow you or have asked can see you.'
+          }
+          on={findable}
+          flip={() => setFindable((x) => !x)}
+          off={busy}
+        />
+      </div>
     </SheetPage>
   );
 }

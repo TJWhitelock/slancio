@@ -104,7 +104,7 @@ export type Sheet =
   | { k: 'ownEx'; day: string; i: number }
   /** Social: choosing your @handle and name (the first time Friends opens, and from its settings), Friends' settings,
    *  and the "···" of someone you follow or who follows you. */
-  | { k: 'socialHandle' | 'socialSettings' }
+  | { k: 'socialHandle' | 'socialSettings' | 'socialShare' }
   | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name';

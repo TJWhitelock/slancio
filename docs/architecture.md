@@ -14,9 +14,9 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | Path | What it holds | May import from |
 |---|---|---|
 | `src/shared/limits.ts` | Document names and size limits | nothing |
-| `src/shared/social.ts` | Social's rules: what an @handle, a display name and a search may be | `src/shared` only |
+| `src/shared/social.ts` | Social's rules: what an @handle, a display name and a search may be, and what the weekly card and the share switches may hold | `src/shared` only |
 | `src/shared/model/` | Data types, the starter plan, date helpers, the cleaners (`validate.ts`) and the day-by-day merge | `src/shared` only |
-| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (data kept 7 days after a delete, and the delete count that stops old copies coming back), `social.ts` and `socialdb.ts` (Social: profiles, follows and blocks, and what a delete does to them) | `src/shared` only (enforced by `tsconfig.worker.json`) |
+| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (data kept 7 days after a delete, and the delete count that stops old copies coming back), `social.ts`, `socialdb.ts` and `cards.ts` (Social: profiles, follows and blocks, what a delete does to them, and the weekly cards and who may see them) | `src/shared` only (enforced by `tsconfig.worker.json`) |
 | `src/app/lib/` | App state and logic, with no React | `src/shared`, other `lib` files |
 | `src/app/lib/changes/` | Every change to the data, one file per area. Each takes the day it changes and returns an outcome; none touches the screen | `docs.ts`, `plan.ts`, `src/shared` |
 | `src/app/components/`, `src/app/views/` | React. `views/` are the five tabs and setup; `components/sheets/` are the edit forms | anything in `src/app/lib` |
@@ -37,7 +37,8 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | `plan.ts` | Reading the plan: what is scheduled, weekly targets, which workout is next, counting a day |
 | `stats.ts`, `reminders.ts` | The Progress numbers and the Today reminders, as plain functions |
 | `setup.ts`, `ics.ts`, `theme.ts` | The setup questions, the calendar file, light and dark colours |
-| `social.ts` | Social, stage 1: your @handle, the people you follow and who follow you, finding people. Loaded from the account when needed, never kept on the phone |
+| `social.ts` | Social: your @handle, the people you follow and who follow you, finding people, what you share and the cards of the people you follow. Loaded from the account when needed, never kept on the phone |
+| `sharecard.ts` | Social, stage 2: builds your weekly card from your own data with the dated readers, and sends it when it changes; what Friends and a profile show of someone's card |
 
 ## Rules that keep it safe
 
@@ -48,6 +49,10 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 - Social names people to each other only by @handle and display name. The email each row is keyed on never leaves the
   server, and no name may hold an @. Search returns only people who can be found, never yourself, anyone blocked
   either way, or anyone whose deleted data is being kept.
+- The server never reads one person's documents for another. Each person's own app builds their weekly card and sends
+  it; the server checks it against an allow-list (`parseCard`), keeps only the areas switched on, and shows it only
+  through one permission check (`cards.ts readCards`): to the owner and their approved followers, with no block either
+  way, neither paused by a delete, and only for the current week. Weight, measurements and meals have no place on it.
 - React escapes all text. There is no `dangerouslySetInnerHTML`, and the Content Security Policy enforces Trusted Types.
 - The person's data never goes in the project files or the zip. The e2e test uses a made-up profile (`e2e/fixture.ts`).
 

@@ -229,7 +229,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
   await expect(d.getByRole('button', { name: 'Request to follow Kim' })).toBeVisible();
 });
 
-test('switching off "Let people find me in search" hides you; switching it on finds you again', async ({
+test('switching off "Let people find me in search" (on What I share) hides you; switching it on finds you again', async ({
   browser,
   baseURL,
 }) => {
@@ -238,18 +238,45 @@ test('switching off "Let people find me in search" hides you; switching it on fi
   const f = await open(browser, baseURL, 'socialf@example.com', 'Sam');
   await chooseHandle(e, 'se_alex', 'Alex');
   await chooseHandle(f, 'se_sam', 'Sam');
-  await app(f).getByRole('button', { name: 'Friends settings' }).click();
+  // Saving only the search switch shares nothing: no switches saved, no card sent.
+  const shared: string[] = [];
+  f.on('request', (r) => {
+    const path = new URL(r.url()).pathname;
+    if (r.method() === 'PUT' && (path === '/api/social/share' || path === '/api/social/card')) shared.push(path);
+  });
+  // Stage 2: the switch is on "What I share", from Friends settings, and changes when saved.
+  const whatIShare = async (): Promise<void> => {
+    await app(f).getByRole('button', { name: 'Friends settings' }).click();
+    await sheet(f)
+      .getByRole('button', { name: /^What I share/ })
+      .click();
+    await expect(sheet(f).getByRole('heading', { name: 'What I share' })).toBeVisible();
+  };
+  await whatIShare();
   const sw = sheet(f).getByRole('switch', { name: 'Let people find me in search' });
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
+  // A sharing switch flipped and flipped back is no change either.
+  const workouts = sheet(f).getByRole('switch', { name: 'Finished workouts' });
+  await workouts.click();
+  await workouts.click();
+  await expect(workouts).toHaveAttribute('aria-checked', 'true');
+  await sheet(f).getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(f)).toHaveCount(0);
   await search(e, 'se_s');
   await expect(app(e).getByText('No one found. Check the spelling', { exact: false })).toBeVisible();
+  await whatIShare();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await sheet(f).getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(f)).toHaveCount(0);
   await app(e).getByRole('searchbox', { name: 'Search by name or @handle' }).fill('se_sa');
   await expect(app(e).getByRole('button', { name: 'Request to follow Sam' })).toBeVisible();
-  // The handle can be changed from the same sheet.
+  expect(shared).toEqual([]);
+  // The handle can be changed from Friends settings.
+  await app(f).getByRole('button', { name: 'Friends settings' }).click();
   await sheet(f)
     .getByRole('button', { name: /^Handle and name/ })
     .click();

@@ -31,12 +31,15 @@ export function Privacy(): ReactNode {
         <small>
           The @handle and display name you choose, whether people can find you in search, who you follow or have asked
           to follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name
-          or @handle (unless you turn off being found in search) and see only your name, @handle and initial. Your
-          followers, and the people you follow, see that too, and nothing else yet: nothing is shared until you choose
-          what to share. Nobody is shown your email address. Someone you block isn't told, and neither of you can find
-          the other. If you block someone, the block stays even if they delete their account. If someone blocked you,
-          that block stays after you delete. When you change your handle, the database keeps the handle you gave up, for
-          30 days, so nobody else can take it straight away.
+          or @handle (unless you turn off being found in search) and see only your name, @handle and initial. The people
+          you approve as followers also see what you switch on in What I share, and nothing else: a card for the week
+          that your phone makes from your data and sends to the database, with your finished workouts, your top sets,
+          whether you hit your study target or finished a plan or an exam, and how many days you hit your protein
+          target. The database keeps that card and your switches. Nothing is shared until you switch it on and save, and
+          your weight, measurements and meals are never shared. Nobody is shown your email address. Someone you block
+          isn't told, and neither of you can find the other. If you block someone, the block stays even if they delete
+          their account. If someone blocked you, that block stays after you delete. When you change your handle, the
+          database keeps the handle you gave up, for 30 days, so nobody else can take it straight away.
         </small>
         <h2>Where</h2>
         <small>
@@ -54,13 +57,13 @@ export function Privacy(): ReactNode {
         <h2>How long</h2>
         <small>
           Until you delete it. Deleted data is kept for 7 days so you can restore it, then erased, unless you delete it
-          for good straight away. Deleting also hides you in Friends for those 7 days, and then removes your handle,
-          name, follows and blocks with the rest (at once, if there is no data to keep). After that the database keeps
-          only your email and a count of how many times you've deleted or restored your data, so a phone with an old
-          copy can't bring your data back; your email in any block someone else placed on you, so it still applies if
-          you come back; and the handle you gave up, for 30 days, so nobody else can take it straight away. Once your
-          data is erased, Cloudflare's database recovery (D1 Time Travel) can keep it for up to about 30 days before it
-          is gone everywhere.
+          for good straight away. Deleting removes your week's card at once, hides you in Friends for those 7 days, and
+          then removes your handle, name, follows and blocks and what you share with the rest (at once, if there is no
+          data to keep). After that the database keeps only your email and a count of how many times you've deleted or
+          restored your data, so a phone with an old copy can't bring your data back; your email in any block someone
+          else placed on you, so it still applies if you come back; and the handle you gave up, for 30 days, so nobody
+          else can take it straight away. Once your data is erased, Cloudflare's database recovery (D1 Time Travel) can
+          keep it for up to about 30 days before it is gone everywhere.
         </small>
         <h2>Your choices</h2>
         <small>

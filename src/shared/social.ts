@@ -1,5 +1,7 @@
-// Social, stage 1: the rules for an @handle, a display name and a search, shared by the app and the server so both say
+// Social: the rules for an @handle, a display name and a search (stage 1), and for the weekly card and its switches
+// (stage 2), shared by the app and the server so both say
 // the same thing about what is allowed. Nothing here touches anyone's data.
+import { addD } from './model/dates.ts';
 import { cleanName } from './model/validate.ts';
 
 export const HANDLE_MIN = 3,
@@ -45,9 +47,11 @@ export const typedHandle = (v: string): string =>
     .replace(/\s+/g, '')
     .slice(0, HANDLE_MAX + 5);
 
-/** Characters that show nothing: zero-width spaces and joiners, direction marks, embeddings, overrides and isolates,
- *  the word joiner and the byte-order mark. */
-const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\u061c\ufeff]/g;
+/** Characters that show nothing: every format character (zero-width spaces and joiners, direction marks,
+ *  embeddings, overrides and isolates, the word joiner, the byte-order mark, the soft hyphen, the annotation marks,
+ *  the tag characters), the grapheme joiner, and the extra variation selectors (which can carry hidden bytes). The
+ *  usual variation selectors stay: emoji need them. */
+const INVISIBLE = /\p{Cf}|\u034f|[\u{e0100}-\u{e01ef}]/gu;
 /** Whether a text holds an @ however it is written: the fullwidth ＠ and small ﹫ read as @ once normalised (NFKC). */
 const hasAt = (s: string): boolean => s.normalize('NFKC').includes('@');
 /** Fillers that look blank (Hangul fillers, the Braille blank): like spaces, a name of only these is no name. */
@@ -85,3 +89,179 @@ export const looksLikeEmail = (v: string): boolean => {
   const t = v.trim();
   return hasAt(t.startsWith('@') ? t.slice(1) : t);
 };
+
+/* ---------- Social, stage 2: what you share ---------- */
+// The owner's own app builds a small weekly card from their own data and sends it; the server never reads anyone's
+// documents for anyone else. The card is an allow-list: each area its own fields, numbers in range, short names
+// cleaned like a display name, the week it is for, and nothing else. Both sides read it with parseCard. Weight,
+// measurements and meals have no place on it at all.
+
+/** The switches on "What I share", one per thing followers can see: finished workouts (name and length), top sets
+ *  (the heaviest set of each lift), hitting the week's study target, finished plans and exams (and the names of the
+ *  plans that hit their target), and the days the protein target was hit. */
+export const SHARE_KEYS = ['workouts', 'tops', 'target', 'names', 'protein'] as const;
+export type ShareKey = (typeof SHARE_KEYS)[number];
+export type Share = Record<ShareKey, boolean>;
+/** Nothing is shared until the person has saved "What I share". */
+export const SHARE_OFF: Share = { workouts: false, tops: false, target: false, names: false, protein: false };
+/** What the page shows the first time it opens (the approved design), until saved. */
+export const SHARE_DEFAULTS: Share = { workouts: true, tops: false, target: true, names: false, protein: false };
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Only the keys given (each optional unless listed in `need`), so nothing else ever rides along. */
+const onlyKeys = (o: Record<string, unknown>, keys: readonly string[], need: readonly string[] = []): boolean =>
+  Object.keys(o).every((k) => keys.includes(k)) && need.every((k) => Object.hasOwn(o, k));
+
+/** The switches as sent or stored: exactly the five, each true or false. Null for anything else. */
+export function parseShare(v: unknown): Share | null {
+  if (!isObj(v) || !onlyKeys(v, SHARE_KEYS, SHARE_KEYS)) return null;
+  if (!SHARE_KEYS.every((k) => typeof v[k] === 'boolean')) return null;
+  return Object.fromEntries(SHARE_KEYS.map((k) => [k, v[k] === true])) as Share;
+}
+
+/** The most a card can be, in bytes (UTF-8 JSON), and the most of each thing on it. */
+export const CARD_MAX = 2048;
+export const CARD_TEXT = 40;
+export const MAX_TOPS = 10,
+  MAX_PLANS_SHOWN = 6,
+  MAX_WORKOUTS = 14,
+  MAX_MINS = 600,
+  MAX_KG = 1000,
+  MAX_REPS = 100;
+
+/** A week's card: what a follower may see of it, area by area. Only positives: a study target only once hit, protein
+ *  only as the days it was hit, a finished plan or exam only once it happens. */
+export interface Card {
+  /** The Monday of the week, YYYY-MM-DD. A card from another week shows nothing. */
+  week: string;
+  /** Finished workouts (and classes) this week, and the last one: its name, day and, if timed, its length. */
+  workouts?: { n: number; last: { name: string; d: string; mins?: number } };
+  /** The heaviest set of each lift this week (kg × reps). */
+  tops?: { name: string; w: number; r: number }[];
+  /** This week's study target was hit (for any study plan). */
+  target?: true;
+  /** With "Finished a plan or an exam": the plans that hit this week's target (shown only with the target), and the
+   *  exams sat or plans finished this week (`end`: the plan's last exam). */
+  names?: { hit?: string[]; done?: { plan: string; exam?: string; end?: true; d: string }[] };
+  /** The days this week the protein target was hit. Never the days so far: that would show the days missed, and
+   *  the last day the app was opened. */
+  protein?: { days: number };
+}
+
+/** A name on a card: already cleaned exactly as a display name is (one line, trimmed, 40 characters at most, no
+ *  invisible characters, no @), else null. */
+export function cardText(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length > CARD_TEXT) return null;
+  return socialName(v) === v ? v : null;
+}
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const int = (v: unknown, lo: number, hi: number): v is number =>
+  Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+/** A weight in kg: more than 0, at most 1000, to two decimal places at most. */
+const kg = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= MAX_KG && Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
+/** A list of 1 to `max` things, each read by `each` (null: the whole list is refused). */
+function listOf<T>(v: unknown, max: number, each: (x: unknown) => T | null): T[] | null {
+  if (!Array.isArray(v) || v.length < 1 || v.length > max) return null;
+  const out: T[] = [];
+  for (const x of v) {
+    const y = each(x);
+    if (y === null) return null;
+    out.push(y);
+  }
+  return out;
+}
+
+/**
+ * A card as sent (the owner's app) or stored, read strictly for the week `week` (a Monday): only the fields on the
+ * list, each in range, every day inside the week, no larger than CARD_MAX. It is built afresh, so nothing else can
+ * ride along. Null if anything is wrong.
+ */
+export function parseCard(v: unknown, week: string): Card | null {
+  if (!isObj(v) || !onlyKeys(v, ['week', ...SHARE_KEYS], ['week']) || v.week !== week || !DATE.test(week)) return null;
+  const inWeek = (d: unknown): d is string => typeof d === 'string' && DATE.test(d) && d >= week && d <= addD(week, 6);
+  const out: Card = { week };
+  if (v.workouts !== undefined) {
+    const w = v.workouts;
+    if (!isObj(w) || !onlyKeys(w, ['n', 'last'], ['n', 'last']) || !int(w.n, 1, MAX_WORKOUTS)) return null;
+    const l = w.last;
+    if (!isObj(l) || !onlyKeys(l, ['name', 'd', 'mins'], ['name', 'd'])) return null;
+    const name = cardText(l.name);
+    if (name === null || !inWeek(l.d) || (l.mins !== undefined && !int(l.mins, 1, MAX_MINS))) return null;
+    out.workouts = { n: w.n, last: { name, d: l.d, ...(l.mins === undefined ? {} : { mins: l.mins as number }) } };
+  }
+  if (v.tops !== undefined) {
+    const tops = listOf(v.tops, MAX_TOPS, (x) => {
+      if (!isObj(x) || !onlyKeys(x, ['name', 'w', 'r'], ['name', 'w', 'r'])) return null;
+      const name = cardText(x.name);
+      return name !== null && kg(x.w) && int(x.r, 1, MAX_REPS) ? { name, w: x.w, r: x.r } : null;
+    });
+    if (!tops) return null;
+    out.tops = tops;
+  }
+  if (v.target !== undefined) {
+    if (v.target !== true) return null;
+    out.target = true;
+  }
+  if (v.names !== undefined) {
+    const n = v.names;
+    if (!isObj(n) || !onlyKeys(n, ['hit', 'done']) || (n.hit === undefined && n.done === undefined)) return null;
+    const names: NonNullable<Card['names']> = {};
+    if (n.hit !== undefined) {
+      const hit = listOf(n.hit, MAX_PLANS_SHOWN, cardText);
+      if (!hit) return null;
+      names.hit = hit;
+    }
+    if (n.done !== undefined) {
+      const done = listOf(n.done, MAX_PLANS_SHOWN, (x) => {
+        if (!isObj(x) || !onlyKeys(x, ['plan', 'exam', 'end', 'd'], ['plan', 'd'])) return null;
+        const plan = cardText(x.plan),
+          exam = x.exam === undefined ? undefined : cardText(x.exam);
+        if (plan === null || exam === null || !inWeek(x.d) || (x.end !== undefined && x.end !== true)) return null;
+        return { plan, ...(exam === undefined ? {} : { exam }), ...(x.end ? { end: true as const } : {}), d: x.d };
+      });
+      if (!done) return null;
+      names.done = done;
+    }
+    out.names = names;
+  }
+  if (v.protein !== undefined) {
+    const p = v.protein;
+    if (!isObj(p) || !onlyKeys(p, ['days'], ['days']) || !int(p.days, 1, 7)) return null;
+    out.protein = { days: p.days };
+  }
+  return new TextEncoder().encode(JSON.stringify(out)).length <= CARD_MAX ? out : null;
+}
+
+/** The card with only the areas switched on. The plans that hit their target show only with the target on too. */
+export function filterCard(c: Card, s: Share): Card {
+  const out: Card = { week: c.week };
+  if (s.workouts && c.workouts) out.workouts = c.workouts;
+  if (s.tops && c.tops) out.tops = c.tops;
+  if (s.target && c.target) out.target = true;
+  if (s.names && c.names) {
+    const hit = s.target && c.target ? c.names.hit : undefined,
+      done = c.names.done;
+    if (hit?.length || done?.length) out.names = { ...(hit?.length ? { hit } : {}), ...(done?.length ? { done } : {}) };
+  }
+  if (s.protein && c.protein) out.protein = c.protein;
+  return out;
+}
+/** The card made to fit the account's limit (CARD_MAX bytes): the lifts go first, then the exams and plans finished,
+ *  then the plans that hit their target, each from the end. Long names in some scripts take several bytes a letter. */
+export function fitCard(c: Card): Card {
+  const out: Card = { ...c, ...(c.names ? { names: { ...c.names } } : {}) },
+    big = (): boolean => new TextEncoder().encode(JSON.stringify(out)).length > CARD_MAX;
+  while (out.tops && big()) out.tops = out.tops.length > 1 ? out.tops.slice(0, -1) : undefined;
+  while (out.names?.done && big()) out.names.done = out.names.done.length > 1 ? out.names.done.slice(0, -1) : undefined;
+  while (out.names?.hit && big()) out.names.hit = out.names.hit.length > 1 ? out.names.hit.slice(0, -1) : undefined;
+  if (out.names) {
+    if (!out.names.done) delete out.names.done;
+    if (!out.names.hit) delete out.names.hit;
+    if (!out.names.done && !out.names.hit) delete out.names;
+  }
+  if (!out.tops) delete out.tops;
+  return out;
+}
+/** The areas a card has. */
+export const cardAreas = (c: Card): ShareKey[] => SHARE_KEYS.filter((k) => c[k] !== undefined);

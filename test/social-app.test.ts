@@ -277,7 +277,7 @@ describe('the privacy page', () => {
       'who you follow or have asked to follow, who follows you, and anyone you’ve blocked',
       'see only your name, @handle and initial',
       'Nobody is shown your email address',
-      'Deleting also hides you in Friends for those 7 days, and then removes your handle, name, follows and blocks',
+      'hides you in Friends for those 7 days, and then removes your handle, name, follows and blocks',
       // Review r1: what a delete with nothing kept does (N3), and the 30-day hold on a handle let go (S5).
       'at once, if there is no data to keep',
       // Review r2: no claim about the hold beyond what it is.

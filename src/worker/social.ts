@@ -1,21 +1,40 @@
-// Social, stage 1: find people and approve followers. Nothing about anyone is shared yet beyond their @handle and
-// display name (the app draws the initial from the name). People are named to each other only by @handle: the email
-// each row is keyed on (the signed-in email in lower case, as for the documents) never leaves the server.
+// Social: find people and approve followers (stage 1), and what you share with them (stage 2: a weekly card your own
+// app builds from your own data, cards.ts). Beyond their @handle and display name (the app draws the initial from the
+// name), people see only the card areas someone has switched on, and only once approved. People are named to each
+// other only by @handle: the email each row is keyed on (the signed-in email in lower case, as for the documents)
+// never leaves the server.
 //   GET  /api/social              your profile (or that Friends is paused after a delete), requests, following,
 //                                  followers, blocked, and the counts
 //   PUT  /api/social/me           { handle, name, findable? }  choose or change your handle, name and search setting
 //   GET  /api/social/search?q=    up to 20 people you may find, by handle or name (two characters at least)
-//   GET  /api/social/p/:handle    one person's name and handle, and where you stand with them
+//   GET  /api/social/p/:handle    one person's name and handle, and where you stand with them; once you follow them
+//                                  (approved), their card for this week (null: nothing shared this week)
+//   GET  /api/social/share        { share }  what you share (null until you have saved "What I share")
+//   PUT  /api/social/share        { workouts, tops, target, names, protein }  the switches, all five
+//   PUT  /api/social/card         your card for this week (shared/social.ts Card), from your own app
+//   GET  /api/social/cards        { cards: [{ handle, card }] }  this week's card of each person you follow
 //   POST /api/social/request | cancel | approve | decline | unfollow | remove | block | unblock   { handle, since? }
 //   POST /api/social/unblock      { ref }   lifts a block on someone who has since left (their row in Blocked)
 // Every change comes from this site, for the signed-in account (api.ts checkWrite), and acts only on that person's own
-// follows and blocks. Every query uses bound parameters. Search, a profile and trying a handle share a stricter rate
-// limit than the rest. An answer never says whether a handle exists for someone you can't see, or that someone is
+// follows and blocks, or their own switches and card. Every query uses bound parameters. Search, a profile and trying
+// a handle share a stricter rate limit than the rest, and sending a card has a budget of its own. Every read of a card
+// goes through one permission check (cards.ts readCards). An answer never says whether a handle exists for someone you can't see, or that someone is
 // paused: that is the same "not found" as for a handle nobody has (and unblock always says yes).
 // `since`, from a list: when the follow or request on that row began. Unfollow, Remove and Block then act only if that
 // is still the follow between you, so a handle that has changed hands since the list was drawn is "not found".
-import { isHandle, SEARCH_CAP, searchQuery, socialName, fold } from '../shared/social.ts';
-import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
+import {
+  CARD_MAX,
+  filterCard,
+  isHandle,
+  parseCard,
+  parseShare,
+  SEARCH_CAP,
+  searchQuery,
+  socialName,
+  fold,
+} from '../shared/social.ts';
+import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse, sameGen } from './api.ts';
+import { readCards, readShare, weekNow, writeCard, writeShare } from './cards.ts';
 import { json } from './headers.ts';
 import { ensureSocialTables, HOLD_MS, handleOwner } from './socialdb.ts';
 
@@ -245,7 +264,60 @@ async function profile(db: Db, user: string, handle: string): Promise<ApiResult>
   if (failed(me)) return me;
   const p = await visible(db, user, handle);
   if (!p) return refuse(404, 'not found', 'not found');
-  return ok({ profile: { handle: p.handle, name: p.name, state: stateOf(p.status) } });
+  const state = stateOf(p.status);
+  // Stage 2: once you follow them, their card, through the one permission check.
+  const card = state === 'following' ? ((await readCards(db, user, { handle: p.handle }))[0]?.card ?? null) : undefined;
+  return ok({ profile: { handle: p.handle, name: p.name, state, ...(card === undefined ? {} : { card }) } });
+}
+
+/* ---------- stage 2: what you share ---------- */
+/** GET /api/social/share. */
+async function getShare(db: Db, user: string): Promise<ApiResult> {
+  if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  const me = await needMe(db, user);
+  if (failed(me)) return me;
+  return ok({ share: await readShare(db, user) });
+}
+/** PUT /api/social/share: all five switches. An area switched off is gone from what followers see at once. */
+async function putShare(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const v = await readChange(request, url, user);
+  if (failed(v)) return v;
+  const s = parseShare(v);
+  if (!s) return refuse(400, 'bad request', 'bad share');
+  const me = await needMe(db, user);
+  if (failed(me)) return me;
+  await writeShare(db, user, s);
+  const now = await readShare(db, user);
+  if (!now) return refuse(409, 'paused', 'social paused');
+  return ok({ share: now });
+}
+/** PUT /api/social/card: your own card for this week, from your own app. Checked strictly (shared/social.ts
+ *  parseCard) and kept with only the areas switched on. From this site, for this account, from a phone whose copy is
+ *  from the latest delete or restore (api.ts sameGen), on a budget of its own. */
+async function putCard(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
+  if (overLimit(user, 'card')) return refuse(429, 'too many requests', 'rate limit');
+  const gen = await sameGen(request, db, user);
+  if (typeof gen !== 'number') return gen;
+  const b = await readBody(request, CARD_MAX);
+  if (b.tooBig) return refuse(413, 'too large', 'too large');
+  const c = parseCard(b.value, weekNow());
+  if (!c) return refuse(400, 'bad card', 'bad card');
+  const me = await needMe(db, user);
+  if (failed(me)) return me;
+  const s = await readShare(db, user);
+  if (!s) return refuse(409, 'not sharing', 'not sharing');
+  await writeCard(db, user, filterCard(c, s), gen);
+  return ok({ ok: true });
+}
+/** GET /api/social/cards: this week's card of everyone you follow (approved), through the one permission check. */
+async function followingCards(db: Db, user: string): Promise<ApiResult> {
+  if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  const me = await needMe(db, user);
+  if (failed(me)) return me;
+  return ok({ cards: await readCards(db, user, 'following') });
 }
 
 const notFound = (): ApiResult => refuse(404, 'not found', 'not found');
@@ -402,12 +474,18 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     (sub === '/me' && method === 'PUT') ||
     (sub === '/search' && method === 'GET') ||
     (p !== undefined && method === 'GET') ||
+    (sub === '/share' && (method === 'GET' || method === 'PUT')) ||
+    (sub === '/card' && method === 'PUT') ||
+    (sub === '/cards' && method === 'GET') ||
     (CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST');
   if (!known) return refuse(404, 'not found', 'not found');
   await ensureSocialTables(db);
   if (sub === '') return mine(db, user);
   if (sub === '/me') return setMe(request, db, url, user);
   if (sub === '/search') return search(db, url, user);
+  if (sub === '/share') return method === 'GET' ? getShare(db, user) : putShare(request, db, url, user);
+  if (sub === '/card') return putCard(request, db, url, user);
+  if (sub === '/cards') return followingCards(db, user);
   if (p !== undefined) return profile(db, user, p);
   return change(request, db, url, user, sub.slice(1));
 }

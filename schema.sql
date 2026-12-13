@@ -79,3 +79,23 @@ CREATE INDEX IF NOT EXISTS held_handles_at ON held_handles (at);
 CREATE TRIGGER IF NOT EXISTS held_handles_one AFTER INSERT ON held_handles BEGIN
   DELETE FROM held_handles WHERE owner = NEW.owner AND handle <> NEW.handle;
 END;
+
+-- Social, stage 2 (src/worker/cards.ts): what each person shares with their approved followers (a row once they have
+-- saved "What I share"; with none, nothing is shared), and the weekly card their own app last sent: this week's
+-- figures for the areas switched on, never weight, measurements or meals. Removed with the profile; the card also goes
+-- when their data is deleted. The Worker also makes these tables itself on first use.
+CREATE TABLE IF NOT EXISTS shares (
+  user     TEXT PRIMARY KEY,
+  workouts INTEGER NOT NULL,
+  tops     INTEGER NOT NULL,
+  target   INTEGER NOT NULL,
+  names    INTEGER NOT NULL,
+  protein  INTEGER NOT NULL,
+  updated  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cards (
+  user    TEXT PRIMARY KEY,
+  week    TEXT NOT NULL,
+  data    TEXT NOT NULL,
+  updated INTEGER NOT NULL
+);
