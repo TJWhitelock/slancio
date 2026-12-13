@@ -141,6 +141,10 @@ export const Gear = (): ReactNode => (
     <circle cx="12" cy="12" r="3" />
   </Svg>
 );
+/** You's tabs (12 Dec): Progress as rising bars, Activity as a pulse line (Lucide's chart-column and activity, ISC
+ *  licence); the Logbook is the Book. */
+export const BarChart = (): ReactNode => <Svg d="M5 20V10M12 20V4M19 20v-7" />;
+export const Activity = (): ReactNode => <Svg d="M3 12h4l3-7 4 14 3-7h4" />;
 export const History = (): ReactNode => <Svg d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2" />;
 export const Route = (): ReactNode => (
   <Svg d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7">

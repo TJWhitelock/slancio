@@ -1,19 +1,24 @@
 // You (#you): the fifth tab since the owner's navigation (11 Dec, option C); it was a layer behind the initial button
-// (Phase L1). A profile row (the initial, the name, the good weeks), then Progress | Logbook. Progress: the last 12
-// weeks a square a day, this week in each area that is on, the 12-week trends, and the rows to Week review, Trends,
-// Body and Goals. Logbook: good weeks, the Advent calendar in its season, stamps. Settings is the top bar's gear.
-// Following, followers and workout counts wait for Social.
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+// (Phase L1). Strava-style since 12 Dec: a profile header (the initial, the name, "@handle · N workouts", then
+// followers, following and the run of good weeks, the counts opening Friends), then Progress | Activity | Logbook as
+// underlined tabs with icons. Progress: the last 12 weeks a square a day, this week in each area that is on, the
+// 12-week trends, and the rows to Week review, Trends, Body and Goals. Activity: what was done, newest first, by week.
+// Logbook: good weeks, the Advent calendar in its season, stamps. Settings is the top bar's gear.
+import type { KeyboardEvent, ReactNode } from 'react';
 import { fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { trackingOn, weekOnPlan, weekStats } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
 import { displayName, initialOf } from '../lib/areas.ts';
-import { go, openWeekPage, setYouView, ui, type YouView } from '../lib/ui.ts';
+import { go, openDay, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
+import { DAY, refocusThen } from '../components/TopBar.tsx';
+import { activityWeeks, type ActivityItem, workoutCount } from '../lib/activity.ts';
+import { social } from '../lib/social.ts';
 import { fig } from '../lib/studyview.ts';
 import { heat, type TrendRow, trendRows } from '../lib/youview.ts';
-import { RowBtn } from '../components/ui.tsx';
+import { RowBtn, RowLink } from '../components/ui.tsx';
+import { Activity, BarChart, Book } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
 import { KeptCard } from '../components/KeptCard.tsx';
@@ -31,22 +36,50 @@ function goodWeeksLine(): string {
     : 'Your first good week is on its way';
 }
 
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The header's second line: followers, following (each opens Friends) and the run of good weeks. Only once a handle
+ *  is chosen; before, the good weeks line as it was. */
+function Counts(): ReactNode {
+  const gw = goodWeeksNow(),
+    c = social.counts,
+    weeks = (gw.inRow ?? 0) >= 2 ? `${gw.inRow} good weeks in a row` : gw.total ? weeksText(gw.total) : '';
+  const count = (n: number, one: string, many: string): ReactNode => (
+    <button type="button" className="ycount" data-opener={`you-${many}`} onClick={() => go('more', 'friends')}>
+      <b className="num">{n}</b> {n === 1 ? one : many}
+    </button>
+  );
+  return (
+    <div className="ycounts">
+      {count(c.followers, 'follower', 'followers')}
+      {count(c.following, 'following', 'following')}
+      {weeks ? <span className="ycount">{weeks}</span> : null}
+    </div>
+  );
+}
+
 function Profile(): ReactNode {
   const name = displayName(),
-    gw = goodWeeksNow();
+    gw = goodWeeksNow(),
+    me = social.loaded && !social.paused ? social.me : null,
+    n = plural(workoutCount(), 'workout', 'workouts');
   // Banks the good weeks shown, so the total never drops (as the Logbook does).
   useBank(gw);
   return (
-    <section className="youprof" aria-label="Your account">
-      <span className="av" aria-hidden="true">
-        {initialOf(name, account) || '·'}
-      </span>
-      <span className="lbl">
-        {/* Phase L2: the name given at the start, in place of the account's email. */}
-        <b className="clip">{name || shownAccount()}</b>
-        <span className="gw num">{goodWeeksLine()}</span>
-        <SyncLine />
-      </span>
+    <section className="youprof yme" aria-label="Your account">
+      <div className="youhead">
+        <span className="av" aria-hidden="true">
+          {initialOf(name, account) || '·'}
+        </span>
+        <span className="lbl">
+          {/* Phase L2: the name given at the start, in place of the account's email. */}
+          <b className="clip">{name || shownAccount()}</b>
+          <span className="yhandle">{me ? `@${me.handle} · ${n}` : n}</span>
+          {me ? null : <span className="gw num">{goodWeeksLine()}</span>}
+          <SyncLine />
+        </span>
+      </div>
+      {me ? <Counts /> : null}
     </section>
   );
 }
@@ -193,13 +226,15 @@ function Rows(): ReactNode {
   );
 }
 
-const VIEWS: { v: YouView; l: string }[] = [
-  { v: 'progress', l: 'Progress' },
-  { v: 'logbook', l: 'Logbook' },
+const VIEWS: { v: YouView; l: string; icon: ReactNode }[] = [
+  { v: 'progress', l: 'Progress', icon: <BarChart /> },
+  { v: 'activity', l: 'Activity', icon: <Activity /> },
+  { v: 'logbook', l: 'Logbook', icon: <Book /> },
 ];
 const tabId = (v: YouView): string => `you-t-${v}`;
 
-/** Progress | Logbook: two real tabs (the arrow keys, Home and End move between them and choose, as tabs do). */
+/** Progress | Activity | Logbook: real tabs (the arrow keys, Home and End move between them and choose, as tabs do),
+ *  each with its icon above its name and a line under the one that is open. */
 function YouTabs(): ReactNode {
   const at = VIEWS.findIndex((x) => x.v === ui.you);
   const choose = (v: YouView): void => {
@@ -223,13 +258,7 @@ function YouTabs(): ReactNode {
     choose(VIEWS[i]?.v ?? 'progress');
   };
   return (
-    <div
-      className="seg tap thumb youseg"
-      role="tablist"
-      aria-label="You"
-      style={{ '--n': VIEWS.length, '--at': at } as CSSProperties}
-      onKeyDown={onKey}
-    >
+    <div className="youtabs" role="tablist" aria-label="You" onKeyDown={onKey}>
       {VIEWS.map((x) => {
         const on = x.v === ui.you;
         return (
@@ -244,11 +273,72 @@ function YouTabs(): ReactNode {
             className={on ? 'on' : undefined}
             onClick={() => choose(x.v)}
           >
+            {x.icon}
             {x.l}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/** Opens the day of an activity: Exercise's day page for a workout or cardio, Today on that day for study. */
+function openItem(x: ActivityItem): void {
+  if (x.kind === 'study')
+    // Today on that day, with the focus on the day in the strip (as Week review opens a day).
+    refocusThen(DAY, () => {
+      setUi({ date: x.d, gymStep: 0 });
+      go('today');
+    })();
+  else openDay('gym', x.d);
+}
+
+/** How many more weeks each "Show earlier" adds. */
+const MORE_WEEKS = 8;
+/** 8 more weeks. When they are the last, the link goes: the focus moves to the oldest week's heading, not the page. */
+function showEarlier(): void {
+  setUi({ youMore: (ui.youMore ?? 0) + 1 });
+  requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const hs = document.querySelectorAll<HTMLElement>('.yact h2');
+    hs[hs.length - 1]?.focus();
+  });
+}
+/** Activity: what was done, newest first, by week; 8 weeks, then 8 more on each "Show earlier" (kept for the visit). */
+function ActivityView(): ReactNode {
+  const weeks = MORE_WEEKS * (1 + (ui.youMore ?? 0)),
+    a = activityWeeks(today(), weeks);
+  if (!a.weeks.length) return <p className="yempty">Your workouts, study and cardio will show here as you do them.</p>;
+  return (
+    <>
+      {a.weeks.map((w) => (
+        <section key={w.week} className="yact" aria-labelledby={`ya-${w.week}`}>
+          <h2 className="over" id={`ya-${w.week}`} tabIndex={-1}>
+            {w.label}
+          </h2>
+          <div className="list group">
+            {w.items.map((x) => (
+              <RowBtn
+                key={`${x.d}-${x.key}`}
+                lead={<span className={`adot k-${x.kind}`} />}
+                title={x.title}
+                meta={x.sub}
+                value={x.when}
+                label={`${x.title}, ${x.when}, ${x.sub}`.replaceAll(' · ', ', ')}
+                chevron
+                opener={`ya-${x.d}-${x.key}`}
+                onClick={() => openItem(x)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+      {a.more ? (
+        <RowLink expanded={false} onClick={showEarlier}>
+          Show earlier
+        </RowLink>
+      ) : null}
+    </>
   );
 }
 
@@ -261,6 +351,8 @@ export function YouTab(): ReactNode {
       <div className="youpanel" id="you-panel" role="tabpanel" aria-labelledby={tabId(ui.you)}>
         {ui.you === 'logbook' ? (
           <LogbookView />
+        ) : ui.you === 'activity' ? (
+          <ActivityView />
         ) : (
           <>
             <Heat />

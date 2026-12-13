@@ -17,7 +17,7 @@ export type Tab = 'today' | 'study' | 'gym' | 'food' | 'you' | 'more';
 /** One of the tabs: what is on screen, or under the layer. */
 export type TabName = Exclude<Tab, 'more'>;
 /** The two views of the You tab (option C): its Progress and its Logbook. */
-export type YouView = 'progress' | 'logbook';
+export type YouView = 'progress' | 'activity' | 'logbook';
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
   | {
@@ -138,8 +138,11 @@ export interface Ui {
   week: string;
   /** The range of Exercise's lifts and Diet's food by week (L1 r1: they lost Trends' ranges when they moved). */
   areaRange: Range;
-  /** Which of You's two views is open: kept for the visit, and named in the address (#you, #you/logbook). */
+  /** Which of You's three views is open: kept for the visit, and named in the address (#you, #you/activity,
+   *  #you/logbook). */
   you: YouView;
+  /** You's Activity: how many times "Show earlier" was pressed in this visit (8 more weeks each). */
+  youMore?: number;
   /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or null. Only ever a value, never a key. */
   friend: string | null;
 }
@@ -367,7 +370,7 @@ export function parseHash(hash: string): Route | null {
   if (h === 'you' || h === 'progress' || h === 'more/you') return youTab('progress');
   if (h === 'more/logbook') return youTab('logbook');
   const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
-  if (you === 'logbook') return youTab('logbook');
+  if (you === 'logbook' || you === 'activity') return youTab(you);
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
   const tab = tabNamed(h);
   if (tab === 'you') return youTab('progress');
@@ -432,9 +435,9 @@ export function hashOf(
   if (r.settings && isYouPage(r.morePage)) return `#you/${r.morePage}`;
   return r.settings ? (r.morePage ? `#more/${r.morePage}` : '#more') : r.workout ? '#workout' : tabHash(r.tab, r.you);
 }
-/** A tab's address: You's names its view when it is the Logbook. */
+/** A tab's address: You's names its view when it is Activity or the Logbook. */
 export const tabHash = (tab: TabName, you: YouView = ui.you): string =>
-  tab === 'you' && you === 'logbook' ? '#you/logbook' : `#${TAB_SLUGS[tab] ?? tab}`;
+  tab === 'you' && you !== 'progress' ? `#you/${you}` : `#${TAB_SLUGS[tab] ?? tab}`;
 /** A short name for where a hash goes, for "Back to …". */
 export function hashTitle(hash: string): string {
   const r = parseHash(hash);
@@ -668,7 +671,7 @@ export function go(tab: Tab, sub: string | null = null): void {
   emit();
 }
 
-/** Shows one of the You tab's views (Progress or the Logbook). The address names it, replaced rather than added to the
+/** Shows one of the You tab's views (Progress, Activity or the Logbook). The address names it, replaced rather than added to the
  *  history, as a tab is. */
 export function setYouView(v: YouView): void {
   if (ui.you === v) return;
