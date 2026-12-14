@@ -6,6 +6,7 @@ import {
   type Card,
   COMMENT_MAX,
   checkComment,
+  isHandle,
   looksLikeEmail,
   parseCard,
   parseShare,
@@ -347,6 +348,14 @@ export async function saveProfile(handle: string, name: string): Promise<true | 
   if (a?.status !== 200) return whyNot(a);
   await loadSocial();
   return true;
+}
+
+/** Whether a handle is free to take (set-up, 14 Dec), without taking it: true or false, or null when it couldn't be
+ *  checked (no connection, too many tries, anything else). Only asked for a handle of the right shape. */
+export async function handleFree(h: string): Promise<boolean | null> {
+  if (!isHandle(h)) return null;
+  const a = await ask('GET', `/api/social/handle?h=${encodeURIComponent(h)}`);
+  return a?.status === 200 && typeof a.json.free === 'boolean' ? a.json.free : null;
 }
 
 /** Up to 20 people matching `q` (two characters at least), or why not. A search the server would refuse, an email

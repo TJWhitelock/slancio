@@ -24,7 +24,7 @@ async function open(browser: Browser, baseURL: string, user: string, reduced = f
   const page = await ctx.newPage();
   await page.clock.setFixedTime(DEC9);
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();

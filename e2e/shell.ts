@@ -251,3 +251,20 @@ export async function hadIdea(page: Page, slot = 'Breakfast'): Promise<void> {
     .click();
   await expect(page.locator('#sheet')).toBeHidden();
 }
+
+/** The first run (14 Dec): Get started, About you (names and a username), the areas (all four unless given), and
+ *  Create my plan, landing on Today. */
+export async function firstRun(
+  page: Page,
+  o: { first?: string; last?: string; handle?: string; areas?: string[] } = {},
+): Promise<void> {
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByLabel('First name').fill(o.first ?? 'Robin');
+  await page.getByLabel('Last name').fill(o.last ?? 'Kerr');
+  const h = page.locator('#fr-handle');
+  if (await h.isVisible()) await h.fill(o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
+  for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await page.getByRole('button', { name: 'Create my plan' }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+}

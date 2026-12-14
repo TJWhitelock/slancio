@@ -10,7 +10,7 @@ async function open(browser: Browser, baseURL: string, user = 'nav@example.com')
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();

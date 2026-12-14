@@ -17,7 +17,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
   const page = await ctx.newPage();
   await page.clock.install({ time: monday(at[0], at[1]) });
   await page.goto('/');
-  await page.getByText('Import a profile file').tap();
+  await page.getByText('I was sent a profile file').tap();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.getByRole('button', { name: 'Import and start' }).tap();
   await expect(page.locator('#tabs')).toBeVisible();

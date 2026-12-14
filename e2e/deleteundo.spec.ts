@@ -5,7 +5,7 @@
 // sheets and the card at 320px, with 44px targets and the focus where it should be. Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup, MARK, fixtureProfile } from './fixture.ts';
-import { openSettings, openYou } from './shell.ts';
+import { openSettings, openYou, firstRun } from './shell.ts';
 
 const iso = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -39,7 +39,7 @@ async function open(
   // The phone's clock, fixed at `at` (and the made-up month ending the day before it).
   if (o.at) await page.clock.setFixedTime(o.at);
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -88,7 +88,7 @@ async function deleteAll(page: Page): Promise<void> {
     page.waitForEvent('load'),
     sheet(page).getByRole('button', { name: 'Delete all data', exact: true }).click(),
   ]);
-  await expect(page.getByRole('heading', { name: 'Welcome to Slancio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your whole day, on one plan' })).toBeVisible();
 }
 /** The card's Restore, then the sheet's: the page reloads into the restored account. */
 async function restore(page: Page, replaces: boolean): Promise<void> {
@@ -135,9 +135,12 @@ test('delete keeps you signed in, lands on set-up with Restore, and Restore brin
   ]);
 
   // Set-up, still signed in, with the card.
-  await expect(page.getByRole('heading', { name: 'Welcome to Slancio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your whole day, on one plan' })).toBeVisible();
   expect(page.url()).not.toContain('logout');
+  // Still signed in: About you says as whom (14 Dec).
+  await page.getByRole('button', { name: 'Get started' }).click();
   await expect(app(page).getByText('Signed in as delundo@example.com')).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(card(page)).toContainText(`Your old data can be restored until ${inAWeek()}`);
   const gone = await account(page);
   expect(gone.data).toEqual({});
@@ -170,11 +173,7 @@ test('Restore after a new set-up says so, keeps what it replaced, and can be und
   const old = await account(page);
   await deleteAll(page);
   // A new plan through set-up.
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  await page.getByLabel('What should we call you?').fill('Newname');
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await firstRun(page, { first: 'Newname' });
   await expect.poll(() => pending(page)).toBe(0);
   const fresh = await account(page);
   expect(fresh.data).not.toEqual(old.data);
@@ -224,7 +223,7 @@ test('"Delete for good now": from the delete sheet, and from the card, each with
   await expect(go).toBeDisabled();
   await sheet(page).getByLabel('Type DELETE to confirm').fill('delete');
   await Promise.all([page.waitForEvent('load'), go.click()]);
-  await expect(page.getByRole('heading', { name: 'Welcome to Slancio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your whole day, on one plan' })).toBeVisible();
   await expect(card(page)).toHaveCount(0);
   expect((await account(page)).restore).toBeUndefined();
 
@@ -293,7 +292,7 @@ test('another phone never brings deleted data back: its old copy and unsaved cha
 
   // Phone B comes back online: it loads, drops its copy (the unsaved tick too) and lands on set-up with the card.
   await Promise.all([b.waitForEvent('load'), b.context().setOffline(false)]);
-  await expect(b.getByRole('heading', { name: 'Welcome to Slancio' })).toBeVisible();
+  await expect(b.getByRole('heading', { name: 'Your whole day, on one plan' })).toBeVisible();
   await expect(card(b)).toBeVisible();
   expect(await pending(b)).toBe(0);
   await b.waitForTimeout(1500); // anything it might still send
@@ -358,7 +357,7 @@ test('at 320px: the sheets and the card fit, targets are 44px, and the focus and
   const c = card(page);
   await expect(c).toBeVisible();
   // On set-up's card it takes the card's width, like the rest of set-up (not squeezed to a narrow column).
-  const inner = await page.locator('.welcome').evaluate((el) => {
+  const inner = await page.locator('.welcome2 .wbody').evaluate((el) => {
     const cs = getComputedStyle(el);
     return el.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight);
   });

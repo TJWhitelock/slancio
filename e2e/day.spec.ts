@@ -15,7 +15,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
@@ -326,7 +326,7 @@ test('other days read kindly: the weekday, what was ticked off, or what is plann
     c.schedule[k] = [{ id: `w${k}`, s: '07:00', e: '', label: 'Wake up', kind: 'note' }];
   c.settings.track.food = 'off';
   c.settings.track.weight = false;
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();

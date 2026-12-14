@@ -61,9 +61,9 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await a.waitForTimeout(1000);
   check(
     "a new account starts on the setup screen, not anyone's plan",
-    (await a.locator('text=Welcome to Slancio').count()) === 1 && (await a.locator('#tabs').count()) === 0,
+    (await a.locator('text=Your whole day, on one plan').count()) === 1 && (await a.locator('#tabs').count()) === 0,
   );
-  await a.click('text=Import a profile');
+  await a.click('text=I was sent a profile file');
   await a.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await a.click('text=Import and start');
   await a.waitForTimeout(1800);
@@ -89,13 +89,17 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await t.waitForTimeout(1000);
   check(
     "a second person sees a blank set-up, not Alex's plan",
-    (await t.locator('text=Welcome to Slancio').count()) === 1,
+    (await t.locator('text=Your whole day, on one plan').count()) === 1,
   );
-  await t.click('text=Build my plan');
-  // Phase L2: a short first run (a name and the areas), then each area's set-up on its own tab.
-  check('set-up starts by asking for a name', (await t.locator('text=Your name').count()) === 1);
-  await t.click('button:has-text("Next")'); // to Your areas
-  check('then which areas', (await t.locator('text=Your areas').count()) === 1);
+  await t.click('text=Get started');
+  // A short first run (one screen since 14 Dec: About you and the areas), then each area's set-up on its own tab.
+  check('set-up asks About you', (await t.locator('text=About you').count()) === 1);
+  check('and which areas', (await t.locator('text=What should Slancio plan?').count()) === 1);
+  await t.getByLabel('First name').fill('Sam');
+  await t.getByLabel('Last name').fill('Lee');
+  await t.locator('#fr-handle').fill('app_sam_lee');
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await t.click('text=Create my plan');
   await t.waitForTimeout(1200);
   await tab(t, 'Exercise');
@@ -119,7 +123,8 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await tab(bp, 'Today');
   check(
     "Alex's second phone gets her plan and ticks, with no set-up screen",
-    (await bp.locator('li.row.done').count()) === ticked && (await bp.locator('text=Welcome to Slancio').count()) === 0,
+    (await bp.locator('li.row.done').count()) === ticked &&
+      (await bp.locator('text=Your whole day, on one plan').count()) === 0,
   );
 
   // Two phones change the same month at once: both changes survive.

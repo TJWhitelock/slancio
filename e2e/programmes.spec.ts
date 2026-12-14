@@ -13,7 +13,7 @@ test('pick a programme for two home days with a glute focus, use it, and undo it
   const n = new Date();
   await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0));
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
@@ -82,7 +82,7 @@ test('Undo straight after puts the old workouts back', async ({ browser, baseURL
   await ctx.addCookies([{ name: 'testuser', value: 'prog@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();

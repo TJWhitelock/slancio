@@ -296,16 +296,22 @@ describe('your profile', () => {
 });
 
 describe('search', () => {
-  it('finds people by the start or middle of their handle or name, whatever the case, with or without @', async () => {
+  it('finds people by any part of their handle, and by the start of a name or a word in it from three letters (14 Dec)', async () => {
     await four();
     expect(await found(ALEX, 'sa')).toEqual(['sam_p']);
     expect(await found(ALEX, '@SAM')).toEqual(['sam_p']);
     expect(await found(ALEX, 'm_p')).toEqual(['sam_p']);
     expect(await found(ALEX, 'KI')).toEqual(['kim_r']);
     expect((await find(ALEX, '_')).status).toBe(400); // one character
-    expect((await setMe(KIM, { handle: 'kim_r', name: 'Zoë Kim' })).status).toBe(200);
+    expect((await setMe(KIM, { handle: 'kim_r', name: 'Zoë Kerr-Brown' })).status).toBe(200);
+    // The start of the name or of a word in it, whatever the case.
     expect(await found(ALEX, 'ZOË')).toEqual(['kim_r']);
-    expect(await found(ALEX, 'oë k')).toEqual(['kim_r']);
+    expect(await found(ALEX, 'ker')).toEqual(['kim_r']);
+    expect(await found(ALEX, 'bro')).toEqual(['kim_r']);
+    // Not the middle of a name, and not a name from two letters (so the list of everyone's names can't be pulled).
+    expect(await found(ALEX, 'oë k')).toEqual([]);
+    expect(await found(ALEX, 'err')).toEqual([]);
+    expect(await found(ALEX, 'zo')).toEqual([]);
   });
   it('shows a name, @handle and where you stand with them, and nothing else', async () => {
     await four();
@@ -842,5 +848,38 @@ describe('older app versions and the rest of the server', () => {
       _resetSocialTablesForTest();
       sqlite.exec(readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8'));
     }
+  });
+});
+
+describe('first run: is a handle free? (14 Dec)', () => {
+  const free = (who: Who, h: string) => api(who, `/api/social/handle?h=${encodeURIComponent(h)}`);
+  it('says whether a handle can be taken, before you have a profile, without taking it', async () => {
+    await four();
+    expect((await api(ALEX, '/api/social')).status).toBe(200);
+    sqlite.exec(`DELETE FROM profiles WHERE handle = 'jo_b'`);
+    // JO has no profile now: a free handle, a taken one, and nothing is claimed by asking.
+    expect(j(await free(JO, 'robin_kerr'))).toEqual({ free: true });
+    expect(j(await free(JO, 'sam_p'))).toEqual({ free: false });
+    expect(rows('profiles').map((r) => (r as { handle: string }).handle)).not.toContain('robin_kerr');
+    // Your own handle is free for you.
+    expect(j(await free(SAM, 'sam_p'))).toEqual({ free: true });
+  });
+  it('a handle held for someone else is not free; a bad or reserved one is refused', async () => {
+    await four();
+    expect((await setMe(SAM, { handle: 'sam_new', name: 'Sam' })).status).toBe(200);
+    expect(j(await free(KIM, 'sam_p'))).toEqual({ free: false });
+    for (const h of ['ab', 'Admin', 'admin', '9lives', '', 'x'.repeat(21)]) {
+      const r = await free(KIM, h);
+      expect(r.status, h).toBe(400);
+      expect(j(r).error).toBe('bad handle');
+    }
+  });
+  it('is on the search budget, and only for GET from the app', async () => {
+    await four();
+    _resetLimitsForTest();
+    let last = 0;
+    for (let i = 0; i < 40; i++) last = (await free(KIM, `kim_${i}x`)).status;
+    expect(last).toBe(429);
+    expect((await api(KIM, '/api/social/handle?h=kim_r', { method: 'POST', body: {} })).status).toBe(404);
   });
 });

@@ -132,35 +132,43 @@ function useFresh(): void {
 }
 
 describe('a first run', () => {
-  it('one "Set up your plan" card with the areas as its checklist, in place of the hero and the two lists', () => {
+  it('one card: a greeting, one main button for the first area to set up, the others as rows, and Later (14 Dec)', () => {
     useFresh();
-    const h = html('Today');
-    expect(text(h)).toContain('Set up your plan');
-    for (const a of ['Exercise', 'Study', 'Nutrition']) expect(text(h)).toContain(a);
-    expect(text(h)).not.toContain('Finish setting up');
-    expect(text(h)).not.toContain('Start here');
+    const h = html('Today'),
+      t = text(h);
+    expect(t).toMatch(/Let’s fill in your day\./);
+    expect(h).toMatch(/class="btn"[^>]*>Set up Exercise</);
+    for (const a of ['Study', 'Nutrition']) expect(t).toContain(a);
+    expect(t).toContain('A good week is 75% of what you plan.');
+    expect(h).toMatch(/>Later</);
+    for (const x of ['Set up your plan', 'Finish setting up', 'Start here', '>Hide<']) expect(h, x).not.toContain(x);
   });
-  it('no workout to start, no made-up targets, and areas not set up are placeholders', () => {
+  it('no workout to start, no made-up targets or times: an area not set up is one quiet line', () => {
     useFresh();
-    const h = html('Today');
-    expect(text(h)).not.toContain('Start workout');
+    const h = html('Today'),
+      t = text(h);
+    expect(t).not.toContain('Start workout');
     expect(h).not.toContain('class="figs');
-    expect(text(h)).toContain('Set up Exercise to choose it');
-    expect(h).toContain('tick dashed');
+    expect(t).toContain('Workouts appear once Exercise is set up');
+    expect(t.match(/Workouts appear once Exercise is set up/g)).toHaveLength(1);
+    expect(h).not.toContain('tick dashed');
   });
-  it('once an area is set up, it shows as done on the card', () => {
+  it('an area once set up leaves the card; the next one is the main button', () => {
     useDocs({}, (c) => {
       c.settings.start = DAY;
       c.settings.setup = { todo: ['study', 'diet'], planner: true, nudge: true };
     });
-    expect(html('Today')).toContain('Exercise<span class="sr">, set up</span>');
-    expect(html('Today')).toContain('Study<span class="sr">, not set up yet</span>');
+    const h = html('Today');
+    expect(h).toMatch(/class="btn"[^>]*>Set up Study</);
+    expect(text(h)).not.toContain('Exercise appear');
   });
-  it('meals of a Nutrition not set up are placeholders, not hidden (review r1 M4)', () => {
+  it('meals of a Nutrition not set up: one quiet line, no made-up ideas (review r1 M4)', () => {
     useFresh();
     const t = text(html('Today'));
-    expect(t).toContain('Set up Nutrition to plan it');
+    expect(t).toContain('Meals appear once Nutrition is set up');
+    expect(t.match(/Meals appear once Nutrition is set up/g)).toHaveLength(1);
     expect(t).not.toContain('Idea');
+    expect(t).not.toContain('Breakfast');
   });
 });
 

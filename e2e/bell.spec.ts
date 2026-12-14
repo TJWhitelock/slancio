@@ -9,7 +9,7 @@ async function open(browser: Browser, baseURL: string, user: string, name: strin
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -113,7 +113,7 @@ test('at 320px in dark, Notifications fits and its buttons are 44px', async ({ b
   await ctx.addCookies([{ name: 'testuser', value: 'bellc@example.com', url: baseURL }]);
   const c = await ctx.newPage();
   await c.goto('/');
-  await c.getByText('Import a profile').click();
+  await c.getByText('I was sent a profile file').click();
   await c.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await c.getByRole('button', { name: 'Import and start' }).click();
   await expect(c.locator('#tabs')).toBeVisible();

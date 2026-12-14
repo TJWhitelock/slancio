@@ -113,8 +113,9 @@ describe('allergens and the name step', () => {
     expect(h).toMatch(/aria-pressed="true"><span aria-hidden="true">✓ <\/span>/);
     expect(text(h)).toMatch(/Leaving out: Milk, Peanuts|Leaving out: Peanuts, Milk/);
   });
-  it('the name step says Friends can show it if you use it there', () => {
-    expect(src('views/onboarding/steps.tsx')).toContain('Only you see it, unless you use it in Friends.');
+  it('the name step went (14 Dec): About you asks the names and @handle, with no note under them', () => {
+    expect(src('views/onboarding/steps.tsx')).not.toContain('Only you see it');
+    expect(src('views/onboarding/about.tsx')).not.toContain('Only you see it');
   });
 });
 

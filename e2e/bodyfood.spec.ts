@@ -2,7 +2,7 @@
 // meals first with protein up front; quick protein adds; and one weigh-in sheet used from Today and Progress.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday } from './shell.ts';
+import { closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday, firstRun } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -12,7 +12,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   const n = new Date();
   await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0));
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -215,11 +215,7 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   const page = await ctx.newPage();
   await page.goto('/');
   // Phase L2: Exercise and Study not chosen at the start; daily habits off in Settings; calories off in Diet's set-up.
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  for (const n of ['Exercise', 'Study']) await page.getByRole('switch', { name: new RegExp(`^${n}`) }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await firstRun(page, { areas: ['Nutrition', 'Your week'] });
   await trackPage(page);
   await page.getByRole('switch', { name: 'Daily habits' }).click();
   await toTab(page, 'Nutrition');

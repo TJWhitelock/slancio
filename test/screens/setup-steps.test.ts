@@ -518,7 +518,11 @@ describe('areas switched off and on again', () => {
     expect(html('Today')).not.toContain('Go to bed');
     // Kept as they were, and back once Planner is on again.
     expect(JSON.stringify(cfg().schedule)).toBe(kept);
+    // Back on, it is to set up again (its card starts from these times): until then nothing made up shows from today
+    // (first-run review, 14 Dec); once done, they are back.
     plan.setPlanner(true);
+    for (const x of planner) expect(labels(WED), x).not.toContain(x);
+    plan.setUpDone('planner');
     for (const x of planner) expect(labels(WED), x).toContain(x);
     expect(html('Today')).toContain('Go to bed');
   });
@@ -562,13 +566,13 @@ describe('areas switched off and on again', () => {
 });
 
 describe('Today’s set-up card (combined review, 14 Dec)', () => {
-  it('lists each area still to set up and hides for good', () => {
+  it('offers the first area to set up, the others as rows, and Later hides it for good', () => {
     fresh();
     const h = html('Today');
-    expect(h).toContain('Set up your plan');
-    for (const x of ['Exercise', 'Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
+    expect(h).toMatch(/>Set up Exercise</);
+    for (const x of ['Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
     A.hideSetupNudge();
-    expect(html('Today')).not.toContain('Set up your plan');
+    expect(html('Today')).not.toContain('Set up Exercise');
     // The cards stay on their tabs.
     expect(needsSetup('diet')).toBe(true);
   });

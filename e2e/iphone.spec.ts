@@ -19,7 +19,7 @@ async function phone(browser: Browser, baseURL: string, dark = false): Promise<P
   const page = await ctx.newPage();
   await page.goto('/');
   // Either the account already has the test plan (the tabs show), or this is its first visit (set-up shows).
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();

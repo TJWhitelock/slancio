@@ -296,7 +296,7 @@ describe('redesign A: tokens and type', () => {
       '.setr',
       '.pips',
       '#wip button',
-      '.preview3',
+      '.areapick',
       'input[type=number]',
       '.pickbtn',
       '.donestats',
@@ -655,9 +655,9 @@ describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
   });
   // Phase L2 replaced the long set-up: first run is a name and the areas; each area chosen is set up on its own tab,
   // and an area switched off asks nothing (its card shows only while the area is on).
-  it('asks only a name and the areas at first, and each area’s set-up only while it is on', () => {
+  it('asks only About you (names, @handle and the areas) at first, and each area’s set-up only while it is on', () => {
     const t = src('views/onboarding/index.tsx');
-    expect(t).toMatch(/\['name', 'areas'\]/);
+    expect(t).toContain('<AboutYou');
     expect(src('views/onboarding/steps.tsx')).not.toContain('WeekStep');
     expect(src('lib/areas.ts')).toMatch(/needsSetup = [^;]*areaOn\(area, c\) && /);
   });
