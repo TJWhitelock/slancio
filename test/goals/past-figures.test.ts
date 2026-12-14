@@ -84,7 +84,6 @@ const V: Record<
   | 'Trends'
   | 'Train'
   | 'TopBar'
-  | 'LogbookView'
   | 'YouTab'
   | 'PlanWeekPage'
   | 'ExerciseDayPage'
@@ -115,8 +114,6 @@ beforeAll(async () => {
   await load('Food.tsx', 'DietDayPage');
   // The top bar of each tab (its name and shortcuts; the one line it had went with the owner's navigation, 11 Dec).
   await load('components/TopBar.tsx', 'TopBar');
-  // Phase J's Logbook: good weeks, the 14-day line, the study shelf and every stamp (J-int r1b #1).
-  await load('Logbook.tsx', 'LogbookView');
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T20:30:00`));
 });
@@ -563,7 +560,10 @@ function screens(): Record<string, string> {
   // today is checked against every day and week gone by: each day's stamps, each week good or not, and the line's
   // points. The page keeps its good weeks for one version of the store: a new version, as every change makes.
   emit();
-  out.Logbook = html(V.LogbookView);
+  // You's History (the Logbook view went on 14 Dec; its parts are still checked below).
+  setUi({ tab: 'you', you: 'activity' });
+  out.History = html(V.YouTab);
+  setUi({ tab: 'today', you: 'progress' });
   const src = appSource(TODAY),
     gw = goodWeeks(src);
   for (const s of stamps(src, gw.weeks)) out[`${s.d} Stamps`] = `${out[`${s.d} Stamps`] ?? ''}${s.id} ${s.label}|`;

@@ -123,13 +123,16 @@ test('the week arrows keep 44px on small phones, and the days stay round (r1a #2
   await page.context().close();
 });
 
-test("Diet's food choices fit one row; the lifts and the food by week have their ranges (r1a #5, #8)", async ({
+test("the food by week's choices fit one row on Trends; the lifts have their range (r1a #5, #8)", async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'macrow@example.com', day(2, 10));
+  // The food by week is on Trends since 14 Dec (something logged first, so Trends has charts).
   await toTab(page, 'Nutrition');
+  await page.getByRole('button', { name: '+20 g protein' }).click();
+  await page.goto('/#you/trends');
   const sec = page.getByRole('region', { name: /daily average by week/ });
   const tops = await sec
     .getByRole('radiogroup', { name: 'Macro' })
@@ -137,18 +140,13 @@ test("Diet's food choices fit one row; the lifts and the food by week have their
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(tops.length).toBeGreaterThanOrEqual(3);
   expect(new Set(tops).size).toBe(1);
-  await expect(sec.getByRole('radio', { name: 'Protein' })).toHaveCount(0);
-  await expect(sec.getByRole('radiogroup', { name: 'Time range' }).getByRole('radio')).toHaveText([
-    'Month',
-    '3 months',
-    'All',
-  ]);
-  await sec.getByRole('radio', { name: 'All' }).click();
-  await expect(sec.locator('.cnt')).toHaveText('All time');
-  // The same range on Exercise's lifts.
+  await expect(sec.getByRole('radio', { name: 'Protein' })).toHaveCount(1);
+  // On Trends it follows the page's own range (14 Dec), so it has no range of its own.
+  await expect(sec.getByRole('radiogroup', { name: 'Time range' })).toHaveCount(0);
+  // Exercise's lifts have theirs.
   await toTab(page, 'Exercise');
   const lifts = page.getByRole('region', { name: 'Lifts' });
-  await expect(lifts.getByRole('radio', { name: 'All' })).toHaveAttribute('aria-checked', 'true');
+  await lifts.getByRole('radio', { name: 'All' }).click();
   await expect(lifts).toContainText('Lifts you log show here.');
   await lifts.getByRole('radio', { name: 'Month', exact: true }).click();
   await expect(lifts).toContainText('Lifts you log in the last month show here.');
@@ -191,7 +189,7 @@ test('the now line, You, Settings and pages of an area switched off (r1a #4, #7,
     history.pushState({ from: '#progress/week', sd: 1, under: '#progress/week' }, '', '#more/habits');
   });
   await page.reload();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Habits');
+  await expect(page.locator('#app .navbar h1')).toHaveText('Habits and body');
   await page.getByRole('button', { name: 'Back to Week review' }).click();
   await expect(page.locator('#app .navbar h1')).toHaveText('Week review');
   await expect(page).toHaveURL(/#you\/week$/);

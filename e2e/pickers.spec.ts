@@ -68,11 +68,13 @@ test('a date is picked from a Monday-first calendar, by tapping and by keyboard'
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // The exam is on Study's Plans and exams (Targets and dates went on 14 Dec).
+  await page.getByRole('button', { name: /^Study/ }).click();
   // The exam is edited in its sheet; its date opens there as a second step.
   await page
     .locator('#app')
-    .getByRole('button', { name: /^Exam,/ })
+    .getByRole('button', { name: /^(Exam |Add an exam)/ })
+    .first()
     .click();
   const field = page.locator('#sheet').getByRole('button', { name: /^Exam date\b/ });
   const target = await isoIn(page, 40);
@@ -131,15 +133,18 @@ test('a date is picked from a Monday-first calendar, by tapping and by keyboard'
 test('single choices are one segmented control, read out as a group of options', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  // Diet's macro choice (Phase L1: Progress's Week and Trends switch went, as each is a page of You now).
+  // The food by week's macro choice, on Trends since 14 Dec (it was on Nutrition). Something logged first, so Trends
+  // has charts.
   await toTab(page, 'Nutrition');
+  await page.getByRole('button', { name: '+20 g protein' }).click();
+  await page.goto('/#you/trends');
   const show = page.getByRole('radiogroup', { name: 'Macro' });
   const first = show.getByRole('radio').first(),
     mid = show.getByRole('radio').nth(1),
     last = show.getByRole('radio').last();
-  // Four: protein has its own chart on Diet, "Protein this week" (L1 r1a #8).
-  await expect(show.getByRole('radio')).toHaveCount(4);
-  await expect(show.getByRole('radio', { name: 'Protein' })).toHaveCount(0);
+  // Five on Trends: protein is among them there (Nutrition's own week of dots is on its tab).
+  await expect(show.getByRole('radio')).toHaveCount(5);
+  await expect(show.getByRole('radio', { name: 'Protein' })).toHaveCount(1);
   await expect(first).toHaveAttribute('aria-checked', 'true');
   await expect(last).toHaveAttribute('aria-checked', 'false');
   // The choice is set apart by its weight as well as its thumb (the thumb alone is under 3:1 on the track).

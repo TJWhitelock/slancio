@@ -40,7 +40,7 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
   await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
@@ -55,17 +55,17 @@ async function toFriends(page: Page): Promise<void> {
   // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
 }
-/** Friends → Find people, and a search. */
+/** Friends' search (Find people's page went, 14 Dec), and a search. */
 async function search(page: Page, q: string): Promise<void> {
-  if (!/#friends\/find$/.test(page.url())) {
+  if (!/#friends$/.test(page.url())) {
     await toFriends(page);
-    await app(page).getByRole('button', { name: 'Search by name or @handle' }).click();
+    await app(page).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
   }
-  await expect(page).toHaveURL(/#friends\/find$/);
+  await expect(page).toHaveURL(/#friends$/);
   // Cleared first, so the same search again looks again.
   const box = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
   await box.fill('');

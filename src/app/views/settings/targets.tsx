@@ -9,10 +9,8 @@ import * as A from '../../lib/actions.ts';
 import { fieldDate } from '../../lib/pickers.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
-import { NUMS, planValue } from '../../components/sheets/settings.tsx';
-import { NavBar } from '../../components/NavBar.tsx';
+import { NUMS } from '../../components/sheets/settings.tsx';
 import { Plus } from '../../components/icons.tsx';
-import { Group } from './parts.tsx';
 
 /** A row showing one number setting, which opens its one-value sheet. */
 export function NumRow({ k }: { k: NumSetting }): ReactNode {
@@ -82,53 +80,6 @@ export function TaperSwitch(): ReactNode {
       <span className={`switch${s.taper ? ' on' : ''}`} aria-hidden="true" />
     </button>
   ) : null;
-}
-
-export function Targets(): ReactNode {
-  const c = cfg(),
-    s = c.settings;
-  const n = (k: NumSetting) => <NumRow key={k} k={k} />;
-  return (
-    <>
-      <NavBar title="Targets and dates" />
-      <Group id="tg-food" title="Food">
-        {s.track.kcal ? n('kcal') : null}
-        {n('protein')}
-        {n('carbs')}
-        {n('fat')}
-        {n('fibre')}
-      </Group>
-      <Group id="tg-week" title="Week">
-        {/* Each study plan's target is on Plans and exams (Study's top bar, and Settings > Study), 13 Dec. */}
-        {n('lifts')}
-        {n('pilates')}
-        <ClassNameRow />
-        {n('brisk')}
-        {n('steps')}
-      </Group>
-      {s.track.study ? <Subjects list={s.subjects} /> : null}
-      <Group id="tg-dates" title="Dates and goal">
-        <RowBtn
-          title="Plan"
-          value={planValue()}
-          chevron
-          haspopup
-          opener="set-plan"
-          onClick={() => openSheet({ k: 'plan' })}
-        />
-        <ExamRow />
-        <TaperSwitch />
-        <RowBtn
-          title="Your goal"
-          value={s.goal ? <span className="clip">{s.goal}</span> : 'Not set'}
-          chevron
-          haspopup
-          opener="set-goal"
-          onClick={() => openSheet({ k: 'setting', key: 'goal' })}
-        />
-      </Group>
-    </>
-  );
 }
 
 /** The study subjects: tag study sessions with one, and see hours by subject on the Study tab. */

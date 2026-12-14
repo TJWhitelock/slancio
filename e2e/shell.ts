@@ -75,6 +75,9 @@ export async function toWeekReview(page: Page): Promise<void> {
     .getByRole('button', { name: /^Week review/ })
     .click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Week review' })).toBeVisible();
+  // On a Monday or Tuesday the row opens last week (combined review, 14 Dec): this helper is for this week's.
+  const back = page.getByRole('button', { name: 'Back to this week' });
+  if (await back.isVisible()) await back.click();
 }
 /** Goes to a tab from wherever the app is: Settings, which covers the tab bar, is closed first. */
 export async function toTab(page: Page, name: string): Promise<void> {

@@ -42,7 +42,7 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
   await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
@@ -53,30 +53,27 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
   await toPeople(page);
 }
-/** Feed, then Friends from its top bar (loading the lists afresh, as opening it does). */
+/** Feed, then Friends from its top bar (loading the lists afresh, as opening it does): Friends before a handle, the
+ *  magnifying glass after (decision 6A, 14 Dec). */
 async function toFriends(page: Page): Promise<void> {
-  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
-  // Friends with a handle (its tabs), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('button', { name: 'Search by name or @handle' });
+  // Friends with a handle (its search), or the first time (choosing a handle).
+  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
   await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
 /** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await expect(app(page).getByRole('button', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(page).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
 }
-/** Friends → Find people, and a search. */
+/** Friends' search box (Find people's page went, 14 Dec), and a search. */
 async function search(page: Page, q: string): Promise<void> {
-  if (!/#friends\/find$/.test(page.url())) {
-    await toFriends(page);
-    await app(page).getByRole('button', { name: 'Search by name or @handle' }).click();
-  }
-  await expect(page).toHaveURL(/#friends\/find$/);
+  if (!/#friends$/.test(page.url())) await toFriends(page);
+  await expect(page).toHaveURL(/#friends$/);
   // Cleared first, so the same search again looks again.
   const box = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
   await box.fill('');
@@ -90,7 +87,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   if (!baseURL) throw new Error('no baseURL');
   const a = await open(browser, baseURL, 'sociala@example.com', 'Alex');
   const b = await open(browser, baseURL, 'socialb@example.com', 'Sam');
-  // Feed has Friends (no dot yet) in its top bar (layout D: it was on You).
+  // Before a handle, Feed has Friends (no dot yet) in its top bar (layout D: it was on You).
   await a.goto('/#feed');
   await expect(bar(a).getByRole('button', { name: 'Friends', exact: true })).toBeVisible();
   await expect(bar(a).locator('.tbdot')).toHaveCount(0);
@@ -135,9 +132,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(a).toHaveURL(/#friends\/p\/sa_sam$/);
   await expect(app(a).getByText('Once Sam approves you, you’ll see what they share.')).toBeVisible();
   await expect(app(a).getByRole('button', { name: 'Requested. Cancel your request to Sam' })).toBeVisible();
-  // Back: Find people, Friends, Feed.
-  await app(a).getByRole('button', { name: 'Back to Find people' }).click();
-  await expect(a).toHaveURL(/#friends\/find$/);
+  // Back: Friends (where the search is), Feed.
   await app(a).getByRole('button', { name: 'Back to Friends' }).click();
   await expect(a).toHaveURL(/#friends$/);
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
@@ -153,9 +148,9 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(app(b).getByRole('tab', { name: 'Feed, 1 new notification' })).toBeVisible();
   await app(b).getByRole('tab', { name: 'Feed, 1 new notification' }).click();
   await expect(bar(b).getByRole('button', { name: 'Notifications, 1 new notification' })).toBeVisible();
-  // Feed itself is just the posts; Friends' button has no dot (one is enough, the owner, 13 Dec).
-  await expect(app(b).getByRole('button', { name: 'Approve Alex' })).toHaveCount(0);
-  const friends = bar(b).getByRole('button', { name: 'Friends', exact: true });
+  // The request is at the top of Feed too (14 Dec); the magnifying glass (the way to Friends) has no dot.
+  await expect(app(b).getByRole('button', { name: 'Approve Alex' })).toBeVisible();
+  const friends = bar(b).getByRole('button', { name: 'Search people' });
   await expect(friends).toBeVisible();
   await expect(friends.locator('.tbdot')).toHaveCount(0);
   await friends.click();
@@ -165,7 +160,8 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(app(b).getByText('0 following · 1 follower')).toBeVisible();
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toHaveCount(0);
   await app(b).getByRole('button', { name: 'Back to Feed' }).click();
-  await expect(bar(b).getByRole('button', { name: 'Friends', exact: true })).toBeVisible();
+  await expect(bar(b).getByRole('button', { name: 'Search people' })).toBeVisible();
+  await expect(app(b).getByRole('button', { name: 'Approve Alex' })).toHaveCount(0);
   await expect(b.locator('#tabs .tabdot')).toHaveCount(0);
 
   // Alex follows Sam now; then unfollows from the ··· menu.
@@ -310,7 +306,9 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
     await expect(app(g).locator('h1')).toBeVisible();
     if (where === '/#friends/find') await app(g).getByRole('searchbox').fill('sg_t');
     if (where !== '/#today') await expect(app(g).getByRole('button').nth(1)).toBeVisible();
-    // Nothing wider than the screen, and every button at least 44px tall.
+    // Once any slide has settled (a profile slides in over Friends since Find people went, 14 Dec): nothing wider
+    // than the screen, and every button at least 44px tall.
+    await g.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
     expect(await g.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     const small = await app(g)
       .locator('button:visible')

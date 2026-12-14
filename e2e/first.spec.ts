@@ -98,41 +98,39 @@ test('a new person builds a plan that runs until their exam, and can change its 
   const marker = page.locator('li.row.info.k-note').first();
   await expect(marker).toHaveCSS('opacity', '1');
   await expect(marker).toHaveCSS('background-image', 'none');
-  // The dated goal's week: Exercise's line in Phase L1; since the owner's navigation (11 Dec) the value of You's
-  // Goals row (the line went).
-  const over = page
-    .locator('#app')
-    .getByRole('button', { name: /^Goals/ })
-    .locator('.val');
-  await goTab(page, 'You');
-  await expect(over).toHaveText(/ of 12( · |$)/);
-
-  // Settings › Goals (Phase K: how long training runs is a goal): change the length, and You's Goals row follows.
+  // How long training runs, with the dated goal's week, is on Your programme since 14 Dec (Goals went): its
+  // "Today: Week n of N" line.
+  const over = page.locator('#app section[aria-labelledby="gl-train"] small.num');
   const sheet = page.locator('#sheet');
-  const training = page.getByRole('radiogroup', { name: 'Training' });
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Goals/ }).click();
+  const training = page.getByRole('radiogroup', { name: 'How long it runs' });
+  const toProgramme = async (): Promise<void> => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Exercise/ }).click();
+    await page.getByRole('button', { name: /^Your programme/ }).click();
+  };
+  await toProgramme();
+  await expect(over).toHaveText(/ of 12\b/);
   await training.getByRole('radio', { name: '16 weeks' }).click();
+  await expect(over).toHaveText(/ of 16\b/);
   await page.keyboard.press('Escape');
-  await expect(over).toHaveText(/ of 16( · |$)/);
   await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
-  await expect(page.getByRole('button', { name: /^Exam, Practice Exam · / })).toBeVisible();
-  // Moving the exam later: Goals says how far away it now is, and offers to run training until then.
+  // The exam is on Study's Plans and exams (Targets and dates went on 14 Dec).
+  await page.getByRole('button', { name: /^Study/ }).click();
+  await expect(page.getByRole('button', { name: /^Exam Practice Exam, / })).toBeVisible();
+  // Moving the exam later: Your programme says how far away it now is, and offers to run training until then.
   const later = await page.evaluate(() => {
     const d = new Date();
     d.setHours(12);
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 139);
     return d.toISOString().slice(0, 10);
   });
-  await page.getByRole('button', { name: /^Exam, Practice Exam/ }).click();
+  await page.getByRole('button', { name: /^Exam Practice Exam, / }).click();
   await pickDate(page, 'Exam date', later);
   await sheet.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('button', { name: 'Back to Settings' }).click();
-  await page.getByRole('button', { name: /^Goals/ }).click();
+  await page.keyboard.press('Escape');
+  await toProgramme();
   await expect(page.getByText('Your exam is now 20 weeks away.')).toBeVisible();
   await training.getByRole('radio', { name: 'Until the exam (20 weeks)' }).click();
-  await page.keyboard.press('Escape');
-  await expect(over).toHaveText(/ of 20( · |$)/);
+  await expect(over).toHaveText(/ of 20\b/);
   await ctx.close();
 });

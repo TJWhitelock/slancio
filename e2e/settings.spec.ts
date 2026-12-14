@@ -53,19 +53,18 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   const app = page.locator('#app');
   // Each group under its overline. (The account moved to the top of You in Phase L1.)
   await expect(app.locator('.acct')).toHaveCount(0);
-  // Phase L2: a group for each area, then the plan, the app and your data.
-  for (const g of ['Exercise', 'Study', 'Nutrition', 'Planner', 'Your plan', 'App', 'Your data'])
+  // One row per area (14 Dec), then the app and your data.
+  for (const g of ['Your plan', 'App', 'Your data'])
     await expect(app.getByRole('heading', { level: 2, name: g, exact: true })).toBeVisible();
   // Rows say their current value, so it is read with the name.
   await expect(app.getByRole('button', { name: 'What you track, 4 of 4 areas' })).toBeVisible();
-  await expect(app.getByRole('button', { name: 'Weight training, 3 days' })).toBeVisible();
-  await expect(app.getByRole('button', { name: 'Meals, 100 g protein' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Exercise, Your own · 3 days/ })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Nutrition, Vegetarian · 100 g protein$/ })).toBeVisible();
   await expect(app.getByRole('button', { name: 'Appearance, Berry · Auto' })).toBeVisible();
-  // The week of the plan moved to the Goals row (Phase K), and shows only for a dated goal.
-  await expect(app.getByRole('button', { name: 'Targets and dates', exact: true })).toBeVisible();
-  await expect(app.getByRole('button', { name: 'Goals, Ongoing' })).toBeVisible();
+  // No Targets and dates or Goals pages (their values are on each area's page).
+  await expect(app.getByRole('button', { name: /^(Targets and dates|Goals)/ })).toHaveCount(0);
   // A count says what it counts (F review r1a #4).
-  await expect(app.getByRole('button', { name: 'Habits, 1 habit', exact: true })).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Habits and body, 1 habit', exact: true })).toBeVisible();
   // Each row has its icon tile, and the old four-palette picker and Match my phone are gone.
   expect(await app.locator('.rowb .itile svg').count()).toBeGreaterThanOrEqual(11);
   await expect(app.locator('.looks')).toHaveCount(0);
@@ -89,11 +88,10 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   await expect(sheet(page)).toHaveCount(0);
   await expect(app.getByRole('button', { name: 'Sign out' })).toBeFocused();
 
-  // Workouts (under Weight training since Phase L2) still leads to the programmes, which live on Exercise (F r1a #6).
-  await app.getByRole('button', { name: /^Weight training/ }).click();
-  await app.getByRole('button', { name: /^Workouts/ }).click();
-  await app.getByRole('button', { name: 'Programme, Your own' }).click();
-  await expect(title(page, 'Pick a programme')).toBeVisible();
+  // Exercise leads to Your programme, which lives on Exercise (F r1a #6; one page since 14 Dec).
+  await app.getByRole('button', { name: /^Exercise/ }).click();
+  await app.getByRole('button', { name: /^Your programme, Your own/ }).click();
+  await expect(title(page, 'Your programme')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#exercise/programme');
 });
 
@@ -171,8 +169,10 @@ for (const o of OLD)
 test('Targets: each row edits one value in a sheet, saved only on Save', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'onevalue@example.com');
-  await page.goto('/#more/targets');
-  await expect(title(page, 'Targets and dates')).toBeVisible();
+  // Each target is on its area's page (14 Dec): protein on Nutrition, the class on Cardio and classes, subjects on
+  // Plans and exams.
+  await page.goto('/#more/nutrition');
+  await expect(title(page, 'Nutrition')).toBeVisible();
   const app = page.locator('#app');
   const protein = app.getByRole('button', { name: 'Protein a day, 100 g' });
   await protein.click();
@@ -200,12 +200,14 @@ test('Targets: each row edits one value in a sheet, saved only on Save', async (
   await expect.poll(async () => (await saved(page)).protein).toBe(120);
 
   // Text values too: the class's name, and it renames the classes row.
+  await page.goto('/#more/cardio');
   await app.getByRole('button', { name: /^Name of your class/ }).click();
   await sheet(page).getByRole('textbox', { name: 'Name of your class' }).fill('Yoga');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(app.getByRole('button', { name: 'Yoga classes a week, 1' })).toBeVisible();
 
   // No subjects yet: a line says what they are for, and the subjects are a list (F review r1b #9).
+  await page.goto('/#more/studyset');
   const subjects = app.getByRole('region', { name: 'Study subjects' });
   await expect(subjects.getByText(/^None yet\./)).toBeVisible();
   await expect(subjects.getByRole('list')).toBeVisible();
@@ -224,7 +226,8 @@ test('Targets: each row edits one value in a sheet, saved only on Save', async (
 test('dates are a second step inside the sheet, and the plan saves on Save', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'datestep@example.com');
-  await page.goto('/#more/targets');
+  // The plan's start is on What you track (14 Dec).
+  await page.goto('/#more/track');
   const app = page.locator('#app');
   // The imported plan has reached the account.
   await expect.poll(async () => (await saved(page)).start).toBeTruthy();
@@ -234,9 +237,10 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   await expect(sheet(page).getByRole('heading', { name: 'Plan', exact: true })).toBeVisible();
   // How long training runs is in Goals now (Phase K): the sheet has the start date and a line saying so.
   await expect(sheet(page).getByRole('radiogroup', { name: 'Plan length' })).toHaveCount(0);
-  // It says what the start date does, and Goals is a tap away (K-int r1a #6).
+  // It says what the start date does, and how long training runs is a tap away (K-int r1a #6; on Your programme
+  // since 14 Dec).
   await expect(sheet(page)).toContainText("Days before it don't count towards your targets.");
-  await expect(sheet(page).getByRole('button', { name: 'How long training runs: Goals' })).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'How long training runs: Your programme' })).toBeVisible();
   await expect(sheet(page).locator('.chip')).toHaveCount(0);
 
   // The calendar replaces the sheet's body, with a chevron back to it; no other sheet opens.
@@ -272,17 +276,21 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   await expect.poll(async () => saved(page)).toMatchObject({ start: pickD, weeks: 26 });
   await expect(app.getByRole('button', { name: /^Plan, From [^·]+$/ })).toBeVisible();
 
-  // The exam: an optional date, cleared from the step's header.
-  await app.getByRole('button', { name: 'Exam, None' }).click();
+  // The exam: an optional date, cleared from the step's header (on Study's Plans and exams since 14 Dec).
+  await page.goto('/#more/studyset');
+  await app
+    .getByRole('button', { name: /^Add an exam/ })
+    .first()
+    .click();
   await sheet(page).getByLabel('Exam name').fill('Finals');
   await sheet(page)
     .getByRole('button', { name: /^Exam date/ })
     .click();
   await sheet(page).locator('.cald button:not([aria-disabled])').last().click();
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(app.getByRole('button', { name: /^Exam, Finals · / })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Exam Finals, / })).toBeVisible();
   // Cancel and Escape each throw away a changed name and date (F review r1b #2).
-  const examRow = app.getByRole('button', { name: /^Exam, Finals · / }),
+  const examRow = app.getByRole('button', { name: /^Exam Finals, / }),
     examText = (await examRow.textContent()) ?? '';
   // Once the saved exam has reached the account. Phase L5: the exam is the study plan's own (its name there; the old
   // single exam fields only follow its date).
@@ -305,27 +313,27 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
     expect(await examOf()).toBe('Finals');
   }
   await expect(app.getByRole('switch', { name: 'Ease training before the exam' })).toBeVisible();
-  await app.getByRole('button', { name: /^Exam, Finals/ }).click();
+  await examRow.click();
   await sheet(page)
     .getByRole('button', { name: /^Exam date/ })
     .click();
   await sheet(page).getByRole('button', { name: 'Clear' }).click();
   await expect(sheet(page).getByRole('button', { name: /^Exam date Not set/ })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(app.getByRole('button', { name: 'Exam, None' })).toBeVisible();
   await expect.poll(async () => (await saved(page)).exam).toBe('');
-  // The Plan sheet's way to Goals opens it.
+  // The Plan sheet's way to how long training runs opens Your programme.
+  await page.goto('/#more/track');
   await planRow.click();
-  await sheet(page).getByRole('button', { name: 'How long training runs: Goals' }).click();
+  await sheet(page).getByRole('button', { name: 'How long training runs: Your programme' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your programme' })).toBeVisible();
 });
 
 test('Backup and export: grouped rows, each action as before', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'backuprows@example.com');
   await page.goto('/#more/data');
-  await expect(title(page, 'Backup and export')).toBeVisible();
+  await expect(title(page, 'Backup, export and delete')).toBeVisible();
   const app = page.locator('#app');
   let dl = page.waitForEvent('download');
   await app.getByRole('button', { name: 'Save a backup file' }).click();
@@ -358,14 +366,14 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   const app = page.locator('#app');
   // Train → Programme.
   await goTab(page, 'Exercise');
-  // Phase L4: the Programme row opens the split picker, with the trainer and every programme one row further on.
-  await app.getByRole('button', { name: 'Programme, Your own · 3 days' }).click();
-  await expect(title(page, 'Your split')).toBeVisible();
-  expect(page.url()).toMatch(/#exercise\/split$/);
+  // The tab's last row opens Your programme (14 Dec), with Change programme on it.
+  await app.getByRole('button', { name: 'Your programme, Your own · 3 days' }).click();
+  await expect(title(page, 'Your programme')).toBeVisible();
+  expect(page.url()).toMatch(/#exercise\/programme$/);
   await app.getByRole('button', { name: 'Back to Exercise' }).click();
   await expect(title(page, 'Health')).toBeVisible();
   await expect(here(page)).toHaveText('Exercise');
-  await expect(app.getByRole('button', { name: /^Programme/ })).toBeFocused();
+  await expect(app.getByRole('button', { name: /^Your programme/ })).toBeFocused();
   // Settings → Workouts no longer sends people off to pick one.
   await page.goto('/#more/workouts');
   await expect(title(page, 'Workouts')).toBeVisible();
@@ -397,7 +405,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   // Habits are edited from Today's Habits section too; back returns there, to the same button.
   await goTab(page, 'Today');
   await app.getByRole('button', { name: 'Edit habits' }).click();
-  await expect(title(page, 'Habits')).toBeVisible();
+  await expect(title(page, 'Habits and body')).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
   await expect(app.getByRole('button', { name: 'Edit habits' })).toBeFocused();
 
@@ -430,13 +438,13 @@ test('old addresses and page keys still open the pages, in their new homes', asy
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'oldroutes@example.com');
   for (const [old, now, name, back] of [
-    ['#more/programme', '#exercise/programme', 'Pick a programme', 'Exercise'],
+    ['#more/programme', '#exercise/programme', 'Your programme', 'Exercise'],
     ['#more/mealplan', '#diet/ideas', 'Meal ideas', 'Nutrition'],
     ['#more/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
-    ['#gym/programme', '#exercise/programme', 'Pick a programme', 'Exercise'],
+    ['#gym/programme', '#exercise/programme', 'Your programme', 'Exercise'],
     ['#food/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
-    ['#more/look', '#more/habits', 'Habits', 'Settings'],
-    ['#more/data', '#more/data', 'Backup and export', 'Settings'],
+    ['#more/look', '#more/habits', 'Habits and body', 'Settings'],
+    ['#more/data', '#more/data', 'Backup, export and delete', 'Settings'],
   ] as const) {
     await page.goto(`/${old}`);
     await expect(title(page, name)).toBeVisible();

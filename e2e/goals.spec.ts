@@ -46,11 +46,10 @@ const app = (p: Page) => p.locator('#app');
  *  Goals row; Today's top bar is its name only; Study's week is its plan card's line. */
 async function lineOn(p: Page, tab: 'exercise' | 'study' | 'today'): Promise<Locator> {
   if (tab === 'exercise') {
-    await p.goto('/#you');
-    return p
-      .locator('#app')
-      .getByRole('button', { name: /^Goals/ })
-      .locator('.val');
+    // How long training runs, on Your programme since 14 Dec (You's Goals row went): its section, with "Today: Week n
+    // of N." under the choices for a dated goal.
+    await p.goto('/#exercise/programme');
+    return p.locator('#app section[aria-labelledby="gl-train"]');
   }
   await p.goto(`/#${tab}`);
   return tab === 'study' ? p.locator('#app .plancard .pline > span').first() : p.locator('#app .topbar');
@@ -74,13 +73,11 @@ test('goals: ongoing by default; Settings → Goals makes training dated and bac
   // Ongoing: no "Week 1 of 26", on Exercise or anywhere at the top.
   await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
   await expect(await lineOn(page, 'today')).not.toContainText('Week');
-  await page.goto('/#more');
-  await expect(app(page).getByRole('button', { name: 'Goals, Ongoing' })).toBeVisible();
-  await app(page).getByRole('button', { name: 'Goals, Ongoing' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
-  const training = app(page).getByRole('radiogroup', { name: 'Training' });
+  // How long training runs is on Your programme since 14 Dec (the Goals page went).
+  await page.goto('/#exercise/programme');
+  await expect(page.getByRole('heading', { level: 1, name: 'Your programme' })).toBeVisible();
+  const training = app(page).getByRole('radiogroup', { name: 'How long it runs' });
   await expect(training.getByRole('radio', { name: 'Ongoing' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app(page).getByRole('radiogroup', { name: 'Eating' }).getByRole('radio')).toHaveCount(1);
   // Dated: 12 weeks from this week, with Undo.
   await training.getByRole('radio', { name: '12 weeks' }).click();
   await expect(toast(page)).toContainText('Training: 12 weeks');
@@ -96,8 +93,9 @@ test('goals: ongoing by default; Settings → Goals makes training dated and bac
     .getByRole('button', { name: /^Back to your end date/ })
     .click();
   await expect(training.getByRole('radio', { name: '12 weeks' })).toHaveAttribute('aria-checked', 'true');
-  // Study to the exam: a countdown.
-  const study = app(page).getByRole('radiogroup', { name: 'Study' });
+  // Study to the exam: a countdown (on Plans and exams since 14 Dec).
+  await page.goto('/#more/studyset');
+  const study = app(page).getByRole('radiogroup', { name: 'How long study runs' });
   await study.getByRole('radio', { name: /^Until the exam/ }).click();
   await expect(app(page)).toContainText('Today: 41 days to your exam.');
   // Phase L5 (design), deliberately: the countdown is on the study plan's card, by the exam's name; the top line is
@@ -105,7 +103,7 @@ test('goals: ongoing by default; Settings → Goals makes training dated and bac
   await expect(await lineOn(page, 'study')).toHaveText(/ this week$/);
   await expect(app(page).getByRole('list', { name: /^Exams for / })).toContainText(/Practice Exam\s*in 41 days/);
   // Exercise says training's week (Today no longer does: Phase L1, the owner's decision).
-  await expect(await lineOn(page, 'exercise')).toHaveText(/^Week 1 of 12( · |$)/);
+  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   await expect(await lineOn(page, 'today')).not.toContainText('Week');
   await page.context().close();
 });
@@ -130,15 +128,15 @@ test('a plan from before goals: the one-off note, and "Keep my end date" gives t
   await expect(toast(page)).toContainText('Your end date is kept');
   await expect(note).toHaveCount(0);
   // Exactly the old plan's labels: week 3 of 26, and its block.
-  await expect(await lineOn(page, 'exercise')).toHaveText(/^Week 3 of 26/);
+  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
   await page.goto('/#exercise');
   await expect(page.locator('.traincard')).toContainText('Block 1');
   // Undo brings the note back.
   await page.goto('/#today');
-  await page.goto('/#more/goals');
-  await page.getByRole('radiogroup', { name: 'Training' }).getByRole('radio', { name: 'Ongoing' }).click();
+  await page.goto('/#exercise/programme');
+  await page.getByRole('radiogroup', { name: 'How long it runs' }).getByRole('radio', { name: 'Ongoing' }).click();
   await undo(page);
-  await expect(await lineOn(page, 'exercise')).toHaveText(/^Week 3 of 26/);
+  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
   await page.context().close();
 });
 
@@ -165,21 +163,8 @@ test('a plan from before goals in its lighter week, with a coach store: the note
   expect(c.goals.migrated).toBe(iso(day(2, 12)));
   expect(c.coach.lighter).toContain(iso(day(0, 12)));
   expect(c.coach.dismissed).toEqual({ 'lighter:x': 'kept' });
-  // So this week's sets are one fewer: Exercise's lighter week (it shows today only since Phase L1, so next week's
-  // full sets are no longer on screen to compare; the stored lighter week above is what makes the difference).
-  await goTab(page, 'Exercise');
-  const rows = app(page).locator('li.exrow');
-  await expect(rows.first()).toBeVisible();
-  const shown = await rows.evaluateAll((els) =>
-    els.map((e) => ({
-      n: e.querySelector('b')?.textContent ?? '',
-      sets: Number.parseInt(e.querySelector('.num')?.textContent ?? '', 10),
-    })),
-  );
-  const planned = new Map<string, number>();
-  for (const w of Object.values(c.workouts as Record<string, { items: { n: string; sets: number }[] }>))
-    for (const e of w.items) planned.set(e.n, e.sets);
-  for (const x of shown) expect(x.sets, x.n).toBe(Math.max(1, (planned.get(x.n) ?? 0) - 1));
+  // (So this week's sets are one fewer; the lift days that showed it left the tab on 14 Dec, and the stored lighter
+  // week above is what makes the difference.)
   await page.context().close();
 });
 
@@ -230,12 +215,10 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
     profile((c) => (c.goals = ONGOING)),
   );
   await goTab(page, 'Exercise');
-  // Phase L4: the Programme row opens the split picker; the personal trainer is one row further on.
-  await app(page).getByRole('button', { name: 'Programme, Your own · 3 days' }).click();
-  await app(page)
-    .getByRole('button', { name: /^Personal trainer/ })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Personal trainer' })).toBeVisible();
+  // Your programme, then Change programme: the trainer's questions and the splits, on one page (14 Dec).
+  await app(page).getByRole('button', { name: 'Your programme, Your own · 3 days' }).click();
+  await app(page).getByRole('button', { name: 'Change programme' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Change programme' })).toBeVisible();
   const q = (name: string) => app(page).getByRole('radiogroup', { name });
   const pick = app(page).locator('#tr-pick');
   // Two days: Full body 2.
@@ -269,16 +252,16 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
     await how.getByRole('radio', { name: '12 weeks' }).click();
     await sheet(page).getByRole('button', { name: 'Use Full body 3' }).click();
     await expect(toast(page)).toContainText('Done. Your past workouts are kept.');
-    await expect(app(page).getByRole('button', { name: /^Programme, Full body 3 · 3 days/ })).toBeVisible();
+    await expect(app(page).getByRole('button', { name: /^Your programme, Full body 3 · 3 days/ })).toBeVisible();
   };
   await use();
   // One Undo puts back the workouts and the goal.
   await undo(page);
-  await expect(app(page).getByRole('button', { name: 'Programme, Your own · 3 days' })).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Your programme, Your own · 3 days' })).toBeVisible();
   await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
   await page.goto('/#gym/trainer');
   await use();
-  await expect(await lineOn(page, 'exercise')).toHaveText(/^Week 1 of 12/);
+  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   // Another split with that block running keeps it unless another length is picked (K-int r1a #7).
   await page.goto('/#gym/trainer');
   await app(page).getByRole('button', { name: 'Choose Full body 3' }).click();
@@ -286,7 +269,7 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
   await expect(how.getByRole('radio', { name: /^Keep: ends / })).toHaveAttribute('aria-checked', 'true');
   await sheet(page).getByRole('button', { name: 'Use Full body 3' }).click();
   await expect(toast(page)).toContainText('Done. Your past workouts are kept.');
-  await expect(await lineOn(page, 'exercise')).toHaveText(/^Week 1 of 12/);
+  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   await page.context().close();
 });
 
@@ -325,7 +308,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await expect(ex).toHaveCount(0);
   await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
   await page.goto('/#exercise');
-  await expect(page.getByRole('button', { name: /^Programme, Full body 2 · 2 days/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Your programme, Full body 2 · 2 days/ })).toBeVisible();
   await ctx.close();
 });
 
@@ -374,11 +357,8 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
     /^Five days a week: switch to Upper\/Lower 4\?$/,
   ];
   for (const k of kinds) await expect(card(k)).toHaveCount(1);
-  // The weight shown for hip thrust is last time's: nothing went up by itself.
-  const lowerA = app(page).getByRole('button', { name: /^Fixturelift Alpha/ });
-  await lowerA.click();
-  const hip = app(page).locator('li.exrow', { hasText: 'Hip thrust' });
-  await expect(hip).toContainText('· 40 kg');
+  // (The lift days, with each weight, left the tab on 14 Dec; that a weight never goes up by itself is checked in
+  // test/goals and in workout mode's targets.)
   // Each card: Accept, then Undo puts it back; Not now hides it, and its Undo puts it back too.
   for (const k of kinds) {
     await card(k).getByRole('button', { name: 'Accept' }).click();
@@ -413,7 +393,7 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
     .getByRole('button', { name: 'Accept' })
     .click();
   await expect(card(kinds[1] as RegExp)).toHaveCount(0);
-  await expect(hip).toContainText('· 42.5 kg');
+  await expect(toast(page)).toContainText('Next time: the new weight');
   await page.context().close();
 });
 
@@ -488,7 +468,7 @@ test('the end of a dated goal: once on Today, then on Train; Carry on with Undo,
   await expect(fin).toBeVisible();
   await fin.getByRole('button', { name: 'Run again' }).click();
   await expect(toast(page)).toContainText('Running it again');
-  await expect(await lineOn(page, 'exercise')).toHaveText(/^Week 1 of 12/);
+  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   await page.context().close();
 });
 

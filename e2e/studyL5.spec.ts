@@ -74,7 +74,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
 
   // Its exams, Part A and Part B, on Settings › Plans and exams.
   await openSettings(page);
-  await page.getByRole('button', { name: /^Plans and exams/ }).tap();
+  await page.getByRole('button', { name: /^Study, / }).tap();
   await expect(page.locator('#app')).not.toContainText('Changes apply from today.');
   for (const [name, days] of [
     ['Part A', 40],
@@ -170,7 +170,8 @@ test('the 25/5 timer: a switch on the hero, study parts and breaks, and only stu
   // What a screen reader hears: the hero, its plan chip, its one button and its "···".
   await expect(timer.getByRole('button', { name: 'Plan: Practice Exam' })).toBeVisible();
   await expect(timer.getByRole('button', { name: 'More for the study timer' })).toBeVisible();
-  const pom = timer.getByRole('switch', { name: '25/5 breaks' });
+  // Its name spelled out (combined review, 14 Dec).
+  const pom = timer.getByRole('switch', { name: 'Breaks: 25 min study, 5 min rest' });
   await expect(pom).toHaveAttribute('aria-checked', 'false');
   await pom.tap();
   await expect(pom).toHaveAttribute('aria-checked', 'true');

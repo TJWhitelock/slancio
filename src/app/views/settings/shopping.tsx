@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { fmtD, today } from '../../../shared/model/dates.ts';
 import { AISLE_NAME } from '../../../shared/model/meals.ts';
 import { TickRow } from '../../components/ui.tsx';
-import { amountText, flipShopTick, listText, shopTicks, shoppingList } from '../../lib/shopping.ts';
+import { buyText, flipShopTick, isStaple, listText, shopTicks, shoppingList } from '../../lib/shopping.ts';
 import { toast } from '../../lib/ui.ts';
 import { cfg } from '../../lib/docs.ts';
 import { suggestionsOn } from '../../lib/diet.ts';
@@ -16,7 +16,8 @@ export function Shopping(): ReactNode {
     [got, setGot] = useState(() => shopTicks(today()));
   // From the ticks kept now, so a screen left open past midnight never saves ticks that have run out (I-int r4 #5).
   const flip = (k: string) => setGot(flipShopTick(today(), k));
-  const text = listText(l, (a) => AISLE_NAME[a]);
+  const text = listText(l, (a) => AISLE_NAME[a]),
+    staples = l.aisles.flatMap((a) => a.items.filter((x) => isStaple(x.name)));
   // Share where the phone can; otherwise copy; and if neither works, the text is below to select by hand.
   const copy = async () => {
     try {
@@ -36,30 +37,53 @@ export function Shopping(): ReactNode {
   };
   return (
     <>
-      <NavBar title="Shopping list" />
+      {/* Share is the page's one action, in its bar (combined review, 14 Dec). */}
+      <NavBar
+        title="Shopping list"
+        trailing={
+          l.aisles.length || l.own.length ? (
+            <button type="button" className="textbtn" onClick={() => void copy()}>
+              Share
+            </button>
+          ) : null
+        }
+      />
       <small>
-        For {fmtD(l.from)} to {fmtD(l.to)}: the {l.meals} meal {l.meals === 1 ? 'idea' : 'ideas'} in the next seven
-        days, leaving out days off, meals already logged and eating out. Amounts are for one person and approximate. If
-        you have an allergy, check the label of everything you buy.
+        {fmtD(l.from)} to {fmtD(l.to)}, for one person: amounts rounded up to what is sold. If you have an allergy,
+        check the label of everything you buy.
       </small>
       {l.aisles.length || l.own.length ? (
         <>
-          {l.aisles.map((a) => (
-            <section className="card" key={a.aisle} aria-labelledby={`aisle-${a.aisle}`}>
-              <h2 id={`aisle-${a.aisle}`}>{AISLE_NAME[a.aisle]}</h2>
+          {l.aisles
+            .filter((a) => a.items.some((x) => !isStaple(x.name)))
+            .map((a) => (
+              <section className="card" key={a.aisle} aria-labelledby={`aisle-${a.aisle}`}>
+                <h2 id={`aisle-${a.aisle}`}>{AISLE_NAME[a.aisle]}</h2>
+                <ul className="rows">
+                  {a.items
+                    .filter((x) => !isStaple(x.name))
+                    .map((x) => (
+                      <TickRow
+                        key={x.key}
+                        on={got.has(x.key)}
+                        onTap={() => flip(x.key)}
+                        label={x.name}
+                        sub={buyText(x)}
+                      />
+                    ))}
+                </ul>
+              </section>
+            ))}
+          {staples.length ? (
+            <section className="card" aria-labelledby="aisle-have">
+              <h2 id="aisle-have">You probably have</h2>
               <ul className="rows">
-                {a.items.map((x) => (
-                  <TickRow
-                    key={x.key}
-                    on={got.has(x.key)}
-                    onTap={() => flip(x.key)}
-                    label={x.name}
-                    sub={amountText(x)}
-                  />
+                {staples.map((x) => (
+                  <TickRow key={x.key} on={got.has(x.key)} onTap={() => flip(x.key)} label={x.name} />
                 ))}
               </ul>
             </section>
-          ))}
+          ) : null}
           {l.own.length ? (
             <section className="card" aria-labelledby="aisle-own">
               <h2 id="aisle-own">Your own meals</h2>
@@ -76,9 +100,6 @@ export function Shopping(): ReactNode {
               </ul>
             </section>
           ) : null}
-          <button type="button" className="btn tonal" onClick={() => void copy()}>
-            Copy or share the list
-          </button>
           <details className="card">
             <summary>Show the list as text</summary>
             <textarea className="input" readOnly rows={12} value={text} aria-label="Shopping list as text" />

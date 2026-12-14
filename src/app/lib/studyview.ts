@@ -20,6 +20,7 @@ import { timeline, weekStats } from './dated.ts';
 import type { Item } from './today.ts';
 import { readDay } from './docs.ts';
 import { shortHm } from './words.ts';
+import { studyOn } from './study.ts';
 
 /** The shades' names, for the colour choice (styles.css .sh0 to .sh5 draw them, light and dark). */
 export const SHADE_NAMES = ['Violet', 'Lavender', 'Teal', 'Rust', 'Blue', 'Amber'] as const;
@@ -91,6 +92,15 @@ export function examChip(p: StudyPlan, e: StudyExam, d = todayNow()): ExamChip {
           ? `tomorrow · ${fmtS(e.date)}`
           : `in ${days} days · ${fmtS(e.date)}`;
   return { id: e.id, label: examLabel(p, e), text, days };
+}
+/** The exam pace (combined review, 14 Dec): at the last four weeks' rate, the hours more there will be by an exam
+ *  `days` away ("on pace for 23 h more"); null with nothing studied in those weeks. */
+export function paceText(days: number, t = todayNow()): string | null {
+  let m = 0;
+  for (let i = 0; i < 28; i++) m += studyOn(addD(t, -i));
+  if (m <= 0 || days <= 0) return null;
+  const h = Math.round(((m / 28) * days) / 60);
+  return h > 0 ? `on pace for ${h} h more` : null;
 }
 /** A plan's exams still to come (today included), soonest first: what the Study tab's plan cards show. */
 export const examsToCome = (p: StudyPlan, d = todayNow()): ExamChip[] =>

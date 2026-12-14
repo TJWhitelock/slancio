@@ -99,10 +99,9 @@ test('the length of training is a list of rows with a check (no chips), in Setti
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  // Phase K: how long training runs is a goal now, ongoing or a length.
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Goals/ }).click();
-  const g = page.locator('#app').getByRole('radiogroup', { name: 'Training' });
+  // Phase K: how long training runs is a goal, ongoing or a length; on Your programme since 14 Dec.
+  await page.goto('/#exercise/programme');
+  const g = page.locator('#app').getByRole('radiogroup', { name: 'How long it runs' });
   expect(await g.evaluate((el) => getComputedStyle(el).flexDirection)).toBe('column');
   await expect(g.locator('.chip')).toHaveCount(0);
   for (const r of await g.getByRole('radio').all()) expect((await r.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -150,8 +149,8 @@ test('a pinned favourite is picked from lists in a sheet, and unpinning it can b
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Meal preferences/ }).click();
+  // Settings › Nutrition › Diet › Meal preferences (14 Dec).
+  await page.goto('/#more/mealprefs');
   const sheet = page.locator('#sheet');
   await page.getByRole('button', { name: 'Pin a favourite' }).click();
   await expect(sheet.getByRole('button', { name: 'Pin', exact: true })).toBeDisabled();
@@ -174,7 +173,7 @@ test('copying a day never copies it onto itself', async ({ browser, baseURL }) =
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await openSettings(page);
-  await page.getByRole('button', { name: /^Wake and bed/ }).click(); // Phase L2: the Planner's rows open the week
+  await page.getByRole('button', { name: /^Your week/ }).click(); // Settings' Your week row opens the week (14 Dec)
   await page.getByRole('button', { name: /^Monday/ }).click();
   // Monday is on screen, so "copy to" offers every day but Monday, and nothing until a day is ticked.
   const sheet = page.locator('#sheet');
@@ -198,7 +197,8 @@ test('accordions and settings rows draw their icons, and the back button says wh
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await toTab(page, 'Exercise');
+  // An accordion: Rules for every session, on Your programme (the lift days left the tab on 14 Dec).
+  await page.goto('/#exercise/programme');
   const acc = page.locator('button.acch').first();
   await expect(acc.locator('svg.ic')).toHaveCount(1);
   expect(await acc.evaluate((e) => getComputedStyle(e, '::after').content)).toMatch(/^(none|normal)$/);
@@ -257,9 +257,10 @@ test('an option a plan cannot use is shown greyed out, and taps and arrows pass 
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   await openSettings(page);
-  // Phase L2: Workouts is under Exercise → Weight training.
-  await page.getByRole('button', { name: /^Weight training/ }).click();
-  await page.getByRole('button', { name: /^Workouts\b/ }).click();
+  // Since 14 Dec: Settings → Exercise → Your programme, then a workout.
+  await page.getByRole('button', { name: /^Exercise/ }).click();
+  await page.getByRole('button', { name: /^Your programme/ }).click();
+  await page.locator('#app section[aria-labelledby="pg-wk"]').getByRole('button').first().click();
   // The first exercise of the workout (the exercise list is a grouped list now).
   await page.locator('ul.rows li.row > button.rowbtn').first().click();
   const field = page.getByRole('button', { name: /^Which weeks\b/ });

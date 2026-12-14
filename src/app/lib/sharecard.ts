@@ -23,8 +23,11 @@ import {
   MAX_TOPS,
   MAX_WORKOUTS,
   MAX_KG,
+  MAX_SETS,
   type Share,
+  type Top,
 } from '../../shared/social.ts';
+import { newBests } from './train.ts';
 import { proteinWeek, trackingOn } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { onLocalChange } from './journal.ts';
@@ -68,11 +71,41 @@ function workoutsOf(days: string[]): Card['workouts'] {
   const g = readDay(last).gym,
     // Names are not dated (the owner's rule): a workout shows by the name it has now.
     name = (g && isWorkout(g.choice) ? cardText(cfg().workouts[g.choice]?.name) : cardText(classLabel())) ?? 'Workout',
-    mins = lengthOf(g?.s, g?.e);
+    mins = lengthOf(g?.s, g?.e),
+    // The numbers worth kudos (combined review, 14 Dec): the sets logged, the new bests and the heaviest set. The set
+    // is dropped by filterCard unless "Heaviest lifts" is shared too.
+    lifted = liftDone(last) ? liftNumbers(last) : null;
   return {
     n: Math.min(n, MAX_WORKOUTS),
-    last: { name, d: last, ...(mins >= 1 && mins <= MAX_MINS ? { mins } : {}) },
+    last: {
+      name,
+      d: last,
+      ...(mins >= 1 && mins <= MAX_MINS ? { mins } : {}),
+      ...(lifted?.sets ? { sets: Math.min(lifted.sets, MAX_SETS) } : {}),
+      ...(lifted?.bests ? { bests: Math.min(lifted.bests, MAX_TOPS) } : {}),
+      ...(lifted?.best ? { best: lifted.best } : {}),
+    },
   };
+}
+
+/** A workout's sets logged (a weight or reps), its new bests, and its heaviest set (then most reps): not timed holds. */
+function liftNumbers(d: string): { sets: number; bests: number; best: Top | null } {
+  const names = exerciseNames(),
+    timed = new Set([...knownExercises()].filter(([, x]) => x.u === 'sec').map(([id]) => id));
+  let sets = 0,
+    best: Top | null = null;
+  for (const [id, list] of Object.entries(readDay(d).gym?.sets ?? {})) {
+    for (const x of list) {
+      const w = x?.w ?? 0,
+        r = x?.r ?? 0;
+      if (w > 0 || r > 0) sets++;
+      if (timed.has(id) || !(w > 0 && w <= MAX_KG && r >= 1 && r <= MAX_REPS)) continue;
+      const name = cardText(names[id]);
+      if (name && (!best || w > best.w || (w === best.w && r > best.r)))
+        best = { name, w: Math.round(w * 100) / 100, r };
+    }
+  }
+  return { sets, bests: newBests(d).length, best };
 }
 
 /** The heaviest set of each lift this week (then the most reps at that weight), in the order first done. Sets with no

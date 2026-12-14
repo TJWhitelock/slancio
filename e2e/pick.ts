@@ -42,12 +42,12 @@ export async function pickDate(page: Page, label: string, iso: string): Promise<
   await expect(cal).toHaveCount(0);
 }
 
-/** On Settings → Targets and dates: sets the exam's date in the Exam sheet (the calendar is a step in it) and saves. */
+/** On Settings → Study (Plans and exams, 14 Dec): sets the first exam's date in the Exam sheet (the calendar is a step
+ *  in it), or adds one, and saves. */
 export async function setExamDate(page: Page, iso: string): Promise<void> {
-  await page
-    .locator('#app')
-    .getByRole('button', { name: /^Exam,/ })
-    .click();
+  const app = page.locator('#app'),
+    exam = app.getByRole('button', { name: /^Exam / }).first();
+  await ((await exam.count()) ? exam : app.getByRole('button', { name: /^Add an exam/ }).first()).click();
   await pickDate(page, 'Exam date', iso);
   await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('#sheet')).toHaveCount(0);

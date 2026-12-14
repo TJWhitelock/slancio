@@ -351,7 +351,7 @@ function Notices(): ReactNode {
 }
 
 const SETUP_LINE: Record<string, string> = {
-  exercise: 'Pick a programme and your days',
+  exercise: 'Your programme and days',
   study: 'Hours a week and your exam date',
   diet: 'Your diet and a protein target',
   planner: 'Work, waking and when you train',

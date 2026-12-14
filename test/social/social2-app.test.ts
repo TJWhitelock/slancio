@@ -96,6 +96,34 @@ describe('building the card: only positives', () => {
     });
     expect(buildCard(SHARE_DEFAULTS, TODAY).workouts?.last.name).toBe('Barre');
   });
+  it('the last workout’s sets, new bests and heaviest set (combined review, 14 Dec); the set only with lifts shared', () => {
+    useDocs({}, plan);
+    const [a, b] = (cfg().workouts.lowerA?.items ?? []).map((x) => x.id);
+    expect(a && b).toBeTruthy();
+    useDocs(
+      {
+        [addD(WEEK, 1)]: lift('lowerA', { [a as string]: [{ w: 40, r: 8 }], [b as string]: [{ w: 20, r: 10 }] }),
+        [TODAY]: lift('lowerA', {
+          [a as string]: [{ w: 45, r: 8 }, { w: 45, r: 6 }, {}],
+          [b as string]: [
+            { w: 20, r: 10 },
+            { w: 20, r: 12 },
+          ],
+        }),
+      },
+      plan,
+    );
+    const last = buildCard(ALL, TODAY).workouts?.last;
+    expect(last?.sets).toBe(4);
+    expect(last?.bests).toBeGreaterThanOrEqual(1);
+    expect(last?.best).toMatchObject({ w: 45, r: 8 });
+    // What I share filters the best set out unless "Heaviest lifts" is on.
+    expect(buildCard({ ...ALL, tops: false }, TODAY).workouts?.last.best).toBeUndefined();
+    expect(buildCard({ ...ALL, tops: false }, TODAY).workouts?.last.sets).toBe(4);
+    // A class has no sets: none of the three.
+    useDocs({ [TODAY]: { gym: { choice: 'pilates', done: true } } }, plan);
+    expect(Object.keys(buildCard(ALL, TODAY).workouts?.last ?? {}).sort()).toEqual(['d', 'name']);
+  });
   it('training not tracked that day: not counted', () => {
     useDocs({ [WEEK]: lift('lowerA', {}) }, (c) => {
       plan(c);

@@ -41,6 +41,8 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
   // Up to three different ready-made weeks (a week that would repeat another isn't shown twice), none with meat, fish
   // or peanuts; the label-check warning is always there.
+  // Behind "Ready-made weeks" (14 Dec: This week | Ready-made weeks).
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Ready-made weeks' }).click();
   const weeks = page.locator('section.card', { has: page.getByRole('button', { name: 'Use this week' }) });
   await expect(weeks.first()).toBeVisible();
   expect(await weeks.count()).toBeGreaterThanOrEqual(2);
@@ -50,8 +52,10 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   // Use the first week: each day's meal is pinned, so Eat shows today's from it; Undo puts it back.
   // The pins, as the Settings row counts them: Undo must put them back as they were (I-int r1b #9).
   const pins = async (): Promise<string | null> => {
-    await page.goto('/#more');
-    const v = await page.getByRole('button', { name: /^Meal preferences/ }).getAttribute('aria-label');
+    // Meal preferences is a row of Settings → Nutrition → Diet (14 Dec).
+    await page.goto('/#more/diettype');
+    const row = page.getByRole('button', { name: /^Meal preferences/ }),
+      v = (await row.locator('.val').count()) ? await row.locator('.val').innerText() : null;
     await page.goto('/#food/ideas');
     await expect(weeks.first()).toBeVisible();
     return v;

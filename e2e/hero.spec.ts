@@ -58,7 +58,8 @@ test('late in the day, the top card says what is still open, one thing at a time
   await hadIdea(page); // past day one
   // An exam date, so the top card has its fullest set of lines.
   await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // The exam is on Study's Plans and exams (Targets and dates went on 14 Dec).
+  await page.getByRole('button', { name: /^Study/ }).click();
   const exam = new Date(monday(12, 0).getTime() + 40 * 864e5);
   await setExamDate(
     page,

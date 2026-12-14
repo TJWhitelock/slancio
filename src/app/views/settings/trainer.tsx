@@ -2,14 +2,12 @@
 // and every split as a card with its trade-offs (Phase L4: the prebuilt splits of splits.ts, and "Your own"). It only suggests: nothing changes until a split is chosen, and then a
 // sheet asks whether it carries on with no end date (the default) or runs for a block of weeks, with Undo after.
 // Pick a programme (the full list of programmes) is one row away. Set-up's training step uses the same questions.
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import { answers } from '../../lib/coaching.ts';
 import { go, openSheet } from '../../lib/ui.ts';
-import { RadioGrid, RowBtn } from '../../components/ui.tsx';
-import { NavBar } from '../../components/NavBar.tsx';
-import { Clipboard } from '../../components/icons.tsx';
-import { Choices, Group, Tile } from './parts.tsx';
+import { RadioGrid } from '../../components/ui.tsx';
+import { Choices } from './parts.tsx';
 import type { Level, Place } from '../../../shared/model/programmes.ts';
 import {
   cleanAnswers,
@@ -84,6 +82,7 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
       <Q label="Days a week you can train">
         <RadioGrid
           label="Days a week you can train"
+          className="seg tap"
           items={[2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }))}
           value={a.days}
           onPick={(days) => put({ days })}
@@ -247,37 +246,4 @@ export function onChooseSplit(a: Answers): (id: SplitId) => void {
     }
     go('more', 'own');
   };
-}
-
-export function Trainer(): ReactNode {
-  const [a, setA] = useState<Answers>(startAnswers);
-  return (
-    <>
-      <NavBar title="Personal trainer" />
-      <p className="m0">
-        Five questions, and the trainer suggests a split that fits your week. Nothing changes until you choose one.
-      </p>
-      <small>
-        General guidance for healthy adults, not personal medical advice. If you are pregnant, have a health condition,
-        an injury or pain, check with your GP or a physiotherapist first. Stop and swap any exercise that hurts.
-      </small>
-      <section className="card">
-        <TrainerQuestions a={a} set={setA} />
-      </section>
-      <SplitChoice a={a} onChoose={onChooseSplit(a)} />
-      <Group id="tr-all">
-        <RowBtn
-          title="All programmes"
-          lead={
-            <Tile>
-              <Clipboard />
-            </Tile>
-          }
-          chevron
-          opener="page-programme"
-          onClick={() => go('more', 'programme')}
-        />
-      </Group>
-    </>
-  );
 }

@@ -3,14 +3,12 @@
 import type { ReactNode } from 'react';
 import { blkText, blockRanges, weeksText } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';
-import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
-import { PROGRAMMES } from '../../../shared/model/programmes.ts';
+import { openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, EditRow, RowBtn } from '../../components/ui.tsx';
 
 import { NavBar } from '../../components/NavBar.tsx';
-import { Clipboard, Plus } from '../../components/icons.tsx';
-import { Group, Tile } from './parts.tsx';
+import { Plus } from '../../components/icons.tsx';
 
 export function Workouts(): ReactNode {
   const c = cfg(),
@@ -20,20 +18,6 @@ export function Workouts(): ReactNode {
   return (
     <>
       <NavBar title="Workouts" />
-      <Group id="wk-prog">
-        <RowBtn
-          title="Programme"
-          value={<span className="clip">{PROGRAMMES[c.settings.prog]?.name ?? 'Your own'}</span>}
-          lead={
-            <Tile>
-              <Clipboard />
-            </Tile>
-          }
-          chevron
-          opener="page-programme"
-          onClick={() => go('more', 'programme')}
-        />
-      </Group>
       <ChoiceRows label="Workout" className="group">
         {keys.map((k) => (
           <RowBtn
@@ -90,7 +74,7 @@ export function Workouts(): ReactNode {
         {/* Training's dated goal names the blocks (r1b #3); with no end date there are none. */}
         {blockRanges()
           .map((r, i) => `Block ${i + 1} is ${weeksText(r)}.`)
-          .join(' ') || 'Blocks come with a dated training goal (Settings, Goals).'}
+          .join(' ') || 'Blocks come with a dated training goal (Your programme, How long it runs).'}
       </small>
     </>
   );

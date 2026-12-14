@@ -152,7 +152,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
 /** Saves "Your own" split as edited. When it is the split in use, its workouts go into the plan from today too. */
 export function saveOwn(cfg: Cfg, own: OwnSplit, today: string): PlanChange {
   const c = cleanOwn(own);
-  if (!c) return { ok: false, problem: 'Your split needs at least one day.' };
+  if (!c) return { ok: false, problem: 'Your own split needs at least one day.' };
   const bad = check(c);
   if (bad) return { ok: false, problem: bad };
   if (exerciseOf(cfg).plan?.split?.id === 'own') return chooseSplit(cfg, { id: 'own', own: c }, today);

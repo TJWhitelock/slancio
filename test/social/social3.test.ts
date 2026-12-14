@@ -175,6 +175,7 @@ type Post = {
   given: boolean;
   comments: number;
   own: boolean;
+  latest?: { name: string; text: string };
 };
 const feed = async (who: Who): Promise<Post[]> => {
   const r = await api(who, '/api/social/feed');
@@ -588,5 +589,71 @@ describe('deleting', () => {
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM comments').all())).not.toContain(ALEX);
     expect(sqlite.prepare('SELECT COUNT(*) AS n FROM comments').get()).toEqual({ n: 0 });
     expect((await samsWorkout().catch(() => null)) ?? null).toBeNull();
+  });
+});
+
+describe('posts worth kudos (combined review, 14 Dec): three numbers, the best set, the latest comment', () => {
+  const rich = (): Card => {
+    const c = full();
+    c.workouts = {
+      n: 3,
+      last: { name: 'Lower A', d: c.week, mins: 52, sets: 18, bests: 2, best: { name: 'Hip thrust', w: 45, r: 8 } },
+    };
+    return c;
+  };
+  it('a workout post carries its sets, new bests and best set', async () => {
+    await samShares();
+    expect((await putCard(SAM, rich())).status).toBe(200);
+    expect((await samsWorkout()).data).toEqual({
+      name: 'Lower A',
+      mins: 52,
+      sets: 18,
+      bests: 2,
+      best: { name: 'Hip thrust', w: 45, r: 8 },
+    });
+  });
+  it('the best set only with "Heaviest lifts" (tops) on, now: switched off, it goes from posts already made', async () => {
+    await samShares({ ...ALL, tops: false });
+    await putCard(SAM, rich());
+    expect((await samsWorkout()).data).toEqual({ name: 'Lower A', mins: 52, sets: 18, bests: 2 });
+    await share(SAM, ALL);
+    await putCard(SAM, rich());
+    expect((await samsWorkout()).data.best).toEqual({ name: 'Hip thrust', w: 45, r: 8 });
+    await share(SAM, { ...ALL, tops: false });
+    expect((await samsWorkout()).data.best).toBeUndefined();
+    expect((await samsWorkout()).data.sets).toBe(18);
+  });
+  it('refuses a card with numbers out of range or anything extra on the workout', async () => {
+    await samShares();
+    for (const bad of [
+      { sets: 0 },
+      { sets: 501 },
+      { sets: 2.5 },
+      { bests: 0 },
+      { bests: 11 },
+      { best: { name: 'Squat', w: 0, r: 5 } },
+      { best: { name: 'Squat', w: 80, r: 0 } },
+      { best: { name: 'Squat', w: 80, r: 5, note: 'x' } },
+      { best: { name: '@sam', w: 80, r: 5 } },
+      { notes: 'x' },
+    ]) {
+      const c = full();
+      c.workouts = { n: 3, last: { name: 'Lower A', d: c.week, ...bad } as never };
+      expect((await putCard(SAM, c)).status, JSON.stringify(bad)).toBe(400);
+    }
+  });
+  it('the feed shows each post’s latest comment that the viewer may see, by name only', async () => {
+    await samShares();
+    await follows(KIM, SAM, 'sam_p', 'kim_r');
+    const pid = (await samsWorkout()).pid;
+    expect((await samsWorkout()).latest).toBeUndefined();
+    await comment(ALEX, pid, 'Good work');
+    await comment(KIM, pid, 'Strong session');
+    expect((await samsWorkout()).latest).toEqual({ name: 'Kim', text: 'Strong session' });
+    // Alex blocks Kim: Alex sees their own comment as the latest; Sam still sees Kim's.
+    await act(ALEX, 'block', 'kim_r');
+    expect((await samsWorkout()).latest).toEqual({ name: 'Alex', text: 'Good work' });
+    const s = (await feed(SAM)).find((p) => p.kind === 'w') as Post;
+    expect(s.latest).toEqual({ name: 'Kim', text: 'Strong session' });
   });
 });

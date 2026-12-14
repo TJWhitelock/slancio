@@ -94,7 +94,8 @@ test('today’s door: a game played to its end (and again), its reward, and the 
   await huntAll(page);
   await page.getByRole('button', { name: 'Open door 9' }).tap();
   await expect(page.getByText(stampOf(9))).toBeVisible();
-  await expect(page.getByText('It’s in your Logbook.')).toBeVisible();
+  // The Logbook went (14 Dec): nothing points to it.
+  await expect(page.getByText(/Logbook/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
   // Back at the doors, the focus is on the door played; its name says what is behind it.
   await expect(page.getByRole('button', { name: `Door 9, opened: ${stampOf(9)}` })).toBeFocused();
@@ -229,7 +230,7 @@ test('Back from a game or a reward goes to the doors, with the focus on the door
   await page.context().close();
 });
 
-test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Advent’s too', async ({
+test('Seasonal fun off hides Today’s card and You’s Advent row; on again, the stamp is still behind its door', async ({
   browser,
   baseURL,
 }) => {
@@ -254,22 +255,16 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
   await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
 
-  // The Logbook, You's second view (the owner's navigation, 11 Dec; a page of You in Phase L1): the Advent stamp
-  // earned stays.
+  // With Seasonal fun off, You's Progress has no Advent row (it moved there from the Logbook, 14 Dec).
   await page.getByRole('button', { name: 'You', exact: true }).tap();
-  // With Seasonal fun off, You has no Advent row either.
   await expect(page.getByRole('button', { name: /^Advent calendar/ })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Logbook' }).tap();
-  await expect(page.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true');
-  const list = page.locator('ul.stamps');
-  await expect(list.getByText(stampOf(9))).toBeVisible();
-  await expect(list.getByText('9 Dec')).toBeVisible();
-  // With Seasonal fun off there is no way into the calendar from here.
-  await expect(page.getByRole('button', { name: 'Advent calendar' })).toHaveCount(0);
 
-  // Back on: Today's card for door 10. (Settings is You's gear.)
+  // Back on: You's Advent row, and the stamp earned is still behind door 9. (Settings is You's gear.)
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('switch', { name: 'Seasonal fun' }).tap();
+  await page.getByRole('button', { name: 'Done' }).tap();
+  await page.getByRole('button', { name: /^Advent calendar/ }).tap();
+  await expect(page.getByRole('button', { name: `Door 9, opened: ${stampOf(9)}` })).toBeVisible();
   await toTab(page, 'Today');
   await expect(await adventCard(page, 10)).toBeVisible();
   await page.context().close();

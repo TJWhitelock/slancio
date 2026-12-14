@@ -1,5 +1,5 @@
-// Settings, opened from the gear in the You tab's top bar (the owner's navigation, 11 Dec; from You's Settings row in Phase L1): grouped rows that show their
-// current value and open a page, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
+// Settings, opened from the gear in the You tab's top bar (the owner's navigation, 11 Dec): one row per area, each
+// opening the one page with all its settings (combined review, 14 Dec), then the app, your data, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
 // lib/ui.ts. Pick a programme, meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
 import type { ReactNode } from 'react';
 import { RowBtn } from '../../components/ui.tsx';
@@ -9,41 +9,28 @@ import {
   Bell,
   Book,
   Calendar,
-  Clipboard,
   Clock,
   Contrast,
   Download,
   Dumbbell,
-  Flag,
-  Footprints,
-  Heart,
   LogOut,
-  Moon,
   Repeat,
   Shield,
   Sliders,
-  Lightbulb,
   Sparkle,
-  Target,
-  Trash,
   User,
   Utensils,
 } from '../../components/icons.tsx';
-import { loadIdeaPrefs } from '../../lib/mealweek.ts';
-import type { Cfg } from '../../../shared/model/types.ts';
 
-/** How many favourites are pinned (a pin can cover several days). */
-const pinCount = (c: Cfg): number => loadIdeaPrefs(c).prefs.pins.length;
 import { cfg } from '../../lib/docs.ts';
 import { go, openSheet, PAGES, type Sheet, ui } from '../../lib/ui.ts';
 
-import { Targets } from './targets.tsx';
 import { WorkPage, workValue } from './work.tsx';
 import { Schedule, Weekday } from './schedule.tsx';
 import { MealPrefs } from './mealprefs.tsx';
 import { Programme } from './programme.tsx';
-import { Trainer } from './trainer.tsx';
-import { GoalsPage, goalsValue } from './goals.tsx';
+import { ProgrammePage } from '../train/Programme.tsx';
+import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
 import { Meals } from './meals.tsx';
 import { Look } from './look.tsx';
@@ -65,16 +52,14 @@ import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
 import { AdventPage } from '../Advent.tsx';
-import { FindPeoplePage, FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
+import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { seasonalOn } from '../../lib/rewards.ts';
 import * as A from '../../lib/actions.ts';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { DietType } from './diet.tsx';
-import { Cardio, cardioValue, plannerValues, plansValue, stepsValue, Weights, weightsValue } from './groups.tsx';
+import { Cardio, plansValue } from './groups.tsx';
 import { areaOn, displayName, SETUP_AREAS } from '../../lib/areas.ts';
-import { DIET_NAME, dietNow, suggestionsOn } from '../../lib/diet.ts';
-import { today } from '../../../shared/model/dates.ts';
 
 /** A row that opens page `k`, with its icon and current value. */
 function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string; opener?: string }): ReactNode {
@@ -134,10 +119,6 @@ function values(): Record<string, string> {
     areas = SETUP_AREAS.filter((a) => areaOn(a, c)).length;
   return {
     track: `${areas} of ${SETUP_AREAS.length} areas`,
-    mealprefs: pinCount(c) ? `${pinCount(c)} pinned` : '',
-    meals: `${s.protein} g protein`,
-    // The week of the plan moved to the Goals row (Phase K): it shows only for a dated goal.
-    goals: goalsValue(),
     habits: s.track.habits ? `${c.habits.length} ${c.habits.length === 1 ? 'habit' : 'habits'}` : 'Off',
     appearance: appearanceText(),
   };
@@ -150,73 +131,27 @@ function values(): Record<string, string> {
  */
 function Hub(): ReactNode {
   const v = values(),
-    c = cfg(),
-    s = c.settings,
-    pl = plannerValues();
+    c = cfg();
   return (
     <>
       <SettingsBar />
       <KeptCard at="settings" />
-      {areaOn('exercise', c) ? (
-        <Group id="st-ex" title="Exercise">
-          <PageRow k="weights" icon={<Dumbbell />} value={weightsValue()} />
-          <PageRow k="cardio" icon={<Heart />} value={cardioValue()} />
-          <SheetRow
-            title="Steps"
-            icon={<Footprints />}
-            value={stepsValue()}
-            sheet={{ k: 'setting', key: 'steps' }}
-            opener="set-steps"
-          />
-        </Group>
-      ) : null}
-      {areaOn('study', c) ? (
-        <Group id="st-study" title="Study">
-          <PageRow k="studyset" icon={<Book />} value={plansValue()} />
-        </Group>
-      ) : null}
-      {areaOn('diet', c) ? (
-        <Group id="st-diet" title="Nutrition">
-          <PageRow k="diettype" title="Diet" icon={<Utensils />} value={DIET_NAME[dietNow(c)]} />
-          <SwitchRow
-            id="st-ideas"
-            title="Meal suggestions"
-            icon={<Lightbulb />}
-            on={suggestionsOn(c, today())}
-            flip={() => A.setMealSuggestions(!suggestionsOn(c, today()))}
-          />
-          {s.track.food === 'meals' ? <PageRow k="mealprefs" icon={<Sliders />} value={v.mealprefs} /> : null}
-          <PageRow k="meals" icon={<Clipboard />} value={v.meals} />
-        </Group>
-      ) : null}
-      {areaOn('planner', c) ? (
-        <Group id="st-planner" title="Planner">
-          {/* Phase L3: the work hours' own page (the same each week, a rota, or changing every week). */}
-          <PageRow k="work" icon={<Clock />} value={workValue()} />
-          <PageRow k="schedule" title="Wake and bed" icon={<Moon />} value={pl.day} opener="page-wake" />
-          {s.track.train ? (
-            <PageRow
-              k="schedule"
-              title="Gym and class times"
-              icon={<Dumbbell />}
-              value={pl.gym}
-              opener="page-gymtimes"
-            />
-          ) : null}
-          {/* Plan week is Today's top bar's (13 Dec: the one way in; this is for settings). */}
-        </Group>
-      ) : null}
-      <Group id="st-plan" title="Your plan">
+      {/* One row per area (combined review, 14 Dec), each opening the one page with all its settings. */}
+      <Group id="st-areas" title="Your plan">
+        {areaOn('exercise', c) ? <PageRow k="exercise" icon={<Dumbbell />} value={exerciseValue()} /> : null}
+        {areaOn('diet', c) ? <PageRow k="nutrition" icon={<Utensils />} value={nutritionValue()} /> : null}
+        {areaOn('study', c) ? <PageRow k="studyset" title="Study" icon={<Book />} value={plansValue()} /> : null}
+        {areaOn('planner', c) ? (
+          <PageRow k="schedule" icon={<Clock />} value={workValue()} opener="page-yourweek" />
+        ) : null}
+        <PageRow k="habits" title="Habits and body" icon={<Repeat />} value={v.habits} />
         <PageRow k="track" icon={<Sliders />} value={v.track} />
-        <PageRow k="targets" icon={<Target />} />
-        <PageRow k="goals" icon={<Flag />} value={v.goals} />
       </Group>
       {/* Said once, here, for every plan setting (13 Dec): it was on seven pages. */}
       <small className="foot">Changes apply from today. Days gone by keep what they had.</small>
       <Group id="st-app" title="App">
-        <PageRow k="habits" icon={<Repeat />} value={v.habits} />
-        <PageRow k="appearance" icon={<Contrast />} value={v.appearance} />
         <PageRow k="notify" icon={<Bell />} />
+        <PageRow k="appearance" icon={<Contrast />} value={v.appearance} />
         <RowBtn
           title="Add to Calendar"
           lead={
@@ -247,6 +182,7 @@ function Hub(): ReactNode {
           sheet={{ k: 'setting', key: 'name' }}
           opener="set-name"
         />
+        {/* Delete all my data lives in Backup, export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />
         {c.copy.guide.length ? <PageRow k="guide" icon={<Book />} /> : null}
@@ -263,18 +199,6 @@ function Hub(): ReactNode {
           opener="signout"
           onClick={() => openSheet({ k: 'signOut' })}
         />
-        <RowBtn
-          title="Delete all my data"
-          bad
-          lead={
-            <Tile>
-              <Trash />
-            </Tile>
-          }
-          haspopup
-          opener="deleteall"
-          onClick={() => openSheet({ k: 'deleteAll' })}
-        />
       </Group>
       <p className="foot">No adverts, no trackers</p>
     </>
@@ -283,8 +207,6 @@ function Hub(): ReactNode {
 
 export function More(): ReactNode {
   switch (ui.morePage) {
-    case 'targets':
-      return <Targets />;
     case 'schedule':
       return <Schedule />;
     case 'weekday':
@@ -294,11 +216,13 @@ export function More(): ReactNode {
     case 'workouts':
       return <Workouts />;
     case 'programme':
+      return <ProgrammePage />;
+    case 'programmes':
       return <Programme />;
-    case 'trainer':
-      return <Trainer />;
-    case 'goals':
-      return <GoalsPage />;
+    case 'exercise':
+      return <ExerciseSettings />;
+    case 'nutrition':
+      return <NutritionSettings />;
     case 'meals':
       return <Meals />;
     case 'habits':
@@ -335,8 +259,6 @@ export function More(): ReactNode {
       return <ExerciseDayPage />;
     case 'dietday':
       return <DietDayPage />;
-    case 'weights':
-      return <Weights />;
     case 'cardio':
       return <Cardio />;
     case 'studyset':
@@ -357,8 +279,6 @@ export function More(): ReactNode {
       return <HistoryPage />;
     case 'friends':
       return <FriendsPage />;
-    case 'findpeople':
-      return <FindPeoplePage />;
     case 'notifications':
       return <NotificationsPage />;
     case 'friend':

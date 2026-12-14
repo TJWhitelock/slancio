@@ -63,12 +63,8 @@ test('form fields are at least 16 px, so iPhone does not zoom in on them', async
   await page.locator('#sheet').getByText('Type what you had').click();
   await expectFieldsBigEnough(page);
   await page.keyboard.press('Escape');
-  await page.goto('/#more');
-  await page
-    .getByRole('button', { name: /Targets/ })
-    .first()
-    .click();
-  // Targets are rows now; each opens a sheet with its one field.
+  // The food targets are on Settings → Nutrition (14 Dec); each row opens a sheet with its one field.
+  await page.goto('/#more/nutrition');
   await page.getByRole('button', { name: /^Protein a day/ }).click();
   await expectFieldsBigEnough(page);
   await page.context().close();

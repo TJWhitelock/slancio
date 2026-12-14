@@ -635,8 +635,8 @@ describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
   it('shows figures as number tiles, shared with Today', () => {
     // Phase L5 (design), deliberately: Study's figures are each study plan's card (its own target and exams), not
     // tiles of one target and one exam.
-    for (const f of ['views/Food.tsx', 'views/Progress.tsx', 'views/today/Hero.tsx'])
-      expect(src(f), f).toContain('<NumberTiles');
+    // Nutrition says its carbs, fat and fibre in the hero's line since 14 Dec (no tiles to open).
+    for (const f of ['views/Progress.tsx', 'views/today/Hero.tsx']) expect(src(f), f).toContain('<NumberTiles');
     expect(src('views/Study.tsx')).toContain('className="plans"');
     expect(src('views/Progress.tsx')).not.toMatch(/className="tile"|<Chips\b/);
   });

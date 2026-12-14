@@ -97,6 +97,9 @@ for (const [width, user] of [
     // Work: a rota of weeks (How it repeats, Weeks in the rota, Week of the rota) and a day's Working / Day off.
     await openSettings(page);
     await app(page)
+      .getByRole('button', { name: /^Your week/ })
+      .tap();
+    await app(page)
       .getByRole('button', { name: /^Work, / })
       .tap();
     await app(page)
@@ -109,15 +112,16 @@ for (const [width, user] of [
     // Your split: Days a week, and once a split is chosen, Easier week.
     await toTab(page, 'Exercise');
     await app(page)
-      .getByRole('button', { name: /^Programme, / })
+      .getByRole('button', { name: /^Your programme, / })
       .tap();
-    await expect(app(page).locator('.navbar h1')).toHaveText('Your split');
-    await segTall(app(page).getByRole('radiogroup', { name: 'Days a week' }));
+    await app(page).getByRole('button', { name: 'Change programme' }).tap();
+    await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
+    await segTall(app(page).getByRole('radiogroup', { name: 'Days a week you can train' }));
     await app(page).getByRole('button', { name: 'Choose Full body 3' }).tap();
     await sheet(page).getByRole('button', { name: 'Use Full body 3' }).tap();
     await expect(page.locator('#toast')).toContainText('Done. Your past workouts are kept.');
     await app(page)
-      .getByRole('button', { name: /^Programme, / })
+      .getByRole('button', { name: /^Your programme, / })
       .tap();
     await segTall(app(page).getByRole('radiogroup', { name: 'Easier week' }));
     await page.context().close();

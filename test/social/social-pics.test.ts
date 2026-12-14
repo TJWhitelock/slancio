@@ -402,7 +402,7 @@ describe('who sees it: whoever may see your profile', () => {
     );
     expect(other.status).toBe(403);
     expect(other.headers.get('Clear-Site-Data')).toBeNull();
-    // Delete all my data says the same.
+    // Delete all my data's own answer doesn't.
     await saveMonth(ALEX);
     const d = await worker.fetch(
       new Request(`${HOST}/api/docs`, {
@@ -416,7 +416,23 @@ describe('who sees it: whoever may see your profile', () => {
       env,
     );
     expect(d.status).toBe(200);
-    expect(d.headers.get('Clear-Site-Data')).toBe('"cache"');
+    // Not on the delete's own answer (hotfix, 14 Dec): Chrome can hold an answer until the cache is cleared, which
+    // left "Deleting…" up for minutes on a phone. The app asks /api/forget for it afterwards, apart.
+    expect(d.headers.get('Clear-Site-Data')).toBeNull();
+    // The app then asks /api/forget with the account's new name from that answer: it clears the cache.
+    const after = await worker.fetch(
+      new Request(`${HOST}/api/forget`, {
+        method: 'POST',
+        headers: {
+          'cf-access-jwt-assertion': jwt[ALEX] as string,
+          Origin: HOST,
+          'X-Slancio-Account': (JSON.parse(await d.text()) as { user: string }).user,
+        },
+      }),
+      env,
+    );
+    expect(after.status).toBe(200);
+    expect(after.headers.get('Clear-Site-Data')).toBe('"cache"');
   });
   it('has a budget of its own, roomy enough for a long list', async () => {
     await three();

@@ -236,7 +236,7 @@ export function App(): ReactNode {
           ? 0
           : w === 'more/' || /^more\/(week|trends|body)/.test(w)
             ? 1
-            : /^more\/(findpeople|friend)$/.test(w)
+            : /^more\/friend$/.test(w)
               ? 3
               : // Notifications under a post opened from it (13 Dec), so going to the post slides on.
                 w === 'more/notifications'

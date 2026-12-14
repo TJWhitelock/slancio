@@ -95,8 +95,8 @@ describe('charts never made up', () => {
 });
 
 describe('a timed hold and the day pages', () => {
-  it('a timed hold never shows a weight', () => {
-    expect(src('views/train/Home.tsx')).toContain("tg.w != null && e.u !== 'sec'");
+  it('the lift days (and their weights) left the tab for Your programme (14 Dec)', () => {
+    expect(src('views/train/Home.tsx')).not.toContain('Your lift days');
   });
   it('a day page’s address without its day opens the tab, today', () => {
     expect(parseHash('#more/exday')).toMatchObject({ tab: 'gym', settings: false, date: DAY });

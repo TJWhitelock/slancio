@@ -598,6 +598,8 @@ export function MealRow(p: {
   part?: boolean;
   ideas?: ReturnType<typeof mealIdeas> | undefined;
   readOnly?: boolean;
+  /** Meal ideas' week (combined review, 14 Dec): the meal's name and its idea, with no tick (nothing to tick ahead). */
+  compact?: boolean;
 }): ReactNode {
   // After a shuffle, the new idea is read out (a polite status), as the button itself says nothing new (I-int r1a #4).
   // Kept with the day it was for, so moving to another day says nothing (I-int r2 #7).
@@ -630,7 +632,8 @@ export function MealRow(p: {
       : idea
         ? idea.out
           ? 'Eating out'
-          : line(idea.n, idea.note)
+          : // Each meal says its protein (combined review, 14 Dec), the measure Nutrition counts.
+            line(idea.n, idea.note, idea.p > 0 ? `${idea.p} g protein` : '')
         : // Meal suggestions off (Phase L6): only "not logged", with no idea and no "nothing fits".
           'quiet' in r
           ? undefined
@@ -649,11 +652,11 @@ export function MealRow(p: {
       ) : (
         <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={open}>
           <At at={at} />
-          <TickBox on={!!logged} />
+          {p.compact && !logged ? null : <TickBox on={!!logged} />}
           <span className="lbl">
             <span className="what">
               {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick. */}
-              {logged ? logged.n : when ? name : `${name} · not logged${past ? '' : ' yet'}`}
+              {logged ? logged.n : when || p.compact ? name : `${name} · not logged${past ? '' : ' yet'}`}
             </span>
             <Meta area="eat" sub={sub} />
           </span>

@@ -248,26 +248,27 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
         ],
   );
   if (gen === null) return changedElsewhere();
+  // No Clear-Site-Data here (hotfix, 14 Dec): Chrome can hold this answer until the whole cache is cleared, which kept
+  // "Deleting…" up for minutes on a phone. The app asks /api/forget for it afterwards, apart.
   return {
-    res: clearCache(
-      json(200, {
-        ok: true,
-        deleted,
-        user: accountTag(user, gen),
-        ...restoreOffer(forever ? null : await keptUntil(db, user)),
-      }),
-    ),
+    res: json(200, {
+      ok: true,
+      deleted,
+      user: accountTag(user, gen),
+      ...restoreOffer(forever ? null : await keptUntil(db, user)),
+    }),
     reason: forever ? 'deleted all data for good' : 'deleted all data, kept 7 days',
   };
 }
 
 /** Tells the browser to drop its HTTP cache for this site: other people's profile pictures (cached a few minutes,
- *  pics.ts) go at once on sign-out and on Delete all my data. */
+ *  pics.ts) go at once on sign-out and after Delete all my data (both through /api/forget, asked apart). */
 function clearCache(res: Response): Response {
   res.headers.set('Clear-Site-Data', '"cache"');
   return res;
 }
-/** POST /api/forget: the app's sign-out asks this first (Cloudflare's sign-out page is not ours to add a header to). */
+/** POST /api/forget: the app's sign-out asks this first (Cloudflare's sign-out page is not ours to add a header to),
+ *  and Delete all my data after the delete. */
 function forget(request: Request, url: URL, user: string): ApiResult {
   const bad = checkWrite(request, url, user);
   if (bad) return bad;

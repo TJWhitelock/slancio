@@ -1,5 +1,5 @@
 // Social (the approved designs): Friends, from You's top bar (#friends), with a line for each person you follow from
-// their weekly card; Find people (#friends/find); and someone's profile (#friends/p/<handle>): before you follow them,
+// their weekly card and a search box (Find people's page went, 14 Dec); and someone's profile (#friends/p/<handle>): before you follow them,
 // their name and Request to follow; once they approve you, their week as they choose to share it (stage 2). People
 // find each other by name or @handle and ask to follow; each one is approved.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -20,6 +20,7 @@ import {
   markSeen,
   retrySocial,
   type Person,
+  postFigures,
   postWords,
   social,
   socialAct,
@@ -89,8 +90,15 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   }, [auto]);
   return (
     <section className="card" aria-labelledby="fr-choose">
-      <h2 id="fr-choose">Choose your @handle</h2>
-      {auto ? null : <small>Then follow people and see their posts here.</small>}
+      <h2 id="fr-choose">{auto ? 'Choose your @handle' : 'A small, private feed'}</h2>
+      {auto ? null : (
+        // What it is before you join (combined review, 14 Dec): what can be shared, what never is, and who sees it.
+        <ul className="frwhat">
+          <li>Share finished workouts, study targets and exams, only the ones you switch on.</li>
+          <li>Never your weight, body, meals or notes.</li>
+          <li>Only people you approve see your posts.</li>
+        </ul>
+      )}
       <button
         type="button"
         className="btn self-start"
@@ -202,8 +210,12 @@ export function FeedTab(): ReactNode {
   ) : !s.me ? (
     <ChooseHandle auto={false} />
   ) : (
-    // Just the posts (stage 4): requests waiting are in the bell, and on Friends.
-    <Feed />
+    // The posts, with requests waiting at the top so they can be answered here (combined review, 14 Dec); they are in
+    // the bell and on Friends too.
+    <>
+      <Requests />
+      <Feed />
+    </>
   );
 }
 
@@ -252,10 +264,7 @@ export function FriendsPage(): ReactNode {
               </span>
             </span>
           </section>
-          <button type="button" className="frsearch" data-opener="fr-find" onClick={() => go('more', 'findpeople')}>
-            <Search />
-            <span>Search by name or @handle</span>
-          </button>
+          <PeopleSearch />
           <Requests />
           {/* The people (layout D: the posts are on Home's Feed now). */}
           <Lists following={s.following} followers={s.followers} cards={s.cards} />
@@ -285,24 +294,24 @@ function PostActions({ p, onComments }: { p: FeedPost; onComments?: () => void }
         onClick={() => void giveKudos(p.pid, !p.given).then((r) => r !== true && toast(r))}
       >
         <Kudos on={p.given} />
-        <span className="num">{p.kudos}</span>
+        <span aria-hidden="true">Kudos{p.kudos ? <span className="num"> · {p.kudos}</span> : null}</span>
       </button>
       {onComments ? (
         <button
           type="button"
           className="postact"
-          aria-label={`Comments, ${p.comments}`}
+          aria-label={`Comment, ${p.comments}`}
           data-opener={`fr-post-${p.pid}`}
           onClick={onComments}
         >
           <Bubble />
-          <span className="num">{p.comments}</span>
+          <span aria-hidden="true">Comment{p.comments ? <span className="num"> · {p.comments}</span> : null}</span>
         </button>
       ) : (
         <span className="postact">
           <Bubble />
           <span className="num">{p.comments}</span>
-          <span className="sr"> comments</span>
+          <span> {p.comments === 1 ? 'comment' : 'comments'}</span>
         </span>
       )}
     </div>
@@ -311,7 +320,8 @@ function PostActions({ p, onComments }: { p: FeedPost; onComments?: () => void }
 
 /** A post: who, when, what (a workout, the study target, an exam or plan), and its kudos and comments. */
 function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
-  const w = postWords(p);
+  const w = postWords(p),
+    fg = postFigures(p);
   const who = p.own ? 'You' : p.name;
   return (
     <article className="card post" aria-label={`${who}: ${w.title}`}>
@@ -346,7 +356,29 @@ function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
           {w.sub ? <small>{w.sub}</small> : null}
         </span>
       </div>
+      {fg.figs.length ? (
+        // The numbers worth kudos (combined review, 14 Dec): sets, time, new bests.
+        <dl className="postfigs">
+          {fg.figs.map((x) => (
+            <div key={x.l}>
+              <dt>{x.l}</dt>
+              <dd className="num">{x.v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {fg.best ? (
+        <p className="postbest">
+          <b>Best:</b> <span className="num">{fg.best}</span>
+        </p>
+      ) : null}
       <PostActions p={p} {...(page ? {} : { onComments: () => openPost(p.pid) })} />
+      {!page && p.latest ? (
+        <p className="postlast">
+          <span className="sr">Latest comment: </span>
+          <b>{p.latest.name}</b> {p.latest.text}
+        </p>
+      ) : null}
     </article>
   );
 }
@@ -384,28 +416,14 @@ function Feed(): ReactNode {
         </small>
       </section>
     );
-  const t = today(),
-    group = (p: FeedPost): string =>
-      p.d === t ? 'Today' : wkStart(p.d) === wkStart(t) ? 'Earlier this week' : 'Earlier';
-  const groups: [string, FeedPost[]][] = [];
-  for (const p of f) {
-    const g = group(p),
-      last = groups[groups.length - 1];
-    if (last && last[0] === g) last[1].push(p);
-    else groups.push([g, [p]]);
-  }
+  // One list, newest first: each post says its own day, so no Today / Earlier headings over them (combined review).
   return (
     <>
-      {groups.map(([g, ps], n) => (
-        <section key={g} className="postgrp" aria-labelledby={`fr-g-${n}`}>
-          <h2 className="over" id={`fr-g-${n}`}>
-            {g}
-          </h2>
-          {ps.map((p) => (
-            <PostCard key={p.pid} p={p} />
-          ))}
-        </section>
-      ))}
+      <section className="postgrp" aria-label="Posts">
+        {f.map((p) => (
+          <PostCard key={p.pid} p={p} />
+        ))}
+      </section>
       {social.feedMore ? (
         <button
           type="button"
@@ -693,15 +711,15 @@ function StateButton(p: { f: Found; big?: boolean; onState?: (s: Standing) => vo
   );
 }
 
-/** Find people: at least two characters, looked up a moment after typing stops. */
-export function FindPeoplePage(): ReactNode {
+/** Friends' search (decision 6A, 14 Dec: the Find people page went): at least two characters, looked up a moment
+ *  after typing stops. Feed's magnifying glass opens Friends with this box focused, so the keyboard is up. */
+function PeopleSearch(): ReactNode {
   const [q, setQ] = useState(''),
     [results, setResults] = useState<Found[] | null>(null),
     [why, setWhy] = useState(''),
     seq = useRef(0),
     box = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!social.loaded) void loadSocial();
     // From Feed's search button: the box has the focus, so the keyboard is up (ui.ts focusAfter leaves it there).
     if (takeTypeNext() && box.current) {
       box.current.focus();
@@ -747,62 +765,55 @@ export function FindPeoplePage(): ReactNode {
             : 'No one found');
   return (
     <>
-      <NavBar title="Find people" />
-      {social.loaded && !social.me && !social.paused ? (
-        <ChooseHandle />
-      ) : (
-        <>
-          <div className="frfind">
-            <Search />
-            <input
-              ref={box}
-              type="search"
-              aria-label="Search by name or @handle"
-              placeholder="Search by name or @handle"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="search"
-              maxLength={40}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          {q.trim() && query === null ? (
-            <small className="frhint">
-              {looksLikeEmail(q) ? 'Search by name or @handle, not email' : 'Type at least two characters'}
-            </small>
-          ) : null}
-          <p className="sr" role="status">
-            {said}
-          </p>
-          {why ? <p className="err">{why}</p> : null}
-          {shown.length ? (
-            <div className="list group frresults">
-              {shown.map((f) => (
-                <div className="row frrow" key={f.handle}>
-                  <button
-                    type="button"
-                    className="frwho"
-                    data-opener={`fr-p-${f.handle}`}
-                    aria-label={`${f.name}, @${f.handle}`}
-                    onClick={() => openFriend(f.handle)}
-                  >
-                    <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="sm" />
-                    <span className="lbl">
-                      <span className="what clip">{f.name}</span>
-                      <small className="clip">@{f.handle}</small>
-                    </span>
-                  </button>
-                  <StateButton f={f} onState={(st) => setState(f.handle, st)} />
-                </div>
-              ))}
+      <div className="frfind">
+        <Search />
+        <input
+          ref={box}
+          type="search"
+          aria-label="Search by name or @handle"
+          placeholder="Search by name or @handle"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
+          maxLength={40}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      {q.trim() && query === null ? (
+        <small className="frhint">
+          {looksLikeEmail(q) ? 'Search by name or @handle, not email' : 'Type at least two characters'}
+        </small>
+      ) : null}
+      <p className="sr" role="status">
+        {said}
+      </p>
+      {why ? <p className="err">{why}</p> : null}
+      {shown.length ? (
+        <div className="list group frresults">
+          {shown.map((f) => (
+            <div className="row frrow" key={f.handle}>
+              <button
+                type="button"
+                className="frwho"
+                data-opener={`fr-p-${f.handle}`}
+                aria-label={`${f.name}, @${f.handle}`}
+                onClick={() => openFriend(f.handle)}
+              >
+                <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="sm" />
+                <span className="lbl">
+                  <span className="what clip">{f.name}</span>
+                  <small className="clip">@{f.handle}</small>
+                </span>
+              </button>
+              <StateButton f={f} onState={(st) => setState(f.handle, st)} />
             </div>
-          ) : results && query !== null ? (
-            <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
-          ) : null}
-        </>
-      )}
+          ))}
+        </div>
+      ) : results && query !== null ? (
+        <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
+      ) : null}
     </>
   );
 }

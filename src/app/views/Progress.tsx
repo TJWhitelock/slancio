@@ -52,8 +52,8 @@ const RANGES: { v: Range; l: string }[] = [
   { v: 'all', l: 'All' },
 ];
 
-/** A tiny trend line for one lift (no axes; the numbers beside it carry the meaning). */
-function Spark({ pts }: { pts: number[] }): ReactNode {
+/** A tiny trend line for one lift (no axes; the numbers beside it carry the meaning). Also Nutrition's Body card. */
+export function Spark({ pts }: { pts: number[] }): ReactNode {
   if (pts.length < 2) return <span className="spark" aria-hidden="true" />;
   const lo = Math.min(...pts),
     hi = Math.max(...pts),
@@ -345,7 +345,8 @@ function Stats(): ReactNode {
       {/* An area whose tab is hidden (switched off) keeps its chart here while it has data (the owner's rule, I-int r4;
           L1 r1b #2): the lifts and the food by week live on their tabs otherwise. */}
       {!tr.train && on.train ? <LiftsSection trends /> : null}
-      {tr.food === 'off' && on.food ? <MacroSection trends /> : null}
+      {/* The food by week is here since 14 Dec (Nutrition keeps today and this week). */}
+      {on.food ? <MacroSection trends /> : null}
       {on.habits ? (
         <Sec id="bb-h" title="Brisk minutes by week">
           {bb.some((x) => x.v > 0) ? (
@@ -619,7 +620,7 @@ export function Trends(): ReactNode {
 /** Exercise's progress (Phase L1, from Progress's Trends): each lift's best set over its range (a month, three, all),
  *  with its line and the change since its first session. On Trends (`trends`) when Exercise's tab is hidden, over
  *  Trends' own range. */
-export function LiftsSection({ trends = false }: { trends?: boolean }): ReactNode {
+export function LiftsSection({ trends = false, max = 6 }: { trends?: boolean; max?: number }): ReactNode {
   const t = today(),
     range = trends ? ui.range : ui.areaRange;
   // About today, so only with today on show (the tab is always on today; the past-figures test draws other days).
@@ -634,7 +635,7 @@ export function LiftsSection({ trends = false }: { trends?: boolean }): ReactNod
         <>
           {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
           <ul className="lifts" role="list">
-            {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
+            {(showAll ? lifts : lifts.slice(0, max)).map((l) => (
               <li key={l.id}>
                 <span className="ln">{l.name}</span>
                 <Spark pts={l.pts} />
@@ -655,7 +656,7 @@ export function LiftsSection({ trends = false }: { trends?: boolean }): ReactNod
               </li>
             ))}
           </ul>
-          {lifts.length > 6 ? (
+          {lifts.length > max ? (
             <RowLink expanded={showAll} onClick={() => toggleOpen('pg-lifts', showAll)}>
               {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
             </RowLink>

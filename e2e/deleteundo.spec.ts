@@ -75,9 +75,13 @@ const sheet = (page: Page) => page.locator('#sheet');
 const app = (page: Page) => page.locator('#app');
 const card = (page: Page) => page.getByRole('region', { name: /^Your old data can be restored until/ });
 
-/** Settings hub → "Delete all my data" → "Delete all data": the page reloads into set-up. */
+/** Settings → Backup, export and delete → "Delete all my data" → "Delete all data": the page reloads into set-up. */
 async function deleteAll(page: Page): Promise<void> {
   await openSettings(page);
+  // Delete all my data is in Backup, export and delete only (14 Dec).
+  await app(page)
+    .getByRole('button', { name: /^Backup, export and delete/ })
+    .click();
   await app(page).getByRole('button', { name: 'Delete all my data' }).click();
   await expect(sheet(page).getByRole('heading', { name: 'Delete all data' })).toBeVisible();
   await Promise.all([
@@ -109,6 +113,10 @@ test('delete keeps you signed in, lands on set-up with Restore, and Restore brin
   expect(before.restore).toBeUndefined();
 
   await openSettings(page);
+  // Delete all my data is in Backup, export and delete only (14 Dec).
+  await app(page)
+    .getByRole('button', { name: /^Backup, export and delete/ })
+    .click();
   await app(page).getByRole('button', { name: 'Delete all my data' }).click();
   const s = sheet(page);
   // The owner's words, with the backup offered right there.
@@ -186,6 +194,10 @@ test('Restore after a new set-up says so, keeps what it replaced, and can be und
   await expect(app(page).locator('.youprof')).toContainText('Newname');
   // Deleting again now would keep this data and erase the older kept copy: the sheet says so first.
   await openSettings(page);
+  // Delete all my data is in Backup, export and delete only (14 Dec).
+  await app(page)
+    .getByRole('button', { name: /^Backup, export and delete/ })
+    .click();
   await app(page).getByRole('button', { name: 'Delete all my data' }).click();
   await expect(sheet(page)).toContainText(
     `The older data you could restore until ${inAWeek()} is erased for good, and this is kept in its place.`,
@@ -200,6 +212,10 @@ test('"Delete for good now": from the delete sheet, and from the card, each with
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'delforever@example.com', { plan: 'profile' });
   await openSettings(page);
+  // Delete all my data is in Backup, export and delete only (14 Dec).
+  await app(page)
+    .getByRole('button', { name: /^Backup, export and delete/ })
+    .click();
   await app(page).getByRole('button', { name: 'Delete all my data' }).click();
   await sheet(page).getByRole('button', { name: 'Delete for good now' }).click();
   await expect(sheet(page).getByRole('heading', { name: 'Delete for good now' })).toBeVisible();
@@ -316,6 +332,9 @@ test('at 320px: the sheets and the card fit, targets are 44px, and the focus and
     }
   };
   await openSettings(page);
+  await app(page)
+    .getByRole('button', { name: /^Backup, export and delete/ })
+    .click();
   const opener = app(page).getByRole('button', { name: 'Delete all my data' });
   await opener.click();
   // A dialog named by its title, with the focus in it.

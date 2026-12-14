@@ -231,7 +231,8 @@ function RewardCard({ door }: { door: Door }): ReactNode {
   const body = ((): { over: string; title: string; line?: string; small?: string; action?: ReactNode } => {
     switch (r.kind) {
       case 'stamp':
-        return { over: 'A stamp', title: `${r.label} stamp`, small: 'It’s in your Logbook.' };
+        // The Logbook went (14 Dec): the stamp stays behind its door.
+        return { over: 'A stamp', title: `${r.label} stamp` };
       case 'meal':
         return { over: 'A festive meal idea', title: r.title, small: 'Vegetarian.' };
       case 'fact':
@@ -253,7 +254,7 @@ function RewardCard({ door }: { door: Door }): ReactNode {
         };
       }
       case 'treat':
-        return { over: r.label, title: r.text, small: 'Your Christmas Day stamp is in your Logbook.' };
+        return { over: r.label, title: r.text };
     }
   })();
   const emoji = r.kind === 'stamp' || r.kind === 'treat' ? r.emoji : doorEmoji(r);

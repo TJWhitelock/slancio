@@ -103,12 +103,12 @@ describe('the bell', () => {
 });
 
 describe('Feed’s top bar (the owner, 13 Dec)', () => {
-  it('search, the bell and Friends, in that order, once you have a handle; only Friends before', async () => {
+  it('search (which opens Friends, 14 Dec) and the bell once you have a handle; only Friends before', async () => {
     const { setUi } = await import('../../src/app/lib/ui.ts');
     setUi({ tab: 'feed', settings: false, morePage: null });
     _setSocialForTest({ ...ME, unseen: 0 });
     const labels = (h: string) => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
-    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Find people', 'Notifications', 'Friends']);
+    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Search people', 'Notifications']);
     _setSocialForTest({ ...ME, me: null });
     expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Friends']);
   });

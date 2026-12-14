@@ -29,24 +29,24 @@ export function bellWords(x: BellItem): { what: string; sub: string } {
   return { what: 'New comment', sub: x.text ? `${x.name}${on}: “${x.text}”` : `${x.name} commented${on}` };
 }
 
-/** Set by Feed's search button: Find people opens with the keyboard up, ready to type (the owner, 13 Dec). */
+/** Set by Feed's search button: Friends opens with its search box focused, the keyboard up (13 Dec; 14 Dec). */
 let typeNext = false;
 export function takeTypeNext(): boolean {
   const t = typeNext;
   typeNext = false;
   return t;
 }
-/** The magnifying glass on Feed's top bar: Find people, ready to type. */
+/** The magnifying glass on Feed's top bar: Friends, with its search ready to type (decision 6A, 14 Dec). */
 export function FindButton(): ReactNode {
   return (
     <button
       type="button"
       className="iconbtn"
-      aria-label="Find people"
+      aria-label="Search people"
       data-opener="tb-find"
       onClick={() => {
         typeNext = true;
-        go('more', 'findpeople');
+        go('more', 'friends');
       }}
     >
       <Search />
