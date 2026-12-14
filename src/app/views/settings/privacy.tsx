@@ -10,6 +10,37 @@ export function Privacy(): ReactNode {
   return (
     <>
       <NavBar title="Privacy" />
+      {/* Five rows to read first (combined review, 14 Dec); the full text follows. */}
+      <section className="card" aria-labelledby="pv-sum">
+        <h2 id="pv-sum">In short</h2>
+        <dl className="privsum">
+          <div>
+            <dt>What is kept</dt>
+            <dd>Your plan, what you log and your sign-in email.</dd>
+          </div>
+          <div>
+            <dt>Who can see it</dt>
+            <dd>You, and the person who runs this Slancio (through Cloudflare, which hosts it).</dd>
+          </div>
+          <div>
+            <dt>What followers see</dt>
+            <dd>
+              Only what you switch on in What I share, once you approve them. Others see only your name and picture.
+            </dd>
+          </div>
+          <div>
+            <dt>Never shared</dt>
+            <dd>Your email, weight, measurements and meals. No adverts or trackers.</dd>
+          </div>
+          <div>
+            <dt>Deleting</dt>
+            <dd>
+              In Backup, export and delete. Erased after 7 days (or at once); Cloudflare's backups keep it up to about
+              30 days more.
+            </dd>
+          </div>
+        </dl>
+      </section>
       <section className="card">
         <h2>What is kept</h2>
         <small>
@@ -31,19 +62,27 @@ export function Privacy(): ReactNode {
         <small>
           The @handle and display name you choose, your profile picture if you add one, who you follow or have asked to
           follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name or
-          @handle and see only your name, @handle, initial and picture. The people you approve as followers also see
-          what you switch on in What I share, and nothing else: a card for the week that your phone makes from your data
-          and sends to the database, with your finished workouts, your top sets, whether you hit your study target or
-          finished a plan or an exam, and how many days you hit your protein target. The database keeps that card and
-          your switches. Nothing is shared until you switch it on and save, and your weight, measurements and meals are
-          never shared. From that card come posts in your followers' feed (a finished workout, the week's study target
-          hit, a plan or exam finished), kept for 8 weeks, with the kudos and comments your followers give them. You can
-          delete any of your posts, any comment on them while they're shared, and your own comments anywhere. When you
-          delete a post, the database keeps a fingerprint of which post it was for 8 weeks (not what it said), so it
-          isn't posted again. Nobody is shown your email address. Someone you block isn't told, and neither of you can
-          find the other. If you block someone, the block stays even if they delete their account. If someone blocked
-          you, that block stays after you delete. When you change your handle, the database keeps the handle you gave
-          up, for 30 days, so nobody else can take it straight away.
+          @handle and see only your name, @handle, initial and picture.
+        </small>
+        <small>
+          The people you approve as followers also see what you switch on in What I share, and nothing else: a card for
+          the week that your phone makes from your data and sends to the database, with your finished workouts, your top
+          sets, whether you hit your study target or finished a plan or an exam, and how many days you hit your protein
+          target. The database keeps that card and your switches. Nothing is shared until you switch it on and save, and
+          your weight, measurements and meals are never shared.
+        </small>
+        <small>
+          From that card come posts in your followers' feed (a finished workout, the week's study target hit, a plan or
+          exam finished), kept for 8 weeks, with the kudos and comments your followers give them. You can delete any of
+          your posts, any comment on them while they're shared, and your own comments anywhere. When you delete a post,
+          the database keeps a fingerprint of which post it was for 8 weeks (not what it said), so it isn't posted
+          again.
+        </small>
+        <small>
+          Nobody is shown your email address. Someone you block isn't told, and neither of you can find the other. If
+          you block someone, the block stays even if they delete their account. If someone blocked you, that block stays
+          after you delete. When you change your handle, the database keeps the handle you gave up, for 30 days, so
+          nobody else can take it straight away.
         </small>
         <h2>Where</h2>
         <small>

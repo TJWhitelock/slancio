@@ -24,6 +24,8 @@ export type Sheet =
       /** 'add' is Today's add button: the ways of adding to the day on screen. */
       k:
         | 'add'
+        /** Today's "This day" (combined review, 14 Dec): the day off, editing the weekday and the period switch. */
+        | 'day'
         | 'dayOff'
         | 'logStudy'
         | 'mfp'
@@ -412,7 +414,10 @@ export function parseHash(hash: string): Route | null {
     // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is. So
     // does a profile its handle. Friends and Find people open over You, as from their own addresses.
     const n = pageName(h.slice(5)),
-      p = dayPageOf(n) || n === 'friend' || n === 'friendpost' ? null : n,
+      bare = dayPageOf(n);
+    // A day page with no day (#more/exday) is the tab itself, today (combined review, 14 Dec), not the Settings hub.
+    if (bare) return { tab: bare, settings: false, morePage: null, workout: false, date: today() };
+    const p = n === 'friend' || n === 'friendpost' ? null : n,
       home = p ? TAB_PAGES[p] : undefined;
     if (p === 'friends' || p === 'findpeople' || p === 'notifications')
       return friendRoute(p === 'friends' ? 'friends' : p === 'findpeople' ? 'friends/find' : 'friends/notifications');

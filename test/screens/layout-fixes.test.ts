@@ -85,7 +85,8 @@ describe('r1b #1: a day other than today opens on a page of its own in Exercise 
     // Not a day, another tab's day, or a page without its day: nothing (or the hub, for an old Settings address).
     for (const h of ['#exercise/day/2026-02-30', '#exercise/day/x', '#study/day/2026-11-18', '#today/day/2026-11-18'])
       expect(parseHash(h), h).toBeNull();
-    expect(parseHash('#more/exday')).toEqual({ settings: true, morePage: null });
+    // A day page's address with no day opens its tab, today (combined review, 14 Dec).
+    expect(parseHash('#more/exday')).toMatchObject({ tab: 'gym', settings: false, morePage: null });
     setUi({ settings: true, morePage: 'exday' });
     expect(backTitle()).toBe('Today');
   });

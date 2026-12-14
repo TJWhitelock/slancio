@@ -42,7 +42,8 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   await expect(here(page)).toHaveText('Today');
   // The page is titled Home (layout D), on Today; under it, the hero leads with "Start here" on day one, and after that with the next
   // thing to do (or a line saying the day is clear).
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
+  // Today says its day (combined review, 14 Dec).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
   // Day one: "Start here" leads, with what is on now under it (and that row marked in the schedule).
   const hero = page.locator('.todayhero');
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Start here');
@@ -173,7 +174,7 @@ test('a visible title on each tab, in a top bar with no line and no initial; no 
     // The bottom tab's name (Home, Health or Study); the segment says which.
     const h1 = head.getByRole('heading', {
       level: 1,
-      name: t === 'Today' ? 'Home' : t === 'Study' ? 'Study' : 'Health',
+      name: t === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ : t === 'Study' ? 'Study' : 'Health',
     });
     await expect(h1).toBeVisible();
     expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);

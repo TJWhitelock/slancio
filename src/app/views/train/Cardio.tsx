@@ -305,6 +305,9 @@ export function CardioFixedPage(): ReactNode {
             Add a fixed session
           </button>
         </>
+      ) : !p && !readOnly ? (
+        // Reached by its address with no cardio plan yet: never a blank page (combined review, 14 Dec).
+        <p className="m0 hsub">No cardio plan yet. Set one up in Cardio plan.</p>
       ) : null}
     </>
   );

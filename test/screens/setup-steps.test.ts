@@ -62,7 +62,6 @@ const fresh = (more: (c: Cfg) => void = () => {}): void =>
 
 beforeAll(async () => {
   await load('views/setup/AreaSetup.tsx', 'AreaSetup');
-  await load('views/setup/AreaSetup.tsx', 'SetupNudge');
   await load('views/settings/index.tsx', 'More');
   await load('views/You.tsx', 'YouTab');
   await load('components/Tabs.tsx', 'Tabs');
@@ -562,14 +561,14 @@ describe('areas switched off and on again', () => {
   });
 });
 
-describe('Today’s nudge', () => {
-  it('lists each area still to set up, quietly, and hides for good', () => {
+describe('Today’s set-up card (combined review, 14 Dec)', () => {
+  it('lists each area still to set up and hides for good', () => {
     fresh();
-    const h = html('SetupNudge');
-    for (const x of ['Exercise', 'Study', 'Nutrition', 'Planner']) expect(h, x).toContain(`>Finish setting up ${x}<`);
-    expect(html('Today')).toContain('Finish setting up Nutrition');
+    const h = html('Today');
+    expect(h).toContain('Set up your plan');
+    for (const x of ['Exercise', 'Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
     A.hideSetupNudge();
-    expect(html('SetupNudge')).toBe('');
+    expect(html('Today')).not.toContain('Set up your plan');
     // The cards stay on their tabs.
     expect(needsSetup('diet')).toBe(true);
   });

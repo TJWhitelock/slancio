@@ -46,16 +46,16 @@ describe('the week grid', () => {
 });
 
 describe('the week targets', () => {
-  it('lists days on plan and each area switched on with a target, done against planned', () => {
+  it('lists each area switched on with a target, done against planned (days on plan went, 14 Dec)', () => {
     setup({ [WS]: { t: { 'mon-study': { m: 90, k: 'study', l: 'Study' } } } });
     const t = weekTargets(WS);
-    expect(t.map((x) => x.k)).toEqual(['plan', 'lifts', 'class', 'study', 'protein', 'brisk']);
+    expect(t.map((x) => x.k)).toEqual(['lifts', 'class', 'study', 'protein', 'brisk']);
     expect(t.find((x) => x.k === 'study')).toMatchObject({ done: 90, of: 300, unit: 'min' });
     expect(t.find((x) => x.k === 'lifts')).toMatchObject({ done: 0, of: 3 });
   });
   it('leaves out what is switched off or has no target', () => {
     setup({}, { train: false, study: false, food: 'off', habits: false });
-    expect(weekTargets(WS).map((x) => x.k)).toEqual(['plan']);
+    expect(weekTargets(WS).map((x) => x.k)).toEqual([]);
   });
 });
 
@@ -84,8 +84,8 @@ describe('the weekly review', () => {
     seed({ [MON]: { gym: { choice: 'lowerA', done: true } }, '2026-11-18': { gym: { choice: 'upper', done: true } } });
     const r = review('2026-11-23', 9);
     expect(r?.win).toBe('Both workouts done.');
-    // Nothing else was done: the weakest is days on plan (0 of 7), the first listed among the zeros.
-    expect(r?.tip).toBe('Make next week a little lighter: switch off or remove what you keep skipping.');
+    // Nothing else was done: the tip is for the weakest area, the first listed among the zeros.
+    expect(r?.tip).toBe('Book next week’s class now, while you think of it.');
   });
   it('is not shown before the plan’s first week', () => {
     seed();
@@ -126,7 +126,7 @@ describe('week plans', () => {
   });
 });
 
-describe('days on plan for any week', () => {
+describe('the weekly score for any week (14 Dec)', () => {
   const MON = '2026-11-16';
   function seed(days: Record<string, Day> = {}) {
     const c = defaultCfg();
@@ -135,25 +135,22 @@ describe('days on plan for any week', () => {
     for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
     _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) }, ...months });
   }
-  it('a past week read from its Monday counts all seven days', () => {
+  it('a past week, read from any of its days, is the same week: days off take protein days out of the target', () => {
     seed({ '2026-11-17': { off: 'Holiday' }, '2026-11-18': { off: 'Holiday' } });
-    expect(weekTargets(MON, '2026-12-01')[0]).toMatchObject({ done: 2, of: 7 });
-    expect(weekTargets('2026-11-22', '2026-12-01')[0]).toMatchObject({ done: 2, of: 7 });
+    const p = (d: string) => weekTargets(d, '2026-12-01').find((x) => x.k === 'protein');
+    expect(p(MON)).toMatchObject({ done: 0, of: 5 });
+    expect(p('2026-11-22')).toMatchObject({ done: 0, of: 5 });
   });
-  it('this week, looking ahead to Friday on Wednesday, counts only up to today', () => {
-    seed({ '2026-11-16': { off: 'Holiday' } });
-    expect(weekTargets('2026-11-20', '2026-11-18')[0]).toMatchObject({ done: 1, of: 2 }); // Mon off, Tue missed
-  });
-  it("Monday's review counts a missed Sunday; Sunday evening's doesn't yet", () => {
+  it("Monday's review and Sunday evening's are of the same week", () => {
     seed({ '2026-11-17': { off: 'Holiday' } });
-    expect(review('2026-11-23', 9)).toMatchObject({ on: 1, of: 7 });
-    expect(review('2026-11-22', 18)).toMatchObject({ on: 1, of: 6 });
+    expect(review('2026-11-23', 9)).toMatchObject({ ws: MON, good: false });
+    expect(review('2026-11-22', 18)).toMatchObject({ ws: MON, good: false });
   });
-  it('no review when nothing was planned', () => {
+  it('no review when nothing had a target', () => {
     const c = defaultCfg();
     c.settings.start = '2026-11-09';
     for (const k of Object.keys(c.schedule)) c.schedule[Number(k)] = [];
-    c.settings.track = { ...c.settings.track, food: 'off', habits: false, weight: false, train: false };
+    c.settings.track = { ...c.settings.track, food: 'off', habits: false, weight: false, train: false, study: false };
     _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) } });
     expect(review('2026-11-23', 9)).toBeNull();
   });
@@ -223,9 +220,9 @@ describe('review and plan details', () => {
     expect(weekTargets(MON, '2026-12-01').find((x) => x.k === 'class')?.label).toBe('Barre classes');
     expect(review('2026-11-23', 9)?.win).toBe('One of one Barre class done.');
   });
-  it('a week still to come has nothing to count yet', () => {
+  it('a week still to come has nothing done yet', () => {
     seed();
-    expect(weekTargets('2026-11-30', '2026-11-25')[0]).toMatchObject({ done: 0, of: 0 });
+    expect(weekTargets('2026-11-30', '2026-11-25').every((x) => x.done === 0)).toBe(true);
   });
   it('away sticks when a day in the week is already a sick day, and leaves the plan alone', () => {
     seed({ '2026-11-21': { off: 'Sick day' } }); // Saturday of that week

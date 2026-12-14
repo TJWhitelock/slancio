@@ -114,9 +114,9 @@ test('real times: a workout at the time it started, "When did you go?" for a tic
   const page = await open(browser, baseURL, 'realtimes@example.com', [18, 20]);
   const sheet = page.locator('#sheet');
   // Meals have no clock time: they sit by part of the day.
-  await expect(row(page, 'Breakfast · morning')).toBeVisible();
-  await expect(timeOf(page, 'Breakfast · morning')).toHaveText('');
-  await expect(timeOf(page, 'Dinner · evening')).toHaveText('');
+  await expect(row(page, 'Breakfast')).toBeVisible();
+  await expect(timeOf(page, 'Breakfast')).toHaveText('');
+  await expect(timeOf(page, 'Dinner')).toHaveText('');
   // A workout started now (18:20) and finished 50 minutes later sits at its real times.
   await toWorkout(page);
   await page.clock.fastForward('50:00');
@@ -140,7 +140,7 @@ test('real times: a workout at the time it started, "When did you go?" for a tic
   const order = await page.locator('ul.timeline > li.row .what').allInnerTexts();
   expect(order.indexOf(MARK.block)).toBeLessThan(order.indexOf('Wake up'));
   // A meal logged: the time it was had, which can be changed in its sheet.
-  await row(page, 'Breakfast · morning').locator('button.rowbtn').tap();
+  await row(page, 'Breakfast').locator('button.rowbtn').tap();
   await sheet.getByRole('button', { name: /^I had the idea/ }).tap();
   await expect(sheet).toBeHidden();
   const bf = row(page, /Breakfast · \d\d:\d\d/);

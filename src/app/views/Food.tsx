@@ -1,26 +1,24 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
+import { dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
 import { SLOTS } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
 import { dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { mealIdeas } from '../lib/ideas.ts';
-import { suggestionsOn } from '../lib/diet.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { cfg, readDay } from '../lib/docs.ts';
-import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
+import { isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
 import { Acc } from '../components/ui.tsx';
-import { Ghost, NumberTiles, type NumTile } from '../components/Charts.tsx';
+import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { MacroSection } from './Progress.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 
-/** The week's protein: a line on how it went, and a bar a day (or a faint example on a new week). */
+/** The week's protein: a line on how it went, and a bar a day (a stub for a day with nothing logged). */
 function ProteinWeek({ d }: { d: string }): ReactNode {
-  const w = proteinWeek(d),
-    empty = w.days.every((x) => x.v == null);
+  const w = proteinWeek(d);
   return (
     <section className="tsec" aria-labelledby="pw-h">
       <div className="secth">
@@ -28,34 +26,13 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
         {w.target > 0 ? <span className="cnt num">{w.target} g a day</span> : null}
       </div>
       <div className="surf">
-        {empty && d >= wkStart(today()) ? (
-          <Ghost
-            line="Each day’s protein shows here as you log it."
-            action={
-              // Adding food is the hero's button; ideas are the next useful step on an empty week (when meals are
-              // planned here: MyFitnessPal mode has no meal ideas).
-              trackingOn(d).food === 'meals' && suggestionsOn(cfg(), d) ? (
-                <button type="button" className="btn sm tonal" onClick={() => go('more', 'mealplan')}>
-                  See meal ideas
-                </button>
-              ) : undefined
-            }
-          >
-            <WeekBars w={{ ...w, days: w.days.map((x, i) => ({ ...x, v: GHOST_PROTEIN[i] ?? 0, ok: false })) }} />
-          </Ghost>
-        ) : (
-          <>
-            <p className="pwline">{weekLine(w)}</p>
-            <WeekBars w={w} />
-          </>
-        )}
+        {/* Never made-up bars (combined review, 14 Dec): the week as it is. */}
+        <p className="pwline">{weekLine(w)}</p>
+        <WeekBars w={w} />
       </div>
     </section>
   );
 }
-
-/** Made-up protein grams for the faint example on a new week. */
-const GHOST_PROTEIN = [70, 95, 85, 105, 90, 100, 80];
 
 /** A bar for each day of the week against the protein target. The bars and the target line share one plot box, so
  *  the line sits exactly at the target whatever the text size. */

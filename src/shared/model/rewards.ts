@@ -15,6 +15,9 @@ const FIRST_WEEK = '2020-01-01';
 /** A generous cap: 30 years of weeks. */
 const MAX_WEEKS = 1600;
 /** What is saved for the good-weeks total: versioned, so a later shape can be told apart. */
+/** A good week: its score (the average of each weekly target's share done) at or above this (the owner, 14 Dec). */
+export const GOOD_WEEK = 0.75;
+
 export interface SavedWeeks {
   v: 1;
   weeks: string[];

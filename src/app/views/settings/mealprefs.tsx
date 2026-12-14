@@ -206,11 +206,21 @@ export function MealPrefs(): ReactNode {
                 aria-pressed={prefs.allergens.includes(a)}
                 onClick={() => toggle(a)}
               >
+                {/* Picked is unmistakable (combined review, 14 Dec): a tick as well as the colour. */}
+                {prefs.allergens.includes(a) ? <span aria-hidden="true">✓ </span> : null}
                 {ALLERGEN_NAME[a]}
               </button>
             ))}
           </div>
         </fieldset>
+        {prefs.allergens.length ? (
+          <p className="m0 num">
+            <b>Leaving out:</b>{' '}
+            {ALLERGENS.filter((a) => prefs.allergens.includes(a))
+              .map((a) => ALLERGEN_NAME[a])
+              .join(', ')}
+          </p>
+        ) : null}
         <small>
           An idea with an allergen you pick is never shown, your own meals included. Ingredients differ between brands,
           so if you have an allergy, always check the label.

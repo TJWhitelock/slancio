@@ -63,7 +63,7 @@ afterEach(() => {
 describe('the tab bar', () => {
   it('marks Home on Today and on Feed, and You on You', () => {
     for (const [tab, on] of [
-      ['today', 'Home'],
+      // Home's Today says the day instead (combined review, 14 Dec): tested in today-e.
       ['feed', 'Home'],
       ['you', 'You'],
     ] as const) {
@@ -94,7 +94,7 @@ describe('the segments under the top bar', () => {
 describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
   it('names the tab, not the segment', () => {
     for (const [tab, title] of [
-      ['today', 'Home'],
+      // Home's Today says the day instead (combined review, 14 Dec): tested in today-e.
       ['feed', 'Home'],
       ['gym', 'Health'],
       ['study', 'Study'],
@@ -107,7 +107,7 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
   });
   it('keeps every shortcut, with Friends now on Feed', () => {
     const want = {
-      today: ['Plan week'],
+      today: ['This day', 'Plan week'],
       // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
       gym: ['Workout history', 'Cardio plan'],

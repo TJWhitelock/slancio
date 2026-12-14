@@ -415,7 +415,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(title(page, 'Week review')).toBeVisible();
   await expect(app.locator('table.weekgrid')).toBeVisible();
   await app.locator('.weekgrid tbody th button').nth(2).click(); // a day to a row since the small fixes (11 Dec)
-  await expect(title(page, 'Home')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })).toBeVisible();
   await expect(here(page)).toHaveText('Today');
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
   // Its own address too, and the old one.
@@ -495,7 +495,7 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await expect(title(page, 'Body log')).toBeVisible();
   await expect(app.getByRole('heading', { name: 'Measurements' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
-  await expect(title(page, 'Home')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })).toBeVisible();
   await expect(here(page)).toHaveText('Today');
   await toTrends(page);
   // The + on the weight chart: a weigh-in, or the whole body log.

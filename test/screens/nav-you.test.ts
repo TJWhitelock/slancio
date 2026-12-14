@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { GROUP_TITLES, groupOf, hashOf, hashTitle, parseHash, setUi, TAB_TITLES, ui } from '../../src/app/lib/ui.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { twelveWeeks, trendRows } from '../../src/app/lib/youview.ts';
-import { addD } from '../../src/shared/model/dates.ts';
+import { addD, fmtD } from '../../src/shared/model/dates.ts';
 import type { Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -79,8 +79,9 @@ describe('the top bar', () => {
     for (const tab of ['today', 'feed', 'gym', 'study', 'food', 'you'] as const) {
       setUi({ tab });
       const h = html('TopBar');
-      // Layout D: the bottom tab's name (Home, Track or You).
-      expect(h, tab).toContain(`<h1 tabindex="-1">${GROUP_TITLES[groupOf(tab)]}</h1>`);
+      // Layout D: the bottom tab's name (Home, Health, Study or You); Today says its day (combined review, 14 Dec).
+      const title = tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)];
+      expect(h, tab).toContain(`<h1 tabindex="-1">${title}</h1>`);
       expect(h, tab).not.toContain('class="sr"');
       expect(h, tab).not.toContain('class="me"');
       expect(h, tab).not.toContain('ctx');
@@ -89,7 +90,7 @@ describe('the top bar', () => {
   it("has each tab's shortcuts", () => {
     const want = {
       // 13 Dec: each shortcut is the one way in; Friends moved from Today to You, then (layout D) to Feed.
-      today: ['Plan week'],
+      today: ['This day', 'Plan week'],
       // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
       gym: ['Workout history', 'Cardio plan'],
@@ -102,13 +103,13 @@ describe('the top bar', () => {
       expect(shortcuts(html('TopBar')), tab).toEqual(labels);
     }
   });
-  it('leaves out Plan week without the Planner (Today then has none), and the ideas and list while meal suggestions are off', () => {
+  it('leaves out Plan week without the Planner (Today then has only This day), and the ideas and list while meal suggestions are off', () => {
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
       c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });
-    expect(shortcuts(html('TopBar'))).toEqual([]);
+    expect(shortcuts(html('TopBar'))).toEqual(['This day']);
     setUi({ tab: 'food' });
     expect(shortcuts(html('TopBar'))).toEqual([]);
   });
@@ -206,9 +207,9 @@ describe('the last 12 weeks', () => {
     // Nobody is counted against before they have logged anything, as in Week review's row below it.
     useDocs();
     expect(label()).toBe('Days done over the last 12 weeks: nothing to count yet');
-    // Then the days on plan are counted.
+    // Then the days mostly done are counted.
     useDocs({ [addD(MON, 28)]: { t: { s: { m: 60, k: 'study', l: 'Study' } } } });
-    expect(label()).toMatch(/^Days done over the last 12 weeks: \d+ of [1-9]\d* days on plan$/);
+    expect(label()).toMatch(/^Days done over the last 12 weeks: \d+ of [1-9]\d* days mostly done$/);
   });
   it('is darker the more of the day is done', () => {
     // Monday's plan has the gym, study and a routine; ticking more of it fills the square more.

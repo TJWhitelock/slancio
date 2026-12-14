@@ -6,7 +6,7 @@
 // rest; see logsource.ts). Nothing here reads the store, the clock or the DOM, so tests can feed in made-up days.
 import { addD, diffD, dow, earlier, hm, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
-import { cleanWeeks } from '../../shared/model/rewards.ts';
+import { cleanWeeks, GOOD_WEEK } from '../../shared/model/rewards.ts';
 import type { Day, GymLog, Settings, Track } from '../../shared/model/types.ts';
 
 /** What the Logbook reads. Each function has the same name and meaning as the app function it stands for. */
@@ -28,6 +28,11 @@ export interface LogSource {
   readDay(d: string): Day;
   /** plan.onPlan: true (a day off counts as on plan), false, or null when nothing was planned. */
   onPlan(d: string): boolean | null;
+  /** dated.weekScore(ws, upTo).pct: the week's score (0 to 1) counting days up to `upTo`, or null when nothing in it had
+   *  a target (the owner, 14 Dec). */
+  weekScore(ws: string, upTo: string): number | null;
+  /** dated.goodFrom(ws, upTo): the first day the week's score reached GOOD_WEEK, counting days up to that day. */
+  goodFrom(ws: string, upTo: string): string | null;
   /** plan.dayCounts (only the day's totals are used). */
   dayCounts(d: string): { done: number; total: number };
   /** plan.liftDone. */
@@ -69,43 +74,53 @@ export function dayMark(src: LogSource, d: string): DayMark {
   return p ? 'on' : d === src.today ? 'open' : 'missed';
 }
 
-/** A good week needs this many of its 7 days on plan. */
-export const GOOD_DAYS = 4;
+export { GOOD_WEEK } from '../../shared/model/rewards.ts';
 
 export interface WeekResult {
   /** The week's Monday. */
   ws: string;
   marks: DayMark[];
-  /** Days on plan so far, and days off so far (both count towards a good week, as onPlan counts them). */
+  /** Days on plan so far, and days off so far. */
   on: number;
   off: number;
-  /** How many days count as enough: 4, or every planned day in a week with fewer than 4 planned. */
-  need: number;
+  /** The week's score so far (0 to 1), or null when nothing in it had a target. */
+  pct: number | null;
   good: boolean;
-  /** The day the week became good, or null. */
+  /** The day the week became good (its score first reached GOOD_WEEK), or null. */
   earned: string | null;
   /** Nothing to do but days off (or nothing planned): no credit, and it never breaks a run. */
   paused: boolean;
 }
-/** One week, Monday to Sunday. It is good once on-plan days and days off reach `need` with at least one day really on
- *  plan (days off alone never make a good week). Only days up to today count, so a week is never good in advance. */
+/** One week, Monday to Sunday. It is good once its score reaches GOOD_WEEK (the owner, 14 Dec: one percentage, not
+ *  days on plan). Only days up to today count, so a week is never good in advance; a week that is all days off, or with
+ *  nothing to aim at, is paused (no credit, and it never breaks a run). */
 export function weekResult(src: LogSource, ws: string): WeekResult {
   const marks = Array.from({ length: 7 }, (_, i) => dayMark(src, addD(ws, i)));
-  const need = Math.min(GOOD_DAYS, marks.filter((m) => m !== 'none').length);
   let on = 0,
-    off = 0,
-    earned: string | null = null;
+    off = 0;
   marks.forEach((m, i) => {
-    const d = addD(ws, i);
-    if (d > src.today) return;
+    if (addD(ws, i) > src.today) return;
     if (m === 'on') on++;
     if (m === 'off') off++;
-    if (!earned && need > 0 && on >= 1 && on + off >= need) earned = d;
   });
-  const busy = marks.some((m, i) => m === 'on' || m === 'missed' || (m === 'open' && addD(ws, i) <= src.today));
+  const end = addD(ws, 6),
+    upTo = earlier(end, src.today),
+    pct = ws > src.today ? null : src.weekScore(ws, upTo),
+    allOff = marks.every((m) => m === 'off' || m === 'none') && off > 0,
+    good = pct !== null && pct >= GOOD_WEEK && !allOff;
   // A week still to come (or today with nothing yet) is open, not paused: it is simply not over.
   const future = marks.some((m, i) => m === 'open' && addD(ws, i) > src.today);
-  return { ws, marks, on, off, need, good: !!earned, earned, paused: !earned && !busy && !future };
+  return {
+    ws,
+    marks,
+    on,
+    off,
+    pct,
+    good,
+    // The day it became good, so the stamp's date stays put as the week goes on (score review #2).
+    earned: good ? (src.goodFrom(ws, upTo) ?? upTo) : null,
+    paused: !good && (pct === null || allOff) && !future,
+  };
 }
 
 /** The first Monday the Logbook looks at: the plan's start week, or the first logged day's if that is earlier. */

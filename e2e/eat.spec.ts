@@ -28,11 +28,11 @@ test('Eat shows protein this week and all five of today’s bars', { tag: '@smok
   const week = page.getByRole('region', { name: 'Protein this week' });
   await expect(week).toBeVisible();
   expect(await week.locator('.pweek li').count()).toBe(7);
-  // A week with nothing logged yet shows a faint example and one line (Phase G); otherwise how it is going.
-  await expect(week.locator('.sample').or(week.locator('.pwline'))).toBeVisible();
-  if (await week.locator('.pwline').count())
-    await expect(week).toContainText(/On target \d+ of \d+ days?|\d+(\.\d)? g so far today/);
-  else await expect(week).toContainText('Each day’s protein shows here as you log it.');
+  // The week as it is, never a made-up example (combined review, 14 Dec): how it is going, in one line.
+  await expect(week.locator('.sample')).toHaveCount(0);
+  await expect(week.locator('.pwline')).toHaveText(
+    /On target \d+ of \d+ days?|\d+(\.\d)? g so far today|Nothing logged yet this week/,
+  );
   // Protein and calories in the hero, carbs, fat and fibre as tiles on request: all five, each with its bar.
   const hero = page.getByRole('region', { name: 'Protein today' });
   await expect(hero).toContainText('Protein today');
@@ -63,7 +63,8 @@ test('meals are a list of ideas with a round tick: logging the idea counts, a sh
   // readers (I-int r1b #9).
   await expect(row.locator('.what')).toHaveText(/^(Breakfast|Lunch|Snack|Dinner) · not logged yet$/);
   await expect(rowBtn).toHaveAccessibleName(/^(Breakfast|Lunch|Snack|Dinner)/);
-  await expect(row).toContainText('Idea: ');
+  // The idea is the row's line (no "Idea:" in front since 14 Dec).
+  await expect(row.locator('small')).toHaveText(/\S/);
   const protein = page.getByRole('region', { name: 'Protein today' }).getByRole('heading', { level: 2 });
   const before = await protein.innerText();
   // A shuffle changes the idea and logs nothing.

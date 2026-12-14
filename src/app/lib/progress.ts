@@ -1,11 +1,10 @@
-// Progress: the 7-day weight average, change since week 1, days on plan, lift trends and the one-line summary.
+// Progress: the 7-day weight average, change since week 1, lift trends and the one-line summary.
 // Pure reads of the store.
 import { anyHabit } from './habits.ts';
 import { addD, diffD } from '../../shared/model/dates.ts';
-import { allDays, body, cfg, readDay } from './docs.ts';
+import { allDays, body, readDay } from './docs.ts';
 import { knownExercises } from './exercises.ts';
 import { signed } from './home.ts';
-import { onPlan } from './plan.ts';
 import { trackingOn } from './dated.ts';
 import { exerciseNames, liftSessions, type Pt } from './stats.ts';
 import { setText } from './train.ts';
@@ -58,7 +57,6 @@ export function sinceFirst(
   };
 }
 
-export type PlanDayState = 'on' | 'missed' | 'today' | 'none' | 'before';
 /** Whether anything has been logged yet: a tick, a meal, a set, a habit, a weigh-in, totals, study, a measurement or
  *  a photo. Choices alone (a skipped block, a picked meal) don't count. */
 export function hasAnyData(): boolean {
@@ -79,30 +77,6 @@ export function hasAnyData(): boolean {
       (r.extra ?? []).some((e) => e.done)
     );
   });
-}
-
-/** Every day from `from` to `to` (which is today). Days before the plan started are left out of the count, and today
- *  counts only once it is on plan. */
-export function daysOnPlan(
-  from: string,
-  to: string,
-): { on: number; of: number; days: { d: string; state: PlanDayState }[] } {
-  const start = cfg().settings.start || '';
-  let on = 0,
-    of = 0;
-  const days: { d: string; state: PlanDayState }[] = [];
-  for (let x = from; x <= to; x = addD(x, 1)) {
-    let state: PlanDayState;
-    if (start && x < start) state = 'before';
-    else {
-      const p = onPlan(x);
-      state = p === null ? 'none' : p ? 'on' : x === to ? 'today' : 'missed';
-      if (p !== null && (x < to || p)) of++;
-      if (p) on++;
-    }
-    days.push({ d: x, state });
-  }
-  return { on, of, days };
 }
 
 /** Every lift done in the range: its best set there, how its top weight (or seconds, or reps) changed from the first

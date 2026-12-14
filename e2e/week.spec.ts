@@ -3,7 +3,7 @@
 // "Plan week" (both were on the Progress tab).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek, toTab, toWeekReview, here } from './shell.ts';
+import { lastWeek, toTab, toWeekReview, here, openNotices } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
@@ -50,7 +50,8 @@ test('the week view: a grid of the days, targets, other weeks, and a day opens f
   // Wednesday's row shows the tick just made, in whichever area it was.
   // (Drawn as a fill since Phase G; the count is read out.)
   await expect(grid.locator('tbody tr:nth-of-type(3) td .sr').filter({ hasText: /^1 of / })).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'Targets so far' })).toContainText('Days on plan');
+  // The weekly score (14 Dec) in place of days on plan.
+  await expect(page.getByRole('region', { name: 'Targets so far' })).toContainText(/\d+% of your plan|Good week/);
   // Another week, and back.
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).click();
   await expect(page.locator('.weeknav h2')).toContainText('Week of');
@@ -115,7 +116,9 @@ test('a week planned as busy has lighter targets, and away makes the days off', 
 test('on Sunday evening Today shows how the week went, with a way into next week', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'review@example.com', day(6, 18)); // Sunday, 6pm
-  const card = page.getByRole('region', { name: /days on plan/ });
+  // In the notices row since 14 Dec, named by the week's score.
+  await openNotices(page);
+  const card = page.getByRole('region', { name: /of your plan|Good week/ });
   await expect(card).toContainText('Your week');
   // Phase L1: the way into next week is Plan week, for next week.
   await card.getByRole('button', { name: 'Plan next week' }).click();
@@ -148,9 +151,10 @@ test('on Monday it looks back at last week, once the plan has run a week', async
   await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
-  const card = page.getByRole('region', { name: /days on plan/ });
+  await openNotices(page);
+  const card = page.getByRole('region', { name: /of your plan|Good week/ });
   await expect(card).toContainText('Last week');
-  await expect(card).toContainText(/0 of 7 days on plan/);
+  await expect(card).toContainText(/\d+% of your plan|Good week · \d+%/);
   await ctx.close();
 });
 

@@ -297,16 +297,20 @@ export function BarChart({
       {items.map((it, i) => {
         const x = PL + i * w + (w - bw) / 2,
           y = yAt(it.v),
-          hh = VH - PB - y,
+          hh = it.v > 0 ? Math.max(2, VH - PB - y) : 0,
           r = Math.min(4, bw / 2, hh);
         return (
           <g key={i}>
             {hh > 0 ? (
+              // A small real value still shows (2px at least), never emptier than an empty week (polish review).
               <path
                 d={`M${x},${VH - PB}V${y + r}q0,${-r} ${r},${-r}h${bw - 2 * r}q${r},0 ${r},${r}V${VH - PB}z`}
                 fill="var(--accent)"
               />
-            ) : null}
+            ) : (
+              // Nothing that week: a stub on the axis, so the week is there and plainly empty (no made-up bars).
+              <rect x={x} y={VH - PB - 2} width={bw} height={2} rx={1} fill="var(--line)" />
+            )}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: a tap target for touch; screen readers get the same values from the hidden table in Frame */}
             <rect
               x={PL + i * w}

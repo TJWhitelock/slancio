@@ -112,20 +112,17 @@ test('a new person sees a faint example, one kind line and one action, never an 
   const page = await open(browser, baseURL, 'heroempty@example.com', false);
   const ghost = page.locator('#app .sample');
 
+  // Study's and Nutrition's week charts are the real (empty) weeks, never a made-up example (combined review, 14 Dec).
   await toTab(page, 'Study');
   await expect(page.locator('#app .hero')).toHaveCount(1);
-  await expect(ghost).toHaveCount(1);
-  await expect(ghost.locator('.sampleart')).toHaveAttribute('aria-hidden', 'true');
-  await expect(ghost.locator('.sampleart svg')).toBeAttached();
-  await expect(ghost.locator('p')).toHaveText('Your study hours build up here, week by week.');
-  await expect(ghost.getByRole('button')).toHaveText(['Log study time']);
+  await expect(ghost).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Hours by week' })).toBeVisible();
   await expect(page.getByText(/No study logged/)).toHaveCount(0);
 
   await toTab(page, 'Nutrition');
   await expect(page.locator('#app .hero')).toHaveCount(1);
-  await expect(ghost).toHaveCount(1);
-  await expect(ghost.locator('p')).toHaveText('Each day’s protein shows here as you log it.');
-  await expect(ghost.getByRole('button')).toHaveText(['See meal ideas']);
+  await expect(ghost).toHaveCount(0);
+  await expect(page.locator('#app .pwline')).toHaveText('Nothing logged yet this week');
 
   // You's week review has nothing to count yet; Trends shows its example.
   await openYou(page);
@@ -290,9 +287,9 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await page.getByRole('button', { name: /^What you track/ }).click();
   await page.getByLabel('MyFitnessPal totals').check();
   await toTab(page, 'Nutrition');
-  // An empty week in this mode has no "See meal ideas" (r1b #2).
-  await expect(page.locator('#app .sample')).toHaveCount(1);
-  await expect(page.locator('#app .sample').getByRole('button')).toHaveCount(0);
+  // An empty week in this mode has no "See meal ideas" (r1b #2), and no example (14 Dec).
+  await expect(page.locator('#app .sample')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'See meal ideas' })).toHaveCount(0);
   // Totals with calories only: protein is "not entered", not 0 (r1b #1)...
   const sheet = page.locator('#sheet'),
     hero = page.locator('.eathero');
@@ -431,7 +428,10 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
     await fits(t);
   }
   await goTab(page, 'Today');
-  await page.getByRole('button', { name: 'Finish setting up Planner' }).click();
+  await page
+    .getByRole('region', { name: 'Set up your plan' })
+    .getByRole('button', { name: /^Your week/ })
+    .click();
   await expect(page.getByRole('region', { name: 'Set up Planner' })).toBeVisible();
   await fits('Planner');
   await ctx.close();
