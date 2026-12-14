@@ -256,6 +256,6 @@ describe('the trends', () => {
 });
 
 it('keeps You open on the segment last chosen', () => {
-  setUi({ tab: 'you', you: 'logbook' });
-  expect(ui.you).toBe('logbook');
+  setUi({ tab: 'you', you: 'activity' });
+  expect(ui.you).toBe('activity');
 });

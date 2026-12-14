@@ -40,7 +40,7 @@ const settled = (): void =>
     {
       [addD(DAY, -3)]: { w: 70.4, food: [{ n: 'Lentil soup', kcal: 400, p: 25 }] },
       [addD(DAY, -1)]: { w: 70.1 },
-      [DAY]: { food: [{ n: 'Tofu wrap', kcal: 500, p: 30, c: 50, f: 15, fi: 8 }] },
+      [DAY]: { food: [{ n: 'Tofu wrap', kcal: 500, p: 30 }] },
     },
     (c) => {
       c.settings.start = addD(DAY, -28);

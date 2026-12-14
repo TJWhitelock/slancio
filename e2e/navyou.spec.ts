@@ -150,9 +150,9 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   await expect(tab(page, 'You')).toBeFocused();
   const tabs = page.getByRole('tablist', { name: 'You' });
   const progress = tabs.getByRole('tab', { name: 'Progress' }),
-    history = tabs.getByRole('tab', { name: 'History' });
+    historyTab = tabs.getByRole('tab', { name: 'History' });
   await expect(progress).toHaveAttribute('aria-selected', 'true');
-  await expect(history).toHaveAttribute('aria-selected', 'false');
+  await expect(historyTab).toHaveAttribute('aria-selected', 'false');
   // The Logbook went (14 Dec).
   await expect(tabs.getByRole('tab')).toHaveCount(2);
   const panel = page.getByRole('tabpanel');
@@ -172,8 +172,8 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   // (replaced, not pushed).
   await progress.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(history).toBeFocused();
-  await expect(history).toHaveAttribute('aria-selected', 'true');
+  await expect(historyTab).toBeFocused();
+  await expect(historyTab).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => hash(page)).toBe('#you/history');
   await page.reload();
   await expect(page.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
