@@ -132,7 +132,7 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   // Saturday at 08:00: a fixed long run today.
   const page = await open(browser, baseURL, 'cardiowhen@example.com', day(5, 8), 390);
   await toTab(page, 'Exercise');
-  await app(page).getByRole('button', { name: 'Cardio plan, None' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).tap();
   await app(page).getByRole('button', { name: 'Start a cardio plan' }).tap();
   await app(page).getByRole('button', { name: 'Fixed sessions, None' }).tap();
   await app(page).getByRole('button', { name: 'Add a fixed session' }).tap();

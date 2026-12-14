@@ -1,5 +1,6 @@
 // Eat: protein through the week, today's five bars, meals as a list with the same round tick as Today, and a menu.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { goTab } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 const USER = 'eat@example.com';
@@ -17,7 +18,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Nutrition');
   return page;
 }
 
@@ -27,11 +28,11 @@ test('Eat shows protein this week and all five of today’s bars', { tag: '@smok
   const week = page.getByRole('region', { name: 'Protein this week' });
   await expect(week).toBeVisible();
   expect(await week.locator('.pweek li').count()).toBe(7);
-  // A week with nothing logged yet shows a faint example and one line (Phase G); otherwise how it is going.
-  await expect(week.locator('.sample').or(week.locator('.pwline'))).toBeVisible();
-  if (await week.locator('.pwline').count())
-    await expect(week).toContainText(/On target \d+ of \d+ days?|\d+(\.\d)? g so far today/);
-  else await expect(week).toContainText('Each day’s protein shows here as you log it.');
+  // The week as it is, never a made-up example (combined review, 14 Dec): how it is going, in one line.
+  await expect(week.locator('.sample')).toHaveCount(0);
+  await expect(week.locator('.pwline')).toHaveText(
+    /On target \d+ of \d+ days?|\d+(\.\d)? g so far today|Nothing logged yet this week/,
+  );
   // Protein and calories in the hero, carbs, fat and fibre as tiles on request: all five, each with its bar.
   const hero = page.getByRole('region', { name: 'Protein today' });
   await expect(hero).toContainText('Protein today');
@@ -62,7 +63,8 @@ test('meals are a list of ideas with a round tick: logging the idea counts, a sh
   // readers (I-int r1b #9).
   await expect(row.locator('.what')).toHaveText(/^(Breakfast|Lunch|Snack|Dinner) · not logged yet$/);
   await expect(rowBtn).toHaveAccessibleName(/^(Breakfast|Lunch|Snack|Dinner)/);
-  await expect(row).toContainText('Idea: ');
+  // The idea is the row's line (no "Idea:" in front since 14 Dec).
+  await expect(row.locator('small')).toHaveText(/\S/);
   const protein = page.getByRole('region', { name: 'Protein today' }).getByRole('heading', { level: 2 });
   const before = await protein.innerText();
   // A shuffle changes the idea and logs nothing.
@@ -74,13 +76,13 @@ test('meals are a list of ideas with a round tick: logging the idea counts, a sh
   // On another day nothing is read out until a shuffle there (I-int r2 #7). Diet shows today only (Phase L1), so
   // another day's meals are on Today: a day to come when the week has one, as it has ideas too.
   await expect(page.locator('.daynav')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   const strip = page.locator('.daynav'),
     other = strip.locator((await strip.locator('.dayb.fut').count()) ? '.dayb.fut' : '.dayb:not(.tdy)').first();
   await other.click();
   await expect(other).toHaveAttribute('aria-current', 'true');
   for (const st of await page.locator('ul.timeline [role="status"]').all()) await expect(st).toHaveText('');
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Nutrition');
   await expect(row).not.toHaveClass(/\bdone\b/);
   await expect(protein).toHaveText(before);
   // "I had the idea" logs it: the row is ticked (a round tick) and today's protein moves.

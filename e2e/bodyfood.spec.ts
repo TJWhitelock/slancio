@@ -45,7 +45,7 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   // Protein only: no calorie numbers on Eat.
   await trackPage(page);
   await page.getByRole('switch', { name: 'Show calories' }).click();
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.getByRole('region', { name: 'Protein today' })).not.toContainText('kcal');
   await expect(page.locator('ul.meals')).not.toContainText('kcal');
   await page.getByRole('button', { name: '+20 g protein' }).click();
@@ -85,7 +85,7 @@ test('Eat puts the meals first, protein up front, and the rest of the macros on 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'eatorder@example.com');
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   // Phase G: protein leads, as the tab's hero, then the meals; carbs, fat and fibre wait to be asked for.
   const plan = page.getByRole('region', { name: 'Meals today' });
   const hero = page.getByRole('region', { name: 'Protein today' });
@@ -222,8 +222,8 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   await expect(page.locator('#tabs')).toBeVisible();
   await trackPage(page);
   await page.getByRole('switch', { name: 'Daily habits' }).click();
-  await toTab(page, 'Diet');
-  const diet = page.getByRole('region', { name: 'Set up Diet' });
+  await toTab(page, 'Nutrition');
+  const diet = page.getByRole('region', { name: 'Set up Nutrition' });
   await diet.getByRole('switch', { name: /^Show calories/ }).click();
   await expect(page.getByRole('heading', { name: 'Food targets' })).toBeVisible();
   await expect(page.locator('#app')).not.toContainText('kcal');
@@ -257,7 +257,7 @@ test('in MyFitnessPal mode, Eat starts with the totals, and quick adds go once t
   const page = await open(browser, baseURL, 'mfporder@example.com');
   await trackPage(page);
   await page.getByLabel('MyFitnessPal totals').check();
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   // The totals lead (the hero, with their button), the meals after.
   const plan = page.getByRole('region', { name: 'Meals today' });
   const totals = page.getByRole('region', { name: 'Protein today' });

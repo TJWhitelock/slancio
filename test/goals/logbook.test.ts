@@ -48,6 +48,8 @@ interface Opts {
   proteinOn?: (d: string) => number | undefined;
   phase?: (d: string) => string;
   bankTotal?: number;
+  /** The week's score, over the old rule's answer. */
+  score?: (ws: string, upTo: string) => number | null;
 }
 const TRACK: Track = { train: true, study: true, habits: true, food: 'meals', weight: false, body: false, kcal: true };
 
@@ -64,7 +66,7 @@ function fake(days: Record<string, F>, o: Opts): LogSource {
       ...(x.kg ? { sets: { sq: [{ w: x.kg, r: 1 }] } } : {}),
     };
   };
-  return {
+  const src: LogSource = {
     today: o.today,
     settings: { start, examName: o.examName ?? '' },
     trackingOn: (d) => ({ ...TRACK, ...o.track, ...o.trackOn?.(d) }),
@@ -118,7 +120,27 @@ function fake(days: Record<string, F>, o: Opts): LogSource {
       to: o.exam ?? '',
     }),
     phaseName: o.phase ?? (() => 'Block 1'),
+    // The week's score: o.score if given, or (so these tests keep testing banking, runs and stamps) the old rule's
+    // answer as 1 or 0: four days on plan or off, one really on plan (null with nothing planned).
+    weekScore:
+      o.score ??
+      ((ws, upTo) => {
+        const marks = Array.from({ length: 7 }, (_, i) => addD(ws, i))
+          .filter((d) => d <= upTo)
+          .map((d) => dayMark(src, d));
+        const planned = Array.from({ length: 7 }, (_, i) => dayMark(src, addD(ws, i))).filter((m) => m !== 'none');
+        if (!planned.length) return null;
+        const on = marks.filter((m) => m === 'on').length,
+          off = marks.filter((m) => m === 'off').length;
+        return on >= 1 && on + off >= Math.min(4, planned.length) ? 1 : 0;
+      }),
+    // The first day the week's score, counting days up to it, reached a good week (as dated.goodFrom).
+    goodFrom: (ws, upTo) => {
+      for (let x = ws; x <= upTo; x = addD(x, 1)) if ((src.weekScore(ws, x) ?? 0) >= 0.75) return x;
+      return null;
+    },
   };
+  return src;
 }
 /** Days `from` onwards, one per entry, `null` for a day left out. */
 function run(from: string, list: (F | null)[]): Record<string, F> {
@@ -156,6 +178,7 @@ describe('good weeks', () => {
   it('a week is good with 4 of its 7 days on plan, and not with 3', () => {
     const s = fake(run(W1, [ON, ON, ON, ON, MISS, MISS, MISS]), { today: '2026-11-20' });
     expect(weekResult(s, W1).good).toBe(true);
+    // Good as of the day its score got there (its fourth day), not its Sunday (score review #2).
     expect(weekResult(s, W1).earned).toBe('2026-11-05');
     const t = fake(run(W1, [ON, ON, ON, MISS, MISS, MISS, MISS]), { today: '2026-11-20' });
     expect(weekResult(t, W1).good).toBe(false);
@@ -187,7 +210,7 @@ describe('good weeks', () => {
     const s = fake(run(W1, [ON, ON, ON, { plan: null }, { plan: null }, { plan: null }, { plan: null }]), {
       today: '2026-11-20',
     });
-    expect(weekResult(s, W1)).toMatchObject({ need: 3, good: true });
+    expect(weekResult(s, W1)).toMatchObject({ good: true });
   });
   it('needs at least one day really on plan: days off alone never make a good week', () => {
     const s = fake(run(W1, [...Array(4).fill({ off: 'Holiday' }), MISS, MISS, MISS]), { today: '2026-11-20' });
@@ -354,7 +377,7 @@ describe('stamps', () => {
     ).map((x) => x.text);
     expect(now).toEqual(was);
   });
-  it('stamps each good week on the day it became good', () => {
+  it('stamps each good week gone by on the day it became good', () => {
     const st = stamps(fake(run('2026-11-02', [ON, ON, ON, ON]), { today: '2026-11-20' }));
     expect(st.filter((x) => x.kind === 'week')).toEqual([
       { id: 'week:2026-11-02', kind: 'week', d: '2026-11-05', label: 'Good week' },
@@ -540,7 +563,7 @@ describe('round 1 review fixes', () => {
   it('a week with only three planned days is good once they are done, before Sunday (r1b 1)', () => {
     const days = run('2026-11-30', [ON, ON, ON, { plan: null }, { plan: null }, { plan: null }, { plan: null }]);
     const w = weekResult(fake(days, { today: '2026-12-02' }), '2026-11-30');
-    expect(w).toMatchObject({ need: 3, good: true, earned: '2026-12-02' });
+    expect(w).toMatchObject({ good: true, earned: '2026-12-02' });
     expect(dayMark(fake(days, { today: '2026-12-02' }), '2026-12-03')).toBe('none');
   });
   it('cleans the saved weeks before trusting them (r1b 2)', () => {

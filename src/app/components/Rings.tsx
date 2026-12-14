@@ -7,7 +7,7 @@ import { activeParts, ringParts } from '../lib/plan.ts';
 export const PARTS = [
   { k: 'plan', l: 'Plan', unit: 'done' },
   { k: 'train', l: 'Exercise', unit: 'workout' },
-  { k: 'eat', l: 'Diet', unit: 'meals' },
+  { k: 'eat', l: 'Nutrition', unit: 'meals' },
   { k: 'move', l: 'Move', unit: 'habits' },
 ] as const;
 

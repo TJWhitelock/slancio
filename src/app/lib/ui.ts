@@ -7,13 +7,13 @@ import type { Answers, SplitId } from '../../shared/model/trainer.ts';
 import { emit } from './events.ts';
 import type { Range } from './stats.ts';
 export type { Range } from './stats.ts';
-import { UI_KEY, lsGet, lsPut } from './storage.ts';
+import { AREA_KEY, UI_KEY, lsGet, lsPut } from './storage.ts';
 import { keepRest, keepStep, restOf, stepOf } from './clock.ts';
 import { isHandle } from '../../shared/social.ts';
 
-/** The five tabs (the owner's navigation, 11 Dec: Today, Exercise, Study, Diet and You; the area tabs' ids are the old
- *  ones, so saved state still reads), and 'more': the layer over them (Settings and the pages: see go()). */
-export type Tab = 'today' | 'study' | 'gym' | 'food' | 'you' | 'more';
+/** Where you can be (layout D, 13 Dec): Home's Today and Feed, Track's areas (their ids are the old ones, so saved
+ *  state still reads) and You; and 'more': the layer over them (Settings and the pages: see go()). */
+export type Tab = 'today' | 'feed' | 'study' | 'gym' | 'food' | 'you' | 'more';
 /** One of the tabs: what is on screen, or under the layer. */
 export type TabName = Exclude<Tab, 'more'>;
 /** The two views of the You tab (option C): its Progress and its Logbook. */
@@ -24,6 +24,8 @@ export type Sheet =
       /** 'add' is Today's add button: the ways of adding to the day on screen. */
       k:
         | 'add'
+        /** Today's "This day" (combined review, 14 Dec): the day off, editing the weekday and the period switch. */
+        | 'day'
         | 'dayOff'
         | 'logStudy'
         | 'mfp'
@@ -104,8 +106,12 @@ export type Sheet =
   | { k: 'ownEx'; day: string; i: number }
   /** Social: choosing your @handle and name (the first time Friends opens, and from its settings), Friends' settings,
    *  and the "···" of someone you follow or who follows you. */
-  | { k: 'socialHandle' | 'socialSettings' | 'socialShare' }
-  | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number };
+  | { k: 'socialHandle' | 'socialSettings' | 'socialShare' | 'socialPic' }
+  | { k: 'friendMenu'; handle: string; name: string; list: 'following' | 'followers'; since?: number }
+  // Stage 3: who gave kudos to a post, and a comment's options (delete; on your own post, remove its author).
+  | { k: 'kudos'; pid: string }
+  | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean }
+  | { k: 'postMenu'; pid: string };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
@@ -143,7 +149,8 @@ export interface Ui {
   you: YouView;
   /** You's Activity: how many times "Show earlier" was pressed in this visit (8 more weeks each). */
   youMore?: number;
-  /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or null. Only ever a value, never a key. */
+  /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or on a post's page (#friends/post/<pid>) the
+   *  post's random id; otherwise null. Only ever a value, never a key. */
   friend: string | null;
 }
 export const ui: Ui = {
@@ -223,7 +230,7 @@ export const PAGES: Record<string, string> = {
   planweek: 'Plan week',
   // L1 r1: a day other than today, in Exercise or Diet (#exercise/day/2026-12-07), opened from Today.
   exday: 'Exercise',
-  dietday: 'Diet',
+  dietday: 'Nutrition',
   // Phase L2: the Settings groups' own pages.
   weights: 'Weight training',
   cardio: 'Cardio and classes',
@@ -237,16 +244,22 @@ export const PAGES: Record<string, string> = {
   cardioplan: 'Cardio plan',
   cardiofixed: 'Fixed sessions',
   exhistory: 'History',
-  // Social, stage 1: Friends (from Today's top bar), finding people, and someone's profile (FRIEND_PAGES).
+  // Social, stage 1: Friends (from You's top bar since 13 Dec), finding people, and someone's profile (FRIEND_PAGES).
   friends: 'Friends',
   findpeople: 'Find people',
+  // Feed's notifications (the owner, 13 Dec: a page, as Strava's, in place of stage 4's small box).
+  notifications: 'Notifications',
   friend: 'Profile',
+  friendpost: 'Post',
 };
 /**
- * Social's pages, over Today with addresses of their own: #friends, #friends/find and #friends/p/<handle>. Back from
- * Friends goes to Today; from Find people or a profile, to Friends.
+ * Social's pages, over Home's Feed (layout D, 13 Dec; they were over You) with addresses of their own: #friends,
+ * #friends/find, #friends/notifications, #friends/p/<handle> and #friends/post/<pid>. Back from Friends, Find people
+ * or Notifications goes to Feed (both of the last open from Feed's top bar, 13 Dec); from a profile, to Friends.
  */
-const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'friend'];
+const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'notifications', 'friend', 'friendpost'];
+/** The Friends pages that open from Feed's top bar, and so go back to Feed. */
+const FROM_FEED: readonly string[] = ['friends', 'findpeople', 'notifications'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
@@ -265,7 +278,7 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   shopping: { tab: 'food', slug: 'shopping' },
   // The Advent calendar opens from Today's seasonal card (and from You in December).
   advent: { tab: 'today', slug: 'advent' },
-  // Phase L1: planning the week, from the Schedule heading on Today (it was "Plan the week as" on Progress's week).
+  // Phase L1: planning the week, from Today's top bar (it was "Plan the week as" on Progress's week).
   planweek: { tab: 'today', slug: 'plan' },
 };
 /**
@@ -298,16 +311,19 @@ const ALIASES: Record<string, string> = {
   plans: 'studyset',
   exams: 'studyset',
 };
+/** Each tab's name as a segment (Today and Feed are Home's; Exercise and Nutrition, Diet's new name, are Health's). */
 export const TAB_TITLES: Record<TabName, string> = {
   today: 'Today',
+  feed: 'Feed',
   gym: 'Exercise',
   study: 'Study',
-  food: 'Diet',
+  food: 'Nutrition',
   you: 'You',
 };
 /** Each tab's address (Phase L1: Train became Exercise and Eat became Diet; the ids stayed). */
 const TAB_SLUGS: Record<TabName, string> = {
   today: 'today',
+  feed: 'feed',
   gym: 'exercise',
   study: 'study',
   food: 'diet',
@@ -316,6 +332,8 @@ const TAB_SLUGS: Record<TabName, string> = {
 /** Every name a tab has had in an address: its own, its id, and the names before Phase L1. */
 const TAB_ALIASES: Record<string, TabName> = {
   today: 'today',
+  home: 'today',
+  feed: 'feed',
   study: 'study',
   exercise: 'gym',
   gym: 'gym',
@@ -343,16 +361,21 @@ export type Route = Partial<
  *  nothing else from the address reaches the page, and it is only ever used as a value (CodeQL: remote property
  *  injection). */
 function friendRoute(h: string): Route | null {
+  // Friends' pages belong to Home's Feed (layout D, 13 Dec: its button is on Feed's top bar).
   const at = (morePage: string, friend: string | null = null): Route => ({
-    tab: 'today',
+    tab: 'feed',
     settings: true,
     morePage,
     friend,
   });
   if (h === 'friends') return at('friends');
   if (h === 'friends/find') return at('findpeople');
+  if (h === 'friends/notifications') return at('notifications');
   const handle = /^friends\/p\/([a-z0-9_]{1,20})$/.exec(h)?.[1];
-  return handle !== undefined && isHandle(handle) ? at('friend', handle) : null;
+  if (handle !== undefined) return isHandle(handle) ? at('friend', handle) : null;
+  // A post (stage 3): its random id, kept in `friend` (see Ui.friend).
+  const pid = /^friends\/post\/([0-9a-f]{16})$/.exec(h)?.[1];
+  return pid !== undefined ? at('friendpost', pid) : null;
 }
 /** The You tab on one of its views. */
 const youTab = (you: YouView): Route => ({ tab: 'you', settings: false, morePage: null, workout: false, you });
@@ -389,11 +412,15 @@ export function parseHash(hash: string): Route | null {
   }
   if (h.startsWith('more/')) {
     // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is. So
-    // does a profile its handle. Friends and Find people open over Today, as from their own addresses.
+    // does a profile its handle. Friends and Find people open over You, as from their own addresses.
     const n = pageName(h.slice(5)),
-      p = dayPageOf(n) || n === 'friend' ? null : n,
+      bare = dayPageOf(n);
+    // A day page with no day (#more/exday) is the tab itself, today (combined review, 14 Dec), not the Settings hub.
+    if (bare) return { tab: bare, settings: false, morePage: null, workout: false, date: today() };
+    const p = n === 'friend' || n === 'friendpost' ? null : n,
       home = p ? TAB_PAGES[p] : undefined;
-    if (p === 'friends' || p === 'findpeople') return friendRoute(p === 'friends' ? 'friends' : 'friends/find');
+    if (p === 'friends' || p === 'findpeople' || p === 'notifications')
+      return friendRoute(p === 'friends' ? 'friends' : p === 'findpeople' ? 'friends/find' : 'friends/notifications');
     // An old Settings address of a page that now lives in a tab opens it there.
     return home ? { tab: home.tab, settings: true, morePage: p } : { settings: true, morePage: p };
   }
@@ -424,7 +451,9 @@ export function hashOf(
   if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
   if (r.settings && r.morePage === 'friends') return '#friends';
   if (r.settings && r.morePage === 'findpeople') return '#friends/find';
+  if (r.settings && r.morePage === 'notifications') return '#friends/notifications';
   if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
+  if (r.settings && r.morePage === 'friendpost') return r.friend ? `#friends/post/${r.friend}` : '#friends';
   const dayTab = r.settings ? dayPageOf(r.morePage) : undefined;
   if (dayTab) return `#${TAB_SLUGS[dayTab]}/day/${r.date ?? today()}`;
   const home = r.morePage && Object.hasOwn(TAB_PAGES, r.morePage) ? TAB_PAGES[r.morePage] : undefined;
@@ -490,6 +519,8 @@ function settle(): void {
   clearTimeout(backTimer);
   while (!goingBack && waiting.length) run(waiting.shift() as () => void);
 }
+/** Runs `f` once the history has settled (after a sheet's close has gone back), as the next change to it. */
+export const afterHistory = (f: () => void): void => later(f);
 /** Goes n entries back, for a change already made on screen. */
 function goBack(n: number): void {
   const h = H();
@@ -665,11 +696,58 @@ export function go(tab: Tab, sub: string | null = null): void {
   const was = ui.settings;
   if (ui.sheet) setUi({ sheet: null });
   ui.tab = tab;
+  if (isArea(tab)) keepArea(tab);
   if (was) shutSettings();
   if (ui.workout) shutWorkout();
   replace(tabHash(tab));
   emit();
 }
+
+/* ---------- the tabs (layout D, then Health and Study: the owner, 13 Dec) ---------- */
+/** The areas, in the old tab order. */
+export const AREAS = ['gym', 'study', 'food'] as const;
+export type Area = (typeof AREAS)[number];
+export const isArea = (t: string): t is Area => (AREAS as readonly string[]).includes(t);
+/** Health's two areas: Exercise and Nutrition go together; Study is a tab of its own (the owner, 13 Dec). */
+export const HEALTH = ['gym', 'food'] as const;
+type HealthArea = (typeof HEALTH)[number];
+const isHealth = (t: string): t is HealthArea => t === 'gym' || t === 'food';
+/** The bottom bar's tabs, and which of ui.tab's values each holds. */
+export type Group = 'home' | 'health' | 'study' | 'you';
+export const groupOf = (t: TabName): Group =>
+  t === 'today' || t === 'feed' ? 'home' : isHealth(t) ? 'health' : t === 'study' ? 'study' : 'you';
+export const GROUP_TITLES: Record<Group, string> = { home: 'Home', health: 'Health', study: 'Study', you: 'You' };
+/** The area Health was last on, kept on this phone (and in memory, where the phone can't keep it). */
+let lastArea: string | null = lsGet(AREA_KEY);
+function keepArea(a: Area): void {
+  if (!isHealth(a) || lastArea === a) return;
+  lastArea = a;
+  lsPut(AREA_KEY, a);
+}
+/** The area on show, however it was reached (a link, a reminder, a reload): Health opens there next (review r1). */
+export function noteArea(t: TabName): void {
+  if (isArea(t) && areaShown(t)) keepArea(t);
+}
+/** Another person signed in on this phone: Health opens on its first area again (storage is cleared by sync.ts). */
+export function forgetArea(): void {
+  lastArea = null;
+}
+/** Set by plan.ts (which knows which areas are switched on): whether an area is shown. */
+let areaShown: (a: Area) => boolean = () => true;
+export function setAreaShown(f: (a: Area) => boolean): void {
+  areaShown = f;
+}
+export const isAreaOn = (a: Area): boolean => areaShown(a);
+/** Health's areas switched on, in order (its segments, with two). */
+export const healthOn = (): HealthArea[] => HEALTH.filter((a) => areaShown(a));
+/** Where Health opens: the area used last if it is still on, else the other (null: neither is on). */
+export function healthTab(): HealthArea | null {
+  const last = lastArea,
+    on = healthOn();
+  return last && isHealth(last) && on.includes(last) ? last : (on[0] ?? null);
+}
+/** Where an area switched off goes: Health's other area, else Study, else nothing (Today). */
+export const nextArea = (): Area | null => healthTab() ?? (areaShown('study') ? 'study' : null);
 
 /** Shows one of the You tab's views (Progress, Activity or the Logbook). The address names it, replaced rather than added to the
  *  history, as a tab is. */
@@ -728,7 +806,7 @@ function openSettings(sub: string | null): void {
   ui.settings = true;
   ui.morePage = p;
   ui.door = null;
-  if (p !== 'friend') ui.friend = null;
+  if (p !== 'friend' && p !== 'friendpost') ui.friend = null;
   freshPage = true;
   // A page opened afresh starts at its top.
   scrolled[where()] = 0;
@@ -786,9 +864,10 @@ export function back(): void {
   leaving();
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (ui.settings && isFriendPage(ui.morePage)) {
-    // Social's pages opened from a link or reloaded: Friends goes up to Today; Find people and a profile to Friends.
-    if (ui.morePage === 'friends') {
-      Object.assign(ui, { settings: false, morePage: null, friend: null, tab: 'today' });
+    // Social's pages opened from a link or reloaded: Friends, Find people and Notifications go up to Feed; a profile
+    // or a post to Friends.
+    if (FROM_FEED.includes(ui.morePage ?? '')) {
+      Object.assign(ui, { settings: false, morePage: null, friend: null, tab: 'feed' });
       replace(tabHash(ui.tab));
     } else {
       Object.assign(ui, { morePage: 'friends', friend: null });
@@ -909,6 +988,14 @@ export function openFriend(handle: string): void {
   openSettings('friend');
 }
 
+/** Social, stage 3: a post's page (#friends/post/<pid>), with its kudos and comments, over Friends. */
+export function openPost(pid: string): void {
+  if (!/^[0-9a-f]{16}$/.test(pid)) return;
+  if (ui.settings && ui.morePage === 'friendpost' && ui.friend === pid) return;
+  ui.friend = pid;
+  openSettings('friendpost');
+}
+
 /** What the back chevron goes back to. */
 export function backTitle(): string {
   const e = entry();
@@ -916,7 +1003,8 @@ export function backTitle(): string {
   // An Advent door opened from a link or reloaded goes up to the doors (see back).
   if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
-  if (ui.settings && isFriendPage(ui.morePage)) return ui.morePage === 'friends' ? TAB_TITLES.today : 'Friends';
+  if (ui.settings && isFriendPage(ui.morePage))
+    return FROM_FEED.includes(ui.morePage ?? '') ? TAB_TITLES.feed : 'Friends';
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
   if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return TAB_TITLES.you;
@@ -1053,6 +1141,8 @@ const hideToast = (): void => {
 /** A short message at the bottom. `ms` keeps a longer message up for longer (it defaults to 4 s, 7 s with Undo);
  *  no message stays past TOAST_MAX. */
 export function toast(m: string, undo?: () => string | undefined, ms?: number): void {
+  // Nothing to say (e.g. an answer for the last person on this phone): no toast.
+  if (!m) return;
   toastMsg = m;
   toastUndo = undo ?? null;
   // Without an Undo there is nothing left to hold the focus, so a focus hold ends with the old message.

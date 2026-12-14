@@ -2,7 +2,7 @@
 // Eat, plan length is one wrapping row, cards are neutral, and arrows are drawn icons.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { addToToday, toTab, openSettings } from './shell.ts';
+import { addToToday, toTab, openSettings, goTab } from './shell.ts';
 
 const USER = 'system@example.com';
 async function open(browser: Browser, baseURL: string): Promise<Page> {
@@ -78,7 +78,7 @@ test('meal rows work the same way on Eat as on Today: the tick on the left, and 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.locator('.hadbtn')).toHaveCount(0);
   const row = page.locator('ul.meals li.row').first();
   // A meal is an idea until you say what you had (Phase I): the row opens its sheet, it isn't a toggle.
@@ -121,8 +121,8 @@ test('cards are neutral, the open tab keeps its colour, and arrows are drawn', a
     i.remove();
     return c;
   });
-  for (const t of ['Today', 'Exercise', 'Diet']) {
-    await page.click(`#tabs button:has-text("${t}")`);
+  for (const t of ['Today', 'Exercise', 'Nutrition']) {
+    await goTab(page, t);
     const bgs = await page
       .locator('#app .card')
       .evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));

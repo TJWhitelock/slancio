@@ -9,8 +9,8 @@ import { templateOn } from '../../lib/history.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
-import { trackingOn } from '../../lib/dated.ts';
-import { closeSheet, go, openSheet, type Sheet, ui } from '../../lib/ui.ts';
+import { isFrozen, planOn, trackingOn } from '../../lib/dated.ts';
+import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import { ChoiceField, TimeField } from '../pickers.tsx';
 import { SheetPage, Step } from './frame.tsx';
@@ -62,6 +62,58 @@ export function AddSheet(): ReactNode {
             }}
           />
         ))}
+      </div>
+    </SheetPage>
+  );
+}
+
+/**
+ * "This day" (combined review, 14 Dec), from Today's top bar: what was under the habits (editing this weekday for every
+ * week, the day off, and the period switch when it is on), so the day's screen is the day only.
+ */
+export function DaySheet(): ReactNode {
+  const d = ui.date,
+    rec = readDay(d),
+    // A day saved as it was (review r1 M2): only the weekday to edit, as its day off and period can't change.
+    saved = isFrozen(d),
+    // The rows the day showed (I-int r3): a period switch turned off later stays on the days that had it.
+    sh = planOn(d).settings.show;
+  return (
+    <SheetPage title={fmtD(d)} done>
+      {saved ? <p className="m0 hsub">Saved as it was</p> : null}
+      {/* A saved day off says so (polish review M3): never a blank sheet. */}
+      {saved && rec.off ? <p className="m0">Day off: {rec.off}</p> : null}
+      <div className="list">
+        {rec.off && !saved ? null : (
+          <RowBtn
+            title={`Edit ${dayFull(dow(d))}s…`}
+            chevron
+            onClick={() => {
+              setUi({ editingWeekday: dow(d) });
+              // Back from the page puts the focus on This day, which opened the sheet (the sheet's row goes with it).
+              document.querySelector<HTMLElement>('#app [data-opener="tb-day"]')?.focus({ preventScroll: true });
+              go('more', 'weekday');
+            }}
+          />
+        )}
+        {saved ? null : (
+          <RowBtn
+            title="Day off"
+            value={rec.off || 'No'}
+            label={rec.off ? `Day off: ${rec.off}` : 'Day off'}
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'dayOff' })}
+          />
+        )}
+        {saved || sh.period === false ? null : (
+          <button type="button" className="row rowb" role="switch" aria-checked={!!rec.period} onClick={A.togglePeriod}>
+            <span className="lbl">
+              <span className="what">On my period</span>
+            </span>
+            <span className={`switch${rec.period ? ' on' : ''}`} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </SheetPage>
   );
@@ -471,9 +523,7 @@ export function WeighSheet({ d }: { d: string }): ReactNode {
   };
   return (
     <SheetPage title="Morning weigh-in" save={{ l: 'Save', on: () => A.saveWeighIn(d, x) }}>
-      <small>
-        {fmtD(d)}. Before eating, after the loo. Only the weekly average counts, so one high day doesn't matter.
-      </small>
+      <small>{fmtD(d)}</small>
       <Input label="Weight in kg" type="number" step="0.1" mode="decimal" value={v} onChange={setV} />
       <div className="btns fill">
         <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(-0.1)}>

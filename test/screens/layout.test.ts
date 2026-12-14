@@ -14,8 +14,15 @@ import { MON, useDocs } from '../fixtures.ts';
 const tabAt = { settings: false, morePage: null, workout: false };
 
 describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
-  it('names the tabs, with Train now Exercise and Eat now Diet, and no Progress tab (You is the fifth, 11 Dec)', () => {
-    expect(TAB_TITLES).toEqual({ today: 'Today', gym: 'Exercise', study: 'Study', food: 'Diet', you: 'You' });
+  it('names the tabs, with Train now Exercise and Eat now Diet, no Progress tab, and Feed (layout D, 13 Dec)', () => {
+    expect(TAB_TITLES).toEqual({
+      today: 'Today',
+      feed: 'Feed',
+      gym: 'Exercise',
+      study: 'Study',
+      food: 'Nutrition',
+      you: 'You',
+    });
   });
   it('writes the new addresses, and opens them', () => {
     expect(hashOf({ tab: 'gym', settings: false, morePage: null })).toBe('#exercise');
@@ -23,7 +30,7 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
     expect(parseHash('#exercise')).toEqual({ tab: 'gym', ...tabAt });
     expect(parseHash('#diet')).toEqual({ tab: 'food', ...tabAt });
     expect(hashTitle('#exercise')).toBe('Exercise');
-    expect(hashTitle('#diet')).toBe('Diet');
+    expect(hashTitle('#diet')).toBe('Nutrition');
   });
   it('still opens the old addresses of each tab (saved links, the last tab open)', () => {
     for (const h of ['#gym', '#train']) expect(parseHash(h), h).toEqual({ tab: 'gym', ...tabAt });
@@ -118,11 +125,13 @@ describe('L1: the screens', () => {
   // The owner's navigation (11 Dec), deliberately reversed: each tab's name is its visible title, in the top bar; the
   // one line and the initial button went.
   it('has a visible title on each tab, and no line, initial button or overline at the top', () => {
+    // The bottom tab's name (Home, Health or Study, 13 Dec); the segment is said under it.
+    // Today says its day instead (combined review, 14 Dec).
     for (const [tab, name] of [
-      ['today', 'Today'],
-      ['gym', 'Exercise'],
+      ['feed', 'Home'],
+      ['gym', 'Health'],
       ['study', 'Study'],
-      ['food', 'Diet'],
+      ['food', 'Health'],
     ] as const) {
       setUi({ tab });
       const h = html('TopBar');

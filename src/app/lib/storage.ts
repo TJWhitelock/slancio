@@ -5,6 +5,8 @@
 export const LS = 'plantracker:';
 /** Which sections are open, so they stay open next time. */
 export const UI_KEY = 'plantracker-ui';
+/** The area Track was last on (layout D): this phone's, like UI_KEY, and not a document (not under LS). */
+export const AREA_KEY = 'plantracker-area';
 /* Sync bookkeeping, stored next to the documents but never treated as one. */
 export const PEND = `${LS}pending`; // documents changed here and not yet saved to the account
 export const WHO = `${LS}who`; // the email this phone's copy belongs to
@@ -26,6 +28,10 @@ export const CARRY = `${LS}carry`;
 /** Advent doors opened before the server confirmed the account, with the account they are for (rewards.ts), so a
  *  reload doesn't forget them. Not a document: saved into the plan once the account is confirmed. */
 export const HELD = `${LS}held`;
+/** The address of your own profile picture, as Friends last said (social.ts), so the You tab shows it as the app opens
+ *  rather than the initial until Friends has loaded (the owner, 13 Dec). Not a document and never synced; it goes with
+ *  the rest of this phone's copy when someone else signs in. */
+export const MYPIC = `${LS}mypic`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,
   WHO,
@@ -38,6 +44,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   IDEAS,
   CARRY,
   HELD,
+  MYPIC,
 ]);
 
 export function lsGet(k: string): string | null {
@@ -68,7 +75,7 @@ export function lsKeys(): string[] {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k.startsWith(LS) || k === UI_KEY)) ks.push(k);
+      if (k && (k.startsWith(LS) || k === UI_KEY || k === AREA_KEY)) ks.push(k);
     }
   } catch {
     /* storage unavailable */

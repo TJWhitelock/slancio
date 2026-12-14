@@ -266,7 +266,6 @@ export function MoveSheet({ id, d }: { id: string; d: string }): ReactNode {
         onBack={() => setMode('')}
       >
         <div className="list">{grades.map(dayRow)}</div>
-        {mode === 'every' ? <small>Days gone by keep the plan they had.</small> : null}
       </Step>
       <Step open={!!then} title="This week" onBack={() => setThen(null)}>
         {then ? (

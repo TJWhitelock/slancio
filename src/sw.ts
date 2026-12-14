@@ -73,12 +73,36 @@ const NOTE: Record<string, { title: string; body: string }> = {
   m: { title: 'Good morning', body: 'Your plan for today is ready.' },
   e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
   t: { title: 'Reminders are working', body: 'This is how Slancio will remind you.' },
+  // Meals: only which meal it is.
+  b: { title: 'Breakfast', body: 'Time for breakfast.' },
+  l: { title: 'Lunch', body: 'Time for lunch.' },
+  s: { title: 'Snack', body: 'Time for a snack.' },
+  d: { title: 'Dinner', body: 'Time for dinner.' },
+  // Friends (stage 4): which kind only, never who (the lock screen can be seen by anyone).
+  fr: { title: 'New follow request', body: 'Open Slancio to see who.' },
+  fk: { title: 'New kudos', body: 'Open Slancio to see who.' },
+  fc: { title: 'New comment', body: 'Open Slancio to see it.' },
 };
+/** Where a tap on a notification opens: Friends for a request, the post for kudos or a comment (by its random id,
+ *  checked), and the app's start for a reminder. */
+function whereTo(kind: string, pid: unknown): string {
+  if (kind === 'fr') return '/#friends';
+  if (kind === 'fk' || kind === 'fc')
+    return typeof pid === 'string' && /^[0-9a-f]{16}$/.test(pid) ? `/#friends/post/${pid}` : '/#feed';
+  return '/';
+}
 self.addEventListener('push', (e) => {
-  let n = { title: 'Slancio', body: 'Time to look at your plan.' }; // if the message can't be read
+  let n = { title: 'Slancio', body: 'Time to look at your plan.' }, // if the message can't be read
+    kind = 'plain',
+    url = '/';
   try {
-    const v = (e.data?.json() as { k?: unknown } | undefined)?.k;
-    if (typeof v === 'string' && Object.hasOwn(NOTE, v)) n = NOTE[v] ?? n;
+    const m = e.data?.json() as { k?: unknown; p?: unknown } | undefined,
+      v = m?.k;
+    if (typeof v === 'string' && Object.hasOwn(NOTE, v)) {
+      n = NOTE[v] ?? n;
+      kind = v;
+      url = whereTo(v, m?.p);
+    }
   } catch {
     /* browsers require something to be shown for every push, so the plain note above is used */
   }
@@ -87,7 +111,10 @@ self.addEventListener('push', (e) => {
       body: n.body,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      tag: 'slancio-reminder',
+      // One per kind, so a meal's never silently replaces an unread morning one (or the other way round); a newer
+      // friend's of a kind replaces the older one on the lock screen.
+      tag: `slancio-reminder-${kind}`,
+      data: { url },
     }),
   );
 });
@@ -95,10 +122,16 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil(
     (async () => {
+      const raw = (e.notification.data as { url?: unknown } | null)?.url,
+        // Only an address of this app's own (set above), never anything else a message might carry.
+        url = typeof raw === 'string' && /^\/(#[a-z0-9/]*)?$/.test(raw) ? raw : '/';
       const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const mine = open.find((c) => new URL(c.url).origin === self.location.origin);
-      if (mine) await mine.focus();
-      else await self.clients.openWindow('/');
+      if (mine) {
+        await mine.focus();
+        // A friend's: to the right page (the app follows its address).
+        if (url !== '/') await mine.navigate(url).catch(() => undefined);
+      } else await self.clients.openWindow(url);
     })(),
   );
 });

@@ -79,7 +79,52 @@ export async function toWeekReview(page: Page): Promise<void> {
 /** Goes to a tab from wherever the app is: Settings, which covers the tab bar, is closed first. */
 export async function toTab(page: Page, name: string): Promise<void> {
   await closeSettings(page);
-  await page.click(`#tabs button:has-text("${name}")`);
+  await goTab(page, name);
+}
+/** Where you are: the segment chosen under the top bar, or You, or (no segments) the Health or Study tab. Its text is
+ *  the old tab's name (Today, Feed, Exercise, Nutrition or You), or Health, or Study. */
+export const here = (p: Page): Locator =>
+  p.locator(
+    '#app .segtabs [role="tab"][aria-selected="true"], #tabs button.t-you[aria-current="page"], #app:not(:has(.segtabs)) ~ #tabs button.t-health[aria-current="page"], #tabs button.t-study[aria-current="page"]',
+  );
+/**
+ * The tab bar (13 Dec) is Home, Health, Study and You; Today and Feed are Home's segments, Exercise and Nutrition
+ * Health's (with no segment bar when only one is on). Goes to any of them by its old tab name, as a person would: the
+ * bottom tab, then the segment.
+ */
+export async function goTab(page: Page, name: string): Promise<void> {
+  const group =
+    name === 'Today' || name === 'Feed' ? 'Home' : name === 'You' ? 'You' : name === 'Study' ? 'Study' : 'Health';
+  const bottom = page.locator('#tabs button', { hasText: group });
+  await bottom.click();
+  // Drawn before the segments are counted (review r2).
+  await expect(bottom).toHaveAttribute('aria-current', 'page');
+  if (group === 'You' || group === 'Study') return;
+  // Feed's name says when something is new ("Feed, 1 new notification").
+  const seg = page.getByRole('tablist', { name: group }).getByRole('tab', { name: new RegExp(`^${name}(,|$)`) });
+  // Health with one area on has no segments: the tab is that area already.
+  if (group === 'Health' && !(await page.getByRole('tablist', { name: 'Health' }).count())) return;
+  if ((await seg.getAttribute('aria-selected')) !== 'true') await seg.click();
+  await expect(seg).toHaveAttribute('aria-selected', 'true');
+}
+/** Opens Today's notices row (combined review, 14 Dec), so the cards it stacks (the end-date question, a finished
+ *  goal, the week's review, Advent) show. It stays open until closed. */
+export async function openNotices(page: Page): Promise<void> {
+  const row = page.locator('button.noticerow');
+  await expect(row).toBeVisible();
+  if ((await row.getAttribute('aria-expanded')) === 'false') await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+}
+/**
+ * Opens the day's Day off sheet as a person would (combined review, 14 Dec): "This day" in Today's top bar, then its
+ * Day off row. The day on screen is the one it is for.
+ */
+export async function dayOff(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'This day', exact: true }).click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Day off/ })
+    .click();
 }
 /**
  * Opens "add something to today" as a person would: the add button at the foot of Today, then its first row ("To-do",

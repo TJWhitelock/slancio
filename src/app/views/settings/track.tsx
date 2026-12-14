@@ -12,7 +12,7 @@ import { NavBar } from '../../components/NavBar.tsx';
 export const AREAS: Record<SetupArea, { t: string; d: string }> = {
   exercise: { t: 'Exercise', d: 'Workouts, classes, cardio and steps' },
   study: { t: 'Study', d: 'Study plans, hours and exams' },
-  diet: { t: 'Diet', d: 'Meals, protein and your diet type' },
+  diet: { t: 'Nutrition', d: 'Meals, protein and your diet type' },
   planner: { t: 'Planner', d: 'Your week: work, waking, bedtime and when you train' },
 };
 const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
@@ -116,10 +116,8 @@ export function Track(): ReactNode {
         <AreaChoices on={on} set={A.setArea} />
         <h2 className="over">Also track</h2>
         <MoreChoices t={c.settings.track} set={A.setTrack} />
-        <small>
-          Switching something off hides it and stops it counting towards your day. Nothing is deleted: switch it back on
-          and it is all still there.
-        </small>
+        {/* What switching off does to your data (kept: review r1). */}
+        <small>Nothing is deleted: switch it back on and it is all still there.</small>
       </section>
     </>
   );

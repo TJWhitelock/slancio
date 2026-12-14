@@ -4,6 +4,7 @@
 // dark. Made-up people and data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup } from './fixture.ts';
+import { goTab, here } from './shell.ts';
 
 async function open(
   browser: Browser,
@@ -43,32 +44,35 @@ const box = async (p: Page, sel: string) =>
     return { top: r.top, h: r.height, w: r.width };
   });
 
-test('five tabs, You last; a top bar on every tab with its name and its shortcuts', { tag: '@smoke' }, async ({
-  browser,
-  baseURL,
-}) => {
+test('three tabs (layout D), You last; a top bar on every tab with its name and each segment’s shortcuts', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'navfive@example.com');
-  await expect(page.locator('#tabs button')).toHaveText(['Today', 'Exercise', 'Study', 'Diet', /You$/]);
+  await expect(page.locator('#tabs button')).toHaveText(['Home', 'Health', 'Study', /You$/]);
   // The initial is the You tab's icon (hidden from screen readers: the tab says "You").
   await expect(tab(page, 'You').locator('.avt')).toHaveAttribute('aria-hidden', 'true');
   await expect(tab(page, 'You').locator('.avt')).toHaveText(/^\S$/);
   // No initial button at the top any more, and no one-line context.
   await expect(page.locator('#app .me, #app .pagehead, #app .ctx')).toHaveCount(0);
-  const want: [string, string[]][] = [
-    // Social, stage 1: Friends comes first on Today.
-    ['Today', ['Friends', 'Plan week']],
-    ['Exercise', ['Workout history', 'Cardio plan']],
-    ['Study', ['Log time', 'Plans and exams']],
-    ['Diet', ['Shopping list', 'Meal ideas']],
-    ['You', ['Settings']],
+  const want: [string, string, string[]][] = [
+    // Layout D: Friends moved from You to Feed; Today keeps Plan week.
+    ['Today', 'Home', ['This day', 'Plan week']],
+    ['Feed', 'Home', ['Friends']],
+    ['Exercise', 'Health', ['Workout history', 'Cardio plan']],
+    ['Study', 'Study', ['Log time', 'Plans and exams']],
+    ['Nutrition', 'Health', ['Shopping list', 'Meal ideas']],
+    ['You', 'You', ['Settings']],
   ];
-  for (const [name, labels] of want) {
-    await tab(page, name).click();
-    await expect(tab(page, name)).toHaveAttribute('aria-current', 'page');
-    // The tab's name is the page's visible heading, in a bar about 52px tall at the top.
-    await expect(bar(page).getByRole('heading', { level: 1 })).toHaveText(name);
-    await expect(h1(page, name)).toBeVisible();
+  for (const [name, title, labels] of want) {
+    await goTab(page, name);
+    await expect(here(page)).toContainText(name);
+    // The bottom tab's name is the page's visible heading, in a bar about 52px tall at the top.
+    // Today says its day (combined review, 14 Dec).
+    await expect(bar(page).getByRole('heading', { level: 1 })).toHaveText(
+      name === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ : title,
+    );
+    await expect(name === 'Today' ? bar(page).getByRole('heading', { level: 1 }) : h1(page, title)).toBeVisible();
     const b = await box(page, '#app .topbar');
     expect(b.h, name).toBeGreaterThanOrEqual(50);
     expect(b.h, name).toBeLessThanOrEqual(54);
@@ -82,14 +86,14 @@ test('five tabs, You last; a top bar on every tab with its name and its shortcut
     }
   }
   // It stays at the top as the page scrolls.
-  await tab(page, 'Today').click();
+  await goTab(page, 'Today');
   await page.evaluate(() => window.scrollTo(0, 500));
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(500);
   expect((await box(page, '#app .topbar')).top).toBeCloseTo(0, 0);
   // Something brought into view (as the focus moving to it does) is not hidden under the bar.
-  await page.locator('#yd-week').evaluate((e) => e.scrollIntoView());
+  await page.locator('#yd-h').evaluate((e) => e.scrollIntoView());
   const under = (await box(page, '#app .topbar')).h,
-    shown = await box(page, '#yd-week');
+    shown = await box(page, '#yd-h');
   expect(shown.top).toBeGreaterThanOrEqual(under);
   await page.context().close();
 });
@@ -105,22 +109,23 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
     ['Exercise', 'Workout history', 'History', '#exercise'],
     ['Exercise', 'Cardio plan', 'Cardio plan', '#exercise'],
     ['Study', 'Plans and exams', 'Plans and exams', '#study'],
-    ['Diet', 'Shopping list', 'Shopping list', '#diet'],
-    ['Diet', 'Meal ideas', 'Meal ideas', '#diet'],
+    ['Nutrition', 'Shopping list', 'Shopping list', '#diet'],
+    ['Nutrition', 'Meal ideas', 'Meal ideas', '#diet'],
     ['You', 'Settings', 'Settings', '#you'],
+    // (Friends, on You since 13 Dec, opens its handle sheet the first time: e2e/shortcuts.spec.ts.)
   ];
   for (const [t, l, title, back] of pages) {
-    await tab(page, t).click();
+    await goTab(page, t);
     await bar(page).getByRole('button', { name: l, exact: true }).click();
     await expect(page.locator('#app .navbar h1'), l).toHaveText(title);
     await page.evaluate(() => history.back());
-    await expect(tab(page, t)).toHaveAttribute('aria-current', 'page');
+    await expect(here(page)).toContainText(t);
     await expect.poll(() => hash(page), l).toBe(back);
     // The focus goes back to the shortcut that opened it.
     await expect(bar(page).getByRole('button', { name: l, exact: true }), l).toBeFocused();
   }
   // Study's Log time opens its sheet.
-  await tab(page, 'Study').click();
+  await goTab(page, 'Study');
   await bar(page).getByRole('button', { name: 'Log time', exact: true }).click();
   await expect(page.locator('#sheet')).toBeVisible();
   await expect(bar(page).getByRole('button', { name: 'Log time', exact: true })).toHaveAttribute(
@@ -241,9 +246,26 @@ test('at 320px with large text in dark: every tab fits, targets are 44px, and th
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '125%';
   });
-  for (const name of ['Today', 'Exercise', 'Study', 'Diet', 'You']) {
-    await tab(page, name).click();
-    await expect(h1(page, name)).toBeVisible();
+  for (const [name, title] of [
+    ['Today', 'Home'],
+    ['Feed', 'Home'],
+    ['Exercise', 'Health'],
+    ['Study', 'Study'],
+    ['Nutrition', 'Health'],
+    ['You', 'You'],
+  ] as const) {
+    await goTab(page, name);
+    await expect(
+      name === 'Today'
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        : h1(page, title),
+    ).toBeVisible();
+    // The segments fit too, each a 44px target.
+    for (const b of await page.locator('#app .segtabs [role="tab"]').all()) {
+      const s = await b.boundingBox();
+      expect(s?.height, name).toBeGreaterThanOrEqual(44);
+      expect((s?.x ?? 0) + (s?.width ?? 0), name).toBeLessThanOrEqual(320.5);
+    }
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(wide, name).toBeLessThanOrEqual(0);
     for (const b of await page.locator('#tabs button').all()) {

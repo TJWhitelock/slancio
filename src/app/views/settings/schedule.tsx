@@ -84,7 +84,6 @@ export function Schedule(): ReactNode {
           />
         </div>
       ) : null}
-      <small className="foot">Changes apply from today. Days gone by keep the plan they had.</small>
     </>
   );
 }
@@ -161,7 +160,6 @@ export function Weekday(): ReactNode {
           onClick={() => openSheet({ k: 'copyDays', weekday: day })}
         />
       </div>
-      <small className="foot">Changes apply from today. Days gone by keep the plan they had.</small>
     </>
   );
 }

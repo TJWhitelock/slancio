@@ -71,8 +71,58 @@ const TABLES = [
     data    TEXT NOT NULL,
     updated INTEGER NOT NULL
   )`,
+  // Profile pictures (pics.ts): the picture (base64 of a small JPEG) and its version (when it was set).
+  `CREATE TABLE IF NOT EXISTS pics (
+    user TEXT PRIMARY KEY,
+    img  TEXT NOT NULL,
+    v    INTEGER NOT NULL
+  )`,
+  // Stage 3 (posts.ts): posts made from cards (each with a random public id, pid), kudos and comments on them.
+  `CREATE TABLE IF NOT EXISTS posts (
+    pid     TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(8)))),
+    owner   TEXT NOT NULL,
+    key     TEXT NOT NULL,
+    kind    TEXT NOT NULL CHECK (kind IN ('w', 't', 'x')),
+    d       TEXT NOT NULL,
+    data    TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    PRIMARY KEY (owner, key)
+  )`,
+  'CREATE INDEX IF NOT EXISTS posts_created ON posts (created)',
+  `CREATE TABLE IF NOT EXISTS kudos (
+    pid     TEXT NOT NULL,
+    giver   TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    PRIMARY KEY (pid, giver)
+  )`,
+  'CREATE INDEX IF NOT EXISTS kudos_giver ON kudos (giver)',
+  `CREATE TABLE IF NOT EXISTS comments (
+    cid     TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(12)))),
+    pid     TEXT NOT NULL,
+    author  TEXT NOT NULL,
+    text    TEXT NOT NULL,
+    created INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS comments_pid ON comments (pid)',
+  'CREATE INDEX IF NOT EXISTS comments_author ON comments (author)',
+  // A post its owner deleted: which one (owner and key, nothing it held), so sending the card again doesn't make it
+  // again. Kept 8 weeks, as posts are.
+  `CREATE TABLE IF NOT EXISTS posts_gone (
+    owner   TEXT NOT NULL,
+    key     TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    PRIMARY KEY (owner, key)
+  )`,
+  'CREATE INDEX IF NOT EXISTS posts_gone_created ON posts_gone (created)',
+  // Stage 4 (posts.ts): when each person last opened the bell (Feed's notifications), so what came after is new.
+  `CREATE TABLE IF NOT EXISTS social_seen (
+    user TEXT PRIMARY KEY,
+    at   INTEGER NOT NULL
+  )`,
 ];
 
+/** How long posts are kept (posts.ts POST_WEEKS), in ms. Here so this file needs nothing from posts.ts. */
+const POST_MS = 8 * 7 * 86_400_000;
 /** How long a released handle is held for the person who released it. */
 export const HOLD_MS = 30 * 86_400_000;
 
@@ -112,9 +162,10 @@ export const hideSocial = (user: string, fallback: number): Step[] => [
 /** Restore: seen again, with everything it had. */
 export const showSocial = (user: string): Step[] => [['UPDATE profiles SET until = NULL WHERE user = ?', [user]]];
 
-/** Removing someone from Social: their handle is held for them (as for a changed handle), then their card and what
- *  they shared, the profile, every follow to or from them and every block they made go (blocks on them stay). Each
- *  step only when `only` holds, if given. */
+/** Removing someone from Social: their handle is held for them (as for a changed handle), then their card, what
+ *  they shared and their picture, their posts with every kudos and comment on them, their own kudos and comments on
+ *  anyone's posts, the notes of posts they deleted, the profile, every follow to or from them and every block they
+ *  made go (blocks on them stay). Each step only when `only` holds, if given. */
 function erase(user: string, owner: string, now: number, only?: Step): Step[] {
   const steps: Step[] = [
     [
@@ -123,6 +174,13 @@ function erase(user: string, owner: string, now: number, only?: Step): Step[] {
     ],
     ['DELETE FROM cards WHERE user = ?', [user]],
     ['DELETE FROM shares WHERE user = ?', [user]],
+    ['DELETE FROM pics WHERE user = ?', [user]],
+    // Their posts with every kudos and comment on them, and their own kudos and comments on anyone's posts.
+    ['DELETE FROM kudos WHERE (giver = ? OR pid IN (SELECT pid FROM posts WHERE owner = ?))', [user, user]],
+    ['DELETE FROM comments WHERE (author = ? OR pid IN (SELECT pid FROM posts WHERE owner = ?))', [user, user]],
+    ['DELETE FROM posts WHERE owner = ?', [user]],
+    ['DELETE FROM posts_gone WHERE owner = ?', [user]],
+    ['DELETE FROM social_seen WHERE user = ?', [user]],
     ['DELETE FROM follows WHERE (follower = ? OR followee = ?)', [user, user]],
     // Only their own blocks: one someone else placed on them is that person's, and stays (they are still blocked if
     // they come back).
@@ -132,7 +190,7 @@ function erase(user: string, owner: string, now: number, only?: Step): Step[] {
   return only ? steps.map(([sql, v]) => [`${sql} AND ${only[0]}`, [...v, ...only[1]]]) : steps;
 }
 
-/** Deleting for good: the profile, every follow to or from them and every block they made. */
+/** Deleting for good: everything erase() removes (the profile, posts, kudos, comments, follows, blocks made). */
 export const eraseSocial = (user: string, owner: string, now: number): Step[] => erase(user, owner, now);
 
 /** "Delete for good now" on the restore card: as eraseSocial, but only for a profile hidden by the delete. One seen
@@ -145,9 +203,10 @@ export const eraseHiddenSocial = (user: string, owner: string, now: number): Ste
 export const eraseUnkeptSocial = (user: string, owner: string, now: number): Step[] =>
   erase(user, owner, now, ['NOT EXISTS (SELECT 1 FROM kept WHERE user = ? AND until > ?)', [user, now]]);
 
-/** The scheduled run: everyone whose kept data has run out goes, as for deleting for good (their card and switches
- *  too; blocks on them stay), in one transaction; and
- *  handles held for more than 30 days are let go. */
+/** The scheduled run: everyone whose kept data has run out goes, as for deleting for good (their card, switches,
+ *  picture, posts, kudos, comments and deleted-post notes too; blocks on them stay), in one transaction; posts and
+ *  deleted-post notes more than 8 weeks old go, posts with their kudos and comments; and handles held for more than
+ *  30 days are let go. */
 export async function purgeSocial(db: Db, now: number): Promise<void> {
   await ensureSocialTables(db);
   const gone = 'SELECT user FROM profiles WHERE until <= ?';
@@ -165,6 +224,23 @@ export async function purgeSocial(db: Db, now: number): Promise<void> {
     ...holds,
     db.prepare(`DELETE FROM cards WHERE user IN (${gone})`).bind(now),
     db.prepare(`DELETE FROM shares WHERE user IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM pics WHERE user IN (${gone})`).bind(now),
+    db
+      .prepare(`DELETE FROM kudos WHERE giver IN (${gone}) OR pid IN (SELECT pid FROM posts WHERE owner IN (${gone}))`)
+      .bind(now, now),
+    db
+      .prepare(
+        `DELETE FROM comments WHERE author IN (${gone}) OR pid IN (SELECT pid FROM posts WHERE owner IN (${gone}))`,
+      )
+      .bind(now, now),
+    db.prepare(`DELETE FROM posts WHERE owner IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM posts_gone WHERE owner IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM social_seen WHERE user IN (${gone})`).bind(now),
+    // Posts are kept 8 weeks (posts.ts), with their kudos and comments.
+    db.prepare('DELETE FROM kudos WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
+    db.prepare('DELETE FROM comments WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
+    db.prepare('DELETE FROM posts WHERE created <= ?').bind(now - POST_MS),
+    db.prepare('DELETE FROM posts_gone WHERE created <= ?').bind(now - POST_MS),
     db.prepare(`DELETE FROM follows WHERE follower IN (${gone}) OR followee IN (${gone})`).bind(now, now),
     db.prepare(`DELETE FROM blocks WHERE blocker IN (${gone})`).bind(now),
     db.prepare('DELETE FROM profiles WHERE until <= ?').bind(now),

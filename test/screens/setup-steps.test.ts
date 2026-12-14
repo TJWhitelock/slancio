@@ -62,7 +62,6 @@ const fresh = (more: (c: Cfg) => void = () => {}): void =>
 
 beforeAll(async () => {
   await load('views/setup/AreaSetup.tsx', 'AreaSetup');
-  await load('views/setup/AreaSetup.tsx', 'SetupNudge');
   await load('views/settings/index.tsx', 'More');
   await load('views/You.tsx', 'YouTab');
   await load('components/Tabs.tsx', 'Tabs');
@@ -185,7 +184,7 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(needsSetup('diet')).toBe(true);
     expect(html('AreaSetup', { area: 'exercise' })).toContain('>Set up Exercise</h2>');
     expect(html('AreaSetup', { area: 'study' })).toContain('>Set up Study</h2>');
-    expect(html('AreaSetup', { area: 'diet' })).toContain('>Set up Diet</h2>');
+    expect(html('AreaSetup', { area: 'diet' })).toContain('>Set up Nutrition</h2>');
     // Planner's is on Plan week.
     expect(html('PlanWeekPage')).toContain('>Set up Planner</h2>');
     expect(html('PlanWeekPage')).not.toContain('Plan the week as');
@@ -343,7 +342,7 @@ describe('each area’s set-up, in place on its tab', () => {
   it('has one Undo for the whole set-up, which brings the card back', () => {
     fresh();
     expect(A.finishSetup('diet', { ...defaultAnswers(), diet: 'pescatarian' })).toBe(true);
-    expect(toastMsg).toBe('Diet is set up');
+    expect(toastMsg).toBe('Nutrition is set up');
     expect(cfg().settings.diet).toBe('pescatarian');
     runUndo();
     expect(cfg().settings.diet).toBe('vegetarian');
@@ -562,14 +561,14 @@ describe('areas switched off and on again', () => {
   });
 });
 
-describe('Today’s nudge', () => {
-  it('lists each area still to set up, quietly, and hides for good', () => {
+describe('Today’s set-up card (combined review, 14 Dec)', () => {
+  it('lists each area still to set up and hides for good', () => {
     fresh();
-    const h = html('SetupNudge');
-    for (const x of ['Exercise', 'Study', 'Diet', 'Planner']) expect(h, x).toContain(`>Finish setting up ${x}<`);
-    expect(html('Today')).toContain('Finish setting up Diet');
+    const h = html('Today');
+    expect(h).toContain('Set up your plan');
+    for (const x of ['Exercise', 'Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
     A.hideSetupNudge();
-    expect(html('SetupNudge')).toBe('');
+    expect(html('Today')).not.toContain('Set up your plan');
     // The cards stay on their tabs.
     expect(needsSetup('diet')).toBe(true);
   });
@@ -584,7 +583,7 @@ describe('Settings: grouped by area, each row with its value', () => {
     setUi({ settings: true, morePage: null });
     const h = html('More');
     const heads = [...h.matchAll(/<h2 class="over" id="st-[a-z]+">([^<]+)<\/h2>/g)].map((m) => m[1]);
-    expect(heads).toEqual(['Exercise', 'Study', 'Diet', 'Planner', 'Your plan', 'App', 'Your data']);
+    expect(heads).toEqual(['Exercise', 'Study', 'Nutrition', 'Planner', 'Your plan', 'App', 'Your data']);
     for (const [row, value] of [
       ['Weight training', '3 days'],
       ['Cardio and classes', 'Spin, 1 a week'],

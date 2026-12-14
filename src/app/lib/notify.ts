@@ -1,9 +1,45 @@
-// Reminder notifications on this phone: one in the morning and one in the evening, sent by the server at the times
-// chosen. Each phone is set up on its own, and the notification says nothing from the plan.
+// Reminder notifications on this phone: one in the morning, one in the evening, and one for each meal chosen, sent by
+// the server at the times chosen. Each phone is set up on its own, and the notification says nothing from the plan
+// (a meal's says only which meal it is).
 import { lsDel, lsPut, readJson, REMIND } from './storage.ts';
 import { account } from './sync.ts';
 
-export type Reminders = { morning: string | null; evening: string | null };
+export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+export type Reminders = {
+  morning: string | null;
+  evening: string | null;
+  meals: Partial<Record<MealSlot, string>>;
+  /** Friends notifications on this phone (stage 4): letters from "rkc" (requests, kudos, comments); "": off. */
+  friends: string;
+};
+/** A Friends switch: follow requests, kudos, comments. */
+export type FriendSwitch = 'r' | 'k' | 'c';
+/** The switches as sent: only r, k and c, once each, in that order. */
+export function friendsOf(v: unknown): string {
+  return typeof v === 'string' ? (['r', 'k', 'c'] as const).filter((k) => v.includes(k)).join('') : '';
+}
+/** Meal reminders' first times, when one is switched on. */
+export const MEAL_AT: Record<MealSlot, string> = {
+  breakfast: '08:00',
+  lunch: '12:30',
+  snack: '16:00',
+  dinner: '19:00',
+};
+const MEAL_SLOTS = Object.keys(MEAL_AT) as MealSlot[];
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Meal times as stored or sent back: only the four meals, each "HH:MM". */
+export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
+  const out: Partial<Record<MealSlot, string>> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const m of MEAL_SLOTS) {
+    const at = (v as Record<string, unknown>)[m];
+    if (typeof at === 'string' && TIME.test(at)) out[m] = at;
+  }
+  return out;
+}
+/** Whether any reminder is on. */
+export const anyOn = (r: Reminders): boolean => !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends);
+export const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '' };
 export type ReminderState =
   | { k: 'loading' }
   | { k: 'unsupported' } // this browser can't show web notifications
@@ -104,12 +140,18 @@ export async function loadReminders(): Promise<ReminderState> {
   const r = await registration();
   if (!r) return { k: 'unsupported' };
   const sub = await r.pushManager.getSubscription();
-  if (!sub || !sameKey(sub, k)) return { k: 'ready', morning: null, evening: null };
+  if (!sub || !sameKey(sub, k)) return { k: 'ready', ...NONE };
   try {
     const res = await call('POST', '/api/push/get', { endpoint: sub.endpoint });
     if (!res.ok) return { k: 'error' };
     const v = (await res.json()) as Partial<Reminders> & { sub?: null };
-    return { k: 'ready', morning: v.morning ?? null, evening: v.evening ?? null };
+    return {
+      k: 'ready',
+      morning: v.morning ?? null,
+      evening: v.evening ?? null,
+      meals: mealTimes(v.meals),
+      friends: friendsOf(v.friends),
+    };
   } catch {
     return { k: 'error' };
   }
@@ -123,16 +165,20 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     endpoint: sub.endpoint,
     keys: { p256dh: keys.p256dh, auth: keys.auth },
     tz: zone,
-    ...want,
+    morning: want.morning,
+    evening: want.evening,
+    meals: want.meals,
+    friends: want.friends,
   });
-  if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, ...want }));
+  const kept = { morning: want.morning, evening: want.evening, meals: want.meals, friends: want.friends };
+  if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, ...kept }));
   return r.ok;
 }
 
-/** Switches reminders on, off, or changes their times. Both off forgets this phone. Call it straight from a tap: the
+/** Switches reminders on, off, or changes their times. All off forgets this phone. Call it straight from a tap: the
  *  permission prompt comes first, because browsers only allow it during the tap. */
 export async function saveReminders(want: Reminders): Promise<SaveResult> {
-  const on = !!(want.morning || want.evening);
+  const on = anyOn(want);
   if (on && Notification.permission !== 'granted') {
     const p = await Notification.requestPermission();
     if (p === 'denied') return { k: 'blocked' };
@@ -151,7 +197,7 @@ export async function saveReminders(want: Reminders): Promise<SaveResult> {
         await sub.unsubscribe();
       }
       lsDel(SAVED);
-      return { k: 'ready', morning: null, evening: null };
+      return { k: 'ready', ...NONE };
     }
     // Made with keys this site no longer uses: the push services would refuse it, so start again.
     if (sub && !sameKey(sub, k)) {
@@ -194,8 +240,10 @@ export async function refreshReminders(): Promise<void> {
   const want: Reminders = {
     morning: typeof was.morning === 'string' ? was.morning : null,
     evening: typeof was.evening === 'string' ? was.evening : null,
+    meals: mealTimes(was.meals),
+    friends: friendsOf(was.friends),
   };
-  if (!want.morning && !want.evening) return;
+  if (!anyOn(want)) return;
   try {
     const k = await siteKey(),
       r = await registration();

@@ -57,7 +57,8 @@ test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it
   const diet = app(page).getByRole('radiogroup', { name: 'Diet' });
   await expect(diet.getByRole('radio')).toHaveText(['Vegetarian', 'Vegan', 'Pescatarian', 'Anything']);
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app(page)).toContainText(FROM_TODAY);
+  // Said once, on the Settings hub (13 Dec).
+  await expect(app(page)).not.toContainText(FROM_TODAY);
   const watch = app(page).getByRole('region', { name: 'Worth watching' });
   await expect(watch).toContainText('B12');
   await expect(watch).not.toContainText('Calcium');
@@ -108,14 +109,19 @@ test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it
 test('suggestions off: the Diet tab has no idea rows, and logging a meal still works', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dietquiet@example.com', { width: 320, height: 640 });
-  await toTab(page, 'Diet');
-  await expect(app(page)).toContainText('Idea:');
-  // The row under the meals (the top bar has the same shortcut since the owner's navigation, 11 Dec).
-  await expect(page.locator('#app > :not(.topbar)').getByRole('button', { name: /^Meal ideas/ })).toBeVisible();
+  await toTab(page, 'Nutrition');
+  // Each meal's idea is its line, with a shuffle for another (no "Idea:" in front since 14 Dec).
+  await expect(
+    app(page)
+      .getByRole('button', { name: /^Another idea for/ })
+      .first(),
+  ).toBeVisible();
+  // Meal ideas opens from the top bar only (13 Dec: no copy under the meals).
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas' })).toBeVisible();
   await dietPage(page);
   await app(page).getByRole('switch', { name: 'Meal suggestions' }).tap();
-  await toTab(page, 'Diet');
-  await expect(app(page)).not.toContainText('Idea:');
+  await toTab(page, 'Nutrition');
+  await expect(app(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
   await expect(app(page)).not.toContainText('No idea fits');
   await expect(app(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
   await expect(app(page).getByRole('button', { name: /^Meal ideas/ })).toHaveCount(0);
@@ -180,7 +186,7 @@ test('"What\'s in it" on an own meal at 320px: ticked from its name, changed, ke
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toHaveCount(0);
   // "Keep it as one of my options" offers the same ticks.
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await app(page)
     .getByRole('button', { name: /^Dinner · not logged yet/ })
     .tap();

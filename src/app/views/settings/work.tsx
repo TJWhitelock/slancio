@@ -50,9 +50,6 @@ export function WorkPage(): ReactNode {
   return (
     <>
       <NavBar title="Work" />
-      <p className="m0 hsub">
-        Work shows on your day so the Planner can fit the rest around it. It never needs ticking.
-      </p>
       <section className="sgroup" aria-labelledby="wk-pat">
         <h2 className="over" id="wk-pat">
           Your work pattern
@@ -94,7 +91,6 @@ export function WorkPage(): ReactNode {
           />
         </div>
       </section>
-      <small className="foot">Changes apply from today. Days gone by keep the hours they had.</small>
     </>
   );
 }

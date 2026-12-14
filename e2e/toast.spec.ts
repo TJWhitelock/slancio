@@ -17,7 +17,7 @@ async function open(browser: Browser, baseURL: string, user: string, touch: bool
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   return page;
 }
 const shown = (page: Page) => page.locator('#toast.on');

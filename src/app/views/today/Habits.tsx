@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { planOn } from '../../lib/dated.ts';
+import { planOn, shownHabit } from '../../lib/dated.ts';
 import { goalText, habitDone } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -22,7 +22,6 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         </label>
         <label className="lbl" htmlFor={`brisk-${d}`}>
           <span className="what">Brisk walking or cardio</span>
-          <small>You can talk but not sing. Enter minutes.</small>
         </label>
         <span className="numin">
           <SaveOnLeave
@@ -56,8 +55,10 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </li>
     );
   // The habit as the day had it (its plan then), so a past day keeps a habit renamed or removed since (I-int r3).
-  const h = planOn(d).habits.find((x) => x.k === k);
-  if (!h) return null;
+  // Steps say their target (combined review, 14 Dec): "8,000 steps", not "Daily steps".
+  const found = planOn(d).habits.find((x) => x.k === k);
+  if (!found) return null;
+  const h = shownHabit(d, found);
   if (!h.t) return <TickRow on={!!rec.hab?.[k]} onTap={() => A.toggleHabit(k)} label={h.label} sub={h.sub} at={at} />;
   // Counted or timed: a number box, done once the day's goal is reached.
   const on = habitDone(h, rec),

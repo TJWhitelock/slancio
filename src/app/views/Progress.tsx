@@ -2,18 +2,11 @@ import { type ReactNode, useState } from 'react';
 import { addD, fmtD, fmtS, hm, num, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
-import { planOn, trackingOn } from '../lib/dated.ts';
+import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
 import { body, cfg, readDay } from '../lib/docs.ts';
+import { savedWeeks } from '../lib/rewards.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
-import {
-  daysOnPlan,
-  hasAnyData,
-  liftTrends,
-  rolling7,
-  sinceFirst,
-  summary,
-  type PlanDayState,
-} from '../lib/progress.ts';
+import { hasAnyData, liftTrends, rolling7, sinceFirst, summary } from '../lib/progress.ts';
 import {
   briskByWeek,
   change,
@@ -76,14 +69,6 @@ function Spark({ pts }: { pts: number[] }): ReactNode {
     </svg>
   );
 }
-
-const PLAN_WORDS: Record<PlanDayState, string> = {
-  on: 'on plan',
-  missed: 'not on plan',
-  today: 'today, still going',
-  none: 'nothing planned',
-  before: 'before your plan started',
-};
 
 /** Made-up points for the faint example a new person sees: a weight trend easing down, nobody's real data. */
 const GHOST_WEIGHT = [68.6, 68.5, 68.6, 68.3, 68.2, 68.2, 67.9, 67.8, 67.8, 67.6].map((y, x) => ({ x: x * 3, y }));
@@ -192,7 +177,15 @@ function Stats(): ReactNode {
     r7 = rolling7(from, t),
     sf = sinceFirst(from, t),
     lifts = liftTrends(from, t),
-    dop = daysOnPlan(from, t),
+    // Each week's score (the owner, 14 Dec), in place of days on plan: the weeks with something to aim at.
+    scores = weeks.flatMap((w) => {
+      const sc = weekScore(w, t);
+      return sc ? [{ w, pct: sc.pct, good: sc.good }] : [];
+    }),
+    // Banked good weeks stay counted, as on the Logbook (score review #3).
+    kept = new Set(savedWeeks() ?? []),
+    goodN = scores.filter((x) => (x.good || kept.has(x.w)) && addD(x.w, 6) < t).length,
+    pastN = scores.filter((x) => addD(x.w, 6) < t).length,
     summ = summary(from, t, r7);
   const { all } = measureSeries();
   const f0 = all[0],
@@ -334,32 +327,20 @@ function Stats(): ReactNode {
       ) : null}
       <Sec
         id="dop-h"
-        title="Days on plan"
-        cnt={dop.of ? `${dop.on} of ${dop.of} ${dop.of === 1 ? 'day' : 'days'}` : 'Nothing to count yet'}
+        title="Your weeks"
+        cnt={pastN ? `${goodN} of ${pastN} good ${pastN === 1 ? 'week' : 'weeks'}` : 'Nothing to count yet'}
       >
-        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-        <ol className="dgrid" aria-label="Each day" role="list">
-          {dop.days
-            .filter((x) => x.state !== 'before')
-            .map((x) => (
-              <li key={x.d} className={x.state}>
-                <span className="sr">
-                  {fmtS(x.d)}: {PLAN_WORDS[x.state]}
-                </span>
-              </li>
-            ))}
-        </ol>
-        <ul className="dkey" aria-hidden="true">
-          <li>
-            <i className="on" /> On plan
-          </li>
-          <li>
-            <i className="today" /> Today
-          </li>
-          <li>
-            <i className="missed" /> Other days
-          </li>
-        </ul>
+        {scores.length ? (
+          <BarChart
+            label="Each week's score, as a share of your plan"
+            items={scores.map((x) => ({ l: fmtS(x.w), v: Math.round(x.pct * 100) }))}
+            unit="%"
+            target={Math.round(GOOD_WEEK * 100)}
+          />
+        ) : (
+          <Empty>Each week's score shows here.</Empty>
+        )}
+        <small>A good week is {Math.round(GOOD_WEEK * 100)}% or more of your plan.</small>
       </Sec>
       {/* An area whose tab is hidden (switched off) keeps its chart here while it has data (the owner's rule, I-int r4;
           L1 r1b #2): the lifts and the food by week live on their tabs otherwise. */}
@@ -440,7 +421,6 @@ export function BodyLog(): ReactNode {
             ) : (
               <Empty>Weekly averages appear after your first weigh-in.</Empty>
             )}
-            <small>Single days swing with salt, sleep and hormones. Compare weekly averages only.</small>
           </div>
         </section>
       ) : null}
@@ -450,7 +430,6 @@ export function BodyLog(): ReactNode {
             <h2>Measurements</h2>
           </div>
           <div className="surf">
-            <small>Every two weeks. Waist at the navel, hips at the widest point.</small>
             <div className="grid2">
               <Input type="number" label="Waist (cm)" value={waist} onChange={setWaist} step="0.5" />
               <Input type="number" label="Hips (cm)" value={hips} onChange={setHips} step="0.5" />
@@ -513,7 +492,6 @@ export function BodyLog(): ReactNode {
             <h2>Photos</h2>
           </div>
           <div className="surf">
-            <small>Every four weeks, same light and clothes. They stay in your phone's album.</small>
             <button type="button" className="btn tonal" onClick={A.logPhotos}>
               I took photos on {fmtS(d)}
             </button>
@@ -543,7 +521,6 @@ export function BodyLog(): ReactNode {
             <h2>Blood results</h2>
           </div>
           <div className="surf">
-            <small>Record what the GP gives you. Leave blanks for anything not tested.</small>
             <div className="grid2">
               <Input type="number" label="Ferritin" value={bl.f} onChange={(v) => setBl({ ...bl, f: v })} />
               <Input type="number" label="Haemoglobin" value={bl.h} onChange={(v) => setBl({ ...bl, h: v })} />
@@ -628,8 +605,8 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
   );
 }
 
-/** Trends (#you/trends), opened from You: the figures for a time range, weight, waist and hips, days on plan and
- *  brisk minutes. Each area's own charts are on its tab. */
+/** Trends (#you/trends), opened from You: the figures for a time range, weight, waist and hips, your weekly
+ *  scores and brisk minutes. Each area's own charts are on its tab. */
 export function Trends(): ReactNode {
   return (
     <>

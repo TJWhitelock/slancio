@@ -33,6 +33,7 @@ import { goodWeeks, momentum, shelf, stamps } from '../../src/app/lib/logbook.ts
 import { appSource } from '../../src/app/lib/logsource.ts';
 import { cleanHistory, compactHistory, type DatedCfg, ledgerOf, withHistory } from '../../src/app/lib/history.ts';
 import { planEnd } from '../../src/app/lib/plan.ts';
+import { examLine } from '../../src/app/lib/today.ts';
 import { setUi, ui } from '../../src/app/lib/ui.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -528,6 +529,9 @@ function screens(): Record<string, string> {
   for (const d of DAYS) {
     setUi({ date: d });
     out[`${d} Today`] = html(V.Today);
+    // Today no longer shows the exam line (combined review, 14 Dec); the line for each day (lib/today.ts examLine) is
+    // still compared, kept for Study's exam pace card (stage 7).
+    out[`${d} Exam`] = `<p class="examline">${examLine(d) ?? ''}</p>`;
     out[`${d} Eat`] = html(V.Food);
     out[`${d} Train`] = trainView(html(V.Train));
     // The day pages (L1 r1): the Exercise one shows the day's workout card, compared as Train is.
@@ -609,7 +613,6 @@ const without = (page: string, re: RegExp): string => {
 const BY_DESIGN = new RegExp(
   [
     'aria-labelledby="(yd-h|hb-h|mp-h)"', // Today's schedule and habits, Eat's meals
-    'class="list group dayrows"', // Today's day off and period rows
     'class="fab"', // the add button
     'class="btn\\b[^"]*"', // buttons that change the day (Eat's add food, the snack buttons)
     'class="chips"', // Eat's quick add
@@ -654,7 +657,7 @@ let renamedSeen = 0,
 function renamesShown(before: Record<string, string>, now: Record<string, string>): string | null {
   const line = (page: string): string => /class="examline[^"]*">([^<]*)</.exec(page)?.[1] ?? '';
   for (const k of Object.keys(before)) {
-    if (!/ Today$/.test(k)) continue;
+    if (!/ Exam$/.test(k)) continue;
     const was = line(before[k] ?? ''),
       name = /^(Practice Exam|Part A)\b/.exec(was)?.[1];
     // An exam removed since keeps the name it had that day (it can't be looked up); its plan's rename still shows.
@@ -674,7 +677,7 @@ function allNamed(before: Record<string, string>, name: string): string | null {
   const now = screens();
   let seen = 0;
   for (const k of Object.keys(before)) {
-    if (!/ Today$/.test(k) || !line(before[k] ?? '')) continue;
+    if (!/ Exam$/.test(k) || !line(before[k] ?? '')) continue;
     seen++;
     if (!line(now[k] ?? '').startsWith(`${name} `))
       return `${k}: "${line(before[k] ?? '')}" now "${line(now[k] ?? '')}"`;
@@ -874,7 +877,10 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
       return /<span class="gw num">[^<]*<\/span>/.exec(html(V.YouTab))?.[0] ?? '';
     };
     const was = head();
-    expect(was).toMatch(/>\d+ good weeks?( · \d+ in a row)?</);
+    // Since 14 Dec the weekly score decides (habits ticked alone don't make a good week); the line is the same either way.
+    expect(was).toMatch(
+      />(\d+ good weeks?( · \d+ in a row)?|\d+% this week · a good week is 75%|Your first good week is on its way)</,
+    );
     setCfg(compact(0));
     expect(dated.isFrozen(addD(MON, 7))).toBe(true);
     expect(head()).toBe(was);

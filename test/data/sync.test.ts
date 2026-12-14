@@ -590,3 +590,40 @@ describe('deleting everything', () => {
     expect(location.assign).not.toHaveBeenCalled();
   });
 });
+
+describe('signing out (review leftovers, 13 Dec)', () => {
+  it('asks the site to clear this browser’s cache (other people’s pictures) before signing out', async () => {
+    vi.useRealTimers();
+    const calls = fakeServer(Array.from({ length: 6 }, () => ok({ ok: true })));
+    const { WHO } = await import('../../src/app/lib/storage.ts');
+    ls.setItem(WHO, 'alex@example.com');
+    let askedBeforeLeaving = false;
+    vi.mocked(location.assign).mockImplementation(() => {
+      askedBeforeLeaving = calls.some((c) => c.path === '/api/forget');
+    });
+    const sync = await import('../../src/app/lib/sync.ts');
+    await sync.signOut();
+    const forget = calls.find((c) => c.path === '/api/forget');
+    expect(forget?.method).toBe('POST');
+    // Said for whom, so the site refuses it from anyone else.
+    expect(forget?.headers['X-Slancio-Account']).toBe('alex@example.com');
+    // Asked before leaving for the sign-out page (the cache is cleared while still signed in).
+    expect(askedBeforeLeaving).toBe(true);
+    expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+  });
+  it('with no one signed in on this phone, signs out without asking the site to clear anything', async () => {
+    vi.useRealTimers();
+    const calls = fakeServer(Array.from({ length: 6 }, () => ok({ ok: true })));
+    const sync = await import('../../src/app/lib/sync.ts');
+    await sync.signOut();
+    expect(calls.some((c) => c.path === '/api/forget')).toBe(false);
+    expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+  });
+  it('still signs out if the site can’t be reached', async () => {
+    vi.useRealTimers();
+    fakeServer(Array.from({ length: 6 }, () => down()));
+    const sync = await import('../../src/app/lib/sync.ts');
+    await sync.signOut();
+    expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+  });
+});

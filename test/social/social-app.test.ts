@@ -1,12 +1,12 @@
 // Social, stage 1, in the app: the addresses of Friends, Find people and a profile (read safely from the address), the
-// way back from each, Today's Friends button with its dot, the handle rules shared with the server, and the pages as
+// way back from each, You's Friends button and the You tab's dot, the handle rules shared with the server, and the pages as
 // drawn. Made-up people only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { back, backTitle, hashOf, hashTitle, parseHash, PAGES, setUi, ui } from '../../src/app/lib/ui.ts';
-import { _setSocialForTest, friendsDot, friendsLabel, type SocialState } from '../../src/app/lib/social.ts';
+import { back, backTitle, hashOf, hashTitle, PAGES, parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
+import { _setSocialForTest, friendsDot, newWords, type SocialState } from '../../src/app/lib/social.ts';
 import { handleProblem, isHandle, searchQuery, socialName, typedHandle } from '../../src/shared/social.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -37,7 +37,7 @@ const NONE: SocialState = {
   blocked: [],
   counts: { requests: 0, following: 0, followers: 0 },
 };
-const ME = { handle: 'alex_k', name: 'Alex', findable: true };
+const ME = { handle: 'alex_k', name: 'Alex' };
 const LINKED: SocialState = {
   ...NONE,
   me: ME,
@@ -45,10 +45,13 @@ const LINKED: SocialState = {
   following: [{ handle: 'sam_p', name: 'Sam' }],
   followers: [{ handle: 'kim_r', name: 'Kim' }],
   counts: { requests: 1, following: 1, followers: 1 },
+  // Stage 4: one thing new since the bell was last opened (the request).
+  unseen: 1,
 };
 
 beforeAll(async () => {
   await load('components/TopBar.tsx', 'TopBar');
+  await load('components/Tabs.tsx', 'Tabs');
   await load('views/Friends.tsx', 'FriendsPage');
   await load('views/Friends.tsx', 'FindPeoplePage');
   await load('views/Friends.tsx', 'FriendPage');
@@ -64,13 +67,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('addresses', () => {
+  // Over You since 13 Dec (Friends' button moved there from Today).
   const page = (morePage: string, friend: string | null = null) => ({
-    tab: 'today',
+    tab: 'feed',
     settings: true,
     morePage,
     friend,
   });
-  it('opens #friends, #friends/find and #friends/p/<handle> over Today', () => {
+  it('opens #friends, #friends/find and #friends/p/<handle> over Feed (layout D, 13 Dec)', () => {
     expect(parseHash('#friends')).toEqual(page('friends'));
     expect(parseHash('#friends/find')).toEqual(page('findpeople'));
     expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
@@ -80,9 +84,9 @@ describe('addresses', () => {
     expect(hashTitle('#friends/find')).toBe('Find people');
   });
   it('writes each back as its address', () => {
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'friends' })).toBe('#friends');
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
+    expect(hashOf({ tab: 'feed', settings: true, morePage: 'friends' })).toBe('#friends');
+    expect(hashOf({ tab: 'feed', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
+    expect(hashOf({ tab: 'feed', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
     // An old-style address of the page gets its own.
     expect(parseHash('#more/friends')).toEqual(page('friends'));
   });
@@ -120,61 +124,81 @@ describe('the way back', () => {
     at += 10_000;
     vi.setSystemTime(new Date(`${TODAY}T10:00:00`).getTime() + at);
   });
-  it('from Friends opened from a link goes to Today', () => {
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(backTitle()).toBe('Today');
+  it('from Friends opened from a link goes to Feed (layout D)', () => {
+    // Starting from another tab, so it really goes to Feed.
+    setUi({ tab: 'study', settings: true, morePage: 'friends' });
+    expect(backTitle()).toBe('Feed');
     back();
-    expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'today']);
+    expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'feed']);
   });
-  it('from Find people or a profile opened from a link goes to Friends', () => {
-    setUi({ tab: 'today', settings: true, morePage: 'findpeople' });
-    expect(backTitle()).toBe('Friends');
-    back();
-    expect([ui.settings, ui.morePage]).toEqual([true, 'friends']);
-    vi.setSystemTime(Date.now() + 1000);
-    setUi({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' });
+  it('from Find people or Notifications opened from a link goes to Feed (their buttons are on its top bar, 13 Dec)', () => {
+    for (const morePage of ['findpeople', 'notifications']) {
+      setUi({ tab: 'you', settings: true, morePage });
+      expect(backTitle(), morePage).toBe('Feed');
+      back();
+      expect([ui.settings, ui.morePage, ui.tab], morePage).toEqual([false, null, 'feed']);
+      vi.setSystemTime(Date.now() + 1000);
+    }
+  });
+  it('from a profile opened from a link goes to Friends', () => {
+    setUi({ tab: 'you', settings: true, morePage: 'friend', friend: 'sam_p' });
     expect(backTitle()).toBe('Friends');
     back();
     expect([ui.settings, ui.morePage, ui.friend]).toEqual([true, 'friends', null]);
   });
 });
 
-describe('Today’s Friends button', () => {
-  it('comes first in Today’s top bar, before Plan week', () => {
-    expect(labels(html('TopBar'))).toEqual(['Friends', 'Plan week']);
-  });
-  it('shows even with the Planner off', () => {
+describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
+  it('is Feed’s top bar’s, with or without the Planner', () => {
+    setUi({ tab: 'feed' });
+    // Before a handle: Friends only (stage 4: the bell needs one).
+    expect(labels(html('TopBar'))).toEqual(['Friends']);
+    _setSocialForTest({ ...LINKED, unseen: 0 });
+    // With one: search, the bell, then Friends (13 Dec).
+    expect(labels(html('TopBar'))).toEqual(['Find people', 'Notifications', 'Friends']);
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
     });
-    expect(labels(html('TopBar'))).toEqual(['Friends']);
+    expect(labels(html('TopBar'))).toEqual(['Find people', 'Notifications', 'Friends']);
   });
-  it('is only on Today', () => {
-    for (const tab of ['gym', 'study', 'food', 'you'] as const) {
+  it('is only on Feed', () => {
+    for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
       setUi({ tab });
       expect(labels(html('TopBar')), tab).not.toContain('Friends');
     }
   });
-  it('has a dot and says so when there are requests to answer', () => {
+  it('has no dot of its own: the bell has it (stage 4), and the Home tab, which says so', () => {
+    setUi({ tab: 'feed' });
     expect(html('TopBar')).not.toContain('tbdot');
+    expect(html('Tabs')).not.toContain('tabdot');
     _setSocialForTest(LINKED);
     const h = html('TopBar');
-    expect(labels(h)[0]).toBe('Friends, 1 new request');
-    expect(h).toMatch(/data-opener="tb-friends"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
-    _setSocialForTest({ ...LINKED, counts: { ...LINKED.counts, requests: 3 } });
-    expect(labels(html('TopBar'))[0]).toBe('Friends, 3 new requests');
+    expect(labels(h)).toEqual(['Find people', 'Notifications, 1 new notification', 'Friends']);
+    expect(h).toMatch(/data-opener="tb-bell"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
+    expect(h).not.toMatch(/data-opener="tb-friends"[^>]*>(?:(?!<\/button>).)*tbdot/s);
+    // On the tab bar too, from any tab: a dot on Home's icon, and the tab says so.
+    setUi({ tab: 'study' });
+    const t = html('Tabs');
+    expect(t).toContain('class="tabdot"');
+    expect(t).toContain('aria-label="Home, 1 new notification"');
+    _setSocialForTest({ ...LINKED, unseen: 3 });
+    setUi({ tab: 'feed' });
+    expect(labels(html('TopBar'))[1]).toBe('Notifications, 3 new notifications');
+    expect(html('Tabs')).toContain('aria-label="Home, 3 new notifications"');
   });
 });
 
 describe('the dot', () => {
-  it('shows only with a profile, not paused, and a request waiting', () => {
+  it('shows only with a profile, not paused, and something new since the bell was opened (stage 4)', () => {
     expect(friendsDot(NONE)).toBe(false);
     expect(friendsDot({ ...NONE, loaded: false })).toBe(false);
-    expect(friendsDot({ ...LINKED, counts: { ...LINKED.counts, requests: 0 } })).toBe(false);
+    expect(friendsDot({ ...LINKED, unseen: 0 })).toBe(false);
+    // A request still waiting but already seen in the bell: no dot.
+    expect(friendsDot({ ...LINKED, unseen: 0, counts: { ...LINKED.counts, requests: 1 } })).toBe(false);
     expect(friendsDot({ ...LINKED, me: null, paused: { until: 1 } })).toBe(false);
     expect(friendsDot(LINKED)).toBe(true);
-    expect(friendsLabel(NONE)).toBe('Friends');
-    expect(friendsLabel(LINKED)).toBe('Friends, 1 new request');
+    expect(newWords(LINKED)).toBe('1 new notification');
+    expect(newWords({ ...LINKED, unseen: 4 })).toBe('4 new notifications');
   });
 });
 
@@ -226,9 +250,8 @@ describe('the pages', () => {
     expect(t).toContain('Requests');
     expect(t).toContain('Following');
     expect(t).toContain('Followers');
-    expect(t).toContain(
-      'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share. You can turn off being found in search.',
-    );
+    // The note under the lists went with the helper text (13 Dec).
+    expect(t).not.toContain('People find you');
     const l = labels(h);
     expect(l).toEqual(
       expect.arrayContaining(['Friends settings', 'Decline Jo', 'Approve Jo', 'More for Sam', 'More for Kim']),
@@ -244,16 +267,14 @@ describe('the pages', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
     expect(text(html('FriendsPage'))).toMatch(/paused/);
   });
-  it('Find people: the box and the note, and nothing found before two characters', () => {
+  it('Find people: the box, no note under it, and nothing found before two characters', () => {
     _setSocialForTest(LINKED);
     setUi({ tab: 'today', settings: true, morePage: 'findpeople' });
     const t = text(html('FindPeoplePage'));
-    expect(t).toContain(
-      'Results show a name, @handle and initial only. Nothing else about anyone until they approve you.',
-    );
+    expect(t).not.toContain('Results show');
     expect(html('FindPeoplePage')).toContain('aria-label="Search by name or @handle"');
   });
-  it('a profile before approval: the initial, name, @handle, Request to follow and what approval means', () => {
+  it('a profile before approval: the initial, name, @handle, Request to follow and one line on approval', () => {
     _setSocialForTest({ ...LINKED, seen: { handle: 'sam_p', name: 'Sam', state: 'none' }, seenFor: 'sam_p' });
     setUi({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' });
     const h = html('FriendPage'),
@@ -261,7 +282,9 @@ describe('the pages', () => {
     expect(t).toContain('Sam');
     expect(t).toContain('@sam_p');
     expect(t).toContain('Request to follow');
-    expect(t).toContain('Approved followers only. Once Sam approves you, you’ll see what they share.');
+    expect(t).toContain('Once Sam approves you, you’ll see what they share.');
+    expect(t).not.toContain('Approved followers only');
+    expect(t).not.toContain('This week');
     expect(h).toMatch(/class="av big"[^>]*>S</);
   });
 });
@@ -272,9 +295,13 @@ describe('the privacy page', () => {
     expect(t).toContain('Friends, if you use it');
     for (const bit of [
       'The @handle and display name you choose',
-      'whether people can find you in search',
+      'your profile picture if you add one',
       'who you follow or have asked to follow, who follows you, and anyone you’ve blocked',
-      'see only your name, @handle and initial',
+      'can find you by your name or @handle and see only your name, @handle, initial and picture',
+      // Stage 3: posts, kudos and comments, and what you can delete.
+      'kept for 8 weeks, with the kudos and comments your followers give them',
+      'You can delete any of your posts, any comment on them while they’re shared, and your own comments anywhere.',
+      'the database keeps a fingerprint of which post it was for 8 weeks (not what it said)',
       'Nobody is shown your email address',
       'hides you in Friends for those 7 days, and then removes your handle, name, follows and blocks',
       // Review r1: what a delete with nothing kept does (N3), and the 30-day hold on a handle let go (S5).
@@ -289,5 +316,7 @@ describe('the privacy page', () => {
       expect(t).toContain(bit);
     // The hold's owner code is an unsalted hash: nothing calls it anonymous or one-way (review r2).
     expect(t).not.toMatch(/one-way|anonymous/i);
+    // There is no switch for search since 13 Dec, so the page mentions none.
+    expect(t).not.toMatch(/turn off being found|whether people can find you/);
   });
 });

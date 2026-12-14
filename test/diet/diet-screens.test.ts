@@ -77,20 +77,21 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('the diet type picker', () => {
-  it('Settings › Diet offers Vegetarian, Vegan, Pescatarian and Anything, the one in use checked, from today', () => {
+  it('Settings › Diet offers Vegetarian, Vegan, Pescatarian and Anything, the one in use checked', () => {
     const h = html('DietType');
     expect(radios(h, 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
-    expect(text(h)).toContain(FROM_TODAY);
+    // "Changes apply from today" is said once, on the Settings hub (13 Dec).
+    expect(text(h)).not.toContain(FROM_TODAY);
   });
   it('Meal preferences has the picker in place of the old "all vegetarian" line and the old choices', () => {
     const t = text(html('MealPrefs'));
     expect(t).not.toContain('Built-in ideas are all vegetarian.');
     expect(radios(html('MealPrefs'), 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
     expect(html('MealPrefs')).not.toContain('aria-label="What you eat"');
-    expect(t).toContain(FROM_TODAY);
+    expect(t).not.toContain(FROM_TODAY);
   });
-  it('the Diet set-up card says changes apply from today', () => {
-    expect(text(html('AreaSetup', { area: 'diet' }))).toContain(FROM_TODAY);
+  it('the Diet set-up card no longer repeats that changes apply from today (the Settings hub says it once)', () => {
+    expect(text(html('AreaSetup', { area: 'diet' }))).not.toContain(FROM_TODAY);
   });
   it('picking a diet applies from today with Undo: days gone by keep their diet and their ideas', () => {
     const pool = (d: string): string[] =>
@@ -143,10 +144,13 @@ describe('the Meal suggestions switch', () => {
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
-  it('on: the ideas and their rows are there', () => {
-    const t = text(html('Food'));
-    expect(t).toContain('Idea:');
-    expect(t).toContain('Meal ideas');
+  it('on: the ideas are there (Meal ideas and the shopping list open from the top bar, 13 Dec)', () => {
+    // The idea is the meal's line, with no "Idea:" in front (combined review, 14 Dec), and a shuffle for another.
+    const h = html('Food'),
+      t = text(h);
+    expect(h).toContain('Another idea for breakfast');
+    expect(t).not.toContain('Idea:');
+    expect(t).not.toContain('Shopping list');
   });
   it('off: Meal ideas and Shopping list say suggestions are off', () => {
     A.setMealSuggestions(false);

@@ -9,6 +9,11 @@ const Svg = ({ d, className = 'ic', children }: { d: string; className?: string;
   </svg>
 );
 export const ChevronLeft = (): ReactNode => <Svg d="M15 5l-7 7 7 7" />;
+/* Health's segments' icons (13 Dec, as You's tabs have): Exercise and Nutrition. */
+export const SegExercise = (): ReactNode => <Svg d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11" />;
+export const SegDiet = (): ReactNode => (
+  <Svg d="M4 11h16a8 8 0 0 1-16 0zM9 7.5c0-1.5 1.5-1.5 1.5-3M13.5 7.5c0-1.5 1.5-1.5 1.5-3" />
+);
 export const ChevronRight = (): ReactNode => <Svg d="M9 5l7 7-7 7" />;
 export const ChevronDown = (): ReactNode => <Svg d="M6 9l6 6 6-6" />;
 export const ChevronUp = (): ReactNode => <Svg d="M6 15l6-6 6 6" />;
@@ -141,6 +146,13 @@ export const Gear = (): ReactNode => (
     <circle cx="12" cy="12" r="3" />
   </Svg>
 );
+/** Kudos (a heart, filled when given) and comments (a speech bubble), on a post. */
+export const Kudos = ({ on }: { on: boolean }): ReactNode => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={on ? 'ic heart on' : 'ic heart'}>
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  </svg>
+);
+export const Bubble = (): ReactNode => <Svg d="M4 5h16v11H9l-5 4z" />;
 /** You's tabs (12 Dec): Progress as rising bars, Activity as a pulse line (Lucide's chart-column and activity, ISC
  *  licence); the Logbook is the Book. */
 export const BarChart = (): ReactNode => <Svg d="M5 20V10M12 20V4M19 20v-7" />;
@@ -156,6 +168,12 @@ export const Route = (): ReactNode => (
 export const People = (): ReactNode => (
   <Svg d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75">
     <circle cx="9" cy="7" r="4" />
+  </Svg>
+);
+/** A camera: your profile picture can be changed (the badge on You's picture). */
+export const Camera = (): ReactNode => (
+  <Svg d="M4 8h3l2-3h6l2 3h3v11H4z">
+    <circle cx="12" cy="13" r="3.5" />
   </Svg>
 );
 export const Search = (): ReactNode => (

@@ -61,6 +61,10 @@ export const shownAccount = (): string => account.toLowerCase();
 export let kept: { until: number } | null = null;
 /** The server has said who is signed in, during this visit. Set-up is only offered once it has. */
 export let confirmed = false;
+/** Tests: as if another person signed in on this phone (its copy goes, and everything that listens forgets). */
+export function _forgetPhoneCopyForTest(): void {
+  forgetPhoneCopy();
+}
 /** For unit tests: as if the server had (or hadn't) confirmed the account in this visit. */
 export function _setConfirmedForTest(v: boolean): void {
   confirmed = v;
@@ -510,10 +514,22 @@ export async function eraseKept(): Promise<true | string> {
 }
 export async function signOut(): Promise<void> {
   // Stop this phone's reminders first (while still signed in), giving up after a few seconds.
-  await Promise.race([
-    import('./notify.ts').then((m) => m.forgetThisPhone()),
-    new Promise((ok) => setTimeout(ok, 3000)),
-  ]).catch(() => undefined);
+  // And, at the same time, other people's pictures out of this browser's cache (the site's answer says so). Each gives
+  // up after a few seconds.
+  const within = (p: Promise<unknown>) =>
+    Promise.race([p, new Promise((ok) => setTimeout(ok, 3000))]).catch(() => undefined);
+  await Promise.all([
+    within(import('./notify.ts').then((m) => m.forgetThisPhone())),
+    account
+      ? within(
+          fetch('/api/forget', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Slancio-Account': account },
+          }),
+        )
+      : undefined,
+  ]);
   lsClear();
   try {
     for (const k of await caches.keys()) await caches.delete(k);

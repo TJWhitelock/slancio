@@ -99,7 +99,10 @@ describe('old data: no history counts exactly as before', () => {
         xs.flatMap((x) => (x.k === 'meal' ? [`${x.slot}:${x.done}`] : [])).sort();
       expect(noMeals(dated.timeline(d))).toEqual(noMeals(appToday.timeline(d)));
       expect(meals(dated.timeline(d))).toEqual(meals(appToday.timeline(d)));
-      expect(dated.weekTargets(d, TODAY)).toEqual(appWeek.weekTargets(d, TODAY));
+      // Days on plan left the week's targets on 14 Dec (the weekly score replaced it); the rest is as before.
+      expect(dated.weekTargets(d, TODAY)).toEqual(
+        appWeek.weekTargets(d, TODAY).filter((x: { k: string }) => x.k !== 'plan'),
+      );
       expect(dated.proteinWeek(d, TODAY)).toEqual(appEat.proteinWeek(d, TODAY));
       expect(dated.macroRows(d)).toEqual(appEat.macroRows(d));
       expect(dated.weekDays(d).parts).toEqual(appWeek.weekDays(d).parts);

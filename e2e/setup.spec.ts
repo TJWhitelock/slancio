@@ -51,7 +51,7 @@ test('first run for a new person: a name and the areas, then each tab’s own se
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(h1(page, 'Your areas')).toBeFocused();
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Step 2 of 2: Your areas');
-  for (const a of ['Exercise', 'Study', 'Diet', 'Planner'])
+  for (const a of ['Exercise', 'Study', 'Nutrition', 'Planner'])
     await expect(page.getByRole('switch', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'true');
   // Back keeps the name.
   await page.getByRole('button', { name: 'Back' }).click();
@@ -61,11 +61,11 @@ test('first run for a new person: a name and the areas, then each tab’s own se
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
 
-  // Today: one quiet line for each area still to set up, and the name's initial on the You tab (the owner's
-  // navigation, 11 Dec: it was a button at the top of each tab).
-  const nudge = page.locator('.setupnudge');
-  for (const a of ['Exercise', 'Study', 'Diet', 'Planner'])
-    await expect(nudge.getByRole('button', { name: `Finish setting up ${a}` })).toBeVisible();
+  // Today: one "Set up your plan" card with a row for each area still to set up (combined review, 14 Dec), and the
+  // name's initial on the You tab (the owner's navigation, 11 Dec).
+  const nudge = page.getByRole('region', { name: 'Set up your plan' });
+  for (const a of ['Exercise', 'Study', 'Nutrition', 'Your week'])
+    await expect(nudge.getByRole('button', { name: new RegExp(`^${a} ?, not set up yet`) })).toBeVisible();
   await expect(page.locator('#tabs .avt')).toHaveText('S');
 
   // Exercise: its card in place of the tab, filled in to start with. The plan's length is a picker in a sheet.
@@ -108,8 +108,8 @@ test('first run for a new person: a name and the areas, then each tab’s own se
   await expect(page.getByRole('list', { name: 'Exams for Course A' })).toContainText('Practice Exam');
 
   // Diet: the diet type, meal suggestions off, and the targets' calculator (its own info sheet, focus back after).
-  await toTab(page, 'Diet');
-  const dt = card(page, 'Diet');
+  await toTab(page, 'Nutrition');
+  const dt = card(page, 'Nutrition');
   await dt.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Vegan' }).click();
   await setSwitch(page, 'Meal suggestions', false);
   await page.getByRole('button', { name: 'How this is worked out' }).click();
@@ -121,9 +121,8 @@ test('first run for a new person: a name and the areas, then each tab’s own se
 
   // Planner, from Today's line: on Plan week, filled in from what is set up, with the week it makes.
   await toTab(page, 'Today');
-  await expect(nudge.getByRole('button', { name: /^Finish setting up/ })).toHaveCount(1);
-  await expect(nudge.getByRole('button', { name: 'Finish setting up Planner' })).toBeVisible();
-  await nudge.getByRole('button', { name: 'Finish setting up Planner' }).click();
+  await expect(nudge.getByRole('button', { name: /, not set up yet/ })).toHaveCount(1);
+  await nudge.getByRole('button', { name: /^Your week ?, not set up yet/ }).click();
   const pl = card(page, 'Planner');
   await expect(pl).toBeVisible();
   await expect(page.getByText('Plan the week as')).toHaveCount(0);
@@ -135,11 +134,11 @@ test('first run for a new person: a name and the areas, then each tab’s own se
   await expect(page.getByText('Plan the week as')).toBeVisible();
   await page.keyboard.press('Escape');
   // All set up: no lines left on Today, nor after a reload, and You shows the name.
-  await expect(page.locator('.setupnudge')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Set up your plan' })).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
-  await expect(page.locator('.setupnudge')).toHaveCount(0);
-  for (const t of ['Exercise', 'Study', 'Diet']) {
+  await expect(page.getByRole('region', { name: 'Set up your plan' })).toHaveCount(0);
+  for (const t of ['Exercise', 'Study', 'Nutrition']) {
     await toTab(page, t);
     await expect(page.locator('.setupcard')).toHaveCount(0);
   }
@@ -161,14 +160,14 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   const page = await phone(browser, baseURL, 'areaswitch@example.com');
   await firstRun(page, '', ['Study', 'Planner']);
   await expect(page.locator('#tabs button', { hasText: 'Study' })).toHaveCount(0);
-  await expect(page.locator('#yd-week')).toHaveCount(0);
-  const nudge = page.locator('.setupnudge');
-  await expect(nudge.getByRole('button', { name: /^Finish setting up/ })).toHaveCount(2);
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toHaveCount(0);
+  const nudge = page.getByRole('region', { name: 'Set up your plan' });
+  await expect(nudge.getByRole('button', { name: /, not set up yet/ })).toHaveCount(2);
   // The lines can be hidden (with Undo); the cards stay on their tabs.
   await nudge.getByRole('button', { name: 'Hide' }).click();
   await expect(nudge).toHaveCount(0);
-  await toTab(page, 'Diet');
-  await expect(card(page, 'Diet')).toBeVisible();
+  await toTab(page, 'Nutrition');
+  await expect(card(page, 'Nutrition')).toBeVisible();
   // Settings: no Study or Planner groups while they are off.
   await openSettings(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Study', exact: true })).toHaveCount(0);
@@ -177,18 +176,22 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Study', true);
   await setSwitch(page, 'Planner', true);
-  await setSwitch(page, 'Diet', false);
+  await setSwitch(page, 'Nutrition', false);
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Planner' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Diet', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Nutrition', exact: true })).toHaveCount(0);
   await closeSettings(page);
   // (Settings closes to You, the tab it opens from since the owner's navigation, 11 Dec.)
   await toTab(page, 'Today');
-  // Study is back, with its set-up; Diet has gone from the tab bar; Today lists the two areas switched on again.
-  await expect(page.locator('#tabs button', { hasText: 'Diet' })).toHaveCount(0);
-  await expect(nudge.getByRole('button', { name: 'Finish setting up Study' })).toBeVisible();
-  await expect(nudge.getByRole('button', { name: 'Finish setting up Planner' })).toBeVisible();
-  await expect(page.locator('#yd-week')).toBeVisible();
+  // Study is back, with its set-up; Nutrition has gone from Health (no segments); Today lists the two areas switched on
+  // again.
+  await page.locator('#tabs button.t-health').click();
+  await expect(page.getByRole('tablist', { name: 'Health' })).toHaveCount(0);
+  await expect(page).toHaveURL(/#exercise$/);
+  await toTab(page, 'Today');
+  await expect(nudge.getByRole('button', { name: /^Study ?, not set up yet/ })).toBeVisible();
+  await expect(nudge.getByRole('button', { name: /^Your week ?, not set up yet/ })).toBeVisible();
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toBeVisible();
   await toTab(page, 'Study');
   await expect(card(page, 'Study')).toBeVisible();
   await page.context().close();
@@ -204,13 +207,13 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
-  await expect(page.locator('.setupnudge')).toHaveCount(0);
-  for (const t of ['Exercise', 'Study', 'Diet']) {
+  await expect(page.getByRole('region', { name: 'Set up your plan' })).toHaveCount(0);
+  for (const t of ['Exercise', 'Study', 'Nutrition']) {
     await toTab(page, t);
     await expect(page.locator('.setupcard'), t).toHaveCount(0);
   }
   await toTab(page, 'Today');
-  await page.locator('#yd-week').click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
   await expect(page.getByText('Plan the week as')).toBeVisible();
   await expect(page.locator('.setupcard')).toHaveCount(0);
   await openYou(page);

@@ -74,7 +74,8 @@ export function NameStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav
         max={MAX_NAME}
         autoComplete="given-name"
       />
-      <small>Shown on You. Only you see it.</small>
+      {/* True of the plan's name: Friends uses the name chosen there, which only starts as this (review, 14 Dec). */}
+      <small>Shown on You. Only you see it, unless you use it in Friends.</small>
     </StepCard>
   );
 }

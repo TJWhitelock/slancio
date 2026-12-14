@@ -20,6 +20,7 @@ import {
   DeleteBlockSheet,
   BlockSheet,
   DayOffSheet,
+  DaySheet,
   ExtraSheet,
   WeighSheet,
 } from './day.tsx';
@@ -43,7 +44,16 @@ import { SplitSheet } from './trainer.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
-import { FriendMenuSheet, ShareSheet, SocialHandleSheet, SocialSettingsSheet } from './social.tsx';
+import {
+  CommentMenuSheet,
+  PostMenuSheet,
+  FriendMenuSheet,
+  KudosSheet,
+  ShareSheet,
+  SocialHandleSheet,
+  SocialPicSheet,
+  SocialSettingsSheet,
+} from './social.tsx';
 
 function SheetBody({ sh }: { sh: SheetState }): ReactNode {
   switch (sh.k) {
@@ -51,6 +61,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <AddSheet />;
     case 'dayOff':
       return <DayOffSheet />;
+    case 'day':
+      return <DaySheet />;
     case 'block':
       return <BlockSheet id={sh.id} {...(sh.weekday != null ? { weekday: sh.weekday } : {})} />;
     case 'blockMenu':
@@ -165,10 +177,27 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <SocialHandleSheet />;
     case 'socialSettings':
       return <SocialSettingsSheet />;
+    case 'socialPic':
+      return <SocialPicSheet />;
     case 'socialShare':
       return <ShareSheet />;
     case 'friendMenu':
       return <FriendMenuSheet handle={sh.handle} name={sh.name} list={sh.list} since={sh.since} />;
+    case 'kudos':
+      return <KudosSheet pid={sh.pid} />;
+    case 'commentMenu':
+      return (
+        <CommentMenuSheet
+          pid={sh.pid}
+          cid={sh.cid}
+          handle={sh.handle}
+          name={sh.name}
+          mine={sh.mine}
+          ownPost={sh.ownPost}
+        />
+      );
+    case 'postMenu':
+      return <PostMenuSheet pid={sh.pid} />;
     default: {
       const unhandled: never = sh; // every kind of sheet is handled above
       return unhandled;

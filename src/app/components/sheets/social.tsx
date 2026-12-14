@@ -1,21 +1,28 @@
 // Social's sheets: choosing your @handle and display name (the first time Friends opens, and from its settings),
 // Friends' settings (What I share, your handle, the people you've blocked), "What I share" (stage 2: what your
-// approved followers see of your week, and being found in search), and the "···" of someone you follow or who follows
-// you (Unfollow; Remove or Block).
+// approved followers see of your week), the "···" of someone you follow or who follows you (Unfollow; Remove or
+// Block), and the sheets of the feed (who gave kudos; a comment's and your own post's "···").
 import { type ReactNode, useEffect, useState } from 'react';
-import {
-  handleProblem,
-  SHARE_DEFAULTS,
-  SHARE_KEYS,
-  type Share,
-  type ShareKey,
-  typedHandle,
-} from '../../../shared/social.ts';
+import { handleProblem, SHARE_DEFAULTS, type Share, type ShareKey, typedHandle } from '../../../shared/social.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { displayName } from '../../lib/areas.ts';
 import { publishNow } from '../../lib/sharecard.ts';
-import { blockedName, loadShare, saveProfile, saveShare, social, socialAct, unblock } from '../../lib/social.ts';
-import { closeSheet, openSheet, toast } from '../../lib/ui.ts';
+import {
+  blockedName,
+  deleteComment,
+  deletePost,
+  loadPost,
+  loadShare,
+  savePic,
+  saveProfile,
+  saveShare,
+  social,
+  socialAct,
+  unblock,
+} from '../../lib/social.ts';
+import { makePic } from '../../lib/pics.ts';
+import { Face } from '../Face.tsx';
+import { afterHistory, back, closeSheet, openSheet, toast, ui } from '../../lib/ui.ts';
 import { RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
@@ -42,7 +49,7 @@ export function SocialHandleSheet(): ReactNode {
       return;
     }
     setBusy(true);
-    void saveProfile(h, n, me?.findable ?? true).then((r) => {
+    void saveProfile(h, n).then((r) => {
       setBusy(false);
       if (r === true) {
         closeSheet();
@@ -68,7 +75,7 @@ export function SocialHandleSheet(): ReactNode {
             autoCapitalize="none"
             spellCheck={false}
             aria-invalid={hErr ? true : undefined}
-            aria-describedby={hErr ? 'sh-herr sh-hint' : 'sh-hint'}
+            aria-describedby={hErr ? 'sh-herr' : undefined}
             onChange={(e) => {
               setHandle(typedHandle(e.target.value));
               if (err?.at === 'handle') setErr(null);
@@ -81,9 +88,6 @@ export function SocialHandleSheet(): ReactNode {
           {hErr}
         </p>
       ) : null}
-      <small id="sh-hint">
-        3 to 20 lowercase letters, numbers or _, starting with a letter. You can change it later in Friends settings.
-      </small>
       <label className="f">
         Display name
         <input
@@ -104,15 +108,11 @@ export function SocialHandleSheet(): ReactNode {
           {nErr}
         </p>
       ) : null}
-      <small>
-        People see your name, @handle and initial. Your followers see only what you switch on in What I share.
-      </small>
     </SheetPage>
   );
 }
 
-/** Friends' settings: What I share (which has being found in search too), your handle and name, and anyone you've
- *  blocked. */
+/** Friends' settings: What I share, your handle and name, your picture, and anyone you've blocked. */
 export function SocialSettingsSheet(): ReactNode {
   const me = social.me;
   if (!me)
@@ -139,6 +139,7 @@ export function SocialSettingsSheet(): ReactNode {
           onClick={() => openSheet({ k: 'socialHandle' })}
         />
       </div>
+      <PicRow />
       {social.blocked.length ? (
         <>
           <h3>Blocked</h3>
@@ -163,6 +164,54 @@ export function SocialSettingsSheet(): ReactNode {
         </>
       ) : null}
     </SheetPage>
+  );
+}
+
+/** Your profile picture: choose a photo (made small and square on this phone, nothing else from it sent), or remove
+ *  it. Anyone who can see your profile sees it. */
+function PicRow({ head = true }: { head?: boolean }): ReactNode {
+  const me = social.me,
+    [busy, setBusy] = useState(false);
+  if (!me) return null;
+  const run = async (img: Promise<string | null> | null): Promise<void> => {
+    setBusy(true);
+    const made = img === null ? null : await img;
+    if (img !== null && made === null) {
+      setBusy(false);
+      toast('That photo can’t be used. Try another.');
+      return;
+    }
+    const r = await savePic(made);
+    setBusy(false);
+    toast(r === true ? (made === null ? 'Profile picture removed' : 'Profile picture saved') : r);
+  };
+  return (
+    <>
+      {head ? <h3>Profile picture</h3> : null}
+      <div className="picrow">
+        <Face name={me.name} handle={me.handle} {...(me.pic ? { pic: me.pic } : {})} size="big" />
+        <div className="acts">
+          <label className={busy ? 'btn tonal busy' : 'btn tonal'}>
+            {me.pic ? 'Change photo' : 'Choose a photo'}
+            <input
+              type="file"
+              accept="image/*"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
+                if (f) void run(makePic(f));
+              }}
+            />
+          </label>
+          {me.pic ? (
+            <button type="button" className="btn tonal" disabled={busy} onClick={() => void run(null)}>
+              Remove
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -199,15 +248,23 @@ function Switch(p: {
 
 /** "What I share" (the approved design): the same for every follower, nothing until saved, then exactly what is
  *  switched on. The first time, the switches start at the defaults (finished workouts and the week's study target);
- *  nothing is shared until Save. Weight and measurements are never shared, and have no switch. Being found in search
- *  is here too. */
+ *  nothing is shared until Save. Weight and measurements are never shared, and have no switch. (There is no switch
+ *  for being found in search: since 13 Dec everyone can be found by name or @handle.) */
+/** Your profile picture on its own (the owner, 13 Dec): opened by tapping your picture at the top of You. */
+export function SocialPicSheet(): ReactNode {
+  return (
+    <SheetPage title="Profile picture" done>
+      <PicRow head={false} />
+    </SheetPage>
+  );
+}
+
 export function ShareSheet(): ReactNode {
   const me = social.me,
     known = social.share !== undefined,
     // The switches as changed here; until then, as the account has them (or the defaults, never saved).
     [edits, setEdits] = useState<Share | null>(null),
     on = edits ?? social.share ?? SHARE_DEFAULTS,
-    [findable, setFindable] = useState(me?.findable ?? true),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!known) void loadShare();
@@ -222,18 +279,12 @@ export function ShareSheet(): ReactNode {
   const save = (): void => {
     setBusy(true);
     void (async () => {
-      // A change to search alone saves only that: turning search off must never start sharing the defaults.
-      // Save with nothing changed at all is choosing the switches as shown, so that does share.
-      // (Switches flipped and flipped back count as unchanged.)
-      const shown = social.share ?? SHARE_DEFAULTS,
-        touched = edits !== null && SHARE_KEYS.some((k) => edits[k] !== shown[k]),
-        shareToo = touched || findable === me.findable;
-      const r = shareToo ? await saveShare(on) : true;
-      // The card goes as soon as the switches are saved, even if the search change after them fails.
-      if (r === true && shareToo) publishNow();
-      const f = r === true && findable !== me.findable ? await saveProfile(me.handle, me.name, findable) : r;
+      // Save is choosing the switches as shown, even with nothing changed (the first time, the defaults).
+      const r = await saveShare(on);
+      // The card goes as soon as the switches are saved.
+      if (r === true) publishNow();
       setBusy(false);
-      if (f !== true) return toast(f);
+      if (r !== true) return toast(r);
       closeSheet();
       toast('Saved');
     })();
@@ -243,7 +294,6 @@ export function ShareSheet(): ReactNode {
   );
   return (
     <SheetPage title="What I share" save={{ l: 'Save', on: save, off: busy || !known }}>
-      <small>The same for all your followers. Nothing is shared until you switch it on and save.</small>
       <h3>Exercise</h3>
       <div className="list">
         {row('workouts', 'Finished workouts', 'Name and length, e.g. Lower A · 52 min')}
@@ -254,7 +304,7 @@ export function ShareSheet(): ReactNode {
         {row('target', 'Hit the week’s target', 'For any study plan, once it’s hit')}
         {row('names', 'Finished a plan or an exam', 'Plan and exam names')}
       </div>
-      <h3>Diet and body</h3>
+      <h3>Nutrition and body</h3>
       <div className="list">
         {row('protein', 'Protein target hit', 'The days you hit it, never your meals')}
         <div className="row">
@@ -263,21 +313,6 @@ export function ShareSheet(): ReactNode {
           </span>
           <span className="val">Never shared</span>
         </div>
-      </div>
-      <h3>Search</h3>
-      <div className="list">
-        <Switch
-          id="sh-find"
-          title="Let people find me in search"
-          desc={
-            findable
-              ? 'People can find you by your name or @handle.'
-              : 'Only people who already follow you or have asked can see you.'
-          }
-          on={findable}
-          flip={() => setFindable((x) => !x)}
-          off={busy}
-        />
       </div>
     </SheetPage>
   );
@@ -321,6 +356,103 @@ export function FriendMenuSheet(p: {
           />
         </div>
       )}
+    </SheetPage>
+  );
+}
+
+/** Who gave kudos to a post (stage 3): as the post's page has them. */
+export function KudosSheet(p: { pid: string }): ReactNode {
+  const list = social.postFor === p.pid ? (social.post?.kudos ?? []) : [];
+  return (
+    <SheetPage title={`Kudos · ${list.length}`} done>
+      <div className="list">
+        {list.map((k) => (
+          <div className="row frrow" key={k.handle}>
+            <Face name={k.name} handle={k.handle} {...(k.pic ? { pic: k.pic } : {})} size="sm" />
+            <span className="lbl">
+              <span className="what clip">{k.handle === social.me?.handle ? 'You' : k.name}</span>
+              <small className="clip">@{k.handle}</small>
+            </span>
+          </div>
+        ))}
+      </div>
+    </SheetPage>
+  );
+}
+
+/** Your own post's "···": Delete post (with its kudos and comments). From its page, back to where you were. */
+export function PostMenuSheet({ pid }: { pid: string }): ReactNode {
+  const [busy, setBusy] = useState(false);
+  return (
+    <SheetPage title="Your post">
+      <div className="list">
+        <RowBtn
+          title="Delete post"
+          bad
+          meta="It goes for everyone, with its kudos and comments."
+          onClick={() => {
+            if (busy) return;
+            setBusy(true);
+            const onPage = ui.morePage === 'friendpost' && ui.friend === pid;
+            void deletePost(pid).then((r) => {
+              setBusy(false);
+              if (r !== true) return toast(r);
+              closeSheet();
+              // Off its page too, once the sheet's own step back has landed.
+              if (onPage) afterHistory(back);
+              toast('Post deleted');
+            });
+          }}
+        />
+      </div>
+    </SheetPage>
+  );
+}
+
+/** A comment's options (stage 3): delete it (yours, or any on your own post); on your own post, remove its author. */
+export function CommentMenuSheet(p: {
+  pid: string;
+  cid: string;
+  handle: string;
+  name: string;
+  mine: boolean;
+  ownPost: boolean;
+}): ReactNode {
+  // One at a time: a second tap while the first is on its way would only say "can't be seen".
+  const [busy, setBusy] = useState(false);
+  const once = (f: () => Promise<void>) => (): void => {
+    if (busy) return;
+    setBusy(true);
+    void f().finally(() => setBusy(false));
+  };
+  const done = (r: true | string, msg: string): void => {
+    if (r === true) {
+      closeSheet();
+      toast(msg);
+    } else toast(r);
+  };
+  return (
+    <SheetPage title={p.mine ? 'Your comment' : `${p.name}’s comment`}>
+      <div className="list">
+        <RowBtn
+          title="Delete comment"
+          bad
+          meta={p.mine ? 'It goes for everyone.' : `It goes for everyone. ${p.name} isn’t told.`}
+          onClick={once(() => deleteComment(p.pid, p.cid).then((r) => done(r, 'Comment deleted')))}
+        />
+        {p.ownPost && !p.mine ? (
+          <RowBtn
+            title={`Remove ${p.name} as a follower`}
+            meta="Their comments on your posts go too. They can ask to follow you again."
+            onClick={once(() =>
+              socialAct('remove', p.handle).then(async (r) => {
+                if (r === true) await loadPost(p.pid);
+                done(r, `${p.name} no longer follows you`);
+              }),
+            )}
+          />
+        ) : null}
+      </div>
     </SheetPage>
   );
 }

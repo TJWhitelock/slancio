@@ -247,7 +247,7 @@ async function check(): Promise<void> {
           expect(c ?? null, `${me} sees ${owner}`).toBeNull();
           continue;
         }
-        if (c === undefined) continue; // not on that read (e.g. a profile that isn't findable or linked)
+        if (c === undefined) continue; // not on that read (e.g. a profile of someone blocked or paused)
         const areas = c ? SHARE_KEYS.filter((a) => c[a] !== undefined) : [];
         expect(areas, `${me} sees ${owner}`).toEqual(may);
         if (c) {

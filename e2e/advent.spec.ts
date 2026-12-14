@@ -52,6 +52,13 @@ async function huntAll(page: Page): Promise<void> {
   await expect(page.getByText('All found!')).toBeVisible();
 }
 
+/** Today's Advent card, inside the notices row (combined review, 14 Dec): the row opened first if it is closed. */
+async function adventCard(page: Page, n: number) {
+  const row = page.locator('button.noticerow');
+  if ((await row.getAttribute('aria-expanded')) === 'false') await row.tap();
+  return page.locator('.noticecards').getByRole('button', { name: `Advent · door ${n} is ready` });
+}
+
 /** Settings, from You: the You tab, and Settings is the gear in its top bar (the owner's navigation, 11 Dec). */
 async function toSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'You', exact: true }).tap();
@@ -63,7 +70,7 @@ test('today’s door: a game played to its end (and again), its reward, and the 
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'advent@example.com');
-  const card = page.getByRole('button', { name: 'Advent · door 9 is ready' });
+  const card = await adventCard(page, 9);
   await expect(card).toBeVisible();
   await card.tap();
   await expect(page.getByRole('heading', { level: 1, name: 'Advent calendar' })).toBeVisible();
@@ -170,7 +177,7 @@ test('Back from a game or a reward goes to the doors, with the focus on the door
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'adventback@example.com');
-  await page.getByRole('button', { name: 'Advent · door 9 is ready' }).tap();
+  await (await adventCard(page, 9)).tap();
   await expect(page).toHaveURL(/#today\/advent$/);
   // A door's game has its own address; one way back, the same as the phone's.
   await page.getByRole('button', { name: 'Door 3, ready' }).tap();
@@ -218,7 +225,7 @@ test('Back from a game or a reward goes to the doors, with the focus on the door
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Door 5, ready' })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await page.context().close();
 });
 
@@ -228,7 +235,7 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'adventoff@example.com');
-  await page.getByRole('button', { name: 'Advent · door 9 is ready' }).tap();
+  await (await adventCard(page, 9)).tap();
   await page.getByRole('button', { name: 'Door 9, ready' }).tap();
   await page.getByRole('button', { name: 'Skip the game' }).tap();
   await expect(page.getByText(stampOf(9))).toBeVisible();
@@ -244,7 +251,7 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
   await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'));
   await page.reload();
   await toTab(page, 'Today');
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
 
   // The Logbook, You's second view (the owner's navigation, 11 Dec; a page of You in Phase L1): the Advent stamp
@@ -264,7 +271,7 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('switch', { name: 'Seasonal fun' }).tap();
   await toTab(page, 'Today');
-  await expect(page.getByRole('button', { name: 'Advent · door 10 is ready' })).toBeVisible();
+  await expect(await adventCard(page, 10)).toBeVisible();
   await page.context().close();
 });
 
@@ -308,7 +315,7 @@ test('a door that can’t be played shows the doors, and the first Back leaves t
   await expect(page.getByRole('button', { name: 'Door 20, opens on 20 December' })).toBeDisabled();
   await expect(page).toHaveURL(/#today\/advent$/);
   await page.getByRole('button', { name: 'Back to Today' }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   // A door opened in December and reloaded in January: the phone's first Back leaves the calendar.
   await page.goto('/#today/advent');
   await page.getByRole('button', { name: 'Door 3, ready' }).tap();
@@ -318,7 +325,7 @@ test('a door that can’t be played shows the doors, and the first Back leaves t
   await expect(page.getByText('The calendar opens on 1 December.')).toBeVisible();
   await expect(page).toHaveURL(/#today\/advent$/);
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await page.context().close();
 });
 
