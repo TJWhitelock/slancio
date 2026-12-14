@@ -191,7 +191,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     .click();
   await a.waitForTimeout(2500);
   await tab(a, 'Settings');
-  await a.click('text=Backup and export');
+  await a.click('text=Backup, export and delete');
   check('offline status is shown', (await a.innerText('#syncnote')).includes('Offline'));
   await mode(a, 'ok');
   await a.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -222,8 +222,8 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // More: editors and sheets.
   await tab(a, 'Settings');
-  // Phase L2: the week's schedule opens from the Planner group's rows (Work, Wake and bed, Gym and class times).
-  await a.getByRole('button', { name: /^Wake and bed/ }).click();
+  // The week's schedule is Settings' Your week row (14 Dec: one row per area).
+  await a.getByRole('button', { name: /^Your week/ }).click();
   await a.getByRole('button', { name: /^Monday/ }).click();
   await a.click('ul.rows li.row > button.rowbtn >> nth=0');
   await a.keyboard.press('Escape');
@@ -318,7 +318,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // Sam deletes all his data (kept 7 days, so it can be restored: delete-undo.spec.ts). He stays signed in.
   await tab(t, 'Settings');
-  await t.click('text=Backup and export');
+  await t.click('text=Backup, export and delete');
   await t.click('button:has-text("Delete all my data")');
   await t.click('#sheet button:has-text("Delete for good now")');
   check(
@@ -336,7 +336,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // Export her profile, then sign out.
   await tab(a, 'Settings');
-  await a.click('text=Backup and export');
+  await a.click('text=Backup, export and delete');
   const [dl] = await Promise.all([a.waitForEvent('download'), a.click('text=Export my profile')]);
   const path = await dl.path();
   const { readFile } = await import('node:fs/promises');

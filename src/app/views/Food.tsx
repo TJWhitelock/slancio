@@ -1,76 +1,101 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
+import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
 import { SLOTS } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
 import { dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { mealIdeas } from '../lib/ideas.ts';
 import { MealRow } from './today/Timeline.tsx';
-import { cfg, readDay } from '../lib/docs.ts';
-import { isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
+import { allDays, cfg, readDay } from '../lib/docs.ts';
+import { go, openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
 import { Acc } from '../components/ui.tsx';
-import { NumberTiles, type NumTile } from '../components/Charts.tsx';
-import { MacroSection } from './Progress.tsx';
+import { Spark } from './Progress.tsx';
+import { rolling7 } from '../lib/progress.ts';
+import { RowBtn } from '../components/ui.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 
-/** The week's protein: a line on how it went, and a bar a day (a stub for a day with nothing logged). */
+/** This week (combined review, 14 Dec): a line on how it went and a dot a day, filled on a day at the protein target. */
 function ProteinWeek({ d }: { d: string }): ReactNode {
   const w = proteinWeek(d);
   return (
     <section className="tsec" aria-labelledby="pw-h">
       <div className="secth">
-        <h2 id="pw-h">Protein this week</h2>
+        <h2 id="pw-h">This week</h2>
         {w.target > 0 ? <span className="cnt num">{w.target} g a day</span> : null}
       </div>
       <div className="surf">
-        {/* Never made-up bars (combined review, 14 Dec): the week as it is. */}
         <p className="pwline">{weekLine(w)}</p>
-        <WeekBars w={w} />
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ol className="pdots" role="list">
+          {w.days.map((x) => (
+            <li key={x.d} className={`${x.state}${x.ok ? ' ok' : ''}${x.v == null ? ' none' : ''}`}>
+              <span className="dot" aria-hidden="true" />
+              <span className="pd" aria-hidden="true">
+                {dayName(dow(x.d)).slice(0, 1)}
+              </span>
+              <span className="sr">
+                {dayFull(dow(x.d))}
+                {x.state === 'today' ? ', today' : ''}:{' '}
+                {x.v == null
+                  ? x.state === 'future'
+                    ? 'still to come'
+                    : 'nothing logged'
+                  : `${Math.round(x.v)} g${x.ok ? ', on target' : ''}`}
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
 }
 
-/** A bar for each day of the week against the protein target. The bars and the target line share one plot box, so
- *  the line sits exactly at the target whatever the text size. */
-function WeekBars({ w }: { w: ReturnType<typeof proteinWeek> }): ReactNode {
-  const PLOT = 96,
-    target = w.target > 0 ? w.target : 100,
-    top = Math.max(target * 1.25, ...w.days.map((x) => x.v ?? 0), 1),
-    h = (v: number): string => `${Math.round((v / top) * PLOT)}px`;
+/** The body (combined review, 14 Dec): the weight's 7-day average, its change over four weeks with a small line, and
+ *  Weigh in. Today only, while weigh-ins are tracked. */
+function BodyCard(): ReactNode {
+  const t = today(),
+    from = addD(t, -27),
+    pts = rolling7(from, t),
+    last = pts.at(-1),
+    // Nothing in four weeks: the last weigh-in ever, said as when (review r1 #6).
+    older = last
+      ? null
+      : allDays()
+          .filter((d) => d < t && (readDay(d).w ?? 0) > 0)
+          .sort()
+          .at(-1),
+    now = last?.y ?? (older ? readDay(older).w : undefined),
+    when = last ? addD(from, last.x) : older,
+    stale = when != null && when < addD(t, -6),
+    first = pts[0],
+    // A change only over three weeks or more, so "in 4 weeks" is near enough true.
+    change = last && first && last.x - first.x >= 21 ? Math.round((last.y - first.y) * 10) / 10 : null;
   return (
-    <ol className="pweek">
-      {w.days.map((x) => (
-        <li key={x.d} className={`${x.state}${x.ok ? ' ok' : ''}${x.v == null ? ' none' : ''}`}>
-          <span className="plot" aria-hidden="true" style={{ height: `${PLOT}px` }}>
-            {w.target > 0 ? <i className="tl" style={{ bottom: h(w.target) }} /> : null}
-            <b style={{ height: x.v == null ? undefined : h(x.v) }} />
-            {x.v == null ? null : (
-              // Floats just above its bar, so it never takes height from the bar; whole grams keep it narrow.
-              <span className="pv num" style={{ bottom: `calc(${h(x.v)} + 3px)` }}>
-                {x.ok ? <span className="ck">✓</span> : null}
-                {Math.round(x.v)}
-              </span>
-            )}
-          </span>
-          <span className="pd" aria-hidden="true">
-            {dayName(dow(x.d)).slice(0, 1)}
-          </span>
-          <span className="sr">
-            {dayFull(dow(x.d))}
-            {x.state === 'today' ? ', today' : ''}:{' '}
-            {x.v == null
-              ? x.state === 'future'
-                ? 'still to come'
-                : 'nothing logged'
-              : `${x.v} g${x.ok ? ', on target' : ''}`}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <section className="tsec" aria-labelledby="bd-h">
+      <div className="secth">
+        <h2 id="bd-h">Body</h2>
+      </div>
+      <div className="surf bodycard">
+        <div className="lbl">
+          <span className="what num">{now != null ? `${now} kg` : 'No weigh-ins yet'}</span>
+          {now != null ? (
+            <small className="num">
+              {stale && when ? `Last weighed ${fmtD(when)}` : '7-day average'}
+              {change != null && !stale
+                ? ` · ${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change)} kg in 4 weeks`
+                : ''}
+            </small>
+          ) : null}
+        </div>
+        <Spark pts={pts.map((x) => x.y)} />
+        <button type="button" className="btn tonal sm" onClick={() => openSheet({ k: 'weigh', d: t })}>
+          Weigh in
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -128,8 +153,14 @@ function EatHero({ d }: { d: string }): ReactNode {
     meals = SLOTS.map((x) => readDay(d).meals?.[x]).filter((m) => m?.done),
     unknown = ft.nokcal ? meals.filter((m) => m?.nokcal).length : 0,
     noMacros = meals.some((m) => m?.nomac || m?.out);
+  // Carbs, fat and fibre on the same line as the calories (combined review, 14 Dec: no tiles to open).
+  const macs = macroRows(d)
+    .filter((r) => r.k !== 'p' && r.k !== 'kcal' && r.v != null)
+    .map((r) => `${r.label} ${Math.round(r.v ?? 0)} g`)
+    .join(' · ');
   const sub = [
     kcalOn ? (noK ? 'Calories not entered' : `${Math.round(ft.kcal)}${s.kcal > 0 ? ` of ${s.kcal}` : ''} kcal`) : '',
+    macs,
     ft.mfp ? 'From MyFitnessPal' : '',
     !ft.mfp && unknown && kcalOn ? `Calories not known for ${words(unknown)} ${unknown === 1 ? 'meal' : 'meals'}` : '',
     !ft.mfp && (unknown ? noMacros : ft.est) ? 'An estimate: a meal has no macros' : '',
@@ -191,30 +222,11 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     // What the day tracked, not the plan as it is now (I-int r3).
     tr = trackingOn(d),
     kcalOn = tr.kcal;
-  // Carbs, fat and fibre as number tiles, on request: protein and calories (the hero) matter most.
-  const open = isOpen('eat-more', false);
-  const tiles: NumTile[] = macroRows(d)
-    .filter((r) => r.k !== 'p' && r.k !== 'kcal')
-    .map((r) => ({
-      k: r.k,
-      l: r.label,
-      v: r.v == null ? '–' : String(Math.round(r.v)),
-      of: r.t ? `/ ${r.t} ${r.unit.trim()}` : r.unit.trim(),
-      area: 'eat',
-      ...(r.v != null && r.t ? { f: r.v / r.t } : {}),
-    }));
   return (
     <>
       <EatHero d={d} />
-      <button
-        type="button"
-        className="btn text sm self-start macmore"
-        aria-expanded={open}
-        onClick={() => toggleOpen('eat-more', open)}
-      >
-        {open ? 'Hide carbs, fat and fibre' : 'Show carbs, fat and fibre'}
-      </button>
-      {open ? <NumberTiles tiles={tiles} label="Carbs, fat and fibre" /> : null}
+      {/* The shared order (combined review, 14 Dec): now, this week, the meals, quick add, the body, your plan. */}
+      <ProteinWeek d={d} />
       <section className="tsec" aria-labelledby="mp-h">
         <div className="secth">
           <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
@@ -273,12 +285,14 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           </>
         )}
       </section>
-      <ProteinWeek d={d} />
-      {day ? null : (
+      {day || !isToday ? null : (
         <>
-          {/* Phase L1: the food by week moved here from the Progress tab. */}
-          {tr.food === 'off' ? null : <MacroSection />}
+          {tr.weight ? <BodyCard /> : null}
           <Tips d={d} />
+          {/* The tab's last row: Diet and meals, the one way to its settings (calories by week moved to Trends). */}
+          <div className="list group">
+            <RowBtn title="Diet and meals" chevron opener="page-nutrition" onClick={() => go('more', 'nutrition')} />
+          </div>
         </>
       )}
     </>

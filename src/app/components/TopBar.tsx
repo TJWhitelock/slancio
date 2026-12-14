@@ -40,6 +40,8 @@ interface Shortcut {
   sheet?: boolean;
   /** A small dot on the icon: something new there (Friends: requests to answer; its label says so too). */
   dot?: boolean;
+  /** Its name beside the icon too, where an icon alone is unclear (Study's Log time, combined review, 14 Dec). */
+  shown?: boolean;
   go: () => void;
 }
 
@@ -57,7 +59,8 @@ function logTime(): void {
  * - Study: Log time (its sheet) and Plans and exams (the Settings page).
  * - Diet: the shopping list and meal ideas: only with meals logged here and meal suggestions on (both are made from the
  *   ideas; Phase L6).
- * - Feed: Find people and Notifications (drawn by TopBar, once you have a handle), then Friends (13 Dec).
+ * - Feed: the magnifying glass (Friends, its search ready) and Notifications once you have a handle; Friends before
+ *   one (14 Dec).
  * - You: Settings.
  */
 export function shortcutsFor(tab: TabName): Shortcut[] {
@@ -86,7 +89,7 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       ];
     case 'study':
       return [
-        { label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, go: logTime },
+        { label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, shown: true, go: logTime },
         { label: 'Plans and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
       ];
     case 'food':
@@ -99,7 +102,11 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
     case 'feed':
       // Friends (layout D: it was on You). No dot of its own (the owner, 13 Dec: one is enough): requests are at the
       // top of Feed, and the Feed segment has the dot.
-      return [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => go('more', 'friends') }];
+      // With a handle, the magnifying glass opens Friends with its search (decision 6A, 14 Dec), so Friends has no
+      // second button; before one, Friends is the way in.
+      return social.loaded && social.me && !social.paused
+        ? []
+        : [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => go('more', 'friends') }];
     case 'you':
       return [{ label: 'Settings', icon: <Gear />, opener: 'tb-settings', go: () => go('more') }];
   }
@@ -137,13 +144,14 @@ export function TopBar(): ReactNode {
         <button
           type="button"
           key={s.opener}
-          className="iconbtn"
+          className={s.shown ? 'iconbtn tbtext' : 'iconbtn'}
           aria-label={s.label}
           aria-haspopup={s.sheet ? 'dialog' : undefined}
           data-opener={s.opener}
           onClick={s.go}
         >
           {s.icon}
+          {s.shown ? <span aria-hidden="true">{s.label}</span> : null}
           {s.dot ? <span className="tbdot" aria-hidden="true" /> : null}
         </button>
       ))}

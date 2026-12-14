@@ -296,8 +296,8 @@ export function ShareSheet(): ReactNode {
     <SheetPage title="What I share" save={{ l: 'Save', on: save, off: busy || !known }}>
       <h3>Exercise</h3>
       <div className="list">
-        {row('workouts', 'Finished workouts', 'Name and length, e.g. Lower A · 52 min')}
-        {row('tops', 'Top sets', 'Your heaviest set for each lift')}
+        {row('workouts', 'Finished workouts', 'Name, length, sets and new bests, e.g. Lower A · 52 min · 18 sets')}
+        {row('tops', 'Top sets', 'Your heaviest set for each lift, and on each workout')}
       </div>
       <h3>Study</h3>
       <div className="list">

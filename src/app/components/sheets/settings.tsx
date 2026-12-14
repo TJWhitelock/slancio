@@ -87,7 +87,7 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
   );
 }
 
-/** When the plan starts (the calendar is a second step). How long training runs is a goal now: Settings → Goals. */
+/** When the plan starts (the calendar is a second step). How long training runs is on Your programme (14 Dec). */
 export function PlanSheet(): ReactNode {
   const s = cfg().settings,
     [start, setStart] = useState(s.start);
@@ -105,16 +105,19 @@ export function PlanSheet(): ReactNode {
       <DateField label="Plan start date" value={start} onChange={setStart} {...dateLimits('start', s.start)} />
       {/* What the date does, and a way to where the length is set now (r1a #6). */}
       <small>Days before it don't count towards your targets.</small>
-      <button
-        type="button"
-        className="btn text sm self-start"
-        onClick={() => {
-          closeSheet();
-          go('more', 'goals');
-        }}
-      >
-        How long training runs: Goals
-      </button>
+      {/* Only with training on: Your programme is an Exercise page (programme review M1). */}
+      {s.track.train ? (
+        <button
+          type="button"
+          className="btn text sm self-start"
+          onClick={() => {
+            closeSheet();
+            go('more', 'programme');
+          }}
+        >
+          How long training runs: Your programme
+        </button>
+      ) : null}
     </SheetPage>
   );
 }

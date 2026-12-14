@@ -178,7 +178,7 @@ test('a toast while a sheet is open sits above it, never over its buttons', asyn
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheet@example.com');
   await openSettings(page);
-  await page.getByRole('button', { name: /^Backup and export/ }).click();
+  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
   await page
     .getByRole('button', { name: /^Restore/ })
     .first()
@@ -319,7 +319,8 @@ test('a date opens as the calendar, a step inside its sheet (Back keeps the date
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'timein@example.com');
   await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // The plan's start is on What you track since 14 Dec.
+  await page.getByRole('button', { name: /^What you track/ }).click();
   // The plan's dates are edited in the Plan sheet; the calendar is a second step inside it.
   await page.getByRole('button', { name: /^Plan, From/ }).click();
   const field = sheet(page).getByRole('button', { name: /^Plan start date\b/ });
@@ -882,7 +883,7 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await page.locator('#app').getByRole('button', { name: 'Sign out' }).click();
   await expect(sheet(page).locator('.shead h2')).toHaveText('Sign out');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Backup and export/ }).click();
+  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
   for (const [button, title] of [
     ['Delete all my data', 'Delete all data'],
     [/^Reset the plan settings/, 'Reset plan'],

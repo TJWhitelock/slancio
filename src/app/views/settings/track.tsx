@@ -7,6 +7,9 @@ import { areaOn, SETUP_AREAS } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
 import { NavBar } from '../../components/NavBar.tsx';
+import { RowBtn } from '../../components/ui.tsx';
+import { openSheet } from '../../lib/ui.ts';
+import { planValue } from '../../components/sheets/settings.tsx';
 
 /** The four areas, with what each brings. */
 export const AREAS: Record<SetupArea, { t: string; d: string }> = {
@@ -118,6 +121,30 @@ export function Track(): ReactNode {
         <MoreChoices t={c.settings.track} set={A.setTrack} />
         {/* What switching off does to your data (kept: review r1). */}
         <small>Nothing is deleted: switch it back on and it is all still there.</small>
+      </section>
+      {/* The plan as a whole (14 Dec: from Targets and dates, which went). */}
+      <section className="sgroup" aria-labelledby="trk-plan-h">
+        <h2 className="over" id="trk-plan-h">
+          Your plan
+        </h2>
+        <div className="list group">
+          <RowBtn
+            title="Plan"
+            value={planValue()}
+            chevron
+            haspopup
+            opener="set-plan"
+            onClick={() => openSheet({ k: 'plan' })}
+          />
+          <RowBtn
+            title="Your goal"
+            value={c.settings.goal ? <span className="clip">{c.settings.goal}</span> : 'Not set'}
+            chevron
+            haspopup
+            opener="set-goal"
+            onClick={() => openSheet({ k: 'setting', key: 'goal' })}
+          />
+        </div>
       </section>
     </>
   );

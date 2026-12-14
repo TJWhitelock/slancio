@@ -131,16 +131,7 @@ export function Programme(): ReactNode {
     length = lengthFor(level, asked);
   return (
     <>
-      <NavBar title="Pick a programme" />
-      <p className="m0">
-        Answer five questions and pick a starting programme. You can change any exercise afterwards, as with your own
-        workouts.
-      </p>
-      <small>
-        General guidance for healthy adults, based on published training research. It isn't personal medical advice. If
-        you are pregnant, have a health condition, an injury or pain, or haven't been active for a long time, check with
-        your GP or a physiotherapist first. Swap or skip any exercise that hurts.
-      </small>
+      <NavBar title="Ready-made programmes" />
       <section className="card">
         <Q label="Days a week you can train">
           <RadioGrid

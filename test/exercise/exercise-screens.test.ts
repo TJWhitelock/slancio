@@ -239,7 +239,9 @@ describe('screen-reader names on the Exercise tab and its pages', () => {
     const h = await html('../../src/app/views/train/Home.tsx', 'Train');
     expect(h).toContain('id="tw-h"');
     expect(h).toContain('This week');
-    expect(h).toContain('aria-label="Programme, Upper/lower 4 · 4 days"');
+    // The tab's last row (combined review, 14 Dec): Your programme, the one way to the plan's settings.
+    expect(h).toContain('aria-label="Your programme, Upper/lower 4 · 4 days"');
+    expect(h).not.toContain('Your lift days');
     // Cardio plan and History open from the top bar (13 Dec): only Programme is a row here.
     expect(h).not.toMatch(/aria-label="Cardio plan/);
     expect(h).not.toMatch(/aria-label="History/);

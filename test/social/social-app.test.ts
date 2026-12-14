@@ -53,7 +53,6 @@ beforeAll(async () => {
   await load('components/TopBar.tsx', 'TopBar');
   await load('components/Tabs.tsx', 'Tabs');
   await load('views/Friends.tsx', 'FriendsPage');
-  await load('views/Friends.tsx', 'FindPeoplePage');
   await load('views/Friends.tsx', 'FriendPage');
   await load('views/settings/privacy.tsx', 'Privacy');
 });
@@ -74,18 +73,18 @@ describe('addresses', () => {
     morePage,
     friend,
   });
-  it('opens #friends, #friends/find and #friends/p/<handle> over Feed (layout D, 13 Dec)', () => {
+  it('opens #friends and #friends/p/<handle> over Feed (layout D, 13 Dec); #friends/find opens Friends (14 Dec)', () => {
     expect(parseHash('#friends')).toEqual(page('friends'));
-    expect(parseHash('#friends/find')).toEqual(page('findpeople'));
+    // Find people went (decision 6A, 14 Dec): its search is on Friends.
+    expect(parseHash('#friends/find')).toEqual(page('friends'));
     expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
     expect(PAGES.friends).toBe('Friends');
-    expect(PAGES.findpeople).toBe('Find people');
+    expect(PAGES.findpeople).toBeUndefined();
     expect(hashTitle('#friends')).toBe('Friends');
-    expect(hashTitle('#friends/find')).toBe('Find people');
+    expect(hashTitle('#friends/find')).toBe('Friends');
   });
   it('writes each back as its address', () => {
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friends' })).toBe('#friends');
-    expect(hashOf({ tab: 'feed', settings: true, morePage: 'findpeople' })).toBe('#friends/find');
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
     // An old-style address of the page gets its own.
     expect(parseHash('#more/friends')).toEqual(page('friends'));
@@ -131,8 +130,8 @@ describe('the way back', () => {
     back();
     expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'feed']);
   });
-  it('from Find people or Notifications opened from a link goes to Feed (their buttons are on its top bar, 13 Dec)', () => {
-    for (const morePage of ['findpeople', 'notifications']) {
+  it('from Notifications opened from a link goes to Feed (its button is on its top bar, 13 Dec)', () => {
+    for (const morePage of ['notifications']) {
       setUi({ tab: 'you', settings: true, morePage });
       expect(backTitle(), morePage).toBe('Feed');
       back();
@@ -154,12 +153,12 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
     // Before a handle: Friends only (stage 4: the bell needs one).
     expect(labels(html('TopBar'))).toEqual(['Friends']);
     _setSocialForTest({ ...LINKED, unseen: 0 });
-    // With one: search, the bell, then Friends (13 Dec).
-    expect(labels(html('TopBar'))).toEqual(['Find people', 'Notifications', 'Friends']);
+    // With one: search, which opens Friends with its box ready (decision 6A, 14 Dec), and the bell.
+    expect(labels(html('TopBar'))).toEqual(['Search people', 'Notifications']);
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
     });
-    expect(labels(html('TopBar'))).toEqual(['Find people', 'Notifications', 'Friends']);
+    expect(labels(html('TopBar'))).toEqual(['Search people', 'Notifications']);
   });
   it('is only on Feed', () => {
     for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
@@ -173,7 +172,7 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
     expect(html('Tabs')).not.toContain('tabdot');
     _setSocialForTest(LINKED);
     const h = html('TopBar');
-    expect(labels(h)).toEqual(['Find people', 'Notifications, 1 new notification', 'Friends']);
+    expect(labels(h)).toEqual(['Search people', 'Notifications, 1 new notification']);
     expect(h).toMatch(/data-opener="tb-bell"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
     expect(h).not.toMatch(/data-opener="tb-friends"[^>]*>(?:(?!<\/button>).)*tbdot/s);
     // On the tab bar too, from any tab: a dot on Home's icon, and the tab says so.
@@ -246,7 +245,7 @@ describe('the pages', () => {
     expect(t).toContain('Alex');
     expect(t).toContain('@alex_k');
     expect(t).toContain('1 following · 1 follower');
-    expect(t).toContain('Search by name or @handle');
+    expect(h).toContain('aria-label="Search by name or @handle"');
     expect(t).toContain('Requests');
     expect(t).toContain('Following');
     expect(t).toContain('Followers');
@@ -267,12 +266,11 @@ describe('the pages', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
     expect(text(html('FriendsPage'))).toMatch(/paused/);
   });
-  it('Find people: the box, no note under it, and nothing found before two characters', () => {
+  it('Friends’ search: the box, no note under it (Find people’s page went, 14 Dec)', () => {
     _setSocialForTest(LINKED);
-    setUi({ tab: 'today', settings: true, morePage: 'findpeople' });
-    const t = text(html('FindPeoplePage'));
-    expect(t).not.toContain('Results show');
-    expect(html('FindPeoplePage')).toContain('aria-label="Search by name or @handle"');
+    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    expect(text(html('FriendsPage'))).not.toContain('Results show');
+    expect(html('FriendsPage')).toMatch(/<input[^>]*type="search"[^>]*aria-label="Search by name or @handle"/);
   });
   it('a profile before approval: the initial, name, @handle, Request to follow and one line on approval', () => {
     _setSocialForTest({ ...LINKED, seen: { handle: 'sam_p', name: 'Sam', state: 'none' }, seenFor: 'sam_p' });

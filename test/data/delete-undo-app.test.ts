@@ -76,6 +76,61 @@ async function signedIn(extra: (() => Response)[] = []) {
 }
 
 describe('deleting all data', () => {
+  it('then asks /api/forget apart to clear the browser cache, and reloads even if that never answers (hotfix, 14 Dec)', async () => {
+    const { sync, calls } = await signedIn([
+      ok({ ok: true, deleted: 2, user: NEXT }),
+      () => new Promise<Response>(() => {}) as unknown as Response,
+    ]);
+    const r = sync.deleteAccountData();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await r).toBe(true);
+    expect(calls.slice(1).map((c) => `${c.method} ${c.path}`)).toEqual(['DELETE /api/docs', 'POST /api/forget']);
+    expect(calls[2]?.headers['X-Slancio-Account']).toBe(NEXT);
+    expect(location.reload).toHaveBeenCalled();
+  });
+  it('no answer in 20 seconds, but a change made meanwhile: says so, keeps it, no reload (review, 14 Dec)', async () => {
+    const { sync, docs } = await signedIn([() => new Promise<Response>(() => {}) as unknown as Response]);
+    const r = sync.deleteAccountData();
+    await vi.advanceTimersByTimeAsync(10_000);
+    log(docs, '2026-11-22', 15);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await r).toMatch(/could not reach/i);
+    expect(location.reload).not.toHaveBeenCalled();
+    expect(docs.readDay('2026-11-22').brisk).toBe(15);
+  });
+  it('the 20 seconds start once waiting saves have landed, not before (review, 14 Dec)', async () => {
+    let land: (r: Response) => void = () => {};
+    const saving = new Promise<Response>((r) => (land = r));
+    const { sync, docs, calls } = await signedIn([
+      () => saving as unknown as Response,
+      ok({ ok: true, deleted: 2, user: NEXT }),
+      ok({ ok: true }),
+    ]);
+    log(docs, '2026-11-21', 12);
+    const r = sync.deleteAccountData();
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(location.reload).not.toHaveBeenCalled();
+    land(Response.json({ ok: true, t: 200 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await r).toBe(true);
+    expect(calls.slice(1).map((c) => `${c.method} ${c.path}`)).toEqual([
+      'PUT /api/docs/m-2026-11',
+      'DELETE /api/docs',
+      'POST /api/forget',
+    ]);
+  });
+  it('a delete with no answer in 20 seconds reloads anyway: the account shows as it is (hotfix, 14 Dec)', async () => {
+    const { sync, docs } = await signedIn([() => new Promise<Response>(() => {}) as unknown as Response]);
+    const r = sync.deleteAccountData();
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(location.reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await r).toBe(true);
+    expect(location.reload).toHaveBeenCalled();
+    // Everything had been saved before the delete was sent, so the copy can go; the reload loads the account afresh.
+    expect(docs.hasPlan()).toBe(false);
+  });
+
   it('keeps you signed in: clears this phone, takes the new account name and reloads into set-up', async () => {
     const { sync, docs, calls } = await signedIn([
       ok({ ok: true, deleted: 2, user: NEXT, restore: { until: Date.now() + 7 * 86_400_000 } }),
@@ -108,6 +163,8 @@ describe('deleting all data', () => {
       'GET /api/docs',
       'PUT /api/docs/m-2026-11',
       'DELETE /api/docs',
+      // Then the browser cache, asked apart (hotfix, 14 Dec).
+      'POST /api/forget',
     ]);
   });
   it('an unsent change that fails to save stops it: nothing is deleted and the phone is unchanged', async () => {
@@ -147,7 +204,8 @@ describe('deleting all data', () => {
     setTimeout(() => land(Response.json({ ok: true, t: 200 })), 0);
     vi.advanceTimersByTime(10);
     expect(await r).toBe(true);
-    expect(calls).toEqual(['GET /api/docs', 'PUT /api/docs/m-2026-11', then]);
+    // (Delete then asks /api/forget apart, hotfix 14 Dec.)
+    expect(calls.slice(0, 3)).toEqual(['GET /api/docs', 'PUT /api/docs/m-2026-11', then]);
   });
   it.each([
     ['Delete', 'deleteAccountData'],

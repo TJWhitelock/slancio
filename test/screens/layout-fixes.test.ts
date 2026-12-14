@@ -297,12 +297,9 @@ describe('r1a #7, r1b #4: You', () => {
 });
 
 describe('r1a #8: the food choices on Diet', () => {
-  it('leave out protein, charted just above, so they fit one row', () => {
+  it('moved to Trends with the food by week (14 Dec), where they still fit one row', () => {
     setUi({ tab: 'food' });
-    const h = html('Food');
-    const box = h.slice(h.indexOf('class="macbox"'));
-    expect(box).not.toContain('>Protein<');
-    expect(box).toContain('>Carbs<');
+    expect(html('Food')).not.toContain('class="macbox"');
     expect(css).toMatch(/@container \(max-width:18em\)\{\s*\/\*[^*]*\*\/\s*\.macbox \.seg\.sm/);
   });
 });

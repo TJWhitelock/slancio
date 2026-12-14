@@ -56,8 +56,9 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   await page.getByRole('button', { name: 'Cancel' }).click();
   // …nor in Settings.
   await openSettings(page);
-  await expect(page.getByRole('button', { name: /^Targets and dates/ })).not.toContainText('kcal');
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // The food targets are on Settings → Nutrition (14 Dec).
+  await expect(page.getByRole('button', { name: /^Nutrition/ })).not.toContainText('kcal');
+  await page.getByRole('button', { name: /^Nutrition/ }).click();
   await expect(page.getByRole('button', { name: /^Calories a day/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Protein a day/ })).toBeVisible();
   // With weigh-ins and measurements both off, Progress has no body charts, so no + to log the body.
@@ -92,10 +93,9 @@ test('Eat puts the meals first, protein up front, and the rest of the macros on 
   const py = (await plan.boundingBox())?.y ?? 0,
     hy = (await hero.boundingBox())?.y ?? 0;
   expect(hy).toBeLessThan(py);
-  const macros = page.locator('#app dl.figs[aria-label="Carbs, fat and fibre"]');
-  await expect(macros).toHaveCount(0);
-  await page.getByRole('button', { name: /carbs, fat and fibre/ }).click();
-  await expect(macros.locator('dt')).toHaveText(['Carbs', 'Fat', 'Fibre']);
+  // Carbs, fat and fibre are on the hero's line with calories (combined review, 14 Dec): no tiles, no toggle.
+  await expect(page.getByRole('button', { name: /carbs, fat and fibre/ })).toHaveCount(0);
+  await expect(hero.locator('.hsub')).toContainText(/kcal/);
   // One tap adds protein, and it counts straight away.
   const p = hero.getByRole('heading', { level: 2 });
   const before = await p.innerText();

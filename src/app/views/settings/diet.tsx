@@ -7,6 +7,7 @@ import { PROTEIN_HIGH_LINE, SUPPLEMENT_LINE } from '../../../shared/model/nutrit
 import { today } from '../../../shared/model/dates.ts';
 import { go } from '../../lib/ui.ts';
 import { cfg } from '../../lib/docs.ts';
+import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, Input, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
@@ -115,7 +116,8 @@ export function Nutrients(): ReactNode {
 /** Diet → Diet: the diet type, from today. */
 export function DietType(): ReactNode {
   const c = cfg(),
-    on = suggestionsOn(c, today());
+    on = suggestionsOn(c, today()),
+    pins = loadIdeaPrefs(c).prefs.pins.length;
   return (
     <>
       <NavBar title="Diet" />
@@ -137,6 +139,8 @@ export function DietType(): ReactNode {
         {on && c.settings.track.food === 'meals' ? (
           <RowBtn
             title="Meal preferences"
+            // How many are pinned, as Settings' row said before it moved here (14 Dec).
+            value={pins ? `${pins} pinned` : undefined}
             meta="Pinned favourites, foods to leave out, allergies"
             chevron
             opener="page-mealprefs"

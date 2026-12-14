@@ -22,7 +22,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
 async function habitsPage(page: Page): Promise<void> {
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Habits and body' })).toBeVisible();
 }
 
 test('add a counted habit, log it on Today, change it, and remove it with Undo', { tag: '@smoke' }, async ({
@@ -82,7 +82,7 @@ test('downloads what has been logged as spreadsheets', async ({ browser, baseURL
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'csv@example.com');
   await openSettings(page);
-  await page.getByRole('button', { name: /^Backup and export/ }).click();
+  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
   const card = page.getByRole('region', { name: 'Download as spreadsheets' });
   await expect(card).toBeVisible();
   for (const [b, name, head] of [

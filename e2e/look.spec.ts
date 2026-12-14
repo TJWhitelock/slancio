@@ -119,9 +119,13 @@ test('each tab has one line at the top and no title, and a see-through tab bar w
     await expect(page.locator('.topbar .over'), name).toHaveCount(0);
     const fs = Number.parseFloat(await h1.evaluate((e) => getComputedStyle(e).fontSize));
     expect(fs, name).toBeGreaterThanOrEqual(18);
+    // Each icon button is 44px square; Study's Log time is named in the bar (14 Dec), so it is 44px tall and wider.
     for (const b of await page.locator('.topbar .iconbtn').all()) {
-      const box = await b.boundingBox();
-      expect(Math.round(box?.width ?? 0), name).toBe(44);
+      const box = await b.boundingBox(),
+        text = await b.evaluate((e) => e.classList.contains('tbtext'));
+      expect(Math.round(box?.height ?? 0), name).toBe(44);
+      if (text) expect(Math.round(box?.width ?? 0), name).toBeGreaterThan(44);
+      else expect(Math.round(box?.width ?? 0), name).toBe(44);
     }
   }
   const bar = page.locator('#tabs');
@@ -177,11 +181,11 @@ test('at very large text sizes, paired buttons wrap inside their card and nothin
   await page.getByRole('button', { name: 'Minimise workout' }).click();
   await big('Exercise');
   await openSettings(page);
-  await page.getByRole('button', { name: /^Backup and export/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Backup and export' })).toBeVisible();
+  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Backup, export and delete' })).toBeVisible();
   // Measured with the longest sync badge there is once saved (it was flaky: "Saving…" fits, this one did not wrap).
   await expect(page.locator('#syncnote .badge')).toHaveText('Saved to your account');
-  await big('Backup and export');
+  await big('Backup, export and delete');
   await page.context().close();
 });
 

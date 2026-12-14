@@ -2,7 +2,9 @@
 import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import * as A from '../../lib/actions.ts';
-import { EditRow, TickRow } from '../../components/ui.tsx';
+import { EditRow, RowBtn, TickRow } from '../../components/ui.tsx';
+import { stepsValue } from './groups.tsx';
+import { NumRow } from './targets.tsx';
 import { goalText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
@@ -20,7 +22,21 @@ export function Look(): ReactNode {
   );
   return (
     <>
-      <NavBar title="Habits" />
+      <NavBar title="Habits and body" />
+      {/* The daily targets for steps and brisk minutes live here (programme review H2: reachable with Exercise off). */}
+      {s.track.habits ? (
+        <div className="list group">
+          <RowBtn
+            title="Steps"
+            value={stepsValue()}
+            chevron
+            haspopup
+            opener="set-steps"
+            onClick={() => openSheet({ k: 'setting', key: 'steps' })}
+          />
+          <NumRow k="brisk" />
+        </div>
+      ) : null}
       <section className="card">
         <h2>Your habits</h2>
         {c.settings.track.habits ? (

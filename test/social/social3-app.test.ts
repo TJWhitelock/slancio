@@ -127,7 +127,7 @@ describe('Friends: Feed | People', () => {
     expect(t).toContain('Following');
     expect(t).not.toContain('Workouts, study targets and exams');
   });
-  it('Home’s Feed is just the posts: requests waiting are in the bell and on Friends (stage 4)', () => {
+  it('Home’s Feed has requests waiting at the top, to answer there (14 Dec), and on Friends', () => {
     _setSocialForTest({
       ...BASE,
       requests: [{ handle: 'jo_b', name: 'Jo' }],
@@ -135,11 +135,11 @@ describe('Friends: Feed | People', () => {
       feed: [post({})],
     });
     const h = html('FeedTab');
-    expect(h).not.toContain('Approve Jo');
-    expect(h).toContain('Lower A');
+    expect(h).toContain('Approve Jo');
+    expect(h.indexOf('Approve Jo')).toBeLessThan(h.indexOf('Lower A'));
     expect(html('FriendsPage')).toContain('Approve Jo');
   });
-  it('the feed in groups, newest first, with kudos and comments on each post', () => {
+  it('the feed as one list, newest first, with labelled Kudos and Comment on each post (no day headings, 14 Dec)', () => {
     _setSocialForTest({
       ...BASE,
       feed: [
@@ -159,12 +159,14 @@ describe('Friends: Feed | People', () => {
     });
     const h = html('FeedTab'),
       t = text(h);
-    expect(t.indexOf('Today')).toBeLessThan(t.indexOf('Earlier this week'));
-    expect(t.indexOf('Earlier this week')).toBeLessThan(t.lastIndexOf('Earlier '));
+    expect(t).not.toContain('Earlier this week');
+    expect(h.indexOf('aria-label="Sam: Finished Lower A"')).toBeLessThan(h.indexOf('aria-label="You: Hit'));
+    expect(t).toContain('Kudos · 2');
+    expect(t).toContain('Comment · 1');
     expect(h).toContain('aria-label="Sam: Finished Lower A"');
     expect(h).toContain('aria-label="You: Hit this week’s study target"');
     expect(h).toMatch(/aria-pressed="true"[^>]*aria-label="Kudos, 2"|aria-label="Kudos, 2"[^>]*aria-pressed="true"/);
-    expect(h).toContain('aria-label="Comments, 1"');
+    expect(h).toContain('aria-label="Comment, 1"');
     expect(t).toContain('Show earlier');
   });
 });
@@ -566,5 +568,70 @@ describe('deleting your own post (13 Dec)', () => {
     expect(social.feed?.map((p) => p.pid)).toEqual(['d'.repeat(16)]);
     // The page is left by the sheet; opened again, it asks afresh (and gets "can't be seen").
     expect(social.postFor).toBeUndefined();
+  });
+});
+
+describe('posts worth kudos (combined review, 14 Dec)', () => {
+  it('a workout post shows its sets, time and new bests, the best set, and the latest comment', () => {
+    _setSocialForTest({
+      ...BASE,
+      feed: [
+        post({
+          data: { name: 'Lower A', mins: 52, sets: 18, bests: 2, best: { name: 'Hip thrust', w: 45, r: 8 } },
+          comments: 1,
+          latest: { name: 'Kim', text: 'Strong session' },
+        }),
+      ],
+    });
+    const h = html('FeedTab'),
+      t = text(h);
+    for (const x of [
+      '18',
+      'sets',
+      '52',
+      'min',
+      '2',
+      'new bests',
+      'Best:',
+      'Hip thrust 45 kg × 8',
+      'Kim',
+      'Strong session',
+    ])
+      expect(t, x).toContain(x);
+    // The length is one of the numbers, not also the line under the title.
+    expect(t.match(/52/g)).toHaveLength(1);
+  });
+  it('a class, or a post from an older app: the length under the title, no numbers row, no best', () => {
+    _setSocialForTest({ ...BASE, feed: [post({ data: { name: 'Lower A', mins: 52 } })] });
+    const h = html('FeedTab');
+    expect(h).not.toContain('postfigs');
+    expect(h).not.toContain('Best:');
+    expect(text(h)).toContain('52 min');
+  });
+});
+
+describe('the feed as the account sends it (review r1 #1, 14 Dec)', () => {
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  afterEach(() => vi.unstubAllGlobals());
+  it('keeps the numbers, the best set and the latest comment, and drops anything out of range', async () => {
+    _setSocialForTest(BASE);
+    const good = {
+        ...post({ pid: 'a'.repeat(16) }),
+        data: { name: 'Lower A', mins: 52, sets: 18, bests: 2, best: { name: 'Hip thrust', w: 45, r: 8 } },
+        latest: { name: 'Kim', text: 'Strong session' },
+      },
+      bad = {
+        ...post({ pid: 'b'.repeat(16) }),
+        data: { name: 'Lower A', sets: 0, bests: 99, best: { name: 'x'.repeat(41), w: 45, r: 8 }, extra: 1 },
+        latest: { name: 'Kim', text: 'x'.repeat(281) },
+      };
+    vi.stubGlobal('fetch', async () => json(200, { posts: [good, bad] }));
+    expect(await loadFeed()).toBe(true);
+    const [g, b] = social.feed ?? [];
+    expect(g?.data).toEqual(good.data);
+    expect(g?.latest).toEqual({ name: 'Kim', text: 'Strong session' });
+    expect(b?.data).toEqual({ name: 'Lower A' });
+    expect(b?.latest).toBeUndefined();
   });
 });

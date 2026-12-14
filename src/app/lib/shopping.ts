@@ -80,14 +80,32 @@ export function amountText(x: Pick<ShopItem, 'amount' | 'unit'>): string {
   return half ? `${whole || ''}½` : String(n);
 }
 
+/** What to pick up in a shop (combined review, 14 Dec): grams and millilitres rounded up to an amount that is sold
+ *  ("400 g", not "335 g"); counts up to whole ones, at least one (review r1 #11: 1.2 onions is 2, 0.2 is 1). */
+export function buyText(x: Pick<ShopItem, 'amount' | 'unit'>): string {
+  if (!x.unit) return String(Math.max(1, Math.ceil(x.amount - 0.05)));
+  const steps = x.unit === 'g' ? [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000] : [100, 250, 500, 750, 1000];
+  const up = steps.find((v) => v >= x.amount - 0.5) ?? Math.ceil(x.amount / 500) * 500;
+  return amountText({ amount: up, unit: x.unit });
+}
+/** Things most kitchens have already (oil, salt, spices, stock): listed apart, at the end, so the list is what to buy. */
+const STAPLE =
+  /\b(\w+ oil|oil|salt|(black|white|ground) pepper|spices?|(ground )?(cumin|paprika|turmeric|cinnamon)|oregano|mixed herbs|dried (herbs|oregano|basil|thyme)|chilli flakes|garam masala|curry powder|(vegetable |chicken )?stock( cube)?s?|soy sauce|\w+ vinegar|vinegar|mustard|honey|(caster |brown )?sugar(?! snap)|(plain |self-raising )flour|baking powder)$/i;
+export const isStaple = (name: string): boolean => STAPLE.test(name);
+
 /** The list as plain text, for copying into notes or a message. */
 export function listText(l: ShopList, name: (a: Aisle) => string): string {
   const out: string[] = [];
   for (const a of l.aisles) {
+    const buy = a.items.filter((x) => !isStaple(x.name));
+    if (!buy.length) continue;
     out.push(name(a.aisle));
-    for (const x of a.items) out.push(`- ${x.name}: ${amountText(x)}`);
+    for (const x of buy) out.push(`- ${x.name}: ${buyText(x)}`);
     out.push('');
   }
+  // The staples, in one line, so the shared list is the whole list (review r1 #11).
+  const have = l.aisles.flatMap((a) => a.items.filter((x) => isStaple(x.name)).map((x) => x.name));
+  if (have.length) out.push(`You probably have: ${have.join(', ')}`, '');
   if (l.own.length) {
     out.push('Your own meals');
     for (const x of l.own) out.push(`- ${x.name}${x.times > 1 ? ` (×${x.times})` : ''}`);

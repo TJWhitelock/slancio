@@ -127,7 +127,14 @@ export const MAX_TOPS = 10,
   MAX_WORKOUTS = 14,
   MAX_MINS = 600,
   MAX_KG = 1000,
-  MAX_REPS = 100;
+  MAX_REPS = 100,
+  MAX_SETS = 500;
+/** A lift's set: its name, kg and reps. */
+export interface Top {
+  name: string;
+  w: number;
+  r: number;
+}
 
 /** A week's card: what a follower may see of it, area by area. Only positives: a study target only once hit, protein
  *  only as the days it was hit, a finished plan or exam only once it happens. */
@@ -135,7 +142,12 @@ export interface Card {
   /** The Monday of the week, YYYY-MM-DD. A card from another week shows nothing. */
   week: string;
   /** Finished workouts (and classes) this week, and the last one: its name, day and, if timed, its length. */
-  workouts?: { n: number; last: { name: string; d: string; mins?: number } };
+  /** The last workout: its name, day and length, and (combined review, 14 Dec) its sets, new bests and best set. The
+   *  best set shows only with tops ("Heaviest lifts") on too. */
+  workouts?: {
+    n: number;
+    last: { name: string; d: string; mins?: number; sets?: number; bests?: number; best?: Top };
+  };
   /** The heaviest set of each lift this week (kg × reps). */
   tops?: { name: string; w: number; r: number }[];
   /** This week's study target was hit (for any study plan). */
@@ -172,6 +184,13 @@ function listOf<T>(v: unknown, max: number, each: (x: unknown) => T | null): T[]
   return out;
 }
 
+/** A lift's set as sent: exactly a name, kg and reps, each in range. Null for anything else. */
+function topOf(x: unknown): Top | null {
+  if (!isObj(x) || !onlyKeys(x, ['name', 'w', 'r'], ['name', 'w', 'r'])) return null;
+  const name = cardText(x.name);
+  return name !== null && kg(x.w) && int(x.r, 1, MAX_REPS) ? { name, w: x.w, r: x.r } : null;
+}
+
 /**
  * A card as sent (the owner's app) or stored, read strictly for the week `week` (a Monday): only the fields on the
  * list, each in range, every day inside the week, no larger than CARD_MAX. It is built afresh, so nothing else can
@@ -185,17 +204,27 @@ export function parseCard(v: unknown, week: string): Card | null {
     const w = v.workouts;
     if (!isObj(w) || !onlyKeys(w, ['n', 'last'], ['n', 'last']) || !int(w.n, 1, MAX_WORKOUTS)) return null;
     const l = w.last;
-    if (!isObj(l) || !onlyKeys(l, ['name', 'd', 'mins'], ['name', 'd'])) return null;
-    const name = cardText(l.name);
+    if (!isObj(l) || !onlyKeys(l, ['name', 'd', 'mins', 'sets', 'bests', 'best'], ['name', 'd'])) return null;
+    const name = cardText(l.name),
+      best = l.best === undefined ? undefined : topOf(l.best);
     if (name === null || !inWeek(l.d) || (l.mins !== undefined && !int(l.mins, 1, MAX_MINS))) return null;
-    out.workouts = { n: w.n, last: { name, d: l.d, ...(l.mins === undefined ? {} : { mins: l.mins as number }) } };
+    if ((l.sets !== undefined && !int(l.sets, 1, MAX_SETS)) || (l.bests !== undefined && !int(l.bests, 1, MAX_TOPS)))
+      return null;
+    if (best === null) return null;
+    out.workouts = {
+      n: w.n,
+      last: {
+        name,
+        d: l.d,
+        ...(l.mins === undefined ? {} : { mins: l.mins as number }),
+        ...(l.sets === undefined ? {} : { sets: l.sets as number }),
+        ...(l.bests === undefined ? {} : { bests: l.bests as number }),
+        ...(best ? { best } : {}),
+      },
+    };
   }
   if (v.tops !== undefined) {
-    const tops = listOf(v.tops, MAX_TOPS, (x) => {
-      if (!isObj(x) || !onlyKeys(x, ['name', 'w', 'r'], ['name', 'w', 'r'])) return null;
-      const name = cardText(x.name);
-      return name !== null && kg(x.w) && int(x.r, 1, MAX_REPS) ? { name, w: x.w, r: x.r } : null;
-    });
+    const tops = listOf(v.tops, MAX_TOPS, topOf);
     if (!tops) return null;
     out.tops = tops;
   }
@@ -236,7 +265,11 @@ export function parseCard(v: unknown, week: string): Card | null {
 /** The card with only the areas switched on. The plans that hit their target show only with the target on too. */
 export function filterCard(c: Card, s: Share): Card {
   const out: Card = { week: c.week };
-  if (s.workouts && c.workouts) out.workouts = c.workouts;
+  if (s.workouts && c.workouts) {
+    // The best set is a lift's weight: only with "Heaviest lifts" on too.
+    const { best, ...last } = c.workouts.last;
+    out.workouts = { n: c.workouts.n, last: s.tops && best ? { ...last, best } : last };
+  }
   if (s.tops && c.tops) out.tops = c.tops;
   if (s.target && c.target) out.target = true;
   if (s.names && c.names) {

@@ -37,10 +37,11 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, t
 const sheet = (p: Page) => p.locator('#sheet');
 const toast = (p: Page) => p.locator('#toast');
 const undo = (p: Page) => toast(p).getByRole('button', { name: 'Undo' }).click();
-const settings = async (p: Page, row: RegExp): Promise<void> => {
+/** Settings, then each row in turn (one row per area since 14 Dec: Your week; Nutrition, Diet, Meal preferences). */
+const settings = async (p: Page, ...rows: RegExp[]): Promise<void> => {
   await p.goto('/#today');
   await openSettings(p);
-  await p.getByRole('button', { name: row }).click();
+  for (const row of rows) await p.locator('#app').getByRole('button', { name: row }).click();
 };
 /** The labels of the rows on the day picked in the week strip (`back` weeks back, `n`th day, Monday first). */
 async function rowsOn(p: Page, weeks: number, n: number): Promise<string[]> {
@@ -82,7 +83,7 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, each
     profile((c) => (c.settings.lifts = 4)),
   );
   const lastTue = await rowsOn(page, -1, 1);
-  await settings(page, /^Gym and class times/); // Phase L2: the Planner's rows open the week
+  await settings(page, /^Your week/); // Settings' Your week row opens the week (14 Dec)
   await expect(page.getByRole('heading', { level: 1, name: 'Your week' })).toBeVisible();
   await expect(page.locator('#app')).toContainText(
     'Five workout days for four workouts and one Fixtureclass Barre class a week.',
@@ -193,7 +194,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await sheet(page).getByRole('button', { name: "Keep this week's on Wednesday" }).click();
   await expect(toast(page)).toContainText('Moved to every Tuesday');
   await expect(gymRow(page)).toHaveCount(1);
-  await settings(page, /^Gym and class times/); // Phase L2: the Planner's rows open the week
+  await settings(page, /^Your week/); // Settings' Your week row opens the week (14 Dec)
   await expect(page.getByRole('button', { name: /^Tuesday/ })).toContainText('Workout');
   await expect(page.getByRole('button', { name: /^Wednesday/ })).not.toContainText('Workout');
   await undo(page);
@@ -269,7 +270,7 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await sheet(page).getByRole('button', { name: 'Eating in today' }).click();
   await expect(breakfast).not.toContainText('Eating out');
   // Pin the yoghurt breakfast on every day: it is the idea.
-  await settings(page, /^Meal preferences/);
+  await settings(page, /^Nutrition/, /^Diet/, /^Meal preferences/);
   await page.getByRole('button', { name: 'Pin a favourite' }).click();
   await sheet(page)
     .getByRole('button', { name: /^Favourite/ })
@@ -286,7 +287,7 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   expect(await page.locator('.ideaday').count()).toBe(7);
   await expect(page.locator('.ideaday').first()).toContainText('Greek yoghurt, fruit and granola');
   // An allergy to milk: the pinned yoghurt is never shown again, anywhere in the week (and the pin says why).
-  await settings(page, /^Meal preferences/);
+  await settings(page, /^Nutrition/, /^Diet/, /^Meal preferences/);
   // The diet type picker (Phase L6, deliberately: it replaced "Built-in ideas are all vegetarian."). "Changes apply
   // from today" is said once, on the Settings hub (13 Dec).
   await expect(page.getByRole('radio', { name: 'Pescatarian' })).toBeVisible();
@@ -297,7 +298,7 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await page.goto('/#food/ideas');
   await expect(page.locator('#app')).not.toContainText('Greek yoghurt, fruit and granola');
   // A food to leave out: its ideas go too.
-  await settings(page, /^Meal preferences/);
+  await settings(page, /^Nutrition/, /^Diet/, /^Meal preferences/);
   await page.getByLabel('Foods to leave out').fill('oats, porridge');
   await page.getByLabel('Foods to leave out').press('Enter');
   await page.goto('/#food/ideas');
@@ -323,7 +324,7 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await expect(page.locator('.ideaday li.row.done')).toHaveCount(0);
   // The shopping list is made from the ideas still to come.
   await page.goto('/#food/shopping');
-  await expect(page.locator('#app')).toContainText(/meal ideas in the next seven days/);
+  await expect(page.locator('#app')).toContainText(/for one person: amounts rounded up to what is sold/);
   await expect(page.locator('#app')).not.toContainText(/chicken|beef|salmon|tuna|prawn/i);
   await page.context().close();
 });

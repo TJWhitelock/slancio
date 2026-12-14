@@ -99,8 +99,9 @@ for (const [w, h] of [
     await toTab(page, 'Study');
     await tall('Target', card(page, 'Study').getByRole('radiogroup', { name: 'Target' }).getByRole('radio'));
     await noSideways();
-    // Settings → Cardio and classes has the same controls.
+    // Settings → Exercise → Cardio and classes has the same controls.
     await openSettings(page);
+    await page.getByRole('button', { name: /^Exercise/ }).click();
     await page.getByRole('button', { name: /^Cardio and classes/ }).click();
     const set = page.getByRole('radiogroup', { name: 'Cardio sessions a week' });
     await tall('Settings sessions', set.getByRole('radio'));

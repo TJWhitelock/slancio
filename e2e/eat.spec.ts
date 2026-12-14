@@ -22,25 +22,26 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   return page;
 }
 
-test('Eat shows protein this week and all five of today’s bars', { tag: '@smoke' }, async ({ browser, baseURL }) => {
+test('Eat shows this week as a dot a day, and protein, calories and the macros in the hero', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  const week = page.getByRole('region', { name: 'Protein this week' });
+  const week = page.getByRole('region', { name: 'This week' });
   await expect(week).toBeVisible();
-  expect(await week.locator('.pweek li').count()).toBe(7);
+  expect(await week.locator('.pdots li').count()).toBe(7);
   // The week as it is, never a made-up example (combined review, 14 Dec): how it is going, in one line.
   await expect(week.locator('.sample')).toHaveCount(0);
   await expect(week.locator('.pwline')).toHaveText(
     /On target \d+ of \d+ days?|\d+(\.\d)? g so far today|Nothing logged yet this week/,
   );
-  // Protein and calories in the hero, carbs, fat and fibre as tiles on request: all five, each with its bar.
+  // Protein in the hero with its bar, and calories with carbs, fat and fibre on one line (combined review, 14 Dec).
   const hero = page.getByRole('region', { name: 'Protein today' });
   await expect(hero).toContainText('Protein today');
   await expect(hero).toContainText(/\d+ of \d+ kcal/);
   await expect(hero.locator('.herobar')).toBeVisible();
-  await page.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
-  for (const l of ['Carbs', 'Fat', 'Fibre'])
-    await expect(page.locator('#app dl.figs dt').getByText(l, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show carbs, fat and fibre' })).toHaveCount(0);
   await page.context().close();
 });
 

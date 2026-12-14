@@ -36,8 +36,9 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   const page = await open(browser, baseURL, 'workhours@example.com', [8, 0]);
   const app = page.locator('#app'),
     sheet = page.locator('#sheet');
-  // Settings › Planner › Work: a rota of four days on and four off, from this Monday.
+  // Settings › Your week › Work: a rota of four days on and four off, from this Monday.
   await openSettings(page);
+  await app.getByRole('button', { name: /^Your week/ }).tap();
   await app.getByRole('button', { name: 'Work, 5 days a week' }).tap();
   await app.getByRole('radio', { name: /^Repeating rota/ }).tap();
   await app.getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Days on and off' }).tap();
@@ -50,7 +51,7 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   await expect(next.nth(8)).toContainText('09:00–17:30');
   await app.getByRole('button', { name: 'Save work hours' }).tap();
   await expect(page.locator('#toast')).toContainText('Work hours saved');
-  await app.getByRole('button', { name: 'Back to Settings' }).tap();
+  await app.getByRole('button', { name: 'Back to Your week' }).tap();
   await expect(app.getByRole('button', { name: 'Work, Rota, 4 on 4 off' })).toBeFocused();
   // Plan week from Today: this week's work, a row a day.
   await toTab(page, 'Today');

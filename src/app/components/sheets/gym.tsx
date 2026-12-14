@@ -239,7 +239,7 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
         items={blkChoices(shape)}
         onChange={(x) => setV({ ...v, blk: x })}
       />
-      {shape ? null : <small>Blocks come with a dated training goal (Settings, Goals).</small>}
+      {shape ? null : <small>Blocks come with a dated training goal (Your programme, How long it runs).</small>}
       <Input label="Form cue" value={v.cue} onChange={(x) => setV({ ...v, cue: x })} max={240} />
       <button type="button" className="btn text bad" onClick={() => A.deleteExercise(i)}>
         Delete exercise

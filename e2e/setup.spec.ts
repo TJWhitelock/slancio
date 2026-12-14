@@ -85,14 +85,9 @@ test('first run for a new person: a name and the areas, then each tab’s own se
   await expect(page.locator('#toast')).toContainText('Exercise is set up');
   await expect(ex).toHaveCount(0);
   await expect(page.locator('#app h1')).toBeFocused();
-  // The goal's week: Exercise's top line until the owner's navigation (11 Dec); You's Goals row now.
-  await toTab(page, 'You');
-  await expect(
-    page
-      .locator('#app')
-      .getByRole('button', { name: /^Goals/ })
-      .locator('.val'),
-  ).toHaveText(/ of 16$/);
+  // The goal's week: on Your programme's How long it runs since 14 Dec (You's Goals row went).
+  await page.goto('/#exercise/programme');
+  await expect(page.locator('#app section[aria-labelledby="gl-train"]')).toContainText(/Week \d+ of 16/);
 
   // Study: a daily target and an exam (its date a calendar in a sheet).
   await toTab(page, 'Study');
@@ -146,8 +141,10 @@ test('first run for a new person: a name and the areas, then each tab’s own se
   await expect(page.locator('.youprof b')).toHaveText('Sam');
   // Settings shows what the set-up chose.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Weight training, 4 days' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Diet, Vegan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Exercise, .*4 days/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Nutrition, Vegan/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Nutrition, Vegan/ }).click();
+  await page.getByRole('button', { name: /^Diet, Vegan/ }).click();
   await expect(page.getByRole('switch', { name: /^Meal suggestions/ })).toHaveAttribute('aria-checked', 'false');
   await page.context().close();
 });
@@ -178,8 +175,9 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await setSwitch(page, 'Planner', true);
   await setSwitch(page, 'Nutrition', false);
   await page.getByRole('button', { name: 'Back to Settings' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Planner' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Nutrition', exact: true })).toHaveCount(0);
+  // One row per area that is on (14 Dec).
+  await expect(page.getByRole('button', { name: /^Your week/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Nutrition/ })).toHaveCount(0);
   await closeSettings(page);
   // (Settings closes to You, the tab it opens from since the owner's navigation, 11 Dec.)
   await toTab(page, 'Today');

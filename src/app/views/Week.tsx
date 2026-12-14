@@ -5,7 +5,7 @@
 import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
 import { GOOD_WEEK, pctText, weekScore, weekStudy } from '../lib/dated.ts';
-import { weekDays, weekTargets } from '../lib/week.ts';
+import { nextWeekTip, weekDays, weekTargets } from '../lib/week.ts';
 import { PARTS } from '../components/Rings.tsx';
 import type { CSSProperties, ReactNode } from 'react';
 import { Bar } from '../components/ui.tsx';
@@ -79,6 +79,9 @@ export function Week(): ReactNode {
     // The week as it was (Phase I): study tracked then, and that week's target.
     { on: study, dayShare } = weekStudy(d),
     thisWeek = ws === wkStart(t),
+    // Next week's advice, for the area that fell short (combined review, 14 Dec).
+    // Only once the week is nearly done: from Sunday, or a week gone by (review r1 #9).
+    tip = score && (!thisWeek || dow(t) === 0) ? nextWeekTip(d) : null,
     // The areas across the top: the parts tracked, then study.
     cols = [
       ...parts.map((p) => ({ k: p, l: PARTS.find((x) => x.k === p)?.l ?? '' })),
@@ -174,6 +177,10 @@ export function Week(): ReactNode {
               ))}
             </tbody>
           </table>
+          {/* What the letters stand for (combined review, 14 Dec), when the columns are too narrow for the words. */}
+          <p className="wlegend" aria-hidden="true">
+            {cols.map((c) => `${c.l.slice(0, 1)} ${c.l}`).join(' · ')}
+          </p>
         </div>
       </section>
       <section className="tsec" aria-labelledby="wt-h">
@@ -188,6 +195,12 @@ export function Week(): ReactNode {
         ) : (
           <p className="wscore">Nothing to count yet</p>
         )}
+        {tip ? (
+          <p className="m0">
+            <b>Next week: </b>
+            {tip}
+          </p>
+        ) : null}
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ul className="targets surf" role="list">
           {targets.map((x) => (

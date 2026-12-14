@@ -79,8 +79,8 @@ export function FinishCard({ area, where }: { area: Area; where: Where }): React
           type="button"
           className="btn tonal sm"
           aria-label={of('Pick something new')}
-          // A new training goal comes from the trainer; a new exam from Goals.
-          onClick={() => go('more', area === 'training' ? 'trainer' : 'goals')}
+          // A new training goal comes from Change programme; a new exam from Plans and exams (14 Dec).
+          onClick={() => go('more', area === 'training' ? 'split' : 'studyset')}
         >
           Pick something new
         </button>

@@ -26,7 +26,7 @@ const dayIn = (page: Page, n: number): Promise<string> =>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, n);
 
-test('Settings: a group per area, rows with their values; each opens its page and Back returns to it', async ({
+test('Settings: one row per area with its value; each opens its one page, and Back returns to the row (14 Dec)', async ({
   browser,
   baseURL,
 }) => {
@@ -35,59 +35,64 @@ test('Settings: a group per area, rows with their values; each opens its page an
   await openSettings(page);
   const app = page.locator('#app');
   const heads = await app.locator('h2.over').allInnerTexts();
-  expect(heads.map((h) => h.toLowerCase())).toEqual(
-    ['Exercise', 'Study', 'Nutrition', 'Planner', 'Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()),
-  );
+  expect(heads.map((h) => h.toLowerCase())).toEqual(['Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()));
   for (const name of [
-    'Weight training, 3 days',
-    'Cardio and classes, Fixtureclass Barre, 1 a week',
-    'Steps, 8,000',
-    'Plans and exams, 1 plan',
-    'Diet, Vegetarian',
-    // Phase L3: the work hours' pattern.
-    'Work, 5 days a week',
-    'Wake and bed, 07:00 – 22:30',
+    /^Exercise, Your own · 3 days · Fixtureclass Barre, 1 a week$/,
+    /^Nutrition, Vegetarian · \d+ g protein$/,
+    /^Study, 1 plan$/,
+    /^Your week, 5 days a week$/,
+    /^Habits and body, /,
+    /^What you track, /,
   ])
-    await expect(app.getByRole('button', { name }), name).toBeVisible();
-  // A group page: its rows, and Back to the hub with the focus on the row that opened it.
-  await app.getByRole('button', { name: /^Weight training/ }).tap();
-  await expect(title(page, 'Weight training')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#more/weights');
-  // Phase L4: the split (none chosen: the workouts are your own) and the programme list apart.
-  for (const r of ['Split, Your own', 'Programme, None', 'Workouts, 3 a week', 'Goal, Ongoing'])
-    await expect(app.getByRole('button', { name: r })).toBeVisible();
+    await expect(app.getByRole('button', { name }), String(name)).toBeVisible();
+  // Exercise: Your programme and Cardio and classes; Back to the hub with the focus on the row that opened it.
+  await app.getByRole('button', { name: /^Exercise/ }).tap();
+  await expect(title(page, 'Exercise')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#more/exercise');
+  await expect(app.getByRole('button', { name: 'Your programme, Your own · 3 days' })).toBeVisible();
+  // Cardio and classes: a cardio plan from there, shown on the row.
+  await app.getByRole('button', { name: /^Cardio and classes/ }).tap();
+  await app.getByRole('radiogroup', { name: 'Cardio sessions a week' }).getByRole('radio', { name: '3' }).tap();
+  await app.getByRole('button', { name: 'Back to Exercise' }).tap();
+  await expect(app.getByRole('button', { name: 'Cardio and classes, Running · Fixtureclass Barre' })).toBeVisible();
+  // A second Back straight after the first is taken as a double tap (one page up only): a moment between them.
+  await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
-  await expect(app.getByRole('button', { name: /^Weight training/ })).toBeFocused();
-  // Diet: the diet type on its page, from today; the row shows it after.
+  await expect(app.getByRole('button', { name: /^Exercise/ })).toBeFocused();
+  // Nutrition: the diet type on its page, from today; the row shows it after. Meal suggestions is a switch in place.
+  await app.getByRole('button', { name: /^Nutrition/ }).tap();
   await app.getByRole('button', { name: 'Diet, Vegetarian' }).tap();
   await app.getByRole('radio', { name: 'Pescatarian' }).tap();
   await expect(page.locator('#toast')).toContainText('Diet: Pescatarian');
-  await app.getByRole('button', { name: 'Back to Settings' }).tap();
-  await expect(app.getByRole('button', { name: 'Diet, Pescatarian' })).toBeFocused();
-  // Meal suggestions is a switch in place.
+  // Meal suggestions is a switch on the Diet page (its only home).
   const ideas = app.getByRole('switch', { name: /^Meal suggestions/ });
   await expect(ideas).toHaveAttribute('aria-checked', 'true');
   await ideas.tap();
   await expect(ideas).toHaveAttribute('aria-checked', 'false');
-  // Cardio and classes: a cardio plan from there, shown on the row.
-  await app.getByRole('button', { name: /^Cardio and classes/ }).tap();
-  await app.getByRole('radiogroup', { name: 'Cardio sessions a week' }).getByRole('radio', { name: '3' }).tap();
+  await app.getByRole('button', { name: 'Back to Nutrition' }).tap();
+  await expect(app.getByRole('button', { name: 'Diet, Pescatarian' })).toBeFocused();
+  await expect(app.getByRole('button', { name: /^Protein a day/ })).toBeVisible();
+  await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
-  await expect(app.getByRole('button', { name: 'Cardio and classes, Running · Fixtureclass Barre' })).toBeVisible();
-  // Steps opens its one-value sheet.
+  // Habits and body: steps opens its one-value sheet (reachable with Exercise off too).
+  await app.getByRole('button', { name: /^Habits and body/ }).tap();
   await app.getByRole('button', { name: /^Steps/ }).tap();
   await expect(page.locator('#sheet').getByRole('heading', { name: 'Steps a day' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(app.getByRole('button', { name: /^Steps/ })).toBeFocused();
-  // Planner's rows: Work opens the work hours' own page (Phase L3, deliberately: it opened the week's schedule), and
-  // Plan week.
+  await app.getByRole('button', { name: 'Back to Settings' }).tap();
+  // Your week: the work hours' own page from its first row.
+  await app.getByRole('button', { name: /^Your week/ }).tap();
   await app.getByRole('button', { name: /^Work,/ }).tap();
   await expect(title(page, 'Work')).toBeVisible();
   await expect(app.getByRole('radiogroup', { name: 'Your work pattern' })).toBeVisible();
-  await app.getByRole('button', { name: 'Back to Settings' }).tap();
+  await app.getByRole('button', { name: 'Back to Your week' }).tap();
   await expect(app.getByRole('button', { name: /^Work,/ })).toBeFocused();
-  // Plan week opens from Today's top bar only (13 Dec): no row here.
+  // Plan week opens from Today's top bar only (13 Dec), and Delete all my data from Backup only (14 Dec).
+  await page.waitForTimeout(700);
+  await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: 'Plan week' })).toHaveCount(0);
+  await expect(app.getByRole('button', { name: 'Delete all my data' })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -103,12 +108,10 @@ test('old Settings addresses still open their pages, and the new pages have addr
     ['#more/workouts', 'Workouts'],
     ['#more/meals', 'Meals'],
     ['#more/mealprefs', 'Meal preferences'],
-    ['#more/targets', 'Targets and dates'],
-    ['#more/goals', 'Goals'],
-    ['#more/look', 'Habits'],
+    ['#more/look', 'Habits and body'],
     ['#more/notify', 'Reminders'],
     ['#more/appearance', 'Appearance'],
-    ['#more/weights', 'Weight training'],
+    ['#more/weights', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],
     ['#more/studyset', 'Plans and exams'],
     ['#more/diettype', 'Diet'],
@@ -117,9 +120,13 @@ test('old Settings addresses still open their pages, and the new pages have addr
     await page.goto('about:blank');
     await page.goto(`/${h}`);
     await expect(title(page, t), h).toBeVisible();
-    // Opened from an address, Back goes up to the hub.
-    await page.locator('#app').getByRole('button', { name: 'Back to Settings' }).tap();
-    await expect(title(page, 'Settings'), h).toBeVisible();
+    // Opened from an address, Back goes up to the hub; Workouts and Your programme live on Exercise (14 Dec).
+    const onExercise = h === '#more/workouts' || h === '#more/weights';
+    await page
+      .locator('#app')
+      .getByRole('button', { name: onExercise ? 'Back to Exercise' : 'Back to Settings' })
+      .tap();
+    await expect(title(page, onExercise ? 'Health' : 'Settings'), h).toBeVisible();
   }
   await page.context().close();
 });

@@ -753,6 +753,7 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
   .weekgrid{border-spacing:2px}
   .weekgrid thead .full{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .weekgrid thead .short{display:inline}
+  .wlegend{display:block}
 }
 .weekgrid th[scope=row]{padding:0}
 .weekgrid th[scope=row] button{width:100%;min-width:var(--tap);min-height:var(--tap);border:0;background:transparent;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:var(--r1);padding:2px 0}
@@ -1062,9 +1063,6 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .card.reward{align-items:center;text-align:center;padding:var(--s6) var(--s5)}
 .card.reward .rwemo{font-size:calc(3rem*var(--fs));line-height:1}
 .card.reward .rwtitle{margin:0;font-family:var(--display);font-size:var(--t-title2);line-height:1.25;font-weight:600;text-wrap:balance}
-.lbhero{gap:var(--s1)}
-.momentum{display:block;width:100%;height:48px}
-.momentum polyline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .shelf{display:flex;align-items:flex-end;gap:4px;height:56px;padding:0 var(--s1);border-bottom:2px solid var(--line)}
 .shelf .book{width:14px;border-radius:3px 3px 0 0;background:var(--study)}
 .shelf .book.part{opacity:.5}
@@ -1289,8 +1287,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .av.big{width:88px;height:88px;font-size:var(--t-display);background:var(--accent-soft);color:var(--ink)}
 .frprof{margin-top:var(--s3)}
 .frprof .lbl > span{color:var(--ink2);font-size:var(--t-sub)}
-.frsearch{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--tap);margin-top:var(--s4);padding:0 var(--s3);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink2);font-size:max(var(--t3),16px);text-align:left}
-.frsearch svg.ic,.frfind svg.ic{width:20px;height:20px;flex:none}
+.frfind svg.ic{width:20px;height:20px;flex:none}
 .frfind{position:relative;display:flex;align-items:center;margin-top:var(--s3)}
 .frfind svg.ic{position:absolute;left:var(--s3);color:var(--ink2);pointer-events:none}
 .frfind input[type=search]{-webkit-appearance:none;appearance:none;background:var(--fill);border:0;border-radius:var(--r-ctl);padding:var(--s3) var(--s3) var(--s3) calc(var(--s3) + 28px);min-width:0;width:100%;min-height:var(--tap);font-size:max(var(--t3),16px);color:var(--ink)}
@@ -1361,3 +1358,40 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .privsum > div:first-child{border-top:0;padding-top:0}
 .privsum dt{font-weight:600;font-size:var(--t-sub)}
 .privsum dd{margin:0;color:var(--ink2);font-size:var(--t-sub)}
+/* Nutrition (combined review, 14 Dec): a dot a day for the protein target, and the Body card. */
+.pdots{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:0}
+.pdots li{display:flex;flex-direction:column;align-items:center;gap:6px}
+.pdots .dot{width:22px;height:22px;border-radius:var(--rf);border:2px solid var(--line);background:transparent}
+.pdots li.ok .dot{background:var(--eat);border-color:var(--eat)}
+.pdots li.today:not(.ok) .dot{border-color:var(--eat)}
+.pdots li.future .dot{border-style:dashed}
+.pdots .pd{font-size:var(--t-cap);color:var(--ink2)}
+.bodycard{display:flex;align-items:center;gap:var(--s3)}
+.bodycard .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.bodycard .what{font-size:var(--t-head);font-weight:600}
+.bodycard small{color:var(--ink2)}
+.bodycard .spark{flex:none;width:72px;height:24px}
+.bodycard .spark polyline{stroke:var(--eat)}
+/* Study's week (combined review, 14 Dec): a bar a day. */
+.sweek{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.sweek li{display:flex;flex-direction:column;align-items:center;gap:4px}
+.sweek .plot{height:64px;display:flex;align-items:flex-end;justify-content:center;width:100%}
+.sweek b{display:block;width:60%;max-width:26px;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--study)}
+.sweek li.future b{background:var(--line)}
+.sweek .pd{font-size:var(--t-cap);color:var(--ink2)}
+.sweek li.today .pd{color:var(--ink);font-weight:600}
+.topbar .iconbtn.tbtext{width:auto;grid-auto-flow:column;gap:6px;padding:0 var(--s3);font-size:var(--t-sub);font-weight:600;color:var(--accent)}
+.wlegend{display:none;margin:var(--s2) 0 0;font-size:var(--t-cap);color:var(--ink2);text-align:center}
+.yact h2 .ytot{text-transform:none;letter-spacing:0;font-weight:400}
+.postfigs{display:flex;gap:var(--s4);margin:var(--s2) 0 0}
+.postfigs div{display:flex;flex-direction:column-reverse}
+.postfigs dt,.postfigs dd{margin:0}
+.postfigs dd{margin:0;font-size:var(--t-title2);font-weight:700}
+.postfigs dt{font-size:var(--t-cap);color:var(--ink2)}
+.postbest{margin:var(--s2) 0 0;font-size:var(--t-sub)}
+.postlast{margin:var(--s2) 0 0;font-size:var(--t-sub);color:var(--ink2);overflow-wrap:anywhere}
+.postlast b{color:var(--ink)}
+.frwhat{margin:var(--s2) 0;padding-left:1.2em;color:var(--ink2)}
+.frwhat li+li{margin-top:var(--s1)}
+/* A narrow phone: Log time is its clock only, so the tab's name keeps its room (the name stays its label). */
+@media (max-width:360px){.topbar .iconbtn.tbtext{width:44px;padding:0}.topbar .iconbtn.tbtext span{display:none}}

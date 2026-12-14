@@ -30,7 +30,8 @@ describe('addresses', () => {
       if (!(p in TAB_PAGES) && !(p in DAY_PAGES) && !friends.includes(p))
         expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: p });
     expect(parseHash('#more/friends')).toMatchObject({ tab: 'feed', settings: true, morePage: 'friends' });
-    expect(parseHash('#more/findpeople')).toMatchObject({ tab: 'feed', settings: true, morePage: 'findpeople' });
+    // Find people went (14 Dec): its old address opens Friends, where its search is.
+    expect(parseHash('#more/findpeople')).toMatchObject({ tab: 'feed', settings: true, morePage: 'friends' });
     expect(parseHash('#more/notifications')).toMatchObject({ tab: 'feed', settings: true, morePage: 'notifications' });
     expect(parseHash('#more/friend')).toEqual({ settings: true, morePage: null });
     expect(parseHash('#more/friendpost')).toEqual({ settings: true, morePage: null });
@@ -72,7 +73,7 @@ describe('addresses', () => {
     expect(hashTitle('#gym')).toBe('Exercise');
     expect(hashTitle('#more')).toBe('Settings');
     expect(hashTitle('#more/meals')).toBe('Meals');
-    expect(hashTitle('#more/look')).toBe('Habits');
+    expect(hashTitle('#more/look')).toBe('Habits and body');
   });
   it('opens Appearance as a Settings page', () => {
     expect(PAGES.appearance).toBe('Appearance');
@@ -104,7 +105,7 @@ describe('Phase F: features live in their tabs, and the old addresses still open
       expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash(old) }), old).toBe(now);
   });
   it('names Back after the tab for a page that lives in one', () => {
-    expect(hashTitle('#gym/programme')).toBe('Pick a programme');
+    expect(hashTitle('#gym/programme')).toBe('Your programme');
     expect(hashTitle('#food/shopping')).toBe('Shopping list');
     expect(hashTitle('#food/ideas')).toBe('Meal ideas');
   });

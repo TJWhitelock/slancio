@@ -27,7 +27,7 @@ const bar = (p: Page) => p.locator('#app .topbar');
 async function chooseHandle(p: Page, handle: string): Promise<void> {
   await p.goto('/#feed');
   await bar(p)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(sheet(p).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
   await sheet(p).getByRole('textbox', { name: 'Handle' }).fill(handle);
@@ -57,9 +57,9 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(a).toHaveURL(/#feed$/);
   await expect(bell).toBeFocused();
-  // Sam asks to follow Alex, from Find people (Feed's search: ready to type).
+  // Sam asks to follow Alex, from Friends' search (Feed's magnifying glass: ready to type, 14 Dec).
   await b.goto('/#feed');
-  await bar(b).getByRole('button', { name: 'Find people' }).click();
+  await bar(b).getByRole('button', { name: 'Search people' }).click();
   const search = app(b).getByRole('searchbox', { name: 'Search by name or @handle' });
   await expect(search).toBeFocused();
   await search.fill('bl_alex');
@@ -74,8 +74,8 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await app(a).getByRole('tab', { name: /^Feed/ }).click();
   await expect(bell).toHaveAccessibleName('Notifications, 1 new notification');
   await expect(bell.locator('.tbdot')).toHaveCount(1);
-  // Feed itself is just the posts: no request on it.
-  await expect(app(a).getByRole('button', { name: 'Approve Sam' })).toHaveCount(0);
+  // The request is at the top of Feed too, to answer there (14 Dec).
+  await expect(app(a).getByRole('button', { name: 'Approve Sam' })).toBeVisible();
   // Opened: the request with its face, title, line and when, shaded as new; the dots go.
   await bell.click();
   const list = app(a).getByRole('list', { name: 'Notifications' });
@@ -119,7 +119,7 @@ test('at 320px in dark, Notifications fits and its buttons are 44px', async ({ b
   await expect(c.locator('#tabs')).toBeVisible();
   await chooseHandle(c, 'bl_kim');
   await c.goto('/#feed');
-  for (const name of [/^Find people/, /^Notifications/, /^Friends/]) {
+  for (const name of [/^Search people/, /^Notifications/]) {
     const r = await bar(c).getByRole('button', { name }).boundingBox();
     expect([Math.round(r?.width ?? 0), Math.round(r?.height ?? 0)], String(name)).toEqual([44, 44]);
   }

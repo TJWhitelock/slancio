@@ -198,7 +198,10 @@ describe('review r1', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     setUi({ tab: 'feed', sheet: null });
-    expect(text(html('FeedTab'))).toContain('Choose your @handle');
+    // What it is first (combined review, 14 Dec): what is shared, what never is, who sees it; then the button.
+    const t = text(html('FeedTab'));
+    for (const x of ['A small, private feed', 'Never your weight', 'Only people you approve', 'Choose a handle'])
+      expect(t, x).toContain(x);
     expect(ui.sheet).toBeNull();
   });
   it('Feed with no answer from the account: says so, with Try again (not Loading… for ever)', () => {
