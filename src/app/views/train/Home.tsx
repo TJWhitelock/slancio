@@ -34,9 +34,8 @@ import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { habitDone } from '../../lib/habits.ts';
-import { CardioTicks, cardioValue } from './Cardio.tsx';
+import { CardioTicks } from './Cardio.tsx';
 import { programmeValue } from './Split.tsx';
-import { historyValue } from './History.tsx';
 import { Done } from './Done.tsx';
 import { LiftsSection } from '../Progress.tsx';
 import { CoachCards, FinishCard, OldPlanNote } from '../../components/Coach.tsx';
@@ -304,7 +303,8 @@ function Plans({ openKey }: { openKey: string }): ReactNode {
                           <b>{e.n}</b>
                           <span className="num muted">
                             {e.sets} × {range(e)}
-                            {tg.w != null ? ` · ${tg.w} kg` : ''}
+                            {/* A timed hold says its time only (combined review, 14 Dec). */}
+                            {tg.w != null && e.u !== 'sec' ? ` · ${tg.w} kg` : ''}
                           </span>
                           {o ? (
                             <>
@@ -344,8 +344,8 @@ function Plans({ openKey }: { openKey: string }): ReactNode {
   );
 }
 
-/** Your plan (Phase L4, the design's rows): the split or programme (its picker), the cardio plan (its page) and the
- *  workouts done (History). About the plan as it is now, so only with today on show (as the lifts; the tab is always on
+/** Your plan (Phase L4, the design's rows): the split or programme (its picker); Cardio plan and History are the top
+ *  bar's (13 Dec). About the plan as it is now, so only with today on show (as the lifts; the tab is always on
  *  today, but the past-figures test draws other days). */
 function YourPlan(): ReactNode {
   if (ui.date !== today()) return null;
@@ -362,20 +362,7 @@ function YourPlan(): ReactNode {
           opener="page-split"
           onClick={() => go('more', 'split')}
         />
-        <RowBtn
-          title="Cardio plan"
-          value={cardioValue()}
-          chevron
-          opener="page-cardioplan"
-          onClick={() => go('more', 'cardioplan')}
-        />
-        <RowBtn
-          title="History"
-          value={historyValue()}
-          chevron
-          opener="page-exhistory"
-          onClick={() => go('more', 'exhistory')}
-        />
+        {/* Cardio plan and History are the top bar's (13 Dec: the one way in); Programme has no shortcut, so its row stays. */}
       </div>
     </section>
   );
@@ -496,7 +483,6 @@ function SavedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
           {sets} {sets === 1 ? 'set' : 'sets'} logged{g.done ? ' · finished' : ''}
         </p>
       ) : null}
-      <p className="m0">Plan changes don't touch days gone by.</p>
     </section>
   );
 }

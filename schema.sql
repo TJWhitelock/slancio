@@ -18,7 +18,11 @@ CREATE TABLE IF NOT EXISTS push (
   evening  TEXT,
   m_sent   TEXT,
   e_sent   TEXT,
-  t        INTEGER NOT NULL
+  t        INTEGER NOT NULL,
+  meals    TEXT, -- meal reminder times (JSON: meal -> "HH:MM")
+  meals_sent TEXT, -- the day each meal reminder was last sent (JSON: meal -> date)
+  friends  TEXT, -- Friends notifications on (stage 4): letters from "rkc" (requests, kudos, comments); none: off
+  friends_sent TEXT -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 
@@ -39,9 +43,9 @@ CREATE TABLE IF NOT EXISTS kept (
 );
 CREATE INDEX IF NOT EXISTS kept_until ON kept (until);
 
--- Social, stage 1 (src/worker/socialdb.ts): each person's @handle, display name and whether they can be found in
--- search; who follows whom (asked, or approved); and who has blocked whom. `user`, `follower`, `followee`, `blocker`
--- and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
+-- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name (`findable` is no longer used:
+-- since 13 Dec everyone can be found); who follows whom (asked, or approved); and who has blocked whom. `user`,
+-- `follower`, `followee`, `blocker` and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
 -- people are named to each other only by @handle. `until` is set while the person's deleted data is kept (7 days): the
 -- profile and its follows are hidden from everyone until Restore, and erased with the kept data. The Worker also makes
 -- these tables itself on first use.
@@ -98,4 +102,51 @@ CREATE TABLE IF NOT EXISTS cards (
   week    TEXT NOT NULL,
   data    TEXT NOT NULL,
   updated INTEGER NOT NULL
+);
+-- Profile pictures (src/worker/pics.ts): a small JPEG as base64, and its version.
+CREATE TABLE IF NOT EXISTS pics (
+  user TEXT PRIMARY KEY,
+  img  TEXT NOT NULL,
+  v    INTEGER NOT NULL
+);
+-- Stage 3 (src/worker/posts.ts): posts made from cards, kudos and comments.
+CREATE TABLE IF NOT EXISTS posts (
+  pid     TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(8)))),
+  owner   TEXT NOT NULL,
+  key     TEXT NOT NULL,
+  kind    TEXT NOT NULL CHECK (kind IN ('w', 't', 'x')),
+  d       TEXT NOT NULL,
+  data    TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (owner, key)
+);
+CREATE INDEX IF NOT EXISTS posts_created ON posts (created);
+CREATE TABLE IF NOT EXISTS kudos (
+  pid     TEXT NOT NULL,
+  giver   TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (pid, giver)
+);
+CREATE INDEX IF NOT EXISTS kudos_giver ON kudos (giver);
+CREATE TABLE IF NOT EXISTS comments (
+  cid     TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(12)))),
+  pid     TEXT NOT NULL,
+  author  TEXT NOT NULL,
+  text    TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_pid ON comments (pid);
+CREATE INDEX IF NOT EXISTS comments_author ON comments (author);
+-- A post its owner deleted (13 Dec): which one, so sending the card again doesn't make it again. Kept 8 weeks.
+CREATE TABLE IF NOT EXISTS posts_gone (
+  owner   TEXT NOT NULL,
+  key     TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (owner, key)
+);
+CREATE INDEX IF NOT EXISTS posts_gone_created ON posts_gone (created);
+-- Stage 4 (src/worker/posts.ts): when each person last opened the bell, so what came after counts as new.
+CREATE TABLE IF NOT EXISTS social_seen (
+  user TEXT PRIMARY KEY,
+  at   INTEGER NOT NULL
 );

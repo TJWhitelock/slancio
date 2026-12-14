@@ -2,7 +2,7 @@
 // set-up can make a study-only plan.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { closeSettings, toTab, toTrends, openSettings } from './shell.ts';
+import { closeSettings, toTab, toTrends, openSettings, here } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -34,11 +34,28 @@ async function setSwitch(page: Page, name: string, on: boolean): Promise<void> {
   if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
-/** The tabs shown, seen from a tab (Settings covers the tab bar, so it is closed first). */
+/** Where you can go, in the old tabs' names: Today, the areas on (Health's segments, then Study), You. The bottom bar
+ *  is Home, Health (with Exercise or Nutrition on), Study (with Study on) and You. */
 const tabNames = async (page: Page): Promise<string[]> => {
   if (await page.locator('#app.v-more').count()) await closeSettings(page);
-  // The You tab (the owner's navigation, 11 Dec) is always last; its initial is drawn, not part of its name.
-  return (await page.locator('#tabs button').allInnerTexts()).map((t) => t.split('\n').pop()?.trim() ?? '');
+  // The You tab is always last; its initial is drawn, not part of its name.
+  const bottom = (await page.locator('#tabs button').allInnerTexts()).map((t) => t.split('\n').pop()?.trim() ?? '');
+  const areas: string[] = [];
+  if (bottom.includes('Health')) {
+    await page.locator('#tabs button.t-health').click();
+    const segs = page.getByRole('tablist', { name: 'Health' }).getByRole('tab');
+    // One of the two on: no segments, and Health is that area.
+    if (await segs.count()) areas.push(...(await segs.allInnerTexts()).map((t) => t.trim()));
+    else areas.push({ '#exercise': 'Exercise', '#diet': 'Nutrition' }[new URL(page.url()).hash] ?? '?');
+  }
+  if (bottom.includes('Study')) areas.push('Study');
+  expect(bottom).toEqual([
+    'Home',
+    ...(bottom.includes('Health') ? ['Health'] : []),
+    ...(bottom.includes('Study') ? ['Study'] : []),
+    'You',
+  ]);
+  return ['Today', ...areas, 'You'];
 };
 /** The ring's parts, from its key (which opens when the ring is tapped). */
 async function ringKey(page: Page): Promise<string[]> {
@@ -47,10 +64,9 @@ async function ringKey(page: Page): Promise<string[]> {
   return page.locator('ul.ringkey li b').allInnerTexts();
 }
 
-test('switching Exercise off hides the Exercise tab, the workout and its part of the ring; on brings them back', async ({
-  browser,
-  baseURL,
-}) => {
+test('switching Exercise off hides the Exercise tab, the workout and its part of the ring; on brings them back', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
@@ -69,7 +85,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
 
   await trackPage(page);
   await setSwitch(page, 'Exercise', false);
-  expect(await tabNames(page)).toEqual(['Today', 'Study', 'Diet', 'You']);
+  expect(await tabNames(page)).toEqual(['Today', 'Nutrition', 'Study', 'You']);
   // The tabs left share the whole bar, with no gap where Exercise was.
   const edges = await page.locator('#tabs button').evaluateAll((b) => {
     const r = b.map((x) => x.getBoundingClientRect()),
@@ -85,19 +101,19 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   await nextMonday();
   await expect(page.locator('ul.timeline li.row.gym')).toHaveCount(0);
   // The ring of that day (today is day one here, whose ring counts the getting-started steps: L1 r1a #9).
-  expect(await ringKey(page)).toEqual(['Plan', 'Diet', 'Move']);
+  expect(await ringKey(page)).toEqual(['Plan', 'Nutrition', 'Move']);
   await page.getByRole('button', { name: 'Back to today' }).click();
-  // A saved link to the hidden tab lands on Today.
+  // A saved link to the hidden area lands on Health's other area, Nutrition (13 Dec).
   await page.goto('/#gym');
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
-  await expect(page).toHaveURL(/#today$/);
+  await expect(here(page)).toHaveText('Health');
+  await expect(page).toHaveURL(/#diet$/);
 
   await trackPage(page);
   await setSwitch(page, 'Exercise', true);
   expect(await tabNames(page)).toContain('Exercise');
   await toTab(page, 'Today');
   await nextMonday();
-  expect(await ringKey(page)).toEqual(['Plan', 'Exercise', 'Diet', 'Move']);
+  expect(await ringKey(page)).toEqual(['Plan', 'Exercise', 'Nutrition', 'Move']);
   await page.context().close();
 });
 
@@ -118,11 +134,11 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   // Entered totals are done: the row stays where it was, ticked, with the totals.
   await expect(food.locator('li.row.done').getByText('1850 kcal · 95 g protein')).toBeVisible();
   // Eat offers the totals in this mode, and not when meals are ticked.
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.getByRole('button', { name: /MyFitnessPal totals/ })).toHaveCount(1);
   await trackPage(page);
   await page.getByLabel('Tick meals').check();
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.getByRole('heading', { name: /^Meals/ })).toBeVisible();
   // Totals already entered for the day can still be changed or cleared after switching to meals...
   const upd = page.getByRole('button', { name: 'Update MyFitnessPal totals' });
@@ -167,7 +183,7 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await expect(page.getByRole('heading', { level: 1, name: 'Your areas' })).toBeVisible();
   await fitsOneLine(2);
   await setSwitch(page, 'Exercise', false);
-  await setSwitch(page, 'Diet', false);
+  await setSwitch(page, 'Nutrition', false);
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   expect(await tabNames(page)).toEqual(['Today', 'Study', 'You']);

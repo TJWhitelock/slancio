@@ -57,7 +57,7 @@ async function expectFieldsBigEnough(page: Page): Promise<void> {
 test('form fields are at least 16 px, so iPhone does not zoom in on them', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL);
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   // "Type what you had" is in each meal's sheet.
   await page.locator('ul.meals li.row button.rowbtn').first().click();
   await page.locator('#sheet').getByText('Type what you had').click();
@@ -134,7 +134,7 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   await hadIdea(page);
   await expect.poll(() => tickContrast(page, 'ul.timeline li.row.done .tick.on')).toBeGreaterThanOrEqual(4.5);
   // The meal tick on Eat.
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect.poll(() => tickContrast(page, 'ul.meals li.row.done .tick.on')).toBeGreaterThanOrEqual(4.5);
   // Put it back for the other tests on this account.
   await page.locator('ul.meals li.row.done button.rowbtn').first().click();

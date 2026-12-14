@@ -17,9 +17,6 @@ import { DayPicker, Num, WEEK } from '../../views/onboarding/fields.tsx';
 import { SheetPage } from './frame.tsx';
 import { timerPick, setTimerPick } from '../StudyTimer.tsx';
 
-/** "Changes apply from today": said once on each form that changes a plan. */
-export const FROM_TODAY = 'Changes apply from today. Days gone by keep what they had.';
-
 /** A choice with its label shown above it, as the boxes have (the control is named by the same words). */
 function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
@@ -162,7 +159,6 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
       ) : (
         <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} />
       )}
-      <small>{FROM_TODAY}</small>
       {was ? (
         <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyPlan(was.id)}>
           Remove this plan
@@ -233,7 +229,7 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
         min={date ? earlier(limits.min, date) : limits.min}
       />
       {full ? <small>Up to {MAX_EXAMS} exams a plan.</small> : null}
-      <small>{name.trim() ? FROM_TODAY : `Left without a name, it goes by the plan’s. ${FROM_TODAY}`}</small>
+      {name.trim() ? null : <small>Left without a name, it goes by the plan’s.</small>}
       {was ? (
         <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyExam(planId, was.id)}>
           Remove this exam

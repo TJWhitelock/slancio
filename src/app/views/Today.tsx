@@ -3,21 +3,21 @@
 // day's own settings (day off, editing the weekday); the reminder notes; and one add button for the day.
 // The parts are in today/: Hero.tsx (hero and figures), Timeline.tsx (the schedule) and Habits.tsx.
 import { useEffect, useState, type ReactNode } from 'react';
+import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
-import { dayTargets, firstDay, isFrozen, planOn, recordTimeline, trackingOn } from '../lib/dated.ts';
-import { areaOn } from '../lib/areas.ts';
-import { SetupNudge } from './setup/AreaSetup.tsx';
+import { dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
+import { AREA_NAME, areaOn, displayName, needsSetup, SETUP_AREAS, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
-import { go, isOpen, openDay, openSheet, openWeekPage, setUi, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openDay, openSheet, openWeekPage, toggleOpen, ui } from '../lib/ui.ts';
 import { reminders, type StarterItem } from '../lib/reminders.ts';
 import { mealBlocks } from '../lib/mealtimes.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import * as A from '../lib/actions.ts';
-import { Acc, RowBtn } from '../components/ui.tsx';
+import { Acc, RowBtn, TickBox } from '../components/ui.tsx';
 import { SyncBar } from '../components/SyncBar.tsx';
 import { DayStrip, refocusThen, useRefocus } from '../components/TopBar.tsx';
 import { Plus } from '../components/icons.tsx';
@@ -26,8 +26,9 @@ import { Figures, Hero, subjectKey, subjectOf } from './today/Hero.tsx';
 import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
 import { FinishCard, OldPlanNote } from '../components/Coach.tsx';
-import { AdventCard } from './Advent.tsx';
-import type { Day } from '../../shared/model/types.ts';
+import { AdventCard, adventLine } from './Advent.tsx';
+import { finishCard, oldPlanNote } from '../lib/goals.ts';
+import { goalsState } from '../lib/coaching.ts';
 
 function Starter({ items }: { items: StarterItem[] }): ReactNode {
   return (
@@ -124,7 +125,7 @@ function WeekReview(): ReactNode {
     <section className="card review" aria-labelledby="rv-h">
       <span className="eyebrow">{r.title}</span>
       <h2 id="rv-h" className="num">
-        {r.on} of {r.of} days on plan
+        {r.good ? `Good week · ${pctText(r.pct)}` : `${pctText(r.pct)} of your plan`}
       </h2>
       {r.win ? (
         <p className="m0">
@@ -171,45 +172,6 @@ function useNow(on: boolean): string {
   return clock();
 }
 
-/**
- * Things about the whole day, under the habits: editing this weekday for every week, the day off (its kind as the
- * value), and the period switch when it is on.
- */
-function DayRows({ d, rec }: { d: string; rec: Day }): ReactNode {
-  // The rows the day showed (I-int r3): a period switch turned off later stays on the days that had it.
-  const sh = planOn(d).settings.show;
-  return (
-    <div className="list group dayrows">
-      {rec.off ? null : (
-        <RowBtn
-          title={`Edit ${dayFull(dow(d))}s…`}
-          chevron
-          onClick={() => {
-            setUi({ editingWeekday: dow(d) });
-            go('more', 'weekday');
-          }}
-        />
-      )}
-      <RowBtn
-        title="Day off"
-        value={rec.off || 'No'}
-        label={rec.off ? `Day off: ${rec.off}` : 'Day off'}
-        chevron
-        haspopup
-        onClick={() => openSheet({ k: 'dayOff' })}
-      />
-      {sh.period === false ? null : (
-        <button type="button" className="row rowb" role="switch" aria-checked={!!rec.period} onClick={A.togglePeriod}>
-          <span className="lbl">
-            <span className="what">On my period</span>
-          </span>
-          <span className={`switch${rec.period ? ' on' : ''}`} aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** The add button, floating above the tab bar: it opens the ways of adding to the day on screen. */
 function Fab({ d }: { d: string }): ReactNode {
   if (!addPaths(d).length) return null;
@@ -226,7 +188,7 @@ function Fab({ d }: { d: string }): ReactNode {
   );
 }
 
-/** Plan week (Phase L1), for the week of `date`: "Plan week" by the schedule's heading, and the Sunday review. Its
+/** Plan week (Phase L1), for the week of `date`: the Sunday review's Plan next week (the top bar opens it itself). Its
  *  week is its own, so the day on Today stays where it is (L1 r1a #1). */
 function planWeek(date: string): void {
   openWeekPage('planweek', date);
@@ -265,7 +227,7 @@ function DayPages({ d }: { d: string }): ReactNode {
       {/* Food is logged on the day or after it. */}
       {tr.food === 'off' || d > today() ? null : (
         <RowBtn
-          title="Diet"
+          title="Nutrition"
           meta={target > 0 ? `${p} of ${target} g protein` : `${p} g protein`}
           chevron
           opener={`day-food-${d}`}
@@ -318,6 +280,143 @@ export function Today(): ReactNode {
   );
 }
 
+/**
+ * The notices of the day (combined review, 14 Dec): the end-date question, a goal finished, moving meal blocks, the
+ * week's review and Advent, stacked into one slim row (the first, and how many more) so the schedule starts on the first
+ * screen. Open shows the cards themselves, as before; each goes once answered.
+ */
+function Notices(): ReactNode {
+  const t = today(),
+    st = goalsState(t),
+    c = cfg(),
+    rv = review(t, new Date().getHours()),
+    advent = adventLine(new Date()),
+    list: { k: string; line: string; card: ReactNode }[] = [];
+  if (!st.readOnly && oldPlanNote(st.goals, t, 'today'))
+    list.push({ k: 'plan', line: 'A question about your plan’s end date', card: <OldPlanNote where="today" /> });
+  for (const area of ['training', 'study'] as const)
+    if (!st.readOnly && finishCard(st.goals, area, t, 'today'))
+      list.push({
+        k: `fin-${area}`,
+        line: area === 'study' ? 'Your study goal has finished' : 'Your training goal has finished',
+        card: <FinishCard area={area} where="today" />,
+      });
+  if (c.settings.track.food === 'meals' && isOpen('td-mealblocks', true) && mealBlocks(c).length)
+    list.push({ k: 'meals', line: 'Meals now sit by part of the day', card: <MealBlocksCard /> });
+  if (rv)
+    list.push({
+      k: 'review',
+      line: `${rv.title === 'Last week' ? 'Last week’s' : 'Your week’s'} review is ready`,
+      card: <WeekReview />,
+    });
+  if (advent) list.push({ k: 'advent', line: advent, card: <AdventCard /> });
+  const first = list[0],
+    open = isOpen('td-notices', false),
+    shownKeys = list.map((x) => x.k).join(' ');
+  // Listed is shown (review r1 M1): the end-date question and a finished goal then go to their own tab tomorrow, as
+  // when their cards stood on Today, even if the row is never opened.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: shownKeys stands for the list, and st.stored re-runs it once the goals are stored
+  useEffect(() => {
+    for (const k of shownKeys.split(' '))
+      if (k === 'plan') markShownToday('note');
+      else if (k === 'fin-training') markShownToday('training');
+      else if (k === 'fin-study') markShownToday('study');
+  }, [shownKeys, st.stored]);
+  if (!first) return null;
+  return (
+    <section className="notices" aria-label="Notices">
+      <button
+        type="button"
+        className="noticerow"
+        aria-expanded={open}
+        aria-controls={open ? 'td-notice-cards' : undefined}
+        onClick={() => toggleOpen('td-notices', open)}
+      >
+        {/* The line gives way to the count, which always shows (a narrow phone cut "2 more" off). */}
+        <span className="lbl">{first.line}</span>
+        {list.length > 1 ? <span className="more">· {list.length - 1} more</span> : null}
+        <b className="act" aria-hidden="true">
+          {open ? 'Close' : 'Open'}
+        </b>
+      </button>
+      {open ? (
+        <div id="td-notice-cards" className="noticecards">
+          {list.map((x) => (
+            <div key={x.k}>{x.card}</div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+const SETUP_LINE: Record<string, string> = {
+  exercise: 'Pick a programme and your days',
+  study: 'Hours a week and your exam date',
+  diet: 'Your diet and a protein target',
+  planner: 'Work, waking and when you train',
+};
+/** A first run's one card: the areas chosen, each to set up (combined review, 14 Dec). */
+function SetupCard(): ReactNode {
+  const on = SETUP_AREAS.filter((a) => areaOn(a)),
+    name = displayName();
+  return (
+    <section className="card hero firstrun" aria-labelledby="su-h">
+      {/* Welcome only on a first run; someone switching an area on later just has it to set up (review r1). */}
+      <p className="over hl">{hasAnyData() ? 'New in your plan' : name ? `Welcome, ${name}` : 'Welcome'}</p>
+      <h2 id="su-h" className="daytitle">
+        Set up your plan
+      </h2>
+      <div className="supbar" aria-hidden="true">
+        {on.map((a) => (
+          <i key={a} className={needsSetup(a) ? '' : 'on'} />
+        ))}
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {on.map((a) => {
+          const done = !needsSetup(a);
+          return (
+            <li key={a} className={`row${done ? ' done' : ''}`}>
+              <button
+                type="button"
+                className="rowbtn"
+                data-opener={`setup-${a}`}
+                onClick={() =>
+                  a === 'planner'
+                    ? openWeekPage('planweek')
+                    : go(a === 'exercise' ? 'gym' : a === 'study' ? 'study' : 'food')
+                }
+              >
+                <TickBox on={done} />
+                <span className="lbl">
+                  <span className="what">
+                    {a === 'planner' ? 'Your week' : AREA_NAME[a]}
+                    {/* Its state in words, after the name it shows (review r1 M5). */}
+                    <span className="sr">{done ? ', set up' : ', not set up yet'}</span>
+                  </span>
+                  <small>{SETUP_LINE[a]}</small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <button
+        type="button"
+        className="textbtn self-start"
+        onClick={() => {
+          A.hideSetupNudge();
+          // The card goes: the focus goes to the schedule, not the page's top (review r1).
+          requestAnimationFrame(() => document.getElementById('yd-h')?.focus());
+        }}
+      >
+        Hide
+      </button>
+    </section>
+  );
+}
+
 function DayView(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
@@ -327,39 +426,26 @@ function DayView(): ReactNode {
     frozen = isFrozen(d),
     { schedule, habits } = frozen ? { schedule: recordTimeline(d), habits: [] } : splitDay(timeline(d)),
     subj = subjectOf(d, rec, now),
-    nts = isToday ? notes() : [];
+    nts = isToday ? notes() : [],
+    setup = isToday && toFinish().length > 0,
+    fresh = !hasAnyData();
   return (
     <>
       <DayStrip />
-      {/* Phase K, today only and once: a dated goal that has finished. */}
-      <FinishCard area="training" where="today" />
-      <FinishCard area="study" where="today" />
-      <Hero key={d} d={d} rec={rec} hhmm={now} subj={subj} />
-      {/* The old plan's end date, once: under the hero, so on day one it never pushes the hero's button off a small
-          screen (L1 r2 #7). */}
-      <OldPlanNote where="today" />
-      <Figures d={d} rec={rec} />
-      {/* Phase L2: a quiet line for each area chosen at the start and not set up yet. */}
-      {isToday ? <SetupNudge /> : null}
-      {/* Phase L3 with L6: once, ask before moving meal blocks out of the week (meals sit by part of the day now). */}
-      {isToday ? <MealBlocksCard /> : null}
-      {isToday ? <WeekReview /> : null}
-      {/* Phase J: in Advent, one small row while today's door is still shut. */}
-      <AdventCard />
+      {/* A first run (combined review, 14 Dec): one set-up card with the areas as its checklist, in place of the hero,
+          the tiles and the notices, until something is logged. */}
+      {setup ? <SetupCard /> : null}
+      {setup && fresh ? null : <Hero key={d} d={d} rec={rec} hhmm={now} subj={subj} />}
+      {setup && fresh ? null : <Figures d={d} rec={rec} />}
+      {isToday && !(setup && fresh) ? <Notices /> : null}
       <section className="tsec" aria-labelledby="yd-h">
         <div className="secth">
           <h2 id="yd-h" tabIndex={-1}>
             Schedule
           </h2>
-          {/* Plan week is the Planner's (Phase L2). */}
-          {areaOn('planner') ? (
-            <button type="button" className="textbtn" id="yd-week" onClick={() => planWeek(ui.date)}>
-              Plan week
-            </button>
-          ) : null}
+          {/* Plan week is the top bar's (13 Dec: the one way in, no copy here). */}
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        {frozen ? <small className="m0">Plan changes don't touch days gone by.</small> : null}
         <Timeline
           d={d}
           rec={rec}
@@ -371,13 +457,12 @@ function DayView(): ReactNode {
       </section>
       {frozen ? null : <Habits d={d} rec={rec} items={habits} />}
       {isToday ? null : <DayPages d={d} />}
-      {frozen ? null : <DayRows d={d} rec={rec} />}
       {nts.length ? (
         <Acc k="td-notes" title="Notes for today" sum={nts.length === 1 ? '1 note' : `${nts.length} notes`}>
           {nts}
         </Acc>
       ) : null}
-      {frozen ? null : <Fab d={d} />}
+      {frozen || (setup && fresh) ? null : <Fab d={d} />}
     </>
   );
 }

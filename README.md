@@ -43,7 +43,7 @@ Until its settings are filled in, the site refuses all visitors. If a setting is
 | `docs/` | How it fits together: [architecture](docs/architecture.md), [data model](docs/data-model.md), [sync](docs/sync.md) |
 | `src/sw.ts` | The offline helper. It keeps app files, never data |
 | `public/` | Icons, home-screen manifest, robots.txt |
-| `test/` | Unit and server tests, one file per module (`npm test`) |
+| `test/` | Unit and server tests (`npm test`), in a folder per area: `data`, `exercise`, `study`, `diet`, `goals`, `screens`, `social`, `server` |
 | `e2e/` | The whole app in a real browser, with a made-up profile (`npm run e2e`) |
 | `scripts/local.ts` | The private copy for your computer (`npm run local`) |
 | `schema.sql` | The database table |
@@ -66,6 +66,7 @@ computer, then install the locked versions with `npm ci`. Read [docs/architectur
 | `npm run local` | Builds and runs a private copy at http://127.0.0.1:8787, signed in as a test person |
 | `npm test` | Unit and server tests, including the attack probes from the security audit |
 | `npm run e2e` | The whole app in a real browser. The Dev Container already has the browser; elsewhere, run `npx playwright install chromium` once first, or set `E2E_CHROME` to a Chrome binary |
+| `npm run e2e:smoke` | Only the browser tests tagged `@smoke`: one key test per area, for a quick check before the full run |
 | `npm run lint` | Biome lint and format check (`npm run format` fixes formatting) |
 | `npm run check` | Type checks the app, the server and the tests separately |
 
@@ -75,7 +76,7 @@ There is no `npm run dev`: the app needs the server and its sign-in check, which
 
 - Keep the person's data out of the project. Tests use made-up data (`test/fixtures.ts`, `e2e/fixture.ts`); files
   named `*profile*.json`, `*setup*.json` or `*backup*.json` are ignored by git.
-- Data changes go in `src/app/lib/changes/`, take the day explicitly, and get a test in `test/changes.test.ts`.
+- Data changes go in `src/app/lib/changes/`, take the day explicitly, and get a test in `test/data/changes.test.ts`.
   Screens call them through `src/app/lib/actions.ts`.
 - A new stored field needs a cleaner in `src/shared/model/validate.ts`; the server stores nothing the cleaner drops.
 - New dependencies: pin an exact version at least two weeks old (`.npmrc` blocks install scripts).

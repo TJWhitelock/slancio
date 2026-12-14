@@ -1,35 +1,41 @@
-// Social (the approved designs): Friends, from Today's top bar (#friends), with a line for each person you follow from
+// Social (the approved designs): Friends, from You's top bar (#friends), with a line for each person you follow from
 // their weekly card; Find people (#friends/find); and someone's profile (#friends/p/<handle>): before you follow them,
 // their name and Request to follow; once they approve you, their week as they choose to share it (stage 2). People
 // find each other by name or @handle and ask to follow; each one is approved.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { initialOf } from '../lib/areas.ts';
+import { Face } from '../components/Face.tsx';
 import {
+  addComment,
+  type BellItem,
+  type FeedPost,
   type Found,
   findPeople,
+  giveKudos,
   loadCards,
+  loadFeed,
   loadFriend,
+  loadActivity,
+  loadPost,
   loadSocial,
+  markSeen,
+  retrySocial,
   type Person,
+  postWords,
   social,
   socialAct,
   type Standing,
 } from '../lib/social.ts';
-import { cardRows, summaryLine, weekDates } from '../lib/sharecard.ts';
-import { today, wkStart } from '../../shared/model/dates.ts';
+import { cardRows, summaryLine, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
+import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
-import { go, openFriend, openSheet, toast, ui } from '../lib/ui.ts';
-import { looksLikeEmail, searchQuery } from '../../shared/social.ts';
+import { claimFocus, go, openFriend, openPost, openSheet, toast, ui } from '../lib/ui.ts';
+import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
+import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
-import { Gear, Search } from '../components/icons.tsx';
+import { Bubble, Gear, Kudos, Search } from '../components/icons.tsx';
 import { MoreIcon } from '../components/ui.tsx';
-import { Group } from './more/parts.tsx';
-
-/** The letter drawn for someone: their name's first, or a dot. */
-const initial = (name: string): string => initialOf(name, '') || '·';
-const NOTE =
-  'People find you by your name or @handle and ask to follow; you approve each one. Nothing is shared until you choose what to share. You can turn off being found in search.';
+import { Group } from './settings/parts.tsx';
 
 /** Asks the account for your profile and lists (and the cards of the people you follow) when the page opens, and
  *  again when the app comes back to the front. */
@@ -53,9 +59,7 @@ function useSocial(): void {
 function PersonRow({ p, children, wrap }: { p: Person; children?: ReactNode; wrap?: boolean }): ReactNode {
   return (
     <div className={wrap ? 'row frrow frwrap' : 'row frrow'}>
-      <span className="av sm" aria-hidden="true">
-        {initial(p.name)}
-      </span>
+      <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
       <span className="lbl">
         <span className="what clip">{p.name}</span>
         <small className="clip">@{p.handle}</small>
@@ -75,17 +79,18 @@ async function doing(act: () => Promise<true | string>, done?: string): Promise<
 
 /** Before a handle is chosen: what Friends is, and a way to choose one. Opens the sheet itself the first time. */
 let asked = false;
-function ChooseHandle(): ReactNode {
+function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   useEffect(() => {
-    if (!asked && social.loaded && !social.me && !social.paused && !ui.sheet) {
+    // Opening Friends the first time asks at once; Home's Feed only offers it (layout D: no sheet popping up on Home).
+    if (auto && !asked && social.loaded && !social.me && !social.paused && !ui.sheet) {
       asked = true;
       openSheet({ k: 'socialHandle' });
     }
-  }, []);
+  }, [auto]);
   return (
     <section className="card" aria-labelledby="fr-choose">
       <h2 id="fr-choose">Choose your @handle</h2>
-      <small>People find you by your name or @handle. Pick a handle to start; you can change it later.</small>
+      {auto ? null : <small>Then follow people and see their posts here.</small>}
       <button
         type="button"
         className="btn self-start"
@@ -117,6 +122,91 @@ function Paused({ until }: { until: number }): ReactNode {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** How soon Feed looks again when it is opened again (a Today | Feed switch): the posts and lists, not on every tap. */
+const FEED_AGAIN = 10_000;
+let feedAt = 0,
+  feedLookAt = 0;
+/** No answer from the account (offline, or the site failed): says so, with Try again (review r1). */
+function Unreachable({ again }: { again: () => void }): ReactNode {
+  return (
+    <section className="card" aria-labelledby="fd-off">
+      <h2 id="fd-off">Can’t reach your account</h2>
+      <small>Check your connection, then try again.</small>
+      <button type="button" className="btn tonal self-start" onClick={again}>
+        Try again
+      </button>
+    </section>
+  );
+}
+
+/** Follow requests to answer, with Approve and Decline, on Friends (and in Feed's bell: Bell.tsx). */
+function Requests(): ReactNode {
+  const s = social;
+  return s.requests.length ? (
+    <Group id="fr-req" title="Requests">
+      {s.requests.map((p) => (
+        <PersonRow key={p.handle} p={p} wrap>
+          <span className="frbtns">
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={`Decline ${p.name}`}
+              onClick={() => void doing(() => socialAct('decline', p.handle), `Declined ${p.name}`)}
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              aria-label={`Approve ${p.name}`}
+              onClick={() => void doing(() => socialAct('approve', p.handle), `${p.name} now follows you`)}
+            >
+              Approve
+            </button>
+          </span>
+        </PersonRow>
+      ))}
+    </Group>
+  ) : null;
+}
+
+/**
+ * Home's Feed (layout D, the owner, 13 Dec): the posts of the people you follow and your own. The bell (what friends
+ * did, requests included: stage 4) and Friends (people, search) are its top bar's buttons. Before a handle is chosen,
+ * the card to choose one.
+ */
+export function FeedTab(): ReactNode {
+  useEffect(() => {
+    // Not on every Today | Feed switch (review r1): at most every few seconds, and again when the app comes back.
+    const look = (): void => {
+      if (social.loaded && Date.now() - feedLookAt < FEED_AGAIN) return;
+      feedLookAt = Date.now();
+      void loadSocial();
+    };
+    look();
+    const back = (): void => {
+      if (document.visibilityState === 'visible') look();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+  const s = social;
+  return !s.loaded && s.failed ? (
+    <Unreachable again={() => void retrySocial()} />
+  ) : !s.loaded ? (
+    <p className="empty" aria-busy="true">
+      Loading…
+    </p>
+  ) : s.paused ? (
+    <Paused until={s.paused.until} />
+  ) : !s.me ? (
+    <ChooseHandle auto={false} />
+  ) : (
+    // Just the posts (stage 4): requests waiting are in the bell, and on Friends.
+    <Feed />
+  );
+}
+
 export function FriendsPage(): ReactNode {
   useSocial();
   const s = social,
@@ -140,7 +230,9 @@ export function FriendsPage(): ReactNode {
           ) : null
         }
       />
-      {!s.loaded ? (
+      {!s.loaded && s.failed ? (
+        <Unreachable again={() => void retrySocial()} />
+      ) : !s.loaded ? (
         <p className="empty" aria-busy="true">
           Loading…
         </p>
@@ -151,9 +243,7 @@ export function FriendsPage(): ReactNode {
       ) : (
         <>
           <section className="youprof frprof" aria-label="Your profile">
-            <span className="av" aria-hidden="true">
-              {initial(me.name)}
-            </span>
+            <Face name={me.name} handle={me.handle} {...(me.pic ? { pic: me.pic } : {})} />
             <span className="lbl">
               <b className="clip">{me.name}</b>
               <span className="clip">@{me.handle}</span>
@@ -166,38 +256,321 @@ export function FriendsPage(): ReactNode {
             <Search />
             <span>Search by name or @handle</span>
           </button>
-          {s.requests.length ? (
-            <Group id="fr-req" title="Requests">
-              {s.requests.map((p) => (
-                <PersonRow key={p.handle} p={p} wrap>
-                  <span className="frbtns">
-                    <button
-                      type="button"
-                      className="btn tonal sm"
-                      aria-label={`Decline ${p.name}`}
-                      onClick={() => void doing(() => socialAct('decline', p.handle), `Declined ${p.name}`)}
-                    >
-                      Decline
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      aria-label={`Approve ${p.name}`}
-                      onClick={() => void doing(() => socialAct('approve', p.handle), `${p.name} now follows you`)}
-                    >
-                      Approve
-                    </button>
-                  </span>
-                </PersonRow>
-              ))}
-            </Group>
-          ) : null}
+          <Requests />
+          {/* The people (layout D: the posts are on Home's Feed now). */}
           <Lists following={s.following} followers={s.followers} cards={s.cards} />
-          <small className="foot frnote">{NOTE}</small>
         </>
       )}
     </>
   );
+}
+
+/** When a post's day was: Today, Yesterday, the weekday this week, else the date. */
+function dayOf(d: string): string {
+  const t = today();
+  if (!d || d === t) return 'Today';
+  if (d === addD(t, -1)) return 'Yesterday';
+  return wkStart(d) === wkStart(t) ? dayName(dow(d)) : fmtD(d);
+}
+
+/** The heart and the speech bubble under a post: kudos (pressed when given) and its comments. */
+function PostActions({ p, onComments }: { p: FeedPost; onComments?: () => void }): ReactNode {
+  return (
+    <div className="postacts">
+      <button
+        type="button"
+        className="postact"
+        aria-pressed={p.given}
+        aria-label={`Kudos, ${p.kudos}`}
+        onClick={() => void giveKudos(p.pid, !p.given).then((r) => r !== true && toast(r))}
+      >
+        <Kudos on={p.given} />
+        <span className="num">{p.kudos}</span>
+      </button>
+      {onComments ? (
+        <button
+          type="button"
+          className="postact"
+          aria-label={`Comments, ${p.comments}`}
+          data-opener={`fr-post-${p.pid}`}
+          onClick={onComments}
+        >
+          <Bubble />
+          <span className="num">{p.comments}</span>
+        </button>
+      ) : (
+        <span className="postact">
+          <Bubble />
+          <span className="num">{p.comments}</span>
+          <span className="sr"> comments</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** A post: who, when, what (a workout, the study target, an exam or plan), and its kudos and comments. */
+function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
+  const w = postWords(p);
+  const who = p.own ? 'You' : p.name;
+  return (
+    <article className="card post" aria-label={`${who}: ${w.title}`}>
+      <div className="posthead">
+        <Face
+          name={p.own ? (social.me?.name ?? p.name) : p.name}
+          handle={p.handle}
+          {...(p.pic ? { pic: p.pic } : {})}
+          size="sm"
+        />
+        <span className="lbl">
+          <b className="clip">{who}</b>
+          <small>{dayOf(p.d)}</small>
+        </span>
+        {p.own ? (
+          <button
+            type="button"
+            className="iconbtn dots"
+            aria-label={`Options for your post, ${w.title}`}
+            aria-haspopup="dialog"
+            data-opener={`fr-pm-${p.pid}`}
+            onClick={() => openSheet({ k: 'postMenu', pid: p.pid })}
+          >
+            <MoreIcon />
+          </button>
+        ) : null}
+      </div>
+      <div className="postbody">
+        <span className={`adot k-${p.kind === 'w' ? 'gym' : 'study'}`} aria-hidden="true" />
+        <span className="lbl">
+          <b>{w.title}</b>
+          {w.sub ? <small>{w.sub}</small> : null}
+        </span>
+      </div>
+      <PostActions p={p} {...(page ? {} : { onComments: () => openPost(p.pid) })} />
+    </article>
+  );
+}
+
+/** The feed: your posts and those of people you follow, newest first, by day. */
+function Feed(): ReactNode {
+  const f = social.feed,
+    [more, setMore] = useState(false),
+    [failed, setFailed] = useState(false);
+  const load = (): void => {
+    setFailed(false);
+    feedAt = Date.now();
+    void loadFeed().then((ok) => {
+      if (!ok) setFailed(true);
+    });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once when Feed opens (load is remade each draw)
+  useEffect(() => {
+    if (!social.feed || Date.now() - feedAt >= FEED_AGAIN) load();
+  }, []);
+  if (!f)
+    return failed ? (
+      <Unreachable again={load} />
+    ) : (
+      <p className="empty" aria-busy="true">
+        Loading…
+      </p>
+    );
+  if (!f.length)
+    return (
+      <section className="card">
+        <small>
+          Workouts, study targets and exams from you and the people you follow show here, once they’re switched on in
+          What I share.
+        </small>
+      </section>
+    );
+  const t = today(),
+    group = (p: FeedPost): string =>
+      p.d === t ? 'Today' : wkStart(p.d) === wkStart(t) ? 'Earlier this week' : 'Earlier';
+  const groups: [string, FeedPost[]][] = [];
+  for (const p of f) {
+    const g = group(p),
+      last = groups[groups.length - 1];
+    if (last && last[0] === g) last[1].push(p);
+    else groups.push([g, [p]]);
+  }
+  return (
+    <>
+      {groups.map(([g, ps], n) => (
+        <section key={g} className="postgrp" aria-labelledby={`fr-g-${n}`}>
+          <h2 className="over" id={`fr-g-${n}`}>
+            {g}
+          </h2>
+          {ps.map((p) => (
+            <PostCard key={p.pid} p={p} />
+          ))}
+        </section>
+      ))}
+      {social.feedMore ? (
+        <button
+          type="button"
+          className="btn tonal"
+          disabled={more}
+          aria-busy={more}
+          onClick={() => {
+            setMore(true);
+            void loadFeed(true).then((ok) => {
+              setMore(false);
+              if (!ok) toast('Couldn’t load more. Check your connection.');
+            });
+          }}
+        >
+          {more ? 'Loading…' : 'Show earlier'}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** A post's page (#friends/post/<pid>): the post, who gave kudos, its comments, and a box to add one. */
+export function PostPage(): ReactNode {
+  const pid = ui.friend ?? '';
+  const [text, setText] = useState(''),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!social.loaded) void loadSocial();
+    if (pid) void loadPost(pid);
+  }, [pid]);
+  const pp = social.postFor === pid ? (social.post ?? null) : undefined;
+  const send = async (): Promise<void> => {
+    setBusy(true);
+    const r = await addComment(pid, text);
+    setBusy(false);
+    if (r === true) {
+      setText('');
+      toast('Comment posted');
+    } else toast(r);
+  };
+  return (
+    <>
+      <NavBar title={pp ? postWords(pp.post).title : 'Post'} />
+      {pp === undefined && social.postFailed === pid ? (
+        <section className="card">
+          <h2>This post didn’t load</h2>
+          <small>Check your connection, then try again.</small>
+          <button type="button" className="btn tonal" onClick={() => void loadPost(pid)}>
+            Try again
+          </button>
+        </section>
+      ) : pp === undefined ? (
+        <p className="empty" aria-busy="true">
+          Loading…
+        </p>
+      ) : pp === null ? (
+        <section className="card">
+          <h2>This post can’t be seen</h2>
+          <small>It may be more than 8 weeks old, or no longer shared.</small>
+        </section>
+      ) : (
+        <>
+          <PostCard p={pp.post} page />
+          {pp.kudos.length ? (
+            <button
+              type="button"
+              className="linkrow"
+              aria-haspopup="dialog"
+              data-opener={`fr-kudos-${pid}`}
+              onClick={() => openSheet({ k: 'kudos', pid })}
+            >
+              <b>Kudos</b> from {kudosNames(pp.kudos)}
+            </button>
+          ) : null}
+          <h2 className="over" id="fr-comments">
+            Comments
+          </h2>
+          {pp.comments.length ? (
+            <ul className="comments" aria-labelledby="fr-comments">
+              {pp.comments.map((c) => (
+                <li key={c.cid} className="comment">
+                  <Face name={c.name} handle={c.handle} {...(c.pic ? { pic: c.pic } : {})} size="sm" />
+                  <span className="lbl">
+                    <span>
+                      <b>{c.mine ? 'You' : c.name}</b> {c.text}
+                    </span>
+                    <small>{whenAt(c.created)}</small>
+                  </span>
+                  {c.canDelete ? (
+                    <button
+                      type="button"
+                      className="iconbtn dots"
+                      aria-label={`Options for ${c.mine ? 'your' : `${c.name}’s`} comment`}
+                      aria-haspopup="dialog"
+                      data-opener={`fr-c-${c.cid}`}
+                      onClick={() =>
+                        openSheet({
+                          k: 'commentMenu',
+                          pid,
+                          cid: c.cid,
+                          handle: c.handle,
+                          name: c.name,
+                          mine: c.mine,
+                          ownPost: pp.post.own,
+                        })
+                      }
+                    >
+                      <MoreIcon />
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <small className="foot">No comments yet.</small>
+          )}
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
+            <label className="sr" htmlFor="fr-comment">
+              Add a comment
+            </label>
+            <input
+              id="fr-comment"
+              type="text"
+              // Characters as the account counts them (an emoji is one) are checked on Post; this only stops a paste
+              // far too long.
+              maxLength={COMMENT_MAX * 2}
+              placeholder="Add a comment"
+              value={text}
+              autoComplete="off"
+              enterKeyHint="send"
+              onChange={(e) => setText(e.currentTarget.value)}
+            />
+            <button type="submit" className="btn" disabled={busy || !text.trim()}>
+              Post
+            </button>
+          </form>
+        </>
+      )}
+    </>
+  );
+}
+
+/** "Sam and you", "Sam, Jo and 2 others". */
+export function kudosNames(k: Person[]): string {
+  const meH = social.me?.handle,
+    named = k.filter((x) => x.handle !== meH).map((x) => x.name),
+    you = k.some((x) => x.handle === meH);
+  const shown = named.slice(0, 2),
+    rest = named.length - shown.length,
+    parts = [...shown, ...(rest > 0 ? [`${rest} ${rest === 1 ? 'other' : 'others'}`] : []), ...(you ? ['you'] : [])];
+  return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+/** A comment's time: HH:MM today, else the day. */
+function whenAt(ms: number): string {
+  if (!ms) return '';
+  const d = new Date(ms),
+    hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return day === today() ? hhmm : dayOf(day);
 }
 
 function Lists({
@@ -245,9 +618,7 @@ function Lists({
                   aria-label={`${p.name}, @${p.handle}${line ? `. ${line}` : ''}`}
                   onClick={() => openFriend(p.handle)}
                 >
-                  <span className="av sm" aria-hidden="true">
-                    {initial(p.name)}
-                  </span>
+                  <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
                   <span className="lbl">
                     <span className="what clip">{p.name}</span>
                     <small className="clip">@{p.handle}</small>
@@ -327,9 +698,15 @@ export function FindPeoplePage(): ReactNode {
   const [q, setQ] = useState(''),
     [results, setResults] = useState<Found[] | null>(null),
     [why, setWhy] = useState(''),
-    seq = useRef(0);
+    seq = useRef(0),
+    box = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!social.loaded) void loadSocial();
+    // From Feed's search button: the box has the focus, so the keyboard is up (ui.ts focusAfter leaves it there).
+    if (takeTypeNext() && box.current) {
+      box.current.focus();
+      claimFocus(box.current);
+    }
   }, []);
   const query = searchQuery(q);
   useEffect(() => {
@@ -378,6 +755,7 @@ export function FindPeoplePage(): ReactNode {
           <div className="frfind">
             <Search />
             <input
+              ref={box}
               type="search"
               aria-label="Search by name or @handle"
               placeholder="Search by name or @handle"
@@ -410,9 +788,7 @@ export function FindPeoplePage(): ReactNode {
                     aria-label={`${f.name}, @${f.handle}`}
                     onClick={() => openFriend(f.handle)}
                   >
-                    <span className="av sm" aria-hidden="true">
-                      {initial(f.name)}
-                    </span>
+                    <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="sm" />
                     <span className="lbl">
                       <span className="what clip">{f.name}</span>
                       <small className="clip">@{f.handle}</small>
@@ -425,9 +801,6 @@ export function FindPeoplePage(): ReactNode {
           ) : results && query !== null ? (
             <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
           ) : null}
-          <small className="foot frnote">
-            Results show a name, @handle and initial only. Nothing else about anyone until they approve you.
-          </small>
         </>
       )}
     </>
@@ -452,28 +825,22 @@ export function FriendPage(): ReactNode {
       ) : f === null ? (
         <section className="card">
           <h2>This person can’t be found</h2>
-          <small>They may have changed their handle or turned off being found in search.</small>
+          <small>They may have changed their handle.</small>
         </section>
       ) : (
         <>
           <section className="frhead" aria-label={`${f.name}, @${f.handle}`}>
-            <span className="av big" aria-hidden="true">
-              {initial(f.name)}
-            </span>
+            <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="big" />
             <h2 className="clip">{f.name}</h2>
             <span className="clip">@{f.handle}</span>
           </section>
           <StateButton f={f} big />
           {f.state === 'following' ? (
-            <>
-              <WeekCard name={f.name} card={f.card ?? null} />
-              <small className="foot frnote">
-                {f.name} chooses what to share. Weight and measurements are never shared.
-              </small>
-            </>
+            <WeekCard name={f.name} card={thisWeeksCard(f.card)} />
           ) : (
+            // One line, as an empty state (review r1: without it the page is just a name and a button).
             <section className="card frlocked">
-              <small>Approved followers only. Once {f.name} approves you, you’ll see what they share.</small>
+              <small>Once {f.name} approves you, you’ll see what they share.</small>
             </section>
           )}
         </>
@@ -517,5 +884,124 @@ function WeekCard({ name, card }: { name: string; card: Card | null }): ReactNod
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Feed's Notifications page (13 Dec, like Strava's): see components/Bell.tsx. */
+export function NotificationsPage(): ReactNode {
+  // Opened from a link or a reload: your profile first (review r1 #2), so no handle or a pause says so.
+  useEffect(() => {
+    if (!social.loaded) void loadSocial();
+  }, []);
+  const ready = social.loaded && !!social.me && !social.paused;
+  const [failed, setFailed] = useState(false),
+    // When it was last opened before this visit: what came after is shaded.
+    [before, setBefore] = useState<number | null>(null),
+    list = useRef<HTMLUListElement>(null),
+    here = useRef(true);
+  const load = (): void => {
+    setFailed(false);
+    void loadActivity().then((ok) => {
+      if (!here.current) return;
+      if (!ok) {
+        setFailed(true);
+        return;
+      }
+      // Nothing loaded (another person signed in meanwhile): nothing is marked seen (review r1).
+      const a = social.activity;
+      if (!a) return;
+      setBefore((b) => b ?? a.seen);
+      // Up to the newest one shown; with none left to show (kudos taken back, say) the dot still goes (review r2).
+      const upTo = a.items[0]?.at ?? ((social.unseen ?? 0) > 0 ? Date.now() : undefined);
+      if (upTo !== undefined) void markSeen(upTo);
+    });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loaded once, as soon as there is something to load
+  useEffect(() => {
+    here.current = true;
+    if (ready) load();
+    return () => {
+      here.current = false;
+    };
+  }, [ready]);
+  const items = social.activity?.items,
+    seen = before ?? social.activity?.seen ?? 0;
+  const tap = (x: BellItem): void => {
+    if (x.kind === 'r') go('more', 'friends');
+    else if (x.pid) openPost(x.pid);
+  };
+  const answer = async (x: BellItem, what: 'approve' | 'decline'): Promise<void> => {
+    const r = await socialAct(what, x.handle);
+    toast(r === true ? (what === 'approve' ? `${x.name} now follows you` : `Declined ${x.name}`) : r);
+    if (r === true) await loadActivity();
+    // The buttons went with the request: the focus goes to the list, or the page's heading if that was the last one
+    // (review r1). If it failed they are still there, and so is the focus.
+    if (r !== true) return;
+    if (list.current) {
+      if (!list.current.contains(document.activeElement)) list.current.focus();
+    } else document.querySelector<HTMLElement>('#app .navbar h1')?.focus();
+  };
+  return (
+    <>
+      <NavBar title="Notifications" />
+      {social.loaded && social.paused ? (
+        <Paused until={social.paused.until} />
+      ) : social.loaded && !social.me ? (
+        <ChooseHandle />
+      ) : !social.loaded && social.failed ? (
+        <Unreachable again={() => void retrySocial()} />
+      ) : failed ? (
+        <Unreachable again={load} />
+      ) : !items ? (
+        <p className="empty" aria-busy="true">
+          Loading…
+        </p>
+      ) : !items.length ? (
+        <p className="empty">Nothing new yet.</p>
+      ) : (
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+        <ul role="list" className="ntlist" ref={list} tabIndex={-1} aria-label="Notifications">
+          {items.map((x) => {
+            const w = bellWords(x),
+              fresh = x.at > seen;
+            return (
+              <li key={`${x.kind}-${x.handle}-${x.pid ?? ''}-${x.at}`} className={fresh ? 'new' : undefined}>
+                <button type="button" className="ntrow" onClick={() => tap(x)}>
+                  <Face name={x.name} handle={x.handle} {...(x.pic ? { pic: x.pic } : {})} />
+                  <span className="lbl">
+                    <b>
+                      {w.what}
+                      {fresh ? <span className="sr">, unread</span> : null}
+                    </b>
+                    <span>{w.sub}</span>
+                    <small>{ago(x.at)}</small>
+                  </span>
+                </button>
+                {x.kind === 'r' ? (
+                  <span className="frbtns">
+                    <button
+                      type="button"
+                      className="btn tonal sm"
+                      aria-label={`Decline ${x.name}`}
+                      onClick={() => void answer(x, 'decline')}
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label={`Approve ${x.name}`}
+                      onClick={() => void answer(x, 'approve')}
+                    >
+                      Approve
+                    </button>
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }

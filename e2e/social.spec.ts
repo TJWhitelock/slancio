@@ -1,7 +1,7 @@
 // Social, stage 1, in a real browser with two made-up people side by side: choosing handles (the first time Friends
 // opens, the name filled in from Slancio), finding each other (two characters at least), asking, cancelling and asking
-// again, the dot on Today for a request, approving, unfollowing, removing a follower, blocking and unblocking,
-// switching off being found in search, a profile before approval, and the screens at 320px in dark with 44px targets.
+// again, the dot on You for a request, approving, unfollowing, removing a follower, blocking and unblocking,
+// everyone being findable (no search switch since 13 Dec), a profile before approval, and the screens at 320px in dark with 44px targets.
 // Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
@@ -37,8 +37,10 @@ const app = (page: Page) => page.locator('#app');
 const sheet = (page: Page) => page.locator('#sheet');
 const bar = (page: Page) => page.locator('#app .topbar');
 
-/** Today's Friends button, then the first-time sheet: the handle (the name is already filled in). */
+/** Feed's Friends button (layout D; it was on You), then the first-time sheet: the handle (the name is already filled in). */
 async function chooseHandle(page: Page, handle: string, name: string): Promise<void> {
+  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
+  await page.goto('/#feed');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
@@ -49,14 +51,24 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  await toPeople(page);
 }
-/** Today, then Friends from its top bar (loading the lists afresh, as opening it does). */
+/** Feed, then Friends from its top bar (loading the lists afresh, as opening it does). */
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#today');
+  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
+  await page.goto('/#feed');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
+  // Friends with a handle (its tabs), or the first time (choosing a handle).
+  const tabs = app(page).getByRole('button', { name: 'Search by name or @handle' });
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
+  if (await tabs.isVisible()) await toPeople(page);
+}
+/** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
+async function toPeople(page: Page): Promise<void> {
+  await expect(app(page).getByRole('button', { name: 'Search by name or @handle' })).toBeVisible();
 }
 /** Friends → Find people, and a search. */
 async function search(page: Page, q: string): Promise<void> {
@@ -72,23 +84,20 @@ async function search(page: Page, q: string): Promise<void> {
 }
 const toast = (page: Page) => page.locator('#toast');
 
-test('choose handles, find each other, ask, cancel, ask again, the dot, approve, a profile, unfollow', async ({
-  browser,
-  baseURL,
-}) => {
+test('choose handles, find each other, ask, cancel, ask again, the dot, approve, a profile, unfollow', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const a = await open(browser, baseURL, 'sociala@example.com', 'Alex');
   const b = await open(browser, baseURL, 'socialb@example.com', 'Sam');
-  // Today has Friends (no dot yet) beside Plan week.
+  // Feed has Friends (no dot yet) in its top bar (layout D: it was on You).
+  await a.goto('/#feed');
   await expect(bar(a).getByRole('button', { name: 'Friends', exact: true })).toBeVisible();
   await expect(bar(a).locator('.tbdot')).toHaveCount(0);
   await chooseHandle(a, 'sa_alex', 'Alex');
   await expect(app(a).getByText('0 following · 0 followers')).toBeVisible();
-  await expect(
-    app(a).getByText('People find you by your name or @handle and ask to follow; you approve each one.', {
-      exact: false,
-    }),
-  ).toBeVisible();
+  // No note under the lists (13 Dec: helper text that says the obvious went).
+  await expect(app(a).getByText('People find you', { exact: false })).toHaveCount(0);
   await chooseHandle(b, 'sa_sam', 'Sam');
 
   // Alex finds Sam: nothing before two characters. An email address is never searched for: it would go in the URL.
@@ -108,11 +117,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   expect(searched.length).toBeGreaterThan(0);
   for (const u of searched) expect(u).not.toMatch(/%40|@/);
   await expect(app(a).getByText('@sa_sam')).toBeVisible();
-  await expect(
-    app(a).getByText(
-      'Results show a name, @handle and initial only. Nothing else about anyone until they approve you.',
-    ),
-  ).toBeVisible();
+  await expect(app(a).getByText('Results show', { exact: false })).toHaveCount(0);
   // Alex isn't in her own results.
   await search(a, 'sa_');
   await expect(app(a).getByRole('button', { name: /^Alex, @sa_alex/ })).toHaveCount(0);
@@ -128,32 +133,40 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   // The profile before approval.
   await app(a).getByRole('button', { name: 'Sam, @sa_sam' }).click();
   await expect(a).toHaveURL(/#friends\/p\/sa_sam$/);
-  await expect(
-    app(a).getByText('Approved followers only. Once Sam approves you, you’ll see what they share.'),
-  ).toBeVisible();
+  await expect(app(a).getByText('Once Sam approves you, you’ll see what they share.')).toBeVisible();
   await expect(app(a).getByRole('button', { name: 'Requested. Cancel your request to Sam' })).toBeVisible();
-  // Back: Find people, Friends, Today.
+  // Back: Find people, Friends, Feed.
   await app(a).getByRole('button', { name: 'Back to Find people' }).click();
   await expect(a).toHaveURL(/#friends\/find$/);
   await app(a).getByRole('button', { name: 'Back to Friends' }).click();
   await expect(a).toHaveURL(/#friends$/);
-  await app(a).getByRole('button', { name: 'Back to Today' }).click();
-  await expect(a).toHaveURL(/#today$/);
+  await app(a).getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(a).toHaveURL(/#feed$/);
 
-  // Sam opens the app: the dot on Today, and the request.
-  await b.goto('/#today');
+  // Sam opens the app: a dot on the Home tab (whichever tab is open), then on Feed and its bell (stage 4); the request
+  // is in the bell and on Friends. Opened on Study (not a tab with Friends on it): the dot still loads.
+  await b.goto('/#study');
   await b.reload();
-  const friends = bar(b).getByRole('button', { name: 'Friends, 1 new request' });
+  await expect(b.locator('#tabs .tabdot')).toHaveCount(1);
+  await expect(b.locator('#tabs button.t-home')).toHaveAccessibleName('Home, 1 new notification');
+  await b.locator('#tabs button.t-home').click();
+  await expect(app(b).getByRole('tab', { name: 'Feed, 1 new notification' })).toBeVisible();
+  await app(b).getByRole('tab', { name: 'Feed, 1 new notification' }).click();
+  await expect(bar(b).getByRole('button', { name: 'Notifications, 1 new notification' })).toBeVisible();
+  // Feed itself is just the posts; Friends' button has no dot (one is enough, the owner, 13 Dec).
+  await expect(app(b).getByRole('button', { name: 'Approve Alex' })).toHaveCount(0);
+  const friends = bar(b).getByRole('button', { name: 'Friends', exact: true });
   await expect(friends).toBeVisible();
-  await expect(friends.locator('.tbdot')).toHaveCount(1);
+  await expect(friends.locator('.tbdot')).toHaveCount(0);
   await friends.click();
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toBeVisible();
   await app(b).getByRole('button', { name: 'Approve Alex' }).click();
   await expect(toast(b)).toContainText('Alex now follows you');
   await expect(app(b).getByText('0 following · 1 follower')).toBeVisible();
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toHaveCount(0);
-  await app(b).getByRole('button', { name: 'Back to Today' }).click();
+  await app(b).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(bar(b).getByRole('button', { name: 'Friends', exact: true })).toBeVisible();
+  await expect(b.locator('#tabs .tabdot')).toHaveCount(0);
 
   // Alex follows Sam now; then unfollows from the ··· menu.
   await toFriends(a);
@@ -229,7 +242,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
   await expect(d.getByRole('button', { name: 'Request to follow Kim' })).toBeVisible();
 });
 
-test('switching off "Let people find me in search" (on What I share) hides you; switching it on finds you again', async ({
+test('everyone can be found: What I share has no search switch, and a new person shows in search at once', async ({
   browser,
   baseURL,
 }) => {
@@ -238,43 +251,17 @@ test('switching off "Let people find me in search" (on What I share) hides you; 
   const f = await open(browser, baseURL, 'socialf@example.com', 'Sam');
   await chooseHandle(e, 'se_alex', 'Alex');
   await chooseHandle(f, 'se_sam', 'Sam');
-  // Saving only the search switch shares nothing: no switches saved, no card sent.
-  const shared: string[] = [];
-  f.on('request', (r) => {
-    const path = new URL(r.url()).pathname;
-    if (r.method() === 'PUT' && (path === '/api/social/share' || path === '/api/social/card')) shared.push(path);
-  });
-  // Stage 2: the switch is on "What I share", from Friends settings, and changes when saved.
-  const whatIShare = async (): Promise<void> => {
-    await app(f).getByRole('button', { name: 'Friends settings' }).click();
-    await sheet(f)
-      .getByRole('button', { name: /^What I share/ })
-      .click();
-    await expect(sheet(f).getByRole('heading', { name: 'What I share' })).toBeVisible();
-  };
-  await whatIShare();
-  const sw = sheet(f).getByRole('switch', { name: 'Let people find me in search' });
-  await expect(sw).toHaveAttribute('aria-checked', 'true');
-  await sw.click();
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
-  // A sharing switch flipped and flipped back is no change either.
-  const workouts = sheet(f).getByRole('switch', { name: 'Finished workouts' });
-  await workouts.click();
-  await workouts.click();
-  await expect(workouts).toHaveAttribute('aria-checked', 'true');
-  await sheet(f).getByRole('button', { name: 'Save' }).click();
+  await app(f).getByRole('button', { name: 'Friends settings' }).click();
+  await sheet(f)
+    .getByRole('button', { name: /^What I share/ })
+    .click();
+  await expect(sheet(f).getByRole('heading', { name: 'What I share' })).toBeVisible();
+  await expect(sheet(f).getByRole('switch', { name: 'Finished workouts' })).toBeVisible();
+  await expect(sheet(f).getByRole('switch', { name: /search/i })).toHaveCount(0);
+  await sheet(f).getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet(f)).toHaveCount(0);
-  await search(e, 'se_s');
-  await expect(app(e).getByText('No one found. Check the spelling', { exact: false })).toBeVisible();
-  await whatIShare();
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await sw.click();
-  await expect(sw).toHaveAttribute('aria-checked', 'true');
-  await sheet(f).getByRole('button', { name: 'Save' }).click();
-  await expect(sheet(f)).toHaveCount(0);
-  await app(e).getByRole('searchbox', { name: 'Search by name or @handle' }).fill('se_sa');
+  await search(e, 'se_sa');
   await expect(app(e).getByRole('button', { name: 'Request to follow Sam' })).toBeVisible();
-  expect(shared).toEqual([]);
   // The handle can be changed from Friends settings.
   await app(f).getByRole('button', { name: 'Friends settings' }).click();
   await sheet(f)
@@ -295,6 +282,7 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
   const h = await open(browser, baseURL, 'socialh@example.com', 'Kim', { size, dark: true });
   await chooseHandle(h, 'sg_taken', 'Kim');
   const g = await open(browser, baseURL, 'socialg@example.com', 'Practice Exam', { size, dark: true });
+  await g.goto('/#feed');
   await bar(g).getByRole('button', { name: 'Friends', exact: true }).click();
   const s = sheet(g);
   await expect(s.getByRole('heading', { name: 'Choose your handle' })).toBeVisible();

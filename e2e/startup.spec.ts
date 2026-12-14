@@ -9,7 +9,7 @@ async function phone(browser: Browser, baseURL: string, user: string) {
   return [ctx, await ctx.newPage()] as const;
 }
 
-test("a slow server never shows the previous person's plan", async ({ browser, baseURL }) => {
+test("a slow server never shows the previous person's plan", { tag: '@smoke' }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   // Alex's copy is on the phone; a new person is signed in now, and the server holds its answer until released.
   const [ctx, page] = await phone(browser, baseURL, 'new@example.com');

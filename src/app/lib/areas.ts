@@ -12,7 +12,7 @@ export { SETUP_AREAS };
 export const AREA_NAME: Record<SetupArea, string> = {
   exercise: 'Exercise',
   study: 'Study',
-  diet: 'Diet',
+  diet: 'Nutrition',
   planner: 'Planner',
 };
 /** The area a tab belongs to (Today belongs to none). */

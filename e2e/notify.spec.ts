@@ -4,75 +4,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openSettings } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 import { pickTime } from './pick.ts';
-
-/** Stand-ins for notifications and push. `perm` is what the permission prompt answers. */
-const fakePush = (perm: string) => {
-  const w = window as unknown as Record<string, unknown>;
-  // Like a real browser, the subscription (and the permission) outlive a reload. Flags set by a test before reloading
-  // stand in for the browser renewing the subscription (__renew) or it having been made with an old site key (__oldkey).
-  type Saved = { endpoint: string; p256dh: string; auth: string; key: string };
-  const fromB64u = (t: string) =>
-    Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), (c) =>
-      c.charCodeAt(0),
-    );
-  const make = (v: Saved) => ({
-    endpoint: v.endpoint,
-    options: { applicationServerKey: fromB64u(v.key).buffer },
-    toJSON: () => ({ keys: { p256dh: v.p256dh, auth: v.auth } }),
-    unsubscribe: async () => {
-      log.push('unsubscribe');
-      cur = null;
-      sessionStorage.removeItem('__sub');
-      return true;
-    },
-  });
-  const stored = sessionStorage.getItem('__sub');
-  const saved: Saved | null = stored ? JSON.parse(stored) : null;
-  if (saved && sessionStorage.getItem('__renew')) saved.endpoint += 'renewed';
-  if (saved && sessionStorage.getItem('__oldkey')) saved.key = `B${'A'.repeat(86)}`;
-  sessionStorage.removeItem('__renew');
-  sessionStorage.removeItem('__oldkey');
-  if (saved) sessionStorage.setItem('__sub', JSON.stringify(saved));
-  let cur: unknown = saved ? make(saved) : null;
-  const log: string[] = [];
-  w.__push = log;
-  const b64u = (b: ArrayBuffer) =>
-    btoa(String.fromCharCode(...new Uint8Array(b)))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-  const pushManager = {
-    getSubscription: async () => cur,
-    subscribe: async (o: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
-      log.push(`subscribe ${o.userVisibleOnly} ${o.applicationServerKey.length}`);
-      const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-      const p256dh = b64u(await crypto.subtle.exportKey('raw', (k as CryptoKeyPair).publicKey));
-      const auth = b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
-      const v = {
-        endpoint: `https://fcm.googleapis.com/fcm/send/e2e${Math.random().toString(36).slice(2)}`,
-        p256dh,
-        auth,
-        key: b64u(o.applicationServerKey.buffer as ArrayBuffer),
-      };
-      sessionStorage.setItem('__sub', JSON.stringify(v));
-      cur = make(v);
-      return cur;
-    },
-  };
-  Object.defineProperty(navigator, 'serviceWorker', {
-    value: { ready: Promise.resolve({ pushManager }), register: async () => ({}), addEventListener() {} },
-  });
-  const N = {
-    permission: sessionStorage.getItem('__perm') ?? 'default',
-    requestPermission: async () => {
-      N.permission = perm;
-      if (perm !== 'default') sessionStorage.setItem('__perm', perm);
-      return perm;
-    },
-  };
-  w.Notification = N;
-  w.PushManager ??= () => undefined;
-};
+import { fakePush } from './fakepush.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, o: { ua?: string } = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(o.ua ? { userAgent: o.ua } : {}) });
@@ -95,7 +27,10 @@ async function reminders(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
 }
 
-test('reminders: on, a new time, kept on the server, and off again', async ({ browser, baseURL }) => {
+test('reminders: on, a new time, kept on the server, and off again', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'notify@example.com');
   await page.addInitScript(fakePush, 'granted');
@@ -127,6 +62,38 @@ test('reminders: on, a new time, kept on the server, and off again', async ({ br
   await morning.click();
   await expect(morning).toHaveAttribute('aria-checked', 'false');
   await evening.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders are off on this phone.' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __push: string[] }).__push)).toContain('unsubscribe');
+  await page.context().close();
+});
+
+test('meal reminders: lunch on its own, a new time, kept on the server, and off again', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifymeal@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const lunch = page.getByRole('switch', { name: 'Lunch reminder' });
+  for (const n of ['Breakfast', 'Snack', 'Dinner'])
+    await expect(page.getByRole('switch', { name: `${n} reminder` })).toHaveAttribute('aria-checked', 'false');
+  await expect(lunch).toHaveAttribute('aria-checked', 'false');
+  // The notification says only which meal it is.
+  await expect(page.getByText('“Time for lunch.”')).toBeVisible();
+  await lunch.click();
+  await expect(lunch).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders saved.' })).toBeVisible();
+  await expect(page.getByLabel('Lunch reminder time')).toHaveValue('12:30');
+  await expect(page.getByRole('switch', { name: 'Morning reminder' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
+  await pickTime(page, 'Lunch reminder time', '13:15');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
+  await expect(page.getByLabel('Lunch reminder time')).toHaveValue('13:15');
+  // Off, with nothing else on: this phone is forgotten.
+  await lunch.click();
   await expect(page.getByRole('status').filter({ hasText: 'Reminders are off on this phone.' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __push: string[] }).__push)).toContain('unsubscribe');
   await page.context().close();
@@ -268,5 +235,42 @@ test('signing out stops this phone’s reminders first', async ({ browser, baseU
   await page.getByRole('button', { name: 'Sign out' }).click();
   await Promise.all([page.waitForURL(/cdn-cgi\/access\/logout/), page.click('#sheet button:has-text("Sign out")')]);
   expect(calls).toEqual(['DELETE /api/push']);
+  await page.context().close();
+});
+
+test('Friends notifications (stage 4): three switches, off at first, on alone, kept on the server, and off again', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifyfriends@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  await expect(page.getByRole('heading', { name: 'Friends' })).toBeVisible();
+  const req = page.getByRole('switch', { name: 'Follow requests' }),
+    kudos = page.getByRole('switch', { name: 'Kudos on your posts' }),
+    comments = page.getByRole('switch', { name: 'Comments on your posts' });
+  for (const s of [req, kudos, comments]) await expect(s).toHaveAttribute('aria-checked', 'false');
+  // The lock screen never names anyone: the page shows what it will say.
+  await expect(page.getByText('“New follow request”')).toBeVisible();
+  // On alone, with no reminder times.
+  await kudos.click();
+  await expect(kudos).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders saved.' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Morning reminder' })).toHaveAttribute('aria-checked', 'false');
+  await req.click();
+  await expect(req).toHaveAttribute('aria-checked', 'true');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
+  await expect(req).toHaveAttribute('aria-checked', 'true');
+  await expect(kudos).toHaveAttribute('aria-checked', 'true');
+  await expect(comments).toHaveAttribute('aria-checked', 'false');
+  // Both off, nothing else on: this phone is forgotten.
+  await req.click();
+  await expect(req).toHaveAttribute('aria-checked', 'false');
+  await kudos.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders are off on this phone.' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __push: string[] }).__push)).toContain('unsubscribe');
   await page.context().close();
 });

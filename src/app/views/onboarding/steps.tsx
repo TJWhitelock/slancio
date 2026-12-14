@@ -9,8 +9,8 @@ import { toast } from '../../lib/ui.ts';
 import { Input } from '../../components/ui.tsx';
 
 import { Num, Suggest } from './fields.tsx';
-import { AreaChoices } from '../more/track.tsx';
-import { SplitChoice, TrainerQuestions } from '../more/trainer.tsx';
+import { AreaChoices } from '../settings/track.tsx';
+import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
 export type SetAnswer = <K extends keyof SetupAnswers>(k: K, v: SetupAnswers[K]) => void;
@@ -74,7 +74,8 @@ export function NameStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav
         max={MAX_NAME}
         autoComplete="given-name"
       />
-      <small>Shown on You. Only you see it.</small>
+      {/* True of the plan's name: Friends uses the name chosen there, which only starts as this (review, 14 Dec). */}
+      <small>Shown on You. Only you see it, unless you use it in Friends.</small>
     </StepCard>
   );
 }

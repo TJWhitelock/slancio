@@ -5,7 +5,7 @@
 import { verifyAccess } from './access.ts';
 import { handleApi, type Db } from './api.ts';
 import { purgeKept } from './gen.ts';
-import { type PushEnv, runReminders } from './push.ts';
+import { type PushEnv, runReminders, sendFriendPush } from './push.ts';
 import { handlePush } from './pushapi.ts';
 import { handleSocial } from './social.ts';
 import { text, withHeaders } from './headers.ts';
@@ -43,13 +43,15 @@ const route = (path: string): string =>
       ? '/api/docs/:name'
       : path === '/api/kept' || path.startsWith('/api/kept/')
         ? '/api/kept'
-        : path === '/api/push' || path.startsWith('/api/push/')
-          ? '/api/push'
-          : path === '/api/social' || path.startsWith('/api/social/')
-            ? '/api/social'
-            : path.startsWith('/api/')
-              ? '/api/other'
-              : 'app';
+        : path === '/api/forget'
+          ? '/api/forget'
+          : path === '/api/push' || path.startsWith('/api/push/')
+            ? '/api/push'
+            : path === '/api/social' || path.startsWith('/api/social/')
+              ? '/api/social'
+              : path.startsWith('/api/')
+                ? '/api/other'
+                : 'app';
 
 /** One line per refused, failed or deleting request: what, how it ended, and why. Never bodies or emails. */
 async function log(request: Request, status: number, reason: string, user: string | null): Promise<void> {
@@ -71,7 +73,7 @@ async function log(request: Request, status: number, reason: string, user: strin
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     let user: string | null = null;
     try {
       if (!configured(env)) {
@@ -92,6 +94,13 @@ export default {
               ? await handleSocial(request, env.DB, url, user)
               : await handleApi(request, env.DB, url, user);
         if (r.reason) await log(request, r.res.status, r.reason, user);
+        // A Friends notification (stage 4): sent once the answer has gone, so the person acting never waits for it.
+        // (Without a context to wait on, as in the tests, it is sent before answering.)
+        if (r.notify) {
+          const sending = sendFriendPush(env, r.notify).catch(() => 0);
+          if (ctx) ctx.waitUntil(sending);
+          else await sending;
+        }
         return r.res;
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') {

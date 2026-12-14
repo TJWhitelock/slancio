@@ -295,7 +295,7 @@ export function applyWeek(id: Rotation['id']): void {
   // Its pins count from today: the ideas are chosen again (and again after an Undo).
   freshIdeas();
   const undo = guarded(back, ['cfg']);
-  toast('Your week of meals is set. See it on Diet.', () => {
+  toast('Your week of meals is set. See it on Nutrition.', () => {
     const why = undo();
     if (!why) freshIdeas();
     return why;
@@ -335,10 +335,13 @@ export function addItem(o: day.NewItem): boolean {
 export const saveExtra = (id: string, o: { label: string; s: string; e: string }): boolean =>
   finish(day.saveExtra(date(), id, o), 'Saved');
 export function setOff(v: Off | ''): void {
-  day.setOff(date(), v);
+  // A day saved as it was can't change (review r1 M2): say so, as every other change to it does.
+  if (!frozen()) day.setOff(date(), v);
   closeSheet();
 }
-export const togglePeriod = (): void => day.togglePeriod(date());
+export const togglePeriod = (): void => {
+  if (!frozen()) day.togglePeriod(date());
+};
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };

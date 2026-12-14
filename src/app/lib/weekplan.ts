@@ -7,7 +7,7 @@
 // week is put together from three sources (the template in effect each day, skips, and copies), so every change that
 // alters a template finishes with reconcile(), which makes today and the six days after it agree with the new plan:
 // one workout a day at most, each planned workout once (or skipped by the person), and anything done or started
-// left where it is. test/model.test.ts checks those rules over random sequences of changes.
+// left where it is. test/data/model.test.ts checks those rules over random sequences of changes.
 import { addD, DN, dayFull, dow, mins, pad, uid, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { cleanDate, cleanId, cleanTime } from '../../shared/model/validate.ts';

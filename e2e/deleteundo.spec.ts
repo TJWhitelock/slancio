@@ -99,10 +99,9 @@ async function restore(page: Page, replaces: boolean): Promise<void> {
   await expect(page.locator('#tabs')).toBeVisible();
 }
 
-test('delete keeps you signed in, lands on set-up with Restore, and Restore brings it all back exactly', async ({
-  browser,
-  baseURL,
-}) => {
+test('delete keeps you signed in, lands on set-up with Restore, and Restore brings it all back exactly', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'delundo@example.com');
   const before = await account(page);

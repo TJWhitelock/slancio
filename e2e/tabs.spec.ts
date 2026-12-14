@@ -3,7 +3,7 @@
 // in the placeholders.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup, fixtureProfile } from './fixture.ts';
-import { lastWeek, openSettings, openYou, toTab, toTrends, toWeekReview } from './shell.ts';
+import { lastWeek, openSettings, openYou, toTab, toTrends, toWeekReview, goTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -27,7 +27,10 @@ async function open(browser: Browser, baseURL: string, user: string, data: boole
   return page;
 }
 
-test('Study and Diet each lead with one hero and number tiles; Trends has none', async ({ browser, baseURL }) => {
+test('Study and Diet each lead with one hero and number tiles; Trends has none', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'herodata@example.com', true);
   const hero = page.locator('#app .hero');
@@ -51,7 +54,7 @@ test('Study and Diet each lead with one hero and number tiles; Trends has none',
   await expect(page.getByText(/To fix the time of a study block/)).toHaveCount(0);
   await expect(page.getByText(/The time is kept if you close the app/)).toHaveCount(0);
 
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(hero).toHaveCount(1);
   const eat = page.getByRole('region', { name: 'Protein today' });
   await expect(eat).toHaveClass(/\bhero\b/);
@@ -93,7 +96,7 @@ test('the week grid is drawn as fills, and the week plan says what each choice m
   await expect(page.getByText('Done out of planned for each day. Tap a day to open it.')).toHaveCount(0);
   // The week's plan is on Plan week (Phase L1), from Today's schedule heading.
   await toTab(page, 'Today');
-  await page.locator('#yd-week').click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
   const plan = page.getByRole('radiogroup', { name: 'Plan the week as' });
   await expect(plan.getByRole('radio', { name: /^Busy/ })).toContainText(/2 workouts.*2 h 30 study/);
   await expect(plan.getByRole('radio', { name: /^Away/ })).toContainText('Days off from today');
@@ -109,20 +112,17 @@ test('a new person sees a faint example, one kind line and one action, never an 
   const page = await open(browser, baseURL, 'heroempty@example.com', false);
   const ghost = page.locator('#app .sample');
 
+  // Study's and Nutrition's week charts are the real (empty) weeks, never a made-up example (combined review, 14 Dec).
   await toTab(page, 'Study');
   await expect(page.locator('#app .hero')).toHaveCount(1);
-  await expect(ghost).toHaveCount(1);
-  await expect(ghost.locator('.sampleart')).toHaveAttribute('aria-hidden', 'true');
-  await expect(ghost.locator('.sampleart svg')).toBeAttached();
-  await expect(ghost.locator('p')).toHaveText('Your study hours build up here, week by week.');
-  await expect(ghost.getByRole('button')).toHaveText(['Log study time']);
+  await expect(ghost).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Hours by week' })).toBeVisible();
   await expect(page.getByText(/No study logged/)).toHaveCount(0);
 
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.locator('#app .hero')).toHaveCount(1);
-  await expect(ghost).toHaveCount(1);
-  await expect(ghost.locator('p')).toHaveText('Each day’s protein shows here as you log it.');
-  await expect(ghost.getByRole('button')).toHaveText(['See meal ideas']);
+  await expect(ghost).toHaveCount(0);
+  await expect(page.locator('#app .pwline')).toHaveText('Nothing logged yet this week');
 
   // You's week review has nothing to count yet; Trends shows its example.
   await openYou(page);
@@ -279,17 +279,17 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'gfixmfp@example.com', false);
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   // A unit after a target has its space: "/ 200 g" (r1b #8).
   await page.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
   await expect(page.locator('#app dl.figs').first()).toContainText(/\/ \d+ g/);
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await page.getByLabel('MyFitnessPal totals').check();
-  await toTab(page, 'Diet');
-  // An empty week in this mode has no "See meal ideas" (r1b #2).
-  await expect(page.locator('#app .sample')).toHaveCount(1);
-  await expect(page.locator('#app .sample').getByRole('button')).toHaveCount(0);
+  await toTab(page, 'Nutrition');
+  // An empty week in this mode has no "See meal ideas" (r1b #2), and no example (14 Dec).
+  await expect(page.locator('#app .sample')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'See meal ideas' })).toHaveCount(0);
   // Totals with calories only: protein is "not entered", not 0 (r1b #1)...
   const sheet = page.locator('#sheet'),
     hero = page.locator('.eathero');
@@ -363,7 +363,7 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
     ['Today', ''],
     ['Study', ''],
     ['Exercise', ''],
-    ['Diet', ''],
+    ['Nutrition', ''],
     ['You', ''],
     ['You', 'Logbook'],
     ['You', 'Week review'],
@@ -380,8 +380,8 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
           .click();
     } else {
       await toTab(page, tab);
-      // Today's own Plan week (the top bar has the same shortcut since the owner's navigation, 11 Dec).
-      if (view) await page.locator('#app > :not(.topbar)').getByRole('button', { name: view, exact: true }).click();
+      // Plan week from Today's top bar (13 Dec: the one way in).
+      if (view) await page.locator('#app .topbar').getByRole('button', { name: view, exact: true }).click();
     }
     await big();
     expect(await overflow(page), `${tab} ${view}`).toEqual([]);
@@ -422,13 +422,16 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
   }
   await page.getByRole('button', { name: 'Create my plan' }).click();
   // ...and each area's own set-up card.
-  for (const t of ['Exercise', 'Study', 'Diet']) {
-    await page.click(`#tabs button:has-text("${t}")`);
+  for (const t of ['Exercise', 'Study', 'Nutrition']) {
+    await goTab(page, t);
     await expect(page.getByRole('region', { name: `Set up ${t}` })).toBeVisible();
     await fits(t);
   }
-  await page.click('#tabs button:has-text("Today")');
-  await page.getByRole('button', { name: 'Finish setting up Planner' }).click();
+  await goTab(page, 'Today');
+  await page
+    .getByRole('region', { name: 'Set up your plan' })
+    .getByRole('button', { name: /^Your week/ })
+    .click();
   await expect(page.getByRole('region', { name: 'Set up Planner' })).toBeVisible();
   await fits('Planner');
   await ctx.close();

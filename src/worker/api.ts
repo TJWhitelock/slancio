@@ -1,6 +1,7 @@
 // The data API: load all of your documents, save one, delete everything (kept for 7 days, or for good), and restore
 // or erase what was kept (gen.ts). A delete hides the person's Social profile in the same way (socialdb.ts). Every
 // query uses bound parameters, so nothing typed in the app can change the SQL.
+import type { FriendNote } from './push.ts';
 import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
 import { carrySave, needsStored, saveFmt } from '../shared/model/carry.ts';
 import { cleanDoc } from '../shared/model/validate.ts';
@@ -79,7 +80,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /* A simple per-person limit. Each Cloudflare server keeps its own count, so this is a brake on runaway or
    abusive use by a signed-in person, not an exact quota. Searching for people (social.ts) has a tighter one of its
    own, so nobody can page through everyone quickly, and so does sending your weekly card (social.ts, stage 2). */
-const LIMITS = { read: 60, write: 120, del: 5, test: 5, search: 30, card: 20 } as const;
+// pic: profile pictures, one a person in each list drawn (pics.ts), so roomier than other reads.
+const LIMITS = { read: 60, write: 120, del: 5, test: 5, search: 30, card: 20, pic: 300, comment: 20 } as const;
 const hits = new Map<string, { n: number; until: number }>();
 export function overLimit(user: string, kind: keyof typeof LIMITS, now = Date.now()): boolean {
   const k = `${kind}:${user}`,
@@ -97,6 +99,8 @@ export const _resetLimitsForTest = (): void => hits.clear();
 export interface ApiResult {
   res: Response;
   reason?: string;
+  /** A Friends notification to send once the answer has gone (stage 4: index.ts). */
+  notify?: FriendNote;
 }
 export const refuse = (status: number, error: string, reason: string): ApiResult => ({
   res: json(status, { error }),
@@ -245,14 +249,29 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
   );
   if (gen === null) return changedElsewhere();
   return {
-    res: json(200, {
-      ok: true,
-      deleted,
-      user: accountTag(user, gen),
-      ...restoreOffer(forever ? null : await keptUntil(db, user)),
-    }),
+    res: clearCache(
+      json(200, {
+        ok: true,
+        deleted,
+        user: accountTag(user, gen),
+        ...restoreOffer(forever ? null : await keptUntil(db, user)),
+      }),
+    ),
     reason: forever ? 'deleted all data for good' : 'deleted all data, kept 7 days',
   };
+}
+
+/** Tells the browser to drop its HTTP cache for this site: other people's profile pictures (cached a few minutes,
+ *  pics.ts) go at once on sign-out and on Delete all my data. */
+function clearCache(res: Response): Response {
+  res.headers.set('Clear-Site-Data', '"cache"');
+  return res;
+}
+/** POST /api/forget: the app's sign-out asks this first (Cloudflare's sign-out page is not ours to add a header to). */
+function forget(request: Request, url: URL, user: string): ApiResult {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  return { res: clearCache(json(200, { ok: true })) };
 }
 
 /**
@@ -399,6 +418,7 @@ export async function handleApi(request: Request, db: Db, url: URL, user: string
     if (method === 'DELETE') return deleteAll(request, db, url, user);
   }
   if (path === '/api/kept' && method === 'DELETE') return eraseKept(request, db, url, user);
+  if (path === '/api/forget' && method === 'POST') return forget(request, url, user);
   if (path === '/api/kept/restore' && method === 'POST') return restoreKept(request, db, url, user);
   const name = /^\/api\/docs\/([^/]+)$/.exec(path)?.[1];
   if (name !== undefined && method === 'PUT') {

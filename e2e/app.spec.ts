@@ -3,7 +3,7 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, openSettings, toTrends } from './shell.ts';
+import { addToToday, openSettings, toTrends, goTab, here } from './shell.ts';
 
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
@@ -13,7 +13,7 @@ const mode = (page: Page, m: 'ok' | 'down' | 'expired') => page.request.post('/_
 const tab = async (page: Page, t: string): Promise<void> => {
   if (t === 'Settings') return openSettings(page);
   if (!(await page.locator('#tabs').count())) await page.keyboard.press('Escape');
-  await page.click(`#tabs button:has-text("${t}")`);
+  await goTab(page, t);
 };
 const check = (name: string, ok: boolean) => expect.soft(ok, name).toBe(true);
 /** Every phone's clock: Monday of this week at 09:00, a weekday, so Today has more than one row to tick whatever day
@@ -49,7 +49,7 @@ async function phone(
   return [ctx, page];
 }
 
-test('the whole app, end to end', async ({ browser, baseURL }) => {
+test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const errors: string[] = [];
   const alex = 'alex@example.com',
@@ -68,10 +68,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.click('text=Import and start');
   await a.waitForTimeout(1800);
   check('importing a profile opens the plan', (await a.locator('#tabs').count()) === 1);
-  check(
-    'the app opens on Today',
-    (await a.locator('#tabs button[aria-current="page"]').innerText()).trim() === 'Today',
-  );
+  check('the app opens on Today', (await here(a).innerText()).trim() === 'Today');
   await tab(a, 'Today');
   check(
     'her profile is saved to her account',
@@ -178,7 +175,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   await a.getByRole('button', { name: 'Minimise workout' }).click();
 
   // Food, offline and then back online.
-  await tab(a, 'Diet');
+  await tab(a, 'Nutrition');
   // A meal is an idea until it is logged (Phase I): its row opens its sheet, and "I had the idea" logs it.
   const firstMeal = (p: Page) => p.locator('ul.meals li.row').first();
   if (await firstMeal(a).evaluate((li) => li.classList.contains('done'))) {
@@ -205,7 +202,7 @@ test('the whole app, end to end', async ({ browser, baseURL }) => {
   );
   await bp.reload();
   await bp.waitForTimeout(1500);
-  await tab(bp, 'Diet');
+  await tab(bp, 'Nutrition');
   check(
     'the other phone gets the meal logged offline',
     await firstMeal(bp).evaluate((li) => li.classList.contains('done')),

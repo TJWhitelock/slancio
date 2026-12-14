@@ -1,13 +1,12 @@
 // First impressions: one clear way in, study with an exam, a plan that runs until the exam, and changing its length.
 // Phase L2: the first run is short, and each area's set-up is on its own tab.
 import { test, expect } from '@playwright/test';
-import { openSettings } from './shell.ts';
+import { openSettings, goTab } from './shell.ts';
 import { pickDate } from './pick.ts';
 
-test('a new person builds a plan that runs until their exam, and can change its length later', async ({
-  browser,
-  baseURL,
-}) => {
+test('a new person builds a plan that runs until their exam, and can change its length later', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: 'first@example.com', url: baseURL }]);
@@ -27,7 +26,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   // Study first: the exam, twelve weeks after the start of this week, less a day.
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   const study = page.getByRole('region', { name: 'Set up Study' });
   await expect(study.getByRole('heading', { level: 2, name: 'Exams (optional)' })).toBeVisible();
   await expect(study.getByLabel('Hours a week')).toHaveValue('5');
@@ -42,7 +41,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await study.getByRole('button', { name: 'Done' }).click();
   await expect(study).toHaveCount(0);
   // Exercise then offers training until that exam.
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const ex = page.getByRole('region', { name: 'Set up Exercise' });
   await ex.getByRole('button', { name: /^How long training runs/ }).click();
   await page.locator('#sheet').getByRole('radio', { name: 'Until the exam (12 weeks)' }).click();
@@ -50,8 +49,8 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await ex.getByRole('button', { name: 'Done' }).click();
   await expect(ex).toHaveCount(0);
   // Diet: food targets. No numbers are shown as chosen before anything is entered.
-  await page.click('#tabs button:has-text("Diet")');
-  const diet = page.getByRole('region', { name: 'Set up Diet' });
+  await goTab(page, 'Nutrition');
+  const diet = page.getByRole('region', { name: 'Set up Nutrition' });
   await expect(diet.getByRole('heading', { level: 2, name: 'Food targets' })).toBeVisible();
   await expect(page.getByText(/^Your targets:/)).toHaveCount(0);
   await expect(page.getByText(/^Starting targets:/)).toBeVisible();
@@ -83,8 +82,12 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await diet.getByRole('button', { name: 'Done' }).click();
   await expect(diet).toHaveCount(0);
   // Planner, on Plan week: the week as a grid, a row per day, each written out for screen readers.
-  await page.click('#tabs button:has-text("Today")');
-  await page.getByRole('button', { name: 'Finish setting up Planner' }).click();
+  await goTab(page, 'Today');
+  // The first-run card's row for the Planner (14 Dec): "Your week".
+  await page
+    .getByRole('region', { name: 'Set up your plan' })
+    .getByRole('button', { name: /^Your week/ })
+    .click();
   const days = page.locator('.wgrid-days li');
   await expect(days).toHaveCount(7);
   await expect(days.first().locator('.sr')).toContainText(/^Monday: .*Gym session.*Study/);
@@ -101,7 +104,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
     .locator('#app')
     .getByRole('button', { name: /^Goals/ })
     .locator('.val');
-  await page.click('#tabs button:has-text("You")');
+  await goTab(page, 'You');
   await expect(over).toHaveText(/ of 12( · |$)/);
 
   // Settings › Goals (Phase K: how long training runs is a goal): change the length, and You's Goals row follows.

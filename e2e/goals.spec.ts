@@ -4,7 +4,7 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek } from './shell.ts';
+import { lastWeek, goTab, openNotices } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -56,10 +56,9 @@ async function lineOn(p: Page, tab: 'exercise' | 'study' | 'today'): Promise<Loc
   return tab === 'study' ? p.locator('#app .plancard .pline > span').first() : p.locator('#app .topbar');
 }
 
-test('goals: ongoing by default; Settings → Goals makes training dated and back with Undo, and past days keep theirs', async ({
-  browser,
-  baseURL,
-}) => {
+test('goals: ongoing by default; Settings → Goals makes training dated and back with Undo, and past days keep theirs', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(
     browser,
@@ -118,6 +117,7 @@ test('a plan from before goals: the one-off note, and "Keep my end date" gives t
   if (!baseURL) throw new Error('no baseURL');
   // A 26-week plan that started two weeks ago, saved before goals existed.
   const page = await open(browser, baseURL, 'goalnote@example.com', day(2, 10), profile());
+  await openNotices(page);
   const note = app(page).locator('.goalnote');
   await expect(note).toHaveText(
     /^Your plan now carries on with no end date\. Keep your old end date, Sunday \d{1,2} [A-Z][a-z]+( \d{4})?\?/,
@@ -155,6 +155,7 @@ test('a plan from before goals in its lighter week, with a coach store: the note
   });
   const page = await open(browser, baseURL, 'goalseed@example.com', day(2, 10), text);
   // Today shows the old plan's note (and records it shown), and the plan moves over to goals.
+  await openNotices(page);
   await expect(app(page).locator('.goalnote')).toBeVisible();
   const stored = async (): Promise<Loose> =>
     page.evaluate(() => JSON.parse(localStorage.getItem('plantracker:cfg') ?? '{}').data);
@@ -166,7 +167,7 @@ test('a plan from before goals in its lighter week, with a coach store: the note
   expect(c.coach.dismissed).toEqual({ 'lighter:x': 'kept' });
   // So this week's sets are one fewer: Exercise's lighter week (it shows today only since Phase L1, so next week's
   // full sets are no longer on screen to compare; the stored lighter week above is what makes the difference).
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const rows = app(page).locator('li.exrow');
   await expect(rows.first()).toBeVisible();
   const shown = await rows.evaluateAll((els) =>
@@ -188,6 +189,7 @@ test('the note shows on Today once, then on Train only; "No thanks" keeps traini
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'goalnothanks@example.com', day(2, 10), profile());
+  await openNotices(page);
   await expect(app(page).locator('.goalnote')).toBeVisible();
   // The next day: not on Today, but on Train.
   await page.clock.setFixedTime(day(3, 10));
@@ -195,7 +197,7 @@ test('the note shows on Today once, then on Train only; "No thanks" keeps traini
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
   await expect(app(page).locator('.goalnote')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const note = app(page).locator('.goalnote');
   await expect(note).toBeVisible();
   // "No thanks" stands out from the note it sits on (K-int r1a #8), in light and dark.
@@ -227,7 +229,7 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
     day(2, 10),
     profile((c) => (c.goals = ONGOING)),
   );
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   // Phase L4: the Programme row opens the split picker; the personal trainer is one row further on.
   await app(page).getByRole('button', { name: 'Programme, Your own · 3 days' }).click();
   await app(page)
@@ -301,7 +303,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await page.getByRole('button', { name: 'Build my plan' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const ex = page.getByRole('region', { name: 'Set up Exercise' });
   await ex.getByRole('button', { name: 'Help me choose' }).click();
   await page
@@ -355,7 +357,7 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'coachcards@example.com', day(2, 10), coachProfile());
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const coach = app(page).locator('section.coach');
   const card = (title: RegExp) =>
     coach.locator('article.coachcard', { has: page.getByRole('heading', { name: title }) });
@@ -427,7 +429,7 @@ test('something hurts: stop and swap from workout mode, with the GP or physio li
     day(2, 10),
     profile((c) => (c.goals = ONGOING)),
   );
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await app(page).getByRole('button', { name: 'Start workout' }).click();
   const name = (await page.locator('#wex-h').innerText()).trim();
   await page.getByRole('button', { name: 'More for this workout' }).click();
@@ -466,6 +468,7 @@ test('the end of a dated goal: once on Today, then on Train; Carry on with Undo,
     };
   });
   const page = await open(browser, baseURL, 'goalend@example.com', day(2, 10), text);
+  await openNotices(page);
   const fin = app(page).locator('.card.finish');
   await expect(fin.getByRole('heading', { name: 'Block finished, nice work' })).toBeVisible();
   // Each button says which goal (K-int r1a #12: two can finish on the same day).
@@ -476,7 +479,7 @@ test('the end of a dated goal: once on Today, then on Train; Carry on with Undo,
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
   await expect(fin).toHaveCount(0);
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await expect(fin).toBeVisible();
   await fin.getByRole('button', { name: 'Carry on' }).click();
   await expect(toast(page)).toContainText('Carrying on, no end date');
@@ -505,7 +508,7 @@ test('the end of an exam goal says "Exam done, nice work" on Study', async ({ br
   });
   const page = await open(browser, baseURL, 'goalexam@example.com', day(2, 10), text);
   await expect(app(page).locator('.card.finish')).toHaveCount(0);
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   await expect(app(page).locator('.card.finish').getByRole('heading', { name: 'Exam done, nice work' })).toBeVisible();
   await page.context().close();
 });

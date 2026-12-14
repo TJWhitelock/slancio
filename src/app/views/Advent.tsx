@@ -20,21 +20,21 @@ export const doorToday = (now: Date): number => Number(londonDate(now).slice(8, 
 
 /** On Today, while it is Advent: one row that opens the calendar, and only while today's door is still shut. From 26
  *  to 31 December, a quiet row while doors are left to open (the owner's decision, J-int r1b #6); none from 1 January. */
-export function AdventCard(): ReactNode {
-  const now = new Date();
+/** The Advent row's words now, or null when there's nothing to open (also Today's notice line, 14 Dec). */
+export function adventLine(now: Date): string | null {
   if (!seasonalOn() || ui.date !== today()) return null;
   const doors = openedDoors(now);
   if (!doors) return null;
-  let title: string;
   if (seasonOn(now) === 'advent') {
     const n = doorToday(now);
-    if (doors.includes(n)) return null;
-    title = `Advent · door ${n} is ready`;
-  } else {
-    const left = (adventDoors(now, doors) ?? []).filter((d) => d.state === 'open').length;
-    if (!left) return null;
-    title = `${left} Advent ${left === 1 ? 'door' : 'doors'} still to open`;
+    return doors.includes(n) ? null : `Advent · door ${n} is ready`;
   }
+  const left = (adventDoors(now, doors) ?? []).filter((d) => d.state === 'open').length;
+  return left ? `${left} Advent ${left === 1 ? 'door' : 'doors'} still to open` : null;
+}
+export function AdventCard(): ReactNode {
+  const title = adventLine(new Date());
+  if (!title) return null;
   return (
     <div className="group seasonal">
       <RowBtn

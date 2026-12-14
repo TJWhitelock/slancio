@@ -3,7 +3,7 @@
 // and the dock pulses once when a rest runs out.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { finishWorkout } from './shell.ts';
+import { finishWorkout, goTab } from './shell.ts';
 
 /** This week's Monday plus `plus` days, at a time. */
 function day(plus: number, h: number, m = 0): Date {
@@ -30,7 +30,7 @@ async function open(
 }
 /** Starts today's workout from Train and logs two sets of 40 kg × 9 (720 kg in all). */
 async function twoSets(page: Page): Promise<void> {
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app.v-workout')).toBeVisible();
   for (const i of [1, 2]) {
@@ -70,10 +70,9 @@ async function watchFigures(page: Page): Promise<void> {
 const seen = (page: Page): Promise<Seen> => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
 const volume = (page: Page) => page.locator('.donestats > div', { hasText: 'Volume' }).locator('dd');
 
-test('finishing a workout counts the figures up quickly; screen readers get only the final values', async ({
-  browser,
-  baseURL,
-}) => {
+test('finishing a workout counts the figures up quickly; screen readers get only the final values', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'countup@example.com', day(0, 18, 10));
   await twoSets(page);
@@ -92,9 +91,9 @@ test('finishing a workout counts the figures up quickly; screen readers get only
   for (const x of vol) if (x.sr != null) expect(x.sr).toBe('720 kg');
   for (const x of await seen(page)) if (x.shown !== '' && x.sr == null) expect(['2', '0', '720 kg']).toContain(x.shown);
   // Seen again later, the summary just shows its figures.
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await watchFigures(page);
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await expect(volume(page)).toHaveText('720 kg');
   await page.waitForTimeout(700);
   expect((await seen(page)).filter((x) => x.sr != null)).toEqual([]);
@@ -129,7 +128,7 @@ test('the dock pulses once when a rest runs out, not when it is skipped', async 
     };
   });
   const anims = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __anims: string[] }).__anims);
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   const timer = page.locator('.wdock').getByRole('timer', { name: 'Rest timer' });
   await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
@@ -162,7 +161,7 @@ test('with reduced motion the dock does not pulse when a rest runs out (the buzz
       return was.apply(this, a);
     };
   });
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
   await expect(page.locator('.wdock').getByRole('timer', { name: 'Rest timer' })).toBeVisible();

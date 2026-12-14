@@ -79,10 +79,9 @@ async function topOf(el: Locator): Promise<{ x: number; y: number }> {
 }
 const names = (dayCard: Locator): Promise<string[]> => dayCard.locator('li.ownex .what').allInnerTexts();
 
-test('the split picker: days a week, the suggested split and the others, weekdays, and a programme drops it', async ({
-  browser,
-  baseURL,
-}) => {
+test('the split picker: days a week, the suggested split and the others, weekdays, and a programme drops it', {
+  tag: '@smoke',
+}, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'splitpick@example.com', day(2, 9));
   await toTab(page, 'Exercise');
@@ -289,7 +288,7 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
   // Saturday morning.
   const page = await open(browser, baseURL, 'cardioplan@example.com', day(5, 8));
   await toTab(page, 'Exercise');
-  await app(page).getByRole('button', { name: 'Cardio plan, None' }).click();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Cardio plan');
   await app(page).getByRole('button', { name: 'Start a cardio plan' }).click();
   await expect(app(page).locator('#cp-h')).toHaveText('3 runs a week');

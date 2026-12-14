@@ -12,22 +12,20 @@ import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
-import { AREA_NAME, toFinish } from '../../lib/areas.ts';
+import { AREA_NAME } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
 import { timeOf } from '../../lib/plan.ts';
 import { dateLimits } from '../../lib/pickers.ts';
 import { pos, span } from '../../lib/weekgrid.ts';
-import { go, openWeekPage } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, FormError, Input, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { DateField, TimeField } from '../../components/pickers.tsx';
 import { InfoButton } from '../../components/sheets/about.tsx';
-import { FROM_TODAY } from '../../components/sheets/study.tsx';
 import { PlanLengthField } from '../../components/PlanLength.tsx';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
-import { FOOD } from '../more/track.tsx';
+import { FOOD } from '../settings/track.tsx';
 import { FoodPart, Part, type SetAll, type SetAnswer, TrainerPart } from '../onboarding/steps.tsx';
 
 type Act = NonNullable<SetupAnswers['cardioAct']>;
@@ -332,7 +330,6 @@ function DietSetup(): ReactNode {
             />
           ))}
         </ChoiceRows>
-        <small>{FROM_TODAY}</small>
         <SwitchRow
           id="su-ideas"
           t="Meal suggestions"
@@ -440,39 +437,6 @@ export function AreaSetup({ area }: { area: SetupArea }): ReactNode {
   if (area === 'study') return <StudySetup />;
   if (area === 'diet') return <DietSetup />;
   return <PlannerSetup />;
-}
-
-/** Today: a quiet row for each area chosen but not set up yet, leading to its card, and a way to hide them. */
-export function SetupNudge(): ReactNode {
-  const list = toFinish();
-  if (!list.length) return null;
-  return (
-    <section className="tsec tight setupnudge" aria-labelledby="sn-h">
-      <div className="secth">
-        <h2 id="sn-h" className="over">
-          Set-up
-        </h2>
-        <button type="button" className="textbtn" onClick={A.hideSetupNudge}>
-          Hide
-        </button>
-      </div>
-      <div className="list group">
-        {list.map((x) => (
-          <RowBtn
-            key={x}
-            title={`Finish setting up ${AREA_NAME[x]}`}
-            chevron
-            opener={`setup-${x}`}
-            onClick={() =>
-              x === 'planner'
-                ? openWeekPage('planweek')
-                : go(x === 'exercise' ? 'gym' : x === 'study' ? 'study' : 'food')
-            }
-          />
-        ))}
-      </div>
-    </section>
-  );
 }
 
 type Key = 'gym' | 'study' | 'routine' | 'note' | 'mark';

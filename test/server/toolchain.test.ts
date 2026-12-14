@@ -1,0 +1,262 @@
+// The build environment stays the same everywhere and stays locked down. These checks fail a pull request that
+// would let the Dev Container, CI and the release drift apart, or quietly weaken the container's hardening.
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const read = (path: string) => readFileSync(path, 'utf8');
+/** Dependabot's npm entries, each as its text (from its "- package-ecosystem: npm" line to the next entry). */
+const npmEntries = (y: string): string[] =>
+  y.split(/\n(?= {2}- package-ecosystem: )/).filter((e) => /^ {2}- package-ecosystem: ["']?npm["']?\n/.test(e));
+/** Every folder an npm entry covers, from "directory: /x" or "directories: ["/", "/x"]". */
+function npmFolders(entries: string[] = npmEntries(read('.github/dependabot.yml'))): string[] {
+  return entries.flatMap((e) => {
+    const one = e.match(/\n {4}directory: (\S+)/)?.[1];
+    if (one) return [one];
+    const many = e.match(/\n {4}directories: \[([^\]]*)\]/)?.[1] ?? '';
+    return [...many.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? '');
+  });
+}
+const lockVersion = (path: string, pkg: string): string =>
+  JSON.parse(read(path)).packages[`node_modules/${pkg}`]?.version ?? 'missing';
+// devcontainer.json allows comments; drop whole-line ones before parsing.
+const devcontainer = JSON.parse(
+  read('.devcontainer/devcontainer.json')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('//'))
+    .join('\n'),
+);
+
+describe('toolchain', () => {
+  it('uses the same gitleaks version and checksum in the Dev Container and in CI', () => {
+    const docker = read('.devcontainer/Dockerfile');
+    const script = read('scripts/install-gitleaks.sh');
+    expect(script).toContain(`VERSION=${docker.match(/GITLEAKS_VERSION=(\S+)/)?.[1]}`);
+    expect(script).toContain(`SHA256=${docker.match(/GITLEAKS_SHA256=([a-f0-9]{64})/)?.[1]}`);
+  });
+
+  it("installs the same test browser in the image as the project's Playwright expects", () => {
+    const project = lockVersion('package-lock.json', 'playwright-core');
+    const image = lockVersion('.devcontainer/playwright/package-lock.json', 'playwright-core');
+    // If this fails after a Playwright update, run:
+    //   npm --prefix .devcontainer/playwright install --ignore-scripts --save-exact playwright@<the project's version>
+    expect(image, 'update .devcontainer/playwright to match').toBe(project);
+  });
+
+  it('keeps the container hardened: dev-base image, no root, no new privileges, no Docker socket', () => {
+    const docker = read('.devcontainer/Dockerfile');
+    // Built on the shared hardened image, pinned to one exact build by digest (scripts/pin-devcontainer.sh).
+    expect(docker).toMatch(/^FROM ghcr\.io\/tjwhitelock\/dev-base:1@sha256:[a-f0-9]{64}$/m);
+    expect(devcontainer.containerUser).toBe('vscode');
+    expect(devcontainer.remoteUser).toBe('vscode');
+    expect(devcontainer.runArgs).toContain('--security-opt=no-new-privileges');
+    // --cap-drop=ALL is not required: Codespaces can't finish creating the container without capabilities.
+    const all = JSON.stringify(devcontainer);
+    expect(all).not.toMatch(/docker\.sock|--privileged|--cap-add|seccomp=unconfined/);
+    expect(docker.trim().split('\n').at(-1)).toBe('USER vscode');
+  });
+
+  it("keeps the project's two-week rule for new npm package versions", () => {
+    expect(devcontainer.containerEnv?.npm_config_min_release_age).toBe('14');
+  });
+
+  it('keeps deploy credentials out of GitHub: only Octopus holds them', () => {
+    for (const file of readdirSync('.github/workflows'))
+      expect(read(`.github/workflows/${file}`), file).not.toMatch(
+        /CLOUDFLARE_API_TOKEN|SLANCIO_D1_ID|wrangler deploy dist/,
+      );
+    const release = read('.github/workflows/release.yml');
+    for (const needed of [
+      'scripts/octopus-deploy.sh',
+      'scripts/deploy-config.ts',
+      'deploy/package-lock.json',
+      'deploy/.npmrc',
+      'wrangler.jsonc',
+    ])
+      expect(release, `the release package must include ${needed}`).toContain(needed);
+  });
+
+  it("runs on one Node version, the container's, and CI checks .nvmrc against it", () => {
+    // The oldest Node that runs the project scripts, including the deploy machine (Octopus worker-tools: Node 24).
+    expect(JSON.parse(read('package.json')).engines?.node).toBe('>=24');
+    expect(JSON.parse(read('package-lock.json')).packages[''].engines?.node, 'the lockfile records the same').toBe(
+      '>=24',
+    );
+    const nvmrcCheck = /node -p 'process\.versions\.node\.split\("\."\)\[0\]'.*cat \.nvmrc/;
+    expect(read('.github/workflows/ci.yml')).toMatch(nvmrcCheck);
+    expect(read('.github/workflows/release.yml')).toMatch(nvmrcCheck);
+  });
+
+  it('checks the dev-base image is a signed build from its own workflow before building on it', () => {
+    for (const file of ['ci.yml', 'release.yml']) {
+      const wf = read(`.github/workflows/${file}`);
+      expect(wf, file).toContain('gh attestation verify "oci://');
+      expect(wf, file).toContain('--signer-workflow TJWhitelock/dev-base/.github/workflows/build-image.yml');
+      expect(wf, file).toMatch(/build-image\.yml\s+--source-ref refs\/heads\/main --deny-self-hosted-runners/);
+    }
+    // Every job that builds the container checks the image first (CI has two: checks, and the browser test).
+    expect(read('.github/workflows/ci.yml').match(/gh attestation verify "oci:\/\//g)).toHaveLength(2);
+  });
+
+  it('hands Octopus only a package built from main, by this workflow, on GitHub-hosted machines', () => {
+    const release = read('.github/workflows/release.yml');
+    expect(release).toMatch(/gh attestation verify slancio-build\.tgz[^\n]*--source-ref refs\/heads\/main/);
+    expect(release).toMatch(/gh attestation verify slancio-build\.tgz[^\n]*--deny-self-hosted-runners/);
+  });
+
+  it('installs only the Cloudflare tool on the deploy machine, and gives the token only to that tool', () => {
+    const deployPkg = JSON.parse(read('deploy/package.json'));
+    const root = JSON.parse(read('package.json'));
+    expect(Object.keys(deployPkg.dependencies ?? {})).toEqual(['wrangler']);
+    expect(deployPkg.devDependencies).toBeUndefined();
+    // Dependabot updates both in one pull request (the wrangler group). If they ever differ, bring the deploy copy along:
+    //   npm --prefix deploy install --ignore-scripts --save-exact wrangler@<the project's version>
+    expect(deployPkg.dependencies.wrangler, 'deploy with the same wrangler the project builds with').toBe(
+      root.devDependencies.wrangler,
+    );
+    expect(deployPkg.overrides, 'the deploy tool gets the same security overrides as the project').toEqual(
+      root.overrides,
+    );
+    // What actually gets installed: the lockfile (regenerate with `npm --prefix deploy install --ignore-scripts`).
+    const lock = JSON.parse(read('deploy/package-lock.json')).packages;
+    expect(lock['node_modules/wrangler']?.version).toBe(root.devDependencies.wrangler);
+    for (const [name, version] of Object.entries(root.overrides as Record<string, string>))
+      for (const [path, p] of Object.entries(lock as Record<string, { version?: string }>))
+        if (path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`))
+          expect(p.version, path).toBe(version);
+    // npm reads deploy/.npmrc (not the project's) when installing there.
+    expect(read('deploy/.npmrc')).toMatch(/^ignore-scripts=true$/m);
+    expect(read('deploy/.npmrc')).toMatch(/^engine-strict=true$/m);
+    const script = read('scripts/octopus-deploy.sh');
+    expect(script).toMatch(/npm ci --prefix deploy /);
+    expect(script).not.toMatch(/^\s*npm ci(?! --prefix deploy)/m);
+    expect(script, 'the token must not be in the whole script environment').not.toMatch(
+      /export[^\n]*CLOUDFLARE_API_TOKEN/,
+    );
+    // Command tracing prints each command with the token in it; exporting puts the token in every command's
+    // environment. Each way of switching either on is checked anywhere in the script (after ; or inside if too),
+    // in any of the command's flags up to the end of that command.
+    const flags = String.raw`[^;&|\n]*\s-[a-zA-Z]*`;
+    expect(script, 'no set -x or set -a, in any flag mix such as -Eeux or -e -x').not.toMatch(
+      new RegExp(String.raw`\bset\b${flags}[xa]`),
+    );
+    expect(script, 'no set -o xtrace or set -o allexport').not.toMatch(
+      new RegExp(String.raw`\bset\b${flags}o\s+(?:xtrace|allexport)\b`),
+    );
+    expect(script, 'no declare or typeset with an x flag, such as -x, -rx, -gx or -i -x').not.toMatch(
+      new RegExp(String.raw`\b(?:declare|typeset)\b${flags}x`),
+    );
+    expect(script, 'the first line does not run bash with -x').not.toMatch(/^#![^\n]*\s-[a-zA-Z]*x/);
+    expect(script, 'the database id goes only to the config step').not.toMatch(/export[^\n]*SLANCIO_D1_ID/);
+    expect(script).toMatch(/CLOUDFLARE_API_TOKEN="\$token"[^\n]*deploy\/node_modules\/\.bin\/wrangler deploy/);
+    const release = read('.github/workflows/release.yml');
+    expect(release).toContain('deploy/package.json deploy/package-lock.json');
+  });
+
+  it("switches off Cloudflare's automatic per-request logs, which can record the sign-in token and email", () => {
+    const cfg = JSON.parse(read('wrangler.jsonc').replace(/^\s*\/\/.*$/gm, ''));
+    type Observability = { observability?: { enabled?: boolean; logs?: { invocation_logs?: boolean } } };
+    for (const c of [cfg, ...Object.values(cfg.env ?? {})] as Observability[]) {
+      expect(c.observability?.enabled).toBe(true); // the Worker's own one-line refusal logs stay
+      expect(c.observability?.logs?.invocation_logs).toBe(false);
+    }
+  });
+
+  it('pins every GitHub Action to a full commit', () => {
+    for (const file of readdirSync('.github/workflows')) {
+      for (const [, ref] of read(`.github/workflows/${file}`).matchAll(/uses:\s*\S+@(\S+)/g))
+        expect(ref, `${file}: ${ref}`).toMatch(/^[a-f0-9]{40}$/);
+    }
+  });
+
+  it('updates the deploy copy of wrangler in the same pull request as the project’s, so the two always match', () => {
+    // One npm entry covers / and /deploy; wrangler is its own group, one pull request across both folders
+    // (group-by: dependency-name), and the minor-and-patch group leaves it out. The wrangler test above still fails
+    // any change where the two differ.
+    const y = read('.github/dependabot.yml');
+    const entry = npmEntries(y).find((e) => /directories:/.test(e)) ?? '';
+    expect(entry).toMatch(/directories: \["\/", "\/deploy"\]/);
+    expect(entry).toMatch(/\n {6}wrangler:\n {8}patterns: \["wrangler"\]\n {8}group-by: dependency-name\n/);
+    expect(entry).toMatch(
+      /\n {6}minor-and-patch:\n {8}update-types: \[minor, patch\]\n {8}exclude-patterns: \["wrangler"\]\n/,
+    );
+    // The wrangler group comes first: Dependabot puts an update in the first group it matches.
+    expect(entry.indexOf('      wrangler:')).toBeLessThan(entry.indexOf('      minor-and-patch:'));
+  });
+
+  it('keeps every npm folder Dependabot updates outside .github/, where it is allowed to open pull requests', () => {
+    // GitHub refuses Dependabot's npm pull requests that change files under .github/ (only GitHub Actions
+    // updates may), so a locked tool kept there would silently stop getting updates.
+    // Every npm entry is found (however it is written), and each names at least one folder: none can drop out unseen.
+    const y = read('.github/dependabot.yml');
+    expect(npmEntries(y)).toHaveLength([...y.matchAll(/package-ecosystem:\s*["']?npm["']?\s*$/gm)].length);
+    for (const e of npmEntries(y)) expect(npmFolders([e]), e).not.toEqual([]);
+    const dirs = npmFolders();
+    expect(dirs.length).toBeGreaterThan(1);
+    for (const dir of dirs) {
+      expect(dir, dir).not.toMatch(/^\/?\.github(\/|$)/);
+      const folder = `.${dir}`.replace(/\/$/, '');
+      expect(() => read(`${folder}/package.json`), `${dir} has a package.json`).not.toThrow();
+      expect(() => read(`${folder}/package-lock.json`), `${dir} has a package-lock.json`).not.toThrow();
+    }
+  });
+
+  it('keeps a quick smoke run: a key browser test tagged @smoke in each area, run by npm run e2e:smoke', () => {
+    expect(JSON.parse(read('package.json')).scripts['e2e:smoke']).toBe(
+      'npm run build && playwright test --grep @smoke',
+    );
+    const tagged = readdirSync('e2e').filter(
+      (f) => f.endsWith('.spec.ts') && read(`e2e/${f}`).includes("tag: '@smoke'"),
+    );
+    for (const area of ['today', 'workout', 'study', 'dietL6', 'plan', 'settings', 'goals', 'social', 'you-strava'])
+      expect(tagged, area).toContain(`${area}.spec.ts`);
+    expect(tagged.length).toBeGreaterThanOrEqual(25);
+  });
+
+  it('runs CI once per change: on every pull request, and on pushes to main only', () => {
+    const on = read('.github/workflows/ci.yml').match(/^on:\n((?: {2}.*\n)+)/m)?.[1];
+    expect(on).toBe('  push:\n    branches: [main]\n  pull_request:\n');
+  });
+
+  it('CodeQL and the dependency audit also run on a weekly schedule, so unchanged code meets new advisories', () => {
+    // One day a week, at a set hour, off the busy top of the hour (minute 1-59).
+    const weekly = (file: string) => {
+      const cron = read(`.github/workflows/${file}`).match(/^ {2}schedule:\n {4}- cron: '(\d+) (\d+) \* \* ([0-6])'$/m);
+      return cron !== null && Number(cron[1]) >= 1 && Number(cron[1]) <= 59 && Number(cron[2]) <= 23;
+    };
+    expect(weekly('codeql.yml'), 'codeql.yml runs weekly').toBe(true);
+    // The weekly audit runs exactly the audit commands CI runs on every change, not a weaker copy.
+    const audits = [...read('.github/workflows/ci.yml').matchAll(/^\s+(npm audit (?!signatures)\S.*)$/gm)].map(
+      (m) => m[1],
+    );
+    expect(audits).toEqual(['npm audit --audit-level=high', 'npm audit --prefix deploy --audit-level=high']);
+    const lines = (file: string) =>
+      read(`.github/workflows/${file}`)
+        .split('\n')
+        .map((line) => line.trim());
+    // `run: <command>` on one line, or the command alone on a line of a `run: |` block.
+    const runs = (file: string, a: string) => lines(file).some((l) => l === a || l === `run: ${a}`);
+    const scheduled = readdirSync('.github/workflows').filter(
+      (file) => weekly(file) && audits.every((a) => runs(file, a ?? '')),
+    );
+    expect(scheduled, 'a weekly workflow runs both audits').toHaveLength(1);
+    // Nothing quietly switches it off: no failure ignored, and no condition except "keep going when one audit fails".
+    const audit = read(`.github/workflows/${scheduled[0]}`);
+    expect(audit).not.toMatch(/continue-on-error|\|\|\s*true/);
+    const conditions = [...audit.matchAll(/^\s*if:\s*(.*)$/gm)].map((m) => m[1]);
+    const keepGoing = ['$', '{{ !cancelled() }}'].join('');
+    expect(
+      conditions.every((c) => c === keepGoing),
+      `conditions: ${conditions.join(', ')}`,
+    ).toBe(true);
+  });
+
+  it('type-checks the tests: the root tsconfig.json names every project `npm run check` checks, tests included', () => {
+    const check: string = JSON.parse(read('package.json')).scripts.check;
+    const checked = [...check.matchAll(/tsc --noEmit -p (\S+)/g)].map((m) => `./${m[1]}`).sort();
+    const refs = (JSON.parse(read('tsconfig.json')).references as { path: string }[]).map((r) => r.path).sort();
+    expect(checked).toContain('./tsconfig.test.json');
+    expect(refs).toEqual(checked);
+    // Every test file is in the test project.
+    expect(JSON.parse(read('tsconfig.test.json')).include).toContain('test');
+  });
+});

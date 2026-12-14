@@ -1,5 +1,6 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
+import { goTab } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -15,7 +16,10 @@ const scrolledDown = async (page: Page): Promise<void> => {
 };
 const atTop = (page: Page) => expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
-test('Create my plan opens Today at the top, however far down the button was', async ({ browser, baseURL }) => {
+test('Create my plan opens Today at the top, however far down the button was', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'scrolltopa@example.com');
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -45,7 +49,7 @@ test("Done on an area's set-up card shows that tab from its top", async ({ brows
   await page.getByRole('button', { name: 'Build my plan' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   const card = page.getByRole('region', { name: 'Set up Study' });
   await expect(card).toBeVisible();
   await scrolledDown(page);

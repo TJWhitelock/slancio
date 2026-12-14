@@ -52,6 +52,9 @@ small,.muted{color:var(--ink2);font-size:var(--t2)}
 #app:has(> .topbar){padding-top:0}
 /* What is scrolled into view (the focus moving to it, a link to it) stops below the bar, not under it. */
 html:has(#app > .topbar){scroll-padding-top:calc(60px + env(safe-area-inset-top))}
+/* On You, below the bar and its stuck tabs as well: the tabs are at least 57px, or their icon (22px), gap (4px), one
+   line of caption and border with large text (13 Dec), and 9px to spare. */
+html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,calc(27px + 1.4 * var(--t-cap))) + 9px)}
 .a-today{--area:var(--plan)}
 .a-gym{--area:var(--train)}
 .a-study{--area:var(--study)}
@@ -157,6 +160,10 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 /* Segmented: on the fill, the choice on a white thumb that slides to it. 36 tall inside a 44 track. */
 .seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:var(--r-ctl);padding:4px;gap:0}
 .seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:9px;padding:var(--s2);font-weight:400;font-size:var(--t-sub);color:var(--ink2);min-height:36px}
+/* 36 to look at, 44 to tap (combined review, 14 Dec): the tap area takes in the bar's 4px above and below, only in a
+   one-row bar (a wrapped one would reach into the next row; .tap bars are 44 already). */
+.seg.thumb:not(.tap) button::after{content:"";position:absolute;inset:-4px 0}
+:is(.daysbox .seg.days,.macbox .seg.sm,.cardiobox .seg) button::after{display:none}
 .seg button.on{color:var(--ink);font-weight:600}
 /* Schedule's seven days: when they no longer fit one row at 44px each (a small phone or large text; measured in em,
    so it follows the text size), they go two rows, and the chosen day is filled rather than a sliding thumb. */
@@ -187,6 +194,9 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 .row .time{font-size:var(--t-cap);color:var(--ink2);font-weight:600;font-variant-numeric:tabular-nums}
 .row .lead{flex:none;width:24px;display:grid;place-items:center}
 .row .val{flex:0 1 auto;min-width:0;max-width:45%;color:var(--ink2);font-size:var(--t-sub);text-align:right;overflow-wrap:break-word}
+/* Exercise's This week: a count never breaks a letter a line (13 Dec, 320px with large text): it may wrap between
+   words ("0 of" / "3") at the largest sizes, never inside one. */
+.thisweek .row .val{min-width:min-content;overflow-wrap:normal}
 .rowb > svg.ic{flex:none;color:var(--ink-3)}
 .rowb.bad .what{color:var(--bad)}
 .rowb .mark svg{display:block;width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
@@ -230,7 +240,7 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
    under the status bar; the body scrolls under the header. */
 /* The scrim takes no pan (the page behind must not scroll) but still lets people pinch to zoom; the grabber and
    header take no touch gestures at all, as they are dragged. */
-.sheet{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;z-index:10;overscroll-behavior:contain;touch-action:pinch-zoom}
+.sheet{position:fixed;inset:var(--kbt,0px) 0 var(--kb,0px);display:none;align-items:flex-end;justify-content:center;z-index:10;overscroll-behavior:contain;touch-action:pinch-zoom}
 .sheet.on{display:flex}
 /* The scrim is a layer of its own, so a drag fades it by opacity (--scrim, set by frame.tsx) without repainting. */
 .sheet::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.4);opacity:var(--scrim,1);transition:opacity var(--scrim-t,var(--d2)) var(--ease-out);animation:fade var(--d2) var(--ease-out)}
@@ -239,8 +249,8 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 .sheet.out::before{animation:fadeout var(--d2) var(--ease-in-out) forwards}
 .sheet.out .in{animation:down var(--d2) var(--ease-in-out) forwards}
 @keyframes down{to{transform:translateY(100%)}}
-.sheet .in{position:relative;background:var(--surface);box-shadow:var(--e2);width:100%;max-width:520px;border-radius:var(--r-sheet) var(--r-sheet) 0 0;display:flex;flex-direction:column;max-height:60dvh;overflow:hidden;animation:up var(--d3) var(--ease-out)}
-.sheet .in:has(> .spage.full){height:calc(100dvh - env(safe-area-inset-top) - 12px);max-height:none}
+.sheet .in{position:relative;background:var(--surface);box-shadow:var(--e2);width:100%;max-width:520px;border-radius:var(--r-sheet) var(--r-sheet) 0 0;display:flex;flex-direction:column;max-height:min(60dvh,100%);overflow:hidden;animation:up var(--d3) var(--ease-out)}
+.sheet .in:has(> .spage.full){height:min(calc(100dvh - env(safe-area-inset-top) - 12px),calc(100% - 12px));max-height:none}
 @keyframes up{from{transform:translateY(100%)}}
 .sheet .grab{flex:none;height:13px;display:flex;justify-content:center;align-items:flex-end;touch-action:none;cursor:grab}
 .sheet .grab::before{content:"";width:36px;height:5px;border-radius:var(--r-full);background:var(--ink-3);opacity:.5}
@@ -362,10 +372,19 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 #tabs button.on{color:var(--ink)}
 #tabs button.on svg{stroke-width:2.4;color:var(--accent)}
 /* You's tab: the person's initial in a 24px circle on the fill, filled with the accent when it is the open tab. */
-#tabs .avt{width:24px;height:24px;border-radius:var(--r-full);background:var(--fill);color:var(--ink);display:grid;place-items:center;font-size:11px;line-height:1;font-weight:700}
+#tabs .avt{position:relative;width:24px;height:24px;border-radius:var(--r-full);background:var(--fill);color:var(--ink);display:grid;place-items:center;font-size:11px;line-height:1;font-weight:700}
 #tabs .avt svg{width:18px;height:18px;stroke-width:1.9}
 #tabs button.on .avt{background:var(--accent);color:var(--accent-ink)}
 #tabs button.on .avt svg{color:var(--accent-ink)}
+/* A follow request to answer: a dot on the Home tab's house (layout D; requests are at the top of Feed). */
+#tabs .tabic{position:relative;display:grid;place-items:center}
+/* Home's dot sits on the house's corner (the owner, 13 Dec: it looked far off), not out at the box's edge. */
+#tabs .tabic .tabdot{top:1px;right:1px;width:9px;height:9px}
+#tabs .avt{overflow:visible}
+#tabs .avt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#tabs button.on .avt:has(img){box-shadow:0 0 0 2px var(--accent)}
+#tabs .tabdot{position:absolute;top:-2px;right:-3px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
+#tabs button.on .tabdot{background:var(--ink)}
 /* Bars are the page colour at 86%, blurred, where the browser can mix colours; elsewhere they stay solid. */
 @supports (color:color-mix(in srgb,red 50%,blue)){
 #tabs,.navbar,.wdock,#wip{background:color-mix(in srgb,var(--bar) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(20px);backdrop-filter:saturate(1.6) blur(20px)}
@@ -431,8 +450,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
   #tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
-  #app > .youtabs{margin-left:0;margin-right:0}
+  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
+  /* As wide as the bar, so nothing scrolls past at its sides once stuck; the buttons stay where they were. */
+  #app > :is(.youtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
   #app.v-more{columns:1;max-width:640px}
   #app.v-workout{display:flex;columns:auto;max-width:520px}
   .sheet{align-items:center}
@@ -605,15 +625,6 @@ body:has(.fab):has(#wip) #toast{bottom:calc(190px + env(safe-area-inset-bottom))
 .lifts .lb{grid-area:b;text-align:right;font-weight:600}
 .lifts .lu{grid-area:u;text-align:right;font-size:var(--t2);color:var(--ink2)}
 .spark polyline{fill:none;stroke:var(--train);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.dgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(14px,1fr));gap:4px}
-.dgrid li,.dkey i{aspect-ratio:1;border-radius:3px;position:relative}
-.dgrid .on,.dkey .on{background:var(--plan)}
-.dgrid :is(.missed,.none),.dkey :is(.missed,.none){background:var(--line);box-shadow:inset 0 0 0 1px var(--ink2)}
-.dgrid .today,.dkey .today{box-shadow:inset 0 0 0 2px var(--plan)}
-.dgrid .today::after,.dkey .today::after{content:"";position:absolute;inset:35%;border-radius:50%;background:var(--plan)}
-.dkey{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--t1);color:var(--ink2)}
-.dkey li{display:flex;align-items:center;gap:6px}
-.dkey i{display:block;width:12px}
 .chart .lname{font-weight:600;stroke:var(--card);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
 .studytime{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .studytime h3{margin:0}
@@ -825,7 +836,7 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 :is(.todayhero,.tabhero) .herotext{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--s1)}
 :is(.todayhero,.tabhero) .over.hl{color:var(--accent)}
 :is(.todayhero,.tabhero) h2.daytitle{margin:0;font-size:var(--t-title2);font-weight:700;line-height:calc(28 / 22);letter-spacing:-.015em;overflow-wrap:anywhere}
-:is(.todayhero,.tabhero) :is(.hsub,.examline){margin:0;color:var(--ink2);font-size:var(--t-sub);line-height:calc(20 / 15)}
+:is(.todayhero,.tabhero) .hsub{margin:0;color:var(--ink2);font-size:var(--t-sub);line-height:calc(20 / 15)}
 .todayhero .ringbtn{border:0;background:transparent;padding:0;border-radius:50%;flex:none}
 .todayhero .dayring .mid b{font-size:calc(.9375rem*var(--fs));letter-spacing:0}
 .todayhero .dayring .mid span{font-size:var(--t-cap)}
@@ -905,7 +916,6 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
   .timeline :is(.row,.rowbtn) > .at{flex:1 0 100%;width:auto;padding-left:36px}
   .timeline > .row.next{--inset:calc(36px + var(--s4))}
 }
-.dayrows{margin-top:calc(var(--s8) - var(--s3))}
 .textbtn.back{display:inline-flex;align-items:center;gap:2px;padding-left:0}
 /* The timeline: a 44px time column, the tick or a dot, then the title; the line between rows starts at the title. */
 /* The time column grows with the text size (44px at the default), so "07:00" never spills out of it. */
@@ -1133,7 +1143,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){.dragghost{transition:none}}
 .cphero > p.hsub{margin:0;color:var(--ink2);font-size:var(--t-sub);line-height:calc(20 / 15)}
 /* Phase L5: study plans each have a shade (lib/studyview.ts SHADE_NAMES): 3:1 or more on the card, the page and the
-   fill, light and dark (test/studyui-L5.test.ts). .sh0 is the Study colour. */
+   fill, light and dark (test/study/study-screens.test.ts). .sh0 is the Study colour. */
 :root{--sh0:#5d45b8;--sh1:#7b5fd0;--sh2:#0e7482;--sh3:#b3471c;--sh4:#2f5bc7;--sh5:#8a5a00}
 :root[data-mode="dark"]{--sh0:#a993f5;--sh1:#cdbdff;--sh2:#5cc8d6;--sh3:#f2936b;--sh4:#7fa2f5;--sh5:#e6b955}
 @media (prefers-color-scheme: dark){:root:not([data-mode]){--sh0:#a993f5;--sh1:#cdbdff;--sh2:#5cc8d6;--sh3:#f2936b;--sh4:#7fa2f5;--sh5:#e6b955}}
@@ -1179,6 +1189,10 @@ ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-te
 .youprof.yme{flex-direction:column;align-items:stretch;gap:var(--s3)}
 .youhead{display:flex;align-items:center;gap:var(--s4);min-width:0}
 .yme .youhead .av{width:64px;height:64px;font-size:var(--t-title1)}
+/* Your picture on You opens Profile picture (13 Dec): a button the size of the photo, with a camera badge. */
+.youpic{position:relative;flex:none;padding:0;border:0;background:none;border-radius:var(--r-full);min-width:var(--tap);min-height:var(--tap)}
+.youpic .camb{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:var(--r-full);background:var(--surface);color:var(--ink);display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+.youpic .camb svg.ic{width:15px;height:15px}
 .yme .yhandle{font-size:var(--t-sub);color:var(--ink2)}
 .yme .youhead b{font-size:var(--t-title2)}
 .ycounts{display:flex;flex-wrap:wrap;column-gap:var(--s4);row-gap:0;align-items:center}
@@ -1186,11 +1200,29 @@ ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-te
 .yme .ycount b{color:var(--ink);font-weight:600;font-size:inherit}
 button.ycount{cursor:pointer}
 /* Progress | Activity | Logbook: the icon over the name, a line under the one open, across the page's width. */
-.youtabs{display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line)}
-.youtabs button{position:relative;flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:none;color:var(--ink2);font-size:var(--t-cap);font-weight:400}
+/* You (13 Dec): the bar and its tabs read as one block (no line between), and the tabs stay right under the bar once
+   scrolled to. --youbar-h is the bar's height, worked out as .topbar lays itself out (border-box: at least 51px,
+   holding the notch area and then the taller of a 44px icon button and a one-line title at 1.3 line height), so the
+   tabs touch it with a notch area or large text too. Keep the two in step. */
+:root{--youbar-h:max(51px,calc(env(safe-area-inset-top) + max(44px,1.3 * var(--t-title2))))}
+.topbar.a-you{border-bottom:0}
+.youtabs{position:sticky;top:var(--youbar-h);z-index:3;display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line);background:var(--bar)}
+.youtabs button{position:relative;flex:1;padding:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:none;color:var(--ink2);font-size:var(--t-cap);font-weight:400}
 .youtabs button svg.ic{width:22px;height:22px}
 .youtabs button.on{color:var(--ink);font-weight:600}
 .youtabs button.on::after{content:"";position:absolute;left:12%;right:12%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+/* Layout D (13 Dec): Home's and Track's segments, stuck under the top bar as one block with it (as You's tabs are). */
+#app:has(> .segtabs) > .topbar{border-bottom:0}
+.segtabs{position:sticky;top:var(--youbar-h);z-index:3;display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line);background:var(--bar)}
+.segtabs button{position:relative;flex:1;min-width:0;padding:0 var(--s1);min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:none;color:var(--ink2);font-size:min(var(--t-cap),4.2vw);line-height:1.2;font-weight:400;overflow-wrap:break-word;hyphens:auto;text-align:center}
+.segtabs button svg.ic{width:22px;height:22px}
+.segtabs button.on{color:var(--ink);font-weight:600}
+.segtabs button.on::after{content:"";position:absolute;left:12%;right:12%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.segtabs .segi{position:relative;display:grid;place-items:center}
+.segtabs.plain button{min-height:48px}
+.segtabs .segdot{position:absolute;top:0;right:-10px;width:8px;height:8px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
+html:has(#app > .segtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,calc(27px + 1.4 * var(--t-cap))) + 9px)}
+html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48px,calc(16px + 1.2 * var(--t-cap))) + 9px)}
 /* Activity: a dot in the area's colour for each thing done. */
 .yact{display:flex;flex-direction:column;gap:var(--s2)}
 .yempty{margin:0;color:var(--ink2);font-size:var(--t-sub)}
@@ -1217,11 +1249,42 @@ button.ycount{cursor:pointer}
 .trends12 .spark{flex:none;width:88px;height:28px}
 .trends12 .spark polyline{fill:none;stroke:var(--c);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:359px){.trends12 .spark{width:56px}}
-/* Social, stage 1: Friends' dot on Today's bar, people's initials and rows, the search box, and a profile before
+/* Social, stage 1: Friends' dot on You's bar, people's initials and rows, the search box, and a profile before
    approval. */
 .topbar .iconbtn{position:relative}
 .tbdot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:var(--r-full);background:var(--accent);box-shadow:0 0 0 2px var(--bar)}
 .av{flex:none;display:grid;place-items:center;border-radius:var(--r-full);font-weight:700}
+/* Friends, stage 3: Feed | People tabs, posts, kudos and comments. */
+.postgrp{display:flex;flex-direction:column;gap:var(--s3)}
+.post{display:flex;flex-direction:column;gap:var(--s2)}
+.posthead,.postbody{display:flex;align-items:center;gap:var(--s3);min-width:0}
+.posthead .lbl,.postbody .lbl,.comment .lbl{display:flex;flex-direction:column;min-width:0;flex:1}
+.postbody{align-items:flex-start}
+.postbody .adot{margin-top:7px}
+.postbody b{font-size:var(--t-head)}
+.post small,.comment small{color:var(--ink2);font-size:var(--t-cap)}
+.postacts{display:flex;gap:var(--s1);margin:0 calc(-1 * var(--s2)) calc(-1 * var(--s2))}
+.postact{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);min-width:var(--tap);padding:0 var(--s2);border:0;background:none;color:var(--ink);font-size:var(--t-sub);font-weight:600}
+.postact svg.ic{width:20px;height:20px}
+.heart{fill:none;stroke:var(--accent);stroke-width:1.8}
+.heart.on{fill:var(--accent)}
+.linkrow{min-height:var(--tap);border:0;background:none;padding:0;text-align:left;color:var(--ink2);font-size:var(--t-sub)}
+.linkrow b{color:var(--ink);font-weight:600}
+.comments{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.comment{display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s2) 0}
+.comment b{font-weight:600}
+.composer{display:flex;gap:var(--s2);align-items:center}
+.composer input{flex:1;min-width:0;min-height:var(--tap)}
+/* A profile picture covers the letter, which shows if it can't load. */
+.av{position:relative;overflow:hidden}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.picrow{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.picrow .acts{display:flex;gap:var(--s2);flex-wrap:wrap}
+.picrow input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* The file input is hidden inside its label: the label shows the keyboard focus, and looks unavailable while busy. */
+.picrow label.btn{position:relative}
+.picrow label.btn:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.picrow label.btn.busy{opacity:.5;pointer-events:none}
 .av.sm{width:40px;height:40px;font-size:var(--t-head);background:var(--accent-soft);color:var(--ink)}
 .av.big{width:88px;height:88px;font-size:var(--t-display);background:var(--accent-soft);color:var(--ink)}
 .frprof{margin-top:var(--s3)}
@@ -1233,6 +1296,19 @@ button.ycount{cursor:pointer}
 .frfind input[type=search]{-webkit-appearance:none;appearance:none;background:var(--fill);border:0;border-radius:var(--r-ctl);padding:var(--s3) var(--s3) var(--s3) calc(var(--s3) + 28px);min-width:0;width:100%;min-height:var(--tap);font-size:max(var(--t3),16px);color:var(--ink)}
 .frrow .lbl{min-width:0}
 .frbtns{display:flex;gap:var(--s2);flex:none}
+/* Feed's Notifications page (13 Dec, like Strava's): a face, a bold title, a line and when; new ones shaded. */
+.ntlist{margin:var(--s2) calc(-1 * var(--s2)) 0;padding:0;list-style:none}
+.ntlist:focus{outline:none}
+.ntlist li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:var(--s2);border-radius:var(--r-card)}
+.ntlist li + li{margin-top:2px}
+.ntlist li.new{background:var(--accent-soft)}
+.ntlist li.new .av{background:var(--surface)}
+.ntrow{flex:1 1 220px;min-width:0;min-height:var(--tap);display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s1);border:0;background:none;color:inherit;text-align:left;font:inherit}
+.ntrow .av{flex:none;width:44px;height:44px;font-size:var(--t3);background:var(--accent-soft);color:var(--ink)}
+.ntrow .lbl{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:break-word}
+.ntrow b{font-size:var(--t3);font-weight:700}
+.ntrow small{color:var(--ink2);font-size:var(--t-cap)}
+.ntlist .frbtns{margin-left:calc(44px + var(--s3) + var(--s1))}
 /* A request's two buttons go under the name when the row is too narrow for both and the name (320px). */
 .frwrap{flex-wrap:wrap}
 .frwrap .lbl{flex:1 1 5em;min-width:5em}
@@ -1244,8 +1320,7 @@ button.ycount{cursor:pointer}
 .frhead h2{max-width:100%;margin-top:var(--s2);font-size:var(--t-title2)}
 .frhead > span:last-child{max-width:100%;color:var(--ink2)}
 .frlocked{margin-top:var(--s4)}
-.frnote,.frhint{display:block;margin-top:var(--s4)}
-.frhint{margin-top:var(--s2);color:var(--ink2)}
+.frhint{display:block;margin-top:var(--s2);color:var(--ink2)}
 .frnone{margin:0;color:var(--ink2);font-size:var(--t-sub)}
 .athandle{position:relative;display:flex;align-items:center}
 .athandle > span{position:absolute;left:var(--s3);color:var(--ink2);font-size:max(var(--t3),16px);pointer-events:none}
@@ -1259,3 +1334,30 @@ button.ycount{cursor:pointer}
 .frrows > li{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
 .frrows small{color:var(--ink2)}
 .frtops{list-style:none;margin:0;padding:0;color:var(--ink2);font-size:var(--t-sub)}
+
+/* Today (combined review, 14 Dec): the notices row, thin wake/work/bed lines, the first-run card, set-up placeholders. */
+.notices{display:flex;flex-direction:column;gap:var(--s3)}
+.noticerow{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:var(--tap);padding:0 var(--s4);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);font:inherit;font-size:var(--t-sub);text-align:left;cursor:pointer}
+.noticerow .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noticerow .more{flex:none;color:var(--ink2)}
+.noticerow .act{flex:none;color:var(--accent);font-weight:600}
+.noticecards{display:flex;flex-direction:column;gap:var(--s3)}
+.row.info.anchor{min-height:var(--tap)}
+.row.info.anchor .rowbtn{padding-block:var(--s1)}
+.row.info.anchor .what{font-size:var(--t-sub)}
+.row.info.anchor small{font-size:var(--t-cap)}
+.firstrun{display:flex;flex-direction:column;gap:var(--s3)}
+.firstrun .over,.firstrun .daytitle{margin:0}
+.supbar{display:flex;gap:var(--s1)}
+.supbar i{flex:1;height:5px;border-radius:var(--rf);background:var(--fill-2)}
+.supbar i.on{background:var(--good)}
+.row.placeholder .what{color:var(--ink2)}
+.wscore{margin:0;font-size:var(--t-head);font-weight:600;color:var(--ink)}
+/* Reminders while checking (combined review, 14 Dec): shown at once, greyed, nothing to tap yet. */
+.checking :is(ul,h2){opacity:.45}
+/* Privacy's summary (combined review, 14 Dec): five rows, what then the answer. */
+.privsum{margin:0;display:flex;flex-direction:column}
+.privsum > div{display:grid;gap:2px;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.privsum > div:first-child{border-top:0;padding-top:0}
+.privsum dt{font-weight:600;font-size:var(--t-sub)}
+.privsum dd{margin:0;color:var(--ink2);font-size:var(--t-sub)}

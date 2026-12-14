@@ -1,0 +1,292 @@
+// Settings: reminder notifications on this phone, in the morning, the evening and at meals chosen.
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { TimeField } from '../../components/pickers.tsx';
+import {
+  anyOn,
+  EVENING,
+  type FriendSwitch,
+  friendsOf,
+  loadReminders,
+  MEAL_AT,
+  type MealSlot,
+  MORNING,
+  NONE,
+  type Reminders,
+  type ReminderState,
+  type SaveResult,
+  saveReminders,
+  testReminder,
+  watchReminders,
+} from '../../lib/notify.ts';
+import { toast } from '../../lib/ui.ts';
+
+import { NavBar } from '../../components/NavBar.tsx';
+
+const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
+  unsupported: 'This browser can’t show reminders. Try Slancio in Chrome, Edge, Firefox or Safari.',
+  install:
+    'On iPhone and iPad, reminders only work once Slancio is on your Home Screen. In Safari, tap Share, then Add to Home Screen, then open Slancio from there and come back to this page.',
+  'off-site': 'Reminders are not set up on this Slancio yet. The person who runs it can switch them on.',
+  blocked:
+    'Notifications are switched off for Slancio on this phone. Allow them in your phone’s or browser’s settings for this site, then come back to this page.',
+  error: 'Couldn’t reach Slancio to check your reminders. Check your signal and try again.',
+};
+
+const ROWS: { k: 'morning' | 'evening'; t: string; d: string; at: string }[] = [
+  { k: 'morning', t: 'Morning', d: 'Your plan for today is ready', at: MORNING },
+  { k: 'evening', t: 'Evening', d: 'A minute to tick off today?', at: EVENING },
+];
+/** Meal reminders: the notification says only which meal it is. */
+const MEALS: { k: MealSlot; t: string; d: string }[] = [
+  { k: 'breakfast', t: 'Breakfast', d: 'Time for breakfast.' },
+  { k: 'lunch', t: 'Lunch', d: 'Time for lunch.' },
+  { k: 'snack', t: 'Snack', d: 'Time for a snack.' },
+  { k: 'dinner', t: 'Dinner', d: 'Time for dinner.' },
+];
+/** The meals with `slot` set to `at`, or taken out (null). */
+const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders => {
+  const meals = { ...r.meals };
+  if (at) meals[slot] = at;
+  else delete meals[slot];
+  return { morning: r.morning, evening: r.evening, meals, friends: r.friends };
+};
+/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
+const FRIENDS: { k: FriendSwitch; t: string; d: string }[] = [
+  { k: 'r', t: 'Follow requests', d: 'New follow request' },
+  { k: 'k', t: 'Kudos on your posts', d: 'New kudos' },
+  { k: 'c', t: 'Comments on your posts', d: 'New comment' },
+];
+/** The switches with `k` on or off, in their order. */
+const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
+  ...r,
+  friends: friendsOf(on ? r.friends + k : r.friends.replace(k, '')),
+});
+
+/** How long the check may take before the page says it couldn't (combined review, 14 Dec: never stuck on checking). */
+const CHECK_MS = 10_000;
+const checked = (): Promise<ReminderState> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    loadReminders(),
+    new Promise<ReminderState>((ok) => {
+      timer = setTimeout(() => ok({ k: 'error' }), CHECK_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+};
+
+export function Notify(): ReactNode {
+  const [st, setSt] = useState<ReminderState>({ k: 'loading' }),
+    [busy, setBusy] = useState(false),
+    // Only the latest check or save may set the page (polish review M2): an older check finishing late (or its time
+    // limit) never overwrites a newer state.
+    seq = useRef(0);
+  const check = (live: () => boolean = () => true): void => {
+    const n = ++seq.current;
+    void checked().then((s) => {
+      if (live() && n === seq.current) setSt(s);
+    });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: check only reads refs and setSt; it runs once, on opening
+  useEffect(() => {
+    let live = true;
+    const load = (): void => check(() => live);
+    load();
+    // Opened straight after a reload, the app may send the reminders again a moment later: read them afresh then.
+    const stop = watchReminders(load);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, []);
+  // Saves go one at a time, newest wins: the screen shows a change at once, and picking the hour and then the minutes
+  // quickly can't send an older time after a newer one.
+  const last = useRef<Extract<ReminderState, { k: 'ready' }> | null>(null),
+    want = useRef<Reminders | null>(null),
+    running = useRef(false);
+  const save = async (next: Reminders) => {
+    seq.current++;
+    if (st.k === 'ready' && !running.current) last.current = st;
+    want.current = next;
+    setSt({ k: 'ready', ...next });
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    let r: SaveResult = { k: 'not-saved' },
+      sent: Reminders | null = null;
+    while (want.current && want.current !== sent) {
+      sent = want.current;
+      r = await saveReminders(sent);
+      if (r.k !== 'ready') break;
+      last.current = r; // what the server now holds, to go back to if a later save fails
+    }
+    running.current = false;
+    setBusy(false);
+    want.current = null;
+    if (r.k === 'dismissed' || r.k === 'not-saved') {
+      // Nothing changed: put the switches back as they were.
+      if (last.current) setSt(last.current);
+      toast(
+        r.k === 'dismissed'
+          ? 'Notifications weren’t allowed, so reminders are still off. Switch one on to be asked again.'
+          : 'Couldn’t save your reminders. Check your signal and try again.',
+      );
+      return;
+    }
+    setSt(r);
+    if (r.k === 'ready') {
+      last.current = r;
+      toast(anyOn(r) ? 'Reminders saved.' : 'Reminders are off on this phone.');
+    }
+  };
+  // While checking, the reminders show at once, greyed and inert, so the page shows what it holds (combined review).
+  const checking = st.k === 'loading',
+    ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...NONE } : null;
+  return (
+    <>
+      <NavBar title="Reminders" />
+      <section className="card" aria-busy={checking}>
+        {/* Said outside the greyed rows, so a screen reader hears it (polish review M1). */}
+        {checking ? (
+          <p className="muted" role="status">
+            Checking this phone…
+          </p>
+        ) : null}
+        {ready ? (
+          <div className={checking ? 'checking' : undefined} inert={checking}>
+            <h2 className="over" id="ntf-day">
+              Your day
+            </h2>
+            <ul className="rows" aria-labelledby="ntf-day">
+              {ROWS.map((r) => {
+                const at = ready[r.k];
+                return (
+                  <li className="row ntf" key={r.k}>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      role="switch"
+                      aria-checked={!!at}
+                      aria-labelledby={`ntf-${r.k}`}
+                      aria-describedby={`ntf-${r.k}-d`}
+                      aria-busy={busy}
+                      onClick={() => void save({ ...ready, [r.k]: at ? null : r.at })}
+                    >
+                      <span className="lbl">
+                        <b id={`ntf-${r.k}`}>{r.t} reminder</b>
+                        <small id={`ntf-${r.k}-d`}>“{r.d}”</small>
+                      </span>
+                      <span className={`switch${at ? ' on' : ''}`} aria-hidden="true" />
+                    </button>
+                    {at ? (
+                      <TimeField
+                        lazy
+                        label={`${r.t} reminder time`}
+                        value={at}
+                        onChange={(v) => void save({ ...ready, [r.k]: v })}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <h2 className="over" id="ntf-meals">
+              Meal reminders
+            </h2>
+            <ul className="rows" aria-labelledby="ntf-meals">
+              {MEALS.map((r) => {
+                const at = ready.meals[r.k];
+                return (
+                  <li className="row ntf" key={r.k}>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      role="switch"
+                      aria-checked={!!at}
+                      aria-labelledby={`ntf-${r.k}`}
+                      aria-describedby={`ntf-${r.k}-d`}
+                      aria-busy={busy}
+                      onClick={() => void save(withMeal(ready, r.k, at ? null : MEAL_AT[r.k]))}
+                    >
+                      <span className="lbl">
+                        <b id={`ntf-${r.k}`}>{r.t} reminder</b>
+                        <small id={`ntf-${r.k}-d`}>“{r.d}”</small>
+                      </span>
+                      <span className={`switch${at ? ' on' : ''}`} aria-hidden="true" />
+                    </button>
+                    {at ? (
+                      <TimeField
+                        lazy
+                        label={`${r.t} reminder time`}
+                        value={at}
+                        onChange={(v) => void save(withMeal(ready, r.k, v))}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <h2 className="over" id="ntf-friends">
+              Friends
+            </h2>
+            <ul className="rows" aria-labelledby="ntf-friends">
+              {FRIENDS.map((r) => {
+                const on = ready.friends.includes(r.k);
+                return (
+                  <li className="row ntf" key={r.k}>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      role="switch"
+                      aria-checked={on}
+                      aria-labelledby={`ntf-f${r.k}`}
+                      aria-describedby={`ntf-f${r.k}-d`}
+                      aria-busy={busy}
+                      onClick={() => void save(withFriend(ready, r.k, !on))}
+                    >
+                      <span className="lbl">
+                        <b id={`ntf-f${r.k}`}>{r.t}</b>
+                        <small id={`ntf-f${r.k}-d`}>“{r.d}”</small>
+                      </span>
+                      <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {anyOn(ready) ? (
+              <button
+                type="button"
+                className="btn tonal"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  const ok = await testReminder();
+                  setBusy(false);
+                  toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
+                }}
+              >
+                Send a test
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <p role="status">{WHY[st.k as keyof typeof WHY]}</p>
+            {st.k === 'error' ? (
+              <button
+                type="button"
+                className="btn tonal"
+                onClick={() => {
+                  setSt({ k: 'loading' });
+                  check();
+                }}
+              >
+                Try again
+              </button>
+            ) : null}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

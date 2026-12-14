@@ -19,6 +19,7 @@ import {
   ui,
 } from '../lib/ui.ts';
 import { ChevronUp } from './icons.tsx';
+import { KEYBOARD_MOVED } from '../lib/keyboard.ts';
 
 /** Seconds of rest left. */
 const restLeft = (): number => Math.max(0, Math.ceil((rest.end - Date.now()) / 1000));
@@ -154,10 +155,17 @@ function aboveSheet(toast: HTMLElement | null): CSSProperties | undefined {
   // Where the sheet comes to rest: its slide-in or a drag moves it only for a moment.
   const y = new DOMMatrixReadOnly(getComputedStyle(box).transform).m42,
     top = box.getBoundingClientRect().top - y,
-    room = top - 8 - toast.offsetHeight;
+    // Where the screen starts while the page is scrolled up under the keyboard (keyboard.ts).
+    kbt = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kbt')) || 0,
+    room = top - kbt - 8 - toast.offsetHeight;
   // A full-height sheet leaves no room above it: the toast sits at the very top, narrow enough to clear the
   // sheet's header buttons at either end.
-  if (room < 8) return { top: 'calc(env(safe-area-inset-top) + 4px)', bottom: 'auto', maxWidth: 'calc(100% - 208px)' };
+  if (room < 8)
+    return {
+      top: 'calc(var(--kbt, 0px) + env(safe-area-inset-top) + 4px)',
+      bottom: 'auto',
+      maxWidth: 'calc(100% - 208px)',
+    };
   return { bottom: `${window.innerHeight - top + 8}px` };
 }
 
@@ -211,7 +219,12 @@ export function Toast(): ReactNode {
     const box = document.querySelector('#sheet .in');
     const ob = typeof ResizeObserver === 'undefined' || !box ? null : new ResizeObserver(place);
     if (box) ob?.observe(box);
-    return () => ob?.disconnect();
+    // And if the sheet moves for the keyboard without changing height.
+    window.addEventListener(KEYBOARD_MOVED, place);
+    return () => {
+      ob?.disconnect();
+      window.removeEventListener(KEYBOARD_MOVED, place);
+    };
   }, [sheet, msg]);
   // Ctrl+Z (Cmd+Z on a Mac) runs the Undo on show, from anywhere; not inside a box being typed in, where it undoes
   // the typing.

@@ -2,6 +2,7 @@
 // and never leaves the app; the address names the page, so a reload stays put; each tab keeps its scroll; Settings
 // closes with Done and gives the focus back; old links still open the right tab.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { goTab, here } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 async function open(browser: Browser, baseURL: string, user = 'nav@example.com'): Promise<Page> {
@@ -20,7 +21,8 @@ async function open(browser: Browser, baseURL: string, user = 'nav@example.com')
   return page;
 }
 const title = (p: Page, name: string) => p.getByRole('heading', { level: 1, name, exact: true });
-const current = (p: Page) => p.locator('#tabs button[aria-current="page"]');
+// Layout D: where you are is the segment chosen (or You).
+const current = (p: Page) => here(p);
 /** You's tab and the gear in its top bar (the owner's navigation, 11 Dec: You was a layer behind an initial button). */
 const youTab = (p: Page) => p.locator('#tabs').getByRole('button', { name: 'You', exact: true });
 const gear = (p: Page) => p.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true });
@@ -37,7 +39,10 @@ const goBack = (p: Page) => p.evaluate(() => history.back());
 const settingsDepth = (p: Page) => p.evaluate(() => (history.state as { sd?: number } | null)?.sd ?? 0);
 const scrollY = (p: Page) => p.evaluate(() => Math.round(window.scrollY));
 
-test('Back closes the sheet, then the page, then Settings, and stays in the app', async ({ browser, baseURL }) => {
+test('Back closes the sheet, then the page, then Settings, and stays in the app', { tag: '@smoke' }, async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await expect(current(page)).toHaveText('Today');
@@ -63,19 +68,16 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await expect(current(page)).toContainText('You');
   expect(page.url()).toMatch(/#you$/);
   expect(page.url().startsWith(baseURL)).toBe(true);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await expect(current(page)).toHaveText('Today');
 
   // The chevron goes back the same way, to where the page was opened from: the shopping list from Eat goes back to Eat.
-  await page.click('#tabs button:has-text("Diet")');
-  await page
-    .locator('#app > :not(.topbar)')
-    .getByRole('button', { name: /^Shopping list/ })
-    .click();
+  await goTab(page, 'Nutrition');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
   await expect(title(page, 'Shopping list')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/shopping$/);
-  await page.getByRole('button', { name: 'Back to Diet' }).click();
-  await expect(current(page)).toHaveText('Diet');
+  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
+  await expect(current(page)).toHaveText('Nutrition');
   expect(page.url()).toMatch(/#diet$/);
   // Settings › Meals: the chevron goes back one page at a time, then Done closes Settings, back to You (the tab it
   // opens from since the owner's navigation, 11 Dec).
@@ -122,29 +124,36 @@ test('each tab keeps its scroll, and tapping the open tab goes to the top', asyn
   await expect(current(page)).toHaveText('Today');
   await page.evaluate(() => window.scrollTo(0, 600));
   await expect.poll(() => scrollY(page)).toBe(600);
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   await expect(current(page)).toHaveText('Study');
   await expect.poll(() => scrollY(page)).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 200));
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await expect.poll(() => scrollY(page)).toBe(600);
-  await page.click('#tabs button:has-text("Study")');
+  await goTab(page, 'Study');
   await expect.poll(() => scrollY(page)).toBe(200);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await expect.poll(() => scrollY(page)).toBe(600);
-  // A Settings page opened from further down Today starts at its top, and Back gives Today back where it was.
-  const change = page.getByRole('button', { name: /^Edit \w+days…$/ });
-  await change.scrollIntoViewIfNeeded();
+  // A Settings page opened from further down Today (This day's Edit row, 14 Dec) starts at its top, and Back gives
+  // Today back where it was.
+  await page.evaluate(() => window.scrollTo(0, 300));
   const y = await scrollY(page);
   expect(y).toBeGreaterThan(100);
-  await change.click();
+  // Tapped as a finger does (Playwright's click scrolls a sticky bar's button to its own place, the top, first).
+  await page.getByRole('button', { name: 'This day', exact: true }).dispatchEvent('click');
+  // Opening a sheet from the top bar leaves the page where it was.
+  expect(await scrollY(page)).toBe(y);
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Edit \w+days…$/ })
+    .click();
   await expect(title(page, 'Edit a day')).toBeVisible();
   await expect.poll(() => scrollY(page)).toBe(0);
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(current(page)).toHaveText('Today');
   await expect.poll(() => scrollY(page)).toBe(y);
   // The open tab again: to the top.
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await expect.poll(() => scrollY(page)).toBe(0);
   await expect(current(page)).toHaveText('Today');
   await page.context().close();
@@ -195,18 +204,25 @@ test('old links open the right tab', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   for (const [hash, tab, h1] of [
-    ['#gym', 'Exercise', 'Exercise'],
-    ['#train', 'Exercise', 'Exercise'],
-    ['#food', 'Diet', 'Diet'],
-    ['#eat', 'Diet', 'Diet'],
+    ['#gym', 'Exercise', 'Health'],
+    ['#train', 'Exercise', 'Health'],
+    ['#food', 'Nutrition', 'Health'],
+    ['#eat', 'Nutrition', 'Health'],
     ['#study', 'Study', 'Study'],
-    ['#home', 'Today', 'Today'],
+    ['#feed', 'Feed', 'Home'],
+    ['#home', 'Today', 'Home'],
   ] as const) {
     // A fresh start from the link, and the same link followed inside the app.
     await page.goto('about:blank');
     await page.goto(`/${hash}`);
     await expect(current(page), hash).toHaveText(tab);
-    await expect(title(page, h1), hash).toBeVisible();
+    // Today says its day (combined review, 14 Dec).
+    await expect(
+      tab === 'Today'
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        : title(page, h1),
+      hash,
+    ).toBeVisible();
     await page.goto('/#study');
     await page.goto(`/${hash}`);
     await expect(current(page), `${hash} in the app`).toHaveText(tab);
@@ -227,13 +243,17 @@ test('from a plain start at /, a page opened from Today goes back to Today, with
   await page.goto('about:blank');
   await page.goto('/');
   await expect(current(page)).toHaveText('Today');
-  const change = page.getByRole('button', { name: /^Edit \w+days…$/ });
-  const label = (await change.innerText()).trim();
-  await change.click();
+  // Editing the weekday is in This day, on the top bar (14 Dec): back on Today, the focus is on This day.
+  const opener = page.getByRole('button', { name: 'This day', exact: true });
+  await opener.click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Edit \w+days…$/ })
+    .click();
   await expect(title(page, 'Edit a day')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(current(page)).toHaveText('Today');
-  await expect(page.getByRole('button', { name: label })).toBeFocused();
+  await expect(opener).toBeFocused();
   await page.context().close();
 });
 
@@ -243,12 +263,12 @@ test('closing a page puts the focus back on the button that opened it, and Done 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await page.click('#tabs button:has-text("Diet")');
-  // The row under the meals (the top bar's shortcut has its own test: navyou.spec.ts).
-  const shop = page.locator('#app > :not(.topbar)').getByRole('button', { name: /^Shopping list/ });
+  await goTab(page, 'Nutrition');
+  // The top bar's shortcut (13 Dec: the one way in).
+  const shop = page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' });
   await shop.click();
   await expect(title(page, 'Shopping list')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Diet' }).click();
+  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(shop).toBeFocused();
   // Escape closes the page too, with the same focus.
   await shop.click();
@@ -281,9 +301,9 @@ test('a double tap on the back chevron goes up one page, not two', async ({ brow
   await page.goto('/#gym/programme');
   await expect(title(page, 'Pick a programme')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Exercise' }).dblclick();
-  await expect(title(page, 'Exercise')).toBeVisible();
+  await expect(title(page, 'Health')).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(title(page, 'Exercise')).toBeVisible();
+  await expect(title(page, 'Health')).toBeVisible();
   await expect(current(page)).toHaveText('Exercise');
   await page.context().close();
 });
@@ -330,7 +350,7 @@ test('focus goes back to the row that opened a page after its value changed, and
   await page.getByRole('button', { name: 'Done' }).click();
 
   // Train has an "Edit exercises" button in each workout: back from the third goes to the third.
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   const edits = page.getByRole('button', { name: 'Edit exercises' });
   // Open the workouts until three are showing.
   for (let i = 0; i < 8 && (await edits.count()) < 3; i++)
