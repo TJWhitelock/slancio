@@ -18,6 +18,7 @@ import {
   suggestion,
 } from '../../lib/plan.ts';
 import { hasAnyData } from '../../lib/progress.ts';
+import { needsSetup } from '../../lib/areas.ts';
 import { starterItems } from '../../lib/reminders.ts';
 import { lastSubject, running, studyOn } from '../../lib/study.ts';
 import { countable, stillOpen, timeline } from '../../lib/today.ts';
@@ -59,8 +60,12 @@ export interface Subject {
 }
 export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
   if (d !== today() || rec.off) return null;
-  const it = nowItem(d, hhmm),
-    open = stillOpen(d, hhmm);
+  // An area not set up yet has no made-up workout or study to start (first-run review, 14 Dec).
+  const real = (x: { blockKind?: string }): boolean =>
+      !((x.blockKind === 'gym' && needsSetup('exercise')) || (x.blockKind === 'study' && needsSetup('study'))),
+    now = nowItem(d, hhmm),
+    it = now && real(now) ? now : null,
+    open = stillOpen(d, hhmm).filter(real);
   if (it?.current) return { x: it, state: 'now', rest: open.map((o) => o.label) };
   // Something about to start (within 15 minutes) comes before what was left from earlier.
   if (it && nextIsSoon(it.s, hhmm)) return { x: it, state: 'next', rest: open.map((o) => o.label) };

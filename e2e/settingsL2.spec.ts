@@ -11,7 +11,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();

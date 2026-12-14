@@ -14,7 +14,7 @@ test('the exam fortnight eases training and adds study, and can be switched off'
     mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0);
   await page.clock.setFixedTime(mon);
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();

@@ -2,6 +2,7 @@
 // again when it is on); Undo after a set-up's Done puts the focus on the card that came back; the set-up's new
 // controls are big enough to tap. On a touch phone. Made-up accounts only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { firstRun as shellFirstRun } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 import { closeSettings, openSettings, toTab } from './shell.ts';
 
@@ -19,10 +20,7 @@ async function setSwitch(page: Page, name: string, on: boolean): Promise<void> {
 }
 const card = (page: Page, area: string) => page.getByRole('region', { name: `Set up ${area}` });
 async function firstRun(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await shellFirstRun(page);
 }
 
 test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again once it is on', async ({
@@ -31,7 +29,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'plannerhide@example.com');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
@@ -51,6 +49,16 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Planner', true);
   await closeSettings(page);
+  await toTab(page, 'Today');
+  // Back on, Your week is to set up again (its card starts from the times kept), and nothing made up shows until then
+  // (first-run review, 14 Dec).
+  await expect(day.getByText('Wake up', { exact: true })).toHaveCount(0);
+  await page
+    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('button', { name: 'Set up Your week' })
+    .click();
+  await page.getByRole('region', { name: 'Set up Planner' }).getByRole('button', { name: 'Done' }).click();
+  await page.keyboard.press('Escape');
   await toTab(page, 'Today');
   await expect(day.getByText('Wake up', { exact: true })).toBeVisible();
   await expect(day.getByText('Go to bed', { exact: true })).toBeVisible();

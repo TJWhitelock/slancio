@@ -12,7 +12,7 @@ async function open(browser: Browser, baseURL: string, user: string, data: boole
   // The phone's clock, fixed at `at` (the made-up data then ends the day before it).
   if (at) await page.clock.setFixedTime(at);
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     const t = await page.evaluate(() => {
@@ -405,8 +405,7 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
   await ctx.addCookies([{ name: 'testuser', value: 'narrowsetup@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await page.getByRole('button', { name: 'Get started' }).click();
   const fits = async (where: string): Promise<void> => {
     // A page slides in from the side: measure once it has arrived.
     await page.waitForFunction(() =>
@@ -416,12 +415,12 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
     expect(await overflow(page), where).toEqual([]);
     expect(await brokenWords(page, WORDS), where).toEqual([]);
   };
-  // The first run's two steps (Phase L2)...
-  for (let i = 0; i < 2; i++) {
-    await fits((await page.getByRole('heading', { level: 1 }).innerText()).trim());
-    if (!(await next.count())) break;
-    await next.click();
-  }
+  // The first run's one screen (14 Dec), filled in...
+  await page.getByLabel('First name').fill('Alexandria');
+  await page.getByLabel('Last name').fill('Montgomery-Smith');
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await fits('About you');
   await page.getByRole('button', { name: 'Create my plan' }).click();
   // ...and each area's own set-up card.
   for (const t of ['Exercise', 'Study', 'Nutrition']) {
@@ -431,8 +430,8 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
   }
   await goTab(page, 'Today');
   await page
-    .getByRole('region', { name: 'Set up your plan' })
-    .getByRole('button', { name: /^Your week/ })
+    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('button', { name: /Your week$/ })
     .click();
   await expect(page.getByRole('region', { name: 'Set up Planner' })).toBeVisible();
   await fits('Planner');

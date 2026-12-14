@@ -29,7 +29,7 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
-import { areaOn } from './areas.ts';
+import { areaOn, needsSetup } from './areas.ts';
 import { plannerBlock } from './setup.ts';
 import {
   historyOf,
@@ -732,7 +732,8 @@ export function timeline(d: string): Item[] {
     (x.t ? timed : untimed).push(x);
   };
   // Planner off (L2 r1 #2): its waking, work and bedtime aren't shown, on any day; they are kept for when it is on.
-  const planner = areaOn('planner');
+  // Nor, from today, before Your week is set up (first-run review, 14 Dec): no made-up waking, work or bedtime.
+  const planner = areaOn('planner') && !(d >= today() && needsSetup('planner'));
   // The workout's real start goes to the day's first workout row (there is one workout a day).
   const g = rec.gym,
     gymAt = g?.s && g.choice !== 'none' ? g.s : '';

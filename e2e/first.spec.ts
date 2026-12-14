@@ -1,7 +1,7 @@
 // First impressions: one clear way in, study with an exam, a plan that runs until the exam, and changing its length.
 // Phase L2: the first run is short, and each area's set-up is on its own tab.
 import { test, expect } from '@playwright/test';
-import { openSettings, goTab } from './shell.ts';
+import { firstRun, openSettings, goTab } from './shell.ts';
 import { pickDate } from './pick.ts';
 
 test('a new person builds a plan that runs until their exam, and can change its length later', {
@@ -12,19 +12,16 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await ctx.addCookies([{ name: 'testuser', value: 'first@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  // One main button; importing is a small link.
-  const build = page.getByRole('button', { name: 'Build my plan' });
+  // One main button; importing is a small link; who can see what is one tap away (first-run review, 14 Dec).
+  const build = page.getByRole('button', { name: 'Get started' });
   await expect(build).toBeVisible();
   await expect(build).toHaveClass(/\bbtn\b/);
-  await expect(page.getByRole('button', { name: 'Import a profile file' })).toBeVisible();
-  // Who can see the data is said up front, not only behind "How your data is handled".
-  await expect(page.locator('.welcome')).toContainText('admin access');
-  await build.click();
+  await expect(page.getByRole('button', { name: 'I was sent a profile file' })).toBeVisible();
+  await page.getByRole('button', { name: 'How your data is handled' }).click();
+  await expect(page.locator('.welcome2')).toContainText('admin access');
 
-  // Phase L2: the first run is a name and the areas; each area is then set up on its own tab.
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  // The first run is About you and the areas; each area is then set up on its own tab.
+  await firstRun(page);
   // Study first: the exam, twelve weeks after the start of this week, less a day.
   await goTab(page, 'Study');
   const study = page.getByRole('region', { name: 'Set up Study' });
@@ -85,8 +82,8 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await goTab(page, 'Today');
   // The first-run card's row for the Planner (14 Dec): "Your week".
   await page
-    .getByRole('region', { name: 'Set up your plan' })
-    .getByRole('button', { name: /^Your week/ })
+    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('button', { name: /Your week$/ })
     .click();
   const days = page.locator('.wgrid-days li');
   await expect(days).toHaveCount(7);

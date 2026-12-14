@@ -17,7 +17,7 @@ import { reminders, type StarterItem } from '../lib/reminders.ts';
 import { mealBlocks } from '../lib/mealtimes.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import * as A from '../lib/actions.ts';
-import { Acc, RowBtn, TickBox } from '../components/ui.tsx';
+import { Acc, RowBtn } from '../components/ui.tsx';
 import { SyncBar } from '../components/SyncBar.tsx';
 import { DayStrip, refocusThen, useRefocus } from '../components/TopBar.tsx';
 import { Plus } from '../components/icons.tsx';
@@ -350,58 +350,35 @@ function Notices(): ReactNode {
   );
 }
 
-const SETUP_LINE: Record<string, string> = {
-  exercise: 'Your programme and days',
-  study: 'Hours a week and your exam date',
-  diet: 'Your diet and a protein target',
-  planner: 'Work, waking and when you train',
-};
-/** A first run's one card: the areas chosen, each to set up (combined review, 14 Dec). */
+/** Where each area is set up. */
+const setUp = (a: string): void =>
+  a === 'planner' ? openWeekPage('planweek') : go(a === 'exercise' ? 'gym' : a === 'study' ? 'study' : 'food');
+const areaName = (a: string): string => (a === 'planner' ? 'Your week' : (AREA_NAME[a as keyof typeof AREA_NAME] ?? a));
+/** A first run's one card (first-run review, 14 Dec): a greeting, one main button for the first area still to set up,
+ *  the others as rows, and Later. Someone switching an area on later gets the same card, without the greeting. */
 function SetupCard(): ReactNode {
-  const on = SETUP_AREAS.filter((a) => areaOn(a)),
-    name = displayName();
+  const todo = SETUP_AREAS.filter((a) => areaOn(a) && needsSetup(a)),
+    [first, ...rest] = todo,
+    name = displayName(),
+    fresh = !hasAnyData();
+  if (!first) return null;
   return (
     <section className="card hero firstrun" aria-labelledby="su-h">
-      {/* Welcome only on a first run; someone switching an area on later just has it to set up (review r1). */}
-      <p className="over hl">{hasAnyData() ? 'New in your plan' : name ? `Welcome, ${name}` : 'Welcome'}</p>
       <h2 id="su-h" className="daytitle">
-        Set up your plan
+        {fresh ? (name ? `Hi ${name}. Let’s fill in your day.` : 'Let’s fill in your day.') : 'New in your plan'}
       </h2>
-      <div className="supbar" aria-hidden="true">
-        {on.map((a) => (
-          <i key={a} className={needsSetup(a) ? '' : 'on'} />
-        ))}
-      </div>
-      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-      <ul className="rows group" role="list">
-        {on.map((a) => {
-          const done = !needsSetup(a);
-          return (
-            <li key={a} className={`row${done ? ' done' : ''}`}>
-              <button
-                type="button"
-                className="rowbtn"
-                data-opener={`setup-${a}`}
-                onClick={() =>
-                  a === 'planner'
-                    ? openWeekPage('planweek')
-                    : go(a === 'exercise' ? 'gym' : a === 'study' ? 'study' : 'food')
-                }
-              >
-                <TickBox on={done} />
-                <span className="lbl">
-                  <span className="what">
-                    {a === 'planner' ? 'Your week' : AREA_NAME[a]}
-                    {/* Its state in words, after the name it shows (review r1 M5). */}
-                    <span className="sr">{done ? ', set up' : ', not set up yet'}</span>
-                  </span>
-                  <small>{SETUP_LINE[a]}</small>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <button type="button" className="btn" data-opener={`setup-${first}`} onClick={() => setUp(first)}>
+        Set up {areaName(first)}
+      </button>
+      {rest.length ? (
+        <div className="group">
+          {rest.map((a) => (
+            <RowBtn key={a} title={areaName(a)} chevron opener={`setup-${a}`} onClick={() => setUp(a)} />
+          ))}
+        </div>
+      ) : null}
+      {/* The score from day one (first-run review). */}
+      <p className="m0 small">A good week is 75% of what you plan.</p>
       <button
         type="button"
         className="textbtn self-start"
@@ -411,7 +388,7 @@ function SetupCard(): ReactNode {
           requestAnimationFrame(() => document.getElementById('yd-h')?.focus());
         }}
       >
-        Hide
+        Later
       </button>
     </section>
   );

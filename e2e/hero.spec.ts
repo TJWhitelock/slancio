@@ -19,7 +19,7 @@ async function open(browser: Browser, baseURL: string, user: string, at?: [numbe
   // 12:00 reading block, gym at 18:00 and study at 19:30.
   if (at) await page.clock.setFixedTime(monday(at[0], at[1]));
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();

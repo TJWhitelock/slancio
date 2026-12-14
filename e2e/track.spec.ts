@@ -2,7 +2,7 @@
 // set-up can make a study-only plan.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { closeSettings, toTab, toTrends, openSettings, here } from './shell.ts';
+import { closeSettings, toTab, toTrends, openSettings, here, firstRun } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -13,7 +13,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
 }
 async function withPlan(browser: Browser, baseURL: string): Promise<Page> {
   const page = await open(browser, baseURL, 'track@example.com');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -161,31 +161,8 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'setup@example.com');
-  await page.click('text=Build my plan');
-  await expect(page.getByRole('heading', { name: 'Your name' })).toBeVisible();
-  // The step bar has one mark per step, filling the bar on one line (Phase L2: two steps, a name and the areas).
-  const marks = page.locator('.stepbar span');
-  const fitsOneLine = async (n: number) => {
-    await expect(marks).toHaveCount(n);
-    const g = await page.locator('.stepbar').evaluate((bar) => {
-      const r = bar.getBoundingClientRect(),
-        m = [...bar.querySelectorAll('span')].map((x) => x.getBoundingClientRect());
-      return {
-        tops: new Set(m.map((x) => Math.round(x.top))).size,
-        gap: Math.abs((m[m.length - 1]?.right ?? 0) - r.right),
-      };
-    });
-    expect(g.tops).toBe(1);
-    expect(g.gap).toBeLessThanOrEqual(1);
-  };
-  await fitsOneLine(2);
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Your areas' })).toBeVisible();
-  await fitsOneLine(2);
-  await setSwitch(page, 'Exercise', false);
-  await setSwitch(page, 'Nutrition', false);
-  await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  // One screen (14 Dec): only Study ticked.
+  await firstRun(page, { areas: ['Study'] });
   expect(await tabNames(page)).toEqual(['Today', 'Study', 'You']);
   // Habits and weigh-ins off too (Settings: they are not areas of their own), and Study set up on its tab.
   await openSettings(page);

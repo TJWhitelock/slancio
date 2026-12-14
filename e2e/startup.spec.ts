@@ -33,7 +33,7 @@ test("a slow server never shows the previous person's plan", { tag: '@smoke' }, 
   expect(await page.getByText(MARK.block).count()).toBe(0);
   release();
   // The server answers for the new person: their (empty) account's set-up appears, never Alex's plan.
-  await expect(page.getByText('Welcome to Slancio')).toBeVisible();
+  await expect(page.getByText('Your whole day, on one plan')).toBeVisible();
   expect(await page.getByText(MARK.block).count()).toBe(0);
   await ctx.close();
 });
@@ -44,10 +44,10 @@ test("a new phone that can't reach the account says so instead of starting set-u
   await page.route('**/api/docs', (r) => r.abort());
   await page.goto('/');
   await expect(page.getByRole('heading', { name: "Can't reach your account yet" })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText('Welcome to Slancio')).toHaveCount(0);
+  await expect(page.getByText('Your whole day, on one plan')).toHaveCount(0);
   // Back online: Try again reaches the account, which has no plan yet, so set-up appears.
   await page.unroute('**/api/docs');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('Welcome to Slancio')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Your whole day, on one plan')).toBeVisible({ timeout: 15000 });
   await ctx.close();
 });

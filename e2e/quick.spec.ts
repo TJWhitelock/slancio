@@ -2,7 +2,7 @@
 // the streak explained, a quiet profile-file link on the welcome screen, and missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { goTab } from './shell.ts';
+import { goTab, firstRun } from './shell.ts';
 
 const USER = 'quick@example.com';
 
@@ -11,7 +11,7 @@ async function open(browser: Browser, baseURL: string, user = USER, mobile = fal
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -44,17 +44,16 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   await ctx.addCookies([{ name: 'testuser', value: 'new@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Build my plan' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible({ timeout: 15000 });
   // The profile file is a quiet text button, not a second big button: no ground behind it.
-  const link = page.getByRole('button', { name: 'Import a profile file' });
+  const link = page.getByRole('button', { name: 'I was sent a profile file' });
   await expect(link).toBeVisible();
   expect(await link.evaluate((el) => el.classList.contains('text'))).toBe(true);
   expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  // The admin-access line stays visible (honesty first), but comes last, after "How your data is handled".
-  const admin = page.getByText(/admin access/);
-  await expect(admin).toBeVisible();
-  const rowY = (await page.getByRole('button', { name: 'How your data is handled' }).boundingBox())?.y ?? 0;
-  expect((await admin.boundingBox())?.y ?? 0).toBeGreaterThan(rowY);
+  // Who can see what, and the admin access, are in "How your data is handled" (first-run review, 14 Dec).
+  await page.getByRole('button', { name: 'How your data is handled' }).click();
+  await expect(page.getByText(/admin access/)).toBeVisible();
+  await expect(page.getByText(/find you on Friends by your name, @handle and photo/)).toBeVisible();
   await ctx.close();
 });
 
@@ -153,16 +152,8 @@ test('a new plan opens with no popup over it', async ({ browser, baseURL }) => {
   await ctx.addCookies([{ name: 'testuser', value: 'fresh@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Build my plan' }).click({ timeout: 15000 });
-  for (let i = 0; i < 10; i++) {
-    const create = page.getByRole('button', { name: 'Create my plan' });
-    if (await create.isVisible().catch(() => false)) {
-      await create.click();
-      break;
-    }
-    await page.getByRole('button', { name: /^Next/ }).click();
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible({ timeout: 15000 });
+  await firstRun(page);
   // Nothing pops up over the first rows for the next couple of seconds.
   for (let i = 0; i < 8; i++) {
     expect(await page.locator('#toast.on').count(), 'no popup').toBe(0);
@@ -190,7 +181,7 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();

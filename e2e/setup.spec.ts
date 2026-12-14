@@ -1,11 +1,11 @@
-// Set-up (Phase L2): the first run is short (a name and the areas wanted), and each area chosen is set up in place on
+// Set-up (Phase L2; one screen since 14 Dec): the first run is short (About you and the areas wanted), and each area chosen is set up in place on
 // its own tab the first time it is opened (Planner's on Plan week), with Today quietly listing what is left. Areas not
 // chosen are hidden, and switching one on later brings its set-up back. A plan from before has nothing to set up.
 // Pickers on a set-up card still open in sheets. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { pickDate, pickTime } from './pick.ts';
-import { closeSettings, openSettings, openYou, toTab } from './shell.ts';
+import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -21,14 +21,12 @@ async function setSwitch(page: Page, name: string, on: boolean): Promise<void> {
 }
 const h1 = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 const card = (page: Page, area: string) => page.getByRole('region', { name: `Set up ${area}` });
-/** The first run: a name (optional) and the areas, then Create my plan. */
+/** The first run (14 Dec): About you, and every area but those in `off`, then Create my plan. */
 async function firstRun(page: Page, name: string, off: string[] = []): Promise<void> {
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  if (name) await page.getByLabel('What should we call you?').fill(name);
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  for (const a of off) await setSwitch(page, a, false);
-  await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await shellFirstRun(page, {
+    first: name || 'Robin',
+    areas: ['Exercise', 'Nutrition', 'Study', 'Your week'].filter((a) => !off.includes(a)),
+  });
 }
 const isoIn = (page: Page, days: number): Promise<string> =>
   page.evaluate((n) => {
@@ -38,35 +36,52 @@ const isoIn = (page: Page, days: number): Promise<string> =>
     return d.toISOString().slice(0, 10);
   }, days);
 
-test('first run for a new person: a name and the areas, then each tab’s own set-up, in place', {
+test('first run for a new person: About you and the areas, then each tab’s own set-up, in place', {
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'firstrun@example.com');
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  // Two steps, each heading saying which it is as the focus lands on it (G r1a #2).
-  await expect(page.locator('.stepbar span')).toHaveCount(2);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Step 1 of 2: Your name');
-  await page.getByLabel('What should we call you?').fill('Sam');
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(h1(page, 'Your areas')).toBeFocused();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Step 2 of 2: Your areas');
-  for (const a of ['Exercise', 'Study', 'Nutrition', 'Planner'])
-    await expect(page.getByRole('switch', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'true');
-  // Back keeps the name.
-  await page.getByRole('button', { name: 'Back' }).click();
-  await expect(h1(page, 'Your name')).toBeFocused();
-  await expect(page.getByLabel('What should we call you?')).toHaveValue('Sam');
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  // One screen (14 Dec): About you, then the areas, none ticked; the heading takes the focus.
+  await expect(h1(page, 'About you')).toBeFocused();
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
+  // Not ready yet: a tap says what is missing and goes there.
+  const create = page.getByRole('button', { name: 'Create my plan' });
+  await expect(create).toHaveAttribute('aria-disabled', 'true');
+  // (Marked not ready, but still a button a finger can tap: Playwright needs force for that.)
+  await create.click({ force: true });
+  await expect(page.getByLabel('First name')).toBeFocused();
+  await expect(page.getByText('Add your first name')).toBeVisible();
+  // The username follows the names until it is typed in, and is checked as you go.
+  await page.getByLabel('First name').fill('Sam');
+  await page.getByLabel('Last name').fill('Kerr');
+  await expect(page.locator('#fr-handle')).toHaveValue('sam_kerr');
+  await expect(page.locator('#fr-handle-s')).toHaveText('Available');
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  // Back keeps what was typed.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page.getByLabel('First name')).toHaveValue('Sam');
+  await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(create).toHaveAttribute('aria-disabled', 'false');
+  await create.click();
   await expect(page.locator('#tabs')).toBeVisible();
 
-  // Today: one "Set up your plan" card with a row for each area still to set up (combined review, 14 Dec), and the
-  // name's initial on the You tab (the owner's navigation, 11 Dec).
-  const nudge = page.getByRole('region', { name: 'Set up your plan' });
-  for (const a of ['Exercise', 'Study', 'Nutrition', 'Your week'])
-    await expect(nudge.getByRole('button', { name: new RegExp(`^${a} ?, not set up yet`) })).toBeVisible();
+  // Today: one card, a greeting with the first area to set up as its main button and the others as rows; the first
+  // name's initial on the You tab.
+  const nudge = page.getByRole('region', { name: /fill in your day|New in your plan/ });
+  await expect(nudge.getByRole('heading', { name: 'Hi Sam. Let’s fill in your day.' })).toBeVisible();
+  await expect(nudge.getByRole('button', { name: 'Set up Exercise' })).toBeVisible();
+  for (const a of ['Study', 'Nutrition', 'Your week'])
+    await expect(nudge.getByRole('button', { name: new RegExp(`^${a}$`) })).toBeVisible();
   await expect(page.locator('#tabs .avt')).toHaveText('S');
+  // Friends is ready: the profile was made with the full name and the username.
+  await page.goto('/#friends');
+  await expect(page.locator('#app')).toContainText('Sam Kerr');
+  await expect(page.locator('#app')).toContainText('@sam_kerr');
+  await page.goto('/#today');
 
   // Exercise: its card in place of the tab, filled in to start with. The plan's length is a picker in a sheet.
   await toTab(page, 'Exercise');
@@ -116,8 +131,7 @@ test('first run for a new person: a name and the areas, then each tab’s own se
 
   // Planner, from Today's line: on Plan week, filled in from what is set up, with the week it makes.
   await toTab(page, 'Today');
-  await expect(nudge.getByRole('button', { name: /, not set up yet/ })).toHaveCount(1);
-  await nudge.getByRole('button', { name: /^Your week ?, not set up yet/ }).click();
+  await nudge.getByRole('button', { name: 'Set up Your week' }).click();
   const pl = card(page, 'Planner');
   await expect(pl).toBeVisible();
   await expect(page.getByText('Plan the week as')).toHaveCount(0);
@@ -129,16 +143,16 @@ test('first run for a new person: a name and the areas, then each tab’s own se
   await expect(page.getByText('Plan the week as')).toBeVisible();
   await page.keyboard.press('Escape');
   // All set up: no lines left on Today, nor after a reload, and You shows the name.
-  await expect(page.getByRole('region', { name: 'Set up your plan' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Set up your plan' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
   for (const t of ['Exercise', 'Study', 'Nutrition']) {
     await toTab(page, t);
     await expect(page.locator('.setupcard')).toHaveCount(0);
   }
   await openYou(page);
-  await expect(page.locator('.youprof b')).toHaveText('Sam');
+  await expect(page.locator('.youprof b.clip')).toHaveText('Sam');
   // Settings shows what the set-up chose.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Exercise, .*4 days/ })).toBeVisible();
@@ -155,13 +169,14 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'areaswitch@example.com');
-  await firstRun(page, '', ['Study', 'Planner']);
+  await firstRun(page, '', ['Study', 'Your week']);
   await expect(page.locator('#tabs button', { hasText: 'Study' })).toHaveCount(0);
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toHaveCount(0);
-  const nudge = page.getByRole('region', { name: 'Set up your plan' });
-  await expect(nudge.getByRole('button', { name: /, not set up yet/ })).toHaveCount(2);
+  const nudge = page.getByRole('region', { name: /fill in your day|New in your plan/ });
+  await expect(nudge.getByRole('button', { name: 'Set up Exercise' })).toBeVisible();
+  await expect(nudge.getByRole('button', { name: /^Nutrition$/ })).toBeVisible();
   // The lines can be hidden (with Undo); the cards stay on their tabs.
-  await nudge.getByRole('button', { name: 'Hide' }).click();
+  await nudge.getByRole('button', { name: 'Later' }).click();
   await expect(nudge).toHaveCount(0);
   await toTab(page, 'Nutrition');
   await expect(card(page, 'Nutrition')).toBeVisible();
@@ -187,8 +202,8 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await expect(page.getByRole('tablist', { name: 'Health' })).toHaveCount(0);
   await expect(page).toHaveURL(/#exercise$/);
   await toTab(page, 'Today');
-  await expect(nudge.getByRole('button', { name: /^Study ?, not set up yet/ })).toBeVisible();
-  await expect(nudge.getByRole('button', { name: /^Your week ?, not set up yet/ })).toBeVisible();
+  await expect(nudge.getByRole('button', { name: /^Study$/ })).toBeVisible();
+  await expect(nudge.getByRole('button', { name: /^Your week$/ })).toBeVisible();
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toBeVisible();
   await toTab(page, 'Study');
   await expect(card(page, 'Study')).toBeVisible();
@@ -201,11 +216,11 @@ test('an existing plan has nothing to set up, and You shows the account until a 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'oldsetup@example.com');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Set up your plan' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
   for (const t of ['Exercise', 'Study', 'Nutrition']) {
     await toTab(page, t);
     await expect(page.locator('.setupcard'), t).toHaveCount(0);

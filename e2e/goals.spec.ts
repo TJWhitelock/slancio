@@ -4,7 +4,7 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek, goTab, openNotices } from './shell.ts';
+import { lastWeek, goTab, openNotices, firstRun } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -31,7 +31,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, t
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', text);
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
@@ -283,9 +283,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   const page = await ctx.newPage();
   await page.goto('/');
   // Phase L2: the trainer is in Exercise's own set-up, on its tab after the short first run.
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
+  await firstRun(page);
   await goTab(page, 'Exercise');
   const ex = page.getByRole('region', { name: 'Set up Exercise' });
   await ex.getByRole('button', { name: 'Help me choose' }).click();

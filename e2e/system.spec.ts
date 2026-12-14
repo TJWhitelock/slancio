@@ -10,7 +10,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -249,7 +249,7 @@ test('an option a plan cannot use is shown greyed out, and taps and arrows pass 
     study: { kind: 'ongoing' },
     eating: { kind: 'ongoing' },
   };
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   // As a backup, so its goals load as they are (a setup file carries none).
   delete prof.kind;
   prof.exported = iso(n);

@@ -3,7 +3,17 @@
 // time box, the calendar as a step with a back chevron, ticks that draw themselves in place, and reduced motion.
 import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, closeSettings, swapWorkout, toTab, toWorkout, openSettings, goTab, dayOff } from './shell.ts';
+import {
+  addToToday,
+  closeSettings,
+  swapWorkout,
+  toTab,
+  toWorkout,
+  openSettings,
+  goTab,
+  dayOff,
+  firstRun,
+} from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, opts: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
@@ -22,7 +32,7 @@ async function open(browser: Browser, baseURL: string, user: string, opts: Brows
   });
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -949,9 +959,7 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   const page = await ctx.newPage();
   await page.goto('/');
   // Phase L2: the food targets' calculator is in Diet's own set-up, the exam's date in Study's.
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
+  await firstRun(page);
   const sheet = page.locator('#sheet');
   await goTab(page, 'Nutrition');
   await expect(page.getByRole('region', { name: 'Set up Nutrition' })).toBeVisible();

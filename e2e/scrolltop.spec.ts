@@ -1,6 +1,6 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { goTab } from './shell.ts';
+import { goTab, firstRun } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -22,8 +22,12 @@ test('Create my plan opens Today at the top, however far down the button was', {
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'scrolltopa@example.com');
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByLabel('First name').fill('Robin');
+  await page.getByLabel('Last name').fill('Kerr');
+  await page.locator('#fr-handle').fill('scroll_robin');
+  for (const a of ['Exercise', 'Nutrition', 'Study'])
+    await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await scrolledDown(page);
   await page.getByRole('button', { name: 'Create my plan' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -34,7 +38,7 @@ test('Create my plan opens Today at the top, however far down the button was', {
 test('importing a profile on first run opens Today at the top', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'scrolltopc@example.com');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await scrolledDown(page);
   await page.getByRole('button', { name: 'Import and start' }).click();
@@ -46,9 +50,7 @@ test('importing a profile on first run opens Today at the top', async ({ browser
 test("Done on an area's set-up card shows that tab from its top", async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'scrolltopb@example.com');
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
+  await firstRun(page);
   await goTab(page, 'Study');
   const card = page.getByRole('region', { name: 'Set up Study' });
   await expect(card).toBeVisible();

@@ -30,7 +30,7 @@ import {
   weekStats,
 } from '../../lib/plan.ts';
 import { type Item, nowAt } from '../../lib/today.ts';
-import { go, openSheet } from '../../lib/ui.ts';
+import { openSheet } from '../../lib/ui.ts';
 import { needsSetup } from '../../lib/areas.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
 import { ChevronRight, Shuffle } from '../../components/icons.tsx';
@@ -298,10 +298,10 @@ export function Row({
   swipe = false,
   readOnly = false,
   ideas,
-  firstMeal = false,
+  firstOfKind = false,
 }: {
-  /** The day's first meal row (a first run's placeholder says what to do once, there). */
-  firstMeal?: boolean;
+  /** The day's first row of its kind (meal, workout or study): an area not set up yet says so once, there. */
+  firstOfKind?: boolean;
   x: Item;
   d: string;
   rec: Day;
@@ -346,11 +346,11 @@ export function Row({
         }
       />
     );
-  // A first run (combined review, 14 Dec): a workout or study block of an area not set up yet is a placeholder that
-  // says what unlocks it, not a made-up plan to tick.
+  // A first run (combined review, 14 Dec): an area not set up yet is one quiet line where its first row would be,
+  // with no made-up time or plan to tick (first-run review, 14 Dec); its other rows aren't shown.
   if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study') && d >= today()) {
     const area = x.b.kind === 'gym' ? 'exercise' : 'study';
-    if (needsSetup(area)) return <SetupRow at={x.b.s} area={area} />;
+    if (needsSetup(area)) return firstOfKind ? <SetupLine area={area} /> : null;
   }
   if (x.k === 'block') {
     const b = x.b;
@@ -464,8 +464,7 @@ export function Row({
   // Meals have no clock time (Phase L3): they sit by part of the day, and show a time only once had.
   // A Nutrition not set up yet (review r1 M4): each meal a placeholder, its ideas would be a made-up plan.
   // Said once, on the day's first meal (polish review: not four times).
-  if (x.k === 'meal' && d >= today() && needsSetup('diet'))
-    return <SetupRow at="" area="diet" what={SLOTN[x.slot]} quiet={!firstMeal} />;
+  if (x.k === 'meal' && d >= today() && needsSetup('diet')) return firstOfKind ? <SetupLine area="diet" /> : null;
   if (x.k === 'meal') return <MealRow slot={x.slot} d={d} part ideas={ideas} readOnly={readOnly} />;
   if (x.k === 'cardio') return <CardioRow x={x} d={d} cls={cls} />;
   if (x.k === 'mfp') {
@@ -507,29 +506,18 @@ export const keyOf = (x: Item): string =>
             ? `c${x.id}`
             : 'mfp';
 
-/** A row of an area still to set up (combined review, 14 Dec): dashed, and a way to its set-up. */
-function SetupRow(p: { at: string; area: 'exercise' | 'study' | 'diet'; what?: string; quiet?: boolean }): ReactNode {
-  const what = p.what ?? (p.area === 'exercise' ? 'Workout' : 'Study'),
-    sub =
-      p.area === 'exercise'
-        ? 'Set up Exercise to choose it'
-        : p.area === 'study'
-          ? 'Set up Study to plan it'
-          : 'Set up Nutrition to plan it';
+/** What an area not set up yet will add to the day, once (first-run review, 14 Dec). Not a button: Today's set-up card
+ *  is the way in. */
+function SetupLine({ area }: { area: 'exercise' | 'study' | 'diet' }): ReactNode {
   return (
-    <li className="row placeholder">
-      <button
-        type="button"
-        className="rowbtn"
-        onClick={() => go(p.area === 'exercise' ? 'gym' : p.area === 'study' ? 'study' : 'food')}
-      >
-        <At at={p.at} />
-        <TickBox on={false} variant="dashed" />
-        <span className="lbl">
-          <span className="what">{what}</span>
-          {p.quiet ? null : <small>{sub}</small>}
-        </span>
-      </button>
+    <li className="row setupline">
+      <span className="lbl">
+        {area === 'exercise'
+          ? 'Workouts appear once Exercise is set up'
+          : area === 'study'
+            ? 'Study appears once Study is set up'
+            : 'Meals appear once Nutrition is set up'}
+      </span>
     </li>
   );
 }
@@ -571,7 +559,8 @@ export function Timeline(p: {
             next={keyOf(x) === p.next}
             swipe={!p.readOnly}
             readOnly={!!p.readOnly}
-            firstMeal={x.k === 'meal' && i === p.items.findIndex((y) => y.k === 'meal')}
+            // The first row of its kind (an area not set up yet says so there, once).
+            firstOfKind={i === p.items.findIndex((y) => sameKind(y, x))}
             {...(ideas ? { ideas } : {})}
           />,
         ])
@@ -582,6 +571,15 @@ export function Timeline(p: {
     </ul>
   );
 }
+
+/** Rows of one kind, for "the first of its kind": meals, workouts, study. */
+const kindOf = (x: Item): string =>
+  x.k === 'meal'
+    ? 'meal'
+    : x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study')
+      ? x.b.kind
+      : keyOf(x);
+const sameKind = (a: Item, b: Item): boolean => kindOf(a) === kindOf(b);
 
 /** Whether a day's meal ideas can still change: today to six days on. */
 const ideaDay = (d: string): boolean => d >= today() && d <= addD(today(), 6);
