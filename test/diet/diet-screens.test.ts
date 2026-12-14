@@ -145,8 +145,11 @@ describe('the Meal suggestions switch', () => {
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
   it('on: the ideas are there (Meal ideas and the shopping list open from the top bar, 13 Dec)', () => {
-    const t = text(html('Food'));
-    expect(t).toContain('Idea:');
+    // The idea is the meal's line, with no "Idea:" in front (combined review, 14 Dec), and a shuffle for another.
+    const h = html('Food'),
+      t = text(h);
+    expect(h).toContain('Another idea for breakfast');
+    expect(t).not.toContain('Idea:');
     expect(t).not.toContain('Shopping list');
   });
   it('off: Meal ideas and Shopping list say suggestions are off', () => {

@@ -4,7 +4,7 @@
 // the shopping list), the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { finishWorkout, lastWeek, openSettings, goTab } from './shell.ts';
+import { finishWorkout, lastWeek, openSettings, goTab, dayOff } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -147,7 +147,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   const page = await open(browser, baseURL, 'planmove@example.com', day(2, 10));
   // Thursday is a day off.
   await page.locator('.daynav .dayb').nth(3).click();
-  await page.getByRole('button', { name: /^Day off/ }).click();
+  await dayOff(page);
   await sheet(page).getByRole('radio', { name: 'Holiday' }).click();
   await page.getByRole('button', { name: 'Back to today' }).click();
   // Just this once (a day in the next seven, I-int r1a #2): today's own day can't be picked, a day off says so, a day with a workout offers a swap.
@@ -261,14 +261,13 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await sheet(page)
     .getByRole('button', { name: /^Eating out today/ })
     .click();
-  await expect(breakfast).toContainText('Idea: eating out');
+  await expect(breakfast).toContainText('Eating out');
   await expect(toast(page)).toContainText('Breakfast: eating out');
   await expect(breakfast).not.toHaveClass(/\bdone\b/);
   await breakfast.locator('button.rowbtn').click();
   await expect(sheet(page).getByRole('button', { name: /^I ate out/ })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Eating in today' }).click();
-  await expect(breakfast).toContainText('Idea: ');
-  await expect(breakfast).not.toContainText('eating out');
+  await expect(breakfast).not.toContainText('Eating out');
   // Pin the yoghurt breakfast on every day: it is the idea.
   await settings(page, /^Meal preferences/);
   await page.getByRole('button', { name: 'Pin a favourite' }).click();

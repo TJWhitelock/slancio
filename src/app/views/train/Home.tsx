@@ -303,7 +303,8 @@ function Plans({ openKey }: { openKey: string }): ReactNode {
                           <b>{e.n}</b>
                           <span className="num muted">
                             {e.sets} × {range(e)}
-                            {tg.w != null ? ` · ${tg.w} kg` : ''}
+                            {/* A timed hold says its time only (combined review, 14 Dec). */}
+                            {tg.w != null && e.u !== 'sec' ? ` · ${tg.w} kg` : ''}
                           </span>
                           {o ? (
                             <>

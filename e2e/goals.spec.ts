@@ -4,7 +4,7 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek, goTab } from './shell.ts';
+import { lastWeek, goTab, openNotices } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -117,6 +117,7 @@ test('a plan from before goals: the one-off note, and "Keep my end date" gives t
   if (!baseURL) throw new Error('no baseURL');
   // A 26-week plan that started two weeks ago, saved before goals existed.
   const page = await open(browser, baseURL, 'goalnote@example.com', day(2, 10), profile());
+  await openNotices(page);
   const note = app(page).locator('.goalnote');
   await expect(note).toHaveText(
     /^Your plan now carries on with no end date\. Keep your old end date, Sunday \d{1,2} [A-Z][a-z]+( \d{4})?\?/,
@@ -154,6 +155,7 @@ test('a plan from before goals in its lighter week, with a coach store: the note
   });
   const page = await open(browser, baseURL, 'goalseed@example.com', day(2, 10), text);
   // Today shows the old plan's note (and records it shown), and the plan moves over to goals.
+  await openNotices(page);
   await expect(app(page).locator('.goalnote')).toBeVisible();
   const stored = async (): Promise<Loose> =>
     page.evaluate(() => JSON.parse(localStorage.getItem('plantracker:cfg') ?? '{}').data);
@@ -187,6 +189,7 @@ test('the note shows on Today once, then on Train only; "No thanks" keeps traini
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'goalnothanks@example.com', day(2, 10), profile());
+  await openNotices(page);
   await expect(app(page).locator('.goalnote')).toBeVisible();
   // The next day: not on Today, but on Train.
   await page.clock.setFixedTime(day(3, 10));
@@ -465,6 +468,7 @@ test('the end of a dated goal: once on Today, then on Train; Carry on with Undo,
     };
   });
   const page = await open(browser, baseURL, 'goalend@example.com', day(2, 10), text);
+  await openNotices(page);
   const fin = app(page).locator('.card.finish');
   await expect(fin.getByRole('heading', { name: 'Block finished, nice work' })).toBeVisible();
   // Each button says which goal (K-int r1a #12: two can finish on the same day).

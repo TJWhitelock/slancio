@@ -2,7 +2,7 @@
 // the streak explained, a quiet profile-file link on the welcome screen, and missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTrends, goTab } from './shell.ts';
+import { goTab } from './shell.ts';
 
 const USER = 'quick@example.com';
 
@@ -119,7 +119,7 @@ test('the week arrows sit at the ends of the strip, and the top of Today counts 
   // You tab's profile row since the owner's navigation (11 Dec; it was Today's top line).
   await goTab(page, 'You');
   await expect(page.locator('#app .youprof .gw')).toHaveText(
-    /^(\d+ good weeks?( · \d+ in a row)?|\d of \d days to a good week)$/,
+    /^(\d+ good weeks?( · \d+ in a row)?|\d+% this week · a good week is 75%)$/,
   );
   await expect(page.getByRole('button', { name: /streak/ })).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText(/day streak/);
@@ -169,34 +169,6 @@ test('a new plan opens with no popup over it', async ({ browser, baseURL }) => {
     await page.waitForTimeout(250);
   }
   await ctx.close();
-});
-
-test('missed days look the same as days with nothing planned, and can still be seen', async ({ browser, baseURL }) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL);
-  // Draw a "missed" and a "nothing planned" day as the Days on plan chart does, and compare them.
-  const look = await page.evaluate(() => {
-    const probe = (cls: string): CSSStyleDeclaration => {
-      const ol = document.createElement('ol');
-      ol.className = 'dgrid';
-      const li = document.createElement('li');
-      li.className = cls;
-      ol.append(li);
-      document.body.append(ol);
-      const s = getComputedStyle(li);
-      setTimeout(() => ol.remove());
-      return s;
-    };
-    const m = probe('missed'),
-      n = probe('none');
-    return { same: `${m.backgroundColor}|${m.boxShadow}` === `${n.backgroundColor}|${n.boxShadow}`, ring: m.boxShadow };
-  });
-  expect(look.same).toBe(true);
-  expect(look.ring).not.toBe('none'); // an outline, so the square shows on dark palettes too
-  await toTrends(page);
-  const key = page.locator('.dkey');
-  if ((await key.count()) > 0) await expect(key).toHaveText(/On plan\s*Today\s*Other days/);
-  await page.context().close();
 });
 
 test('the screen stays on during a workout, and is let go after', async ({ browser, baseURL }) => {

@@ -50,8 +50,8 @@ import { Look } from './look.tsx';
 import { Track } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
-import { Guide } from './guide.tsx';
 import { Notify } from './notify.tsx';
+import { Guide } from './guide.tsx';
 import { MealPlan } from './mealplan.tsx';
 import { Shopping } from './shopping.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
@@ -307,10 +307,12 @@ export function More(): ReactNode {
       return <Track />;
     case 'data':
       return <Data />;
-    case 'guide':
-      return <Guide />;
     case 'privacy':
       return <Privacy />;
+    // Only when the plan has one (its row shows only then): reached by its address without one, the hub (combined
+    // review, 14 Dec: never an empty page).
+    case 'guide':
+      return cfg().copy.guide.length ? <Guide /> : <Hub />;
     case 'notify':
       return <Notify />;
     case 'mealplan':

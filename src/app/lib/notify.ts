@@ -39,7 +39,7 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
 }
 /** Whether any reminder is on. */
 export const anyOn = (r: Reminders): boolean => !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends);
-const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '' };
+export const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '' };
 export type ReminderState =
   | { k: 'loading' }
   | { k: 'unsupported' } // this browser can't show web notifications

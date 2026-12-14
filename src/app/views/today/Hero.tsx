@@ -20,7 +20,7 @@ import {
 import { hasAnyData } from '../../lib/progress.ts';
 import { starterItems } from '../../lib/reminders.ts';
 import { lastSubject, running, studyOn } from '../../lib/study.ts';
-import { countable, examLine, stillOpen, timeline } from '../../lib/today.ts';
+import { countable, stillOpen, timeline } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { RUN_MAX } from '../../lib/changes/day.ts';
 import { figureTargets, studyPlanned, trackingOn } from '../../lib/dated.ts';
@@ -160,7 +160,6 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
   const c = dayCounts(d),
     isToday = d === today(),
     [key, setKey] = useState(false),
-    exam = rec.off ? null : examLine(d),
     // A day off leads even on day one: nothing is asked of it, not even getting started.
     fresh = isToday && !rec.off && !hasAnyData(),
     run = isToday ? running(d) : null,
@@ -299,7 +298,6 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
               {sub ? <p className="hsub num">{sub}</p> : null}
             </>
           )}
-          {exam ? <p className="examline num">{exam}</p> : null}
         </div>
         {fresh && !run ? (
           // Day one counts the getting-started steps, as the list under it does (L1 r1a #9).

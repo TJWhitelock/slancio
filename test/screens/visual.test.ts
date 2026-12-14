@@ -640,10 +640,12 @@ describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
     expect(src('views/Study.tsx')).toContain('className="plans"');
     expect(src('views/Progress.tsx')).not.toMatch(/className="tile"|<Chips\b/);
   });
-  it('draws empty states as a faint, inert example with one line', () => {
+  it('draws empty states as a faint, inert example with one line (Progress); a week’s chart is never made up', () => {
     expect(src('components/Charts.tsx')).toMatch(/className="sampleart" aria-hidden="true" inert/);
     expect(src('styles.css')).toMatch(/\.sampleart\{[^}]*opacity:\.3/);
-    for (const f of ['views/Study.tsx', 'views/Food.tsx', 'views/Progress.tsx']) expect(src(f), f).toContain('<Ghost');
+    expect(src('views/Progress.tsx')).toContain('<Ghost');
+    // Combined review, 14 Dec: Study's and Nutrition's week charts show the real (empty) weeks, never example bars.
+    for (const f of ['views/Study.tsx', 'views/Food.tsx']) expect(src(f), f).not.toMatch(/<Ghost|GHOST_/);
   });
   it('draws the week grid as fills, not "0/4" text', () => {
     const t = src('views/Week.tsx');

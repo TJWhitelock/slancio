@@ -68,6 +68,7 @@ import {
 } from './plan.ts';
 import { studyOn } from './study.ts';
 import type { Item } from './today.ts';
+import { GOOD_WEEK } from '../../shared/model/rewards.ts';
 import { isWorkBlock, readWork, workBlocks } from '../../shared/model/work.ts';
 import { DEFAULT_WINDOWS, mealKey, placeMeals, windowsFor } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
@@ -221,7 +222,9 @@ function weekTargetsOf(d: string): {
   track: Track;
   /** Study hours a week as set (the week view's share of a day), as distinct from the week's judged target. */
   studyMin: number;
-  frozen: { good: boolean } | null;
+  /** A compacted week: `score` is its weekly score as frozen (null: nothing to score) when it was frozen under the
+   *  weekly score (14 Dec); absent for a week frozen before, which is scored again (the owner chose to re-score). */
+  frozen: { good: boolean; score?: number | null } | null;
 } {
   const row = ledgerWeek(cfg(), d);
   if (row)
@@ -233,7 +236,7 @@ function weekTargetsOf(d: string): {
       protein: row[4] ?? 0,
       track: fromBits(row[5] ?? 0),
       studyMin: row[7] ?? 0,
-      frozen: { good: row[6] === 1 },
+      frozen: frozenScore(row[6] ?? 0),
     };
   const s = weekPlan(d).settings;
   return {
@@ -308,7 +311,17 @@ export function studyPlanned(d: string): number {
  *  Null for a habit the day's plan doesn't have. */
 export function habitLabel(d: string, k: string): string | null {
   if (isFrozen(d)) return ledgerNames(cfg(), d)?.[k] ?? null;
-  return planOn(d).habits.find((h) => h.k === k)?.label ?? null;
+  const h = planOn(d).habits.find((x) => x.k === k);
+  return h ? shownHabit(d, h).label : null;
+}
+/** A habit as its row names it on a day (combined review, 14 Dec): steps say their target ("8,000 steps", not "Daily
+ *  steps"), from the day's own plan. The ledger keeps this name, so a day saved as it was says the same. */
+export function shownHabit<H extends { k: string; label: string; t?: unknown }>(d: string, h: H): H {
+  // Only the steps habit as the plan made it (a tick, named for steps): one renamed or counted is the person's own
+  // (review r1 M3).
+  const own = h.k !== 'steps' || !!h.t || !/^(daily steps|[\d,]+ steps)$/i.test(h.label.trim()),
+    steps = own ? 0 : planOn(d).settings.steps;
+  return steps > 0 ? { ...h, label: `${steps.toLocaleString('en-GB')} steps` } : h;
 }
 /** habits.ts anyHabit, with the habits of the day's plan: frozen in the ledger once its plan is no longer kept (I-int
  *  r3: Today's streak counts a day with only a habit done, back into the days compacted). */
@@ -471,36 +484,85 @@ export function weekOnPlan(
   return { on, of, days };
 }
 /**
- * Whether a week was good, for the Logbook (Phase J): a compacted week as it was judged (the ledger), otherwise
- * logbook.ts weekResult's rule, which this mirrors: at least GOOD_DAYS of its days on plan or off, at least one really on
- * plan, counting only days up to `now`; a week with fewer days with something planned needs each of them. At
- * integration, J's weekResult must take a compacted week's answer from here (README).
+ * The ledger's "good" cell (a week row's 7th). Before 14 Dec it held 1 or 0 by days on plan. Since, it holds 100 plus
+ * the weekly score as a whole percentage (100 to 200), or 99 for a week with nothing to score: every value an older app
+ * reads as "not good", and the row keeps its length, so older apps still read the rest (validate.ts rows()).
  */
-export function goodWeek(d: string, now: string = today()): boolean {
-  const w = weekTargetsOf(d).frozen;
-  if (w) return w.good;
-  const ws = wkStart(d),
-    start = cfg().settings.start || '';
-  const marks = Array.from({ length: 7 }, (_, i) => {
-    const x = addD(ws, i);
-    if (start && x < start) return 'none';
-    if (readDay(x).off) return 'off';
-    if (x > now) return dayCounts(x).total > 0 ? 'open' : 'none';
-    const p = onPlan(x);
-    return p === null ? 'none' : p ? 'on' : x === now ? 'open' : 'missed';
-  });
-  const need = Math.min(GOOD_DAYS, marks.filter((m) => m !== 'none').length);
-  let on = 0,
-    off = 0;
-  marks.forEach((m, i) => {
-    if (addD(ws, i) > now) return;
-    if (m === 'on') on++;
-    if (m === 'off') off++;
-  });
-  return need > 0 && on >= 1 && on + off >= need;
+function frozenScore(v: number): { good: boolean; score?: number | null } {
+  if (v === 99) return { good: false, score: null };
+  if (Number.isInteger(v) && v >= 100 && v <= 200)
+    return { good: (v - 100) / 100 >= GOOD_WEEK, score: (v - 100) / 100 };
+  return { good: v === 1 };
 }
-/** Phase J's logbook.ts GOOD_DAYS: a good week needs this many days on plan (or off). */
-const GOOD_DAYS = 4;
+/** What the ledger keeps for a week's score (see frozenScore). */
+export const scoreCell = (pct: number | null): number => (pct === null ? 99 : 100 + Math.round(pct * 100));
+export { GOOD_WEEK } from '../../shared/model/rewards.ts';
+/** A score as a whole percentage: "78%". */
+export const pctText = (v: number): string => `${Math.round(v * 100)}%`;
+export interface WeekScore {
+  /** 0 to 1: the average of each target's share done, each capped at 1. */
+  pct: number;
+  good: boolean;
+  /** The targets it averages (weekTargets'), in their order. */
+  parts: Target[];
+}
+/**
+ * The week's score (the owner, 14 Dec), in place of days on plan: the average of each target the week had (workouts,
+ * classes, study, protein days, brisk minutes; each as it was that week), each counted up to 100%, so doing more of one
+ * never makes up for another. Meals count only through the protein target, and unticked habits or schedule rows don't
+ * pull it down. Days up to `now` count. Null when nothing in the week had a target. Past weeks are scored the same way,
+ * compacted ones included (their targets are kept in the ledger; their logs never go).
+ */
+export function weekScore(d: string, now: string = today()): WeekScore | null {
+  const ws = wkStart(d);
+  // Nothing to count for a week still to come, or one over before the plan (or the first day logged) began.
+  if (ws > now || addD(ws, 6) < firstDay()) return null;
+  const parts = firstWeek(ws, weekTargets(d, now)).filter((x) => x.of > 0),
+    fr = weekTargetsOf(d).frozen;
+  // A week compacted under the weekly score keeps its score as it was then (a later tick never re-judges it), once
+  // it is counted whole (part of a week is counted from its logs, for the day it became good).
+  if (fr && fr.score !== undefined && now >= addD(ws, 6))
+    return fr.score === null ? null : { pct: fr.score, good: fr.score >= GOOD_WEEK, parts };
+  if (!parts.length) return null;
+  // Whole percentages, so what is shown, what is kept in the ledger and whether it is good always agree (75% is good).
+  const pct = Math.round((parts.reduce((a, x) => a + Math.min(1, x.done / x.of), 0) / parts.length) * 100) / 100;
+  return { pct, good: pct >= GOOD_WEEK, parts };
+}
+/**
+ * The first week's targets for the days from the plan's first day only (score review #1: a plan starting on a
+ * Thursday is scored on Thursday to Sunday, so a perfect start is a good week). Only the score does this: the week's
+ * own targets, shown on its pages and kept for the past, stay the week's, so a later change to the start never moves a
+ * week's figures.
+ */
+function firstWeek(ws: string, parts: Target[]): Target[] {
+  const first = firstDay();
+  if (first <= ws) return parts;
+  const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first),
+    share = days.length / 7,
+    open = days.filter((x) => !readDay(x).off).length;
+  return parts.map((x) => ({
+    ...x,
+    of:
+      x.k === 'protein'
+        ? Math.min(x.of, open)
+        : x.unit === 'min'
+          ? Math.max(5, Math.round((x.of * share) / 5) * 5)
+          : Math.max(1, Math.round(x.of * share)),
+  }));
+}
+/** Whether a week was good, for the Logbook and the ledger: its score at or above GOOD_WEEK, counting days up to `now`. */
+export function goodWeek(d: string, now: string = today()): boolean {
+  return weekScore(d, now)?.good ?? false;
+}
+/** The day a week became good: the first day up to `now` whose score, counting the days up to it, reached GOOD_WEEK;
+ *  null when it isn't good by `now` (score review #2: the Good week stamp keeps its date). */
+export function goodFrom(d: string, now: string = today()): string | null {
+  const ws = wkStart(d),
+    end = earlier(addD(ws, 6), now);
+  if (!goodWeek(ws, end)) return null;
+  for (let x = ws; x < end; x = addD(x, 1)) if (goodWeek(ws, x)) return x;
+  return end;
+}
 /** plan.ts sessionMinutes, now for a date: the average gym block in the plan in effect that week. */
 export function sessionMinutes(d: string = today()): number {
   const ms = Object.values(weekPlan(d).schedule)
@@ -564,7 +626,7 @@ export function addedStudy(d: string, busy = busyWeek(d)): Record<string, number
 /** plan.ts weekStats: each day by its own plan (gym days, protein), the week's targets by the week's plan. `busy`
  *  asks what they would be with the week planned as busy (or not). The study target adds the plans added during the
  *  week, for the days they had (addedStudy). */
-export function weekStats(d: string, busy = busyWeek(d)): WeekStats {
+export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekStats {
   const ws = wkStart(d),
     s = weekPlan(d).settings,
     // The exam as the week had it (its last day's, as taperWeek reads it; I-int r4 #1).
@@ -586,6 +648,8 @@ export function weekStats(d: string, busy = busyWeek(d)): WeekStats {
       if (!exam || x <= exam) openToExam++;
       if ((planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
     }
+    // Counting up to a day (weekScore's `now`): later days' logs left out.
+    if (upTo && x > upTo) continue;
     for (const t of Object.values(rec.t ?? {})) if (t.k === 'study') study += t.m || 0;
     for (const e of rec.extra ?? []) if (e.done && e.kind === 'study') study += e.mins || 0;
     if (liftDone(x)) lifts++;
@@ -816,13 +880,13 @@ export function weekDays(d: string): { parts: PartKey[]; days: WeekDay[] } {
   });
   return { parts, days };
 }
-/** week.ts weekTargets, with the week's plan. */
-export function weekTargets(d: string, now = today()): Target[] {
+/** week.ts weekTargets, with the week's plan: its targets against what was done, counting logs up to `upTo` (all of
+ *  the week's when not given). */
+export function weekTargets(d: string, upTo?: string): Target[] {
   const s = weekTargetsOf(d),
     tr = s.track,
-    w = weekStats(d),
-    wp = weekOnPlan(d, now),
-    out: Target[] = [{ k: 'plan', label: 'Days on plan', done: wp.on, of: wp.of, unit: 'n' }];
+    w = weekStats(d, busyWeek(d), upTo),
+    out: Target[] = [];
   if (tr.train && w.liftTarget > 0)
     out.push({ k: 'lifts', label: 'Workouts', done: w.lifts, of: w.liftTarget, unit: 'n' });
   if (tr.train && w.classTarget > 0)
@@ -830,7 +894,13 @@ export function weekTargets(d: string, now = today()): Target[] {
   if (tr.study && w.studyTarget > 0)
     out.push({ k: 'study', label: 'Study', done: w.study, of: Math.round(w.studyTarget * 60), unit: 'min' });
   if (tr.food !== 'off' && s.protein > 0)
-    out.push({ k: 'protein', label: 'Days at the protein target', done: w.prot, of: 7 - w.off, unit: 'n' });
+    out.push({
+      k: 'protein',
+      label: 'Days at the protein target',
+      done: w.prot,
+      of: 7 - w.off,
+      unit: 'n',
+    });
   if (tr.habits && w.briskTarget > 0)
     out.push({ k: 'brisk', label: 'Brisk minutes', done: w.brisk, of: w.briskTarget, unit: 'n' });
   return out;
@@ -990,7 +1060,7 @@ export function ledgerJudge(now: string = today()): Judge {
         t.showBrisk ? 1 : 0,
       ];
     },
-    habits: (d: string) => planOn(d).habits,
+    habits: (d: string) => planOn(d).habits.map((h) => shownHabit(d, h)),
     exam: (d: string): [string, number] => {
       const e = examOfPlan(d);
       return [e.exam, e.taper ? 1 : 0];
@@ -1006,7 +1076,7 @@ export function ledgerJudge(now: string = today()): Judge {
         w.briskTarget,
         t.protein,
         trackBits(t.track),
-        goodWeek(ws, now) ? 1 : 0,
+        scoreCell(weekScore(ws, now)?.pct ?? null),
         t.studyMin,
       ];
     },

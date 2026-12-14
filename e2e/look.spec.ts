@@ -44,8 +44,10 @@ test('the top bar shows the tab’s name and stays; the day is shown once', asyn
   // No global header, plan bar or 26-week strip: each tab has its own top bar.
   await expect(page.locator('#top, .planbar, .strip')).toHaveCount(0);
   await expect(page.locator('.topbar')).toHaveCount(1);
-  // Layout D: the bottom tab's name (Home), with Today chosen under it.
-  await expect(page.locator('.topbar').getByRole('heading', { level: 1, name: 'Home', exact: true })).toBeVisible();
+  // Today says its day (combined review, 14 Dec), with Today chosen under it.
+  await expect(page.locator('.topbar').getByRole('heading', { level: 1 })).toHaveText(
+    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/,
+  );
   await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   // No "date · Week x of y" overline (the owner's decision, 10 Dec): the strip says which day it is.
   await expect(page.locator('.topbar .over')).toHaveCount(0);
@@ -110,7 +112,8 @@ test('each tab has one line at the top and no title, and a see-through tab bar w
     // The owner's navigation (11 Dec), deliberately: the tab's name is its visible heading (bold, at the title size
     // less the density), and no "date · Week x of y" line; the shortcuts are 44px.
     const h1 = page.getByRole('heading', { level: 1 });
-    await expect(h1, name).toHaveText(title);
+    // Today says its day (combined review, 14 Dec).
+    await expect(h1, name).toHaveText(name === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ : title);
     await expect(h1, name).not.toHaveClass('sr');
     await expect(h1, name).toHaveCSS('font-weight', '700');
     await expect(page.locator('.topbar .over'), name).toHaveCount(0);

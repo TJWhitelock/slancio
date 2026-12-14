@@ -10,6 +10,7 @@ import {
   MEAL_AT,
   type MealSlot,
   MORNING,
+  NONE,
   type Reminders,
   type ReminderState,
   type SaveResult,
@@ -61,12 +62,34 @@ const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
   friends: friendsOf(on ? r.friends + k : r.friends.replace(k, '')),
 });
 
+/** How long the check may take before the page says it couldn't (combined review, 14 Dec: never stuck on checking). */
+const CHECK_MS = 10_000;
+const checked = (): Promise<ReminderState> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    loadReminders(),
+    new Promise<ReminderState>((ok) => {
+      timer = setTimeout(() => ok({ k: 'error' }), CHECK_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+};
+
 export function Notify(): ReactNode {
   const [st, setSt] = useState<ReminderState>({ k: 'loading' }),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    // Only the latest check or save may set the page (polish review M2): an older check finishing late (or its time
+    // limit) never overwrites a newer state.
+    seq = useRef(0);
+  const check = (live: () => boolean = () => true): void => {
+    const n = ++seq.current;
+    void checked().then((s) => {
+      if (live() && n === seq.current) setSt(s);
+    });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: check only reads refs and setSt; it runs once, on opening
   useEffect(() => {
     let live = true;
-    const load = (): void => void loadReminders().then((s) => live && setSt(s));
+    const load = (): void => check(() => live);
     load();
     // Opened straight after a reload, the app may send the reminders again a moment later: read them afresh then.
     const stop = watchReminders(load);
@@ -81,6 +104,7 @@ export function Notify(): ReactNode {
     want = useRef<Reminders | null>(null),
     running = useRef(false);
   const save = async (next: Reminders) => {
+    seq.current++;
     if (st.k === 'ready' && !running.current) last.current = st;
     want.current = next;
     setSt({ k: 'ready', ...next });
@@ -114,17 +138,21 @@ export function Notify(): ReactNode {
       toast(anyOn(r) ? 'Reminders saved.' : 'Reminders are off on this phone.');
     }
   };
-  const ready = st.k === 'ready' ? st : null;
+  // While checking, the reminders show at once, greyed and inert, so the page shows what it holds (combined review).
+  const checking = st.k === 'loading',
+    ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...NONE } : null;
   return (
     <>
       <NavBar title="Reminders" />
-      <section className="card">
-        {st.k === 'loading' ? (
+      <section className="card" aria-busy={checking}>
+        {/* Said outside the greyed rows, so a screen reader hears it (polish review M1). */}
+        {checking ? (
           <p className="muted" role="status">
             Checking this phone…
           </p>
-        ) : ready ? (
-          <>
+        ) : null}
+        {ready ? (
+          <div className={checking ? 'checking' : undefined} inert={checking}>
             <h2 className="over" id="ntf-day">
               Your day
             </h2>
@@ -240,7 +268,7 @@ export function Notify(): ReactNode {
                 Send a test
               </button>
             ) : null}
-          </>
+          </div>
         ) : (
           <>
             <p role="status">{WHY[st.k as keyof typeof WHY]}</p>
@@ -250,7 +278,7 @@ export function Notify(): ReactNode {
                 className="btn tonal"
                 onClick={() => {
                   setSt({ k: 'loading' });
-                  void loadReminders().then(setSt);
+                  check();
                 }}
               >
                 Try again

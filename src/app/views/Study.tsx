@@ -16,7 +16,7 @@ import { weekStats } from '../lib/dated.ts';
 import * as A from '../lib/actions.ts';
 import { openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
 import { Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
-import { BarChart, GHOST_WEEKS, Ghost } from '../components/Charts.tsx';
+import { BarChart } from '../components/Charts.tsx';
 import { StudyTimer } from '../components/StudyTimer.tsx';
 import { Plus } from '../components/icons.tsx';
 import { FinishCard } from '../components/Coach.tsx';
@@ -145,7 +145,7 @@ function Plans(): ReactNode {
 }
 
 /** Hours by week, over a range (a month, three, all), for all plans or one: each with its target line. */
-function HoursByWeek({ onLog }: { onLog: () => void }): ReactNode {
+function HoursByWeek(): ReactNode {
   const t = today(),
     plans = plansOn(t),
     [pick, setPick] = useState(''),
@@ -177,26 +177,14 @@ function HoursByWeek({ onLog }: { onLog: () => void }): ReactNode {
             wrap
           />
         ) : null}
-        {items.some((x) => x.v > 0) ? (
-          <BarChart
-            label={name ? `${name}: study hours by week` : 'Study hours by week'}
-            items={items}
-            unit=" h"
-            target={target}
-            fmt={(v) => hm(v * 60)}
-          />
-        ) : (
-          <Ghost
-            line="Your study hours build up here, week by week."
-            action={
-              <button type="button" className="btn sm tonal" onClick={onLog}>
-                Log study time
-              </button>
-            }
-          >
-            <BarChart label="Example" items={GHOST_WEEKS} unit=" h" target={target || 5} />
-          </Ghost>
-        )}
+        {/* The weeks as they are, an empty one a stub on the axis: never made-up bars (combined review, 14 Dec). */}
+        <BarChart
+          label={name ? `${name}: study hours by week` : 'Study hours by week'}
+          items={items}
+          unit=" h"
+          target={target}
+          fmt={(v) => hm(v * 60)}
+        />
       </div>
     </section>
   );
@@ -213,10 +201,6 @@ export function Study(): ReactNode {
     if (ui.date !== t) setUi({ date: t });
   };
   useEffect(onToday);
-  const logTime = (): void => {
-    onToday();
-    openSheet({ k: 'logStudy' });
-  };
   return (
     <>
       <FinishCard area="study" where="study" />
@@ -242,7 +226,7 @@ export function Study(): ReactNode {
           )}
         </ul>
       </section>
-      <HoursByWeek onLog={logTime} />
+      <HoursByWeek />
       {subs.some((x) => x.sub) ? (
         <section className="tsec" aria-labelledby="sj-h">
           <div className="secth">

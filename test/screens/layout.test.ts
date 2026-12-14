@@ -126,8 +126,9 @@ describe('L1: the screens', () => {
   // one line and the initial button went.
   it('has a visible title on each tab, and no line, initial button or overline at the top', () => {
     // The bottom tab's name (Home, Health or Study, 13 Dec); the segment is said under it.
+    // Today says its day instead (combined review, 14 Dec).
     for (const [tab, name] of [
-      ['today', 'Home'],
+      ['feed', 'Home'],
       ['gym', 'Health'],
       ['study', 'Study'],
       ['food', 'Health'],

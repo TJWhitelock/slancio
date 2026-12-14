@@ -107,6 +107,25 @@ export async function goTab(page: Page, name: string): Promise<void> {
   if ((await seg.getAttribute('aria-selected')) !== 'true') await seg.click();
   await expect(seg).toHaveAttribute('aria-selected', 'true');
 }
+/** Opens Today's notices row (combined review, 14 Dec), so the cards it stacks (the end-date question, a finished
+ *  goal, the week's review, Advent) show. It stays open until closed. */
+export async function openNotices(page: Page): Promise<void> {
+  const row = page.locator('button.noticerow');
+  await expect(row).toBeVisible();
+  if ((await row.getAttribute('aria-expanded')) === 'false') await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+}
+/**
+ * Opens the day's Day off sheet as a person would (combined review, 14 Dec): "This day" in Today's top bar, then its
+ * Day off row. The day on screen is the one it is for.
+ */
+export async function dayOff(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'This day', exact: true }).click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Day off/ })
+    .click();
+}
 /**
  * Opens "add something to today" as a person would: the add button at the foot of Today, then its first row ("To-do",
  * the form for a block or a reminder on this day).

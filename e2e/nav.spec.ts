@@ -134,12 +134,19 @@ test('each tab keeps its scroll, and tapping the open tab goes to the top', asyn
   await expect.poll(() => scrollY(page)).toBe(200);
   await goTab(page, 'Today');
   await expect.poll(() => scrollY(page)).toBe(600);
-  // A Settings page opened from further down Today starts at its top, and Back gives Today back where it was.
-  const change = page.getByRole('button', { name: /^Edit \w+days…$/ });
-  await change.scrollIntoViewIfNeeded();
+  // A Settings page opened from further down Today (This day's Edit row, 14 Dec) starts at its top, and Back gives
+  // Today back where it was.
+  await page.evaluate(() => window.scrollTo(0, 300));
   const y = await scrollY(page);
   expect(y).toBeGreaterThan(100);
-  await change.click();
+  // Tapped as a finger does (Playwright's click scrolls a sticky bar's button to its own place, the top, first).
+  await page.getByRole('button', { name: 'This day', exact: true }).dispatchEvent('click');
+  // Opening a sheet from the top bar leaves the page where it was.
+  expect(await scrollY(page)).toBe(y);
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Edit \w+days…$/ })
+    .click();
   await expect(title(page, 'Edit a day')).toBeVisible();
   await expect.poll(() => scrollY(page)).toBe(0);
   await page.getByRole('button', { name: 'Back to Today' }).click();
@@ -209,7 +216,13 @@ test('old links open the right tab', async ({ browser, baseURL }) => {
     await page.goto('about:blank');
     await page.goto(`/${hash}`);
     await expect(current(page), hash).toHaveText(tab);
-    await expect(title(page, h1), hash).toBeVisible();
+    // Today says its day (combined review, 14 Dec).
+    await expect(
+      tab === 'Today'
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        : title(page, h1),
+      hash,
+    ).toBeVisible();
     await page.goto('/#study');
     await page.goto(`/${hash}`);
     await expect(current(page), `${hash} in the app`).toHaveText(tab);
@@ -230,13 +243,17 @@ test('from a plain start at /, a page opened from Today goes back to Today, with
   await page.goto('about:blank');
   await page.goto('/');
   await expect(current(page)).toHaveText('Today');
-  const change = page.getByRole('button', { name: /^Edit \w+days…$/ });
-  const label = (await change.innerText()).trim();
-  await change.click();
+  // Editing the weekday is in This day, on the top bar (14 Dec): back on Today, the focus is on This day.
+  const opener = page.getByRole('button', { name: 'This day', exact: true });
+  await opener.click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Edit \w+days…$/ })
+    .click();
   await expect(title(page, 'Edit a day')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(current(page)).toHaveText('Today');
-  await expect(page.getByRole('button', { name: label })).toBeFocused();
+  await expect(opener).toBeFocused();
   await page.context().close();
 });
 

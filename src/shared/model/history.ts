@@ -95,8 +95,9 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  *   with nothing (all 0, mark 2) is left out.
  * - `targets`: the day's targets and areas tracked, [protein, kcal, carbs, fat, fibre, areas, brisk (weekly minutes),
  *   brisk shown (1 or 0)], kept as runs: each applies from its date to the next one's.
- * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good (1 or 0), study
- *   hours a week as set]. Its days on plan follow from the days' marks.
+ * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study
+ *   hours a week as set]. Good was 1 or 0 before 14 Dec; since, 100 plus the week's score as a whole percentage
+ *   (100 to 200), or 99 when it had nothing to score (app dated.ts frozenScore). Older apps read either as not good.
  * - `names`: the daily habits' names by key ({ steps: "10,000 steps" }), for a frozen day's habit rows (I-int r3), as
  *   their plan is no longer kept. Kept as runs, as `targets` are, so a habit renamed within the frozen span keeps on
  *   each day the name it had that day.

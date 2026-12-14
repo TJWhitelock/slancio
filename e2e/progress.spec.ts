@@ -52,15 +52,11 @@ test('Trends: range, summary, and each section; the lifts on Exercise', { tag: '
   const range = page.getByRole('radiogroup', { name: 'Time range' }).getByRole('radio');
   expect((await range.allInnerTexts()).map((x) => x.trim())).toEqual(['Month', '3 months', 'All']);
   await expect(page.locator('.summary')).toBeVisible();
-  for (const h of ['Weight trend', 'Waist and hips', 'Days on plan'])
+  // The weekly score replaced days on plan (14 Dec): each week's %, and how many were good.
+  for (const h of ['Weight trend', 'Waist and hips', 'Your weeks'])
     await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
-  // Days on plan: one square per day, each with words for screen readers, and a count.
-  const grid = page.getByRole('list', { name: 'Each day' });
-  const n = await grid.getByRole('listitem').count();
-  expect(n).toBeGreaterThan(0);
-  await expect(grid.getByRole('listitem').last()).toContainText(/today|on plan|not on plan|nothing planned/);
-  await expect(page.getByRole('region', { name: 'Days on plan' })).toContainText(
-    /\d+ of \d+ days?|Nothing to count yet/,
+  await expect(page.getByRole('region', { name: 'Your weeks' })).toContainText(
+    'A good week is 75% or more of your plan.',
   );
   await expect(page.locator('#app dl.figs dt', { hasText: /^Streak/ })).toHaveCount(0);
   await expect(page.locator('.chart svg[aria-label="Weight trend"]')).toBeVisible();
@@ -69,6 +65,6 @@ test('Trends: range, summary, and each section; the lifts on Exercise', { tag: '
   await toTab(page, 'Exercise');
   await expect(page.getByRole('heading', { name: 'Lifts', level: 2, exact: true })).toBeVisible();
   await openYou(page);
-  await expect(page.getByRole('button', { name: /^Week review/ })).toHaveText(/^Week review\s*\d+ of \d+ days?$/);
+  await expect(page.getByRole('button', { name: /^Week review/ })).toHaveText(/^Week review\s*(\d+% so far)?$/);
   await page.context().close();
 });

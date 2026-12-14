@@ -34,8 +34,10 @@ describe('addresses', () => {
     expect(parseHash('#more/notifications')).toMatchObject({ tab: 'feed', settings: true, morePage: 'notifications' });
     expect(parseHash('#more/friend')).toEqual({ settings: true, morePage: null });
     expect(parseHash('#more/friendpost')).toEqual({ settings: true, morePage: null });
-    // A day page needs its day, which only its own address has (#exercise/day/2026-12-07, L1 r1): the hub instead.
-    for (const p of Object.keys(DAY_PAGES)) expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: null });
+    // A day page needs its day, which only its own address has (#exercise/day/2026-12-07, L1 r1): without one, its
+    // tab today (combined review, 14 Dec), never Settings.
+    for (const p of Object.keys(DAY_PAGES))
+      expect(parseHash(`#more/${p}`)).toMatchObject({ tab: DAY_PAGES[p], settings: false, morePage: null });
     // (You and its pages have their own addresses, #you and #you/week, which #more/you and the like still reach.)
     expect(parseHash('#more/look')).toEqual({ settings: true, morePage: 'habits' });
     expect(pageName('look')).toBe('habits');

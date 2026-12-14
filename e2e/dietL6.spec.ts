@@ -110,13 +110,18 @@ test('suggestions off: the Diet tab has no idea rows, and logging a meal still w
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dietquiet@example.com', { width: 320, height: 640 });
   await toTab(page, 'Nutrition');
-  await expect(app(page)).toContainText('Idea:');
+  // Each meal's idea is its line, with a shuffle for another (no "Idea:" in front since 14 Dec).
+  await expect(
+    app(page)
+      .getByRole('button', { name: /^Another idea for/ })
+      .first(),
+  ).toBeVisible();
   // Meal ideas opens from the top bar only (13 Dec: no copy under the meals).
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas' })).toBeVisible();
   await dietPage(page);
   await app(page).getByRole('switch', { name: 'Meal suggestions' }).tap();
   await toTab(page, 'Nutrition');
-  await expect(app(page)).not.toContainText('Idea:');
+  await expect(app(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
   await expect(app(page)).not.toContainText('No idea fits');
   await expect(app(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
   await expect(app(page).getByRole('button', { name: /^Meal ideas/ })).toHaveCount(0);

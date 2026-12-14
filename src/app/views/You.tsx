@@ -6,7 +6,7 @@
 // Logbook: good weeks, the Advent calendar in its season, stamps. Settings is the top bar's gear.
 import type { KeyboardEvent, ReactNode } from 'react';
 import { fmtD, today, wkStart } from '../../shared/model/dates.ts';
-import { trackingOn, weekOnPlan, weekStats } from '../lib/dated.ts';
+import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
@@ -26,14 +26,14 @@ import { KeptCard } from '../components/KeptCard.tsx';
 import { goalsValue } from './settings/goals.tsx';
 import { goodWeeksNow, LogbookView, useBank, weeksText } from './Logbook.tsx';
 
-/** The profile row's line: the good weeks (and the run, from 2), or before the first, the days to it this week (the
- *  line Today's top had, Phase L1). Nothing here ever shows as broken. */
+/** The profile row's line: the good weeks (and the run, from 2), or before the first, this week's score against a good
+ *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. */
 function goodWeeksLine(): string {
   const gw = goodWeeksNow();
   if (gw.total) return `${weeksText(gw.total)}${gw.inRow ? ` · ${gw.inRow} in a row` : ''}`;
   const w = gw.thisWeek;
-  return w.need && !w.paused
-    ? `${Math.min(w.on + w.off, w.need)} of ${w.need} days to a good week`
+  return w.pct !== null && !w.paused
+    ? `${pctText(w.pct)} this week · a good week is ${pctText(GOOD_WEEK)}`
     : 'Your first good week is on its way';
 }
 
@@ -118,7 +118,7 @@ function Heat(): ReactNode {
       <div
         className="heat"
         role="img"
-        aria-label={`Days done over the last 12 weeks: ${none ? 'nothing to count yet' : `${h.on} of ${h.of} ${h.of === 1 ? 'day' : 'days'} on plan`}`}
+        aria-label={`Days done over the last 12 weeks: ${none ? 'nothing to count yet' : `${h.on} of ${h.of} ${h.of === 1 ? 'day' : 'days'} mostly done`}`}
       >
         {h.days.map((x) => (
           <span key={x.d} className={`hd ${x.level == null ? 'none' : `l${x.level}`}`} />
@@ -195,7 +195,7 @@ function Trends12(): ReactNode {
 /** What the You page linked to that the figures above don't cover: Week review, Trends, Body and Goals. */
 function Rows(): ReactNode {
   const t = today(),
-    wop = weekOnPlan(t),
+    sc = weekScore(t),
     // Nobody is counted against before they have logged anything (L1 r1b #4, as Progress was).
     fresh = !hasAnyData(),
     tr = trackingOn(t),
@@ -210,7 +210,7 @@ function Rows(): ReactNode {
     <div className="group">
       <RowBtn
         title="Week review"
-        value={fresh ? 'Nothing to count yet' : wop.of ? `${wop.on} of ${wop.of} days` : `Week of ${fmtD(wkStart(t))}`}
+        value={fresh ? 'Nothing to count yet' : sc ? `${pctText(sc.pct)} so far` : `Week of ${fmtD(wkStart(t))}`}
         chevron
         opener="page-week"
         // This week, whatever day Today is on (L1 r1b #3).
@@ -218,7 +218,7 @@ function Rows(): ReactNode {
       />
       <RowBtn
         title="Trends"
-        meta="Weight, body and days on plan"
+        meta="Weight, body and your weeks"
         chevron
         opener="page-trends"
         onClick={() => go('more', 'trends')}

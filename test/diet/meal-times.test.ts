@@ -72,12 +72,12 @@ describe('meals sit by part of the day', () => {
       'evening',
     ]);
   });
-  it('a meal logged with a tick time shows it; one logged before tick times (or with none) shows its part', () => {
+  it('a meal logged with a tick time shows it; one logged before tick times (or with none) its name only (14 Dec)', () => {
     const old: MealLog = { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true },
       now: MealLog = { ...old, at: '13:05' };
-    expect(mealWhen('lunch', old)).toEqual({ part: 'midday', label: 'Lunch · midday', at: null });
+    expect(mealWhen('lunch', old)).toEqual({ part: 'midday', label: 'Lunch', at: null });
     expect(mealWhen('lunch', now)).toEqual({ part: 'midday', label: 'Lunch · 13:05', at: '13:05' });
-    expect(mealWhen('dinner')).toEqual({ part: 'evening', label: 'Dinner · evening', at: null });
+    expect(mealWhen('dinner')).toEqual({ part: 'evening', label: 'Dinner', at: null });
     expect(mealWhen('lunch', { ...now, done: false }).at).toBeNull();
   });
 });

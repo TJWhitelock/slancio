@@ -10,6 +10,8 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://127.0.0.1:${PORT}/`,
+    // A UK phone, as the people who use Slancio have: dates and the phone's time box in UK form (24-hour).
+    locale: 'en-GB',
     launchOptions: process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME, args: ['--no-sandbox'] } : {},
   },
   webServer: {

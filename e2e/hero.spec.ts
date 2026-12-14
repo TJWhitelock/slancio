@@ -2,7 +2,7 @@
 // late in the day; the exam line; a single count; a neutral ring at zero; and "Start here" on day one.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { hadIdea, toTab, openSettings } from './shell.ts';
+import { hadIdea, toTab, openSettings, dayOff } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
 /** Monday of this week at a given time. */
@@ -71,7 +71,8 @@ test('late in the day, the top card says what is still open, one thing at a time
   await expect(hero.locator('.over')).toHaveText('Still open · 12:00');
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Fixtureblock Reading');
   await expect(hero.locator('.also')).toHaveText('Also open: Gym session, Study');
-  await expect(hero.locator('.examline')).toContainText(/in \d+ days/);
+  // The exam line left Today on 14 Dec (Study's exam card has it): the hero is about the next thing only.
+  await expect(hero.locator('.examline')).toHaveCount(0);
   await expect(hero).not.toContainText('Nothing else is timed today');
   // It fits in under half the screen, with every line showing.
   expect((await hero.boundingBox())?.height ?? 999).toBeLessThan(844 * 0.5);
@@ -105,17 +106,17 @@ test('what is happening now keeps its place when something earlier is still open
   await page.context().close();
 });
 
-test('day off is a row under the day, and a day off clears the top card, kindly', async ({ browser, baseURL }) => {
+test('day off is a row in This day, and a day off clears the top card, kindly', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dayoff@example.com', [23, 0]);
   await hadIdea(page); // past day one
-  // A row with the day off as its value (no single-choice chip), under the schedule and the habits.
-  const rows = page.locator('.dayrows');
-  await expect(rows.locator('.chip')).toHaveCount(0);
-  await rows.getByRole('button', { name: 'Day off', exact: true }).click();
+  // A row with the day off as its value (no single-choice chip), in This day on the top bar (14 Dec).
+  await dayOff(page);
   await page.locator('#sheet').getByRole('radio', { name: 'Sick day' }).click();
   await page.keyboard.press('Escape');
-  await expect(rows.getByRole('button', { name: 'Day off: Sick day' })).toContainText('Sick day');
+  await page.getByRole('button', { name: 'This day', exact: true }).click();
+  await expect(page.locator('#sheet').getByRole('button', { name: 'Day off: Sick day' })).toContainText('Sick day');
+  await page.keyboard.press('Escape');
   const hero = page.locator('.todayhero');
   await expect(hero.locator('.over')).toHaveText('Day off');
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Sick day');

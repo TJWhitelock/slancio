@@ -20,6 +20,7 @@ import {
   DeleteBlockSheet,
   BlockSheet,
   DayOffSheet,
+  DaySheet,
   ExtraSheet,
   WeighSheet,
 } from './day.tsx';
@@ -60,6 +61,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <AddSheet />;
     case 'dayOff':
       return <DayOffSheet />;
+    case 'day':
+      return <DaySheet />;
     case 'block':
       return <BlockSheet id={sh.id} {...(sh.weekday != null ? { weekday: sh.weekday } : {})} />;
     case 'blockMenu':

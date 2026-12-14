@@ -83,7 +83,11 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await expect(diet).toHaveCount(0);
   // Planner, on Plan week: the week as a grid, a row per day, each written out for screen readers.
   await goTab(page, 'Today');
-  await page.getByRole('button', { name: 'Finish setting up Planner' }).click();
+  // The first-run card's row for the Planner (14 Dec): "Your week".
+  await page
+    .getByRole('region', { name: 'Set up your plan' })
+    .getByRole('button', { name: /^Your week/ })
+    .click();
   const days = page.locator('.wgrid-days li');
   await expect(days).toHaveCount(7);
   await expect(days.first().locator('.sr')).toContainText(/^Monday: .*Gym session.*Study/);

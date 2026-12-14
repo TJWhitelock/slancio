@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect } from 'react';
-import { addD, dayName, dow, pd, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, dow, fmtD, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { dayCounts } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
@@ -10,6 +10,7 @@ import { suggestionsOn } from '../lib/diet.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
 import { Bell, FindButton } from './Bell.tsx';
+import { MoreIcon } from './ui.tsx';
 import {
   Basket,
   Calendar,
@@ -64,16 +65,20 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
   switch (tab) {
     // Each shortcut is the one way in to what it opens (the owner, 13 Dec): no copy of it on the page.
     case 'today':
-      return areaOn('planner')
-        ? [
-            {
-              label: 'Plan week',
-              icon: <Calendar />,
-              opener: 'tb-planweek',
-              go: () => openWeekPage('planweek', ui.date),
-            },
-          ]
-        : [];
+      return [
+        // This day (combined review, 14 Dec): the day off, editing the weekday and the period switch, off the day's screen.
+        { label: 'This day', icon: <MoreIcon />, opener: 'tb-day', sheet: true, go: () => openSheet({ k: 'day' }) },
+        ...(areaOn('planner')
+          ? [
+              {
+                label: 'Plan week',
+                icon: <Calendar />,
+                opener: 'tb-planweek',
+                go: () => openWeekPage('planweek', ui.date),
+              },
+            ]
+          : []),
+      ];
     case 'gym':
       return [
         { label: 'Workout history', icon: <History />, opener: 'tb-history', go: () => go('more', 'exhistory') },
@@ -115,7 +120,11 @@ export function TopBar(): ReactNode {
   return (
     <header className={`topbar a-${tab}`}>
       {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
-      <h1 tabIndex={-1}>{GROUP_TITLES[groupOf(tab)]}</h1>
+      {/* Home is titled with its day (combined review, 14 Dec: the month showed nowhere): the day on Today, today on Feed. */}
+      <h1 tabIndex={-1}>
+        {/* Today says its day (combined review, 14 Dec); every other page the bottom tab's name. */}
+        {tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)]}
+      </h1>
       {/* Feed's search and bell (13 Dec), before Friends: only for someone who can use them (Friends loaded, a handle
           chosen, not paused; review r1). */}
       {tab === 'feed' && social.loaded && social.me && !social.paused ? (

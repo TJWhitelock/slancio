@@ -3,7 +3,7 @@
 // time box, the calendar as a step with a back chevron, ticks that draw themselves in place, and reduced motion.
 import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, closeSettings, swapWorkout, toTab, toWorkout, openSettings, goTab } from './shell.ts';
+import { addToToday, closeSettings, swapWorkout, toTab, toWorkout, openSettings, goTab, dayOff } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, opts: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
@@ -233,8 +233,11 @@ test('"···" on a row is a short menu for today; nothing changes every week in
   await menu.getByRole('button', { name: 'Skip today' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(fixtureRow(page)).toContainText('Skipped today');
-  // The weekly schedule still has it.
-  await page.getByRole('button', { name: `Edit ${weekday}s…` }).click();
+  // The weekly schedule still has it (Edit is in This day, on the top bar, since 14 Dec).
+  await page.getByRole('button', { name: 'This day', exact: true }).click();
+  await sheet(page)
+    .getByRole('button', { name: `Edit ${weekday}s…` })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Edit a day' })).toBeVisible();
   await expect(page.locator('#app')).toContainText(MARK.block);
   await page.context().close();
@@ -625,14 +628,13 @@ test('Forward onto a closed step keeps the sheet open, and only the checked choi
   await page.evaluate(() => history.back());
   await expect(sheet(page)).toHaveCount(0);
   // Choice rows: one tab stop, on the checked one (or the first).
-  const dayOff = page.getByRole('button', { name: /^Day off/ });
-  await dayOff.click();
+  await dayOff(page);
   const radios = sheet(page).getByRole('radiogroup').getByRole('radio');
   const stops = () => radios.evaluateAll((els) => els.map((e) => (e as HTMLElement).tabIndex));
   const n = await radios.count();
   expect(await stops()).toEqual(Array.from({ length: n }, (_, i) => (i === 0 ? 0 : -1)));
   await radios.nth(1).click();
-  await dayOff.click();
+  await dayOff(page);
   expect(await stops()).toEqual(Array.from({ length: n }, (_, i) => (i === 1 ? 0 : -1)));
   // Arrows move the tab stop with the focus.
   await radios.nth(1).focus();
@@ -647,7 +649,7 @@ test('choices in a sheet are radios, and the arrow keys move between them', asyn
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheetundo@example.com');
   await toTab(page, 'Today');
-  await page.getByRole('button', { name: /^Day off/ }).click();
+  await dayOff(page);
   const group = sheet(page).getByRole('radiogroup');
   await expect(group).toHaveAccessibleName(/^Day off on /);
   const radios = group.getByRole('radio');
@@ -860,7 +862,10 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   const page = await open(browser, baseURL, 'sheetundo@example.com');
   await toTab(page, 'Today');
   const weekday = await page.evaluate(() => new Date().toLocaleDateString('en-GB', { weekday: 'long' }));
-  await expect(page.getByRole('button', { name: `Edit ${weekday}s…` })).toBeVisible();
+  // Editing the weekday is in This day, on the top bar (14 Dec).
+  await page.getByRole('button', { name: 'This day', exact: true }).click();
+  await expect(sheet(page).getByRole('button', { name: `Edit ${weekday}s…` })).toBeVisible();
+  await page.keyboard.press('Escape');
   await addToToday(page);
   await expect(sheet(page).getByLabel('Start', { exact: true })).toBeVisible();
   await expect(sheet(page)).not.toContainText('(optional)');

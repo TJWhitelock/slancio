@@ -57,7 +57,7 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
   await expect(page.locator('#app .me, #app .pagehead, #app .ctx')).toHaveCount(0);
   const want: [string, string, string[]][] = [
     // Layout D: Friends moved from You to Feed; Today keeps Plan week.
-    ['Today', 'Home', ['Plan week']],
+    ['Today', 'Home', ['This day', 'Plan week']],
     ['Feed', 'Home', ['Friends']],
     ['Exercise', 'Health', ['Workout history', 'Cardio plan']],
     ['Study', 'Study', ['Log time', 'Plans and exams']],
@@ -68,8 +68,11 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     await goTab(page, name);
     await expect(here(page)).toContainText(name);
     // The bottom tab's name is the page's visible heading, in a bar about 52px tall at the top.
-    await expect(bar(page).getByRole('heading', { level: 1 })).toHaveText(title);
-    await expect(h1(page, title)).toBeVisible();
+    // Today says its day (combined review, 14 Dec).
+    await expect(bar(page).getByRole('heading', { level: 1 })).toHaveText(
+      name === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ : title,
+    );
+    await expect(name === 'Today' ? bar(page).getByRole('heading', { level: 1 }) : h1(page, title)).toBeVisible();
     const b = await box(page, '#app .topbar');
     expect(b.h, name).toBeGreaterThanOrEqual(50);
     expect(b.h, name).toBeLessThanOrEqual(54);
@@ -252,7 +255,11 @@ test('at 320px with large text in dark: every tab fits, targets are 44px, and th
     ['You', 'You'],
   ] as const) {
     await goTab(page, name);
-    await expect(h1(page, title)).toBeVisible();
+    await expect(
+      name === 'Today'
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        : h1(page, title),
+    ).toBeVisible();
     // The segments fit too, each a 44px target.
     for (const b of await page.locator('#app .segtabs [role="tab"]').all()) {
       const s = await b.boundingBox();

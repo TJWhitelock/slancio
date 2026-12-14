@@ -1,7 +1,7 @@
 // Hands the Logbook the app's own rules, so its good weeks, stamps and shelf always agree with Today, Train, Eat and
 // Progress. Reads the store; logbook.ts itself stays pure.
 import { allDays, cfg, readDay } from './docs.ts';
-import { examOn, examTitleOn, figureTargets, trackingOn } from './dated.ts';
+import { examOn, examTitleOn, figureTargets, goodFrom, trackingOn, weekScore } from './dated.ts';
 import type { LogSource } from './logbook.ts';
 import { logPhaseName } from '../../shared/model/goals.ts';
 import { goals } from './coaching.ts';
@@ -52,6 +52,9 @@ export function bestsByDay(): (d: string) => { id: string; name: string }[] {
 
 /** A source for one look at the Logbook. Make a new one after anything changes: answers are remembered. */
 export function appSource(today: string): LogSource {
+  const split = (k: string): [string, string] => k.split('|') as [string, string],
+    scoreOf = memo((k) => weekScore(...split(k))?.pct ?? null),
+    goodOf = memo((k) => goodFrom(...split(k)));
   const days = allDays(),
     // Phases come from the goals (Phase K): the old plan's before the move to goals, then training's (or study's) dated
     // goal, and none at all for an ongoing one, so an ongoing plan never gets a "New block, fresh page".
@@ -69,6 +72,9 @@ export function appSource(today: string): LogSource {
     allDays: () => days,
     readDay,
     onPlan: memo(onPlan),
+    // Cached by week and day (score review #7): the Logbook asks for each week a few times.
+    weekScore: (ws, upTo) => scoreOf(`${ws}|${upTo}`),
+    goodFrom: (ws, upTo) => goodOf(`${ws}|${upTo}`),
     dayCounts: memo(dayCounts),
     liftDone,
     studyOn: memo(studyOn),
