@@ -264,7 +264,7 @@ function DayPages({ d }: { d: string }): ReactNode {
       {/* Food is logged on the day or after it. */}
       {tr.food === 'off' || d > today() ? null : (
         <RowBtn
-          title="Diet"
+          title="Nutrition"
           meta={target > 0 ? `${p} of ${target} g protein` : `${p} g protein`}
           chevron
           opener={`day-food-${d}`}

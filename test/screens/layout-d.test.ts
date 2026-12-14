@@ -1,11 +1,11 @@
-// Layout D (the owner, 13 Dec): three tabs, always the same: Home (Today | Feed), Track (Exercise | Study | Diet, only
-// the areas switched on, with no segment bar for one) and You. Each segment keeps its own top-bar shortcuts; Friends
+// Layout D (the owner, 13 Dec): Home (Today | Feed), the areas, and You. Track has since split into Health and Study
+// (test/screens/health-study.test.ts has the tabs, segments and titles). Each segment keeps its own top-bar shortcuts; Friends
 // moved from You to Feed's top bar. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetArea, go, hashOf, parseHash, setUi, trackTab, ui } from '../../src/app/lib/ui.ts';
+import { forgetArea, go, hashOf, healthTab, parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
 import { AREA_KEY, LS, lsClear, lsKeys } from '../../src/app/lib/storage.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -27,9 +27,6 @@ const text = (h: string): string =>
     .trim();
 /** The top bar's buttons, by their aria-labels, in order. */
 const shortcuts = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
-/** The tab bar's buttons, by what they say. */
-const tabs = (h: string): string[] =>
-  [...h.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => text(m[1] ?? ''));
 /** The segments, by name, with * on the one chosen. */
 const segs = (h: string): string[] =>
   [...h.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([\s\S]*?)<\/button>/g)].map(
@@ -59,25 +56,15 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  // Track's last area doesn't leak from one test to the next.
+  // Health's last area doesn't leak from one test to the next.
   forgetArea();
 });
 
-describe('the tab bar: Home, Track and You, always', () => {
-  it('has the three tabs with every area on', () => {
-    expect(tabs(html('Tabs'))).toEqual(['Home', 'Track', 'You']);
-  });
-  it('has the same three with only Exercise on', () => {
-    onlyExercise();
-    expect(tabs(html('Tabs'))).toEqual(['Home', 'Track', 'You']);
-  });
-  it('marks Home on Today and on Feed, Track on each area, and You on You', () => {
+describe('the tab bar', () => {
+  it('marks Home on Today and on Feed, and You on You', () => {
     for (const [tab, on] of [
       ['today', 'Home'],
       ['feed', 'Home'],
-      ['gym', 'Track'],
-      ['study', 'Track'],
-      ['food', 'Track'],
       ['you', 'You'],
     ] as const) {
       setUi({ tab });
@@ -93,17 +80,7 @@ describe('the segments under the top bar', () => {
     expect(segs(html('Segments'))).toEqual(['Today', 'Feed*']);
     expect(html('Segments')).toContain('role="tablist" aria-label="Home"');
   });
-  it('Track: the areas switched on, in the old tab order', () => {
-    setUi({ tab: 'study' });
-    expect(segs(html('Segments'))).toEqual(['Exercise', 'Study*', 'Diet']);
-    expect(html('Segments')).toContain('role="tablist" aria-label="Track"');
-    useDocs({}, (c) => {
-      c.settings.track = { ...c.settings.track, study: false };
-    });
-    setUi({ tab: 'food' });
-    expect(segs(html('Segments'))).toEqual(['Exercise', 'Diet*']);
-  });
-  it('Track with one area on: no segment bar at all', () => {
+  it('Health with one area on: no segment bar at all', () => {
     onlyExercise();
     setUi({ tab: 'gym' });
     expect(html('Segments')).toBe('');
@@ -119,9 +96,9 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
     for (const [tab, title] of [
       ['today', 'Home'],
       ['feed', 'Home'],
-      ['gym', 'Track'],
-      ['study', 'Track'],
-      ['food', 'Track'],
+      ['gym', 'Health'],
+      ['study', 'Study'],
+      ['food', 'Health'],
       ['you', 'You'],
     ] as const) {
       setUi({ tab });
@@ -145,7 +122,7 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
   });
 });
 
-describe('addresses and where Track opens', () => {
+describe('addresses and where Health opens', () => {
   it('#feed is Home on Feed; #home and #today are Home on Today', () => {
     expect(parseHash('#feed')).toMatchObject({ tab: 'feed', settings: false });
     expect(hashOf({ tab: 'feed', settings: false, morePage: null })).toBe('#feed');
@@ -155,17 +132,19 @@ describe('addresses and where Track opens', () => {
   it('Friends belongs to Feed now: Back from it goes there', () => {
     expect(parseHash('#friends')).toMatchObject({ tab: 'feed', settings: true, morePage: 'friends' });
   });
-  it('Track opens on the area used last, or the first one on', () => {
+  it('Health opens on the area used last, or the other one on', () => {
+    go('food');
     go('study');
     go('today');
-    expect(trackTab()).toBe('study');
+    expect(healthTab()).toBe('food');
+    go('gym');
+    expect(healthTab()).toBe('gym');
     go('food');
-    expect(trackTab()).toBe('food');
-    // Diet switched off since: the first area that is on.
+    // Nutrition switched off since: Exercise.
     useDocs({}, (c) => {
       c.settings.track = { ...c.settings.track, food: 'off' };
     });
-    expect(trackTab()).toBe('gym');
+    expect(healthTab()).toBe('gym');
     expect(ui.tab).toBe('food');
   });
 });
@@ -205,14 +184,7 @@ describe('your profile picture (the owner, 13 Dec)', () => {
 });
 
 describe('review r1', () => {
-  it('Track stays with no area on (three tabs always)', () => {
-    useDocs({}, (c) => {
-      c.settings.track = { ...c.settings.track, train: false, study: false, food: 'off' };
-    });
-    expect(tabs(html('Tabs'))).toEqual(['Home', 'Track', 'You']);
-    expect(trackTab()).toBeNull();
-  });
-  it('keeps Track’s area outside the synced documents (not under their prefix)', () => {
+  it('keeps Health’s area outside the synced documents (not under their prefix)', () => {
     expect(AREA_KEY.startsWith(LS)).toBe(false);
   });
   it('Feed before a handle: offers one, and opens no sheet on Home', () => {
@@ -248,7 +220,7 @@ describe('review r1', () => {
 });
 
 describe('review r2', () => {
-  it('signing out clears Track’s area with the rest of this phone’s copy', () => {
+  it('signing out clears Health’s area with the rest of this phone’s copy', () => {
     const m = new Map<string, string>([
       [AREA_KEY, 'study'],
       ['other-site-key', 'x'],

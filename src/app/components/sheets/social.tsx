@@ -304,7 +304,7 @@ export function ShareSheet(): ReactNode {
         {row('target', 'Hit the week’s target', 'For any study plan, once it’s hit')}
         {row('names', 'Finished a plan or an exam', 'Plan and exam names')}
       </div>
-      <h3>Diet and body</h3>
+      <h3>Nutrition and body</h3>
       <div className="list">
         {row('protein', 'Protein target hit', 'The days you hit it, never your meals')}
         <div className="row">

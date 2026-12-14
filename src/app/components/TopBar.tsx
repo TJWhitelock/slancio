@@ -9,7 +9,7 @@ import { trackingOn } from '../lib/dated.ts';
 import { suggestionsOn } from '../lib/diet.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
-import { Bell } from './Bell.tsx';
+import { Bell, FindButton } from './Bell.tsx';
 import {
   Basket,
   Calendar,
@@ -56,7 +56,7 @@ function logTime(): void {
  * - Study: Log time (its sheet) and Plans and exams (the Settings page).
  * - Diet: the shopping list and meal ideas: only with meals logged here and meal suggestions on (both are made from the
  *   ideas; Phase L6).
- * - Feed: Friends (Social; on You until layout D, 13 Dec). Requests to answer are at the top of Feed.
+ * - Feed: Find people and Notifications (drawn by TopBar, once you have a handle), then Friends (13 Dec).
  * - You: Settings.
  */
 export function shortcutsFor(tab: TabName): Shortcut[] {
@@ -116,9 +116,14 @@ export function TopBar(): ReactNode {
     <header className={`topbar a-${tab}`}>
       {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
       <h1 tabIndex={-1}>{GROUP_TITLES[groupOf(tab)]}</h1>
-      {/* Feed's bell (stage 4): what friends did, in a small box under it. */}
-      {/* Only for someone who can use it: Friends loaded, a handle chosen, not paused (review r1). */}
-      {tab === 'feed' && social.loaded && social.me && !social.paused ? <Bell /> : null}
+      {/* Feed's search and bell (13 Dec), before Friends: only for someone who can use them (Friends loaded, a handle
+          chosen, not paused; review r1). */}
+      {tab === 'feed' && social.loaded && social.me && !social.paused ? (
+        <>
+          <FindButton />
+          <Bell />
+        </>
+      ) : null}
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"

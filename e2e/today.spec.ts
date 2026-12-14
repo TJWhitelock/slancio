@@ -55,7 +55,7 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   const ringBtn = page.getByRole('button', { name: /^\d+ of \d+ done on this day/ });
   await expect(ringBtn).toBeVisible();
   await ringBtn.click();
-  for (const part of ['Plan', 'Exercise', 'Diet', 'Move'])
+  for (const part of ['Plan', 'Exercise', 'Nutrition', 'Move'])
     await expect(page.locator('.ringkey').getByText(part)).toBeVisible();
   // Monday of this week: meals sit among the blocks, and waking up is a marker, not a tick.
   await page.locator('.dayb').first().click();
@@ -96,14 +96,14 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
 
 // The owner's navigation (11 Dec), deliberately changed: You is the fifth tab (the initial its icon), not a layer behind
 // an initial button; Settings is its top bar's gear.
-test('the tabs are Home, Track and You (layout D), with the initial as You’s icon and Settings behind its gear', async ({
+test('the tabs are Home, Health, Study and You (13 Dec), with the initial as You’s icon and Settings behind its gear', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const names = await page.locator('#tabs button').allInnerTexts();
-  expect(names.map((n) => n.replace(/\s+/g, ' ').trim())).toEqual(['Home', 'Track', 'H You']);
+  expect(names.map((n) => n.replace(/\s+/g, ' ').trim())).toEqual(['Home', 'Health', 'Study', 'H You']);
   // The tabs share the bar evenly, however many there are.
   const widths = await page
     .locator('#tabs button')
@@ -135,7 +135,7 @@ test('the tabs are Home, Track and You (layout D), with the initial as You’s i
   // Each tab opens its screen, and old links still work: Home now opens Today.
   await goTab(page, 'Exercise');
   expect(page.url()).toMatch(/#exercise$/);
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   expect(page.url()).toMatch(/#diet$/);
   await goTab(page, 'Study');
   expect(page.url()).toMatch(/#study$/);
@@ -146,8 +146,8 @@ test('the tabs are Home, Track and You (layout D), with the initial as You’s i
   for (const [h, t] of [
     ['#gym', 'Exercise'],
     ['#train', 'Exercise'],
-    ['#food', 'Diet'],
-    ['#eat', 'Diet'],
+    ['#food', 'Nutrition'],
+    ['#eat', 'Nutrition'],
   ] as const) {
     await page.goto(`/${h}`);
     await expect(here(page), h).toHaveText(t);
@@ -168,10 +168,13 @@ test('a visible title on each tab, in a top bar with no line and no initial; no 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   const head = page.locator('#app .topbar');
-  for (const t of ['Today', 'Exercise', 'Study', 'Diet']) {
+  for (const t of ['Today', 'Exercise', 'Study', 'Nutrition']) {
     await goTab(page, t);
-    // Layout D: the bottom tab's name; the segment says which.
-    const h1 = head.getByRole('heading', { level: 1, name: t === 'Today' ? 'Home' : 'Track' });
+    // The bottom tab's name (Home, Health or Study); the segment says which.
+    const h1 = head.getByRole('heading', {
+      level: 1,
+      name: t === 'Today' ? 'Home' : t === 'Study' ? 'Study' : 'Health',
+    });
     await expect(h1).toBeVisible();
     expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
     await expect(head.locator('.ctx, .me, .over')).toHaveCount(0);

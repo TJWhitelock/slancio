@@ -20,22 +20,26 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   return page;
 }
 
-test('segments have icons, and switching between them doesn’t fade the screen (a bottom tab still does)', async ({
+test('Health’s segments have icons (Home’s are words), and switching between them doesn’t fade the screen (a bottom tab still does)', async ({
   browser,
   baseURL,
 }) => {
   const page = await open(browser, baseURL ?? '', 'segicons@example.com');
   await goTab(page, 'Exercise');
-  const segs = page.getByRole('tablist', { name: 'Track' }).getByRole('tab');
-  await expect(segs).toHaveCount(3);
+  const segs = page.getByRole('tablist', { name: 'Health' }).getByRole('tab');
+  await expect(segs).toHaveCount(2);
   for (const s of await segs.all()) await expect(s.locator('svg.ic')).toHaveCount(1);
-  await expect(segs).toHaveText(['Exercise', 'Study', 'Diet']);
-  // To Study: drawn at once, no fade or slide.
-  await page.getByRole('tab', { name: 'Study' }).click();
-  await expect(page.getByRole('tab', { name: 'Study' })).toHaveAttribute('aria-selected', 'true');
+  await expect(segs).toHaveText(['Exercise', 'Nutrition']);
+  // To Nutrition: drawn at once, no fade or slide.
+  await page.getByRole('tab', { name: 'Nutrition' }).click();
+  await expect(page.getByRole('tab', { name: 'Nutrition' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#app')).not.toHaveClass(/\b(fade|fwd|bwd)\b/);
-  // Home's segments too.
+  // Study is a bottom tab of its own: going there fades.
+  await page.locator('#tabs button', { hasText: 'Study' }).click();
+  await expect(page.locator('#app')).toHaveClass(/\bfade\b/);
+  // Home's segments too, as words only.
   await goTab(page, 'Today');
+  await expect(page.getByRole('tablist', { name: 'Home' }).locator('svg')).toHaveCount(0);
   await expect(page.locator('#app')).toHaveClass(/\bfade\b/);
   await page.getByRole('tab', { name: /^Feed/ }).click();
   await expect(page.getByRole('tab', { name: /^Feed/ })).toHaveAttribute('aria-selected', 'true');

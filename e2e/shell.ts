@@ -81,28 +81,29 @@ export async function toTab(page: Page, name: string): Promise<void> {
   await closeSettings(page);
   await goTab(page, name);
 }
-/** Where you are (layout D): the segment chosen under the top bar, or You, or (Track with one area on, no segments)
- *  the Track tab. Its text is the old tab's name (Today, Feed, Exercise, Study, Diet or You), or Track. */
+/** Where you are: the segment chosen under the top bar, or You, or (no segments) the Health or Study tab. Its text is
+ *  the old tab's name (Today, Feed, Exercise, Nutrition or You), or Health, or Study. */
 export const here = (p: Page): Locator =>
   p.locator(
-    '#app .segtabs [role="tab"][aria-selected="true"], #tabs button.t-you[aria-current="page"], #app:not(:has(.segtabs)) ~ #tabs button.t-track[aria-current="page"]',
+    '#app .segtabs [role="tab"][aria-selected="true"], #tabs button.t-you[aria-current="page"], #app:not(:has(.segtabs)) ~ #tabs button.t-health[aria-current="page"], #tabs button.t-study[aria-current="page"]',
   );
 /**
- * Layout D (13 Dec): the tab bar is Home, Track and You; Today and Feed are Home's segments, Exercise, Study and Diet
- * Track's (with no segment bar when only one area is on). Goes to any of them by its old tab name, as a person would:
- * the bottom tab, then the segment.
+ * The tab bar (13 Dec) is Home, Health, Study and You; Today and Feed are Home's segments, Exercise and Nutrition
+ * Health's (with no segment bar when only one is on). Goes to any of them by its old tab name, as a person would: the
+ * bottom tab, then the segment.
  */
 export async function goTab(page: Page, name: string): Promise<void> {
-  const group = name === 'Today' || name === 'Feed' ? 'Home' : name === 'You' ? 'You' : 'Track';
+  const group =
+    name === 'Today' || name === 'Feed' ? 'Home' : name === 'You' ? 'You' : name === 'Study' ? 'Study' : 'Health';
   const bottom = page.locator('#tabs button', { hasText: group });
   await bottom.click();
   // Drawn before the segments are counted (review r2).
   await expect(bottom).toHaveAttribute('aria-current', 'page');
-  if (group === 'You') return;
+  if (group === 'You' || group === 'Study') return;
   // Feed's name says when something is new ("Feed, 1 new notification").
   const seg = page.getByRole('tablist', { name: group }).getByRole('tab', { name: new RegExp(`^${name}(,|$)`) });
-  // Track with one area on has no segments: the tab is that area already.
-  if (group === 'Track' && !(await page.getByRole('tablist', { name: 'Track' }).count())) return;
+  // Health with one area on has no segments: the tab is that area already.
+  if (group === 'Health' && !(await page.getByRole('tablist', { name: 'Health' }).count())) return;
   if ((await seg.getAttribute('aria-selected')) !== 'true') await seg.click();
   await expect(seg).toHaveAttribute('aria-selected', 'true');
 }

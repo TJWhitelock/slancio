@@ -18,7 +18,7 @@ import {
   setUi,
   TAB_PAGES,
   tabHash,
-  trackTab,
+  nextArea,
   TAB_TITLES,
   type TabName,
   toast,
@@ -63,13 +63,13 @@ function pageShown(): boolean {
 }
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
-  // Track opens on the area used last, however it was reached.
+  // Health opens on the area used last, however it was reached.
   if (!ui.settings && !ui.workout) noteArea(ui.tab);
   // A tab for an area that has been switched off (or a saved link to one) lands on Today instead. So does a page of
   // such a tab (#exercise/programme, #diet/ideas; L1 r1b #7), and a day page for a day that didn't track its area.
   if (booted && hasPlan() && (!tabShown(ui.tab) || (ui.settings && !pageShown()))) {
-    // Layout D: an area switched off goes to Track's next area that is on (review r1), else Today.
-    ui.tab = isArea(ui.tab) ? (trackTab() ?? 'today') : 'today';
+    // An area switched off goes to Health's other area, else Study, else Today (the owner, 13 Dec).
+    ui.tab = isArea(ui.tab) ? (nextArea() ?? 'today') : 'today';
     if (ui.settings && !pageShown()) {
       // A day before the plan began has nothing to show: Today opens on today instead.
       if (Object.hasOwn(DAY_PAGES, ui.morePage ?? '') && ui.date < firstDay()) ui.date = today();
@@ -238,7 +238,10 @@ export function App(): ReactNode {
             ? 1
             : /^more\/(findpeople|friend)$/.test(w)
               ? 3
-              : 2,
+              : // Notifications under a post opened from it (13 Dec), so going to the post slides on.
+                w === 'more/notifications'
+                ? 1
+                : 2,
       a = depth(moved.current.at),
       b = depth(at);
     // Two segments of one tab (Today and Feed, or Exercise, Study and Diet): no fade, so the top bar and the segments

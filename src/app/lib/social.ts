@@ -14,6 +14,7 @@ import {
 } from '../../shared/social.ts';
 import { emit } from './events.ts';
 import { forgetArea } from './ui.ts';
+import { lsDel, lsGet, lsPut, MYPIC } from './storage.ts';
 import { account, confirmed, pull, whenAccountChanges } from './sync.ts';
 
 export interface Person {
@@ -222,6 +223,22 @@ whenAccountChanges(() => {
   // A load for the last person is not joined: the next asks afresh.
   loading = null;
 });
+/** Your picture's address, for the You tab: what Friends says once loaded (none while paused), and before that the
+ *  one last seen on this phone, so it shows as the app opens (the owner, 13 Dec). */
+export function myPic(): string | null {
+  if (!social.loaded) {
+    const kept = lsGet(MYPIC);
+    return kept && /^\/api\/social\/pic\/[^/?#\\]+\?v=\d+$/.test(kept) ? kept : null;
+  }
+  const me = social.paused ? null : social.me;
+  return me?.pic ? picUrl(me.handle, me.pic) : null;
+}
+/** Keeps what the account says about your picture for the next opening. */
+function keepPic(): void {
+  const p = myPic();
+  if (p) lsPut(MYPIC, p);
+  else lsDel(MYPIC);
+}
 /** Loads your profile and lists. One at a time: a call while one is under way waits for that one. */
 export function loadSocial(): Promise<void> {
   loading ??= (async () => {
@@ -257,6 +274,7 @@ export function loadSocial(): Promise<void> {
         social = next;
         emit();
       }
+      keepPic();
     } else if (a?.status !== -1 && !social.failed) {
       social = { ...social, failed: true };
       emit();
@@ -705,8 +723,11 @@ export async function loadActivity(): Promise<boolean> {
 /** The bell was opened: what it showed, up to `upTo` (its newest item's time), is seen. The dot goes at once; the
  *  account is told, and anything that came after the list was loaded stays new there. */
 export async function markSeen(upTo: number): Promise<void> {
-  if ((social.unseen ?? 0) > 0) {
-    social = { ...social, unseen: 0 };
+  // The list kept for the next visit is seen too, so it doesn't flash the old shading (review r1 #4).
+  const a = social.activity,
+    activity = a && upTo > a.seen ? { activity: { ...a, seen: upTo } } : {};
+  if ((social.unseen ?? 0) > 0 || 'activity' in activity) {
+    social = { ...social, unseen: 0, ...activity };
     emit();
   }
   await ask('POST', '/api/social/seen', { upTo });

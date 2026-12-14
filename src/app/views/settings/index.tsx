@@ -65,7 +65,7 @@ import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
 import { AdventPage } from '../Advent.tsx';
-import { FindPeoplePage, FriendPage, FriendsPage, PostPage } from '../Friends.tsx';
+import { FindPeoplePage, FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { seasonalOn } from '../../lib/rewards.ts';
 import * as A from '../../lib/actions.ts';
 import { Group, Tile } from './parts.tsx';
@@ -176,7 +176,7 @@ function Hub(): ReactNode {
         </Group>
       ) : null}
       {areaOn('diet', c) ? (
-        <Group id="st-diet" title="Diet">
+        <Group id="st-diet" title="Nutrition">
           <PageRow k="diettype" title="Diet" icon={<Utensils />} value={DIET_NAME[dietNow(c)]} />
           <SwitchRow
             id="st-ideas"
@@ -357,6 +357,8 @@ export function More(): ReactNode {
       return <FriendsPage />;
     case 'findpeople':
       return <FindPeoplePage />;
+    case 'notifications':
+      return <NotificationsPage />;
     case 'friend':
       return <FriendPage />;
     case 'friendpost':

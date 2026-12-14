@@ -25,12 +25,13 @@ describe('addresses', () => {
     expect(parseHash('#more')).toEqual({ settings: true, morePage: null });
     // Social's pages open over Today at their own addresses (#friends, #friends/find); a profile needs its handle,
     // and a post its id (#friends/post/<id>, stage 3).
-    const friends = ['friends', 'findpeople', 'friend', 'friendpost'];
+    const friends = ['friends', 'findpeople', 'notifications', 'friend', 'friendpost'];
     for (const p of Object.keys(PAGES))
       if (!(p in TAB_PAGES) && !(p in DAY_PAGES) && !friends.includes(p))
         expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: p });
     expect(parseHash('#more/friends')).toMatchObject({ tab: 'feed', settings: true, morePage: 'friends' });
     expect(parseHash('#more/findpeople')).toMatchObject({ tab: 'feed', settings: true, morePage: 'findpeople' });
+    expect(parseHash('#more/notifications')).toMatchObject({ tab: 'feed', settings: true, morePage: 'notifications' });
     expect(parseHash('#more/friend')).toEqual({ settings: true, morePage: null });
     expect(parseHash('#more/friendpost')).toEqual({ settings: true, morePage: null });
     // A day page needs its day, which only its own address has (#exercise/day/2026-12-07, L1 r1): the hub instead.
@@ -65,7 +66,7 @@ describe('addresses', () => {
     }
   });
   it('names where Back goes', () => {
-    expect(hashTitle('#food')).toBe('Diet');
+    expect(hashTitle('#food')).toBe('Nutrition');
     expect(hashTitle('#gym')).toBe('Exercise');
     expect(hashTitle('#more')).toBe('Settings');
     expect(hashTitle('#more/meals')).toBe('Meals');

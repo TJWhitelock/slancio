@@ -72,12 +72,12 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await expect(current(page)).toHaveText('Today');
 
   // The chevron goes back the same way, to where the page was opened from: the shopping list from Eat goes back to Eat.
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
   await expect(title(page, 'Shopping list')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/shopping$/);
-  await page.getByRole('button', { name: 'Back to Diet' }).click();
-  await expect(current(page)).toHaveText('Diet');
+  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
+  await expect(current(page)).toHaveText('Nutrition');
   expect(page.url()).toMatch(/#diet$/);
   // Settings › Meals: the chevron goes back one page at a time, then Done closes Settings, back to You (the tab it
   // opens from since the owner's navigation, 11 Dec).
@@ -197,11 +197,11 @@ test('old links open the right tab', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   for (const [hash, tab, h1] of [
-    ['#gym', 'Exercise', 'Track'],
-    ['#train', 'Exercise', 'Track'],
-    ['#food', 'Diet', 'Track'],
-    ['#eat', 'Diet', 'Track'],
-    ['#study', 'Study', 'Track'],
+    ['#gym', 'Exercise', 'Health'],
+    ['#train', 'Exercise', 'Health'],
+    ['#food', 'Nutrition', 'Health'],
+    ['#eat', 'Nutrition', 'Health'],
+    ['#study', 'Study', 'Study'],
     ['#feed', 'Feed', 'Home'],
     ['#home', 'Today', 'Home'],
   ] as const) {
@@ -246,12 +246,12 @@ test('closing a page puts the focus back on the button that opened it, and Done 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   // The top bar's shortcut (13 Dec: the one way in).
   const shop = page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' });
   await shop.click();
   await expect(title(page, 'Shopping list')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Diet' }).click();
+  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(shop).toBeFocused();
   // Escape closes the page too, with the same focus.
   await shop.click();
@@ -284,9 +284,9 @@ test('a double tap on the back chevron goes up one page, not two', async ({ brow
   await page.goto('/#gym/programme');
   await expect(title(page, 'Pick a programme')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Exercise' }).dblclick();
-  await expect(title(page, 'Track')).toBeVisible();
+  await expect(title(page, 'Health')).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(title(page, 'Track')).toBeVisible();
+  await expect(title(page, 'Health')).toBeVisible();
   await expect(current(page)).toHaveText('Exercise');
   await page.context().close();
 });

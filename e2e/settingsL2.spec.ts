@@ -36,7 +36,7 @@ test('Settings: a group per area, rows with their values; each opens its page an
   const app = page.locator('#app');
   const heads = await app.locator('h2.over').allInnerTexts();
   expect(heads.map((h) => h.toLowerCase())).toEqual(
-    ['Exercise', 'Study', 'Diet', 'Planner', 'Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()),
+    ['Exercise', 'Study', 'Nutrition', 'Planner', 'Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()),
   );
   for (const name of [
     'Weight training, 3 days',
@@ -136,7 +136,7 @@ test('day page addresses: today opens the tab; Diet to come and days before the 
   await expect(here(page)).toHaveText('Exercise');
   await page.goto(`/#diet/day/${t}`);
   await expect(page).toHaveURL(/#diet$/);
-  await expect(here(page)).toHaveText('Diet');
+  await expect(here(page)).toHaveText('Nutrition');
   // Diet for a day to come: nothing to log yet. Today opens on that day.
   const later = await dayIn(page, 2);
   await page.goto(`/#diet/day/${later}`);

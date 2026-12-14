@@ -37,20 +37,20 @@ test('a day gone by: its foods removed on its Diet page, and Back goes to Today 
   if (!baseURL) throw new Error('no baseURL');
   // Monday: a quick protein add on Diet.
   const page = await open(browser, baseURL, 'daypages@example.com', day(0, 12));
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await page.getByRole('button', { name: '+20 g protein' }).click();
   await expect(page.locator('ul.foods li.row')).toContainText('Protein +20 g');
   // Tuesday: Diet is about Tuesday; Monday's food is on Monday's own page, opened from Today.
   await page.clock.setFixedTime(day(1, 9));
   await page.reload();
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.locator('ul.foods li.row')).toHaveCount(0);
   await toTab(page, 'Today');
   await page.locator('.daynav .dayb').nth(0).click();
   const rows = page.locator('#app .daypages');
-  await expect(rows.getByRole('button', { name: /^Diet/ })).toContainText('20');
-  await rows.getByRole('button', { name: /^Diet/ }).click();
-  await expect(page.locator('#app .navbar h1')).toHaveText(`Diet · ${fmtD(day(0, 12))}`);
+  await expect(rows.getByRole('button', { name: /^Nutrition/ })).toContainText('20');
+  await rows.getByRole('button', { name: /^Nutrition/ }).click();
+  await expect(page.locator('#app .navbar h1')).toHaveText(`Nutrition · ${fmtD(day(0, 12))}`);
   await expect(page).toHaveURL(/#diet\/day\/\d{4}-\d{2}-\d{2}$/);
   await expect(page.locator('#tabs')).toHaveCount(0);
   await page.getByRole('button', { name: 'Remove Protein +20 g' }).click();
@@ -59,7 +59,7 @@ test('a day gone by: its foods removed on its Diet page, and Back goes to Today 
   // Back: Today, still on Monday, with the focus back on the row that opened the page.
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(chosen(page)).toContainText(String(day(0, 12).getDate()));
-  await expect(rows.getByRole('button', { name: /^Diet/ })).toBeFocused();
+  await expect(rows.getByRole('button', { name: /^Nutrition/ })).toBeFocused();
   await expect(page).toHaveURL(/#today$/);
   // Its Exercise page, from its row, says what the goal had that day and shows the day's card.
   await rows.getByRole('button', { name: /^Exercise/ }).click();
@@ -129,7 +129,7 @@ test("Diet's food choices fit one row; the lifts and the food by week have their
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'macrow@example.com', day(2, 10));
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   const sec = page.getByRole('region', { name: /daily average by week/ });
   const tops = await sec
     .getByRole('radiogroup', { name: 'Macro' })
@@ -175,7 +175,7 @@ test('the now line, You, Settings and pages of an area switched off (r1a #4, #7,
   await page.getByRole('button', { name: /^What you track/ }).click();
   // Phase L2: the areas are Exercise and Diet, each a switch.
   await page.getByRole('switch', { name: /^Exercise/ }).click();
-  await page.getByRole('switch', { name: /^Diet/ }).click();
+  await page.getByRole('switch', { name: /^Nutrition/ }).click();
   await toTab(page, 'Today');
   for (const h of ['#exercise/programme', '#diet/ideas', '#diet/shopping', '#gym/trainer']) {
     await page.goto(`/${h}`);

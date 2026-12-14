@@ -419,7 +419,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await expect(page.locator('.todayhero .ringbtn')).toHaveAttribute('aria-label', /^1 of 9 done/);
   // Its Diet and Exercise pages (L1 r1b #1: the tabs show today only) say so too.
   const dayRows = page.locator('#app .daypages');
-  await dayRows.getByRole('button', { name: /^Diet/ }).click();
+  await dayRows.getByRole('button', { name: /^Nutrition/ }).click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
   // What it had under "Anything else" shows, with no Remove: the day can't change (I-int r3 leftover).
   await expect(page.locator('ul.foods li.row')).toContainText('Fixturesnack');
@@ -441,7 +441,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   ).toHaveCount(0);
   // The tabs themselves show today, with their buttons.
   await page.getByRole('button', { name: 'Back to Today' }).click();
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   await expect(page.locator('#app .saved')).toHaveCount(0);
   await expect(page.locator('#app .eathero').getByRole('button', { name: 'Add food' })).toBeVisible();
   await page.context().close();

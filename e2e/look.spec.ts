@@ -85,7 +85,7 @@ test('the open tab has an ink label and an accent icon, whichever tab it is', as
     }, name);
   const accent = await varOf('accent'),
     ink = await varOf('ink');
-  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
+  for (const name of ['Today', 'Exercise', 'Study', 'Nutrition']) {
     await tab(page, name);
     const on = page.locator('#tabs button[aria-current="page"]');
     await expect(on.locator('svg'), name).toHaveCSS('color', accent);
@@ -102,9 +102,9 @@ test('each tab has one line at the top and no title, and a see-through tab bar w
   const page = await open(browser, baseURL);
   for (const [name, title] of [
     ['Today', 'Home'],
-    ['Exercise', 'Track'],
-    ['Study', 'Track'],
-    ['Diet', 'Track'],
+    ['Exercise', 'Health'],
+    ['Study', 'Study'],
+    ['Nutrition', 'Health'],
   ] as const) {
     await tab(page, name);
     // The owner's navigation (11 Dec), deliberately: the tab's name is its visible heading (bold, at the title size
@@ -193,7 +193,7 @@ test('an empty weight box says kg', async ({ browser, baseURL }) => {
 test('nothing spills sideways at double text size', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
+  for (const name of ['Today', 'Exercise', 'Study', 'Nutrition']) {
     await tab(page, name);
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';

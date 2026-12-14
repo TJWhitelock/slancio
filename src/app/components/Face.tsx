@@ -11,9 +11,11 @@ export function Face(p: {
   pic?: number;
   size?: 'sm' | 'big';
   fallback?: string;
+  /** A picture's address given whole (your own, kept on this phone: social.ts myPic). */
+  src?: string | null;
 }): ReactNode {
   const [broken, setBroken] = useState<string | null>(null),
-    url = p.handle && p.pic ? picUrl(p.handle, p.pic) : null;
+    url = p.src ?? (p.handle && p.pic ? picUrl(p.handle, p.pic) : null);
   return (
     <span className={p.size ? `av ${p.size}` : 'av'} aria-hidden="true">
       {initialOf(p.name, p.fallback ?? '') || '·'}

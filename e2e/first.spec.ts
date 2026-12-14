@@ -49,8 +49,8 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await ex.getByRole('button', { name: 'Done' }).click();
   await expect(ex).toHaveCount(0);
   // Diet: food targets. No numbers are shown as chosen before anything is entered.
-  await goTab(page, 'Diet');
-  const diet = page.getByRole('region', { name: 'Set up Diet' });
+  await goTab(page, 'Nutrition');
+  const diet = page.getByRole('region', { name: 'Set up Nutrition' });
   await expect(diet.getByRole('heading', { level: 2, name: 'Food targets' })).toBeVisible();
   await expect(page.getByText(/^Your targets:/)).toHaveCount(0);
   await expect(page.getByText(/^Starting targets:/)).toBeVisible();

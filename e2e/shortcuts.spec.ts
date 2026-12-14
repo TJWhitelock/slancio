@@ -53,7 +53,7 @@ test('each shortcut is the one way in: no copy of it on the page, and what has n
   await expect(bar(p).getByRole('button', { name: 'Log time', exact: true })).toBeVisible();
   await expect(body(p).getByRole('button', { name: 'Log time', exact: true })).toHaveCount(0);
   // Diet: Meal ideas and Shopping list only in the bar.
-  await goTab(p, 'Diet');
+  await goTab(p, 'Nutrition');
   await expect(bar(p).getByRole('button', { name: 'Meal ideas', exact: true })).toBeVisible();
   await expect(body(p).getByRole('button', { name: /^(Meal ideas|Shopping list)/ })).toHaveCount(0);
   // Settings: no Plan week row (Planner) and no Study plans row on Targets; Plans and exams stays under Study.

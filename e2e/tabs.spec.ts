@@ -54,7 +54,7 @@ test('Study and Diet each lead with one hero and number tiles; Trends has none',
   await expect(page.getByText(/To fix the time of a study block/)).toHaveCount(0);
   await expect(page.getByText(/The time is kept if you close the app/)).toHaveCount(0);
 
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(hero).toHaveCount(1);
   const eat = page.getByRole('region', { name: 'Protein today' });
   await expect(eat).toHaveClass(/\bhero\b/);
@@ -121,7 +121,7 @@ test('a new person sees a faint example, one kind line and one action, never an 
   await expect(ghost.getByRole('button')).toHaveText(['Log study time']);
   await expect(page.getByText(/No study logged/)).toHaveCount(0);
 
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.locator('#app .hero')).toHaveCount(1);
   await expect(ghost).toHaveCount(1);
   await expect(ghost.locator('p')).toHaveText('Each day’s protein shows here as you log it.');
@@ -282,14 +282,14 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'gfixmfp@example.com', false);
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   // A unit after a target has its space: "/ 200 g" (r1b #8).
   await page.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
   await expect(page.locator('#app dl.figs').first()).toContainText(/\/ \d+ g/);
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await page.getByLabel('MyFitnessPal totals').check();
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   // An empty week in this mode has no "See meal ideas" (r1b #2).
   await expect(page.locator('#app .sample')).toHaveCount(1);
   await expect(page.locator('#app .sample').getByRole('button')).toHaveCount(0);
@@ -366,7 +366,7 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
     ['Today', ''],
     ['Study', ''],
     ['Exercise', ''],
-    ['Diet', ''],
+    ['Nutrition', ''],
     ['You', ''],
     ['You', 'Logbook'],
     ['You', 'Week review'],
@@ -425,7 +425,7 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
   }
   await page.getByRole('button', { name: 'Create my plan' }).click();
   // ...and each area's own set-up card.
-  for (const t of ['Exercise', 'Study', 'Diet']) {
+  for (const t of ['Exercise', 'Study', 'Nutrition']) {
     await goTab(page, t);
     await expect(page.getByRole('region', { name: `Set up ${t}` })).toBeVisible();
     await fits(t);
