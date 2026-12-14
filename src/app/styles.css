@@ -1393,3 +1393,5 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .postlast b{color:var(--ink)}
 .frwhat{margin:var(--s2) 0;padding-left:1.2em;color:var(--ink2)}
 .frwhat li+li{margin-top:var(--s1)}
+/* A narrow phone: Log time is its clock only, so the tab's name keeps its room (the name stays its label). */
+@media (max-width:360px){.topbar .iconbtn.tbtext{width:44px;padding:0}.topbar .iconbtn.tbtext span{display:none}}
