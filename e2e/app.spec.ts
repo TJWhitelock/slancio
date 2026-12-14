@@ -175,7 +175,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await a.getByRole('button', { name: 'Minimise workout' }).click();
 
   // Food, offline and then back online.
-  await tab(a, 'Diet');
+  await tab(a, 'Nutrition');
   // A meal is an idea until it is logged (Phase I): its row opens its sheet, and "I had the idea" logs it.
   const firstMeal = (p: Page) => p.locator('ul.meals li.row').first();
   if (await firstMeal(a).evaluate((li) => li.classList.contains('done'))) {
@@ -202,7 +202,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   );
   await bp.reload();
   await bp.waitForTimeout(1500);
-  await tab(bp, 'Diet');
+  await tab(bp, 'Nutrition');
   check(
     'the other phone gets the meal logged offline',
     await firstMeal(bp).evaluate((li) => li.classList.contains('done')),

@@ -20,7 +20,7 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
       feed: 'Feed',
       gym: 'Exercise',
       study: 'Study',
-      food: 'Diet',
+      food: 'Nutrition',
       you: 'You',
     });
   });
@@ -30,7 +30,7 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
     expect(parseHash('#exercise')).toEqual({ tab: 'gym', ...tabAt });
     expect(parseHash('#diet')).toEqual({ tab: 'food', ...tabAt });
     expect(hashTitle('#exercise')).toBe('Exercise');
-    expect(hashTitle('#diet')).toBe('Diet');
+    expect(hashTitle('#diet')).toBe('Nutrition');
   });
   it('still opens the old addresses of each tab (saved links, the last tab open)', () => {
     for (const h of ['#gym', '#train']) expect(parseHash(h), h).toEqual({ tab: 'gym', ...tabAt });
@@ -125,12 +125,12 @@ describe('L1: the screens', () => {
   // The owner's navigation (11 Dec), deliberately reversed: each tab's name is its visible title, in the top bar; the
   // one line and the initial button went.
   it('has a visible title on each tab, and no line, initial button or overline at the top', () => {
-    // Layout D (13 Dec): the bottom tab's name (Home or Track); the segment is said under it.
+    // The bottom tab's name (Home, Health or Study, 13 Dec); the segment is said under it.
     for (const [tab, name] of [
       ['today', 'Home'],
-      ['gym', 'Track'],
-      ['study', 'Track'],
-      ['food', 'Track'],
+      ['gym', 'Health'],
+      ['study', 'Study'],
+      ['food', 'Health'],
     ] as const) {
       setUi({ tab });
       const h = html('TopBar');

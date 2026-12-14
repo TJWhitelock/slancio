@@ -132,7 +132,7 @@ test('single choices are one segmented control, read out as a group of options',
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   // Diet's macro choice (Phase L1: Progress's Week and Trends switch went, as each is a page of You now).
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   const show = page.getByRole('radiogroup', { name: 'Macro' });
   const first = show.getByRole('radio').first(),
     mid = show.getByRole('radio').nth(1),

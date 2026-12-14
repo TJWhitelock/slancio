@@ -38,7 +38,7 @@ async function chooseHandle(p: Page, handle: string): Promise<void> {
   await expect(sheet(p)).toHaveCount(0);
 }
 
-test('a request in the bell: the dots, shaded as new, Approve there, and seen once opened', async ({
+test('a request in Notifications: the dots, shaded as new, Approve there, and seen once opened (a page, 13 Dec)', async ({
   browser,
   baseURL,
 }) => {
@@ -47,21 +47,27 @@ test('a request in the bell: the dots, shaded as new, Approve there, and seen on
     b = await open(browser, baseURL, 'bellb@example.com', 'Sam');
   await chooseHandle(a, 'bl_alex');
   await chooseHandle(b, 'bl_sam');
-  // Nothing yet: the box says so.
+  // Nothing yet: the page says so, and Back goes to Feed with the focus on the bell.
   await a.goto('/#feed');
   const bell = bar(a).getByRole('button', { name: /^Notifications/ });
   await bell.click();
-  const box = a.getByRole('dialog', { name: 'Notifications' });
-  await expect(box).toContainText('Nothing new yet.');
-  await a.keyboard.press('Escape');
-  await expect(box).toHaveCount(0);
+  await expect(a).toHaveURL(/#friends\/notifications$/);
+  await expect(a.locator('#app .navbar h1')).toHaveText('Notifications');
+  await expect(app(a)).toContainText('Nothing new yet.');
+  await app(a).getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(a).toHaveURL(/#feed$/);
   await expect(bell).toBeFocused();
-  // Sam asks to follow Alex.
-  await b.goto('/#friends/find');
-  await app(b).getByRole('searchbox', { name: 'Search by name or @handle' }).fill('bl_alex');
+  // Sam asks to follow Alex, from Find people (Feed's search: ready to type).
+  await b.goto('/#feed');
+  await bar(b).getByRole('button', { name: 'Find people' }).click();
+  const search = app(b).getByRole('searchbox', { name: 'Search by name or @handle' });
+  await expect(search).toBeFocused();
+  await search.fill('bl_alex');
   await app(b).getByRole('button', { name: 'Request to follow Alex' }).click();
   await expect(app(b).getByRole('button', { name: 'Requested. Cancel your request to Alex' })).toBeVisible();
-  // Alex: a dot on Home, on Feed and on the bell, which says so.
+  await app(b).getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(b).toHaveURL(/#feed$/);
+  // Alex: a dot on Home, and on the bell, which says so.
   await a.goto('/#today');
   await a.reload();
   await expect(a.locator('#tabs button.t-home')).toHaveAccessibleName('Home, 1 new notification');
@@ -70,28 +76,38 @@ test('a request in the bell: the dots, shaded as new, Approve there, and seen on
   await expect(bell.locator('.tbdot')).toHaveCount(1);
   // Feed itself is just the posts: no request on it.
   await expect(app(a).getByRole('button', { name: 'Approve Sam' })).toHaveCount(0);
-  // Opened: the request, shaded as new; the dots go.
+  // Opened: the request with its face, title, line and when, shaded as new; the dots go.
   await bell.click();
-  await expect(box.getByText('Sam wants to follow you')).toBeVisible();
-  await expect(box.locator('li.new')).toHaveCount(1);
-  await expect(a.locator('#tabs .tabdot')).toHaveCount(0);
-  await expect(bell.locator('.tbdot')).toHaveCount(0);
-  // A tap outside (on the page's heading) closes it.
-  await bar(a).getByRole('heading', { level: 1 }).click();
-  await expect(box).toHaveCount(0);
-  // Still seen after a reload; open again: no longer shaded, and Approve there.
+  const list = app(a).getByRole('list', { name: 'Notifications' });
+  await expect(list.getByText('Sam wants to follow you')).toBeVisible();
+  await expect(list.getByText('@bl_sam')).toBeVisible();
+  await expect(list.getByText('Just now')).toBeVisible();
+  await expect(list.locator('li.new')).toHaveCount(1);
+  // Approve and Decline are 44px tall.
+  for (const n of ['Approve Sam', 'Decline Sam'])
+    expect(
+      Math.round((await list.getByRole('button', { name: n }).boundingBox())?.height ?? 0),
+      n,
+    ).toBeGreaterThanOrEqual(44);
+  // Still seen after a reload: no longer shaded, and Approve there.
   await a.reload();
-  await expect(a.locator('#tabs .tabdot')).toHaveCount(0);
-  await bell.click();
-  await expect(box.locator('li.new')).toHaveCount(0);
-  await box.getByRole('button', { name: 'Approve Sam' }).click();
+  await expect(list.locator('li')).toHaveCount(1);
+  await expect(list.locator('li.new')).toHaveCount(0);
+  await list.getByRole('button', { name: 'Approve Sam' }).click();
   await expect(a.locator('#toast')).toContainText('Sam now follows you');
-  await expect(box.getByRole('button', { name: 'Approve Sam' })).toHaveCount(0);
+  await expect(app(a)).toContainText('Nothing new yet.');
+  // The last one answered: the focus goes to the page's heading, not lost (review r1).
+  await expect(a.locator('#app .navbar h1')).toBeFocused();
+  // Back on Feed, no dots anywhere.
+  await app(a).getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(bell).toHaveAccessibleName('Notifications');
+  await expect(bell.locator('.tbdot')).toHaveCount(0);
+  await expect(a.locator('#tabs button.t-home')).toHaveAccessibleName('Home');
   await a.context().close();
   await b.context().close();
 });
 
-test('at 320px in dark, the box fits and its buttons are 44px', async ({ browser, baseURL }) => {
+test('at 320px in dark, Notifications fits and its buttons are 44px', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark' });
   await ctx.addCookies([{ name: 'testuser', value: 'bellc@example.com', url: baseURL }]);
@@ -103,13 +119,22 @@ test('at 320px in dark, the box fits and its buttons are 44px', async ({ browser
   await expect(c.locator('#tabs')).toBeVisible();
   await chooseHandle(c, 'bl_kim');
   await c.goto('/#feed');
+  for (const name of [/^Find people/, /^Notifications/, /^Friends/]) {
+    const r = await bar(c).getByRole('button', { name }).boundingBox();
+    expect([Math.round(r?.width ?? 0), Math.round(r?.height ?? 0)], String(name)).toEqual([44, 44]);
+  }
   await bar(c)
     .getByRole('button', { name: /^Notifications/ })
     .click();
-  const box = c.getByRole('dialog', { name: 'Notifications' });
-  await expect(box).toBeVisible();
-  const r = await box.boundingBox();
-  expect((r?.x ?? -1) >= 0 && (r?.x ?? 0) + (r?.width ?? 0) <= 320).toBe(true);
-  expect(await c.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(app(c)).toContainText('Nothing new yet.');
+  // Once the page has slid in.
+  await c.waitForFunction(() => document.getAnimations().length === 0);
+  const wide = await c.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter((e) => e.getBoundingClientRect().right > 321)
+      .map((e) => `${e.tagName}.${e.className}#${e.id}:${Math.round(e.getBoundingClientRect().right)}`)
+      .slice(0, 8),
+  );
+  expect(wide).toEqual([]);
   await ctx.close();
 });

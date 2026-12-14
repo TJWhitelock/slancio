@@ -15,7 +15,7 @@ import { Face } from '../components/Face.tsx';
 import { go, openDay, openSheet, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
 import { DAY, refocusThen } from '../components/TopBar.tsx';
 import { activityWeeks, type ActivityItem, workoutCount } from '../lib/activity.ts';
-import { social } from '../lib/social.ts';
+import { myPic, social } from '../lib/social.ts';
 import { fig } from '../lib/studyview.ts';
 import { heat, type TrendRow, trendRows } from '../lib/youview.ts';
 import { RowBtn, RowLink } from '../components/ui.tsx';
@@ -85,7 +85,8 @@ function Profile(): ReactNode {
             </span>
           </button>
         ) : (
-          <Face name={name} fallback={account} />
+          // Before Friends has loaded: your picture as last seen on this phone (the owner, 13 Dec).
+          <Face name={name} fallback={account} src={myPic()} />
         )}
         <span className="lbl">
           {/* Phase L2: the name given at the start, in place of the account's email. */}

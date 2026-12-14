@@ -131,12 +131,16 @@ describe('the way back', () => {
     back();
     expect([ui.settings, ui.morePage, ui.tab]).toEqual([false, null, 'feed']);
   });
-  it('from Find people or a profile opened from a link goes to Friends', () => {
-    setUi({ tab: 'you', settings: true, morePage: 'findpeople' });
-    expect(backTitle()).toBe('Friends');
-    back();
-    expect([ui.settings, ui.morePage]).toEqual([true, 'friends']);
-    vi.setSystemTime(Date.now() + 1000);
+  it('from Find people or Notifications opened from a link goes to Feed (their buttons are on its top bar, 13 Dec)', () => {
+    for (const morePage of ['findpeople', 'notifications']) {
+      setUi({ tab: 'you', settings: true, morePage });
+      expect(backTitle(), morePage).toBe('Feed');
+      back();
+      expect([ui.settings, ui.morePage, ui.tab], morePage).toEqual([false, null, 'feed']);
+      vi.setSystemTime(Date.now() + 1000);
+    }
+  });
+  it('from a profile opened from a link goes to Friends', () => {
     setUi({ tab: 'you', settings: true, morePage: 'friend', friend: 'sam_p' });
     expect(backTitle()).toBe('Friends');
     back();
@@ -150,12 +154,12 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
     // Before a handle: Friends only (stage 4: the bell needs one).
     expect(labels(html('TopBar'))).toEqual(['Friends']);
     _setSocialForTest({ ...LINKED, unseen: 0 });
-    // With one: the bell first, then Friends.
-    expect(labels(html('TopBar'))).toEqual(['Notifications', 'Friends']);
+    // With one: search, the bell, then Friends (13 Dec).
+    expect(labels(html('TopBar'))).toEqual(['Find people', 'Notifications', 'Friends']);
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
     });
-    expect(labels(html('TopBar'))).toEqual(['Notifications', 'Friends']);
+    expect(labels(html('TopBar'))).toEqual(['Find people', 'Notifications', 'Friends']);
   });
   it('is only on Feed', () => {
     for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
@@ -169,7 +173,7 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
     expect(html('Tabs')).not.toContain('tabdot');
     _setSocialForTest(LINKED);
     const h = html('TopBar');
-    expect(labels(h)).toEqual(['Notifications, 1 new notification', 'Friends']);
+    expect(labels(h)).toEqual(['Find people', 'Notifications, 1 new notification', 'Friends']);
     expect(h).toMatch(/data-opener="tb-bell"[^>]*>.*<span class="tbdot" aria-hidden="true"><\/span>/s);
     expect(h).not.toMatch(/data-opener="tb-friends"[^>]*>(?:(?!<\/button>).)*tbdot/s);
     // On the tab bar too, from any tab: a dot on Home's icon, and the tab says so.
@@ -179,7 +183,7 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
     expect(t).toContain('aria-label="Home, 1 new notification"');
     _setSocialForTest({ ...LINKED, unseen: 3 });
     setUi({ tab: 'feed' });
-    expect(labels(html('TopBar'))[0]).toBe('Notifications, 3 new notifications');
+    expect(labels(html('TopBar'))[1]).toBe('Notifications, 3 new notifications');
     expect(html('Tabs')).toContain('aria-label="Home, 3 new notifications"');
   });
 });

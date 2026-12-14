@@ -45,7 +45,7 @@ test('the week view: a grid of the days, targets, other weeks, and a day opens f
   // Read out in full (on a phone they show as initials).
   const areas = grid.getByRole('columnheader');
   await expect(areas).toHaveCount(5);
-  for (const [i, name] of ['Plan', 'Exercise', 'Diet', 'Move', 'Study'].entries())
+  for (const [i, name] of ['Plan', 'Exercise', 'Nutrition', 'Move', 'Study'].entries())
     await expect(areas.nth(i)).toHaveAccessibleName(name);
   // Wednesday's row shows the tick just made, in whichever area it was.
   // (Drawn as a fill since Phase G; the count is read out.)

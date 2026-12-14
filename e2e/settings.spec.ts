@@ -54,7 +54,7 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   // Each group under its overline. (The account moved to the top of You in Phase L1.)
   await expect(app.locator('.acct')).toHaveCount(0);
   // Phase L2: a group for each area, then the plan, the app and your data.
-  for (const g of ['Exercise', 'Study', 'Diet', 'Planner', 'Your plan', 'App', 'Your data'])
+  for (const g of ['Exercise', 'Study', 'Nutrition', 'Planner', 'Your plan', 'App', 'Your data'])
     await expect(app.getByRole('heading', { level: 2, name: g, exact: true })).toBeVisible();
   // Rows say their current value, so it is read with the name.
   await expect(app.getByRole('button', { name: 'What you track, 4 of 4 areas' })).toBeVisible();
@@ -363,7 +363,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(title(page, 'Your split')).toBeVisible();
   expect(page.url()).toMatch(/#exercise\/split$/);
   await app.getByRole('button', { name: 'Back to Exercise' }).click();
-  await expect(title(page, 'Track')).toBeVisible();
+  await expect(title(page, 'Health')).toBeVisible();
   await expect(here(page)).toHaveText('Exercise');
   await expect(app.getByRole('button', { name: /^Programme/ })).toBeFocused();
   // Settings → Workouts no longer sends people off to pick one.
@@ -374,20 +374,20 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await page.keyboard.press('Escape');
 
   // Eat → Meal ideas, Shopping list.
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(title(page, 'Meal ideas')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/ideas$/);
-  await app.getByRole('button', { name: 'Back to Diet' }).click();
+  await app.getByRole('button', { name: 'Back to Nutrition' }).click();
   await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
   await expect(title(page, 'Shopping list')).toBeVisible();
   expect(page.url()).toMatch(/#diet\/shopping$/);
   // A reload stays, and Back with nothing behind goes up to Eat.
   await page.reload();
   await expect(title(page, 'Shopping list')).toBeVisible();
-  await app.getByRole('button', { name: 'Back to Diet' }).click();
-  await expect(title(page, 'Track')).toBeVisible();
-  await expect(here(page)).toHaveText('Diet');
+  await app.getByRole('button', { name: 'Back to Nutrition' }).click();
+  await expect(title(page, 'Health')).toBeVisible();
+  await expect(here(page)).toHaveText('Nutrition');
   // Settings → Meals no longer has them.
   await page.goto('/#more/meals');
   await expect(title(page, 'Meals')).toBeVisible();
@@ -431,10 +431,10 @@ test('old addresses and page keys still open the pages, in their new homes', asy
   const page = await open(browser, baseURL, 'oldroutes@example.com');
   for (const [old, now, name, back] of [
     ['#more/programme', '#exercise/programme', 'Pick a programme', 'Exercise'],
-    ['#more/mealplan', '#diet/ideas', 'Meal ideas', 'Diet'],
-    ['#more/shopping', '#diet/shopping', 'Shopping list', 'Diet'],
+    ['#more/mealplan', '#diet/ideas', 'Meal ideas', 'Nutrition'],
+    ['#more/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
     ['#gym/programme', '#exercise/programme', 'Pick a programme', 'Exercise'],
-    ['#food/shopping', '#diet/shopping', 'Shopping list', 'Diet'],
+    ['#food/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
     ['#more/look', '#more/habits', 'Habits', 'Settings'],
     ['#more/data', '#more/data', 'Backup and export', 'Settings'],
   ] as const) {

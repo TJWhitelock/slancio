@@ -440,7 +440,7 @@ describe('the pages', () => {
       'Study',
       'Hit the week’s target',
       'Finished a plan or an exam',
-      'Diet and body',
+      'Nutrition and body',
       'Protein target hit',
       'The days you hit it, never your meals',
       'Weight and measurements',

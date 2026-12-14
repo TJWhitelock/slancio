@@ -295,7 +295,7 @@ export function applyWeek(id: Rotation['id']): void {
   // Its pins count from today: the ideas are chosen again (and again after an Undo).
   freshIdeas();
   const undo = guarded(back, ['cfg']);
-  toast('Your week of meals is set. See it on Diet.', () => {
+  toast('Your week of meals is set. See it on Nutrition.', () => {
     const why = undo();
     if (!why) freshIdeas();
     return why;

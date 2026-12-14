@@ -29,7 +29,7 @@ const kg = (p: Page, i: number) => p.getByLabel(new RegExp(` set ${i} weight in 
 const reps = (p: Page, i: number) => p.getByLabel(new RegExp(` set ${i} reps$`));
 
 /** Opens the day on Today in an area (L1 r1b #1): its row under the schedule ("Exercise" or "Diet"). */
-async function dayPage(page: Page, area: 'Exercise' | 'Diet'): Promise<void> {
+async function dayPage(page: Page, area: 'Exercise' | 'Nutrition'): Promise<void> {
   await page
     .locator('#app .daypages')
     .getByRole('button', { name: new RegExp(`^${area}`) })
@@ -159,7 +159,7 @@ test('minimise leaves a "Workout in progress" bar over the tabs; the workout sur
   // Resting: the bar counts the rest down.
   await expect(page.locator('#wip')).toContainText('Rest 2:30');
   // On every tab, and after a reload.
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   await expect(bar).toBeVisible();
   await page.reload();
   await expect(bar).toBeVisible();

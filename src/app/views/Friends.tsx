@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Face } from '../components/Face.tsx';
 import {
   addComment,
+  type BellItem,
   type FeedPost,
   type Found,
   findPeople,
@@ -13,8 +14,10 @@ import {
   loadCards,
   loadFeed,
   loadFriend,
+  loadActivity,
   loadPost,
   loadSocial,
+  markSeen,
   retrySocial,
   type Person,
   postWords,
@@ -25,9 +28,10 @@ import {
 import { cardRows, summaryLine, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
 import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
-import { go, openFriend, openPost, openSheet, toast, ui } from '../lib/ui.ts';
+import { claimFocus, go, openFriend, openPost, openSheet, toast, ui } from '../lib/ui.ts';
 import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
+import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
 import { Bubble, Gear, Kudos, Search } from '../components/icons.tsx';
 import { MoreIcon } from '../components/ui.tsx';
@@ -694,9 +698,15 @@ export function FindPeoplePage(): ReactNode {
   const [q, setQ] = useState(''),
     [results, setResults] = useState<Found[] | null>(null),
     [why, setWhy] = useState(''),
-    seq = useRef(0);
+    seq = useRef(0),
+    box = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!social.loaded) void loadSocial();
+    // From Feed's search button: the box has the focus, so the keyboard is up (ui.ts focusAfter leaves it there).
+    if (takeTypeNext() && box.current) {
+      box.current.focus();
+      claimFocus(box.current);
+    }
   }, []);
   const query = searchQuery(q);
   useEffect(() => {
@@ -745,6 +755,7 @@ export function FindPeoplePage(): ReactNode {
           <div className="frfind">
             <Search />
             <input
+              ref={box}
               type="search"
               aria-label="Search by name or @handle"
               placeholder="Search by name or @handle"
@@ -873,5 +884,124 @@ function WeekCard({ name, card }: { name: string; card: Card | null }): ReactNod
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Feed's Notifications page (13 Dec, like Strava's): see components/Bell.tsx. */
+export function NotificationsPage(): ReactNode {
+  // Opened from a link or a reload: your profile first (review r1 #2), so no handle or a pause says so.
+  useEffect(() => {
+    if (!social.loaded) void loadSocial();
+  }, []);
+  const ready = social.loaded && !!social.me && !social.paused;
+  const [failed, setFailed] = useState(false),
+    // When it was last opened before this visit: what came after is shaded.
+    [before, setBefore] = useState<number | null>(null),
+    list = useRef<HTMLUListElement>(null),
+    here = useRef(true);
+  const load = (): void => {
+    setFailed(false);
+    void loadActivity().then((ok) => {
+      if (!here.current) return;
+      if (!ok) {
+        setFailed(true);
+        return;
+      }
+      // Nothing loaded (another person signed in meanwhile): nothing is marked seen (review r1).
+      const a = social.activity;
+      if (!a) return;
+      setBefore((b) => b ?? a.seen);
+      // Up to the newest one shown; with none left to show (kudos taken back, say) the dot still goes (review r2).
+      const upTo = a.items[0]?.at ?? ((social.unseen ?? 0) > 0 ? Date.now() : undefined);
+      if (upTo !== undefined) void markSeen(upTo);
+    });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loaded once, as soon as there is something to load
+  useEffect(() => {
+    here.current = true;
+    if (ready) load();
+    return () => {
+      here.current = false;
+    };
+  }, [ready]);
+  const items = social.activity?.items,
+    seen = before ?? social.activity?.seen ?? 0;
+  const tap = (x: BellItem): void => {
+    if (x.kind === 'r') go('more', 'friends');
+    else if (x.pid) openPost(x.pid);
+  };
+  const answer = async (x: BellItem, what: 'approve' | 'decline'): Promise<void> => {
+    const r = await socialAct(what, x.handle);
+    toast(r === true ? (what === 'approve' ? `${x.name} now follows you` : `Declined ${x.name}`) : r);
+    if (r === true) await loadActivity();
+    // The buttons went with the request: the focus goes to the list, or the page's heading if that was the last one
+    // (review r1). If it failed they are still there, and so is the focus.
+    if (r !== true) return;
+    if (list.current) {
+      if (!list.current.contains(document.activeElement)) list.current.focus();
+    } else document.querySelector<HTMLElement>('#app .navbar h1')?.focus();
+  };
+  return (
+    <>
+      <NavBar title="Notifications" />
+      {social.loaded && social.paused ? (
+        <Paused until={social.paused.until} />
+      ) : social.loaded && !social.me ? (
+        <ChooseHandle />
+      ) : !social.loaded && social.failed ? (
+        <Unreachable again={() => void retrySocial()} />
+      ) : failed ? (
+        <Unreachable again={load} />
+      ) : !items ? (
+        <p className="empty" aria-busy="true">
+          Loading…
+        </p>
+      ) : !items.length ? (
+        <p className="empty">Nothing new yet.</p>
+      ) : (
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+        <ul role="list" className="ntlist" ref={list} tabIndex={-1} aria-label="Notifications">
+          {items.map((x) => {
+            const w = bellWords(x),
+              fresh = x.at > seen;
+            return (
+              <li key={`${x.kind}-${x.handle}-${x.pid ?? ''}-${x.at}`} className={fresh ? 'new' : undefined}>
+                <button type="button" className="ntrow" onClick={() => tap(x)}>
+                  <Face name={x.name} handle={x.handle} {...(x.pic ? { pic: x.pic } : {})} />
+                  <span className="lbl">
+                    <b>
+                      {w.what}
+                      {fresh ? <span className="sr">, unread</span> : null}
+                    </b>
+                    <span>{w.sub}</span>
+                    <small>{ago(x.at)}</small>
+                  </span>
+                </button>
+                {x.kind === 'r' ? (
+                  <span className="frbtns">
+                    <button
+                      type="button"
+                      className="btn tonal sm"
+                      aria-label={`Decline ${x.name}`}
+                      onClick={() => void answer(x, 'decline')}
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label={`Approve ${x.name}`}
+                      onClick={() => void answer(x, 'approve')}
+                    >
+                      Approve
+                    </button>
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }

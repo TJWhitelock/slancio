@@ -23,7 +23,7 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'mealweek@example.com');
   // Meal ideas are on Eat, under the day's meals; the answers they follow are the meal preferences (Phase I).
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
   await page.getByRole('button', { name: /^Meal preferences/ }).click();
@@ -66,7 +66,7 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   expect(await pins()).toBe(pinsBefore);
   await weeks.first().getByRole('button', { name: 'Use this week' }).click();
   expect(await pins()).not.toBe(pinsBefore);
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(page.locator('section:has(#mp-h)')).toContainText(
     new RegExp(lunch.map((x) => x.replace(/[()]/g, '.')).join('|')),
   );

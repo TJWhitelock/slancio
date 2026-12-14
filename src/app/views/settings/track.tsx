@@ -12,7 +12,7 @@ import { NavBar } from '../../components/NavBar.tsx';
 export const AREAS: Record<SetupArea, { t: string; d: string }> = {
   exercise: { t: 'Exercise', d: 'Workouts, classes, cardio and steps' },
   study: { t: 'Study', d: 'Study plans, hours and exams' },
-  diet: { t: 'Diet', d: 'Meals, protein and your diet type' },
+  diet: { t: 'Nutrition', d: 'Meals, protein and your diet type' },
   planner: { t: 'Planner', d: 'Your week: work, waking, bedtime and when you train' },
 };
 const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [

@@ -49,7 +49,7 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'navfive@example.com');
-  await expect(page.locator('#tabs button')).toHaveText(['Home', 'Track', /You$/]);
+  await expect(page.locator('#tabs button')).toHaveText(['Home', 'Health', 'Study', /You$/]);
   // The initial is the You tab's icon (hidden from screen readers: the tab says "You").
   await expect(tab(page, 'You').locator('.avt')).toHaveAttribute('aria-hidden', 'true');
   await expect(tab(page, 'You').locator('.avt')).toHaveText(/^\S$/);
@@ -59,9 +59,9 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     // Layout D: Friends moved from You to Feed; Today keeps Plan week.
     ['Today', 'Home', ['Plan week']],
     ['Feed', 'Home', ['Friends']],
-    ['Exercise', 'Track', ['Workout history', 'Cardio plan']],
-    ['Study', 'Track', ['Log time', 'Plans and exams']],
-    ['Diet', 'Track', ['Shopping list', 'Meal ideas']],
+    ['Exercise', 'Health', ['Workout history', 'Cardio plan']],
+    ['Study', 'Study', ['Log time', 'Plans and exams']],
+    ['Nutrition', 'Health', ['Shopping list', 'Meal ideas']],
     ['You', 'You', ['Settings']],
   ];
   for (const [name, title, labels] of want) {
@@ -106,8 +106,8 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
     ['Exercise', 'Workout history', 'History', '#exercise'],
     ['Exercise', 'Cardio plan', 'Cardio plan', '#exercise'],
     ['Study', 'Plans and exams', 'Plans and exams', '#study'],
-    ['Diet', 'Shopping list', 'Shopping list', '#diet'],
-    ['Diet', 'Meal ideas', 'Meal ideas', '#diet'],
+    ['Nutrition', 'Shopping list', 'Shopping list', '#diet'],
+    ['Nutrition', 'Meal ideas', 'Meal ideas', '#diet'],
     ['You', 'Settings', 'Settings', '#you'],
     // (Friends, on You since 13 Dec, opens its handle sheet the first time: e2e/shortcuts.spec.ts.)
   ];
@@ -246,9 +246,9 @@ test('at 320px with large text in dark: every tab fits, targets are 44px, and th
   for (const [name, title] of [
     ['Today', 'Home'],
     ['Feed', 'Home'],
-    ['Exercise', 'Track'],
-    ['Study', 'Track'],
-    ['Diet', 'Track'],
+    ['Exercise', 'Health'],
+    ['Study', 'Study'],
+    ['Nutrition', 'Health'],
     ['You', 'You'],
   ] as const) {
     await goTab(page, name);

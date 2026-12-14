@@ -68,7 +68,7 @@ test('the Study tab shows this week and each plan', async ({ browser, baseURL })
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await goTab(page, 'Study');
-  await expect(page.locator('#app .topbar h1')).toHaveText('Track');
+  await expect(page.locator('#app .topbar h1')).toHaveText('Study');
   await expect(here(page)).toHaveText('Study');
   const card = page.getByRole('region', { name: 'Plans', exact: true }).locator('.plancard');
   await expect(card).toHaveCount(1);

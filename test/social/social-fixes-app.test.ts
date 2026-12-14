@@ -220,6 +220,57 @@ describe('N5: another person signing in on the phone', () => {
   });
 });
 
+describe('your picture on the You tab at once (the owner, 13 Dec)', () => {
+  const PIC = { ...LISTS, me: { handle: 'alex_k', name: 'Alex', pic: 4 } };
+  it('the picture last seen on this phone shows before Friends has loaded, and follows what the account says', async () => {
+    const { social } = await signedIn(ALEX, [ok(PIC), ok(LISTS)]);
+    expect(social.myPic()).toBeNull();
+    await social.loadSocial();
+    expect(social.myPic()).toBe('/api/social/pic/alex_k?v=4');
+    // The app opened again: nothing loaded yet, and the picture is there already.
+    vi.resetModules();
+    const again = await import('../../src/app/lib/social.ts');
+    expect(again.social.loaded).toBe(false);
+    expect(again.myPic()).toBe('/api/social/pic/alex_k?v=4');
+    // Taken away since (on another phone): gone once the account says so, and not shown on the next opening either.
+    await again.loadSocial();
+    expect(again.myPic()).toBeNull();
+    vi.resetModules();
+    expect((await import('../../src/app/lib/social.ts')).myPic()).toBeNull();
+  });
+  it('a kept value that isn’t a picture address of the same shape is ignored', async () => {
+    const { social } = await signedIn(ALEX);
+    for (const bad of [
+      '/api/social/pic/../export',
+      '/api/social/pic/a?v=1&x=2',
+      'javascript:alert(1)',
+      '//example.com/a?v=1',
+      '/api/social/pic/a/b?v=1',
+    ]) {
+      localStorage.setItem('plantracker:mypic', bad);
+      expect(social.myPic(), bad).toBeNull();
+    }
+    localStorage.setItem('plantracker:mypic', '/api/social/pic/alex_k?v=4');
+    expect(social.myPic()).toBe('/api/social/pic/alex_k?v=4');
+  });
+  it('none while Friends is paused, and none kept for the next person on this phone', async () => {
+    const { sync, social } = await signedIn(ALEX, [
+      ok(PIC),
+      ok({ ...PIC, paused: { until: Date.now() + 86_400_000 } }),
+      ok({ user: SAM, docs: {} }),
+    ]);
+    await social.loadSocial();
+    await social.loadSocial();
+    expect(social.myPic()).toBeNull();
+    // Alex's picture is kept again, then Sam signs in.
+    localStorage.setItem('plantracker:mypic', '/api/social/pic/alex_k?v=4');
+    await sync.pull();
+    expect(sync.account).toBe(SAM);
+    expect(social.myPic()).toBeNull();
+    expect(localStorage.getItem('plantracker:mypic')).toBeNull();
+  });
+});
+
 describe('review r2: the name and handle rules shared with the server', () => {
   it('a name of only blank-looking fillers is no name; with letters it is kept as typed', () => {
     for (const n of ['\u3164', '\u2800\u2800', '\u115F', '\u1160', '\uFFA0', ' \u3164 \u2800 '])

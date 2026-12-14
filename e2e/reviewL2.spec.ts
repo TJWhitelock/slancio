@@ -61,11 +61,11 @@ test('Undo after a set-up’s Done brings the card back with the focus on its he
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'setupundo@example.com');
   await firstRun(page);
-  await toTab(page, 'Diet');
-  await card(page, 'Diet').getByRole('button', { name: 'Done' }).click();
-  await expect(card(page, 'Diet')).toHaveCount(0);
+  await toTab(page, 'Nutrition');
+  await card(page, 'Nutrition').getByRole('button', { name: 'Done' }).click();
+  await expect(card(page, 'Nutrition')).toHaveCount(0);
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(card(page, 'Diet')).toBeVisible();
+  await expect(card(page, 'Nutrition')).toBeVisible();
   await expect(page.locator('#su-diet')).toBeFocused();
   await page.context().close();
 });

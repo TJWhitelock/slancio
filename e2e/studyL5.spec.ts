@@ -66,7 +66,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await expect(spanish).toContainText('Daily · 30 min · no exam');
   await expect(spanish).toContainText('0 of 30 min today');
   // The tab's "2 plans · … this week" line went with the owner's navigation (11 Dec): the week's study is You's tile.
-  await expect(page.locator('#app .topbar h1')).toHaveText('Track');
+  await expect(page.locator('#app .topbar h1')).toHaveText('Study');
   await expect(here(page)).toHaveText('Study');
   // Nothing of Spanish is planned today: "Plan it" goes to Plan week.
   await spanish.getByRole('button', { name: 'Plan it for Spanish, 30 min not planned' }).tap();

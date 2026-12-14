@@ -417,9 +417,9 @@ test('motion: sheets slide up, pages push and tabs fade; reduced motion only fad
         .first()
         .evaluate((el) => getComputedStyle(el).animationName);
     // A tab fades in; nothing slides. A segment of the same tab is drawn at once (layout D: no flicker).
-    await page.locator('#tabs button.t-track').click();
+    await page.locator('#tabs button.t-health').click();
     await expect(page.locator('#app')).toHaveCSS('animation-name', 'fade');
-    await toTab(page, 'Study');
+    await toTab(page, 'Nutrition');
     await expect(page.locator('#app')).toHaveCSS('animation-name', 'none');
     // Settings and its pages push on and slide back (reduced: fade only).
     await openSettings(page);
@@ -914,7 +914,7 @@ test('chips look 36px tall and take a tap across 44px', async ({ browser, baseUR
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheetundo@example.com');
   // Today has no chips now (single choices are rows); Eat's quick protein amounts are chips.
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   const chip = page.locator('button.chip').first();
   // Into the middle of the screen: at its bottom edge the tab bar, which floats over the page, would take the taps.
   await chip.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -947,8 +947,8 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
   const sheet = page.locator('#sheet');
-  await goTab(page, 'Diet');
-  await expect(page.getByRole('region', { name: 'Set up Diet' })).toBeVisible();
+  await goTab(page, 'Nutrition');
+  await expect(page.getByRole('region', { name: 'Set up Nutrition' })).toBeVisible();
   const sex = page.getByRole('button', { name: /^Sex/ });
   await sex.click();
   await expect(sheet.getByRole('radiogroup', { name: 'Sex' })).toBeVisible();

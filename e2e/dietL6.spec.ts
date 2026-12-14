@@ -109,13 +109,13 @@ test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it
 test('suggestions off: the Diet tab has no idea rows, and logging a meal still works', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dietquiet@example.com', { width: 320, height: 640 });
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(app(page)).toContainText('Idea:');
   // Meal ideas opens from the top bar only (13 Dec: no copy under the meals).
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas' })).toBeVisible();
   await dietPage(page);
   await app(page).getByRole('switch', { name: 'Meal suggestions' }).tap();
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await expect(app(page)).not.toContainText('Idea:');
   await expect(app(page)).not.toContainText('No idea fits');
   await expect(app(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
@@ -181,7 +181,7 @@ test('"What\'s in it" on an own meal at 320px: ticked from its name, changed, ke
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toHaveCount(0);
   // "Keep it as one of my options" offers the same ticks.
-  await toTab(page, 'Diet');
+  await toTab(page, 'Nutrition');
   await app(page)
     .getByRole('button', { name: /^Dinner · not logged yet/ })
     .tap();

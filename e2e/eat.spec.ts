@@ -18,7 +18,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   return page;
 }
 
@@ -81,7 +81,7 @@ test('meals are a list of ideas with a round tick: logging the idea counts, a sh
   await other.click();
   await expect(other).toHaveAttribute('aria-current', 'true');
   for (const st of await page.locator('ul.timeline [role="status"]').all()) await expect(st).toHaveText('');
-  await goTab(page, 'Diet');
+  await goTab(page, 'Nutrition');
   await expect(row).not.toHaveClass(/\bdone\b/);
   await expect(protein).toHaveText(before);
   // "I had the idea" logs it: the row is ticked (a round tick) and today's protein moves.

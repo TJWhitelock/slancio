@@ -49,7 +49,7 @@ describe('addresses: You is a tab', () => {
       feed: 'Feed',
       gym: 'Exercise',
       study: 'Study',
-      food: 'Diet',
+      food: 'Nutrition',
       you: 'You',
     });
   });
@@ -115,7 +115,7 @@ describe('the top bar', () => {
 });
 
 describe('the tab bar', () => {
-  it('has three tabs (layout D), You last with the initial as its icon, filled when it is the open tab', () => {
+  it('has Home, Health, Study and You (13 Dec), You last with the initial as its icon, filled when it is the open tab', () => {
     useDocs({}, (c) => {
       c.settings.name = 'Robin';
     });
@@ -123,7 +123,8 @@ describe('the tab bar', () => {
     let h = html('Tabs');
     expect([...h.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => text(m[0]).trim().slice(-8))).toEqual([
       'Home',
-      'Track',
+      'Health',
+      'Study',
       'R You',
     ]);
     expect(h).toMatch(/<span class="avt" aria-hidden="true">R<\/span>You<\/button>/);

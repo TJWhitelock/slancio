@@ -195,7 +195,7 @@ function EatHero({ d }: { d: string }): ReactNode {
 export function DietDayPage(): ReactNode {
   return (
     <>
-      <NavBar title={`Diet · ${fmtD(ui.date)}`} />
+      <NavBar title={`Nutrition · ${fmtD(ui.date)}`} />
       <Food day />
     </>
   );

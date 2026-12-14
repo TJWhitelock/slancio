@@ -28,6 +28,10 @@ export const CARRY = `${LS}carry`;
 /** Advent doors opened before the server confirmed the account, with the account they are for (rewards.ts), so a
  *  reload doesn't forget them. Not a document: saved into the plan once the account is confirmed. */
 export const HELD = `${LS}held`;
+/** The address of your own profile picture, as Friends last said (social.ts), so the You tab shows it as the app opens
+ *  rather than the initial until Friends has loaded (the owner, 13 Dec). Not a document and never synced; it goes with
+ *  the rest of this phone's copy when someone else signs in. */
+export const MYPIC = `${LS}mypic`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,
   WHO,
@@ -40,6 +44,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   IDEAS,
   CARRY,
   HELD,
+  MYPIC,
 ]);
 
 export function lsGet(k: string): string | null {
