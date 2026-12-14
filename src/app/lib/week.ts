@@ -1,7 +1,7 @@
 // The week at a glance: each day's parts (plan, training, food, move) and study, and the week's targets against what
 // was done. Pure reads of the store.
 import { addD, dow, hm, wkStart } from '../../shared/model/dates.ts';
-import { trackingOn, weekTargets } from './dated.ts';
+import { trackingOn, weekScore } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { cap, classesNoun, classNoun, type Count, type PartKey, weekStats } from './plan.ts';
 import { words } from './words.ts';
@@ -17,7 +17,7 @@ export interface WeekDay {
   on: boolean | null;
 }
 /** The seven days of the week holding `d`, Monday first, with the parts switched on that week, and the week's targets
- *  against what's done (days on plan count up to `now`): dated.ts's, by the plan in effect then (Phase I). */
+ *  against what's done (logs counted up to `upTo`): dated.ts's, by the plan in effect then (Phase I). */
 export { weekDays, weekTargets } from './dated.ts';
 
 export interface Target {
@@ -34,8 +34,9 @@ export interface Review {
   sunday: string;
   /** "Your week" on the Sunday itself, "Last week" on the Monday after. */
   title: string;
-  on: number;
-  of: number;
+  /** The week's score (0 to 1) and whether it was a good week (dated.ts weekScore, the owner, 14 Dec). */
+  pct: number;
+  good: boolean;
   win: string | null;
   tip: string | null;
 }
@@ -55,7 +56,6 @@ const WIN: Record<string, (x: Target) => string> = {
   brisk: (x) => `${x.done} brisk minutes.`,
 };
 const TIP: Record<string, string> = {
-  plan: 'Make next week a little lighter: switch off or remove what you keep skipping.',
   lifts: 'Pick the days for next week’s workouts now, so they have a slot.',
   class: 'Book next week’s class now, while you think of it.',
   study: 'Put a study block on next week’s quietest evening.',
@@ -63,9 +63,9 @@ const TIP: Record<string, string> = {
   brisk: 'A 20-minute walk after lunch on two days covers most of it.',
 };
 /**
- * The week's review, shown on Today from Sunday at 5pm to the end of Monday, until it's marked read: days on plan,
+ * The week's review, shown on Today from Sunday at 5pm to the end of Monday, until it's marked read: the week's score,
  * one win (the best-kept target) and one tip (for the weakest, if any fell short). Null at other times, for a week
- * before the plan's first week, or when there was nothing planned.
+ * before the plan's first week, or when nothing had a target.
  */
 export function review(t: string, hour: number): Review | null {
   const dw = dow(t),
@@ -74,21 +74,19 @@ export function review(t: string, hour: number): Review | null {
   const ws = addD(sunday, -6),
     start = cfg().settings.start || '';
   if ((start && ws < wkStart(start)) || readDay(sunday).rv) return null;
-  // On the Sunday itself, Sunday counts once on plan; read on Monday, all of it is past.
-  const ts = weekTargets(sunday, t),
-    plan = ts.find((x) => x.k === 'plan');
-  if (!plan?.of) return null;
-  // The win: the best-kept target other than days on plan (the heading already says that), at least half done. The
-  // tip: the weakest that fell short. Ties go to the target listed first.
-  const ranked = ts.filter((x) => x.of > 0 && x.k !== 'plan').sort((a, b) => ratio(b) - ratio(a)),
-    best = ranked.find((x) => ratio(x) >= 0.5) ?? null,
-    worst = [...ts.filter((x) => x.of > 0)].sort((a, b) => ratio(a) - ratio(b)).find((x) => ratio(x) < 1) ?? null;
+  const sc = weekScore(sunday, t);
+  if (!sc) return null;
+  // The win: the best-kept target, at least half done. The tip: the weakest that fell short, so the advice is about the
+  // area that needs it (the owner, 14 Dec). Ties go to the target listed first.
+  const ts = sc.parts,
+    best = [...ts].sort((a, b) => ratio(b) - ratio(a)).find((x) => ratio(x) >= 0.5) ?? null,
+    worst = [...ts].sort((a, b) => ratio(a) - ratio(b)).find((x) => ratio(x) < 1) ?? null;
   return {
     ws,
     sunday,
     title: sunday === t ? 'Your week' : 'Last week',
-    on: plan.done,
-    of: plan.of,
+    pct: sc.pct,
+    good: sc.good,
     win: best ? (WIN[best.k]?.(best) ?? null) : null,
     tip: worst && worst !== best ? (TIP[worst.k] ?? null) : null,
   };

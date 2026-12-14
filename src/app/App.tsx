@@ -10,11 +10,17 @@ import {
   closeSettings,
   DAY_PAGES,
   focusAfter,
+  groupOf,
+  isArea,
+  noteArea,
   PAGES,
   scrollFor,
   setUi,
   TAB_PAGES,
+  tabHash,
+  nextArea,
   TAB_TITLES,
+  type TabName,
   toast,
   ui,
   where,
@@ -34,13 +40,15 @@ import { Train } from './views/train/Home.tsx';
 import { Workout } from './views/train/Workout.tsx';
 import { Food } from './views/Food.tsx';
 import { YouTab } from './views/You.tsx';
+import { FeedTab } from './views/Friends.tsx';
+import { Segments } from './components/Segments.tsx';
 import { More } from './views/settings/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
 // The tabs keep their old ids (gym for Exercise, food for Diet) so saved state still reads. You is the fifth (the
 // owner's navigation, 11 Dec); Settings is not a tab: it is drawn over the tabs (below). Progress is no longer a tab
 // (Phase L1): its parts went to the areas' tabs and to You.
-const VIEWS = { today: Today, study: Study, gym: Train, food: Food, you: YouTab } as const;
+const VIEWS = { today: Today, feed: FeedTab, study: Study, gym: Train, food: Food, you: YouTab } as const;
 
 /** Whether the page on show belongs to an area that is on: a tab's page needs its tab, and a day page its area on that
  *  day (a day gone by keeps what it tracked). Pages of You and Settings always show. */
@@ -55,17 +63,20 @@ function pageShown(): boolean {
 }
 export function App(): ReactNode {
   useSyncExternalStore(subscribe, getVersion);
+  // Health opens on the area used last, however it was reached.
+  if (!ui.settings && !ui.workout) noteArea(ui.tab);
   // A tab for an area that has been switched off (or a saved link to one) lands on Today instead. So does a page of
   // such a tab (#exercise/programme, #diet/ideas; L1 r1b #7), and a day page for a day that didn't track its area.
   if (booted && hasPlan() && (!tabShown(ui.tab) || (ui.settings && !pageShown()))) {
-    ui.tab = 'today';
+    // An area switched off goes to Health's other area, else Study, else Today (the owner, 13 Dec).
+    ui.tab = isArea(ui.tab) ? (nextArea() ?? 'today') : 'today';
     if (ui.settings && !pageShown()) {
       // A day before the plan began has nothing to show: Today opens on today instead.
       if (Object.hasOwn(DAY_PAGES, ui.morePage ?? '') && ui.date < firstDay()) ui.date = today();
       Object.assign(ui, { settings: false, morePage: null });
     }
     try {
-      if (!ui.settings) history.replaceState(history.state, '', '#today');
+      if (!ui.settings) history.replaceState(history.state, '', tabHash(ui.tab));
     } catch {
       /* ignore */
     }
@@ -227,13 +238,22 @@ export function App(): ReactNode {
             ? 1
             : /^more\/(findpeople|friend)$/.test(w)
               ? 3
-              : 2,
+              : // Notifications under a post opened from it (13 Dec), so going to the post slides on.
+                w === 'more/notifications'
+                ? 1
+                : 2,
       a = depth(moved.current.at),
       b = depth(at);
+    // Two segments of one tab (Today and Feed, or Exercise, Study and Diet): no fade, so the top bar and the segments
+    // stay still and only the page under them changes (the owner, 13 Dec: the bar flickered).
+    const tabOf = (w: string): TabName | null => (Object.hasOwn(TAB_TITLES, w) ? (w as TabName) : null),
+      was = tabOf(moved.current.at),
+      now = tabOf(at),
+      sameTab = !!was && !!now && groupOf(was) === groupOf(now);
     moved.current = {
       at,
       key: viewKey,
-      anim: moved.current.at === at ? '' : b > a ? 'fwd' : b < a ? 'bwd' : 'fade',
+      anim: moved.current.at === at || sameTab ? '' : b > a ? 'fwd' : b < a ? 'bwd' : 'fade',
     };
   }
   // A screen drawn without a slide (a new day) ends any slide cut short by it.
@@ -263,6 +283,8 @@ export function App(): ReactNode {
         ) : (
           <>
             <TopBar />
+            {/* Layout D: Home's and Track's segments, under the top bar. */}
+            <Segments />
             {/* Phase L2: an area chosen at the start is set up in place the first time its tab is opened. */}
             {setupArea ? <AreaSetup area={setupArea} /> : <View />}
           </>

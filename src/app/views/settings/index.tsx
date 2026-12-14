@@ -50,8 +50,8 @@ import { Look } from './look.tsx';
 import { Track } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
-import { Guide } from './guide.tsx';
 import { Notify } from './notify.tsx';
+import { Guide } from './guide.tsx';
 import { MealPlan } from './mealplan.tsx';
 import { Shopping } from './shopping.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
@@ -65,22 +65,13 @@ import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
 import { AdventPage } from '../Advent.tsx';
-import { FindPeoplePage, FriendPage, FriendsPage } from '../Friends.tsx';
+import { FindPeoplePage, FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { seasonalOn } from '../../lib/rewards.ts';
 import * as A from '../../lib/actions.ts';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { DietType } from './diet.tsx';
-import {
-  Cardio,
-  cardioValue,
-  plannerValues,
-  plansValue,
-  stepsValue,
-  toPlanWeek,
-  Weights,
-  weightsValue,
-} from './groups.tsx';
+import { Cardio, cardioValue, plannerValues, plansValue, stepsValue, Weights, weightsValue } from './groups.tsx';
 import { areaOn, displayName, SETUP_AREAS } from '../../lib/areas.ts';
 import { DIET_NAME, dietNow, suggestionsOn } from '../../lib/diet.ts';
 import { today } from '../../../shared/model/dates.ts';
@@ -185,7 +176,7 @@ function Hub(): ReactNode {
         </Group>
       ) : null}
       {areaOn('diet', c) ? (
-        <Group id="st-diet" title="Diet">
+        <Group id="st-diet" title="Nutrition">
           <PageRow k="diettype" title="Diet" icon={<Utensils />} value={DIET_NAME[dietNow(c)]} />
           <SwitchRow
             id="st-ideas"
@@ -212,17 +203,7 @@ function Hub(): ReactNode {
               opener="page-gymtimes"
             />
           ) : null}
-          <RowBtn
-            title="Plan week"
-            lead={
-              <Tile>
-                <Calendar />
-              </Tile>
-            }
-            chevron
-            opener="page-planweek"
-            onClick={toPlanWeek}
-          />
+          {/* Plan week is Today's top bar's (13 Dec: the one way in; this is for settings). */}
         </Group>
       ) : null}
       <Group id="st-plan" title="Your plan">
@@ -230,6 +211,8 @@ function Hub(): ReactNode {
         <PageRow k="targets" icon={<Target />} />
         <PageRow k="goals" icon={<Flag />} value={v.goals} />
       </Group>
+      {/* Said once, here, for every plan setting (13 Dec): it was on seven pages. */}
+      <small className="foot">Changes apply from today. Days gone by keep what they had.</small>
       <Group id="st-app" title="App">
         <PageRow k="habits" icon={<Repeat />} value={v.habits} />
         <PageRow k="appearance" icon={<Contrast />} value={v.appearance} />
@@ -324,10 +307,12 @@ export function More(): ReactNode {
       return <Track />;
     case 'data':
       return <Data />;
-    case 'guide':
-      return <Guide />;
     case 'privacy':
       return <Privacy />;
+    // Only when the plan has one (its row shows only then): reached by its address without one, the hub (combined
+    // review, 14 Dec: never an empty page).
+    case 'guide':
+      return cfg().copy.guide.length ? <Guide /> : <Hub />;
     case 'notify':
       return <Notify />;
     case 'mealplan':
@@ -374,8 +359,12 @@ export function More(): ReactNode {
       return <FriendsPage />;
     case 'findpeople':
       return <FindPeoplePage />;
+    case 'notifications':
+      return <NotificationsPage />;
     case 'friend':
       return <FriendPage />;
+    case 'friendpost':
+      return <PostPage />;
     default:
       return <Hub />;
   }

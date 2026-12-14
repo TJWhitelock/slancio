@@ -1,27 +1,24 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
+import { dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
 import { SLOTS } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
 import { dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { mealIdeas } from '../lib/ideas.ts';
-import { suggestionsOn } from '../lib/diet.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { cfg, readDay } from '../lib/docs.ts';
-import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
+import { isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
-import { Acc, RowBtn, Tile } from '../components/ui.tsx';
-import { Group } from './settings/parts.tsx';
-import { Ghost, NumberTiles, type NumTile } from '../components/Charts.tsx';
+import { Acc } from '../components/ui.tsx';
+import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { MacroSection } from './Progress.tsx';
 import { NavBar } from '../components/NavBar.tsx';
-import { Basket, Lightbulb, Plus } from '../components/icons.tsx';
+import { Plus } from '../components/icons.tsx';
 
-/** The week's protein: a line on how it went, and a bar a day (or a faint example on a new week). */
+/** The week's protein: a line on how it went, and a bar a day (a stub for a day with nothing logged). */
 function ProteinWeek({ d }: { d: string }): ReactNode {
-  const w = proteinWeek(d),
-    empty = w.days.every((x) => x.v == null);
+  const w = proteinWeek(d);
   return (
     <section className="tsec" aria-labelledby="pw-h">
       <div className="secth">
@@ -29,34 +26,13 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
         {w.target > 0 ? <span className="cnt num">{w.target} g a day</span> : null}
       </div>
       <div className="surf">
-        {empty && d >= wkStart(today()) ? (
-          <Ghost
-            line="Each day’s protein shows here as you log it."
-            action={
-              // Adding food is the hero's button; ideas are the next useful step on an empty week (when meals are
-              // planned here: MyFitnessPal mode has no meal ideas).
-              trackingOn(d).food === 'meals' && suggestionsOn(cfg(), d) ? (
-                <button type="button" className="btn sm tonal" onClick={() => go('more', 'mealplan')}>
-                  See meal ideas
-                </button>
-              ) : undefined
-            }
-          >
-            <WeekBars w={{ ...w, days: w.days.map((x, i) => ({ ...x, v: GHOST_PROTEIN[i] ?? 0, ok: false })) }} />
-          </Ghost>
-        ) : (
-          <>
-            <p className="pwline">{weekLine(w)}</p>
-            <WeekBars w={w} />
-          </>
-        )}
+        {/* Never made-up bars (combined review, 14 Dec): the week as it is. */}
+        <p className="pwline">{weekLine(w)}</p>
+        <WeekBars w={w} />
       </div>
     </section>
   );
 }
-
-/** Made-up protein grams for the faint example on a new week. */
-const GHOST_PROTEIN = [70, 95, 85, 105, 90, 100, 80];
 
 /** A bar for each day of the week against the protein target. The bars and the target line share one plot box, so
  *  the line sits exactly at the target whatever the text size. */
@@ -129,37 +105,6 @@ function QuickAdd({ d }: { d: string }): ReactNode {
   );
 }
 
-/** Meal ideas and the shopping list, under the day's meals (review N1: they used to be in Settings). */
-function MealRows(): ReactNode {
-  return (
-    <Group id="eat-more">
-      <RowBtn
-        title="Meal ideas"
-        lead={
-          <Tile>
-            <Lightbulb />
-          </Tile>
-        }
-        chevron
-        opener="page-mealplan"
-        onClick={() => go('more', 'mealplan')}
-      />
-      <RowBtn
-        title="Shopping list"
-        meta="What this week's meals need"
-        lead={
-          <Tile>
-            <Basket />
-          </Tile>
-        }
-        chevron
-        opener="page-shopping"
-        onClick={() => go('more', 'shopping')}
-      />
-    </Group>
-  );
-}
-
 /**
  * Eat's hero (one per tab, like Today's): protein so far against the target as its title, calories under it, and the
  * one button: add food, or enter the MyFitnessPal totals in that mode.
@@ -227,7 +172,7 @@ function EatHero({ d }: { d: string }): ReactNode {
 export function DietDayPage(): ReactNode {
   return (
     <>
-      <NavBar title={`Diet · ${fmtD(ui.date)}`} />
+      <NavBar title={`Nutrition · ${fmtD(ui.date)}`} />
       <Food day />
     </>
   );
@@ -275,7 +220,6 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        {frozen ? <small className="m0">Plan changes don't touch days gone by.</small> : null}
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ul className="rows group meals" role="list">
           {SLOTS.map((sl) => (
@@ -286,9 +230,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <small className="foot">Your MyFitnessPal totals count today; meals logged here are your own record.</small>
         ) : null}
       </section>
-      {/* The ways to the week ahead's ideas and shopping list: from today on only. Meal suggestions off (Phase L6):
-          logging only, so no way to ideas or a list made from them. */}
-      {tr.food === 'meals' && !day && d >= today() && suggestionsOn(cfg(), d) ? <MealRows /> : null}
+      {/* Meal ideas and the shopping list are the top bar's (13 Dec: the one way in, no copy here). */}
       <section className="tsec" aria-labelledby="ae-h">
         <div className="secth">
           <h2 id="ae-h">Anything else</h2>

@@ -175,6 +175,9 @@ describe('redesign A: tokens and type', () => {
     [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter((m) => (m[1] ?? '').split(',').some((s) => s.trim() === sel))
       .map((m) => m[2] ?? '');
+  it('keeps Exercise’s This week counts whole: wrapped between words at most, never a letter a line (13 Dec)', () => {
+    expect(bodies('.thisweek .row .val').join()).toContain('min-width:min-content');
+  });
   const root = /:root\{([^}]*)\}/.exec(css)?.[1] ?? '';
   it('has the type scale as tokens, sized by --fs, and the old sizes mapped onto it (no 18px)', () => {
     for (const [t, rem] of [
@@ -352,9 +355,11 @@ describe('redesign C: sheets, rows and feedback', () => {
     // A closing sheet's copy sits under the next sheet.
     expect(bodies('.sheet.out').join()).toContain('z-index:9');
     // A full sheet is full height, not just allowed to be.
-    expect(bodies('.sheet .in:has(> .spage.full)').join()).toMatch(/(^|;)height:calc/);
+    // Full: up to just under the status bar, or the room above the keyboard if that is less.
+    expect(bodies('.sheet .in:has(> .spage.full)').join()).toMatch(/(^|;)height:min\(calc\(100dvh/);
     expect(bodies('.sheet .in').join()).toContain('animation:up var(--d3) var(--ease-out)');
-    expect(bodies('.sheet .in').join()).toContain('max-height:60dvh');
+    // At most 60% of the screen, and never taller than the room above the keyboard (13 Dec).
+    expect(bodies('.sheet .in').join()).toContain('max-height:min(60dvh,100%)');
     expect(bodies('.sheet .grab::before').join()).toMatch(/width:36px;height:5px/);
     expect(bodies('html.locked').join()).toContain('overflow:hidden');
     expect(bodies('.shead h2').join()).toMatch(/font-size:var\(--t-head\)[\s\S]*font-weight:600/);
@@ -635,10 +640,12 @@ describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
     expect(src('views/Study.tsx')).toContain('className="plans"');
     expect(src('views/Progress.tsx')).not.toMatch(/className="tile"|<Chips\b/);
   });
-  it('draws empty states as a faint, inert example with one line', () => {
+  it('draws empty states as a faint, inert example with one line (Progress); a week’s chart is never made up', () => {
     expect(src('components/Charts.tsx')).toMatch(/className="sampleart" aria-hidden="true" inert/);
     expect(src('styles.css')).toMatch(/\.sampleart\{[^}]*opacity:\.3/);
-    for (const f of ['views/Study.tsx', 'views/Food.tsx', 'views/Progress.tsx']) expect(src(f), f).toContain('<Ghost');
+    expect(src('views/Progress.tsx')).toContain('<Ghost');
+    // Combined review, 14 Dec: Study's and Nutrition's week charts show the real (empty) weeks, never example bars.
+    for (const f of ['views/Study.tsx', 'views/Food.tsx']) expect(src(f), f).not.toMatch(/<Ghost|GHOST_/);
   });
   it('draws the week grid as fills, not "0/4" text', () => {
     const t = src('views/Week.tsx');

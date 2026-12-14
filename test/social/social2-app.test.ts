@@ -305,6 +305,11 @@ const CARD: Card = {
 };
 
 describe('the summary line on Friends', () => {
+  it('a card from last week (still held after Monday midnight) is not “this week” (review leftovers, 13 Dec)', () => {
+    const last = { ...CARD, week: addD(WEEK, -7) };
+    expect(summaryLine(last)).toBe('Not sharing yet');
+    expect(summaryLine(CARD)).toContain('this week');
+  });
   it('says what the card has, in a line; or "Not sharing yet"', () => {
     expect(summaryLine({ week: WEEK, workouts: CARD.workouts, target: true })).toBe(
       '3 workouts this week · study target hit',
@@ -346,7 +351,7 @@ describe('the rows of a card', () => {
 
 const NONE: SocialState = {
   loaded: true,
-  me: { handle: 'alex_k', name: 'Alex', findable: true },
+  me: { handle: 'alex_k', name: 'Alex' },
   requests: [],
   following: [
     { handle: 'sam_p', name: 'Sam', since: 1 },
@@ -373,6 +378,17 @@ describe('the pages', () => {
     _setSocialForTest(NONE);
     expect(text(html('FriendsPage'))).not.toContain('Not sharing yet');
   });
+  it('a profile you follow whose card is from last week (held over Monday midnight): nothing shared this week (review r1)', () => {
+    _setSocialForTest({
+      ...NONE,
+      seen: { handle: 'sam_p', name: 'Sam', state: 'following', card: { ...CARD, week: addD(CARD.week, -7) } },
+      seenFor: 'sam_p',
+    });
+    setUi({ tab: 'today', settings: true, morePage: 'friend', friend: 'sam_p' });
+    const t = text(html('FriendPage'));
+    expect(t).toContain('Sam isn’t sharing anything yet');
+    expect(t).not.toContain('3 workouts');
+  });
   it('a profile you follow: ✓ Following, this week’s card, and the note', () => {
     _setSocialForTest({
       ...NONE,
@@ -391,7 +407,7 @@ describe('the pages', () => {
     expect(t).toContain('4 days this week');
     expect(t).not.toContain(' of ');
     expect(t).toContain('Squat · 80 kg × 5');
-    expect(t).toContain('Sam chooses what to share. Weight and measurements are never shared.');
+    expect(t).not.toContain('chooses what to share');
     expect(t).not.toContain('isn’t sharing');
   });
   it('a profile you follow that shares nothing this week', () => {
@@ -413,7 +429,7 @@ describe('the pages', () => {
     expect(text(html('FriendPage'))).toContain('Kim isn’t sharing anything yet.');
     expect(text(html('FriendPage'))).not.toContain('This week');
   });
-  it('What I share: the defaults before saving, "Never shared" for weight, and search moved here', () => {
+  it('What I share: the defaults before saving, "Never shared" for weight, and no search switch (13 Dec)', () => {
     _setSocialForTest({ ...NONE, share: null });
     const h = html('ShareSheet'),
       t = text(h);
@@ -424,14 +440,14 @@ describe('the pages', () => {
       'Study',
       'Hit the week’s target',
       'Finished a plan or an exam',
-      'Diet and body',
+      'Nutrition and body',
       'Protein target hit',
       'The days you hit it, never your meals',
       'Weight and measurements',
       'Never shared',
-      'Let people find me in search',
     ])
       expect(t, s).toContain(s);
+    expect(t).not.toContain('find me in search');
     const on = [...h.matchAll(/role="switch" aria-checked="(true|false)"[^>]*aria-labelledby="([^"]+)"/g)].map(
       (m) => `${m[2]}:${m[1]}`,
     );
@@ -441,7 +457,6 @@ describe('the pages', () => {
       'sh-target-t:true',
       'sh-names-t:false',
       'sh-protein-t:false',
-      'sh-find-t:true',
     ]);
     // Saved: as saved.
     _setSocialForTest({ ...NONE, share: { ...SHARE_OFF, protein: true } });

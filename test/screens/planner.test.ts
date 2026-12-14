@@ -54,7 +54,9 @@ describe('work hours: what a day’s work is', () => {
     process.env.TZ = 'Europe/London';
   });
   afterAll(() => {
-    process.env.TZ = tz;
+    // Unset again if it was unset (assigning undefined would set the text "undefined").
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
   });
   it('the same each week: each weekday its own hours or a day off', () => {
     expect(patternShift(SAME, '2026-12-07')).toEqual(NINE); // a Monday
@@ -460,17 +462,18 @@ describe('Today: plan = intention, log = what happened', () => {
     expect(row).not.toContain('Just today');
     expect(timeOf(row)).toBe('17:10');
   });
-  it('meals have no clock time: they sit by part of the day, and a ticked one at the time it was had', () => {
+  it('meals have no clock time: they sit by part of the day (named only, 14 Dec), and a ticked one at the time it was had', () => {
     useDocs({
       [TODAY]: { meals: { lunch: { id: 'own', n: 'Bean chilli', kcal: 500, p: 25, done: true, at: '13:05' } } },
     });
     setUi({ date: TODAY, tab: 'today' });
     const h = html(),
-      bf = rowWith(h, 'Breakfast · morning');
+      bf = rowWith(h, '>Breakfast</span>');
     expect(bf).toBeTruthy();
     expect(timeOf(bf)).toBe('');
-    expect(timeOf(rowWith(h, 'Dinner · evening'))).toBe('');
-    expect(h).toContain('Snack · between meals');
+    expect(timeOf(rowWith(h, '>Dinner</span>'))).toBe('');
+    expect(h).toContain('>Snack</span>');
+    expect(h).not.toContain('Breakfast · morning');
     const lunch = rowWith(h, 'Bean chilli');
     expect(lunch).toContain('Lunch · 13:05');
     expect(timeOf(lunch)).toBe('13:05');

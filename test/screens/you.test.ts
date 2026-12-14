@@ -67,7 +67,7 @@ const text = (h: string): string =>
 
 const SOCIAL: SocialState = {
   loaded: true,
-  me: { handle: 'robin_k', name: 'Robin', findable: true },
+  me: { handle: 'robin_k', name: 'Robin' },
   requests: [],
   following: [],
   followers: [],

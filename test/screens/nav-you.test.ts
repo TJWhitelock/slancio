@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hashOf, hashTitle, parseHash, setUi, TAB_TITLES, ui } from '../../src/app/lib/ui.ts';
+import { GROUP_TITLES, groupOf, hashOf, hashTitle, parseHash, setUi, TAB_TITLES, ui } from '../../src/app/lib/ui.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { twelveWeeks, trendRows } from '../../src/app/lib/youview.ts';
-import { addD } from '../../src/shared/model/dates.ts';
+import { addD, fmtD } from '../../src/shared/model/dates.ts';
 import type { Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -43,8 +43,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('addresses: You is a tab', () => {
-  it('names You as the fifth tab', () => {
-    expect(TAB_TITLES).toEqual({ today: 'Today', gym: 'Exercise', study: 'Study', food: 'Diet', you: 'You' });
+  it('names You as a tab (and, since layout D, Feed as Home’s second segment)', () => {
+    expect(TAB_TITLES).toEqual({
+      today: 'Today',
+      feed: 'Feed',
+      gym: 'Exercise',
+      study: 'Study',
+      food: 'Nutrition',
+      you: 'You',
+    });
   });
   it('opens #you as the tab, on Progress, and #you/logbook on Logbook', () => {
     expect(parseHash('#you')).toEqual({ ...youAt, you: 'progress' });
@@ -69,10 +76,12 @@ describe('addresses: You is a tab', () => {
 
 describe('the top bar', () => {
   it("is one row with the tab's name as the page's visible heading, and no initial button or context line", () => {
-    for (const tab of ['today', 'gym', 'study', 'food', 'you'] as const) {
+    for (const tab of ['today', 'feed', 'gym', 'study', 'food', 'you'] as const) {
       setUi({ tab });
       const h = html('TopBar');
-      expect(h, tab).toContain(`<h1 tabindex="-1">${TAB_TITLES[tab]}</h1>`);
+      // Layout D: the bottom tab's name (Home, Health, Study or You); Today says its day (combined review, 14 Dec).
+      const title = tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)];
+      expect(h, tab).toContain(`<h1 tabindex="-1">${title}</h1>`);
       expect(h, tab).not.toContain('class="sr"');
       expect(h, tab).not.toContain('class="me"');
       expect(h, tab).not.toContain('ctx');
@@ -80,8 +89,10 @@ describe('the top bar', () => {
   });
   it("has each tab's shortcuts", () => {
     const want = {
-      // Social, stage 1: Friends comes first on Today.
-      today: ['Friends', 'Plan week'],
+      // 13 Dec: each shortcut is the one way in; Friends moved from Today to You, then (layout D) to Feed.
+      today: ['This day', 'Plan week'],
+      // The bell only once Friends has loaded with a handle (stage 4): none here.
+      feed: ['Friends'],
       gym: ['Workout history', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
       food: ['Shopping list', 'Meal ideas'],
@@ -92,30 +103,29 @@ describe('the top bar', () => {
       expect(shortcuts(html('TopBar')), tab).toEqual(labels);
     }
   });
-  it('leaves out Plan week without the Planner (Friends stays), and the ideas and list while meal suggestions are off', () => {
+  it('leaves out Plan week without the Planner (Today then has only This day), and the ideas and list while meal suggestions are off', () => {
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
       c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });
-    expect(shortcuts(html('TopBar'))).toEqual(['Friends']);
+    expect(shortcuts(html('TopBar'))).toEqual(['This day']);
     setUi({ tab: 'food' });
     expect(shortcuts(html('TopBar'))).toEqual([]);
   });
 });
 
 describe('the tab bar', () => {
-  it('has five tabs, You last with the initial as its icon, filled when it is the open tab', () => {
+  it('has Home, Health, Study and You (13 Dec), You last with the initial as its icon, filled when it is the open tab', () => {
     useDocs({}, (c) => {
       c.settings.name = 'Robin';
     });
     setUi({ tab: 'today' });
     let h = html('Tabs');
     expect([...h.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => text(m[0]).trim().slice(-8))).toEqual([
-      'Today',
-      'Exercise',
+      'Home',
+      'Health',
       'Study',
-      'Diet',
       'R You',
     ]);
     expect(h).toMatch(/<span class="avt" aria-hidden="true">R<\/span>You<\/button>/);
@@ -197,9 +207,9 @@ describe('the last 12 weeks', () => {
     // Nobody is counted against before they have logged anything, as in Week review's row below it.
     useDocs();
     expect(label()).toBe('Days done over the last 12 weeks: nothing to count yet');
-    // Then the days on plan are counted.
+    // Then the days mostly done are counted.
     useDocs({ [addD(MON, 28)]: { t: { s: { m: 60, k: 'study', l: 'Study' } } } });
-    expect(label()).toMatch(/^Days done over the last 12 weeks: \d+ of [1-9]\d* days on plan$/);
+    expect(label()).toMatch(/^Days done over the last 12 weeks: \d+ of [1-9]\d* days mostly done$/);
   });
   it('is darker the more of the day is done', () => {
     // Monday's plan has the gym, study and a routine; ticking more of it fills the square more.

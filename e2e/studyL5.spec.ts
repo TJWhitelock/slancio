@@ -3,7 +3,7 @@
 // timer, days gone by unchanged, and the names a screen reader hears. Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup } from './fixture.ts';
-import { lastWeek, openSettings, toTab } from './shell.ts';
+import { lastWeek, openSettings, toTab, here } from './shell.ts';
 import { pickDate } from './pick.ts';
 
 /** This week's Monday plus `dayOffset` days at a time: the fixture has study from 19:30 to 20:30 on weekdays. */
@@ -58,7 +58,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
   await expect(sheet(page)).toContainText('About 3 h 30 a week');
-  await expect(sheet(page)).toContainText('Changes apply from today.');
+  await expect(sheet(page)).not.toContainText('Changes apply from today.');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.locator('#toast')).toContainText('Study plan added');
@@ -66,7 +66,8 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await expect(spanish).toContainText('Daily · 30 min · no exam');
   await expect(spanish).toContainText('0 of 30 min today');
   // The tab's "2 plans · … this week" line went with the owner's navigation (11 Dec): the week's study is You's tile.
-  await expect(page.locator('#app .topbar')).toHaveText('Study');
+  await expect(page.locator('#app .topbar h1')).toHaveText('Study');
+  await expect(here(page)).toHaveText('Study');
   // Nothing of Spanish is planned today: "Plan it" goes to Plan week.
   await spanish.getByRole('button', { name: 'Plan it for Spanish, 30 min not planned' }).tap();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan week' })).toBeVisible();
@@ -74,7 +75,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   // Its exams, Part A and Part B, on Settings › Plans and exams.
   await openSettings(page);
   await page.getByRole('button', { name: /^Plans and exams/ }).tap();
-  await expect(page.locator('#app')).toContainText('Changes apply from today.');
+  await expect(page.locator('#app')).not.toContainText('Changes apply from today.');
   for (const [name, days] of [
     ['Part A', 40],
     ['Part B', 120],
@@ -117,7 +118,7 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   const page = await open(browser, baseURL, 'studylog@example.com', weekday(0, 21, 0));
   await toTab(page, 'Study');
   const today = page.getByRole('region', { name: 'Today', exact: true });
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await expect(sheet(page).getByRole('heading', { name: 'Log study time' })).toBeVisible();
   // Starts now less the minutes: 45 minutes from 20:15, ending now. It overlaps the 19:30–20:30 block.
   await sheet(page).getByRole('radiogroup', { name: 'Minutes studied' }).getByRole('radio', { name: '45 min' }).tap();
@@ -134,13 +135,13 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   await expect(block.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
   await expect(block).toContainText('Studied 45 min · 20:15–21:00');
   // Again, inside the block: added, never replaced (the span from the first start to the last finish).
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('20');
   await sheet(page).getByLabel('Started at').fill('19:40');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(block).toContainText('Studied 1 h 5 min · 19:40–21:00');
   // Outside any block: a row of its own at its real times.
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('25');
   await sheet(page).getByLabel('Started at').fill('17:00');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
@@ -148,13 +149,13 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   await expect(own).toContainText('17:00–17:25 · 25 min');
   await expect(own.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
   // Ending after now is refused, with the reason beside the form.
-  await today.getByRole('button', { name: 'Log time' }).tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('30');
   await sheet(page).getByLabel('Started at').fill('20:50');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(sheet(page).getByText('That would end after now.', { exact: false })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Cancel' }).tap();
-  await expect(today.getByRole('button', { name: 'Log time' })).toBeFocused();
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Log time' })).toBeFocused();
   await page.context().close();
 });
 

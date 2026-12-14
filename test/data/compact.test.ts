@@ -280,7 +280,6 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
     expect(ledgerOf(cfg())?.until).toBe(wkStart(addD(MON, 63)));
     const was = read();
     expect(dated.onPlan(missed)).toBe(false);
-    expect(dated.goodWeek(addD(MON, 7), TODAY)).toBe(true);
     // Later: the plan starts again from a later date (setting up again, Phase K's "run again"), and an old missed
     // day is marked as a holiday.
     const later = structuredClone(cfg());
@@ -315,7 +314,7 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
     // The days frozen before keep their targets runs.
     expect([MON, addD(MON, 3), addD(MON, 13)].map((d) => stable(dated.macroRows(d)))).toEqual(targets);
   });
-  it('a good week after the real date is frozen as good, judged by the compaction’s own today (r5b #4)', () => {
+  it('a week after the real date is frozen with its score, judged by the compaction’s own today (r5b #4, 14 Dec)', () => {
     const ws = addD(MON, 63), // a Monday in January 2027, after the real date
       meal = { id: 'own', n: 'Bean chilli', kcal: 500, p: 30, done: true, own: true };
     expect(ws > '2026-12-31').toBe(true);
@@ -335,10 +334,11 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
         [addD(ws, 3)]: { off: 'Holiday' },
       },
     });
-    expect(dated.goodWeek(ws, TODAY)).toBe(true);
+    // Since 14 Dec a week is judged by its score (kept in the ledger as it was): the same after compaction.
+    const was = [dated.goodWeek(ws, TODAY), dated.weekScore(ws, TODAY)?.pct];
     setCfg(compact(0));
     expect(dated.isFrozen(ws)).toBe(true);
-    expect(dated.goodWeek(ws, TODAY)).toBe(true);
+    expect([dated.goodWeek(ws, TODAY), dated.weekScore(ws, TODAY)?.pct]).toEqual(was);
   });
   it('never freezes the last seven days, and does nothing when only recent changes are left', () => {
     useHistory({ edits: [[SPAN - 3, (c) => void (c.settings.lifts = 5)]], days: {} });

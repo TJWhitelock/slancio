@@ -140,6 +140,50 @@ describe('sending your card', () => {
   });
 });
 
+describe('the week is London’s, wherever the phone is (review leftovers, 13 Dec)', () => {
+  it('a phone already on Monday (Auckland) while London is still on Sunday sends London’s week', async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'Pacific/Auckland';
+    try {
+      const { share, calls } = await app({
+        'GET /api/social/share': ok({ share: SHARE_DEFAULTS }),
+        'PUT /api/social/card': ok({ ok: true }),
+      });
+      // Sunday 20:00 in London is Monday 09:00 in Auckland.
+      vi.setSystemTime(new Date(`${addD(WEEK, 6)}T20:00:00Z`));
+      await share.publish();
+      expect(sentCards(calls).map((c) => c.week)).toEqual([WEEK]);
+    } finally {
+      // Unset again if it was unset (assigning undefined would set the text "undefined").
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
+  it('in summer time too, on a phone in New York: Monday 00:30 in London is the next week there (review r2)', async () => {
+    const tz = process.env.TZ;
+    // A phone whose own date is still Sunday when London's is Monday, so only London's week can pass.
+    process.env.TZ = 'America/New_York';
+    try {
+      const { share, calls } = await app({
+        'GET /api/social/share': ok({ share: SHARE_DEFAULTS }),
+        'PUT /api/social/card': ok({ ok: true }),
+      });
+      // A week in June (British Summer Time): its Sunday at 22:30 UTC is 23:30 in London (18:30 in New York).
+      const june = '2026-06-15';
+      vi.setSystemTime(new Date(`${addD(june, 6)}T22:30:00Z`));
+      await share.publish();
+      expect(sentCards(calls).map((c) => c.week)).toEqual([june]);
+      // An hour later London is on Monday (New York still Sunday evening): the next week.
+      vi.setSystemTime(new Date(`${addD(june, 6)}T23:30:00Z`));
+      await share.publish();
+      expect(sentCards(calls).map((c) => c.week)).toEqual([june, addD(june, 7)]);
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
+});
+
 describe('reading someone’s card', () => {
   const card = { week: WEEK, workouts: { n: 1, last: { name: 'Lower A', d: WEEK } } };
   it('is read as strictly as the account reads it: anything off the list and the card is nothing', async () => {

@@ -261,7 +261,7 @@ describe('who may see a card', () => {
     await samShares();
     expect(await seen(ALEX, 'sam_p')).toEqual(full());
     expect(await cards(ALEX)).toEqual({ sam_p: full() });
-    // Kim doesn't follow Sam: the profile (findable) but no card.
+    // Kim doesn't follow Sam: the profile, but no card.
     expect(await seen(KIM, 'sam_p')).toBeNull();
     expect(await cards(KIM)).toEqual({});
     // Jo has asked and is waiting.

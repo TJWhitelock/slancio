@@ -265,3 +265,55 @@ export function fitCard(c: Card): Card {
 }
 /** The areas a card has. */
 export const cardAreas = (c: Card): ShareKey[] => SHARE_KEYS.filter((k) => c[k] !== undefined);
+
+/* ---------- stage 3: the feed, kudos and comments ---------- */
+/** The most a comment may be, in characters. */
+export const COMMENT_MAX = 280;
+/** Anything that could be a link, checked on the comment once its look-alike characters are made plain (fullwidth
+ *  letters, ideographic full stops):
+ *  - an address with a scheme (https://, ftp://) or www.;
+ *  - written tight, a word, a dot and an ending that isn't a word, in any case ("example.com", "EXAMPLE.CO.UK"), or
+ *    one that is a word only in lowercase ("shop.app", "goo.gl"), so "Great job.So proud" and "Done.nice one" are
+ *    fine; or anything with a path ("bit.do/x");
+ *  - hidden ("example[.]com", "example (.) top", "example[dot]com"), with any ending;
+ *  - spaced out ("example . com", "example dot com"), only with endings that are not words, so "Well done. So
+ *    proud", "Nice. Me too" and "Good effort. De-load week" are fine. */
+const W = String.raw`(?<![\p{L}\p{N}_-])[\p{L}\p{N}_-]`;
+/** The end of an ending: not followed by more of a word (letters, digits, an apostrophe or a hyphen). */
+const END = String.raw`(?![\p{L}\p{N}_'’-])`;
+const NOT_WORDS = 'com|co|net|org|io|uk|xyz|biz|ly|gg|nl|ru|cn|tk';
+const WORDLIKE = 'so|to|me|it|in|us|do|be|ai|gl|tv|app|dev|top|club|shop|site|page|store|online|link|info';
+const LINK_TESTS: RegExp[] = [
+  /[a-z][a-z0-9+.-]*:\/\/|www\./iu,
+  new RegExp(`${W}+\\.(?:${NOT_WORDS})${END}`, 'iu'),
+  new RegExp(`${W}+\\.(?:${WORDLIKE})${END}`, 'u'),
+  new RegExp(`${W}+\\.[\\p{L}\\p{N}-]+\\/`, 'u'),
+  new RegExp(`${W}+\\s*(?:\\[\\.\\]|\\(\\.\\)|\\[dot\\]|\\(dot\\))\\s*\\p{L}{2,}`, 'iu'),
+  new RegExp(`${W}+(?:\\s*\\.\\s*|\\s+dot\\s+)(?:${NOT_WORDS.replace('co|', '')})${END}`, 'iu'),
+];
+const linkish = (t: string): boolean => {
+  const plain = t.normalize('NFKC').replace(/[\u3002\uff61\ufe12]/gu, '.');
+  return LINK_TESTS.some((r) => r.test(plain));
+};
+/**
+ * A comment as stored: without invisible characters, one paragraph (line breaks and runs of spaces become one space),
+ * trimmed, 1 to 280 characters, with no link of any kind and no @ (no mentions, nothing that looks like an email
+ * address). Null if any of that fails.
+ */
+export function commentText(v: unknown): string | null {
+  const c = checkComment(v);
+  return typeof c === 'object' ? c.text : null;
+}
+/** Why a comment can't be kept (for the phone's words), or the comment as stored. */
+export function checkComment(v: unknown): { text: string } | 'empty' | 'long' | 'link' {
+  if (typeof v !== 'string') return 'empty';
+  if (v.length > COMMENT_MAX * 4) return 'long';
+  const t = v
+    .replace(INVISIBLE, '')
+    .replace(/[\s\u2028\u2029]+/gu, ' ')
+    .trim();
+  if (!t || t.replace(BLANK, '') === '') return 'empty';
+  if ([...t].length > COMMENT_MAX) return 'long';
+  if (hasAt(t) || linkish(t)) return 'link';
+  return { text: t };
+}

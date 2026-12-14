@@ -16,7 +16,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | `src/shared/limits.ts` | Document names and size limits | nothing |
 | `src/shared/social.ts` | Social's rules: what an @handle, a display name and a search may be, and what the weekly card and the share switches may hold | `src/shared` only |
 | `src/shared/model/` | Data types, the starter plan, date helpers, the cleaners (`validate.ts`) and the day-by-day merge | `src/shared` only |
-| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (data kept 7 days after a delete, and the delete count that stops old copies coming back), `social.ts`, `socialdb.ts` and `cards.ts` (Social: profiles, follows and blocks, what a delete does to them, and the weekly cards and who may see them) | `src/shared` only (enforced by `tsconfig.worker.json`) |
+| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (data kept 7 days after a delete, and the delete count that stops old copies coming back), `social.ts`, `socialdb.ts`, `cards.ts`, `pics.ts` and `posts.ts` (Social: profiles, follows and blocks, what a delete does to them, the weekly cards and who may see them, profile pictures, and the feed with its kudos and comments) | `src/shared` only (enforced by `tsconfig.worker.json`) |
 | `src/app/lib/` | App state and logic, with no React | `src/shared`, other `lib` files |
 | `src/app/lib/changes/` | Every change to the data, one file per area. Each takes the day it changes and returns an outcome; none touches the screen | `docs.ts`, `plan.ts`, `src/shared` |
 | `src/app/components/`, `src/app/views/` | React. `views/` are the five tabs and setup; `components/sheets/` are the edit forms | anything in `src/app/lib` |
@@ -47,8 +47,8 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 - The account always comes from the Access token, never from the request. Every write must come from the same site
   and name the account it is for (`X-Slancio-Account`).
 - Social names people to each other only by @handle and display name. The email each row is keyed on never leaves the
-  server, and no name may hold an @. Search returns only people who can be found, never yourself, anyone blocked
-  either way, or anyone whose deleted data is being kept.
+  server, and no name may hold an @. Search finds anyone (there is no switch for it), but never yourself, anyone
+  blocked either way, or anyone whose deleted data is being kept.
 - The server never reads one person's documents for another. Each person's own app builds their weekly card and sends
   it; the server checks it against an allow-list (`parseCard`), keeps only the areas switched on, and shows it only
   through one permission check (`cards.ts readCards`): to the owner and their approved followers, with no block either

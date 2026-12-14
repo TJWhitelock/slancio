@@ -158,7 +158,8 @@ describe('Settings › Plans and exams', () => {
     expect(h).toContain('aria-label="Exam Part B, in 150 days · 15 Apr"');
     expect(h).toContain('aria-label="Add an exam to Spanish"');
     expect(t).toContain('Add a plan');
-    expect(t).toContain('Changes apply from today.');
+    // Said once, on the Settings hub (13 Dec).
+    expect(t).not.toContain('Changes apply from today.');
     expect(t).not.toContain('Study minimum');
   });
   it('adds a second plan with Part A and Part B, and switches a target from today', () => {
@@ -220,10 +221,11 @@ describe('old addresses', () => {
     const h = html('OldExamSheet');
     expect(h).toContain('value="Part A"');
     expect(text(h)).toContain('Remove this exam');
-    // Targets and dates: "Study plans" in place of the Study minimum.
+    // Targets and dates: no Study minimum (each plan's target is on Plans and exams), and no row pointing there
+    // (13 Dec: Plans and exams opens from Study's top bar and Settings > Study).
     setUi({ settings: true, morePage: 'targets' });
     const t = text(html('More'));
-    expect(t).toContain('Study plans 2 plans');
+    expect(t).not.toContain('Study plans');
     expect(t).not.toContain('Study minimum');
   });
 });

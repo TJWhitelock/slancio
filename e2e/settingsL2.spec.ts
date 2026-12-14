@@ -4,7 +4,7 @@
 // in its address). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { openSettings, toTab } from './shell.ts';
+import { openSettings, toTab, here } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -36,7 +36,7 @@ test('Settings: a group per area, rows with their values; each opens its page an
   const app = page.locator('#app');
   const heads = await app.locator('h2.over').allInnerTexts();
   expect(heads.map((h) => h.toLowerCase())).toEqual(
-    ['Exercise', 'Study', 'Diet', 'Planner', 'Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()),
+    ['Exercise', 'Study', 'Nutrition', 'Planner', 'Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()),
   );
   for (const name of [
     'Weight training, 3 days',
@@ -86,8 +86,8 @@ test('Settings: a group per area, rows with their values; each opens its page an
   await expect(app.getByRole('radiogroup', { name: 'Your work pattern' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: /^Work,/ })).toBeFocused();
-  await app.getByRole('button', { name: 'Plan week' }).tap();
-  await expect(app.getByRole('radiogroup', { name: 'Plan the week as' })).toBeVisible();
+  // Plan week opens from Today's top bar only (13 Dec): no row here.
+  await expect(app.getByRole('button', { name: 'Plan week' })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -133,10 +133,10 @@ test('day page addresses: today opens the tab; Diet to come and days before the 
   const t = await dayIn(page, 0);
   await page.goto(`/#exercise/day/${t}`);
   await expect(page).toHaveURL(/#exercise$/);
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
+  await expect(here(page)).toHaveText('Exercise');
   await page.goto(`/#diet/day/${t}`);
   await expect(page).toHaveURL(/#diet$/);
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Diet');
+  await expect(here(page)).toHaveText('Nutrition');
   // Diet for a day to come: nothing to log yet. Today opens on that day.
   const later = await dayIn(page, 2);
   await page.goto(`/#diet/day/${later}`);
@@ -153,7 +153,7 @@ test('day page addresses: today opens the tab; Diet to come and days before the 
   }
   // Plan week on next week: its address names the week, so a reload keeps it.
   await toTab(page, 'Today');
-  await page.locator('#yd-week').tap();
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).tap();
   const head = page.locator('.weeknav h2');
   const thisWeek = await head.innerText();
   await page.locator('.weeknav').getByRole('button', { name: 'Next week' }).tap();

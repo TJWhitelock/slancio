@@ -30,7 +30,8 @@ import {
   weekStats,
 } from '../../lib/plan.ts';
 import { type Item, nowAt } from '../../lib/today.ts';
-import { openSheet } from '../../lib/ui.ts';
+import { go, openSheet } from '../../lib/ui.ts';
+import { needsSetup } from '../../lib/areas.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
 import { ChevronRight, Shuffle } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
@@ -39,7 +40,7 @@ import { words } from '../../lib/words.ts';
 import { habitLabel, trackingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
 import { range } from '../../lib/studylog.ts';
-import { mealWhen, partLabel } from '../../lib/mealtimes.ts';
+import { mealWhen } from '../../lib/mealtimes.ts';
 
 /** "Until 17:30", or the block's own words for when it is ("After work") when it has no start time. */
 const until = (b: { s?: string; e?: string; txt?: string }): string =>
@@ -217,7 +218,7 @@ function GymRow({
       <li className={`row gym${cls}${sw.cls}`} {...sw.li}>
         <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={menu}>
           <At at={t} />
-          <TickBox on={false} variant="dashed" />
+          <TickBox on={false} />
           <span className="lbl">
             <span className="what">{b.label}</span>
             <Meta
@@ -254,7 +255,7 @@ function GymRow({
           : { ...hold, 'aria-description': 'Press and hold for more' })}
       >
         <At at={t} />
-        <TickBox on={!!g?.done} variant={g ? undefined : 'dashed'} />
+        <TickBox on={!!g?.done} />
         <span className="lbl">
           <span className="what">{nm}</span>
           <Meta
@@ -297,7 +298,10 @@ export function Row({
   swipe = false,
   readOnly = false,
   ideas,
+  firstMeal = false,
 }: {
+  /** The day's first meal row (a first run's placeholder says what to do once, there). */
+  firstMeal?: boolean;
   x: Item;
   d: string;
   rec: Day;
@@ -320,7 +324,8 @@ export function Row({
         label={x.label}
         sub={until(x.b) || undefined}
         onMenu={() => openSheet({ k: 'workDay', d })}
-        className={cls.trim() || undefined}
+        // Anchors of the day (combined review, 14 Dec): a thin line, as they can't be ticked.
+        className={`anchor${cls}`}
       />
     );
   if (x.k === 'marker')
@@ -331,7 +336,7 @@ export function Row({
         label={x.label}
         sub={line(until(x.b), x.b.kind === 'free' && !/free/i.test(x.label) && 'Free time') || undefined}
         onMenu={() => openSheet(x.extra ? { k: 'extra', id: x.b.id } : { k: 'blockMenu', id: x.b.id })}
-        className={cls.trim() || undefined}
+        className={`anchor${cls}`}
         swipe={
           !swipe
             ? undefined
@@ -341,6 +346,12 @@ export function Row({
         }
       />
     );
+  // A first run (combined review, 14 Dec): a workout or study block of an area not set up yet is a placeholder that
+  // says what unlocks it, not a made-up plan to tick.
+  if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study') && d >= today()) {
+    const area = x.b.kind === 'gym' ? 'exercise' : 'study';
+    if (needsSetup(area)) return <SetupRow at={x.b.s} area={area} />;
+  }
   if (x.k === 'block') {
     const b = x.b;
     if (x.skip) {
@@ -451,6 +462,10 @@ export function Row({
     );
   }
   // Meals have no clock time (Phase L3): they sit by part of the day, and show a time only once had.
+  // A Nutrition not set up yet (review r1 M4): each meal a placeholder, its ideas would be a made-up plan.
+  // Said once, on the day's first meal (polish review: not four times).
+  if (x.k === 'meal' && d >= today() && needsSetup('diet'))
+    return <SetupRow at="" area="diet" what={SLOTN[x.slot]} quiet={!firstMeal} />;
   if (x.k === 'meal') return <MealRow slot={x.slot} d={d} part ideas={ideas} readOnly={readOnly} />;
   if (x.k === 'cardio') return <CardioRow x={x} d={d} cls={cls} />;
   if (x.k === 'mfp') {
@@ -492,6 +507,33 @@ export const keyOf = (x: Item): string =>
             ? `c${x.id}`
             : 'mfp';
 
+/** A row of an area still to set up (combined review, 14 Dec): dashed, and a way to its set-up. */
+function SetupRow(p: { at: string; area: 'exercise' | 'study' | 'diet'; what?: string; quiet?: boolean }): ReactNode {
+  const what = p.what ?? (p.area === 'exercise' ? 'Workout' : 'Study'),
+    sub =
+      p.area === 'exercise'
+        ? 'Set up Exercise to choose it'
+        : p.area === 'study'
+          ? 'Set up Study to plan it'
+          : 'Set up Nutrition to plan it';
+  return (
+    <li className="row placeholder">
+      <button
+        type="button"
+        className="rowbtn"
+        onClick={() => go(p.area === 'exercise' ? 'gym' : p.area === 'study' ? 'study' : 'food')}
+      >
+        <At at={p.at} />
+        <TickBox on={false} variant="dashed" />
+        <span className="lbl">
+          <span className="what">{what}</span>
+          {p.quiet ? null : <small>{sub}</small>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /**
  * The day's schedule in time order, done rows in place. `now` (today only, "15:10") draws the now line between what has
  * started and what is to come; `next` is the key of the row the hero is about.
@@ -529,6 +571,7 @@ export function Timeline(p: {
             next={keyOf(x) === p.next}
             swipe={!p.readOnly}
             readOnly={!!p.readOnly}
+            firstMeal={x.k === 'meal' && i === p.items.findIndex((y) => y.k === 'meal')}
             {...(ideas ? { ideas } : {})}
           />,
         ])
@@ -586,8 +629,8 @@ export function MealRow(p: {
         : undefined
       : idea
         ? idea.out
-          ? 'Idea: eating out'
-          : line(`Idea: ${idea.n}`, idea.note)
+          ? 'Eating out'
+          : line(idea.n, idea.note)
         : // Meal suggestions off (Phase L6): only "not logged", with no idea and no "nothing fits".
           'quiet' in r
           ? undefined
@@ -599,17 +642,18 @@ export function MealRow(p: {
           <At at={at} />
           <TickBox on={!!logged} />
           <span className="lbl">
-            <span className="what">{logged ? logged.n : when ? partLabel(p.slot) : `${name} · not logged`}</span>
+            <span className="what">{logged ? logged.n : when ? name : `${name} · not logged`}</span>
             <Meta area="eat" sub={logged ? sub : undefined} />
           </span>
         </span>
       ) : (
         <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={open}>
           <At at={at} />
-          <TickBox on={!!logged} variant={logged ? undefined : 'dashed'} />
+          <TickBox on={!!logged} />
           <span className="lbl">
             <span className="what">
-              {logged ? logged.n : when ? partLabel(p.slot) : `${name} · not logged${past ? '' : ' yet'}`}
+              {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick. */}
+              {logged ? logged.n : when ? name : `${name} · not logged${past ? '' : ' yet'}`}
             </span>
             <Meta area="eat" sub={sub} />
           </span>

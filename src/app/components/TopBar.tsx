@@ -1,14 +1,16 @@
 import { type KeyboardEvent, type ReactNode, useEffect } from 'react';
-import { addD, dayName, dow, pd, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, dow, fmtD, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { dayCounts } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
-import { claimFocus, go, openSheet, openWeekPage, setUi, TAB_TITLES, type TabName, ui } from '../lib/ui.ts';
+import { claimFocus, go, GROUP_TITLES, groupOf, openSheet, openWeekPage, setUi, type TabName, ui } from '../lib/ui.ts';
 import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { suggestionsOn } from '../lib/diet.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
-import { friendsDot, friendsLabel, loadSocialSoon } from '../lib/social.ts';
+import { loadSocialSoon, social } from '../lib/social.ts';
+import { Bell, FindButton } from './Bell.tsx';
+import { MoreIcon } from './ui.tsx';
 import {
   Basket,
   Calendar,
@@ -41,45 +43,42 @@ interface Shortcut {
   go: () => void;
 }
 
-/** Study's Log time acts on today, wherever Today was left (as Study's own Log time does). */
+/** Study's Log time acts on today, wherever Today was left (as the hours chart's log button does). */
 function logTime(): void {
   if (ui.date !== today()) setUi({ date: today() });
   openSheet({ k: 'logStudy' });
 }
 
 /**
- * Each tab's shortcuts (the owner's navigation, 11 Dec), one or two, each only when what it opens is there:
- * - Today: Friends (Social, stage 1), with a dot when there are requests to answer, always; then Plan week, the
- *   Planner's (Phase L2), for the week on show.
- * - Exercise: the workouts done (History) and the cardio plan, the rows of "Your plan".
+ * Each tab's shortcuts (the owner's navigation, 11 Dec), one or two, each only when what it opens is there. Each is the
+ * only way in to what it opens (13 Dec: no copy of it on the page):
+ * - Today: Plan week, the Planner's (Phase L2), for the week on show (Planner on).
+ * - Exercise: the workouts done (History) and the cardio plan.
  * - Study: Log time (its sheet) and Plans and exams (the Settings page).
- * - Diet: the shopping list and meal ideas, as the rows under the meals: only with meals logged here and meal
- *   suggestions on (both are made from the ideas; Phase L6).
+ * - Diet: the shopping list and meal ideas: only with meals logged here and meal suggestions on (both are made from the
+ *   ideas; Phase L6).
+ * - Feed: Find people and Notifications (drawn by TopBar, once you have a handle), then Friends (13 Dec).
  * - You: Settings.
  */
 export function shortcutsFor(tab: TabName): Shortcut[] {
   const t = today();
   switch (tab) {
-    case 'today': {
-      const friends: Shortcut = {
-        label: friendsLabel(),
-        icon: <People />,
-        opener: 'tb-friends',
-        dot: friendsDot(),
-        go: () => go('more', 'friends'),
-      };
-      return areaOn('planner')
-        ? [
-            friends,
-            {
-              label: 'Plan week',
-              icon: <Calendar />,
-              opener: 'tb-planweek',
-              go: () => openWeekPage('planweek', ui.date),
-            },
-          ]
-        : [friends];
-    }
+    // Each shortcut is the one way in to what it opens (the owner, 13 Dec): no copy of it on the page.
+    case 'today':
+      return [
+        // This day (combined review, 14 Dec): the day off, editing the weekday and the period switch, off the day's screen.
+        { label: 'This day', icon: <MoreIcon />, opener: 'tb-day', sheet: true, go: () => openSheet({ k: 'day' }) },
+        ...(areaOn('planner')
+          ? [
+              {
+                label: 'Plan week',
+                icon: <Calendar />,
+                opener: 'tb-planweek',
+                go: () => openWeekPage('planweek', ui.date),
+              },
+            ]
+          : []),
+      ];
     case 'gym':
       return [
         { label: 'Workout history', icon: <History />, opener: 'tb-history', go: () => go('more', 'exhistory') },
@@ -97,6 +96,10 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
             { label: 'Meal ideas', icon: <Lightbulb />, opener: 'tb-ideas', go: () => go('more', 'mealplan') },
           ]
         : [];
+    case 'feed':
+      // Friends (layout D: it was on You). No dot of its own (the owner, 13 Dec: one is enough): requests are at the
+      // top of Feed, and the Feed segment has the dot.
+      return [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => go('more', 'friends') }];
     case 'you':
       return [{ label: 'Settings', icon: <Gear />, opener: 'tb-settings', go: () => go('more') }];
   }
@@ -109,14 +112,27 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
  */
 export function TopBar(): ReactNode {
   const tab = ui.tab;
-  // Friends' dot (Today) and You's follower counts: loaded once the account has answered, then at most once a minute
-  // while either is drawn.
+  // The You tab's request dot (on every tab), Friends' dot and You's counts: loaded once the account has answered, then
+  // at most once a minute.
   useEffect(() => {
-    if (ui.tab === 'today' || ui.tab === 'you') loadSocialSoon();
+    loadSocialSoon();
   });
   return (
     <header className={`topbar a-${tab}`}>
-      <h1 tabIndex={-1}>{TAB_TITLES[tab]}</h1>
+      {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
+      {/* Home is titled with its day (combined review, 14 Dec: the month showed nowhere): the day on Today, today on Feed. */}
+      <h1 tabIndex={-1}>
+        {/* Today says its day (combined review, 14 Dec); every other page the bottom tab's name. */}
+        {tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)]}
+      </h1>
+      {/* Feed's search and bell (13 Dec), before Friends: only for someone who can use them (Friends loaded, a handle
+          chosen, not paused; review r1). */}
+      {tab === 'feed' && social.loaded && social.me && !social.paused ? (
+        <>
+          <FindButton />
+          <Bell />
+        </>
+      ) : null}
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"

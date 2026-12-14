@@ -96,6 +96,7 @@ async function apply(o: Op): Promise<number> {
         await call('/api/social/me', {
           method: 'PUT',
           jwt: j,
+          // `findable` as an older app might send it: ignored since 13 Dec (everyone can be found).
           body: JSON.stringify({ handle: HANDLES[o.h], name: `Zz ${o.who}`, findable: o.findable }),
         })
       ).status;
@@ -270,7 +271,7 @@ async function check(): Promise<void> {
     expect(s.text).not.toContain('example.com');
     const got = (JSON.parse(s.text).results as { handle: string }[]).map((x) => x.handle).sort();
     const may = t.profiles
-      .filter((x) => x.user !== me && x.findable === 1 && x.until === null && !t.blocked(me, x.user))
+      .filter((x) => x.user !== me && x.until === null && !t.blocked(me, x.user))
       .map((x) => x.handle)
       .sort();
     expect(got).toEqual(may);

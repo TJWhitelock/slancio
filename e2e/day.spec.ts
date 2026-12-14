@@ -3,7 +3,7 @@
 // adding to the day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek } from './shell.ts';
+import { lastWeek, goTab, here, dayOff } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -40,7 +40,7 @@ test('a line marks now: under what has started and above what is to come, only o
   const around = await line.evaluate((li) =>
     [li.previousElementSibling, li.nextElementSibling].map((x) => x?.querySelector('.what')?.textContent?.trim()),
   );
-  expect(around).toEqual(['Lunch · midday', 'Snack · between meals']);
+  expect(around).toEqual(['Lunch', 'Snack']);
   // ...and on screen: a 2px accent line drawn between the two rows.
   const box = await line.locator('.nl').evaluate((el) => {
     const r = el.getBoundingClientRect(),
@@ -71,7 +71,7 @@ test('a line marks now: under what has started and above what is to come, only o
   await page.getByRole('button', { name: 'Back to today' }).click();
   await expect(page.locator('li.nowline')).toHaveCount(1);
   // Nor does a day off.
-  await page.getByRole('button', { name: /^Day off/ }).click();
+  await dayOff(page);
   await sheet(page).getByRole('radio', { name: 'Holiday' }).click();
   await page.keyboard.press('Escape');
   await expect(page.locator('li.nowline')).toHaveCount(0);
@@ -141,7 +141,7 @@ test('the add button reaches every way of adding to the day, and the focus comes
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Back to today' }).click();
   // On a day off there is nothing to do, so no To-do; the rest are still there.
-  await page.getByRole('button', { name: /^Day off/ }).click();
+  await dayOff(page);
   await sheet(page).getByRole('radio', { name: 'Holiday' }).click();
   await page.keyboard.press('Escape');
   await fab.click();
@@ -244,16 +244,16 @@ test('a workout starts only on today: another day shows it as planned or as logg
   // Wednesday morning.
   await page.clock.setFixedTime(day(2, 9));
   await page.reload();
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   const start = page.locator('#app').getByRole('button', { name: 'Start workout' });
   const gymRow = page.locator('ul.timeline li.row.gym');
   /** Exercise is about today whatever day Today shows (Phase L1): no day strip, and today's card. Today is back on
    *  today after it, as Exercise put the day back. */
   const exerciseIsToday = async (): Promise<void> => {
-    await page.click('#tabs button:has-text("Exercise")');
+    await goTab(page, 'Exercise');
     await expect(page.locator('.daynav')).toHaveCount(0);
     await expect(page.locator('.traincard .over')).not.toHaveText(/^(Planned|Not finished|Rest day)$/);
-    await page.click('#tabs button:has-text("Today")');
+    await goTab(page, 'Today');
     await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText('today');
   };
   // Monday, now past: what was logged still shows ("Not finished"), and opens to show the set, but nothing starts.
@@ -280,7 +280,7 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await page.locator('.traincard').getByRole('button', { name: 'Open workout' }).click();
   await expect(page.getByRole('button', { name: 'Set 1 done' }).first()).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Minimise workout' }).click();
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await exerciseIsToday();
   // Last Sunday, past with nothing logged: "Planned: <workout>, no sets logged".
   await page.locator('.daynav').getByRole('button', { name: 'Last week' }).click();
@@ -298,12 +298,12 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await expect(sheet(page).getByRole('button', { name: /Different workout|Start workout/ })).toHaveCount(0);
   await expect(sheet(page).getByRole('button', { name: 'No workout this day' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Today');
+  await expect(here(page)).toHaveText('Today');
   await exerciseIsToday();
   // Today (Wednesday) still starts as before.
   // (Here from its row: at 09:00 the hero is about the 12:00 block. On Monday the hero's own button started it.)
   await gymRow.locator('button.rowbtn').click();
-  await expect(page.locator('#tabs button[aria-current="page"]')).toHaveText('Exercise');
+  await expect(here(page)).toHaveText('Exercise');
   await page.getByRole('button', { name: 'Start workout' }).click();
   await expect(page.getByRole('button', { name: 'Set 1 done' }).first()).toBeVisible();
   await page.context().close();
@@ -358,9 +358,36 @@ test('row details: a habit ring goes to its box, the time column grows with the 
   const brisk = page.locator('ul.rows.habits li.row', { hasText: 'Brisk walking' });
   await brisk.locator('.tickl').click();
   await expect(brisk.getByRole('spinbutton')).toBeFocused();
-  // In a grouped list the keyboard focus ring sits just inside the card, with the card's own radius: on the last row
-  // (Day off) its corners follow the card's, rather than poking out past them square.
-  const off = page.getByRole('button', { name: /^Day off/ });
+  // In the schedule, a row's ring stops at its "···" rather than running under it.
+  const meal = page.locator('ul.timeline li.row', { has: page.locator('button.dots') }).first();
+  await meal.locator('button.rowbtn').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(meal.locator('button.rowbtn')).toBeFocused();
+  const [btnRight, dotsLeft] = await meal.evaluate((li) => [
+    (li.querySelector('button.rowbtn') as Element).getBoundingClientRect().right,
+    (li.querySelector('button.dots') as Element).getBoundingClientRect().left,
+  ]);
+  expect(btnRight).toBeLessThanOrEqual(dotsLeft + 0.5);
+  // At double the text size, "07:00" still fits its column.
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const spill = await page
+    .locator('ul.timeline .at')
+    .evaluateAll((els) => els.filter((e) => e.textContent && e.scrollWidth > e.clientWidth + 0.5).length);
+  expect(spill).toBe(0);
+  // In a grouped list the keyboard focus ring sits just inside the card, with the card's own radius: on a card's only
+  // row (Settings' Sign out; Today's Day off row moved to "This day" on 14 Dec) its corners follow the card's.
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
+  await page.getByRole('button', { name: 'You', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const off = page.getByRole('button', { name: 'Sign out' });
+  // Once the page has slid in (its title's place is measured before and after).
+  await expect(off).toBeVisible();
+  await page.waitForTimeout(500);
   const titleX = (): Promise<number> =>
     off.evaluate((b) => (b.querySelector('.what') as Element).getBoundingClientRect().left);
   const x0 = await titleX();
@@ -385,24 +412,5 @@ test('row details: a habit ring goes to its box, the time column grows with the 
   // ...clear of the words (the title starts at least 8px inside the ring), and nothing moved.
   expect(ring.title).toBeGreaterThanOrEqual(8);
   expect(await titleX()).toBe(x0);
-  // In the schedule, a row's ring stops at its "···" rather than running under it.
-  const meal = page.locator('ul.timeline li.row', { has: page.locator('button.dots') }).first();
-  await meal.locator('button.rowbtn').focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect(meal.locator('button.rowbtn')).toBeFocused();
-  const [btnRight, dotsLeft] = await meal.evaluate((li) => [
-    (li.querySelector('button.rowbtn') as Element).getBoundingClientRect().right,
-    (li.querySelector('button.dots') as Element).getBoundingClientRect().left,
-  ]);
-  expect(btnRight).toBeLessThanOrEqual(dotsLeft + 0.5);
-  // At double the text size, "07:00" still fits its column.
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%';
-  });
-  const spill = await page
-    .locator('ul.timeline .at')
-    .evaluateAll((els) => els.filter((e) => e.textContent && e.scrollWidth > e.clientWidth + 0.5).length);
-  expect(spill).toBe(0);
   await page.context().close();
 });

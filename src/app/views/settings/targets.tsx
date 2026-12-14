@@ -7,8 +7,7 @@ import { examOn, examTitleOn } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { fieldDate } from '../../lib/pickers.ts';
-import { go, openSheet } from '../../lib/ui.ts';
-import { studyPlans } from '../../lib/studyplans.ts';
+import { openSheet } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
 import { NUMS, planValue } from '../../components/sheets/settings.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
@@ -100,14 +99,7 @@ export function Targets(): ReactNode {
         {n('fibre')}
       </Group>
       <Group id="tg-week" title="Week">
-        {/* Phase L5: each study plan has its own target, on Plans and exams (the single Study minimum went). */}
-        <RowBtn
-          title="Study plans"
-          value={`${studyPlans().length} ${studyPlans().length === 1 ? 'plan' : 'plans'}`}
-          chevron
-          opener="page-studyset"
-          onClick={() => go('more', 'studyset')}
-        />
+        {/* Each study plan's target is on Plans and exams (Study's top bar, and Settings > Study), 13 Dec. */}
         {n('lifts')}
         {n('pilates')}
         <ClassNameRow />

@@ -52,7 +52,7 @@ async function api(
 const j = (r: { text: string }) => JSON.parse(r.text);
 type P = { handle: string; name: string };
 type Mine = {
-  me: { handle: string; name: string; findable: boolean } | null;
+  me: { handle: string; name: string } | null;
   paused?: { until: number };
   requests: P[];
   following: P[];
@@ -224,12 +224,10 @@ describe('your profile', () => {
     });
     const r = await setMe(ALEX, { handle: 'alex_k', name: '  Alex  ' });
     expect(r.status).toBe(200);
-    expect(j(r)).toEqual({ me: { handle: 'alex_k', name: 'Alex', findable: true } });
-    expect((await mine(ALEX)).me).toEqual({ handle: 'alex_k', name: 'Alex', findable: true });
-    // Changing the name and switching search off; leaving findable out keeps it as it is.
-    expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex K', findable: false })).status).toBe(200);
+    expect(j(r)).toEqual({ me: { handle: 'alex_k', name: 'Alex' } });
+    expect((await mine(ALEX)).me).toEqual({ handle: 'alex_k', name: 'Alex' });
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex K' })).status).toBe(200);
-    expect((await mine(ALEX)).me).toEqual({ handle: 'alex_k', name: 'Alex K', findable: false });
+    expect((await mine(ALEX)).me).toEqual({ handle: 'alex_k', name: 'Alex K' });
   });
   it('refuses a handle of the wrong shape', async () => {
     for (const handle of [
@@ -288,10 +286,11 @@ describe('your profile', () => {
     const me = (await mine(ALEX)).me;
     expect(me?.name).toBe(`Alex K${'x'.repeat(34)}`);
   });
-  it('refuses a search setting that is not true or false', async () => {
-    for (const findable of ['yes', 1, null]) {
+  it('ignores a search setting an older app sends: everyone can be found (13 Dec)', async () => {
+    for (const findable of [false, 'yes', 1, null]) {
       const r = await setMe(ALEX, { handle: 'alex_k', name: 'Alex', findable });
-      expect(r.status).toBe(400);
+      expect(r.status).toBe(200);
+      expect(j(r).me).toEqual({ handle: 'alex_k', name: 'Alex' });
     }
   });
 });
@@ -332,13 +331,15 @@ describe('search', () => {
     }
     expect((await api(ALEX, '/api/social/search')).status).toBe(400);
   });
-  it('hides people who have switched off being found, and finds them again when they switch it on', async () => {
+  it('finds everyone (there is no switch for it): even someone an older app tried to hide, or hidden before', async () => {
     await four();
     expect((await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false })).status).toBe(200);
-    expect(await found(ALEX, 'sam')).toEqual([]);
-    expect(await found(KIM, 'sa')).toEqual([]);
-    expect((await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: true })).status).toBe(200);
     expect(await found(ALEX, 'sam')).toEqual(['sam_p']);
+    // A profile switched off before 13 Dec is found too, and anyone can ask to follow it.
+    sqlite.prepare('UPDATE profiles SET findable = 0 WHERE user = ?').run(SAM);
+    expect(await found(KIM, 'sa')).toEqual(['sam_p']);
+    expect((await api(KIM, '/api/social/p/sam_p')).status).toBe(200);
+    expect((await act(KIM, 'request', 'sam_p')).status).toBe(200);
   });
   it('returns at most 20, best matches first', async () => {
     await four();
@@ -417,14 +418,9 @@ describe('asking to follow, and approving', () => {
       expect((await act(ALEX, what, 'nobody_here')).status, what).toBe(what === 'unblock' ? 200 : 404);
     }
   });
-  it('can’t ask someone who has switched off being found, unless they follow or asked you', async () => {
+  it('can ask anyone shown: an older app’s “hide me from search” changes nothing (13 Dec)', async () => {
     await four();
     await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false });
-    const r = await act(ALEX, 'request', 'sam_p');
-    expect(r.status).toBe(404);
-    expect(j(r).error).toBe('not found');
-    // Sam asks Alex: Alex can ask back.
-    expect((await act(SAM, 'request', 'alex_k')).status).toBe(200);
     expect((await act(ALEX, 'request', 'sam_p')).status).toBe(200);
   });
   it('Cancel takes your request back; nothing to cancel is "not found"', async () => {
@@ -520,15 +516,12 @@ describe('a profile before approval', () => {
     await act(ALEX, 'request', 'sam_p');
     expect(j(await api(ALEX, '/api/social/p/sam_p')).profile.state).toBe('requested');
   });
-  it('is "not found" for nobody, yourself, someone hidden from search you have no link with, or a bad handle', async () => {
+  it('is "not found" for nobody, yourself, or a bad handle; anyone else shown can be seen', async () => {
     await four();
     await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false });
-    for (const h of ['nobody_here', 'alex_k', 'sam_p'])
-      expect((await api(ALEX, `/api/social/p/${h}`)).status, h).toBe(404);
+    for (const h of ['nobody_here', 'alex_k']) expect((await api(ALEX, `/api/social/p/${h}`)).status, h).toBe(404);
     for (const h of ['Sam_P', '__proto__', 'constructor%2F..', 'a', '%00'])
       expect((await api(ALEX, `/api/social/p/${h}`)).status, h).toBeGreaterThanOrEqual(400);
-    // A follower hidden from search can still be seen by the person they follow.
-    await act(SAM, 'request', 'alex_k');
     expect((await api(ALEX, '/api/social/p/sam_p')).status).toBe(200);
   });
 });
@@ -566,12 +559,13 @@ describe('blocking', () => {
     await act(ALEX, 'block', 'sam_p');
     const s = await mine(SAM);
     expect(s).toEqual({
-      me: { handle: 'sam_p', name: 'Sam', findable: true },
+      me: { handle: 'sam_p', name: 'Sam' },
       requests: [],
       following: [],
       followers: [],
       blocked: [],
       counts: { requests: 0, following: 0, followers: 0 },
+      unseen: 0,
     });
     // The same "not found" as a handle nobody has.
     const a = await act(SAM, 'request', 'alex_k'),
@@ -597,12 +591,9 @@ describe('blocking', () => {
     expect((await act(ALEX, 'block', 'alex_k')).status).toBe(400);
     expect(rows('blocks')).toEqual([]);
   });
-  it('can block someone hidden from search who follows or asked you; anyone else hidden is "not found" (review S1)', async () => {
+  it('can block anyone shown, with or without a link (everyone can be found since 13 Dec)', async () => {
     await four();
     await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false });
-    expect((await act(ALEX, 'block', 'sam_p')).status).toBe(404);
-    expect(rows('blocks')).toEqual([]);
-    await act(SAM, 'request', 'alex_k');
     expect((await act(ALEX, 'block', 'sam_p')).status).toBe(200);
     expect(rows('blocks')).toHaveLength(1);
   });

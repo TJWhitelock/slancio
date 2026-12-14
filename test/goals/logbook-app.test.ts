@@ -29,14 +29,13 @@ describe('the Logbook on the app’s rules', () => {
     expect(dayMark(src, addD(MON, 2))).toBe('missed');
     expect(dayMark(src, addD(MON, 3))).toBe('open');
   });
-  it('counts a good week from four days on plan, a sick day among them', () => {
-    useDocs(
-      { [MON]: studied(), [addD(MON, 1)]: studied(), [addD(MON, 2)]: { off: 'Sick day' }, [addD(MON, 3)]: studied() },
-      small,
-    );
-    const g = goodWeeks(appSource(addD(MON, 6)));
-    expect(g.total).toBe(1);
-    expect(g.thisWeek.earned).toBe(addD(MON, 3));
+  it('counts a good week from the week’s score: 75% of the plan or more (14 Dec)', () => {
+    // Study is the only target here (5 h a week). Six hours done is good; three is not.
+    useDocs(Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [addD(MON, i), studied()])), small);
+    const g = goodWeeks(appSource(addD(MON, 9)));
+    expect(g.weeks).toEqual([MON]);
+    useDocs(Object.fromEntries([0, 1, 2].map((i) => [addD(MON, i), studied()])), small);
+    expect(goodWeeks(appSource(addD(MON, 9))).weeks).toEqual([]);
   });
   it('stamps workouts, new bests and study from the stored days', () => {
     useDocs(
@@ -73,13 +72,13 @@ describe('the Logbook on the app’s rules', () => {
 });
 
 describe('round 1 review fixes, on the app’s rules', () => {
-  it('a week with three planned days is good on the third, not on Sunday (r1b 1)', () => {
-    useDocs({ [MON]: studied(), [addD(MON, 1)]: studied(), [addD(MON, 2)]: studied() }, (c) => {
+  it('a week is good as soon as its score gets there, not on Sunday (r1b 1, 14 Dec)', () => {
+    useDocs({ [MON]: studied(100), [addD(MON, 1)]: studied(100), [addD(MON, 2)]: studied(100) }, (c) => {
       small(c);
       for (const w of [0, 4, 5, 6]) c.schedule[w] = [];
     });
     const g = goodWeeks(appSource(addD(MON, 2)));
-    expect(g.thisWeek).toMatchObject({ need: 3, good: true, earned: addD(MON, 2) });
+    expect(g.thisWeek).toMatchObject({ good: true, earned: addD(MON, 2) });
     expect(g.total).toBe(1);
   });
 

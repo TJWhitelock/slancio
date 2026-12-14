@@ -4,7 +4,7 @@
 // to Plan week (PlanWeek), opened from Today.
 import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
-import { weekStudy } from '../lib/dated.ts';
+import { GOOD_WEEK, pctText, weekScore, weekStudy } from '../lib/dated.ts';
 import { weekDays, weekTargets } from '../lib/week.ts';
 import { PARTS } from '../components/Rings.tsx';
 import type { CSSProperties, ReactNode } from 'react';
@@ -74,6 +74,8 @@ export function Week(): ReactNode {
     t = today(),
     { parts, days } = weekDays(d),
     targets = weekTargets(d),
+    // The week's score (the owner, 14 Dec): one percentage, a good week at 75%.
+    score = weekScore(d, t),
     // The week as it was (Phase I): study tracked then, and that week's target.
     { on: study, dayShare } = weekStudy(d),
     thisWeek = ws === wkStart(t),
@@ -178,19 +180,23 @@ export function Week(): ReactNode {
         <div className="secth">
           <h2 id="wt-h">{thisWeek ? 'Targets so far' : 'Targets'}</h2>
         </div>
+        {score ? (
+          <p className="wscore">
+            <b className="num">{pctText(score.pct)}</b> of your plan
+            {score.good ? ' · Good week' : thisWeek ? ` so far · a good week is ${pctText(GOOD_WEEK)}` : ''}
+          </p>
+        ) : (
+          <p className="wscore">Nothing to count yet</p>
+        )}
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ul className="targets surf" role="list">
           {targets.map((x) => (
             <li key={x.k}>
               <span className="lbl">
                 <span>{x.label}</span>
-                {x.k === 'plan' && !x.of ? (
-                  <small>Nothing to count yet</small>
-                ) : (
-                  <b className="num">
-                    {x.unit === 'min' ? hm(x.done) : x.done} <small>of {x.unit === 'min' ? hm(x.of) : x.of}</small>
-                  </b>
-                )}
+                <b className="num">
+                  {x.unit === 'min' ? hm(x.done) : x.done} <small>of {x.unit === 'min' ? hm(x.of) : x.of}</small>
+                </b>
               </span>
               {x.of ? <Bar v={x.done} t={x.of} /> : null}
             </li>

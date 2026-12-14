@@ -124,3 +124,74 @@ test('at 320px in dark: each of You’s tabs fits, with 44px targets', async ({ 
     expect(small, where).toEqual([]);
   }
 });
+
+test('scrolled down, the tabs stay right under the You bar, as one block with no line between (13 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  for (const [who, size, dark, big] of [
+    ['yousticka', { width: 390, height: 844 }, false, false],
+    ['youstickb', { width: 390, height: 844 }, true, false],
+    ['youstickc', { width: 1280, height: 800 }, false, false],
+    ['youstickd', { width: 320, height: 640 }, false, true],
+  ] as const) {
+    const p = await open(browser, baseURL, `${who}@example.com`, { size, dark });
+    await p.goto('/#you/logbook');
+    const bar = app(p).locator('.topbar'),
+      tabs = app(p).getByRole('tablist', { name: 'You' });
+    await expect(tabs).toBeVisible();
+    // Large text (as the biggest accessibility sizes): the bar grows, and the tabs still touch it. (The page's
+    // security policy refuses a style tag, so the rule goes in through the style sheet.)
+    if (big) await p.evaluate(() => document.styleSheets[0]?.insertRule('html{font-size:40px !important}'));
+    // No line under the You bar (the tabs' own line is the one under the whole block).
+    await expect(bar).toHaveCSS('border-bottom-width', '0px');
+    await expect(tabs).toHaveCSS('border-bottom-width', '1px');
+    // Long enough to scroll well past the tabs.
+    await p.evaluate(() => {
+      const pad = document.createElement('div');
+      pad.style.height = '3000px';
+      document.getElementById('you-panel')?.append(pad);
+    });
+    await p.evaluate(() => window.scrollTo(0, 1500));
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect(await p.evaluate(() => window.scrollY), `${who} scrolled`).toBeGreaterThan(1000);
+    const b = await bar.boundingBox(),
+      t = await tabs.boundingBox();
+    if (!b || !t) throw new Error('not drawn');
+    expect(b.y, who).toBe(0);
+    // The large-text case really made the bar grow (so it tests something).
+    if (big) expect(b.height, who).toBeGreaterThan(60);
+    // Touching: the tabs start where the bar ends, so nothing shows between them.
+    expect(Math.abs(t.y - (b.y + b.height)), who).toBeLessThan(0.5);
+    // The same background as the bar, so they read as one.
+    const bg = (e: Element) => getComputedStyle(e).backgroundColor;
+    expect(await tabs.evaluate(bg), who).toBe(await bar.evaluate(bg));
+    // Chosen by keyboard while stuck: no nudge, and the new view opens at its start, just under the tabs.
+    await app(p).getByRole('tab', { name: 'Logbook' }).focus();
+    await p.keyboard.press('ArrowLeft');
+    await expect(app(p).getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const t2 = await tabs.boundingBox(),
+      panel = await app(p).locator('#you-panel').boundingBox();
+    if (!t2 || !panel) throw new Error('not drawn');
+    expect(Math.abs(t2.y - t.y), `${who} tabs still stuck`).toBeLessThan(0.5);
+    expect(panel.y, `${who} panel under the tabs`).toBeGreaterThanOrEqual(t2.y + t2.height - 0.5);
+    expect(panel.y, `${who} panel at its start`).toBeLessThan(t2.y + t2.height + 40);
+    await expect(app(p).getByRole('tab', { name: 'Activity' })).toBeFocused();
+    // Something brought into view (as the focus moving to it does) stops below the tabs, large text included.
+    const last = app(p).locator('#you-panel > div').last();
+    await last.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const shown = await last.boundingBox(),
+      t3 = await tabs.boundingBox();
+    if (!shown || !t3) throw new Error('not drawn');
+    expect(shown.y, `${who} brought into view below the tabs`).toBeGreaterThanOrEqual(t3.y + t3.height - 0.5);
+    // Home's bar and its Today | Feed segments are one block the same way (layout D): the line is under the segments.
+    await p.goto('/#today');
+    await expect(app(p).getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
+    await expect(bar).toHaveCSS('border-bottom-width', '0px');
+    await expect(app(p).locator('.segtabs')).toHaveCSS('border-bottom-width', '1px');
+    await p.context().close();
+  }
+});

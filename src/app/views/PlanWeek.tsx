@@ -1,4 +1,4 @@
-// Plan week (#today/plan, Phase L1): one place to plan a week, opened from the Schedule heading on Today and from the
+// Plan week (#today/plan, Phase L1): one place to plan a week, opened from Today's top bar and from the
 // Sunday review. "Plan the week as" Normal, Busy or Away (from Progress's week view), and (Phase L3) the week's work
 // hours, with the gym, cardio, classes and study fitted around work, waking and bedtime. Nothing moves by itself (the
 // owner's rule): what doesn't fit says why and offers a free time, for that day only.
@@ -147,7 +147,6 @@ function Fit({ ws }: { ws: string }): ReactNode {
           Around work
         </h2>
       </div>
-      <small>Gym, cardio, classes and study, around work, waking and bedtime. Nothing moves unless you move it.</small>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="fitweek" role="list">
         {days.map((d) => (

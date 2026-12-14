@@ -38,11 +38,20 @@ const bar = (page: Page) => page.locator('#app .topbar');
 const toast = (page: Page) => page.locator('#toast');
 
 async function toFriends(page: Page): Promise<void> {
-  await page.goto('/#today');
+  // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
+  await page.goto('/#feed');
   await bar(page)
     .getByRole('button', { name: /^Friends/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
+  // Friends with a handle (its tabs), or the first time (choosing a handle).
+  const tabs = app(page).getByRole('button', { name: 'Search by name or @handle' });
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
+  if (await tabs.isVisible()) await toPeople(page);
+}
+/** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
+async function toPeople(page: Page): Promise<void> {
+  await expect(app(page).getByRole('button', { name: 'Search by name or @handle' })).toBeVisible();
 }
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await toFriends(page);
@@ -51,6 +60,7 @@ async function chooseHandle(page: Page, handle: string): Promise<void> {
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  await toPeople(page);
 }
 /** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
 async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: string): Promise<void> {
@@ -145,7 +155,7 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   await expect(app(a).getByRole('heading', { name: 'This week' })).toBeVisible();
   await expect(app(a).getByText('1 workout', { exact: true })).toBeVisible();
   await expect(app(a).getByText(/^Last: .+, today$/)).toBeVisible();
-  await expect(app(a).getByText('Sam chooses what to share. Weight and measurements are never shared.')).toBeVisible();
+  await expect(app(a).getByText('chooses what to share', { exact: false })).toHaveCount(0);
   expect(await app(a).innerText()).not.toContain('example.com');
 
   // Sam switches finished workouts off: gone from Alex's screen on the next look, at once.

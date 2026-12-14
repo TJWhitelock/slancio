@@ -112,11 +112,12 @@ export function mealAnchor(slot: Slot, w: Record<MainMeal, MealWindow>): string 
 /** A meal's place on the timeline: the time it was ticked when it has one, else its anchor. */
 export const mealKey = (slot: Slot, log: MealLog | undefined, w: Record<MainMeal, MealWindow>): string =>
   log?.done && cleanTime(log.at) ? (log.at as string) : mealAnchor(slot, w);
-/** What a meal row says about when: the time it was ticked, or its part of the day ("Breakfast · morning"). A meal
+/** What a meal row says about when: the time it was ticked ("Lunch · 13:05"), or the meal's name. A meal
  *  logged before tick times were kept (or for another day) has no time: it shows its part of the day. */
 export function mealWhen(slot: Slot, log?: MealLog): { part: DayPart; label: string; at: string | null } {
   const at = log?.done ? cleanTime(log.at) || null : null;
-  return { part: MEAL_PART[slot], label: at ? `${SLOTN[slot]} · ${at}` : partLabel(slot), at };
+  // The meal's name alone when it has no time (combined review, 14 Dec): no "· morning".
+  return { part: MEAL_PART[slot], label: at ? `${SLOTN[slot]} · ${at}` : SLOTN[slot], at };
 }
 /**
  * A day's timed items with its meals put in place: the items in time order, and each meal after every item at or

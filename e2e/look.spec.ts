@@ -3,7 +3,7 @@
 // no tick animation when the phone asks for reduced motion.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toWorkout, openSettings } from './shell.ts';
+import { toWorkout, openSettings, goTab } from './shell.ts';
 
 const USER = 'look@example.com';
 
@@ -32,7 +32,7 @@ async function open(browser: Browser, baseURL: string, reduced = false): Promise
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
 }
-const tab = (p: Page, name: string): Promise<void> => p.click(`#tabs button:has-text("${name}")`);
+const tab = (p: Page, name: string): Promise<void> => goTab(p, name);
 /** Opens today's workout full screen, whether or not an earlier test already started it. */
 const startWorkout = toWorkout;
 
@@ -44,7 +44,11 @@ test('the top bar shows the tab’s name and stays; the day is shown once', asyn
   // No global header, plan bar or 26-week strip: each tab has its own top bar.
   await expect(page.locator('#top, .planbar, .strip')).toHaveCount(0);
   await expect(page.locator('.topbar')).toHaveCount(1);
-  await expect(page.locator('.topbar').getByRole('heading', { level: 1, name: 'Today', exact: true })).toBeVisible();
+  // Today says its day (combined review, 14 Dec), with Today chosen under it.
+  await expect(page.locator('.topbar').getByRole('heading', { level: 1 })).toHaveText(
+    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/,
+  );
+  await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   // No "date · Week x of y" overline (the owner's decision, 10 Dec): the strip says which day it is.
   await expect(page.locator('.topbar .over')).toHaveCount(0);
   // The bar stays at the top as the page scrolls.
@@ -83,7 +87,7 @@ test('the open tab has an ink label and an accent icon, whichever tab it is', as
     }, name);
   const accent = await varOf('accent'),
     ink = await varOf('ink');
-  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
+  for (const name of ['Today', 'Exercise', 'Study', 'Nutrition']) {
     await tab(page, name);
     const on = page.locator('#tabs button[aria-current="page"]');
     await expect(on.locator('svg'), name).toHaveCSS('color', accent);
@@ -98,12 +102,18 @@ test('each tab has one line at the top and no title, and a see-through tab bar w
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
+  for (const [name, title] of [
+    ['Today', 'Home'],
+    ['Exercise', 'Health'],
+    ['Study', 'Study'],
+    ['Nutrition', 'Health'],
+  ] as const) {
     await tab(page, name);
     // The owner's navigation (11 Dec), deliberately: the tab's name is its visible heading (bold, at the title size
     // less the density), and no "date · Week x of y" line; the shortcuts are 44px.
     const h1 = page.getByRole('heading', { level: 1 });
-    await expect(h1, name).toHaveText(name);
+    // Today says its day (combined review, 14 Dec).
+    await expect(h1, name).toHaveText(name === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ : title);
     await expect(h1, name).not.toHaveClass('sr');
     await expect(h1, name).toHaveCSS('font-weight', '700');
     await expect(page.locator('.topbar .over'), name).toHaveCount(0);
@@ -186,7 +196,7 @@ test('an empty weight box says kg', async ({ browser, baseURL }) => {
 test('nothing spills sideways at double text size', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  for (const name of ['Today', 'Exercise', 'Study', 'Diet']) {
+  for (const name of ['Today', 'Exercise', 'Study', 'Nutrition']) {
     await tab(page, name);
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';

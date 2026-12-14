@@ -18,7 +18,6 @@ import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
 import { Choices, Group, Switch } from './parts.tsx';
 import { DietPicker } from './diet.tsx';
-import { FROM_TODAY } from '../../components/sheets/study.tsx';
 
 const BUDGETS: { v: Budget; l: string }[] = [
   { v: 'tight', l: 'Tight' },
@@ -183,7 +182,6 @@ export function MealPrefs(): ReactNode {
         <h2>What suits you</h2>
         <h3>Your diet</h3>
         <DietPicker />
-        <small>{FROM_TODAY}</small>
         <h3>Budget</h3>
         <RadioGrid label="Budget" items={BUDGETS} value={prefs.budget} onPick={(v) => set({ budget: v })} />
         <h3>Time to cook</h3>
@@ -208,11 +206,21 @@ export function MealPrefs(): ReactNode {
                 aria-pressed={prefs.allergens.includes(a)}
                 onClick={() => toggle(a)}
               >
+                {/* Picked is unmistakable (combined review, 14 Dec): a tick as well as the colour. */}
+                {prefs.allergens.includes(a) ? <span aria-hidden="true">✓ </span> : null}
                 {ALLERGEN_NAME[a]}
               </button>
             ))}
           </div>
         </fieldset>
+        {prefs.allergens.length ? (
+          <p className="m0 num">
+            <b>Leaving out:</b>{' '}
+            {ALLERGENS.filter((a) => prefs.allergens.includes(a))
+              .map((a) => ALLERGEN_NAME[a])
+              .join(', ')}
+          </p>
+        ) : null}
         <small>
           An idea with an allergen you pick is never shown, your own meals included. Ingredients differ between brands,
           so if you have an allergy, always check the label.

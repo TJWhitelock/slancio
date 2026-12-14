@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { daysOnPlan, liftTrends, rolling7, sinceFirst, summary } from '../../src/app/lib/progress.ts';
+import { liftTrends, rolling7, sinceFirst, summary } from '../../src/app/lib/progress.ts';
 import { placeLabels } from '../../src/app/components/chartLabels.ts';
 import { cleanBody } from '../../src/shared/model/validate.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -62,16 +62,7 @@ describe('waist and hips since week 1', () => {
   });
 });
 
-describe('days on plan', () => {
-  it('lists every day in the range, leaves out days before the plan started, and counts today once on plan', () => {
-    setup({ '2026-11-02': { off: 'Holiday' }, '2026-11-03': {} }, [], (c) => {
-      c.settings.start = '2026-11-02';
-    });
-    const r = daysOnPlan('2026-11-01', '2026-11-04');
-    expect(r.days.map((x) => x.state)).toEqual(['before', 'on', 'missed', 'today']);
-    expect(r).toMatchObject({ on: 1, of: 2 });
-  });
-});
+// Days on plan gave way to the weekly score (14 Dec): test/goals/score.test.ts.
 
 describe('lift trends', () => {
   it('gives each lift in the range its best set, its change and its recent tops', () => {
@@ -112,25 +103,6 @@ describe('more cases', () => {
   it('skips weigh-ins of 0', () => {
     setup({ '2026-12-01': { w: 0 }, '2026-12-02': { w: 66 } });
     expect(rolling7('2026-12-01', '2026-12-02')).toEqual([{ x: 1, y: 66 }]);
-  });
-  it('marks today on plan once it is, and a day with nothing planned as such', () => {
-    const mealsOnly = (c: Cfg) => {
-      for (const k of [0, 1, 2, 3, 4, 5, 6]) c.schedule[k] = [];
-      c.habits = [];
-      c.settings.show = { ...c.settings.show, brisk: false, weigh: false };
-    };
-    const had: Day = {
-      meals: Object.fromEntries(
-        (['breakfast', 'lunch', 'dinner', 'snack'] as const).map((sl) => [
-          sl,
-          { id: sl, n: sl, kcal: 1, p: 1, done: true },
-        ]),
-      ),
-    };
-    setup({ '2026-11-04': had }, [], mealsOnly);
-    const r = daysOnPlan('2026-11-03', '2026-11-04');
-    expect(r.days.map((x) => x.state)).toEqual(['missed', 'on']);
-    expect(r).toMatchObject({ on: 1, of: 2 });
   });
   it('gives a timed hold its change in seconds, a bodyweight lift with no change, and a real minus sign', () => {
     const g = (sets: Record<string, { w?: number; r: number }[]>): Day => ({

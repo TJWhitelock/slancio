@@ -4,7 +4,7 @@
 // the shopping list), the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { finishWorkout, lastWeek, openSettings } from './shell.ts';
+import { finishWorkout, lastWeek, openSettings, goTab, dayOff } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -147,7 +147,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   const page = await open(browser, baseURL, 'planmove@example.com', day(2, 10));
   // Thursday is a day off.
   await page.locator('.daynav .dayb').nth(3).click();
-  await page.getByRole('button', { name: /^Day off/ }).click();
+  await dayOff(page);
   await sheet(page).getByRole('radio', { name: 'Holiday' }).click();
   await page.getByRole('button', { name: 'Back to today' }).click();
   // Just this once (a day in the next seven, I-int r1a #2): today's own day can't be picked, a day off says so, a day with a workout offers a swap.
@@ -239,12 +239,12 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   await expect(gymRow(page)).toContainText(/Fixturelift|Lower|Upper/);
   expect(Number((await ring()).match(/of (\d+)/)?.[1])).toBe(Number(before.match(/of (\d+)/)?.[1]) + 1);
   // On Train: it is the day's workout, started there and finished.
-  await page.click('#tabs button:has-text("Exercise")');
+  await goTab(page, 'Exercise');
   await page.locator('#app').getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app.v-workout')).toBeVisible();
   await page.getByRole('button', { name: 'Set 1 done', exact: true }).click();
   await finishWorkout(page);
-  await page.click('#tabs button:has-text("Today")');
+  await goTab(page, 'Today');
   await expect(gymRow(page)).toHaveClass(/\bdone\b/);
   await page.context().close();
 });
@@ -261,14 +261,13 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await sheet(page)
     .getByRole('button', { name: /^Eating out today/ })
     .click();
-  await expect(breakfast).toContainText('Idea: eating out');
+  await expect(breakfast).toContainText('Eating out');
   await expect(toast(page)).toContainText('Breakfast: eating out');
   await expect(breakfast).not.toHaveClass(/\bdone\b/);
   await breakfast.locator('button.rowbtn').click();
   await expect(sheet(page).getByRole('button', { name: /^I ate out/ })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Eating in today' }).click();
-  await expect(breakfast).toContainText('Idea: ');
-  await expect(breakfast).not.toContainText('eating out');
+  await expect(breakfast).not.toContainText('Eating out');
   // Pin the yoghurt breakfast on every day: it is the idea.
   await settings(page, /^Meal preferences/);
   await page.getByRole('button', { name: 'Pin a favourite' }).click();
@@ -288,9 +287,10 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await expect(page.locator('.ideaday').first()).toContainText('Greek yoghurt, fruit and granola');
   // An allergy to milk: the pinned yoghurt is never shown again, anywhere in the week (and the pin says why).
   await settings(page, /^Meal preferences/);
-  // The diet type picker (Phase L6, deliberately: it replaced "Built-in ideas are all vegetarian."), from today.
+  // The diet type picker (Phase L6, deliberately: it replaced "Built-in ideas are all vegetarian."). "Changes apply
+  // from today" is said once, on the Settings hub (13 Dec).
   await expect(page.getByRole('radio', { name: 'Pescatarian' })).toBeVisible();
-  await expect(page.locator('#app')).toContainText('Changes apply from today. Days gone by keep what they had.');
+  await expect(page.locator('#app')).not.toContainText('Changes apply from today');
   await page.getByRole('button', { name: 'Milk', exact: true }).click();
   // The pin is kept and flagged (Phase L6's wording, deliberately).
   await expect(page.locator('#app')).toContainText('Not shown · Has milk');
@@ -418,7 +418,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await expect(page.locator('.todayhero .ringbtn')).toHaveAttribute('aria-label', /^1 of 9 done/);
   // Its Diet and Exercise pages (L1 r1b #1: the tabs show today only) say so too.
   const dayRows = page.locator('#app .daypages');
-  await dayRows.getByRole('button', { name: /^Diet/ }).click();
+  await dayRows.getByRole('button', { name: /^Nutrition/ }).click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
   // What it had under "Anything else" shows, with no Remove: the day can't change (I-int r3 leftover).
   await expect(page.locator('ul.foods li.row')).toContainText('Fixturesnack');
@@ -430,9 +430,9 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
   await dayRows.getByRole('button', { name: /^Exercise/ }).click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
-  // Exercise is read-only too (I-int r1b #5): what was logged, and why it can't change, with no way to start or
-  // finish.
-  await expect(page.locator('#app')).toContainText("Plan changes don't touch days gone by.");
+  // Exercise is read-only too (I-int r1b #5): what was logged, with no way to start or finish (the "days gone by"
+  // line went, 13 Dec).
+  await expect(page.locator('#app')).not.toContainText("Plan changes don't touch days gone by.");
   await expect(
     page.locator('#app').getByRole('button', {
       name: /^(Start workout|Resume workout|Open workout|Choose another|Not training today|Carry on)/,
@@ -440,7 +440,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   ).toHaveCount(0);
   // The tabs themselves show today, with their buttons.
   await page.getByRole('button', { name: 'Back to Today' }).click();
-  await page.click('#tabs button:has-text("Diet")');
+  await goTab(page, 'Nutrition');
   await expect(page.locator('#app .saved')).toHaveCount(0);
   await expect(page.locator('#app .eathero').getByRole('button', { name: 'Add food' })).toBeVisible();
   await page.context().close();

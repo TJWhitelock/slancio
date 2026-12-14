@@ -71,7 +71,7 @@ afterEach(() => vi.useRealTimers());
 describe('r1b #1: a day other than today opens on a page of its own in Exercise and Diet', () => {
   it('has an address with the day in it, under the new and the old names of the tab, and Back goes to Today', () => {
     expect(PAGES.exday).toBe('Exercise');
-    expect(PAGES.dietday).toBe('Diet');
+    expect(PAGES.dietday).toBe('Nutrition');
     expect(DAY_PAGES).toEqual({ exday: 'gym', dietday: 'food' });
     for (const h of ['#exercise/day/2026-11-18', '#gym/day/2026-11-18', '#train/day/2026-11-18'])
       expect(parseHash(h), h).toEqual({ tab: 'today', settings: true, morePage: 'exday', date: '2026-11-18' });
@@ -81,11 +81,12 @@ describe('r1b #1: a day other than today opens on a page of its own in Exercise 
       '#exercise/day/2026-11-18',
     );
     expect(hashOf({ ...ui, ...parseHash('#eat/day/2026-11-18') })).toBe('#diet/day/2026-11-18');
-    expect(hashTitle('#diet/day/2026-11-18')).toBe('Diet');
+    expect(hashTitle('#diet/day/2026-11-18')).toBe('Nutrition');
     // Not a day, another tab's day, or a page without its day: nothing (or the hub, for an old Settings address).
     for (const h of ['#exercise/day/2026-02-30', '#exercise/day/x', '#study/day/2026-11-18', '#today/day/2026-11-18'])
       expect(parseHash(h), h).toBeNull();
-    expect(parseHash('#more/exday')).toEqual({ settings: true, morePage: null });
+    // A day page's address with no day opens its tab, today (combined review, 14 Dec).
+    expect(parseHash('#more/exday')).toMatchObject({ tab: 'gym', settings: false, morePage: null });
     setUi({ settings: true, morePage: 'exday' });
     expect(backTitle()).toBe('Today');
   });

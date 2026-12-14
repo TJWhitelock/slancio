@@ -314,7 +314,9 @@ describe('You before the first good week (J-int r1a #11)', () => {
     useDocs();
     at('2026-12-09T12:00:00Z');
     const h = html(V.YouTab);
-    expect(h).toMatch(/<span class="gw num">(\d of \d days to a good week|Your first good week is on its way)<\/span>/);
+    expect(h).toMatch(
+      /<span class="gw num">(\d+% this week · a good week is 75%|Your first good week is on its way)<\/span>/,
+    );
     expect(h).not.toMatch(/0 good weeks/);
   });
 });
