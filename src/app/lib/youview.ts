@@ -37,8 +37,6 @@ export function heat(t: string = today()): { days: HeatDay[]; on: number; of: nu
   }
   return { days, on, of };
 }
-export const twelveWeeks = (t: string = today()): HeatDay[] => heat(t).days;
-
 /** One trend row: what it is, a line under it, the figure now, and the points of its small line. */
 export interface TrendRow {
   k: 'lift' | 'study' | 'weight';

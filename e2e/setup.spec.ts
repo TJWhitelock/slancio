@@ -58,6 +58,17 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await page.getByLabel('Last name').fill('Kerr');
   await expect(page.locator('#fr-handle')).toHaveValue('sam_kerr');
   await expect(page.locator('#fr-handle-s')).toHaveText('Available');
+  // Sex is required (15 Dec): a tap says so and goes there; one tap answers it.
+  await create.click({ force: true });
+  const sex = page.getByRole('radiogroup', { name: 'Sex' });
+  // The group's first choice takes the focus, with the error read with the group.
+  await expect(sex.getByRole('radio', { name: 'Female' })).toBeFocused();
+  await expect(sex).toHaveAttribute('aria-describedby', 'fr-sex-e');
+  await expect(page.getByText('Choose one')).toBeVisible();
+  for (const n of ['Female', 'Male', 'Prefer not to say'])
+    await expect(sex.getByRole('radio', { name: n, exact: true })).toBeVisible();
+  await sex.getByRole('radio', { name: 'Male', exact: true }).click();
+  await expect(page.getByText('Choose one')).toHaveCount(0);
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   // Back keeps what was typed.
@@ -65,6 +76,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByLabel('First name')).toHaveValue('Sam');
   await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Male', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
   await expect(create).toHaveAttribute('aria-disabled', 'false');
   await create.click();
   await expect(page.locator('#tabs')).toBeVisible();

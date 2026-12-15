@@ -19,16 +19,6 @@ export function toggleMeal(day: string, s: Slot): boolean {
   saveDay(day);
   return now;
 }
-/** Picks a different planned option. If the old one was already ticked, the new one is ticked instead. */
-export function pickMeal(day: string, s: Slot, v: string): void {
-  const r = editDay(day),
-    cur = r.meals?.[s],
-    was = !!(cur?.done && !cur.own);
-  (r.pick ??= {})[s] = v;
-  if (r.meals && !cur?.own) delete r.meals[s];
-  if (was) (r.meals ??= {})[s] = mealLog(day, s);
-  saveDay(day);
-}
 export interface Ate {
   n: string;
   kcal: number | null;

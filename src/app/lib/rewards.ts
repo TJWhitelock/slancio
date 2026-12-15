@@ -18,6 +18,7 @@ import {
   saveDoors,
   saveWeeks,
 } from '../../shared/model/rewards.ts';
+import { festiveChosen } from '../festive/festive.ts';
 import { cfg, save } from './docs.ts';
 import { emit, subscribe } from './events.ts';
 import { adventYear, DOORS, doorContent, openDoor } from './seasons.ts';
@@ -27,9 +28,9 @@ import { account, confirmed } from './sync.ts';
 const rewards = (): Rewards => cfg().rewards ?? {};
 const writable = (): Rewards => (cfg().rewards ??= {});
 
-/** "Seasonal fun" in Settings: on unless switched off. Off hides the Today card and the Advent calendar; anything
- *  already earned stays in the Logbook. */
-export const seasonalOn = (): boolean => cfg().settings.show.seasonal !== false;
+/** The Advent calendar shows unless festive mode is switched off (15 Dec: "Seasonal fun" is no longer a switch of its
+ *  own); the calendar's own London dates decide when it is open. Anything already earned stays in the Logbook. */
+export const seasonalOn = (): boolean => festiveChosen();
 
 /* ---------- good weeks ---------- */
 
@@ -83,13 +84,10 @@ export function openedDoors(now: Date): number[] | null {
 }
 /** The ids kept (held ones included). */
 export const kept = (): string[] => cleanKept([...cleanKept(rewards().kept), ...(heldNow()?.kept ?? [])]);
-/** The festive accent colour can be picked in Appearance once door 24 has been opened (any December). */
-export const festiveUnlocked = (): boolean => kept().includes('festive');
-
-/** What opening door n keeps for good: its stamp (or Christmas Day's), or the festive accent. */
+/** What opening door n keeps for good: its stamp (or Christmas Day's). */
 function keeps(n: number, year: number): string[] {
   const r = doorContent(n, year).reward;
-  return r.kind === 'stamp' || r.kind === 'treat' ? [r.id] : r.kind === 'accent' ? ['festive'] : [];
+  return r.kind === 'stamp' || r.kind === 'treat' ? [r.id] : [];
 }
 /** Stores a year's doors and kept ids into the plan, if that adds anything, and saves only the rewards. */
 function store(year: number, doors: readonly number[], add: readonly string[]): void {

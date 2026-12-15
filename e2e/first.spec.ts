@@ -51,16 +51,8 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await expect(diet.getByRole('heading', { level: 2, name: 'Food targets' })).toBeVisible();
   await expect(page.getByText(/^Your targets:/)).toHaveCount(0);
   await expect(page.getByText(/^Starting targets:/)).toBeVisible();
-  // The calculator: "Choose" looks empty and isn't an option; picking and three numbers give a suggestion.
-  const sex = page.getByRole('button', { name: /^Sex/ });
-  await expect(sex).toContainText('Choose');
-  await expect(sex).toHaveClass(/\bunset\b/);
-  await sex.click();
-  const sexes = page.getByRole('radiogroup', { name: 'Sex' });
-  await expect(sexes.getByRole('radio', { name: 'Choose' })).toHaveCount(0);
-  await sexes.getByRole('radio', { name: 'Female' }).click();
-  await expect(sex).toContainText('Female');
-  await expect(sex).not.toHaveClass(/\bunset\b/);
+  // The calculator doesn't ask Sex again: About you has (15 Dec).
+  await expect(page.getByRole('button', { name: /^Sex/ })).toHaveCount(0);
   await page.getByLabel('Age').fill('30');
   await page.getByLabel('Height (cm)').fill('165');
   await page.getByLabel('Weight (kg)').fill('62');

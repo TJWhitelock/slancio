@@ -4,16 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg, cleanBody } from '../../src/shared/model/validate.ts';
-import {
-  activeParts,
-  blocksFor,
-  dayCounts,
-  onPlan,
-  ringParts,
-  streak,
-  studyGap,
-  totalsIn,
-} from '../../src/app/lib/plan.ts';
+import { activeParts, blocksFor, dayCounts, onPlan, ringParts, streak, totalsIn } from '../../src/app/lib/plan.ts';
 import { starterItems } from '../../src/app/lib/reminders.ts';
 import type { Cfg, Day, Track } from '../../src/shared/model/types.ts';
 
@@ -191,21 +182,6 @@ describe('the getting-started list', () => {
     expect(starterItems().find((x) => /MyFitnessPal/.test(x.l))?.on).toBe(false);
     setup({ food: 'mfp' }, { [MON]: { mfp: { kcal: 1500, p: null, c: null, f: null, fi: null } } });
     expect(starterItems().find((x) => /MyFitnessPal/.test(x.l))?.on).toBe(true);
-  });
-});
-
-describe('the study warning', () => {
-  afterEach(() => vi.useRealTimers());
-  it('warns about unplanned study hours only while study is tracked', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-17T12:00:00'));
-    const lots = (c: Cfg) => {
-      c.settings.studyMin = 60;
-    };
-    setup({}, {}, lots);
-    expect(studyGap(MON)).not.toBeNull();
-    setup({ study: false }, {}, lots);
-    expect(studyGap(MON)).toBeNull();
   });
 });
 

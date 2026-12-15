@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from 'react';
-import { addD, fmtD, fmtS, hm, num, stlb, today } from '../../shared/model/dates.ts';
+import { addD, diffD, DN, fmtD, fmtS, hm, num, pd, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
 import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
-import { body, cfg, readDay } from '../lib/docs.ts';
+import { body, cfg, frozenDay, readDay } from '../lib/docs.ts';
 import { savedWeeks } from '../lib/rewards.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import { hasAnyData, liftTrends, rolling7, sinceFirst, summary } from '../lib/progress.ts';
@@ -27,6 +27,8 @@ import { BarChart, GHOST_WEEKS, Ghost, LineChart, NumberTiles, type NumTile } fr
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 import { InfoButton } from '../components/sheets/about.tsx';
+import { cycleNow, lastCycleWeight, periodOn } from '../lib/period.ts';
+import { toast } from '../lib/ui.ts';
 
 // Phase L1: Progress is no longer a tab. Its parts moved: the week view to You's Week review (Week.tsx), the lifts to
 // Exercise (LiftsSection), the food by week to Diet (MacroSection), and the rest to Trends (#you/trends), opened from
@@ -175,6 +177,12 @@ function Stats(): ReactNode {
     tg = targets(from, t);
   const { dots: wd } = weightSeries(from, t),
     r7 = rolling7(from, t),
+    // Period days on the weight chart (15 Dec): only with period tracking on.
+    // Each day as its switch was then, so a later change never redraws the past.
+    per = Array.from({ length: diffD(t, from) + 1 }, (_, i) => i).filter(
+      (i) => readDay(addD(from, i)).period === true && periodOn(addD(from, i)),
+    ),
+    lcw = periodOn(t) ? lastCycleWeight(t) : null,
     sf = sinceFirst(from, t),
     lifts = liftTrends(from, t),
     // Each week's score (the owner, 14 Dec), in place of days on plan: the weeks with something to aim at.
@@ -255,13 +263,23 @@ function Stats(): ReactNode {
       {on.weight ? (
         <Sec id="wt-h" title="Weight trend" cnt={wch} action={<LogBody />}>
           {r7.length ? (
-            <LineChart
-              label="Weight trend"
-              series={[{ pts: wd, dots: true }, { pts: r7 }]}
-              unit=" kg"
-              fmtX={fx}
-              minSpan={4}
-            />
+            <>
+              <LineChart
+                label="Weight trend"
+                series={[{ pts: wd, dots: true }, { pts: r7 }]}
+                unit=" kg"
+                fmtX={fx}
+                minSpan={4}
+                marks={per}
+                markName="period day"
+              />
+              {per.length ? (
+                <small className="legend">
+                  <span className="hatch" aria-hidden="true" /> Period days
+                </small>
+              ) : null}
+              {lcw ? <small className="num">Same cycle day last cycle: {lcw.was.toFixed(1)} kg</small> : null}
+            </>
           ) : (
             <Empty>Weigh-ins in this period show here.</Empty>
           )}
@@ -360,6 +378,73 @@ function Stats(): ReactNode {
   );
 }
 
+/** Period tracking's one home (15 Dec, Fable's first version): "Period started" for the day chosen above, the two
+ *  weeks up to it to tap, and the cycle day from your own dates. Nothing on Today, no reminders, no advice. */
+function PeriodCard({ d }: { d: string }): ReactNode {
+  const rec = readDay(d),
+    c = cycleNow(d),
+    days = Array.from({ length: 14 }, (_, i) => addD(d, i - 13));
+  return (
+    <section className="tsec" aria-labelledby="per-h">
+      <div className="secth">
+        <h2 id="per-h">Period</h2>
+      </div>
+      <div className="surf">
+        {c?.day ? (
+          <p className="m0">
+            <b>Day {c.day}</b>
+            {c.length ? <small> · {c.length} days between your last two starts</small> : null}
+          </p>
+        ) : null}
+        {rec.period || frozenDay(d) ? null : (
+          <button
+            type="button"
+            className="btn tonal"
+            onClick={() => {
+              const undo = A.periodStarted(d);
+              if (undo) toast(`Period started on ${fmtD(d)}`, undo);
+            }}
+          >
+            Period started
+          </button>
+        )}
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ul className="pdays" role="list" aria-label="Period days, the two weeks to the day chosen">
+          {days.map((x) => {
+            const on = !!readDay(x).period,
+              // A day saved as it was can't change (period review): shown, but not a button that does nothing.
+              still = frozenDay(x);
+            return (
+              <li key={x}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={still ? `${fmtD(x)}, saved as it was` : fmtD(x)}
+                  aria-disabled={still || undefined}
+                  className={`${on ? 'on' : ''}${still ? ' still' : ''}`.trim()}
+                  onClick={() => {
+                    if (!still) A.togglePeriodOn(x);
+                  }}
+                >
+                  <small aria-hidden="true">{DN[pd(x).getDay()]?.[0]}</small>
+                  <b aria-hidden="true">{pd(x).getDate()}</b>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <button
+          type="button"
+          className="btn text sm self-start"
+          onClick={() => toast('Period days removed', A.removePeriodDays())}
+        >
+          Remove period days
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** The Body log page (#progress/body): the day's weight, measurements, photos and blood results, with their history. */
 export function BodyLog(): ReactNode {
   const d = ui.date,
@@ -375,6 +460,7 @@ export function BodyLog(): ReactNode {
     <>
       <NavBar title="Body log" />
       <DayStrip />
+      {periodOn() ? <PeriodCard d={d} /> : null}
       {tr.weight ? (
         <section className="tsec">
           <div className="secth">

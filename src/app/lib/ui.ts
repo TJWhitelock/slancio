@@ -24,7 +24,7 @@ export type Sheet =
       /** 'add' is Today's add button: the ways of adding to the day on screen. */
       k:
         | 'add'
-        /** Today's "This day" (combined review, 14 Dec): the day off, editing the weekday and the period switch. */
+        /** Today's "This day" (combined review, 14 Dec): the day off and editing the weekday. */
         | 'day'
         | 'dayOff'
         | 'logStudy'
@@ -113,7 +113,7 @@ export type Sheet =
   | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean }
   | { k: 'postMenu'; pid: string };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
-export type SettingKey = NumSetting | 'className' | 'goal' | 'name';
+export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
 export const sheetKey = (s: Sheet): string => JSON.stringify(s.k === 'backup' ? { k: s.k } : s);
 export interface Ui {
@@ -851,7 +851,7 @@ function shutSettings(): void {
     if (e.sd) goBack(e.sd);
   });
 }
-/** Done or Escape: back to the tab under Settings. */
+/** Escape: back to the tab under Settings. */
 export function closeSettings(): void {
   if (!ui.settings) return;
   // Opened from workout mode (Edit exercises): back to the workout.
@@ -862,7 +862,8 @@ export function closeSettings(): void {
     emit();
     return;
   }
-  go(ui.tab);
+  // The hub is You's (its back button says "You"), even opened from a link with another tab underneath (15 Dec).
+  go(ui.morePage ? ui.tab : 'you');
 }
 /** The back chevron on a page: back where it came from, or up to its parent when it was opened from a link. */
 let upAt = 0;

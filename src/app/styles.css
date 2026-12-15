@@ -1429,3 +1429,22 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .signedin{display:flex;flex-direction:column;align-items:center;gap:0;color:var(--ink2)}
 .timeline .setupline{color:var(--ink2);font-size:var(--t-sub);padding-top:var(--s2);padding-bottom:var(--s2)}
 .aboutpic label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+/* Settings → Appearance → Colour (15 Dec): swatches over names, four to a row; the chosen one ringed, not colour alone. */
+.swgrid{display:grid;gap:var(--s2)}
+.swgrid button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:76px;padding:var(--s2) 2px;border:0;border-radius:var(--r-ctl);background:none;color:var(--ink);font:inherit;font-size:var(--t-cap)}
+.swgrid .swatch{width:36px;height:36px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swgrid button.on .swatch{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
+.swgrid button.on{font-weight:600}
+.swgrid button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Body log → Period (15 Dec): the two weeks to the chosen day, each a 44px toggle with its weekday letter. */
+.pdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.pdays button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:48px;border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+.pdays button small{font-size:var(--t-over);color:var(--ink2)}
+.pdays button.on{background:var(--accent);color:var(--accent-ink)}
+.pdays button.on small{color:inherit}
+.pdays button.on b{text-decoration:underline;text-underline-offset:3px}
+/* Weight chart legend: the hatching of the period-day bands. */
+.legend{display:flex;align-items:center;gap:6px;color:var(--ink2)}
+.legend .hatch{display:inline-block;width:14px;height:10px;border-radius:2px;background:repeating-linear-gradient(45deg,var(--ink-3) 0 2px,transparent 2px 5px);opacity:.6}
+.legend .hatch{opacity:1;background:repeating-linear-gradient(45deg,var(--ink-3) 0 1.5px,transparent 1.5px 4.2px)}
+.pdays button.still{opacity:.55;cursor:default}

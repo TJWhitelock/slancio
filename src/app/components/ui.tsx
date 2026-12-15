@@ -201,7 +201,7 @@ let focusChoice: string | null = null;
 export function RadioGrid<T extends string | number>(p: {
   /** `off` options are shown but can't be picked, and the arrow keys pass over them. `aria`, when given, is read out
    *  instead of `l` (Schedule's "Wed" is read as "Wednesday"). */
-  items: readonly { v: T; l: string; off?: boolean; aria?: string }[];
+  items: readonly { v: T; l: string; off?: boolean; aria?: string; dot?: string }[];
   value: T | null;
   onPick: (v: T) => void;
   label: string;
@@ -209,6 +209,8 @@ export function RadioGrid<T extends string | number>(p: {
   className?: string;
   /** Lay the options out as chips that wrap onto more lines (for many or long options), not a grid. */
   wrap?: boolean;
+  /** An error or hint read with the group. */
+  describedBy?: string;
 }): ReactNode {
   const ref = useRef<HTMLDivElement>(null),
     n = p.items.length,
@@ -244,6 +246,7 @@ export function RadioGrid<T extends string | number>(p: {
       className={`${cls}${thumb ? ' thumb' : ''}`}
       role="radiogroup"
       aria-label={p.label}
+      aria-describedby={p.describedBy}
       style={
         p.wrap
           ? undefined
@@ -285,6 +288,7 @@ export function RadioGrid<T extends string | number>(p: {
             }}
             aria-label={it.aria}
           >
+            {it.dot ? <span className="swatch" style={{ background: it.dot }} aria-hidden="true" /> : null}
             {it.l}
           </button>
         );
@@ -458,30 +462,6 @@ export function Bar({ v, t, ok }: { v: number; t: number; ok?: boolean }): React
   return (
     <div className={`bar${(ok ?? v >= t) ? ' ok' : ''}`}>
       <b style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
-
-export function Chips<T extends string | number>(p: {
-  items: readonly { v: T; l: string }[];
-  value: T;
-  onPick: (v: T) => void;
-  label?: string;
-  scroll?: boolean;
-}): ReactNode {
-  return (
-    <div className={`chips${p.scroll ? ' scroll' : ''}`} role="group" aria-label={p.label}>
-      {p.items.map((it) => (
-        <button
-          type="button"
-          key={String(it.v)}
-          className={`chip${it.v === p.value ? ' on' : ''}`}
-          aria-pressed={it.v === p.value}
-          onClick={() => p.onPick(it.v)}
-        >
-          {it.l}
-        </button>
-      ))}
     </div>
   );
 }

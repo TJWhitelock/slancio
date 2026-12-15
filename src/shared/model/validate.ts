@@ -6,6 +6,7 @@ import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import { PROGRAMMES } from './programmes.ts';
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
+import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
 import { cleanIdeas } from './ideas.ts';
 import { cleanCoach } from './coach.ts';
@@ -50,6 +51,8 @@ type Obj = Record<string, unknown>;
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
 const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
+/** The festive colour (door 24, before festive mode, 15 Dec) is Berry again, in the same theme. */
+const OLD_LOOKS: Record<string, Look> = { festive: 'berry', festiveDark: 'night' };
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
 const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
@@ -226,9 +229,11 @@ export function cleanCfg(raw: unknown): Cfg {
   st.look =
     typeof s.look === 'string' && own(LOOKS, s.look)
       ? (s.look as Look)
-      : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
-        ? (OLD_COLOURS[s.accent] as Look)
-        : 'berry';
+      : typeof s.look === 'string' && own(OLD_LOOKS, s.look)
+        ? (OLD_LOOKS[s.look] as Look)
+        : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
+          ? (OLD_COLOURS[s.accent] as Look)
+          : 'berry';
   st.matchPhone = s.matchPhone !== false;
   st.taper = s.taper !== false;
   st.prog = typeof s.prog === 'string' && own(PROGRAMMES, s.prog) ? s.prog : '';
@@ -258,6 +263,14 @@ export function cleanCfg(raw: unknown): Cfg {
   // carry.ts).
   st.name = cleanName(s.name);
   if (s.lastName !== undefined) st.lastName = cleanName(s.lastName);
+  // Your own colour (15 Dec): a preset name or a hue in 15° steps; anything else is dropped (never CSS).
+  // Only over Berry or Night, as this version stores it: an older app that picks Sage keeps Sage (review S1).
+  const tint = cleanTint(s.tint);
+  if (tint && (st.look === 'berry' || st.look === 'night')) st.tint = tint;
+  // Sex (15 Dec): one of the three answers, or nothing.
+  if (s.sex === 'female' || s.sex === 'male' || s.sex === 'unsaid') st.sex = s.sex;
+  // Festive mode (15 Dec): on or off, or nothing (the default).
+  if (typeof s.festive === 'boolean') st.festive = s.festive;
   st.setup = cleanSetup(s.setup);
   // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
   const plans = cleanStoredPlans(s.studyPlans);

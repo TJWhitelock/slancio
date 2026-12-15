@@ -19,19 +19,7 @@ import {
   weekStats,
 } from './dated.ts';
 import { workoutOfBlock } from './weekplan.ts';
-import {
-  addD,
-  dayName,
-  diffD,
-  dow,
-  earlier,
-  fmtS,
-  later,
-  mins,
-  pad,
-  today,
-  wkStart,
-} from '../../shared/model/dates.ts';
+import { addD, diffD, dow, earlier, fmtS, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, SLOTS, blockIn, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
@@ -569,30 +557,6 @@ export function weeklyAvg(from: string, to: string): { d: string; v: number; n: 
       const a = m[k] ?? [];
       return { d: k, v: a.reduce((x, y) => x + y, 0) / a.length, n: a.length };
     });
-}
-
-/** Study hours still owed this week that have no slot left to cover them. */
-export function studyGap(date: string): { owed: number; free: string[] } | null {
-  if (!trackingOn(date).study) return null;
-  const st = weekStats(date),
-    owed = Math.max(0, st.studyTarget * 60 - st.study);
-  if (!(owed > 0) || st.ws !== wkStart(today())) return null;
-  let left = 0;
-  const free: string[] = [],
-    from = date > today() ? date : today();
-  for (let i = 0; i < 7; i++) {
-    const x = addD(st.ws, i);
-    if (x < from || readDay(x).off) continue;
-    const b = blocksFor(x),
-      rec = readDay(x);
-    for (const k of b.base) {
-      if (k.kind === 'study' && !b.skip[k.id] && !rec.t?.[k.id]) left += blockMinutes(k);
-      if (k.kind === 'free') free.push(`${dayName(dow(x))} ${k.s}–${k.e}`);
-    }
-    for (const k of b.extra) if (!k.done && k.kind === 'study') left += k.mins || 0;
-  }
-  if (left >= owed) return null;
-  return { owed: owed - left, free };
 }
 
 /** Reminders for Today: measurements, photos, lighter weeks and the plan's own cards. */

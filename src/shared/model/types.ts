@@ -3,13 +3,13 @@ import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
 import type { StudyPlan } from './studyplans.ts';
 import type { FoodTag } from './diet.ts';
+import type { Tint } from './tint.ts';
 
 export type { DocName, MonthName } from '../limits.ts';
 export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean), and the festive accent's light and dark
- *  (Phase J, unlocked by the Advent calendar's door 24). */
-export type Look = 'berry' | 'night' | 'sage' | 'ocean' | 'festive' | 'festiveDark';
+/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). The old festive pair loads as Berry or Night. */
+export type Look = 'berry' | 'night' | 'sage' | 'ocean';
 export type Off = 'Holiday' | 'Social event' | 'Sick day';
 
 export interface Block {
@@ -153,6 +153,14 @@ export interface Settings extends Record<NumSetting, number> {
   name?: string;
   /** The last name given on About you (15 Dec), shown with `name` in Settings and on You. '' when not given. */
   lastName?: string;
+  /** Your own colour (15 Dec): a preset (Blue, Violet, Rose, Graphite) or a hue; none for Berry and Sage,
+   *  which `look` holds. `look` stays the nearest palette for older apps. */
+  tint?: Tint;
+  /** Sex from About you (15 Dec): used by the calorie calculator and its floors (and, planned, whether the period
+   *  option is offered). Never assumed; plans from before it was asked set it in Settings. */
+  sex?: 'female' | 'male' | 'unsaid';
+  /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
+  festive?: boolean;
   /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as
    *  fully set up, with Planner on. */
   setup?: Setup;
@@ -209,7 +217,7 @@ export interface Cfg {
   coach?: unknown;
   /** Phase K: the personal trainer's answers (trainer.ts Answers), so the coach knows experience, aim and what to avoid. */
   trainer?: unknown;
-  /** Phase J: the Logbook's banked good weeks, this December's opened Advent doors, and the stamps and festive accent
+  /** Phase J: the Logbook's banked good weeks, this December's opened Advent doors, and the stamps
    *  kept for good (rewards.ts, cleaned by cleanRewards). Absent until something is banked or opened. */
   rewards?: Rewards;
   /** Phase L4: the exercise plan (exercise.ts ExercisePlan): the gym split chosen, "Your own" split and the cardio

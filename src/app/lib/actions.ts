@@ -19,7 +19,7 @@ import { words } from './words.ts';
 import { isFrozen } from './dated.ts';
 import * as wp from './weekplan.ts';
 import type { BlockInput } from './weekplan.ts';
-import { appearanceOf, CLASS_ID, lookFor, SLOTN } from '../../shared/model/defaults.ts';
+import { CLASS_ID, SLOTN } from '../../shared/model/defaults.ts';
 import type {
   Cfg,
   DocName,
@@ -32,6 +32,7 @@ import type {
   SetupArea,
   Slot,
 } from '../../shared/model/types.ts';
+import type { Tint } from '../../shared/model/tint.ts';
 import { clockOf, resetClock, setClock, startClock, stopClock, unstopClock } from './clock.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
@@ -54,7 +55,19 @@ import type { Diet, FoodTag } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
 import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
-import { cfg, docNames, fingerprint, hasPlan, monthDoc, readDay, resetPlan as resetPlanDoc, snapshot } from './docs.ts';
+import {
+  allDays,
+  cfg,
+  docNames,
+  fingerprint,
+  frozenDay,
+  hasPlan,
+  monthDoc,
+  readDay,
+  setPeriodMark,
+  resetPlan as resetPlanDoc,
+  snapshot,
+} from './docs.ts';
 import { activeGym, cap, classLabel, exDone, exFor, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
 import type { Choice, Length, Place } from '../../shared/model/programmes.ts';
@@ -344,6 +357,30 @@ export function setOff(v: Off | ''): void {
 export const togglePeriod = (): void => {
   if (!frozen()) day.togglePeriod(date());
 };
+/** Period tracking (15 Dec): one day of Body log's strip. */
+export const togglePeriodOn = (d: string): void => day.togglePeriod(d);
+/** "Period started" on a day: marks it, and gives back its Undo. Null on a day saved as it was (it can't change). */
+export function periodStarted(d: string): (() => string | undefined) | null {
+  if (frozenDay(d)) return null;
+  const was = !!readDay(d).period;
+  day.setPeriod(d, true);
+  return () => {
+    if (!was) day.setPeriod(d, false);
+    return undefined;
+  };
+}
+/** "Remove period days": every marked day, older days saved as they were included (period review, 15 Dec), with an
+ *  Undo that puts them back. */
+export function removePeriodDays(): () => string | undefined {
+  const gone = allDays().filter((d) => readDay(d).period === true);
+  for (const d of gone) setPeriodMark(d, false);
+  return () => {
+    for (const d of gone) setPeriodMark(d, true);
+    return undefined;
+  };
+}
+/** Whether any day is marked (for "Remove period days" in Settings, even with the switch off). */
+export const anyPeriodDays = (): boolean => allDays().some((d) => readDay(d).period === true);
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };
@@ -845,17 +882,8 @@ export function saveExam(name: string, date: string, shown?: string): void {
   if (cfg().settings.exam !== was) goalsCh.followExam();
 }
 export const savePlan = (start: string, weeks: number): void => plan.savePlan(start, weeks);
-export const setAppearance = (a: { look: Look; matchPhone: boolean }): void => plan.setAppearance(a);
+export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
-/** Phase J: door 24's "Use it now": the festive accent, in the theme already chosen, with Undo. */
-export function pickFestive(): void {
-  const s = cfg().settings;
-  undoable(['cfg'], 'Festive accent on', () =>
-    plan.setAppearance(lookFor(appearanceOf(s.look, s.matchPhone).theme, 'festive')),
-  );
-}
-/** Phase J: Settings' "Seasonal fun" switch (Today's seasonal card and the Advent calendar). */
-export const toggleSeasonal = (): void => plan.toggleShow('seasonal');
 export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
 
 /* ----- Phase L2: the short set-up and each area's own ----- */
@@ -910,6 +938,8 @@ export function hideSetupNudge(): void {
 }
 /** The name shown on You. */
 export const setName = (first: string, last = ''): void => plan.setName(first, last);
+export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
+export const setFestive = (on: boolean): void => plan.setFestive(on);
 /** Settings → Diet: the diet type, from today, with Undo. The ideas follow it. */
 export function setDietType(d: Diet): void {
   const r = setDiet(cfg(), d, today());

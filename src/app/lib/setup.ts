@@ -16,6 +16,8 @@ export interface SetupAnswers {
   name: string;
   /** The last name from About you (15 Dec). */
   lastName?: string;
+  /** Sex from About you (15 Dec). */
+  sex?: 'female' | 'male' | 'unsaid';
   /** What to track. An area switched off adds nothing to the plan. */
   track: Track;
   /** Phase L2: the Planner area (the week's times). Off: no waking, bedtime or work on the schedule. */
@@ -184,6 +186,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     // Phase L2: the name, and each area chosen still to set up on its own tab (Planner on Plan week).
     name: cleanName(a.name),
     ...(a.lastName ? { lastName: cleanName(a.lastName) } : {}),
+    ...(a.sex ? { sex: a.sex } : {}),
     setup: { todo: chosenAreas(a), planner: a.planner, nudge: true },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
@@ -283,7 +286,8 @@ export const AIM: Record<Aim, { x: number; l: string }> = {
 
 /**
  * Starting targets from the Mifflin-St Jeor estimate of resting energy, times activity, adjusted for the aim.
- * Calories never go below the resting estimate. Protein is about 1.6 g per kg, fat about 30% of calories,
+ * Calories never go below the resting estimate; to lose, never more than 600 under maintenance nor under 1,400
+ * (women) / 1,900 (men, and Prefer not to say), unless maintenance itself is lower. Protein is about 1.6 g per kg, fat about 30% of calories,
  * carbs the rest, fibre 30 g (the UK guideline for adults). Returns null if the numbers are out of range.
  */
 export function suggestTargets(b: BodyIn): Suggested | null {
@@ -297,7 +301,15 @@ export function suggestTargets(b: BodyIn): Suggested | null {
   const tdee = bmr * ACTIVITY[b.activity].x;
   const r50 = (n: number) => Math.round(n / 50) * 50,
     r5 = (n: number) => Math.round(n / 5) * 5;
-  const kcal = Math.max(r50(tdee * AIM[b.aim].x), Math.ceil(bmr / 50) * 50);
+  // Never below resting energy. Losing: never more than 600 kcal under maintenance, nor under the default floor
+  // (nutrition reference, agreed rules: 1,400 for women, 1,900 for men and "Prefer not to say"; design choices built
+  // on the NHS 12-week plan), which itself never goes above maintenance (review, 15 Dec: a floor is no surplus).
+  const up50 = (n: number) => Math.ceil(n / 50) * 50;
+  const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee));
+  const kcal =
+    b.aim === 'lose'
+      ? Math.max(r50(tdee * AIM.lose.x), up50(bmr), up50(tdee - 600), floor)
+      : Math.max(r50(tdee * AIM[b.aim].x), up50(bmr));
   const protein = r5(b.weight * 1.6),
     fat = r5((kcal * 0.3) / 9);
   const carbs = Math.max(0, r5((kcal - protein * 4 - fat * 9) / 4));

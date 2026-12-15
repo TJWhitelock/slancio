@@ -73,6 +73,7 @@ describe('your full name', () => {
         first: 'Robin',
         last: 'Kerr',
         handle: 'robin_kerr',
+        sex: 'male',
         areas: { exercise: true, study: false, diet: false, planner: false },
         pic: null,
       },

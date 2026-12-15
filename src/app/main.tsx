@@ -9,6 +9,7 @@ import { applyLook } from './lib/theme.ts';
 import { startSharing } from './lib/sharecard.ts';
 import { watchKeyboard } from './lib/keyboard.ts';
 import './styles.css';
+import './festive/festive.css';
 
 if (window.top !== window.self) {
   document.body.textContent = 'This page cannot be shown inside another site.';

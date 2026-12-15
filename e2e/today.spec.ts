@@ -124,14 +124,14 @@ test('the tabs are Home, Health, Study and You (13 Dec), with the initial as You
   await expect(me).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
   expect(page.url()).toMatch(/#you$/);
-  // Settings is the gear, with a way back to You; Done gives the focus back to the gear.
+  // Settings is the gear, with a way back to You, which gives the focus back to the gear (no Done since 15 Dec).
   await page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await expect(page.locator('#tabs')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
   await page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
   // Each tab opens its screen, and old links still work: Home now opens Today.
   await goTab(page, 'Exercise');

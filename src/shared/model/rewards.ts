@@ -2,7 +2,7 @@
 //   weeks   the Logbook's banked good weeks (their Mondays). Once banked a week stays counted, so the total never
 //           drops, even if a tick is taken off later.
 //   advent  this December's opened Advent doors, tied to their year so last December's never show as opened.
-//   kept    things earned for good: the Advent stamps ("advent-2026-robin") and the festive accent ("festive"). They
+//   kept    things earned for good: the Advent stamps ("advent-2026-robin"); an old "festive" id is ignored. They
 //           outlast the year's doors, so a stamp from last December is still in the Logbook after the next one starts.
 // These helpers live here, not in the app, because validate.ts (which the Worker shares) cleans cfg.rewards with them.
 // logbook.ts and seasons.ts hand the week and door helpers on to the app under their old names.
@@ -89,7 +89,7 @@ export interface Rewards {
   advent?: SavedDoors | Newer;
   kept?: string[];
 }
-/** Kept ids: short lower-case words and dashes ("festive", "advent-2026-robin"). */
+/** Kept ids: short lower-case words and dashes ("advent-2026-robin"). */
 const KEPT_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const MAX_KEPT = 400;
 /** A newer version's part is kept only up to this size: anything bigger can't be one this app would have written. */

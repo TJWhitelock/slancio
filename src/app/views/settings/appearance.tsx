@@ -1,39 +1,28 @@
-// Settings → Appearance (review V7): Theme (Auto follows the phone, Light, Dark) and Accent (Berry, Sage). They are
-// stored in the old two fields (look and matchPhone; see appearanceOf and lookFor), so older backups load the same.
+// Settings → Appearance (review V7): Theme (Auto follows the phone, Light, Dark) and Colour. Berry and Sage
+// are stored in the old two fields (look and matchPhone; see appearanceOf and lookFor), so older backups load the
+// same; Blue, Violet, Rose, Graphite and More colours (15 Dec) are `tint`, over Berry's palette.
+import { FestiveSwitch } from '../../festive/Festive.tsx';
 import type { ReactNode } from 'react';
-import { type Accent, appearanceOf, LOOKS, lookFor, type Theme } from '../../../shared/model/defaults.ts';
+import { appearanceOf, LOOKS, lookFor } from '../../../shared/model/defaults.ts';
+import { type Choice, choiceNow, colourName, moreColours, pick, THEMES } from '../../lib/appearance.ts';
 import { cfg } from '../../lib/docs.ts';
-import { currentLook } from '../../lib/theme.ts';
-import { festiveUnlocked } from '../../lib/rewards.ts';
-import * as A from '../../lib/actions.ts';
-import { ChoiceRows, RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { currentLook, lookTokens } from '../../lib/theme.ts';
+import { RadioGrid } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 
-const THEMES: { v: Theme; l: string }[] = [
-  { v: 'auto', l: 'Auto' },
-  { v: 'light', l: 'Light' },
-  { v: 'dark', l: 'Dark' },
-];
-const ACCENTS: { v: Accent; l: string }[] = [
-  { v: 'berry', l: 'Berry' },
-  { v: 'sage', l: 'Sage' },
-  { v: 'festive', l: 'Festive' },
-];
-/** The accents on offer: Festive once the Advent calendar's door 24 has been opened (or while it is in use). */
-const accents = (now: Accent): typeof ACCENTS =>
-  ACCENTS.filter((x) => x.v !== 'festive' || now === 'festive' || festiveUnlocked());
-
-/** "Berry · Auto": the hub row's value. */
-export function appearanceText(): string {
-  const s = cfg().settings,
-    a = appearanceOf(s.look, s.matchPhone);
-  return `${ACCENTS.find((x) => x.v === a.accent)?.l ?? ''} · ${THEMES.find((x) => x.v === a.theme)?.l ?? ''}`;
-}
-
+export { appearanceText } from '../../lib/appearance.ts';
 export function Appearance(): ReactNode {
   const s = cfg().settings,
-    a = appearanceOf(s.look, s.matchPhone);
-  const set = (theme: Theme, accent: Accent): void => A.setAppearance(lookFor(theme, accent));
+    theme = appearanceOf(s.look, s.matchPhone).theme,
+    now = choiceNow(),
+    dark = LOOKS[currentLook()].dark;
+  // Each swatch shows its colour as it looks on screen now (light or dark).
+  const dot = (c: Choice): string =>
+    c === 'berry' || c === 'sage'
+      ? (LOOKS[lookFor(dark ? 'dark' : 'light', c).look].tokens.accent ?? '')
+      : (lookTokens(dark ? 'night' : 'berry', c).accent ?? '');
+  const main: readonly Choice[] = ['berry', 'sage', 'blue', 'violet', 'rose', 'graphite'];
+  const all: { v: Choice; l: string }[] = [...main.map((v) => ({ v, l: colourName(v) })), ...moreColours()];
   return (
     <>
       <NavBar title="Appearance" />
@@ -41,28 +30,23 @@ export function Appearance(): ReactNode {
         <h2 className="over" id="ap-theme">
           Theme
         </h2>
-        <RadioGrid items={THEMES} value={a.theme} onPick={(v) => set(v, a.accent)} label="Theme" />
-        {a.theme === 'auto' ? <small className="foot">Light or dark, as your phone is.</small> : null}
+        <RadioGrid items={THEMES} value={theme} onPick={(v) => pick(v, now)} label="Theme" />
+        {theme === 'auto' ? <small className="foot">Light or dark, as your phone is.</small> : null}
       </section>
+      <FestiveSwitch />
       <section className="sgroup" aria-labelledby="ap-accent">
         <h2 className="over" id="ap-accent">
-          Accent
+          Colour
         </h2>
-        <ChoiceRows label="Accent" className="group">
-          {accents(a.accent).map((x) => {
-            // The swatch shows the accent as it looks on screen now (light or dark).
-            const L = LOOKS[lookFor(LOOKS[currentLook()].dark ? 'dark' : 'light', x.v).look];
-            return (
-              <RowBtn
-                key={x.v}
-                title={x.l}
-                lead={<span className="swatch" style={{ background: L.tokens.accent }} aria-hidden="true" />}
-                checked={a.accent === x.v}
-                onClick={() => set(a.theme, x.v)}
-              />
-            );
-          })}
-        </ChoiceRows>
+        {/* One grid (owner, 15 Dec): the presets first, then the rest, each one tap. */}
+        <RadioGrid
+          items={all.map((x) => ({ ...x, dot: dot(x.v) }))}
+          value={all.some((x) => x.v === now) ? now : null}
+          onPick={(v) => pick(theme, v)}
+          label="Colour"
+          cols={4}
+          className="swgrid"
+        />
       </section>
     </>
   );

@@ -26,6 +26,9 @@
 // - 9 (the first run's follow-ups): the set-up dated in the plan's history (a day doesn't count an area still to set up,
 //   and keeps that figure once it is; dated.ts waitingOn). An older app keeps the set-up but drops those entries.
 // - 10: the last name (Settings → Your name, 15 Dec). Its own format, as a format 9 build may already be on staging.
+// - 11: your own colour (Settings → Appearance, 15 Dec): `tint`, with `look` kept as the nearest palette.
+// - 12: sex, from About you (15 Dec).
+// - 13: festive mode's switch (15 Dec).
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -56,7 +59,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 10;
+export const FMT = 13;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -65,7 +68,10 @@ export const FMT_I = 1,
   FMT_L2 = 7,
   FMT_L3 = 8,
   FMT_FU = 9,
-  FMT_LN = 10;
+  FMT_LN = 10,
+  FMT_TINT = 11,
+  FMT_SEX = 12,
+  FMT_FESTIVE = 13;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -109,6 +115,9 @@ export const OWNED: readonly Owned[] = [
   set('setup', FMT_L2, { dated: true }),
   set('work', FMT_L3, { dated: true }),
   set('lastName', FMT_LN),
+  set('tint', FMT_TINT),
+  set('sex', FMT_SEX),
+  set('festive', FMT_FESTIVE),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
@@ -272,9 +281,6 @@ function carryPlan(
 /** The items' owned parts (OWNED_ITEMS), put back where the same item comes back without them. */
 function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly string[]): void {
   const st = isObj(stored.settings) ? stored.settings : {};
-  // The production app reads a festive look as the default (berry): the look unlocked stays.
-  if (keys.includes('look') && (st.look === 'festive' || st.look === 'festiveDark') && out.settings.look === 'berry')
-    out.settings.look = st.look;
   const meal = ['meal.allergens', 'meal.has'].filter((k) => keys.includes(k)),
     fields = (k: string): string[] => (k === 'meal.allergens' ? ['allergens', 'none'] : ['has']);
   if (meal.length && isObj(out.meals) && isObj(stored.meals)) {

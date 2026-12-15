@@ -1,6 +1,7 @@
 // Settings, opened from the gear in the You tab's top bar (the owner's navigation, 11 Dec): one row per area, each
 // opening the one page with all its settings (combined review, 14 Dec), then the app, your data, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
 // lib/ui.ts. Pick a programme, meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
+import { SEX_NAMES } from '../../components/sheets/settings.tsx';
 import type { ReactNode } from 'react';
 import { RowBtn } from '../../components/ui.tsx';
 import { SettingsBar } from '../../components/NavBar.tsx';
@@ -17,7 +18,6 @@ import {
   Repeat,
   Shield,
   Sliders,
-  Sparkle,
   User,
   Utensils,
 } from '../../components/icons.tsx';
@@ -54,8 +54,6 @@ import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
 import { AdventPage } from '../Advent.tsx';
 import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
-import { seasonalOn } from '../../lib/rewards.ts';
-import * as A from '../../lib/actions.ts';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { DietType } from './diet.tsx';
@@ -91,27 +89,6 @@ function SheetRow(p: { title: string; icon: ReactNode; value: string; sheet: She
   );
 }
 /** A switch in place, with its icon. */
-function SwitchRow(p: { id: string; title: string; sub?: string; icon: ReactNode; on: boolean; flip: () => void }) {
-  return (
-    <button
-      type="button"
-      className="row rowb"
-      role="switch"
-      aria-checked={p.on}
-      aria-describedby={p.sub ? `${p.id}-d` : undefined}
-      onClick={p.flip}
-    >
-      <span className="lead">
-        <Tile>{p.icon}</Tile>
-      </span>
-      <span className="lbl">
-        <span className="what">{p.title}</span>
-        {p.sub ? <small id={`${p.id}-d`}>{p.sub}</small> : null}
-      </span>
-      <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
-    </button>
-  );
-}
 
 /** The rows' values: short, and only what is true now. */
 function values(): Record<string, string> {
@@ -165,15 +142,6 @@ function Hub(): ReactNode {
           opener="calendar"
           onClick={() => openSheet({ k: 'calendar' })}
         />
-        {/* Phase J: Today's seasonal card and the Advent calendar. Anything already earned stays in the Logbook. */}
-        <SwitchRow
-          id="st-seasonal"
-          title="Seasonal fun"
-          sub="Advent calendar and seasonal games"
-          icon={<Sparkle />}
-          on={seasonalOn()}
-          flip={A.toggleSeasonal}
-        />
       </Group>
       <Group id="st-data" title="Your data">
         <SheetRow
@@ -182,6 +150,13 @@ function Hub(): ReactNode {
           value={fullName(cfg(), social.me?.name) || 'Not set'}
           sheet={{ k: 'setting', key: 'name' }}
           opener="set-name"
+        />
+        <SheetRow
+          title="Sex"
+          icon={<User />}
+          value={c.settings.sex ? SEX_NAMES[c.settings.sex] : 'Not set'}
+          sheet={{ k: 'setting', key: 'sex' }}
+          opener="set-sex"
         />
         {/* Delete all my data lives in Backup, export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />

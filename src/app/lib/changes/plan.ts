@@ -31,6 +31,7 @@ import { historyOf } from '../../../shared/model/history.ts';
 import { dropSplit } from '../../../shared/model/exerciseplan.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
 import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
+import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
 import { ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { cleanHas, type FoodTag } from '../../../shared/model/diet.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
@@ -123,11 +124,17 @@ export function setPlanWeeks(n: number): void {
   save('cfg');
 }
 /** Settings → Appearance: the palette and whether it follows the phone, saved together (see lookFor). */
-export function setAppearance(a: { look: Look; matchPhone: boolean }): void {
+/** The theme and colour. `tint` (15 Dec) is a preset or your own hue; none for Berry and Sage, which `look`
+ *  holds. With a tint, `look` is Berry's (or Night), so an older app shows Berry. */
+export function setAppearance(a: { look: Look; matchPhone: boolean; tint?: Tint }): void {
   const s = cfg().settings;
   if (!Object.hasOwn(LOOKS, a.look)) return;
+  const tint = cleanTint(a.tint);
+  if (s.look === a.look && s.matchPhone === (a.matchPhone === true) && s.tint === tint) return;
   s.look = a.look;
   s.matchPhone = a.matchPhone === true;
+  if (tint) s.tint = tint;
+  else delete s.tint;
   save('cfg');
 }
 export function setTaper(on: boolean): void {
@@ -228,6 +235,20 @@ export function setName(first: string, last = ''): void {
   s.name = f;
   // Only when it changed: an older copy waiting for the account's last name keeps waiting for it (review nit 9).
   if ((s.lastName ?? '') !== l) s.lastName = l;
+  save('cfg');
+}
+/** Festive mode's switch (15 Dec): not dated, as it changes no figure. */
+export function setFestive(on: boolean): void {
+  const s = cfg().settings;
+  if (s.festive === on) return;
+  s.festive = on;
+  save('cfg');
+}
+/** Sex (15 Dec), set or changed in Settings: one of the three answers. */
+export function setSex(v: 'female' | 'male' | 'unsaid'): void {
+  const s = cfg().settings;
+  if ((v !== 'female' && v !== 'male' && v !== 'unsaid') || s.sex === v) return;
+  s.sex = v;
   save('cfg');
 }
 /** Phase L2: the weigh-in days, from today (Today's weigh-in row shows only with some). */

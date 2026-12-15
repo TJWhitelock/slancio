@@ -89,6 +89,8 @@ const LIGHT = {
   line: '#e6e2d9',
   bar: '#f6f4ef',
   ...LIGHT_STATUS,
+  // The day ring's plan part is fixed, not the accent (colours, 15 Dec): area colours never change with your colour.
+  plan: '#a8235a',
   train: '#c9541f',
   eat: '#2a7f62',
   move: '#2f5bc7',
@@ -106,6 +108,7 @@ const DARK = {
   line: '#2a2730',
   bar: '#0e0d10',
   ...DARK_STATUS,
+  plan: '#f07aa6',
   train: '#f08a5d',
   eat: '#4cc29a',
   move: '#6f95f2',
@@ -118,28 +121,25 @@ export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; t
     name: 'Berry',
     dark: false,
     partner: 'night',
-    tokens: { ...LIGHT, accent: '#a8235a', 'accent-ink': '#ffffff', 'accent-soft': '#f6e3eb', plan: '#a8235a' },
+    tokens: { ...LIGHT, accent: '#a8235a', 'accent-ink': '#ffffff', 'accent-soft': '#f6e3eb' },
   },
   night: {
     name: 'Night',
     dark: true,
     partner: 'berry',
-    tokens: { ...DARK, accent: '#f07aa6', 'accent-ink': '#1a0710', 'accent-soft': '#3a1f2c', plan: '#f07aa6' },
+    tokens: { ...DARK, accent: '#f07aa6', 'accent-ink': '#1a0710', 'accent-soft': '#3a1f2c' },
   },
   sage: {
     name: 'Sage',
     dark: false,
     partner: 'ocean',
-    // A mustard eat: the green accent is also the day ring's plan part, and the two must not look alike. Train moves
-    // from orange to red, so it stays a different colour from the mustard.
+    // Area colours are fixed in every palette since 15 Dec (the accent is no longer the ring's plan part), so Sage no
+    // longer moves Exercise to red (it matched the error colour) or Nutrition to mustard.
     tokens: {
       ...LIGHT,
       accent: '#2f6b4f',
       'accent-ink': '#ffffff',
       'accent-soft': '#e1efe7',
-      plan: '#2f6b4f',
-      train: '#b8322a',
-      eat: '#9c7a22',
       // Done is teal, not green, so a ticked row never looks like the green accent (F review r1a #5).
       good: '#0a6b7a',
       'good-soft': '#dcedf0',
@@ -149,46 +149,14 @@ export const LOOKS: Record<Look, { name: string; dark: boolean; partner: Look; t
     name: 'Ocean',
     dark: true,
     partner: 'sage',
-    // Sage dark (review 3.2). As in Sage light, eat is mustard and train red, so neither looks like the green plan part.
+    // Sage dark (review 3.2), with the fixed area colours (15 Dec).
     tokens: {
       ...DARK,
       accent: '#6fcf9c',
       'accent-ink': '#0b2a1a',
       'accent-soft': '#1c3327',
-      plan: '#6fcf9c',
-      train: '#f07a70',
-      eat: '#d6b34e',
       good: '#4cc9dc',
       'good-soft': '#13353b',
-    },
-  },
-  // Phase J: the festive accent, unlocked by the Advent calendar's door 24. Gold over Berry's neutrals; train moves to
-  // red (as in Sage), so the gold plan part and train stay different colours on the day ring.
-  festive: {
-    name: 'Festive',
-    dark: false,
-    partner: 'festiveDark',
-    tokens: {
-      ...LIGHT,
-      accent: '#7d5c00',
-      'accent-ink': '#ffffff',
-      // A cool cream, so the accent's soft rows (the "next" row) never look like a warning's (J-int r1b #5).
-      'accent-soft': '#e9eed9',
-      plan: '#7d5c00',
-      train: '#b8322a',
-    },
-  },
-  festiveDark: {
-    name: 'Festive dark',
-    dark: true,
-    partner: 'festive',
-    tokens: {
-      ...DARK,
-      accent: '#e6c15a',
-      'accent-ink': '#241a00',
-      'accent-soft': '#2d2f1a',
-      plan: '#e6c15a',
-      train: '#f07a70',
     },
   },
 };
@@ -199,8 +167,7 @@ export function effectiveLook(look: Look, matchPhone: boolean, phoneDark: boolea
 
 /** Settings → Appearance: Auto follows the phone. */
 export type Theme = 'auto' | 'light' | 'dark';
-/** Festive is Phase J's, offered once door 24 of the Advent calendar has been opened. */
-export type Accent = 'berry' | 'sage' | 'festive';
+export type Accent = 'berry' | 'sage';
 /**
  * The theme and accent a saved look stands for. A dark palette (Night, Ocean) was dark whatever the phone did, even
  * with Match my phone on, so it reads as Dark; a light one reads as Auto with Match my phone on, and Light without.
@@ -208,13 +175,12 @@ export type Accent = 'berry' | 'sage' | 'festive';
 export function appearanceOf(look: Look, matchPhone: boolean): { theme: Theme; accent: Accent } {
   return {
     theme: LOOKS[look].dark ? 'dark' : matchPhone ? 'auto' : 'light',
-    accent:
-      look === 'sage' || look === 'ocean' ? 'sage' : look === 'festive' || look === 'festiveDark' ? 'festive' : 'berry',
+    accent: look === 'sage' || look === 'ocean' ? 'sage' : 'berry',
   };
 }
 /** What to save for a theme and accent: the same two fields as before, so older apps and backups read it too. */
 export function lookFor(theme: Theme, accent: Accent): { look: Look; matchPhone: boolean } {
-  const light: Look = accent === 'sage' ? 'sage' : accent === 'festive' ? 'festive' : 'berry';
+  const light: Look = accent === 'sage' ? 'sage' : 'berry';
   return theme === 'dark'
     ? { look: LOOKS[light].partner, matchPhone: false }
     : { look: light, matchPhone: theme === 'auto' };

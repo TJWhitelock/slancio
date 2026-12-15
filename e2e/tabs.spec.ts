@@ -418,6 +418,7 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
   // The first run's one screen (14 Dec), filled in...
   await page.getByLabel('First name').fill('Alexandria');
   await page.getByLabel('Last name').fill('Montgomery-Smith');
+  await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await fits('About you');

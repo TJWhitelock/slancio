@@ -2,18 +2,16 @@
 // page (doors, then a short game, then what is behind the door). Doors open by date only, never by how the plan is
 // going; a missed door stays openable to the end of December, and an opened one can be played again. Nothing nags:
 // the card shows only while today's door is still shut (and from 26 to 31 December only while doors are left to open),
-// and "Seasonal fun" in Settings switches all of it off.
+// and it shows while festive mode is on (Settings › Appearance, December only).
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Game, GAME_NAMES, howTo } from '../components/Games.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { RowBtn } from '../components/ui.tsx';
 import * as A from '../lib/actions.ts';
-import { festiveUnlocked, openAdventDoor, openedDoors, seasonalOn } from '../lib/rewards.ts';
+import { openAdventDoor, openedDoors, seasonalOn } from '../lib/rewards.ts';
 import { adventDoors, adventYear, type Door, doorContent, londonDate, type Reward, seasonOn } from '../lib/seasons.ts';
 import { back, dropDoor, go, showDoor, ui } from '../lib/ui.ts';
 import { today } from '../../shared/model/dates.ts';
-import { appearanceOf } from '../../shared/model/defaults.ts';
-import { cfg } from '../lib/docs.ts';
 
 /** Today's door (1 to 25) in December, by the London date. */
 export const doorToday = (now: Date): number => Number(londonDate(now).slice(8, 10));
@@ -64,8 +62,6 @@ function behind(r: Reward): string {
       return 'a festive fun fact';
     case 'challenge':
       return 'a mini-challenge';
-    case 'accent':
-      return 'the festive accent colour';
     case 'treat':
       return 'Christmas Day’s treat';
   }
@@ -84,7 +80,7 @@ export function AdventPage(): ReactNode {
   useEffect(() => {
     if (showing.endsWith('reward')) head.current?.focus({ preventScroll: true });
   }, [showing]);
-  // A door that can't be played (still to come, the calendar shut, or Seasonal fun off) shows the doors, or what is
+  // A door that can't be played (still to come, the calendar shut, or festive mode off) shows the doors, or what is
   // said instead: its address goes too, so the first Back leaves the calendar (J-int r2 nit 1).
   const playable =
     shown !== null &&
@@ -94,13 +90,14 @@ export function AdventPage(): ReactNode {
   useEffect(() => {
     if (shown !== null && !playable) dropDoor();
   });
-  if (!seasonalOn())
+  // Festive mode switched off (in December; from January the calendar says when it opens again).
+  if (!seasonalOn() && openedDoors(now) !== null)
     return (
       <>
         <NavBar title="Advent calendar" />
         <div className="callout">
-          <p>Seasonal fun is switched off.</p>
-          <button type="button" className="btn tonal sm" onClick={A.toggleSeasonal}>
+          <p>Festive mode is off.</p>
+          <button type="button" className="btn tonal sm" onClick={() => A.setFestive(true)}>
             Switch it on
           </button>
         </div>
@@ -225,7 +222,7 @@ function doorEmoji(r: Reward): string {
 }
 
 /** What is behind a door. Never a lesson: a stamp, a vegetarian meal idea, a bit of festive trivia, an optional
- *  mini-challenge, the festive accent, or Christmas Day's treat. */
+ *  mini-challenge, or Christmas Day's treat. */
 function RewardCard({ door }: { door: Door }): ReactNode {
   const r = door.reward;
   const body = ((): { over: string; title: string; line?: string; small?: string; action?: ReactNode } => {
@@ -239,20 +236,6 @@ function RewardCard({ door }: { door: Door }): ReactNode {
         return { over: 'Festive fun fact', title: r.text };
       case 'challenge':
         return { over: 'A mini-challenge, if you fancy it', title: r.text };
-      case 'accent': {
-        const on = appearanceOf(cfg().settings.look, cfg().settings.matchPhone).accent === 'festive';
-        return {
-          over: 'Unlocked',
-          title: r.label,
-          line: 'Gold, for the season. It’s in Settings › Appearance.',
-          action:
-            festiveUnlocked() && !on ? (
-              <button type="button" className="btn sm" onClick={A.pickFestive}>
-                Use it now
-              </button>
-            ) : null,
-        };
-      }
       case 'treat':
         return { over: r.label, title: r.text };
     }

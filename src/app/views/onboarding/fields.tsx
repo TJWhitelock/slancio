@@ -1,6 +1,7 @@
 // Inputs used only by the setup questions.
 import { useEffect, useState, type ReactNode } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
+import { cfg } from '../../lib/docs.ts';
 import { ACTIVITY, AIM, suggestTargets, type Activity, type Aim, type BodyIn } from '../../lib/setup.ts';
 import { ChoiceField } from '../../components/pickers.tsx';
 import { InfoButton } from '../../components/sheets/about.tsx';
@@ -83,9 +84,9 @@ export function Num({
  *  typed into it is kept. */
 function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): string[] {
   return [
-    'Fill in age, height and weight to see a suggestion. Sex is used only for the formula.',
+    'Fill in age, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
     kcal
-      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, multiplied for your activity${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate.`
+      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, multiplied for your activity${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. To lose fat, they stay within 600 kcal of that, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
       : '',
     'Protein is about 1.6 g per kg of body weight, a common target when lifting weights.',
     'These numbers are used only for this sum and are not saved. It is an estimate, not medical advice.',
@@ -101,7 +102,16 @@ export function Suggest({
   /** Calories shown: off for protein only, when the sum still runs but only its grams are shown. */
   kcal?: boolean;
 }): ReactNode {
-  const [b, setB] = useState<BodyIn>({ sex: '', age: 0, height: 0, weight: 0, activity: 'light', aim: 'keep' });
+  // Sex is asked once, in About you (15 Dec): known, it isn't asked again here.
+  const known = cfg().settings.sex;
+  const [b, setB] = useState<BodyIn>({
+    sex: known ?? '',
+    age: 0,
+    height: 0,
+    weight: 0,
+    activity: 'light',
+    aim: 'keep',
+  });
   const r = suggestTargets(b);
   const sel = <K extends 'sex' | 'activity' | 'aim'>(k: K, label: string, opts: [BodyIn[K], string][]) => (
     <ChoiceField
@@ -118,11 +128,13 @@ export function Suggest({
         <InfoButton title="How this is worked out" lines={howWorkedOut(kcal, r)} />
       </div>
       <div className="grid2">
-        {sel('sex', 'Sex', [
-          ['female', 'Female'],
-          ['male', 'Male'],
-          ['unsaid', 'Prefer not to say'],
-        ])}
+        {known
+          ? null
+          : sel('sex', 'Sex', [
+              ['female', 'Female'],
+              ['male', 'Male'],
+              ['unsaid', 'Prefer not to say'],
+            ])}
         <Num blank label="Age" value={b.age} onChange={(v) => setB({ ...b, age: v })} max={120} />
         <Num blank label="Height (cm)" value={b.height} onChange={(v) => setB({ ...b, height: v })} max={250} />
         <Num

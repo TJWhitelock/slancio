@@ -54,8 +54,6 @@ export const Target = (): ReactNode => (
     <circle cx="12" cy="12" r="5" />
   </Svg>
 );
-/** Goals: a flag (Lucide's flag shape). */
-export const Flag = (): ReactNode => <Svg d="M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1" />;
 export const Repeat = (): ReactNode => (
   <Svg d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
 );
@@ -100,23 +98,6 @@ export const Basket = (): ReactNode => (
     <circle cx="19" cy="21" r="1" />
   </Svg>
 );
-export const Clipboard = (): ReactNode => (
-  <Svg d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01">
-    <rect x="8" y="2" width="8" height="4" rx="1" />
-  </Svg>
-);
-/** Phase J: Settings' "Seasonal fun" row. */
-export const Sparkle = (): ReactNode => (
-  <Svg d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3v4M17 5h4M5 17v4M3 19h4" />
-);
-/* Phase L2, the Settings groups: Lucide's heart, footprints, moon and user (ISC licence). */
-export const Heart = (): ReactNode => (
-  <Svg d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z" />
-);
-export const Footprints = (): ReactNode => (
-  <Svg d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0zM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0zM16 17h4M4 13h4" />
-);
-export const Moon = (): ReactNode => <Svg d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />;
 export const User = (): ReactNode => (
   <Svg d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2">
     <circle cx="12" cy="7" r="4" />
@@ -137,7 +118,6 @@ export const Grip = (): ReactNode => (
     <circle cx="15" cy="18" r="1.4" />
   </svg>
 );
-export const MoveDay = (): ReactNode => <Svg d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />;
 /** The top bar's shortcuts (the owner's navigation, 11 Dec): Settings, workout history, the cardio plan. */
 /** Settings: a cog, a toothed ring round a circle (Lucide's settings, ISC licence). Rays round a circle read as a sun
  *  or a light and dark switch (owner, 12 Dec). */

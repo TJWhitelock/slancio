@@ -5,10 +5,11 @@ import type { ReactNode } from 'react';
 import type { FoodTrack, SetupArea, Track as TrackSetting } from '../../../shared/model/types.ts';
 import { areaOn, SETUP_AREAS } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
+import { periodOffered, periodOn } from '../../lib/period.ts';
 import * as A from '../../lib/actions.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { RowBtn } from '../../components/ui.tsx';
-import { openSheet } from '../../lib/ui.ts';
+import { openSheet, toast } from '../../lib/ui.ts';
 import { planValue } from '../../components/sheets/settings.tsx';
 
 /** The four areas, with what each brings. */
@@ -119,6 +120,27 @@ export function Track(): ReactNode {
         <AreaChoices on={on} set={A.setArea} />
         <h2 className="over">Also track</h2>
         <MoreChoices t={c.settings.track} set={A.setTrack} />
+        {/* Period days (15 Dec): offered when Sex is Female (or once on, to switch off). Its one home is Body log. */}
+        {periodOffered() ? (
+          <ul className="rows">
+            <SwitchRow
+              id="period"
+              t="Period days"
+              d="Kept on your account. Whoever runs Slancio can see its data."
+              on={periodOn()}
+              flip={() => A.toggleShow('period')}
+            />
+          </ul>
+        ) : null}
+        {A.anyPeriodDays() ? (
+          <button
+            type="button"
+            className="btn text sm self-start"
+            onClick={() => toast('Period days removed', A.removePeriodDays())}
+          >
+            Remove period days
+          </button>
+        ) : null}
         {/* What switching off does to your data (kept: review r1). */}
         <small>Nothing is deleted: switch it back on and it is all still there.</small>
       </section>
