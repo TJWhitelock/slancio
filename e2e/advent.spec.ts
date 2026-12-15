@@ -264,9 +264,15 @@ test('Festive mode off hides Today’s card and You’s Advent row; on again, th
   // Back on: You's Advent row, and the stamp earned is still behind door 9. (Settings is You's gear.)
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('button', { name: /^Appearance/ }).tap();
-  await page.getByRole('switch', { name: 'Festive mode' }).tap();
-  await page.getByRole('button', { name: 'Back to Settings' }).tap();
-  await page.getByRole('button', { name: 'Back to You' }).tap();
+  const on = page.getByRole('switch', { name: 'Festive mode' });
+  await expect(on).toHaveAttribute('aria-checked', 'false');
+  await on.tap();
+  // Saved before leaving (a slower phone, or the CI runner, can be a moment behind the tap).
+  await expect(on).toHaveAttribute('aria-checked', 'true');
+  // Straight to You by its address (the Back buttons are nav.spec's; on the CI runner the second Back could land
+  // before Settings had come back).
+  await page.goto('/#you');
+  await expect(page.locator('#app.v-you')).toBeVisible();
   await page.getByRole('button', { name: /^Advent calendar/ }).tap();
   await expect(page.getByRole('button', { name: `Door 9, opened: ${stampOf(9)}` })).toBeVisible();
   await toTab(page, 'Today');
