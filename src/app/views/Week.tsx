@@ -183,39 +183,42 @@ export function Week(): ReactNode {
           </p>
         </div>
       </section>
-      <section className="tsec" aria-labelledby="wt-h">
-        <div className="secth">
-          <h2 id="wt-h">{thisWeek ? 'Targets so far' : 'Targets'}</h2>
-        </div>
-        {score ? (
-          <p className="wscore">
-            <b className="num">{pctText(score.pct)}</b> of your plan
-            {score.good ? ' · Good week' : thisWeek ? ` so far · a good week is ${pctText(GOOD_WEEK)}` : ''}
-          </p>
-        ) : (
-          <p className="wscore">Nothing to count yet</p>
-        )}
-        {tip ? (
-          <p className="m0">
-            <b>Next week: </b>
-            {tip}
-          </p>
-        ) : null}
-        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-        <ul className="targets surf" role="list">
-          {targets.map((x) => (
-            <li key={x.k}>
-              <span className="lbl">
-                <span>{x.label}</span>
-                <b className="num">
-                  {x.unit === 'min' ? hm(x.done) : x.done} <small>of {x.unit === 'min' ? hm(x.of) : x.of}</small>
-                </b>
-              </span>
-              {x.of ? <Bar v={x.done} t={x.of} /> : null}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* A week with no weekly target has nothing to score (follow-ups, 14 Dec): just the days. */}
+      {score || targets.some((x) => x.of > 0) ? (
+        <section className="tsec" aria-labelledby="wt-h">
+          <div className="secth">
+            <h2 id="wt-h">{thisWeek ? 'Targets so far' : 'Targets'}</h2>
+          </div>
+          {score ? (
+            <p className="wscore">
+              <b className="num">{pctText(score.pct)}</b> of your plan
+              {score.good ? ' · Good week' : thisWeek ? ` so far · a good week is ${pctText(GOOD_WEEK)}` : ''}
+            </p>
+          ) : (
+            <p className="wscore">Nothing to count yet</p>
+          )}
+          {tip ? (
+            <p className="m0">
+              <b>Next week: </b>
+              {tip}
+            </p>
+          ) : null}
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+          <ul className="targets surf" role="list">
+            {targets.map((x) => (
+              <li key={x.k}>
+                <span className="lbl">
+                  <span>{x.label}</span>
+                  <b className="num">
+                    {x.unit === 'min' ? hm(x.done) : x.done} <small>of {x.unit === 'min' ? hm(x.of) : x.of}</small>
+                  </b>
+                </span>
+                {x.of ? <Bar v={x.done} t={x.of} /> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }

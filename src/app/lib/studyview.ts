@@ -94,10 +94,12 @@ export function examChip(p: StudyPlan, e: StudyExam, d = todayNow()): ExamChip {
   return { id: e.id, label: examLabel(p, e), text, days };
 }
 /** The exam pace (combined review, 14 Dec): at the last four weeks' rate, the hours more there will be by an exam
- *  `days` away ("on pace for 23 h more"); null with nothing studied in those weeks. */
-export function paceText(days: number, t = todayNow()): string | null {
+ *  `days` away ("on pace for 23 h more"); null with nothing studied in those weeks. With more than one study plan, only
+ *  the exam's own plan's study counts (follow-ups, 14 Dec); with one, all study, as before. */
+export function paceText(days: number, t = todayNow(), plan?: string): string | null {
   let m = 0;
-  for (let i = 0; i < 28; i++) m += studyOn(addD(t, -i));
+  if (plan && plansOn(t).length > 1) m = planDone(plan, addD(t, -27), t);
+  else for (let i = 0; i < 28; i++) m += studyOn(addD(t, -i));
   if (m <= 0 || days <= 0) return null;
   const h = Math.round(((m / 28) * days) / 60);
   return h > 0 ? `on pace for ${h} h more` : null;

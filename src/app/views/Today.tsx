@@ -7,7 +7,7 @@ import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
 import { dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
-import { AREA_NAME, areaOn, displayName, needsSetup, SETUP_AREAS, toFinish } from '../lib/areas.ts';
+import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
@@ -350,10 +350,6 @@ function Notices(): ReactNode {
   );
 }
 
-/** Where each area is set up. */
-const setUp = (a: string): void =>
-  a === 'planner' ? openWeekPage('planweek') : go(a === 'exercise' ? 'gym' : a === 'study' ? 'study' : 'food');
-const areaName = (a: string): string => (a === 'planner' ? 'Your week' : (AREA_NAME[a as keyof typeof AREA_NAME] ?? a));
 /** A first run's one card (first-run review, 14 Dec): a greeting, one main button for the first area still to set up,
  *  the others as rows, and Later. Someone switching an area on later gets the same card, without the greeting. */
 function SetupCard(): ReactNode {
@@ -367,13 +363,13 @@ function SetupCard(): ReactNode {
       <h2 id="su-h" className="daytitle">
         {fresh ? (name ? `Hi ${name}. Let’s fill in your day.` : 'Let’s fill in your day.') : 'New in your plan'}
       </h2>
-      <button type="button" className="btn" data-opener={`setup-${first}`} onClick={() => setUp(first)}>
-        Set up {areaName(first)}
+      <button type="button" className="btn" data-opener={`setup-${first}`} onClick={() => A.goSetUp(first)}>
+        Set up {setupName(first)}
       </button>
       {rest.length ? (
         <div className="group">
           {rest.map((a) => (
-            <RowBtn key={a} title={areaName(a)} chevron opener={`setup-${a}`} onClick={() => setUp(a)} />
+            <RowBtn key={a} title={setupName(a)} chevron opener={`setup-${a}`} onClick={() => A.goSetUp(a)} />
           ))}
         </div>
       ) : null}

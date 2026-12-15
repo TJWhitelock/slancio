@@ -23,6 +23,7 @@ import {
 } from '../../components/icons.tsx';
 
 import { cfg } from '../../lib/docs.ts';
+import { social } from '../../lib/social.ts';
 import { go, openSheet, PAGES, type Sheet, ui } from '../../lib/ui.ts';
 
 import { WorkPage, workValue } from './work.tsx';
@@ -59,7 +60,7 @@ import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { DietType } from './diet.tsx';
 import { Cardio, plansValue } from './groups.tsx';
-import { areaOn, displayName, SETUP_AREAS } from '../../lib/areas.ts';
+import { areaOn, fullName, SETUP_AREAS } from '../../lib/areas.ts';
 
 /** A row that opens page `k`, with its icon and current value. */
 function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string; opener?: string }): ReactNode {
@@ -178,7 +179,7 @@ function Hub(): ReactNode {
         <SheetRow
           title="Your name"
           icon={<User />}
-          value={displayName() || 'Not set'}
+          value={fullName(cfg(), social.me?.name) || 'Not set'}
           sheet={{ k: 'setting', key: 'name' }}
           opener="set-name"
         />

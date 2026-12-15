@@ -39,6 +39,7 @@ export function profileText(today: string): string {
     // Phase L2: the person's name is theirs, and a plan to follow is set up as it is: the one who loads it has nothing
     // left to set up (Planner stays as the plan has it).
     c.data.settings.name = '';
+    c.data.settings.lastName = '';
     c.data.settings.setup = { ...cleanSetup(c.data.settings.setup), todo: [], nudge: true };
   }
   return JSON.stringify(
@@ -110,6 +111,7 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
       if (cur.settings.work != null) loaded.settings.work = clone(cur.settings.work);
       // Phase L2: so are their name and how far they have set up.
       loaded.settings.name = cleanName(cur.settings.name);
+      loaded.settings.lastName = cleanName(cur.settings.lastName);
       loaded.settings.setup = cleanSetup(cur.settings.setup);
       if (cur.goals !== undefined) loaded.goals = cur.goals;
       if (cur.coach !== undefined) loaded.coach = cur.coach;

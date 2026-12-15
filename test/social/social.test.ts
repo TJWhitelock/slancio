@@ -797,7 +797,8 @@ describe('Delete all data, the 7-day undo, and deleting for good', () => {
 
 describe('older app versions and the rest of the server', () => {
   it('stored documents and their format are unchanged: the data API answers exactly as before', async () => {
-    expect(FMT).toBe(8);
+    // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10.
+    expect(FMT).toBe(10);
     expect((await saveMonth(ALEX)).status).toBe(200);
     const before = await docsOf(ALEX);
     await four();

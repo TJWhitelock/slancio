@@ -128,9 +128,10 @@ describe('the stored name and set-up state', () => {
     const old = JSON.parse(JSON.stringify(s)) as { settings: Record<string, unknown> };
     delete old.settings.name;
     delete old.settings.setup;
-    // Phase L3 (format 8) adds the work hours and set-up's food (screens r1), which a format 6 save can't know either.
-    expect(unknownTo('cfg', 6)).toEqual(['name', 'setup', 'work', 'setup.food']);
-    expect(FMT).toBe(8);
+    // Phase L3 (format 8) adds the work hours and set-up's food (screens r1), and the follow-ups (format 9) the set-up's
+    // history entries, which a format 6 save can't know either.
+    expect(unknownTo('cfg', 6)).toEqual(['name', 'setup', 'work', 'lastName', 'setup.food', 'setup.past']);
+    expect(FMT).toBe(10);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);
@@ -353,11 +354,19 @@ describe('each area’s set-up, in place on its tab', () => {
 /* Done with the answers as the card starts must leave the plan, and its dated history, exactly as they were. */
 describe('Done with nothing changed keeps the plan as it is', () => {
   /** Everything stored (the plan with its dated history, the ideas, the days) but the set-up list, which Done is
-   *  meant to change. */
+   *  meant to change, and its entry in the dated history (follow-ups, 14 Dec: the set-up is dated). */
   const plain = (): string => {
     const all = JSON.parse(JSON.stringify(allDocs())) as Record<string, { data: unknown }>,
-      c = all.cfg?.data as Cfg;
+      c = all.cfg?.data as Cfg & { history?: { changes: { before: { settings?: Record<string, unknown> } }[] } };
     delete c.settings.setup;
+    if (c.history) {
+      for (const ch of c.history.changes) {
+        delete ch.before.settings?.setup;
+        if (ch.before.settings && !Object.keys(ch.before.settings).length) delete ch.before.settings;
+      }
+      c.history.changes = c.history.changes.filter((ch) => Object.keys(ch.before).length);
+      if (!c.history.changes.length && !('ledger' in c.history)) delete c.history;
+    }
     return JSON.stringify([Object.entries(all).map(([k, v]) => [k, v.data]), localStorage.getItem(IDEAS)]);
   };
   // The meal ideas chosen for the week live on the phone: Done must keep them (a shuffle included).

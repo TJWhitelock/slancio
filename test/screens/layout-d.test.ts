@@ -110,7 +110,7 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
       today: ['This day', 'Plan week'],
       // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
-      gym: ['Workout history', 'Cardio plan'],
+      gym: ['Past workouts', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
       food: ['Shopping list', 'Meal ideas'],
       you: ['Settings'],

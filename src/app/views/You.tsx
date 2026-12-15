@@ -6,11 +6,11 @@
 // History: what was done, week by week (the Logbook went on 14 Dec). Settings is the top bar's gear.
 import type { KeyboardEvent, ReactNode } from 'react';
 import { addD, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
-import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
+import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStats, weekTargets } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
-import { displayName } from '../lib/areas.ts';
+import { displayName, fullName } from '../lib/areas.ts';
 import { Face } from '../components/Face.tsx';
 import { go, openDay, openSheet, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
 import { DAY, refocusThen } from '../components/TopBar.tsx';
@@ -30,15 +30,18 @@ import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
 import { KeptCard } from '../components/KeptCard.tsx';
 import { adventMeta, goodWeeksNow, useBank, weeksText } from './Logbook.tsx';
+import { setYouChooser, YOU_VIEWS } from '../lib/subtabs.ts';
 import { seasonalOn } from '../lib/rewards.ts';
 import { adventDoors } from '../lib/seasons.ts';
 
 /** The profile row's line: the good weeks (and the run, from 2), or before the first, this week's score against a good
- *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. */
+ *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. None for a week with nothing to score (no weekly
+ *  target, follow-ups 14 Dec): it would wait for a first good week for ever. */
 function goodWeeksLine(): string {
   const gw = goodWeeksNow();
   if (gw.total) return `${weeksText(gw.total)}${gw.inRow ? ` · ${gw.inRow} in a row` : ''}`;
   const w = gw.thisWeek;
+  if (!weekTargets(today()).some((x) => x.of > 0)) return '';
   return w.pct !== null && !w.paused
     ? `${pctText(w.pct)} this week · a good week is ${pctText(GOOD_WEEK)}`
     : 'Your first good week is on its way';
@@ -70,7 +73,8 @@ function Profile(): ReactNode {
   const name = displayName(),
     gw = goodWeeksNow(),
     me = social.loaded && !social.paused ? social.me : null,
-    n = plural(workoutCount(), 'workout', 'workouts');
+    n = plural(workoutCount(), 'workout', 'workouts'),
+    gwLine = me ? '' : goodWeeksLine();
   // Banks the good weeks shown, so the total never drops (as the Logbook does).
   useBank(gw);
   return (
@@ -97,9 +101,9 @@ function Profile(): ReactNode {
         )}
         <span className="lbl">
           {/* Phase L2: the name given at the start, in place of the account's email. */}
-          <b className="clip">{name || shownAccount()}</b>
+          <b className="clip">{fullName(cfg(), social.me?.name) || shownAccount()}</b>
           <span className="yhandle">{me ? `@${me.handle} · ${n}` : n}</span>
-          {me ? null : <span className="gw num">{goodWeeksLine()}</span>}
+          {me || !gwLine ? null : <span className="gw num">{gwLine}</span>}
           <SyncLine />
         </span>
       </div>
@@ -108,7 +112,7 @@ function Profile(): ReactNode {
   );
 }
 
-/** The last 12 weeks: a square a day, a week to a column, darker the more of its plan was done. Read out as one
+/** The last 12 weeks: a square a day, a week to a column, stronger the more of its plan was done (its key: Less to More). Read out as one
  *  figure: the squares carry no more than it says. */
 function Heat(): ReactNode {
   const h = heat(today()),
@@ -120,7 +124,15 @@ function Heat(): ReactNode {
         <h2 id="yh-h" className="over">
           Last 12 weeks
         </h2>
-        <small>darker = more done</small>
+        {/* The key is the squares themselves (15 Dec): "darker = more" was wrong in dark mode, where more is lighter. */}
+        <span className="heatkey" aria-hidden="true">
+          Less
+          <span className="hd l0" />
+          <span className="hd l1" />
+          <span className="hd l2" />
+          <span className="hd l3" />
+          More
+        </span>
       </div>
       <div
         className="heat"
@@ -280,7 +292,7 @@ function Goals(): ReactNode {
       rows.push({
         k: `exam-${c.plan.id}-${e.id}`,
         l: e.label,
-        v: [e.text, paceText(e.days, t)].filter(Boolean).join(' · '),
+        v: [e.text, paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · '),
       });
   if (s.goal) rows.push({ k: 'own', l: 'Your goal', v: s.goal });
   if (!rows.length) return null;
@@ -332,33 +344,38 @@ function Milestones(): ReactNode {
   );
 }
 
-const VIEWS: { v: YouView; l: string; icon: ReactNode }[] = [
-  { v: 'progress', l: 'Progress', icon: <BarChart /> },
-  { v: 'activity', l: 'History', icon: <Activity /> },
-];
+const VIEW: Record<YouView, { l: string; icon: ReactNode }> = {
+  progress: { l: 'Progress', icon: <BarChart /> },
+  activity: { l: 'History', icon: <Activity /> },
+};
+// In the order a swipe goes through them (subtabs.ts).
+const VIEWS = YOU_VIEWS.map((v) => ({ v, ...VIEW[v] }));
+/** Opens one of You's views: chosen while stuck under the bar (scrolled down), the new view opens at its start, just
+ *  under the tabs, not part-way down. `focus`: the tab is focused without scrolling, so the page doesn't nudge. A swipe
+ *  (subtabs.ts) opens them this way too. */
+function chooseYouView(v: YouView, focus: boolean): void {
+  const bar = document.querySelector<HTMLElement>('.youtabs'),
+    stuck =
+      !!bar &&
+      window.scrollY > 0 &&
+      bar.getBoundingClientRect().top <= Number.parseFloat(getComputedStyle(bar).top) + 0.5;
+  setYouView(v);
+  if (focus) document.getElementById(tabId(v))?.focus({ preventScroll: true });
+  if (stuck && bar)
+    requestAnimationFrame(() => {
+      const panel = document.getElementById('you-panel');
+      // Measured, not assumed: the tabs grow with large text.
+      if (panel) window.scrollBy(0, panel.getBoundingClientRect().top - bar.getBoundingClientRect().bottom);
+    });
+}
+setYouChooser((v) => chooseYouView(v, false));
 const tabId = (v: YouView): string => `you-t-${v}`;
 
 /** Progress | Activity | Logbook: real tabs (the arrow keys, Home and End move between them and choose, as tabs do),
  *  each with its icon above its name and a line under the one that is open. */
 function YouTabs(): ReactNode {
   const at = VIEWS.findIndex((x) => x.v === ui.you);
-  const choose = (v: YouView): void => {
-    // Chosen while stuck under the bar (scrolled down): the new view opens at its start, just under the tabs, not
-    // part-way down. The tab is focused without scrolling, so the page doesn't nudge.
-    const bar = document.querySelector<HTMLElement>('.youtabs'),
-      stuck =
-        !!bar &&
-        window.scrollY > 0 &&
-        bar.getBoundingClientRect().top <= Number.parseFloat(getComputedStyle(bar).top) + 0.5;
-    setYouView(v);
-    document.getElementById(tabId(v))?.focus({ preventScroll: true });
-    if (stuck && bar)
-      requestAnimationFrame(() => {
-        const panel = document.getElementById('you-panel');
-        // Measured, not assumed: the tabs grow with large text.
-        if (panel) window.scrollBy(0, panel.getBoundingClientRect().top - bar.getBoundingClientRect().bottom);
-      });
-  };
+  const choose = (v: YouView): void => chooseYouView(v, true);
   const onKey = (e: KeyboardEvent): void => {
     const n = VIEWS.length,
       i =

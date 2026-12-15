@@ -151,6 +151,8 @@ export interface Settings extends Record<NumSetting, number> {
   /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given.
    *  Always set by this version, so a plan without it was saved by an older app (carry.ts). */
   name?: string;
+  /** The last name given on About you (15 Dec), shown with `name` in Settings and on You. '' when not given. */
+  lastName?: string;
   /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as
    *  fully set up, with Planner on. */
   setup?: Setup;
@@ -161,6 +163,8 @@ export interface Settings extends Record<NumSetting, number> {
 /** Phase L2: the four areas a person chooses at the start. Exercise, Study and Diet are tabs (and switched on and off by
  *  `track`); Planner is the week's times (work, waking, bedtime, when to train), with no tab of its own. */
 export type SetupArea = 'exercise' | 'study' | 'diet' | 'planner';
+/** How far the plan is set up. A dated setting (follow-ups, 14 Dec: history.ts DATED_SETTINGS): a day neither shows nor
+ *  counts the rows of an area still to set up that day (dated.ts waitingOn). */
 export interface Setup {
   /** Areas chosen but not set up yet: each shows its "Set up …" card (on its tab; Planner on Plan week) until done. An
    *  area switched on again in Settings comes back here. Empty for anyone with a plan from before Phase L2. */
@@ -170,7 +174,8 @@ export interface Setup {
   /** Today's quiet "Finish setting up …" rows show (false once hidden). */
   nudge: boolean;
   /** How food was logged when Diet was last switched off in Settings, while it stays off, so on again it comes back as
-   *  it was, even switched the same day (the dated history keeps only how the day started). Not dated. */
+   *  it was, even switched the same day (the dated history keeps only how the day started). It goes along with the
+   *  dated set-up, but nothing reads it from a day gone by. */
   food?: 'meals' | 'mfp';
 }
 export interface Copy {

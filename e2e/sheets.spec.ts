@@ -154,8 +154,9 @@ test('the page behind a sheet stays still, and Tab stays inside the sheet', asyn
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheet@example.com');
   await toTab(page, 'Today');
-  // Scrolled down the page, to where the row is (so opening its menu scrolls nothing itself).
-  await menuOf(page).scrollIntoViewIfNeeded();
+  // Scrolled down the page, to where the row is (so opening its menu scrolls nothing itself): to the middle, as just
+  // in view it can sit under the sticky top bar on some days, and the click would scroll to reach it (15 Dec).
+  await menuOf(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const y0 = await page.evaluate(() => Math.round(window.scrollY));
   expect(y0).toBeGreaterThan(0);
   await menuOf(page).click();

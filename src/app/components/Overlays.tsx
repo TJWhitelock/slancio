@@ -16,6 +16,8 @@ import {
   toast,
   toastMsg,
   toastUndo,
+  toastAct,
+  runToastAct,
   ui,
 } from '../lib/ui.ts';
 import { ChevronUp } from './icons.tsx';
@@ -280,6 +282,11 @@ export function Toast(): ReactNode {
       {toastMsg && toastUndo ? (
         <button type="button" onClick={runUndo} aria-keyshortcuts="Control+Z Meta+Z">
           Undo
+        </button>
+      ) : null}
+      {toastMsg && toastAct ? (
+        <button type="button" onClick={runToastAct}>
+          {toastAct.label}
         </button>
       ) : null}
     </div>

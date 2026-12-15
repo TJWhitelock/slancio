@@ -37,7 +37,7 @@ import { ChevronRight, Shuffle } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
 import { HabitRow } from './Habits.tsx';
 import { words } from '../../lib/words.ts';
-import { habitLabel, trackingOn } from '../../lib/dated.ts';
+import { habitLabel, trackingOn, waitingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
 import { range } from '../../lib/studylog.ts';
 import { mealWhen } from '../../lib/mealtimes.ts';
@@ -347,10 +347,11 @@ export function Row({
       />
     );
   // A first run (combined review, 14 Dec): an area not set up yet is one quiet line where its first row would be,
-  // with no made-up time or plan to tick (first-run review, 14 Dec); its other rows aren't shown.
-  if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study') && d >= today()) {
+  // with no made-up time or plan to tick (first-run review, 14 Dec); its other rows aren't shown. A day before it was
+  // set up keeps its rows hidden, as they weren't counted (follow-ups, 14 Dec); the line only while still to set up.
+  if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study')) {
     const area = x.b.kind === 'gym' ? 'exercise' : 'study';
-    if (needsSetup(area)) return firstOfKind ? <SetupLine area={area} /> : null;
+    if (waitingOn(area, d)) return firstOfKind && needsSetup(area) ? <SetupLine area={area} /> : null;
   }
   if (x.k === 'block') {
     const b = x.b;
@@ -464,7 +465,8 @@ export function Row({
   // Meals have no clock time (Phase L3): they sit by part of the day, and show a time only once had.
   // A Nutrition not set up yet (review r1 M4): each meal a placeholder, its ideas would be a made-up plan.
   // Said once, on the day's first meal (polish review: not four times).
-  if (x.k === 'meal' && d >= today() && needsSetup('diet')) return firstOfKind ? <SetupLine area="diet" /> : null;
+  if (x.k === 'meal' && waitingOn('diet', d))
+    return firstOfKind && needsSetup('diet') ? <SetupLine area="diet" /> : null;
   if (x.k === 'meal') return <MealRow slot={x.slot} d={d} part ideas={ideas} readOnly={readOnly} />;
   if (x.k === 'cardio') return <CardioRow x={x} d={d} cls={cls} />;
   if (x.k === 'mfp') {

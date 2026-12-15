@@ -146,14 +146,15 @@ export function setTrack(p: Partial<Track>): void {
     for (const k of ['train', 'study', 'habits', 'weight', 'body', 'kcal'] as const)
       if (typeof p[k] === 'boolean') t[k] = p[k];
     if (p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
+    // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has); dated
+    // with the switch, so the days it was set up keep their counts (follow-ups, 14 Dec).
+    for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
   });
   // Food logged again: what Diet was switched off from has done its job.
   if ((p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
     const { food: _, ...rest } = cleanSetup(cfg().settings.setup);
     cfg().settings.setup = rest;
   }
-  // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has).
-  for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
   save('cfg');
 }
 /** How food was logged before Diet was last switched off (L2 r1 #4): ticking meals or MyFitnessPal, from the plan's
@@ -183,8 +184,8 @@ export function dietOff(): void {
   if (f === 'meals' || f === 'mfp') cfg().settings.setup = { ...cleanSetup(cfg().settings.setup), food: f };
   setTrack({ food: 'off' });
 }
-/** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). Not dated: it changes no
- *  figure. The caller saves. */
+/** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). The set-up is dated (a day
+ *  doesn't count an area still to set up, dated.ts waitingOn), so the caller runs this inside dated() and saves. */
 function toSetUp(a: SetupArea): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
@@ -195,16 +196,21 @@ export function setPlanner(on: boolean): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
   if (st.planner === on) return;
-  s.setup = { ...st, planner: on };
-  if (on) toSetUp('planner');
+  dated(() => {
+    s.setup = { ...st, planner: on };
+    if (on) toSetUp('planner');
+  });
   save('cfg');
 }
-/** Phase L2: an area's set-up is done: its card goes, and so does its line on Today. */
+/** Phase L2: an area's set-up is done: its card goes, and so does its line on Today. Dated (follow-ups, 14 Dec): from
+ *  today the day counts the area's rows; the days before keep the figure they had. */
 export function setUpDone(a: SetupArea): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
   if (!st.todo.includes(a)) return;
-  s.setup = { ...st, todo: st.todo.filter((x) => x !== a) };
+  dated(() => {
+    s.setup = { ...st, todo: st.todo.filter((x) => x !== a) };
+  });
   save('cfg');
 }
 /** Phase L2: hides Today's "Finish setting up" lines (the set-up cards stay on their tabs). */
@@ -213,12 +219,15 @@ export function hideSetupNudge(): void {
   s.setup = { ...cleanSetup(s.setup), nudge: false };
   save('cfg');
 }
-/** Phase L2: the name shown on You ('' for none). */
-export function setName(raw: string): void {
+/** Phase L2: the name shown on You ('' for none), first and last (15 Dec). */
+export function setName(first: string, last = ''): void {
   const s = cfg().settings,
-    v = cleanName(raw);
-  if ((s.name ?? '') === v) return;
-  s.name = v;
+    f = cleanName(first),
+    l = cleanName(last);
+  if ((s.name ?? '') === f && (s.lastName ?? '') === l) return;
+  s.name = f;
+  // Only when it changed: an older copy waiting for the account's last name keeps waiting for it (review nit 9).
+  if ((s.lastName ?? '') !== l) s.lastName = l;
   save('cfg');
 }
 /** Phase L2: the weigh-in days, from today (Today's weigh-in row shows only with some). */

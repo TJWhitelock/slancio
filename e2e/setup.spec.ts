@@ -152,7 +152,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
     await expect(page.locator('.setupcard')).toHaveCount(0);
   }
   await openYou(page);
-  await expect(page.locator('.youprof b.clip')).toHaveText('Sam');
+  await expect(page.locator('.youprof b.clip')).toHaveText('Sam Kerr'); // The full name from About you (15 Dec)
   // Settings shows what the set-up chose.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Exercise, .*4 days/ })).toBeVisible();
@@ -234,10 +234,12 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   // A name given in Settings takes the account's place.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Your name, Not set' }).click();
-  await page.locator('#sheet').getByRole('textbox', { name: 'Your name' }).fill('Alex');
+  // First and last, as About you asks (15 Dec).
+  await page.locator('#sheet').getByRole('textbox', { name: 'First name' }).fill('Alex');
+  await page.locator('#sheet').getByRole('textbox', { name: 'Last name' }).fill('Lee');
   await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Your name, Alex' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Your name, Alex Lee' })).toBeFocused();
   await page.getByRole('button', { name: 'Back to You' }).click();
-  await expect(page.locator('.youprof b')).toHaveText('Alex');
+  await expect(page.locator('.youprof b')).toHaveText('Alex Lee');
   await page.context().close();
 });

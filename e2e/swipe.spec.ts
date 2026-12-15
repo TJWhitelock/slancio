@@ -1,7 +1,7 @@
 // Redesign H, swipe on Today's schedule: a swipe right ticks a row, a swipe left shows its main actions (Skip today,
 // Move…, Delete; for a workout the workout menu's own), each of which is also in the row's menu. Delete still asks
-// first and has Undo; a workout starts or changes only on today; and a vertical scroll or the week strip's swipe is
-// never taken for a row's swipe.
+// first and has Undo; a workout starts or changes only on today; and a vertical scroll is never taken for a row's
+// swipe. A row's swipe is the row's: the page's own swipe (between subtabs, 15 Dec) never takes it.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { swipe, here } from './shell.ts';
@@ -60,6 +60,8 @@ test('a swipe right ticks a row (and unticks a done one); a swipe left shows its
   await swipe(page, block(page), -170);
   const tray = block(page).locator('.swa');
   await expect(tray.getByRole('button', { name: 'Skip today' })).toBeVisible();
+  // Still on Today: a swipe left on a row is the row's, never a change of subtab (the owner, 15 Dec).
+  await expect(here(page)).toHaveText('Today');
   await expect(tray.getByRole('button', { name: 'Delete' })).toBeVisible();
   await expect(tray.getByRole('button', { name: /^Move/ })).toHaveCount(0);
   // A tap on the row while it is open only closes it: nothing is ticked. (On the part of the row still showing: its
@@ -77,6 +79,9 @@ test('a swipe right ticks a row (and unticks a done one); a swipe left shows its
   await swipe(page, block(page), -170);
   await tray.getByRole('button', { name: 'Skip today' }).tap();
   await expect(block(page)).toContainText('Skipped today');
+  // A skipped row has no swipe of its own, but it is still a row: a swipe on it stays on Today (review, 15 Dec).
+  await swipe(page, block(page), -170);
+  await expect(here(page)).toHaveText('Today');
   await block(page).getByRole('button', { name: 'Undo skipping Fixtureblock Reading' }).click();
   await expect(tickOf(page)).toHaveAttribute('aria-pressed', 'false');
   // None of this moved the week strip or opened anything.
@@ -109,7 +114,7 @@ test('Delete from a swipe asks first, and Undo puts the block back', async ({ br
   await page.context().close();
 });
 
-test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or swiped, and the week strip still swipes', async ({
+test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or swiped, and a swipe off the rows changes subtab', async ({
   browser,
   baseURL,
 }) => {
@@ -129,10 +134,10 @@ test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or 
   await expect(here(page)).toHaveText('Today');
   await expect(block(page)).not.toContainText('Skipped');
   await expect(chosen(page)).toHaveText(was);
-  // The week strip's own swipe still changes the week.
+  // Off the rows (here the week strip, whose own swipe went, 15 Dec), a sideways swipe goes to the next subtab.
   await page.evaluate(() => window.scrollTo(0, 0));
   await swipe(page, page.locator('.daynav .days'), -150);
-  await expect(chosen(page)).not.toHaveText(was);
+  await expect(here(page)).toHaveText('Feed');
   await page.context().close();
 });
 

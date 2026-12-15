@@ -95,7 +95,7 @@ describe('the top bar', () => {
       today: ['This day', 'Plan week'],
       // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
-      gym: ['Workout history', 'Cardio plan'],
+      gym: ['Past workouts', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
       food: ['Shopping list', 'Meal ideas'],
       you: ['Settings'],
@@ -166,7 +166,8 @@ describe('You (option C)', () => {
     setUi({ tab: 'you' });
     const h = html('YouTab');
     expect(h).toContain('Last 12 weeks');
-    expect(h.match(/class="hd[^"]*"/g)).toHaveLength(84);
+    // 84 days, plus the key's four squares (Less to More, 15 Dec).
+    expect(h.match(/class="hd[^"]*"/g)).toHaveLength(84 + 4);
     for (const x of ['Workouts', 'Study', 'Protein']) expect(text(h), x).toContain(x);
     // Goals left You's rows on 14 Dec (each area's own page says how long it runs).
     for (const x of ['Week review', 'Trends', 'Body']) expect(h, x).toContain(`>${x}<`);

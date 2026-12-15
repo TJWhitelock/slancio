@@ -2,7 +2,8 @@
 // a photo if wanted, and the areas to plan (none ticked to start). Creating the plan never waits on Friends: a handle
 // taken meanwhile, or a name refused, stops it so it can be put right; anything else (no connection, a busy server,
 // Friends paused after a delete, no answer in 10 seconds) still makes the plan, and the handle is chosen later on
-// Friends, as before. The plan keeps the first name (greetings, You); Friends shows "First Last".
+// Friends, as before. The plan keeps the first name (greetings) and the last (Settings and You show both, 15 Dec);
+// Friends shows "First Last".
 import { HANDLE_MAX, handleProblem, socialName } from '../../shared/social.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { setPlan } from './docs.ts';
@@ -110,6 +111,7 @@ export async function finishFirstRun(
     buildPlan({
       ...a,
       name: first,
+      lastName: last,
       track: {
         ...a.track,
         train: f.areas.exercise,

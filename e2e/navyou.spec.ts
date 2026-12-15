@@ -59,7 +59,7 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     // Layout D: Friends moved from You to Feed; Today keeps Plan week.
     ['Today', 'Home', ['This day', 'Plan week']],
     ['Feed', 'Home', ['Friends']],
-    ['Exercise', 'Health', ['Workout history', 'Cardio plan']],
+    ['Exercise', 'Health', ['Past workouts', 'Cardio plan']],
     ['Study', 'Study', ['Log time', 'Plans and exams']],
     ['Nutrition', 'Health', ['Shopping list', 'Meal ideas']],
     ['You', 'You', ['Settings']],
@@ -106,7 +106,7 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
   const page = await open(browser, baseURL, 'navbar@example.com');
   const pages: [string, string, string, string][] = [
     ['Today', 'Plan week', 'Plan week', '#today'],
-    ['Exercise', 'Workout history', 'History', '#exercise'],
+    ['Exercise', 'Past workouts', 'Past workouts', '#exercise'],
     ['Exercise', 'Cardio plan', 'Cardio plan', '#exercise'],
     ['Study', 'Plans and exams', 'Plans and exams', '#study'],
     ['Nutrition', 'Shopping list', 'Shopping list', '#diet'],
@@ -159,7 +159,7 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   await expect(panel).toHaveAttribute('aria-labelledby', (await progress.getAttribute('id')) ?? 'x');
   await expect(panel.getByText('Last 12 weeks')).toBeVisible();
   await expect(panel.getByRole('img', { name: /^Days done over the last 12 weeks/ })).toBeVisible();
-  await expect(panel.locator('.hd')).toHaveCount(84);
+  await expect(panel.locator('.heat .hd')).toHaveCount(84);
   for (const x of ['Workouts', 'Study', 'Protein'])
     await expect(panel.locator('dl.figs dt', { hasText: x })).toHaveCount(1);
   // Goals left You's rows on 14 Dec (each area's page says how long it runs).
