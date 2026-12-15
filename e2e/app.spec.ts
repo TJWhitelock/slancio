@@ -3,7 +3,7 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, openSettings, toTrends, goTab, here } from './shell.ts';
+import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
 
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
@@ -92,7 +92,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     (await t.locator('text=Your whole day, on one plan').count()) === 1,
   );
   await t.click('text=Get started');
-  // A short first run (one screen since 14 Dec: About you and the areas), then each area's set-up on its own tab.
+  // About you and the areas (one screen since 14 Dec), then the set-up flow (15 Dec).
   check('set-up asks About you', (await t.locator('text=About you').count()) === 1);
   check('and which areas', (await t.locator('text=What should Slancio plan?').count()) === 1);
   await t.getByLabel('First name').fill('Sam');
@@ -102,11 +102,9 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await t.click('text=Create my plan');
-  await t.waitForTimeout(1200);
-  await tab(t, 'Exercise');
-  await t.fill('input[placeholder="e.g. Pilates"]', 'Spin');
-  await t.locator('.setupcard').getByRole('button', { name: 'Done' }).click();
-  check('Exercise is set up in place', (await t.locator('.setupcard').count()) === 0);
+  // The set-up flow (15 Dec): each area chosen, one screen each, then the last look and Today.
+  await setupFlow(t);
+  check('the areas are set up in the flow', (await t.locator('.setupcard').count()) === 0);
   await t.waitForTimeout(1800);
   await tab(t, 'Today');
   const tomText = await t.innerText('body');

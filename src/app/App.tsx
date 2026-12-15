@@ -3,6 +3,8 @@ import { today } from '../shared/model/dates.ts';
 import { cfg, hasPlan } from './lib/docs.ts';
 import { areaOfTab, areaOn, needsSetup } from './lib/areas.ts';
 import { AreaSetup } from './views/setup/AreaSetup.tsx';
+import { SetupFlow } from './views/setup/Flow.tsx';
+import { flowView } from './lib/flow.ts';
 import { ensureMigrated } from './lib/changes/goals.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
@@ -205,6 +207,16 @@ export function App(): ReactNode {
       </>
     );
 
+  // First run phase 1 (15 Dec): a new plan goes through its set-up flow, then the last look, before anything else.
+  const flow = flowView();
+  if (flow)
+    return (
+      <>
+        <SetupFlow view={flow} />
+        <Sheet />
+        <Toast />
+      </>
+    );
   const inWorkout = ui.workout && !ui.settings && !staleWorkout;
   const View = VIEWS[ui.tab],
     tabArea = areaOfTab(ui.tab),

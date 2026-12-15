@@ -214,13 +214,17 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   await ctx.addCookies([{ name: 'testuser', value: 'setupweigh@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  // Phase L2: Exercise and Study not chosen at the start; daily habits off in Settings; calories off in Diet's set-up.
-  await firstRun(page, { areas: ['Nutrition', 'Your week'] });
+  // Only Your week at the start (its flow, 15 Dec); daily habits off and Nutrition switched on later in Settings, which
+  // brings Nutrition's set-up card; calories off in it.
+  await firstRun(page, { areas: ['Your week'] });
   await trackPage(page);
   await page.getByRole('switch', { name: 'Daily habits' }).click();
+  await page.getByRole('switch', { name: /^Nutrition/ }).click();
   await toTab(page, 'Nutrition');
   const diet = page.getByRole('region', { name: 'Set up Nutrition' });
-  await diet.getByRole('switch', { name: /^Show calories/ }).click();
+  const kcal = diet.getByRole('switch', { name: /^Show calories/ });
+  if ((await kcal.getAttribute('aria-checked')) === 'true') await kcal.click();
+  await expect(kcal).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('heading', { name: 'Food targets' })).toBeVisible();
   await expect(page.locator('#app')).not.toContainText('kcal');
   await page.getByRole('button', { name: 'Set my own numbers' }).click();

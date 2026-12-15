@@ -4,7 +4,7 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { lastWeek, goTab, openNotices, firstRun } from './shell.ts';
+import { lastWeek, goTab, openNotices, firstRun, switchOn } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -282,8 +282,10 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await ctx.addCookies([{ name: 'testuser', value: 'trainersetup@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  // Phase L2: the trainer is in Exercise's own set-up, on its tab after the short first run.
-  await firstRun(page);
+  // The trainer is in Exercise's set-up card: Exercise switched on after the first run (whose flow sets up the areas
+  // chosen at the start, 15 Dec).
+  await firstRun(page, { areas: ['Your week'] });
+  await switchOn(page, ['Exercise']);
   await goTab(page, 'Exercise');
   const ex = page.getByRole('region', { name: 'Set up Exercise' });
   await ex.getByRole('button', { name: 'Help me choose' }).click();

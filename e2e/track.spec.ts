@@ -161,22 +161,23 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'setup@example.com');
-  // One screen (14 Dec): only Study ticked.
-  await firstRun(page, { areas: ['Study'] });
+  // One screen (14 Dec): only Study ticked; the set-up flow then asks about Study alone (first run phase 1).
+  await firstRun(page, { areas: ['Study'], flow: 'stay' });
+  await expect(page.locator('#fl-h')).toHaveText('Study');
+  // Food and Exercise are off: nothing about them is asked, and the one area can't be dropped.
+  await expect(page.getByRole('radiogroup', { name: 'Daily targets' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
+  await page.getByLabel('What are you studying for?').fill('Course A');
+  await page.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Weekly' }).click();
+  await page.getByLabel('Hours a week').fill('10');
+  await page.getByRole('button', { name: 'See my plan' }).click();
+  await page.getByRole('button', { name: 'Go to Today' }).click();
   expect(await tabNames(page)).toEqual(['Today', 'Study', 'You']);
-  // Habits and weigh-ins off too (Settings: they are not areas of their own), and Study set up on its tab.
+  // Habits and weigh-ins off too (Settings: they are not areas of their own).
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Daily habits', false);
   await setSwitch(page, 'Weigh-ins', false);
-  await toTab(page, 'Study');
-  const study = page.getByRole('region', { name: 'Set up Study' });
-  await study.getByLabel('Hours a week').fill('10');
-  // Food and Exercise are off: nothing about them is asked.
-  await expect(page.getByRole('heading', { name: 'Food targets' })).toHaveCount(0);
-  await expect(page.getByLabel('Calories a day')).toHaveCount(0);
-  await study.getByRole('button', { name: 'Done' }).click();
-  await expect(study).toHaveCount(0);
   await toTab(page, 'Today');
   // A day's ring (next week's Monday: today is day one, whose ring counts the getting-started steps, L1 r1a #9).
   await page.getByRole('button', { name: /^Next week/ }).click();

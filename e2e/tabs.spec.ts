@@ -3,7 +3,17 @@
 // in the placeholders.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup, fixtureProfile } from './fixture.ts';
-import { lastWeek, openSettings, openYou, toTab, toTrends, toWeekReview, goTab } from './shell.ts';
+import {
+  lastWeek,
+  openSettings,
+  openYou,
+  toTab,
+  toTrends,
+  toWeekReview,
+  goTab,
+  setupFlow,
+  closeSettings,
+} from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -399,7 +409,7 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
   await page.context().close();
 });
 
-test('at 320px with large text, the first run and every area’s set-up fit', async ({ browser, baseURL }) => {
+test('at 320px with large text, the first run, its set-up flow and a set-up card fit', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 700 } });
   await ctx.addCookies([{ name: 'testuser', value: 'narrowsetup@example.com', url: baseURL }]);
@@ -423,19 +433,65 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await fits('About you');
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  // ...and each area's own set-up card.
-  for (const t of ['Exercise', 'Study', 'Nutrition']) {
-    await goTab(page, t);
-    await expect(page.getByRole('region', { name: `Set up ${t}` })).toBeVisible();
-    await fits(t);
-  }
-  await goTab(page, 'Today');
-  await page
-    .getByRole('region', { name: /fill in your day|New in your plan/ })
-    .getByRole('button', { name: /Your week$/ })
-    .click();
-  await expect(page.getByRole('region', { name: 'Set up Planner' })).toBeVisible();
-  await fits('Planner');
+  // ...each screen of the set-up flow (15 Dec), with every part it can show open...
+  const pick = (g: string, n: string) =>
+    page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n, exact: true }).click();
+  await setupFlow(page, {
+    exercise: async () => {
+      await pick('Workouts a week', '3');
+      await pick('Where do you train?', 'Both');
+      await pick('Experience', 'Some');
+      await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
+      await pick('Track a daily step goal?', 'Yes');
+      await pick('Steps a day', '10,000');
+      await fits('Exercise');
+    },
+    nutrition: async () => {
+      await pick('What do you eat?', 'Pescatarian');
+      await page.getByRole('button', { name: 'None', exact: true }).click();
+      await pick('How do you log food?', 'MyFitnessPal');
+      await pick('Daily targets', 'Work them out');
+      await page.getByLabel('Age').fill('30');
+      await page.getByLabel('Height (cm)').fill('170');
+      await page.getByLabel('Weight (kg)').fill('70');
+      await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').last().click();
+      await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').last().click();
+      await fits('Nutrition');
+    },
+    study: async () => {
+      await page.getByLabel('What are you studying for?').fill('Professional Certificate');
+      await pick('Target', 'Daily');
+      await page.getByLabel('Minutes a study day').fill('45');
+      await page.getByRole('group', { name: 'Days you study' }).getByRole('button', { name: /^Mon/ }).click();
+      await fits('Study');
+    },
+    week: async () => {
+      await pick('Wake up', '07:00');
+      await pick('Go to bed', '23:00');
+      await pick('Do you work set hours?', 'Yes');
+      await page
+        .getByRole('group', { name: 'Days you could go to the gym' })
+        .getByRole('button', { name: /^Mon/ })
+        .click();
+      await pick('Gym time', '18:00');
+      await pick('Session length', '60 min');
+      await fits('Your week');
+      await pick('Do you work set hours?', 'No');
+    },
+  });
+  // ...and a set-up card, for an area switched off and on again later.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  const study = page.getByRole('switch', { name: /^Study/ });
+  await study.click();
+  await expect(study).toHaveAttribute('aria-checked', 'false');
+  await study.click();
+  await expect(study).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await closeSettings(page);
+  await goTab(page, 'Study');
+  await expect(page.getByRole('region', { name: 'Set up Study' })).toBeVisible();
+  await fits('Study card');
   await ctx.close();
 });
 

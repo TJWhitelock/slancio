@@ -42,7 +42,8 @@ export function profileText(today: string): string {
     delete c.data.settings.festive;
     // Nor the period switch (period review, 15 Dec).
     c.data.settings.show = { ...c.data.settings.show, period: false };
-    c.data.settings.setup = { ...cleanSetup(c.data.settings.setup), todo: [], nudge: true };
+    const { flow: _flow, ...setup } = cleanSetup(c.data.settings.setup);
+    c.data.settings.setup = { ...setup, todo: [], nudge: true };
   }
   return JSON.stringify(
     {

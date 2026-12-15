@@ -1,0 +1,307 @@
+// First run phase 1 (owner's decisions, 15 Dec 16:29; Fable's first-run review): one set-up flow after About you, in
+// the order Exercise → Nutrition → Study → Your week, with nothing chosen for the person. Made-up people only.
+import { beforeEach, describe, expect, it } from 'vitest';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { suggestTargets } from '../../src/app/lib/setup.ts';
+import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
+import { studyPlans } from '../../src/app/lib/studyplans.ts';
+import * as A from '../../src/app/lib/actions.ts';
+import * as files from '../../src/app/lib/changes/files.ts';
+import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
+import { cleanCfg } from '../../src/shared/model/validate.ts';
+import type { Cfg } from '../../src/shared/model/types.ts';
+import { useDocs } from '../fixtures.ts';
+
+const ALL = { exercise: true, study: true, diet: true, planner: true };
+const run = (o: Partial<FirstRun> = {}): FirstRun => ({
+  first: 'Sam',
+  last: 'Kerr',
+  handle: '',
+  sex: 'female',
+  areas: ALL,
+  pic: null,
+  ...o,
+});
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+const docs = useDocs;
+async function fresh(areas: FirstRun['areas'] = ALL): Promise<void> {
+  docs();
+  F._resetFlowForTest();
+  expect(await finishFirstRun(run({ areas }), false, deps)).toBe(true);
+}
+
+describe('a new plan holds nothing that was not answered', () => {
+  beforeEach(() => fresh());
+  it('no steps, brisk walking, targets, weigh-ins, habits, gym or study times, or assumed diet', () => {
+    const s = cfg().settings;
+    expect([s.steps > 0 && s.show.steps !== false, s.brisk, s.kcal, s.protein, s.carbs, s.fat, s.fibre]).toEqual([
+      false,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]);
+    expect(s.track.kcal).toBe(false);
+    expect(s.weighDays).toEqual([]);
+    expect(s.show.brisk).toBe(false);
+    expect(cfg().habits ?? []).toEqual([]);
+    expect(s.diet).toBe('any');
+    for (let d = 0; d < 7; d++) expect(cfg().schedule[d] ?? [], String(d)).toEqual([]);
+  });
+});
+
+describe('who goes through the flow', () => {
+  it('a new plan, in the order Exercise, Nutrition, Study, Your week', async () => {
+    await fresh();
+    expect(F.inFlow()).toBe(true);
+    expect(F.flowAreas()).toEqual(['exercise', 'diet', 'study', 'planner']);
+    expect(F.flowAt()).toBe('exercise');
+  });
+  it('only the areas chosen', async () => {
+    await fresh({ exercise: false, study: true, diet: false, planner: true });
+    expect(F.flowAreas()).toEqual(['study', 'planner']);
+    expect(F.flowAt()).toBe('study');
+  });
+  it('not a plan already set up (an import or an existing plan)', () => {
+    useDocs();
+    F._resetFlowForTest();
+    expect(F.inFlow()).toBe(false);
+  });
+});
+
+describe('Exercise', () => {
+  beforeEach(() => fresh());
+  it('asks workouts a week, where and experience, then a split or your own, saying what is missing', () => {
+    const d = F.exDraft();
+    expect(F.exProblem(d)).toBe('Choose how many workouts a week');
+    d.lifts = 3;
+    expect(F.exProblem(d)).toBe('Choose where you train');
+    d.place = 'home';
+    expect(F.exProblem(d)).toBe('Choose your experience');
+    d.level = 'new';
+    expect(F.exProblem(d)).toBe('Choose the suggested split or build your own');
+    expect(F.suggested(d)).not.toBeNull();
+    d.split = 'own';
+    expect(F.exProblem(d)).toBeNull();
+  });
+  it('steps only when chosen, then with a goal', () => {
+    const d = { ...F.exDraft(), lifts: 2, place: 'gym' as const, level: 'some' as const, split: 'own' as const };
+    d.steps = 'yes';
+    expect(F.exProblem(d)).toBe('Choose a daily step goal');
+    d.stepGoal = 7500;
+    expect(F.exProblem(d)).toBeNull();
+  });
+  it('saves the split chosen and moves on to Nutrition; no steps unless chosen', () => {
+    const d = { ...F.exDraft(), lifts: 3, place: 'gym' as const, level: 'some' as const };
+    d.split = F.suggested(d);
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect((cfg().exercise as { split?: { id: string } } | undefined)?.split?.id).toBe(d.split);
+    expect(cfg().settings.show.steps).toBe(false);
+    expect(F.flowAt()).toBe('diet');
+  });
+  it('steps chosen: the goal and its habit row', () => {
+    const d = { ...F.exDraft(), lifts: 2, place: 'home' as const, level: 'new' as const, split: 'own' as const };
+    expect(F.saveArea('exercise', { ...d, steps: 'yes', stepGoal: 10000 })).toBeNull();
+    expect(cfg().settings.steps).toBe(10000);
+    expect(cfg().settings.show.steps).toBe(true);
+    expect(cfg().settings.lifts).toBe(2);
+  });
+});
+
+describe('Nutrition', () => {
+  beforeEach(() => fresh());
+  it('asks the diet, allergies, how you log and targets', () => {
+    const d = F.dietDraft();
+    expect(F.dietProblem(d)).toBe('Choose what you eat');
+    d.diet = 'any';
+    expect(F.dietProblem(d)).toBe('Choose your allergies, or None');
+    d.allergens = [];
+    expect(F.dietProblem(d)).toBe('Choose how you log food');
+    d.food = 'meals';
+    expect(F.dietProblem(d)).toBe('Choose your daily targets');
+    d.targets = 'own';
+    expect(F.dietProblem(d)).toBe('Enter your calories and protein');
+    d.kcal = 2100;
+    d.protein = 120;
+    expect(F.dietProblem(d)).toBeNull();
+  });
+  it('No targets is a real empty state: calories off, no protein target', () => {
+    expect(
+      F.saveArea('diet', { ...F.dietDraft(), diet: 'vegan', allergens: ['peanuts'], food: 'mfp', targets: 'none' }),
+    ).toBeNull();
+    const s = cfg().settings;
+    expect([s.diet, s.kcal, s.protein, s.track.kcal, s.track.food]).toEqual(['vegan', 0, 0, false, 'mfp']);
+    expect(loadIdeaPrefs(cfg()).prefs.allergens).toEqual(['peanuts']);
+    expect(cfg().settings.setup?.todo).not.toContain('diet');
+  });
+  it('Work them out: the calculator from the sex in About you, with its result', () => {
+    const d = {
+      ...F.dietDraft(),
+      diet: 'any' as const,
+      allergens: [],
+      food: 'meals' as const,
+      targets: 'calc' as const,
+      age: 30,
+      height: 170,
+      weight: 70,
+      activity: 'light' as const,
+      aim: null,
+    };
+    expect(F.dietProblem(d)).toBe('Choose your aim');
+    const r = suggestTargets({ sex: 'female', age: 30, height: 170, weight: 70, activity: 'light', aim: 'keep' });
+    expect(F.calcResult({ ...d, aim: 'keep' })).toEqual(r);
+    expect(F.saveArea('diet', { ...d, aim: 'keep' })).toBeNull();
+    expect([cfg().settings.kcal, cfg().settings.protein, cfg().settings.track.kcal]).toEqual([
+      r?.kcal,
+      r?.protein,
+      true,
+    ]);
+  });
+  it('the calculator is for adults: under 18 says so', () => {
+    const d = {
+      ...F.dietDraft(),
+      diet: 'any' as const,
+      allergens: [],
+      food: 'meals' as const,
+      targets: 'calc' as const,
+      age: 16,
+      height: 170,
+      weight: 60,
+      activity: 'light' as const,
+      aim: 'keep' as const,
+    };
+    expect(F.dietProblem(d)).toBe('The calculator is for adults. Enter your own numbers or choose No targets');
+  });
+});
+
+describe('Study', () => {
+  beforeEach(() => fresh());
+  it('asks what for and a target', () => {
+    const d = F.studyDraft();
+    expect(F.studyProblem(d)).toBe('Enter what you are studying for');
+    d.name = 'Course A';
+    expect(F.studyProblem(d)).toBe('Choose a daily or weekly target');
+    d.target = 'weekly';
+    expect(F.studyProblem(d)).toBe('Enter your hours a week');
+    d.hours = 6;
+    expect(F.studyProblem(d)).toBeNull();
+    d.target = 'daily';
+    expect(F.studyProblem(d)).toBe('Enter your minutes a study day');
+    d.mins = 45;
+    expect(F.studyProblem(d)).toBe('Choose the days you study');
+  });
+  it('saves the plan name and target', () => {
+    expect(F.saveArea('study', { ...F.studyDraft(), name: 'Course A', target: 'weekly', hours: 6 })).toBeNull();
+    expect(studyPlans()[0]).toMatchObject({ name: 'Course A', target: 'weekly', week: 360 });
+    expect(cfg().settings.setup?.todo).not.toContain('study');
+  });
+});
+
+describe('Your week', () => {
+  beforeEach(() => fresh());
+  it('asks wake and bed, whether you work set hours, and the gym days and times', () => {
+    const d = F.weekDraft();
+    expect(F.weekProblem(d, true)).toBe('Choose when you wake up');
+    d.wake = '07:00';
+    expect(F.weekProblem(d, true)).toBe('Choose when you go to bed');
+    d.bed = '23:00';
+    expect(F.weekProblem(d, true)).toBe('Choose whether you work set hours');
+    d.works = false;
+    expect(F.weekProblem(d, true)).toBe('Choose the days you could go to the gym');
+    expect(F.weekProblem(d, false)).toBeNull();
+    d.gymDays = [1, 3];
+    expect(F.weekProblem(d, true)).toBe('Choose your gym times');
+    d.gymTime = '18:00';
+    expect(F.weekProblem(d, true)).toBe('Choose how long a session is');
+    d.gymMins = 60;
+    expect(F.weekProblem(d, true)).toBeNull();
+    d.works = true;
+    expect(F.weekProblem(d, true)).toBe('Add your work hours');
+  });
+  it('saves the week; the flow is then done', () => {
+    for (const a of ['exercise', 'diet', 'study'] as const) F.dropArea(a);
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '06:30', bed: '22:00', works: false })).toBeNull();
+    const mon = cfg().schedule[1] ?? [];
+    expect(mon.map((b) => [b.label, b.s])).toEqual([
+      ['Wake up', '06:30'],
+      ['Go to bed', '22:00'],
+    ]);
+    expect(F.inFlow()).toBe(false);
+  });
+});
+
+describe('Don’t plan an area', () => {
+  beforeEach(() => fresh());
+  it('switches it off and moves on; the last area can’t be dropped', () => {
+    F.dropArea('exercise');
+    expect(cfg().settings.track.train).toBe(false);
+    expect(F.flowAt()).toBe('diet');
+    F.dropArea('diet');
+    F.dropArea('study');
+    expect(F.canDrop()).toBe(false);
+    F.dropArea('planner');
+    expect(F.flowAreas()).toEqual(['planner']);
+  });
+});
+
+describe('only a first run goes through the flow', () => {
+  it('an area switched on later is set up with its card, not the flow', async () => {
+    await fresh();
+    for (const a of ['exercise', 'diet', 'study'] as const) F.dropArea(a);
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '23:00', works: false })).toBeNull();
+    expect(cfg().settings.setup?.flow).toBeUndefined();
+    A.setArea('study', true);
+    expect(cfg().settings.setup?.todo).toContain('study');
+    expect(F.inFlow()).toBe(false);
+  });
+  it('the flag survives an older app’s save of the plan (format 13), and is dropped by nothing else', async () => {
+    await fresh();
+    const stored = cfg(),
+      old = JSON.parse(JSON.stringify(stored)) as Cfg;
+    delete (old.settings.setup as { flow?: true }).flow;
+    const back = cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 13)) as Cfg);
+    expect(back.settings.setup?.flow).toBe(true);
+  });
+});
+
+describe('review fixes (15 Dec)', () => {
+  beforeEach(() => fresh());
+  it('Back only to an area answered since the app opened (after a reload its form would be empty)', () => {
+    expect(F.backFrom('diet')).toBeNull();
+    F.keepDraft('exercise', { ...F.exDraft(), lifts: 3 });
+    expect(F.backFrom('diet')).toBe('exercise');
+    expect(F.backFrom('exercise')).toBeNull();
+  });
+  it('an age the calculator can’t use says so', () => {
+    const d = {
+      ...F.dietDraft(),
+      diet: 'any' as const,
+      allergens: [],
+      food: 'meals' as const,
+      targets: 'calc' as const,
+      age: 110,
+      height: 170,
+      weight: 70,
+      activity: 'light' as const,
+      aim: 'keep' as const,
+    };
+    expect(F.dietProblem(d)).toBe('Check your age');
+  });
+  it('a first run’s flag left with nothing to set up never sends an area switched on later through the flow', () => {
+    // Every area set up, but the flag left behind (an app closed between the two saves).
+    cfg().settings.setup = { ...cfg().settings.setup, todo: [] } as never;
+    expect(cfg().settings.setup?.flow).toBe(true);
+    A.setArea('exercise', false);
+    A.setArea('exercise', true);
+    expect(cfg().settings.setup?.flow).toBeUndefined();
+    expect(F.inFlow()).toBe(false);
+  });
+  it('a profile file never carries the flow', () => {
+    const prof = JSON.parse(files.profileText('2026-12-15')) as { docs: { cfg: { data: Cfg } } };
+    expect('flow' in (prof.docs.cfg.data.settings.setup ?? {})).toBe(false);
+  });
+});

@@ -7,7 +7,7 @@
 import { HANDLE_MAX, handleProblem, socialName } from '../../shared/social.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { setPlan } from './docs.ts';
-import { buildPlan, defaultAnswers } from './setup.ts';
+import { buildPlan, blankAnswers } from './setup.ts';
 import { makePic } from './pics.ts';
 import { savePic, saveProfile } from './social.ts';
 
@@ -109,7 +109,8 @@ export async function finishFirstRun(
       if (img) await within(deps.savePic(img), PROFILE_MS);
     }
   }
-  const a = defaultAnswers();
+  // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers.
+  const a = blankAnswers();
   setPlan(
     buildPlan({
       ...a,
@@ -123,8 +124,6 @@ export async function finishFirstRun(
         food: f.areas.diet ? 'meals' : 'off',
       },
       planner: f.areas.planner,
-      // Weighing in is chosen on Habits and body, not made up at the start (review, 14 Dec).
-      weighDays: [],
     }),
   );
   return true;

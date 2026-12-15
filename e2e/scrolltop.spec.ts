@@ -1,6 +1,6 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { goTab, firstRun } from './shell.ts';
+import { goTab, firstRun, switchOn } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -16,7 +16,7 @@ const scrolledDown = async (page: Page): Promise<void> => {
 };
 const atTop = (page: Page) => expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
-test('Create my plan opens Today at the top, however far down the button was', { tag: '@smoke' }, async ({
+test('Create my plan opens the set-up flow at the top, however far down the button was', { tag: '@smoke' }, async ({
   browser,
   baseURL,
 }) => {
@@ -31,9 +31,15 @@ test('Create my plan opens Today at the top, however far down the button was', {
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await scrolledDown(page);
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  // The set-up flow (15 Dec): each screen from its top, with the focus on its heading.
+  await expect(page.locator('#fl-h')).toHaveText('Exercise');
   await atTop(page);
-  await expect(page.locator('#app h1')).toBeFocused();
+  await expect(page.locator('#fl-h')).toBeFocused();
+  await scrolledDown(page);
+  await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
+  await expect(page.locator('#fl-h')).toHaveText('Nutrition');
+  await atTop(page);
+  await expect(page.locator('#fl-h')).toBeFocused();
 });
 
 test('importing a profile on first run opens Today at the top', async ({ browser, baseURL }) => {
@@ -51,7 +57,9 @@ test('importing a profile on first run opens Today at the top', async ({ browser
 test("Done on an area's set-up card shows that tab from its top", async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'scrolltopb@example.com');
-  await firstRun(page);
+  // Study switched on after a first run (whose flow sets up the areas chosen at the start, 15 Dec): it has its card.
+  await firstRun(page, { areas: ['Your week'] });
+  await switchOn(page, ['Study']);
   await goTab(page, 'Study');
   const card = page.getByRole('region', { name: 'Set up Study' });
   await expect(card).toBeVisible();

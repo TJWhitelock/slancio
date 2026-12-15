@@ -111,6 +111,32 @@ export function defaultAnswers(): SetupAnswers {
   };
 }
 
+/** First run phase 1 (15 Dec): a new plan's answers before any are given. Nothing is assumed: no times, targets,
+ *  steps, brisk walking, weigh-ins or diet restriction; each area's set-up asks for its own. */
+export function blankAnswers(): SetupAnswers {
+  const a = defaultAnswers();
+  return {
+    ...a,
+    track: { ...a.track, kcal: false },
+    wake: '',
+    bed: '',
+    workDays: [],
+    gymDays: [],
+    lifts: 0,
+    studyHours: 0,
+    studyDays: [],
+    kcal: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    fibre: 0,
+    steps: 0,
+    brisk: 0,
+    weighDays: [],
+    diet: 'any',
+  };
+}
+
 /** Phase L2: the areas chosen at the start, in the order they are set up. */
 export function chosenAreas(a: Pick<SetupAnswers, 'track' | 'planner'>): SetupArea[] {
   const on: Record<SetupArea, boolean> = {
@@ -149,16 +175,16 @@ export function buildPlan(a: SetupAnswers): Cfg {
   for (let d = 0; d < 7; d++) {
     // Waking, work and bedtime are the Planner's (Phase L2): without it the schedule holds only what the areas plan.
     const weekend = d === 0 || d === 6,
-      day: Block[] = a.planner ? [B(a.wake, '', 'Wake up', 'note')] : [];
+      day: Block[] = a.planner && a.wake ? [B(a.wake, '', 'Wake up', 'note')] : [];
     if (a.planner && a.workDays.includes(d) && mins(a.workStart, a.workEnd) > 0)
       day.push(B(a.workStart, a.workEnd, 'Work', 'note'));
-    if (tr.train && a.gymDays.includes(d)) {
+    if (tr.train && a.gymDays.includes(d) && (weekend ? a.gymWeekend : a.gymWeekday)) {
       const s = weekend ? a.gymWeekend : a.gymWeekday;
       day.push(B(s, addMins(s, a.gymMins), 'Gym session', 'gym'));
     }
     if (studyEach && a.studyDays.includes(d))
       day.push(B(a.studyTime, addMins(a.studyTime, studyEach), 'Study', 'study'));
-    if (a.planner) day.push(B(a.bed, '', 'Go to bed', 'note'));
+    if (a.planner && a.bed) day.push(B(a.bed, '', 'Go to bed', 'note'));
     c.schedule[d] = day;
   }
   const cls = a.className.trim();
@@ -187,7 +213,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     name: cleanName(a.name),
     ...(a.lastName ? { lastName: cleanName(a.lastName) } : {}),
     ...(a.sex ? { sex: a.sex } : {}),
-    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true },
+    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
   const diet = cleanDiet(a.diet) ?? c.settings.diet;
