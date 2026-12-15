@@ -30,7 +30,7 @@ export function Privacy(): ReactNode {
           </div>
           <div>
             <dt>Never shared</dt>
-            <dd>Your email, weight, measurements and meals. No adverts or trackers.</dd>
+            <dd>Your email, weight, measurements, period days and meals. No adverts or trackers.</dd>
           </div>
           <div>
             <dt>Deleting</dt>

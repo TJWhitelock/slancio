@@ -3,10 +3,7 @@
 import type { ReactNode } from 'react';
 import type { NumSetting } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
-import { examOn, examTitleOn } from '../../lib/dated.ts';
-import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
-import { fieldDate } from '../../lib/pickers.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
 import { NUMS } from '../../components/sheets/settings.tsx';
@@ -36,23 +33,6 @@ export function ClassNameRow(): ReactNode {
       haspopup
       opener="set-className"
       onClick={() => openSheet({ k: 'setting', key: 'className' })}
-    />
-  );
-}
-/** The exam's name and date, which opens the exam sheet (Phase L5: the study plans' exam sheet, on this exam). */
-export function ExamRow(): ReactNode {
-  // Phase L5/L2: the exam that matters today across the study plans, by its own name (the old fields are mirrors).
-  const t = today(),
-    exam = examOn(t).exam,
-    name = examTitleOn(t);
-  return (
-    <RowBtn
-      title="Exam"
-      value={exam ? `${name ? `${name} · ` : ''}${fieldDate(exam)}` : 'None'}
-      chevron
-      haspopup
-      opener="set-exam"
-      onClick={() => openSheet({ k: 'exam' })}
     />
   );
 }

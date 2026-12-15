@@ -79,7 +79,7 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(current(page)).toHaveText('Nutrition');
   expect(page.url()).toMatch(/#diet$/);
-  // Settings › Meals: the chevron goes back one page at a time, then Done closes Settings, back to You (the tab it
+  // Settings › Meals: the chevron goes back one page at a time, then the hub's back button closes Settings, back to You (the tab it
   // opens from since the owner's navigation, 11 Dec).
   await toHub(page);
   // Meals is under Settings › Nutrition (14 Dec).
@@ -91,9 +91,9 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await page.waitForTimeout(700);
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await expect(title(page, 'Settings')).toBeVisible();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(current(page)).toContainText('You');
-  // Done went back through Settings' own entries: the app is on its tab's entry again, not on a Settings one.
+  // Back went back through Settings' own entries: the app is on its tab's entry again, not on a Settings one.
   await expect.poll(() => settingsDepth(page)).toBe(0);
   await page.context().close();
 });
@@ -106,7 +106,7 @@ test('a reload on a Settings page stays on it, and old page names still open it'
   await page.reload();
   await expect(title(page, 'Habits and body')).toBeVisible();
   await expect(page.locator('#tabs')).toHaveCount(0);
-  // Opened from an address, there is no page behind it: the chevron goes up to Settings, and Done to the tabs.
+  // Opened from an address, there is no page behind it: the chevron goes up to Settings, and then to You.
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await expect(title(page, 'Settings')).toBeVisible();
   // And from Settings, up to You (Phase L1), a tab with the tab bar since the owner's navigation (11 Dec). (A second
@@ -165,8 +165,8 @@ test('each tab keeps its scroll, and tapping the open tab goes to the top', asyn
 });
 
 // The owner's navigation (11 Dec), deliberately changed: You is a tab (the focus stays on the tab bar, as for any tab);
-// Settings is the layer, opened from You's gear, and Done or Escape close it with the focus back on the gear.
-test('Settings is a layer over You: focus goes in, and Done or Escape close it with the focus back on the gear', async ({
+// Settings is the layer, opened from You's gear, and Back or Escape close it with the focus back on the gear.
+test('Settings is a layer over You: focus goes in, and Back or Escape close it with the focus back on the gear', async ({
   browser,
   baseURL,
 }) => {
@@ -180,7 +180,9 @@ test('Settings is a layer over You: focus goes in, and Done or Escape close it w
   // It covers the tabs: no tab bar and no tab title underneath.
   await expect(page.locator('#tabs')).toHaveCount(0);
   await expect(page.locator('.topbar')).toHaveCount(0);
-  const done = page.getByRole('button', { name: 'Done' });
+  // Its one way out is the back button (Done went, 15 Dec: it did the same).
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  const done = page.getByRole('button', { name: 'Back to You' });
   const box = await done.boundingBox();
   expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await done.click();
@@ -262,7 +264,7 @@ test('from a plain start at /, a page opened from Today goes back to Today, with
   await page.context().close();
 });
 
-test('closing a page puts the focus back on the button that opened it, and Done after a reload goes to that tab', async ({
+test('closing a page puts the focus back on the button that opened it, and Back after a reload goes to that tab', async ({
   browser,
   baseURL,
 }) => {
@@ -280,11 +282,11 @@ test('closing a page puts the focus back on the button that opened it, and Done 
   await expect(title(page, 'Shopping list')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(shop).toBeFocused();
-  // Settings opened over You (its only way in since 11 Dec), then reloaded: Done still goes back to You.
+  // Settings opened over You (its only way in since 11 Dec), then reloaded: Back still goes back to You.
   await toHub(page);
   await page.reload();
   await expect(title(page, 'Settings')).toBeVisible();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(current(page)).toContainText('You');
   await page.context().close();
 });
@@ -352,7 +354,7 @@ test('focus goes back to the row that opened a page after its value changed, and
   await expect(title(page, 'Settings')).toBeVisible();
   await expect(row).not.toHaveText(before);
   await expect(row).toBeFocused();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to You' }).click();
 
   // Your programme has a row for each workout (14 Dec): back from the third goes to the third.
   await goTab(page, 'Exercise');

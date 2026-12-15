@@ -198,10 +198,12 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(page.locator('#app.v-you')).toBeVisible();
 
-  // Settings from the gear: Done and Escape come back to You, with the focus on the gear.
+  // Settings from the gear: its back button (no Done since 15 Dec) and Escape come back to You, with the focus on
+  // the gear.
   await bar(page).getByRole('button', { name: 'Settings' }).click();
   await expect(h1(page, 'Settings')).toBeVisible();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(page.locator('#app.v-you')).toBeVisible();
   await expect(bar(page).getByRole('button', { name: 'Settings' })).toBeFocused();
 

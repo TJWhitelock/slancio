@@ -9,7 +9,7 @@ import { templateOn } from '../../lib/history.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
-import { isFrozen, planOn, trackingOn } from '../../lib/dated.ts';
+import { isFrozen, trackingOn } from '../../lib/dated.ts';
 import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import { ChoiceField, TimeField } from '../pickers.tsx';
@@ -69,15 +69,13 @@ export function AddSheet(): ReactNode {
 
 /**
  * "This day" (combined review, 14 Dec), from Today's top bar: what was under the habits (editing this weekday for every
- * week, the day off, and the period switch when it is on), so the day's screen is the day only.
+ * week and the day off; period days moved to Body log, 15 Dec), so the day's screen is the day only.
  */
 export function DaySheet(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
     // A day saved as it was (review r1 M2): only the weekday to edit, as its day off and period can't change.
-    saved = isFrozen(d),
-    // The rows the day showed (I-int r3): a period switch turned off later stays on the days that had it.
-    sh = planOn(d).settings.show;
+    saved = isFrozen(d);
   return (
     <SheetPage title={fmtD(d)} done>
       {saved ? <p className="m0 hsub">Saved as it was</p> : null}
@@ -105,14 +103,6 @@ export function DaySheet(): ReactNode {
             haspopup
             onClick={() => openSheet({ k: 'dayOff' })}
           />
-        )}
-        {saved || sh.period === false ? null : (
-          <button type="button" className="row rowb" role="switch" aria-checked={!!rec.period} onClick={A.togglePeriod}>
-            <span className="lbl">
-              <span className="what">On my period</span>
-            </span>
-            <span className={`switch${rec.period ? ' on' : ''}`} aria-hidden="true" />
-          </button>
         )}
       </div>
     </SheetPage>

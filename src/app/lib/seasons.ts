@@ -222,7 +222,6 @@ export type Reward =
   | { kind: 'meal'; title: string }
   | { kind: 'fact'; text: string }
   | { kind: 'challenge'; text: string; optional: true }
-  | { kind: 'accent'; id: 'festive'; label: string }
   | { kind: 'treat'; id: string; label: string; emoji: string; text: string };
 export interface Door {
   n: number;
@@ -283,7 +282,7 @@ function pick<T>(list: readonly T[], k: number, year: number): T | undefined {
   return list.length ? list[(((k + year * 6) % list.length) + list.length) % list.length] : undefined;
 }
 /** What is behind door n (1 to 25) in a year's calendar: a game that rotates through the three, then a reward that
- *  rotates through stamp, meal idea, fun fact and mini challenge. Door 24 brings the festive accent and door 25 is a
+ *  rotates through stamp, meal idea, fun fact and mini challenge. Door 24 brings a reindeer stamp and door 25 is a
  *  Christmas Day treat. */
 export function doorContent(n: number, year: number): Door {
   if (!Number.isInteger(n) || n < 1 || n > DOORS) throw new RangeError(`No door ${n}`);
@@ -291,7 +290,8 @@ export function doorContent(n: number, year: number): Door {
     skin = SEASONS.advent.skin,
     round = Math.floor((n - 1) / 4);
   let reward: Reward;
-  if (n === 24) reward = { kind: 'accent', id: 'festive', label: 'Festive accent colour' };
+  // Festive is a mode now (15 Dec), so door 24 brings a stamp of its own.
+  if (n === 24) reward = { kind: 'stamp', id: `advent-${year}-eve`, label: 'Reindeer', emoji: '🦌' };
   else if (n === 25)
     reward = {
       kind: 'treat',

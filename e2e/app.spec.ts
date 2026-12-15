@@ -9,7 +9,7 @@ type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
 const mode = (page: Page, m: 'ok' | 'down' | 'expired') => page.request.post('/__mode', { data: m });
 // Settings is a row on You, behind the round initial button at the top of each tab; everything else is a tab.
-// You and Settings cover the tab bar, so going to a tab from them closes them first (Escape, as Done does).
+// You and Settings cover the tab bar, so going to a tab from them closes them first (Escape).
 const tab = async (page: Page, t: string): Promise<void> => {
   if (t === 'Settings') return openSettings(page);
   if (!(await page.locator('#tabs').count())) await page.keyboard.press('Escape');
@@ -97,6 +97,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   check('and which areas', (await t.locator('text=What should Slancio plan?').count()) === 1);
   await t.getByLabel('First name').fill('Sam');
   await t.getByLabel('Last name').fill('Lee');
+  await t.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await t.locator('#fr-handle').fill('app_sam_lee');
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
@@ -261,7 +262,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // Injection: hostile text shows as text and never runs.
   const evil = '<img src=x onerror="window.__pwned=1">';
-  await a.getByRole('button', { name: 'Done' }).click();
+  await a.getByRole('button', { name: 'Back to You' }).click();
   await tab(a, 'Today');
   await addToToday(a);
   await a.fill('label:has-text("What is it") input', evil);

@@ -964,14 +964,15 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   const sheet = page.locator('#sheet');
   await goTab(page, 'Nutrition');
   await expect(page.getByRole('region', { name: 'Set up Nutrition' })).toBeVisible();
-  const sex = page.getByRole('button', { name: /^Sex/ });
-  await sex.click();
-  await expect(sheet.getByRole('radiogroup', { name: 'Sex' })).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Sex' })).toBeVisible();
+  // Sex is asked in About you now (15 Dec), so the calculator's first list is A typical week.
+  await expect(page.getByRole('button', { name: /^Sex/ })).toHaveCount(0);
+  const week = page.getByRole('button', { name: /^A typical week/ });
+  await week.click();
+  await expect(sheet.getByRole('heading', { name: 'A typical week' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
-  await expect(sex).toBeFocused();
-  await page.getByRole('button', { name: /^A typical week/ }).click();
+  await expect(week).toBeFocused();
+  await week.click();
   await expect(sheet.getByRole('radiogroup')).toHaveCount(1);
   await expect(sheet.getByRole('radiogroup', { name: 'A typical week' })).toBeVisible();
   await sheet.getByRole('radio').last().click();

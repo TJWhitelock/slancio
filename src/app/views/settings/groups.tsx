@@ -3,11 +3,9 @@
 // rest, so nothing moved out of reach: those pages are still there, opened from here.
 import type { ReactNode } from 'react';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
-import type { Block } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { go } from '../../lib/ui.ts';
-import { plannerFrom } from '../../lib/setup.ts';
 import * as A from '../../lib/actions.ts';
 import { fixedText, shownAct } from '../../lib/changes/setup.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
@@ -46,21 +44,6 @@ export const plansValue = (): string => {
   const n = studyPlans().length;
   return `${n} ${n === 1 ? 'plan' : 'plans'}`;
 };
-/** The Planner's rows: work days, waking and bedtime, and the gym's days. */
-export function plannerValues(): { work: string; day: string; gym: string } {
-  const sc = cfg().schedule,
-    p = plannerFrom(sc),
-    has = (f: (b: Block) => boolean): boolean => Object.values(sc).some((d) => d.some(f)),
-    work = has((b) => b.kind === 'note' && !!b.e && b.label === 'Work'),
-    day = has((b) => b.kind === 'note' && !b.e && (b.label === 'Wake up' || b.label === 'Go to bed')),
-    gym = has((b) => b.kind === 'gym');
-  return {
-    work: work ? `${p.workDays.length} ${p.workDays.length === 1 ? 'day' : 'days'}` : 'None',
-    day: day ? `${p.wake} – ${p.bed}` : 'Not set',
-    gym: gym ? `${p.gymDays.length} ${p.gymDays.length === 1 ? 'day' : 'days'}` : 'None',
-  };
-}
-
 /** A row that opens another page. */
 function Go({ k, title, value, meta }: { k: string; title: string; value?: string; meta?: string }): ReactNode {
   return <RowBtn title={title} value={value} meta={meta} chevron opener={`page-${k}`} onClick={() => go('more', k)} />;

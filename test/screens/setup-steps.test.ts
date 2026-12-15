@@ -130,8 +130,18 @@ describe('the stored name and set-up state', () => {
     delete old.settings.setup;
     // Phase L3 (format 8) adds the work hours and set-up's food (screens r1), and the follow-ups (format 9) the set-up's
     // history entries, which a format 6 save can't know either.
-    expect(unknownTo('cfg', 6)).toEqual(['name', 'setup', 'work', 'lastName', 'setup.food', 'setup.past']);
-    expect(FMT).toBe(10);
+    expect(unknownTo('cfg', 6)).toEqual([
+      'name',
+      'setup',
+      'work',
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'setup.food',
+      'setup.past',
+    ]);
+    expect(FMT).toBe(13);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);
@@ -608,15 +618,10 @@ describe('Settings: one row per area, each opening one page with all its setting
       ['Your name', 'Not set'],
     ])
       expect(h, row).toMatch(new RegExp(`>${row}</span></span><span class="val num">${value}<`));
-    for (const x of [
-      'Reminders',
-      'Add to Calendar',
-      'Seasonal fun',
-      'Backup, export and delete',
-      'Privacy',
-      'Sign out',
-    ])
+    for (const x of ['Reminders', 'Add to Calendar', 'Backup, export and delete', 'Privacy', 'Sign out'])
       expect(h, x).toContain(`>${x}<`);
+    // Seasonal fun is no longer a switch (festive mode, 15 Dec).
+    expect(h).not.toContain('Seasonal fun');
     // One home each: Delete all my data only in Backup, export and delete; no Targets and dates or Goals rows.
     for (const x of ['Delete all my data', 'Targets and dates', 'Goals', 'Weight training'])
       expect(h, x).not.toContain(`>${x}<`);

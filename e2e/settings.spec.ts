@@ -21,7 +21,8 @@ async function open(
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     const p = JSON.parse(fixtureProfile());
-    Object.assign(p.docs.cfg.data.settings, settings);
+    // Festive mode off, so the colours checked here are the ones chosen whatever the month (advent.spec covers it).
+    Object.assign(p.docs.cfg.data.settings, { festive: false }, settings);
     await welcome.click();
     await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(p));
     await page.click('text=Import and start');
@@ -109,7 +110,7 @@ test('Appearance: Theme and Accent change the colours and are saved in the old f
   await expect(title(page, 'Appearance')).toBeVisible();
   expect(page.url()).toMatch(/#more\/appearance$/);
   const theme = page.getByRole('radiogroup', { name: 'Theme' }),
-    accent = page.getByRole('radiogroup', { name: 'Accent' });
+    accent = page.getByRole('radiogroup', { name: 'Colour' });
   await expect(theme.getByRole('radio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true');
   await expect(accent.getByRole('radio', { name: 'Berry' })).toHaveAttribute('aria-checked', 'true');
   expect(await mode(page)).toBe('light');
@@ -134,6 +135,69 @@ test('Appearance: Theme and Accent change the colours and are saved in the old f
   await page.locator('#app').getByRole('button', { name: 'Back to Settings' }).click();
   await expect.poll(() => mode(page)).toBe('dark');
   await expect(page.locator('#app').getByRole('button', { name: 'Appearance, Sage · Auto' })).toBeVisible();
+});
+
+// Colours (owner, 15 Dec): six presets and more colours, no picker. A choice repaints at once, keeps the theme and
+// stays after a reload; the day ring's colours never follow it.
+test('Colour: a preset and a more colour repaint the app, keep the theme, and stay after a reload', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'colours@example.com');
+  await page.goto('/#more/appearance');
+  // One grid (owner, 15 Dec): the presets first, then the rest.
+  const colour = page.getByRole('radiogroup', { name: 'Colour', exact: true }),
+    more = colour;
+  const names = await colour.getByRole('radio').allInnerTexts();
+  expect(names.slice(0, 6)).toEqual(['Berry', 'Sage', 'Blue', 'Violet', 'Rose', 'Graphite']);
+  expect(names.length).toBeGreaterThanOrEqual(18);
+  await expect(page.getByRole('radiogroup', { name: 'More colours' })).toHaveCount(0);
+  const before = await cssVar(page, '--accent'),
+    ring = await cssVar(page, '--plan');
+  await colour.getByRole('radio', { name: 'Blue' }).click();
+  await expect(colour.getByRole('radio', { name: 'Blue' })).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => cssVar(page, '--accent')).not.toBe(before);
+  expect(await cssVar(page, '--plan')).toBe(ring);
+  await expect.poll(async () => saved(page)).toMatchObject({ look: 'berry', tint: 'blue' });
+
+  // Another colour: one tap, and the preset is no longer ticked.
+  await more.getByRole('radio', { name: 'Teal' }).click();
+  await expect(more.getByRole('radio', { name: 'Teal' })).toHaveAttribute('aria-checked', 'true');
+  await expect(colour.getByRole('radio', { name: 'Blue' })).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(async () => (await saved(page)).tint).toBe('h195');
+  const teal = await cssVar(page, '--accent');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+
+  // Dark keeps it, and so does a reload.
+  await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click();
+  await expect.poll(() => mode(page)).toBe('dark');
+  await expect.poll(async () => saved(page)).toMatchObject({ look: 'night', tint: 'h195' });
+  await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
+  await page.reload();
+  await expect.poll(() => cssVar(page, '--accent')).toBe(teal);
+  await page.goto('/#more');
+  await expect(page.locator('#app').getByRole('button', { name: 'Appearance, Teal · Light' })).toBeVisible();
+  await page.context().close();
+});
+
+test('Colour at 320px in dark: every swatch is 44px or more to tap and nothing spills over', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'coloursnarrow@example.com', {}, 'dark');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/#more/appearance');
+  const radios = page.locator('[role="radiogroup"].swgrid [role="radio"]');
+  expect(await radios.count()).toBeGreaterThanOrEqual(18);
+  for (let i = 0; i < (await radios.count()); i++) {
+    const b = await radios.nth(i).boundingBox();
+    expect(Math.round(b?.height ?? 0), `swatch ${i}`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(b?.width ?? 0), `swatch ${i}`).toBeGreaterThanOrEqual(44);
+    expect((b?.x ?? 0) + (b?.width ?? 0), `swatch ${i}`).toBeLessThanOrEqual(320);
+  }
+  await page.context().close();
 });
 
 // Each old saved look and Match my phone: the colours on a light phone, and what Appearance shows for it.

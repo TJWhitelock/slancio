@@ -79,7 +79,6 @@ export function Look(): ReactNode {
             : null}
           {c.settings.track.habits ? tg('brisk', 'Brisk minutes', 'Walking or cardio for your heart') : null}
           {c.settings.track.weight ? tg('weigh', 'Weigh-in', 'On your weigh-in days') : null}
-          {c.settings.track.weight ? tg('period', 'Period button', 'Explains weight jumps on the chart') : null}
         </ul>
       </section>
     </>

@@ -69,7 +69,7 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
     // Each shortcut is the one way in to what it opens (the owner, 13 Dec): no copy of it on the page.
     case 'today':
       return [
-        // This day (combined review, 14 Dec): the day off, editing the weekday and the period switch, off the day's screen.
+        // This day (combined review, 14 Dec): the day off and editing the weekday, off the day's screen.
         { label: 'This day', icon: <MoreIcon />, opener: 'tb-day', sheet: true, go: () => openSheet({ k: 'day' }) },
         ...(areaOn('planner')
           ? [

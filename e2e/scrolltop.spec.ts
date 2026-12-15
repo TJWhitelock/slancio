@@ -25,6 +25,7 @@ test('Create my plan opens Today at the top, however far down the button was', {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill('Robin');
   await page.getByLabel('Last name').fill('Kerr');
+  await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await page.locator('#fr-handle').fill('scroll_robin');
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();

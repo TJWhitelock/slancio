@@ -1,6 +1,6 @@
 // Phase J integration: what the app keeps for the Logbook and the Advent calendar (cfg.rewards, cleaned by validate.ts,
 // which the Worker shares), how two devices' copies are combined (every banked week, opened door and kept stamp
-// survives), the app's store actions, the festive accent and the Logbook's phase names. Made-up data only.
+// survives), the app's store actions, and the Logbook's phase names. Made-up data only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appSource } from '../../src/app/lib/logsource.ts';
 import { _setDocsForTest, cfg, getDoc } from '../../src/app/lib/docs.ts';
@@ -9,7 +9,6 @@ import {
   _dropHeldForTest,
   adventStamps,
   bankWeeks,
-  festiveUnlocked,
   openAdventDoor,
   openedDoors,
   savedWeeks,
@@ -162,26 +161,24 @@ describe('the store: opening doors, banking weeks', () => {
     expect(openAdventDoor(at, 3)).toBe(false);
     expect((cfg() as Cfg & { rewards?: unknown }).rewards).toEqual({ advent: { v: 2, other: true } });
   });
-  it('door stamps and the festive accent are kept for good, even after the next December starts', () => {
+  it('door stamps are kept for good, even after the next December starts', () => {
     useDocs();
     _setConfirmedForTest(true);
-    // 2026's doors: door 1 is a stamp, door 24 the accent, door 25 Christmas Day.
+    // 2026's doors: door 1 is a stamp, door 24 the reindeer, door 25 Christmas Day.
     vi.setSystemTime(new Date('2026-12-26T12:00:00Z'));
     const late = new Date('2026-12-26T12:00:00Z');
-    expect(festiveUnlocked()).toBe(false);
     openAdventDoor(late, 1);
     openAdventDoor(late, 24);
     openAdventDoor(late, 25);
-    expect(festiveUnlocked()).toBe(true);
     const kept = adventStamps().map((s) => s.id);
     expect(kept).toContain('advent-2026-25');
+    expect(kept).toContain('advent-2026-eve');
     expect(kept.some((id) => /^advent-2026-[a-z]+$/.test(id))).toBe(true);
     // The next December: door 1 again. Last year's stamps and the accent stay.
     const next = new Date('2027-12-01T12:00:00Z');
     vi.setSystemTime(next);
     openAdventDoor(next, 1);
     expect(openedDoors(next)).toEqual([1]);
-    expect(festiveUnlocked()).toBe(true);
     const after = adventStamps().map((s) => s.id);
     for (const id of kept) expect(after).toContain(id);
     expect(after.some((id) => id.startsWith('advent-2027-'))).toBe(true);
@@ -215,11 +212,13 @@ describe('the store: opening doors, banking weeks', () => {
     bankWeeks(['2026-11-16']);
     expect((cfg() as Cfg & { rewards?: unknown }).rewards).toEqual({ weeks: { v: 9 } });
   });
-  it('Seasonal fun is on unless switched off', () => {
+  it('the calendar shows unless festive mode is switched off; its own London dates decide the rest', () => {
     useDocs();
     expect(seasonalOn()).toBe(true);
-    cfg().settings.show.seasonal = false;
+    cfg().settings.festive = false;
     expect(seasonalOn()).toBe(false);
+    cfg().settings.festive = true;
+    expect(seasonalOn()).toBe(true);
   });
 });
 
@@ -242,24 +241,6 @@ describe('setup files are plans, not anyone’s rewards', () => {
     _setDocsForTest({});
     expect(restoreFrom(JSON.stringify(other), DEC10).ok).toBe(true);
     expect(cfg().rewards).toBeUndefined();
-  });
-});
-
-describe('the festive accent (door 24)', () => {
-  it('is a light and a dark palette, partners of each other', () => {
-    expect(LOOKS.festive.dark).toBe(false);
-    expect(LOOKS.festiveDark.dark).toBe(true);
-    expect(LOOKS.festive.partner).toBe('festiveDark');
-    expect(LOOKS.festiveDark.partner).toBe('festive');
-  });
-  it('is stored in the same two fields as the other accents', () => {
-    expect(lookFor('light', 'festive')).toEqual({ look: 'festive', matchPhone: false });
-    expect(lookFor('dark', 'festive')).toEqual({ look: 'festiveDark', matchPhone: false });
-    expect(lookFor('auto', 'festive')).toEqual({ look: 'festive', matchPhone: true });
-    expect(appearanceOf('festiveDark', false)).toEqual({ theme: 'dark', accent: 'festive' });
-    const c = defaultCfg();
-    c.settings.look = 'festiveDark';
-    expect(cleanCfg(JSON.parse(JSON.stringify(c))).settings.look).toBe('festiveDark');
   });
 });
 

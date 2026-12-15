@@ -261,6 +261,7 @@ export async function firstRun(
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
   await page.getByLabel('Last name').fill(o.last ?? 'Kerr');
+  await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   const h = page.locator('#fr-handle');
   if (await h.isVisible()) await h.fill(o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
   for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])

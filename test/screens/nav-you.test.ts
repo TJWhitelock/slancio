@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GROUP_TITLES, groupOf, hashOf, hashTitle, parseHash, setUi, TAB_TITLES, ui } from '../../src/app/lib/ui.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { twelveWeeks, trendRows } from '../../src/app/lib/youview.ts';
+import { heat, trendRows } from '../../src/app/lib/youview.ts';
 import { addD, fmtD } from '../../src/shared/model/dates.ts';
 import type { Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -191,8 +191,9 @@ describe('You (option C)', () => {
 });
 
 describe('the last 12 weeks', () => {
+  // The heat map You draws (heat().days; the old twelveWeeks wrapper went in the dead-code clean-up, 15 Dec).
   it('is 84 days, oldest first, a week to a column, with days before the plan and days to come empty', () => {
-    const cells = twelveWeeks(TODAY);
+    const cells = heat(TODAY).days;
     expect(cells).toHaveLength(84);
     expect(cells[0]?.d).toBe(addD(MON, 7 * 4 - 77));
     expect(cells[83]?.d).toBe(addD(MON, 34));
@@ -228,7 +229,7 @@ describe('the last 12 weeks', () => {
     useDocs(days, (c) => {
       c.settings.track = { ...c.settings.track, food: 'off', habits: false, weight: false };
     });
-    const at = (d: string) => twelveWeeks(TODAY).find((c) => c.d === d)?.level;
+    const at = (d: string) => heat(TODAY).days.find((c) => c.d === d)?.level;
     expect(at(addD(MON, 7))).toBe(0);
     expect(at(addD(MON, 14))).toBeGreaterThan(0);
     expect(at(addD(MON, 21))).toBeGreaterThan(at(addD(MON, 14)) ?? 0);

@@ -1,5 +1,6 @@
 // The top of Today: one hero card about the next thing to do, with the one button for it, and under it a strip of the
 // day's key figures (protein, study, brisk walking). Design review 3.3 and mockup 1.
+import { FestiveLine } from '../../festive/Festive.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dayFull, dow, hm, mins, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID } from '../../../shared/model/defaults.ts';
@@ -303,6 +304,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
               {sub ? <p className="hsub num">{sub}</p> : null}
             </>
           )}
+          <FestiveLine d={d} />
         </div>
         {fresh && !run ? (
           // Day one counts the getting-started steps, as the list under it does (L1 r1a #9).

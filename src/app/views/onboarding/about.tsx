@@ -10,6 +10,7 @@ import {
   firstRunProblem,
   LAST_MAX,
   suggestHandle,
+  type FirstRun,
   type Problem,
 } from '../../lib/firstrun.ts';
 import { handleFree, loadSocial, savePic, saveProfile, social } from '../../lib/social.ts';
@@ -17,6 +18,7 @@ import { makePic } from '../../lib/pics.ts';
 import { account, shownAccount, signOut, sync, whenAccountChanges } from '../../lib/sync.ts';
 import { go, toast } from '../../lib/ui.ts';
 import { initialOf } from '../../lib/areas.ts';
+import { RadioGrid } from '../../components/ui.tsx';
 
 /** The areas, in the order the tabs are: each with its own colour and what it covers. */
 const AREAS: { k: SetupArea; name: string; line: string; cls: string }[] = [
@@ -24,6 +26,11 @@ const AREAS: { k: SetupArea; name: string; line: string; cls: string }[] = [
   { k: 'diet', name: 'Nutrition', line: 'Meals and protein', cls: 's-eat' },
   { k: 'study', name: 'Study', line: 'Hours and exams', cls: 's-study' },
   { k: 'planner', name: 'Your week', line: 'Work, sleep and training days', cls: 's-move' },
+];
+const SEXES: { v: 'female' | 'male' | 'unsaid'; l: string }[] = [
+  { v: 'female', l: 'Female' },
+  { v: 'male', l: 'Male' },
+  { v: 'unsaid', l: 'Prefer not to say' },
 ];
 const NONE: Record<SetupArea, boolean> = { exercise: false, diet: false, study: false, planner: false };
 type Check = 'idle' | 'checking' | 'free' | 'taken';
@@ -33,6 +40,7 @@ type Draft = {
   last: string;
   handle: string;
   edited: boolean;
+  sex: FirstRun['sex'];
   areas: Record<SetupArea, boolean>;
   pic: Blob | null;
 };
@@ -74,6 +82,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     [handle, setHandle] = useState(draft?.handle ?? ''),
     [edited, setEdited] = useState(draft?.edited ?? false),
     [check, setCheck] = useState<Check>('idle'),
+    [sex, setSex] = useState<FirstRun['sex']>(draft?.sex ?? ''),
     [areas, setAreas] = useState(draft?.areas ?? NONE),
     [pic, setPic] = useState<Blob | null>(draft?.pic ?? null),
     [err, setErr] = useState<Problem | null>(null),
@@ -130,14 +139,20 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     setLast(l);
     if (!edited) setHandle(suggestHandle(f, l));
   };
-  const f = { first, last, handle: needHandle ? handle : '', areas, pic };
+  const f = { first, last, handle: needHandle ? handle : '', sex, areas, pic };
   const problem: Problem | null =
     firstRunProblem(f, needHandle) ??
     (needHandle && check === 'taken' ? { field: 'handle', why: 'That handle is taken' } : null);
   // The field takes the focus once it says what's wrong, so a screen reader reads both (review, 14 Dec).
   const say = (p: Problem): void => {
     setErr(p);
-    requestAnimationFrame(() => document.getElementById(`fr-${p.field}`)?.focus());
+    // Sex: the radio group's choice takes the focus (a screen reader reads the group, its name and the error).
+    requestAnimationFrame(() =>
+      (p.field === 'sex'
+        ? document.querySelector<HTMLElement>('#fr-sex [role="radio"][tabindex="0"]')
+        : document.getElementById(`fr-${p.field}`)
+      )?.focus(),
+    );
   };
   const dropPic = useCallback(() => {
     setPic(null);
@@ -239,6 +254,22 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           {errLine('last')}
         </div>
       </div>
+      {/* Sex (owner, 15 Dec): one tap, required, no helper text. Used by the calorie calculator and its floors. */}
+      <div className="f" id="fr-sex">
+        <span aria-hidden="true">Sex</span>
+        <RadioGrid
+          items={SEXES}
+          value={sex || null}
+          onPick={(v) => {
+            fix('sex');
+            setSex(v);
+          }}
+          label="Sex"
+          wrap
+          describedBy={errOn('sex') ? 'fr-sex-e' : undefined}
+        />
+        {errLine('sex')}
+      </div>
       {needHandle ? (
         <div className="f uname">
           <label htmlFor="fr-handle">Username</label>
@@ -322,7 +353,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
         className="btn text sm self-center"
         disabled={busy}
         onClick={() => {
-          draft = { first, last, handle, edited, areas, pic };
+          draft = { first, last, handle, edited, sex, areas, pic };
           onBack();
         }}
       >

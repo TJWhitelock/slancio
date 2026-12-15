@@ -3,7 +3,7 @@
 // today (the owner's rule: the past never changes), with Undo.
 import { useState, type ReactNode } from 'react';
 import { DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
-import { MAX_EXAMS, MAX_PLANS, type StudyPlan } from '../../../shared/model/studyplans.ts';
+import { MAX_EXAMS, type StudyPlan } from '../../../shared/model/studyplans.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { dateLimits } from '../../lib/pickers.ts';
@@ -240,9 +240,6 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
 }
 /** The old exam sheet's address (Targets and dates, Goals): the exam that matters today. */
 export const OldExamSheet = (): ReactNode => <StudyExamSheet legacy />;
-
-/** The plans can take another. */
-export const canAddPlan = (): boolean => studyPlans().length < MAX_PLANS;
 
 /**
  * "Log time": study already done on the day shown. The plan, the minutes, and when it started (now less the minutes

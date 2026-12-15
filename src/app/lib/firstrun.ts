@@ -20,11 +20,13 @@ export interface FirstRun {
   last: string;
   /** '' when it is chosen later (no connection, or Friends paused). */
   handle: string;
+  /** Sex (15 Dec): '' until chosen. */
+  sex: '' | 'female' | 'male' | 'unsaid';
   areas: Record<SetupArea, boolean>;
   /** The photo chosen, if any. */
   pic: Blob | null;
 }
-export type Field = 'first' | 'last' | 'handle' | 'areas';
+export type Field = 'first' | 'last' | 'sex' | 'handle' | 'areas';
 export type Problem = { field: Field; why: string };
 
 /** A username from the names: lower case, accents dropped, anything else as _, starting with a letter, 20 at most.
@@ -61,6 +63,7 @@ export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | nul
     socialName(v) !== null ? null : { field, why: v.includes('@') ? 'Enter a name without @' : missing };
   const bad = name(f.first, 'first', 'Add your first name') ?? name(f.last, 'last', 'Add your last name');
   if (bad) return bad;
+  if (!f.sex) return { field: 'sex', why: 'Choose one' };
   if (needHandle) {
     if (!f.handle) return { field: 'handle', why: 'Choose a username' };
     const p = handleProblem(f.handle);
@@ -112,6 +115,7 @@ export async function finishFirstRun(
       ...a,
       name: first,
       lastName: last,
+      ...(f.sex ? { sex: f.sex } : {}),
       track: {
         ...a.track,
         train: f.areas.exercise,

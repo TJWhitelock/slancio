@@ -141,9 +141,6 @@ export function exerciseNames(): Record<string, string> {
   return names;
 }
 
-/** Study hours per week, to one decimal place. */
-export const studyByWeek = (weeks: string[]): BarItem[] =>
-  weeks.map((w) => ({ l: fmtS(w), v: Math.round(weekStats(w).study / 6) / 10 }));
 export const briskByWeek = (weeks: string[]): BarItem[] => weeks.map((w) => ({ l: fmtS(w), v: weekStats(w).brisk }));
 /** One macro as the daily average by week. Days with no food logged are left out of the averages. */
 export function macroBars(weeks: string[], mk: MacKey): BarItem[] {

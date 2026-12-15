@@ -3,7 +3,7 @@
 // counted from the Monday the plan started (`from`), so a past week always reads the same. With a gym split, the cardio
 // plan follows the split's start and cadence (exerciseplan.ts cardioCalendar), so the whole plan has one set of easier
 // weeks; without one, the cardio plan keeps its own.
-import { addD, diffD, wkStart } from './dates.ts';
+import { diffD, wkStart } from './dates.ts';
 
 /** Build weeks before each easier week. */
 export type Cadence = 3 | 4 | 5;
@@ -29,12 +29,6 @@ export function blockWeek(from: string, d: string, cadence: Cadence = DEFAULT_CA
   if (n < 0) return { monday, block: 0, week: 0, easier: false };
   const len = cadence + 1;
   return { monday, block: Math.floor(n / len) + 1, week: (n % len) + 1, easier: n % len === cadence };
-}
-/** The Monday of the next easier week on or after a day. */
-export function nextEasier(from: string, d: string, cadence: Cadence = DEFAULT_CADENCE): string {
-  for (let m = wkStart(d > from ? d : from), i = 0; i < cadence + 1; i++, m = addD(m, 7))
-    if (blockWeek(from, m, cadence).easier) return m;
-  return wkStart(d);
 }
 /** Sets in an easier gym week: a third to a half fewer, the load kept (research §1.4, Bell et al. [10]); never fewer
  *  than one. 2 → 1, 3 → 2, 4 → 2, 5 → 3. */

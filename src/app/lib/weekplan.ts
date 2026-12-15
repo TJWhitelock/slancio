@@ -412,13 +412,6 @@ export function setWeekday(
   });
 }
 
-/* ----- adding a workout day ----- */
-/** The workout after `last` in the plan's rotation (the first when there is none). Train's own pick for a day is
- *  plan.suggestion(d).choice, which also allows for the week's class and yesterday's legs. */
-export function nextInRotation(cfg: Cfg, last: string | null): string {
-  const order = cfg.order.filter((k) => cfg.workouts[k]);
-  return order[(order.indexOf(last ?? '') + 1) % Math.max(1, order.length)] ?? order[0] ?? '';
-}
 /** The name a workout's block gets: the workout's name, or the class's ("Barre class"). */
 function workoutLabel(cfg: Cfg, key: string): string | null {
   if (key === CLASS_ID) {

@@ -2,7 +2,7 @@
 // exercise's job (research brief §1.2), weekly sets per muscle in the research's range for each split (§1.6), double
 // progression (§1.3) and the 3 + 1 easier-week cadence (§1.4).
 import { describe, expect, it } from 'vitest';
-import { blockWeek, easierSets, nextEasier } from '../../src/shared/model/cadence.ts';
+import { blockWeek, easierSets } from '../../src/shared/model/cadence.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { meta, restSeconds } from '../../src/shared/model/defaults.ts';
 import { EXERCISES, GYM_ONLY } from '../../src/shared/model/programmes.ts';
@@ -260,10 +260,6 @@ describe('the 3 + 1 easier-week cadence (research §1.4, §2.5)', () => {
   });
   it('weeks before the start are not part of it', () => {
     expect(blockWeek(from, '2026-11-15')).toMatchObject({ block: 0, week: 0, easier: false });
-  });
-  it('the next easier week', () => {
-    expect(nextEasier(from, '2026-11-18')).toBe('2026-12-07');
-    expect(nextEasier(from, '2026-12-08')).toBe('2026-12-07');
   });
   it('an easier gym week cuts sets by a third to a half and never below one', () => {
     expect([1, 2, 3, 4, 5].map(easierSets)).toEqual([1, 1, 2, 2, 3]);

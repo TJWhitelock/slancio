@@ -11,9 +11,10 @@ import { cfg } from '../../lib/docs.ts';
 import { FIRST_MAX, LAST_MAX } from '../../lib/firstrun.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
-import { closeSheet, fail, go, type SettingKey } from '../../lib/ui.ts';
+import { renameAll } from '../../lib/rename.ts';
+import { closeSheet, fail, go, type SettingKey, toast } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
-import { Input } from '../ui.tsx';
+import { Input, RadioGrid } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
 /** Each number's name (the row's title and the sheet's), the box's label, and how its value reads in the row. */
@@ -33,7 +34,7 @@ const TEXTS = {
   className: { t: 'Name of your class', max: 30 },
   goal: { t: 'Your goal', max: 200 },
 } as const;
-const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal' && k !== 'name';
+const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal' && k !== 'name' && k !== 'sex';
 
 /** One number, the class's name or the goal. */
 export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
@@ -69,6 +70,7 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
     );
   }
   if (k === 'name') return <NameSheet />;
+  if (k === 'sex') return <SexSheet />;
   const m = TEXTS[k];
   return (
     <SheetPage
@@ -102,13 +104,44 @@ function NameSheet(): ReactNode {
             fail('Enter a name without @');
             return;
           }
-          A.setName(first, last);
+          // One name everywhere (15 Dec): Friends gets it too, with Undo for both.
           closeSheet();
+          void renameAll(first, last).then((r) => {
+            if (r.friends === 'saved') toast('Name saved, Friends too', r.undo);
+            else if (r.friends !== 'none') toast(`Name saved. ${r.friends}`);
+          });
         },
       }}
     >
       <Input label="First name" value={first} onChange={setFirst} max={FIRST_MAX} autoComplete="given-name" />
       <Input label="Last name" value={last} onChange={setLast} max={LAST_MAX} autoComplete="family-name" />
+    </SheetPage>
+  );
+}
+
+export const SEX_NAMES = { female: 'Female', male: 'Male', unsaid: 'Prefer not to say' } as const;
+/** Sex (15 Dec), as About you asks it: for plans made before it was asked, or to change it. */
+function SexSheet(): ReactNode {
+  const [v, setV] = useState(cfg().settings.sex ?? null);
+  return (
+    <SheetPage
+      title="Sex"
+      save={{
+        l: 'Save',
+        off: !v,
+        on: () => {
+          if (v) A.setSex(v);
+          closeSheet();
+        },
+      }}
+    >
+      <RadioGrid
+        items={(Object.keys(SEX_NAMES) as (keyof typeof SEX_NAMES)[]).map((x) => ({ v: x, l: SEX_NAMES[x] }))}
+        value={v}
+        onPick={setV}
+        label="Sex"
+        wrap
+      />
     </SheetPage>
   );
 }

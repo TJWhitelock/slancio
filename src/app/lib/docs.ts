@@ -175,6 +175,17 @@ export function editDay(d: string): Day {
   const m: Stored<Month> = (docs[monthDoc(d)] ??= { t: 0, data: {} });
   return (m.data[d] ??= {});
 }
+/** Marks or unmarks a day's period, even a day saved as it was (period review, 15 Dec): health data the person can
+ *  always remove, and put back with Undo. Its figures live in the plan's ledger, so nothing shown for it changes. */
+export function setPeriodMark(d: string, on: boolean): boolean {
+  const m = docs[monthDoc(d)],
+    r = m?.data[d];
+  if (!m || !r || !!r.period === on) return false;
+  if (on) r.period = true;
+  else delete r.period;
+  save(monthDoc(d), d);
+  return true;
+}
 /** Every day with anything logged, oldest first. */
 export function allDays(): string[] {
   const out: string[] = [];
