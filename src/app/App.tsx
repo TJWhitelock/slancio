@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react';
-import { addD, today } from '../shared/model/dates.ts';
+import { today } from '../shared/model/dates.ts';
 import { cfg, hasPlan } from './lib/docs.ts';
 import { areaOfTab, areaOn, needsSetup } from './lib/areas.ts';
 import { AreaSetup } from './views/setup/AreaSetup.tsx';
@@ -42,6 +42,7 @@ import { Food } from './views/Food.tsx';
 import { YouTab } from './views/You.tsx';
 import { FeedTab } from './views/Friends.tsx';
 import { Segments } from './components/Segments.tsx';
+import { pageSwipeFrom, swipeStartOk, swipeSubtab } from './lib/subtabs.ts';
 import { More } from './views/settings/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
@@ -88,7 +89,7 @@ export function App(): ReactNode {
     ui.gymStep = stepOf(ui.date) ?? 0;
   }
   applyLook();
-  const touch = useRef({ x: 0, y: 0, t: 0 });
+  const touch = useRef({ x: 0, y: 0, t: 0, ok: false });
   const title = !booted
     ? 'Loading'
     : !hasPlan()
@@ -208,22 +209,39 @@ export function App(): ReactNode {
   const View = VIEWS[ui.tab],
     tabArea = areaOfTab(ui.tab),
     setupArea = tabArea && needsSetup(tabArea) ? tabArea : null;
+  // A quick sideways swipe on the page moves between the tab's subtabs (the owner, 15 Dec; subtabs.ts), in place of
+  // the week strip's swipe, which went. One that starts on a schedule row (its own swipe), a strip that scrolls sideways
+  // or a box being typed in is theirs: the page's swipe never takes priority.
   const onStart = (e: TouchEvent): void => {
     const t = e.touches[0];
-    if (t) touch.current = { x: t.clientX, y: t.clientY, t: Date.now() };
+    if (t && e.touches.length === 1)
+      touch.current = {
+        x: t.clientX,
+        y: t.clientY,
+        t: Date.now(),
+        ok:
+          swipeStartOk(t.clientX, window.innerWidth, window.visualViewport?.scale ?? 1) &&
+          pageSwipeFrom(e.target as Element, e.currentTarget),
+      };
+    else touch.current.ok = false;
   };
   const onEnd = (e: TouchEvent): void => {
-    // Only the day strip takes a swipe (a week at a time), so nothing else on the page, such as the exercise chips,
-    // fights it.
-    if (ui.sheet || !showDays()) return;
-    const on = (e.target as Element).closest('.daynav');
-    if (!on) return;
+    if (!touch.current.ok) return;
+    touch.current.ok = false;
     const t = e.changedTouches[0];
     if (!t) return;
     const dx = t.clientX - touch.current.x,
       dy = t.clientY - touch.current.y;
-    if (Date.now() - touch.current.t < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 40)
-      setUi({ date: addD(ui.date, dx < 0 ? 7 : -7), gymStep: 0 });
+    if (Date.now() - touch.current.t < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 40) {
+      // The focus, if it was on the page, goes to the subtab now open (as choosing it does), not to the page's end.
+      const had = !!document.activeElement?.closest('#app');
+      if (swipeSubtab(dx < 0 ? 1 : -1) && had)
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLElement>('#app .segtabs [aria-selected="true"], #app .youtabs [aria-selected="true"]')
+            ?.focus({ preventScroll: true }),
+        );
+    }
   };
   const viewKey = `${at}|${showDays() ? ui.date : ''}|${ui.gymStep}`;
   // How the new screen comes in (styles.css): a page pushed on slides in from the right, going back slides in from the

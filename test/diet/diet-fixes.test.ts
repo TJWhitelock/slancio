@@ -241,11 +241,14 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'setup',
       // Phase L3: the work hours.
       'work',
+      'lastName',
       'meal.has',
       'exercise.rest',
       'block.p',
       // Screens r1: set-up's food (L3).
       'setup.food',
+      // The first run's follow-ups: the set-up's history entries.
+      'setup.past',
     ]);
     // Without carrying, the older save would read as Vegetarian and lose the reminders.
     expect(cleanCfg(old).settings.diet).toBe('vegetarian');
@@ -277,6 +280,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'name',
       'setup',
       'work',
+      'lastName',
     ]);
     const huge = { ...s, settings: { ...s.settings, mealTimes: { v: 2, x: 'y'.repeat(MAX_CARRY_BYTES) } } };
     expect(

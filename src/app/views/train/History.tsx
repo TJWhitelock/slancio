@@ -1,4 +1,4 @@
-// Phase L4, Exercise → Your plan → History: every workout finished, newest first, with its sets as logged that day
+// Phase L4, Exercise → Past workouts (follow-ups, 14 Dec; it was Your plan → History): every workout finished, newest first, with its sets as logged that day
 // (never "of" the plan's: workouts follow the plan as it is now, L4–L6 int r1 #3). Each opens that day's Exercise page,
 // to see or correct it.
 import type { ReactNode } from 'react';
@@ -43,7 +43,7 @@ export function HistoryPage(): ReactNode {
     shown = all ? days : days.slice(0, FIRST);
   return (
     <>
-      <NavBar title="History" />
+      <NavBar title="Past workouts" />
       {days.length ? <WorkoutRows days={shown} /> : <p className="m0 hsub">Workouts you finish show here.</p>}
       {days.length > FIRST ? (
         <RowLink expanded={all} onClick={() => toggleOpen('ex-history-all', all)}>

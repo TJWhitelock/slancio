@@ -175,8 +175,10 @@ const pastOf = (c: Cfg, fmt: number) =>
 
 describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
-    // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times).
-    expect(saveFmt({ fmt: FMT })).toBe(8);
+    // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
+    // run's follow-ups format 9 (the set-up dated).
+    expect(saveFmt({ fmt: FMT })).toBe(10);
+    expect(saveFmt({ fmt: 9 })).toBe(9);
     expect(saveFmt({ fmt: 4 })).toBe(4);
     expect(saveFmt({ fmt: 7 })).toBe(7);
     expect(saveFmt({ fmt: 8 })).toBe(8);
@@ -205,6 +207,7 @@ describe('format numbers (carry.ts)', () => {
       'name',
       'setup',
       'work',
+      'lastName',
       'history',
       'look',
       'meal.allergens',
@@ -212,6 +215,7 @@ describe('format numbers (carry.ts)', () => {
       'exercise.rest',
       'block.p',
       'setup.food',
+      'setup.past',
     ]);
     expect(unknownTo('cfg', 4)).toEqual([
       'studyPlans',
@@ -221,16 +225,32 @@ describe('format numbers (carry.ts)', () => {
       'name',
       'setup',
       'work',
+      'lastName',
       'meal.has',
       'block.p',
       'setup.food',
+      'setup.past',
     ]);
-    expect(unknownTo('cfg', 5)).toEqual(['diet', 'mealTimes', 'name', 'setup', 'work', 'meal.has', 'setup.food']);
+    expect(unknownTo('cfg', 5)).toEqual([
+      'diet',
+      'mealTimes',
+      'name',
+      'setup',
+      'work',
+      'lastName',
+      'meal.has',
+      'setup.food',
+      'setup.past',
+    ]);
     // Phase L2: a save from the L4–L6 build can't know the name or the set-up state.
-    expect(unknownTo('cfg', 6)).toEqual(['name', 'setup', 'work', 'setup.food']);
+    expect(unknownTo('cfg', 6)).toEqual(['name', 'setup', 'work', 'lastName', 'setup.food', 'setup.past']);
     // Phase L3: one from the L2 build can't know the work hours, or set-up's food (screens r1 S2).
-    expect(unknownTo('cfg', 7)).toEqual(['work', 'setup.food']);
-    expect(unknownTo('cfg', 8)).toEqual([]);
+    expect(unknownTo('cfg', 7)).toEqual(['work', 'lastName', 'setup.food', 'setup.past']);
+    // The first run's follow-ups: one from the L3 build doesn't date the set-up.
+    expect(unknownTo('cfg', 8)).toEqual(['lastName', 'setup.past']);
+    // The last name (15 Dec): its own format, as a format 9 build may be on staging.
+    expect(unknownTo('cfg', 9)).toEqual(['lastName']);
+    expect(unknownTo('cfg', 10)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -260,7 +280,11 @@ describe('format numbers (carry.ts)', () => {
     expect(unknownTo('body', 0)).toEqual([]);
     // Phase L3: a format 7 save can't know the work hours, so the Worker reads the stored copy for it.
     expect(needsStored('cfg', 7)).toBe(true);
-    expect(needsStored('cfg', 8)).toBe(false);
+    // The follow-ups: nor does a format 8 save date the set-up; a plan saved now needs nothing stored.
+    expect(needsStored('cfg', 8)).toBe(true);
+    // Nor a format 9 save the last name (15 Dec); a plan saved now needs nothing stored.
+    expect(needsStored('cfg', 9)).toBe(true);
+    expect(needsStored('cfg', 10)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

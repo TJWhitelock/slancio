@@ -5,9 +5,10 @@
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { NumSetting } from '../../../shared/model/types.ts';
-import { MAX_NAME, SETTING_MAX } from '../../../shared/model/validate.ts';
+import { SETTING_MAX } from '../../../shared/model/validate.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
+import { FIRST_MAX, LAST_MAX } from '../../lib/firstrun.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
 import { closeSheet, fail, go, type SettingKey } from '../../lib/ui.ts';
@@ -31,8 +32,6 @@ export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: numbe
 const TEXTS = {
   className: { t: 'Name of your class', max: 30 },
   goal: { t: 'Your goal', max: 200 },
-  // Phase L2: the name shown on You.
-  name: { t: 'Your name', max: MAX_NAME },
 } as const;
 const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal' && k !== 'name';
 
@@ -69,6 +68,7 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
       </SheetPage>
     );
   }
+  if (k === 'name') return <NameSheet />;
   const m = TEXTS[k];
   return (
     <SheetPage
@@ -76,13 +76,39 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
       save={{
         l: 'Save',
         on: () => {
-          if (k === 'name') A.setName(v);
-          else A.setTextSetting(k, v);
+          A.setTextSetting(k, v);
           closeSheet();
         },
       }}
     >
       <Input label={k === 'goal' ? 'Your goal, in your words' : m.t} value={v} onChange={setV} max={m.max} />
+    </SheetPage>
+  );
+}
+
+/** Your name, as About you asks it (15 Dec): first and last. */
+function NameSheet(): ReactNode {
+  const s = cfg().settings,
+    [first, setFirst] = useState(s.name ?? ''),
+    [last, setLast] = useState(s.lastName ?? '');
+  return (
+    <SheetPage
+      title="Your name"
+      save={{
+        l: 'Save',
+        on: () => {
+          // As About you: a name with an @ is refused (it would look like a handle on Friends).
+          if (first.includes('@') || last.includes('@')) {
+            fail('Enter a name without @');
+            return;
+          }
+          A.setName(first, last);
+          closeSheet();
+        },
+      }}
+    >
+      <Input label="First name" value={first} onChange={setFirst} max={FIRST_MAX} autoComplete="given-name" />
+      <Input label="Last name" value={last} onChange={setLast} max={LAST_MAX} autoComplete="family-name" />
     </SheetPage>
   );
 }

@@ -5,7 +5,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { handleProblem, SHARE_DEFAULTS, type Share, type ShareKey, typedHandle } from '../../../shared/social.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
-import { displayName } from '../../lib/areas.ts';
+import { fullName } from '../../lib/areas.ts';
 import { publishNow } from '../../lib/sharecard.ts';
 import {
   blockedName,
@@ -30,7 +30,7 @@ import { SheetPage } from './frame.tsx';
 export function SocialHandleSheet(): ReactNode {
   const me = social.me,
     [handle, setHandle] = useState(me?.handle ?? ''),
-    [name, setName] = useState(me?.name ?? displayName()),
+    [name, setName] = useState(me?.name ?? fullName()),
     [err, setErr] = useState<{ at: 'handle' | 'name'; msg: string } | null>(null),
     [busy, setBusy] = useState(false);
   const save = (): void => {

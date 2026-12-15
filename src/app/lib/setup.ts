@@ -14,6 +14,8 @@ import { cleanDiet, type Diet } from '../../shared/model/diet.ts';
 export interface SetupAnswers {
   /** Phase L2: what the person likes to be called ('' for none: You shows the account then). */
   name: string;
+  /** The last name from About you (15 Dec). */
+  lastName?: string;
   /** What to track. An area switched off adds nothing to the plan. */
   track: Track;
   /** Phase L2: the Planner area (the week's times). Off: no waking, bedtime or work on the schedule. */
@@ -181,6 +183,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     examName: tr.study ? a.examName.trim() : '',
     // Phase L2: the name, and each area chosen still to set up on its own tab (Planner on Plan week).
     name: cleanName(a.name),
+    ...(a.lastName ? { lastName: cleanName(a.lastName) } : {}),
     setup: { todo: chosenAreas(a), planner: a.planner, nudge: true },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.

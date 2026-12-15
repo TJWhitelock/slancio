@@ -294,7 +294,12 @@ html.locked{overflow:hidden}
 #toast.out{animation:toastout var(--d1) var(--ease-in-out) forwards;pointer-events:none}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 @keyframes toastout{to{opacity:0;transform:translate(-50%,8px)}}
-#toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px}
+#toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px;white-space:nowrap}
+/* A message with Undo and a next step (follow-ups, 14 Dec): as wide as it needs (up to 92%), the buttons wrapping under
+   the words on a narrow phone rather than each word on a line. */
+#toast:has(button+button){width:max-content;flex-wrap:wrap;row-gap:0}
+#toast:has(button+button) span{flex:1 1 auto}
+#toast:has(button+button) button:last-child{margin-left:auto}
 
 /* ---------- Moving between screens ---------- */
 /* A page pushed on slides in from 24px to the right as it fades in, and back the other way when you go back; a tab
@@ -1219,7 +1224,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .adot.k-cardio{background:var(--move)}
 .youpanel{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
 .youheat .secth{padding:0}
-.youheat .secth small{font-size:var(--t-cap)}
+.heatkey{display:inline-flex;align-items:center;gap:3px;font-size:var(--t-cap);color:var(--ink2)}
+.heatkey .hd{width:10px;height:10px;border-radius:2px}
+.heatkey .hd.l0{margin-left:3px}
+.heatkey .hd.l3{margin-right:3px}
 .heat{display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,18px);gap:4px;justify-content:space-between}
 .hd{aspect-ratio:1;border-radius:4px;background:var(--fill)}
 .hd.none{background:transparent;box-shadow:inset 0 0 0 1px var(--fill)}

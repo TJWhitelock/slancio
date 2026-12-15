@@ -249,7 +249,7 @@ export const PAGES: Record<string, string> = {
   own: 'Your own split',
   cardioplan: 'Cardio plan',
   cardiofixed: 'Fixed sessions',
-  exhistory: 'History',
+  exhistory: 'Past workouts',
   // Social, stage 1: Friends (from You's top bar since 13 Dec), finding people, and someone's profile (FRIEND_PAGES).
   friends: 'Friends',
   // Feed's notifications (the owner, 13 Dec: a page, as Strava's, in place of stage 4's small box).
@@ -1139,6 +1139,9 @@ export const closeSheet = (): void => {
 export let toastMsg = '';
 /** When set, the message carries an Undo button that runs this. It may return a message saying why it did nothing. */
 export let toastUndo: (() => string | undefined) | null = null;
+/** When set, the message carries a second button that closes it and does this: the next thing to do (follow-ups,
+ *  14 Dec: "Set up Nutrition" after Exercise's set-up). */
+export let toastAct: { label: string; run: () => void } | null = null;
 let toastT: ReturnType<typeof setTimeout> | undefined,
   // Each message goes after TOAST_MAX at the latest, held or not, so nothing can keep one up for good.
   toastCap: ReturnType<typeof setTimeout> | undefined,
@@ -1154,20 +1157,27 @@ const hideToast = (): void => {
   clearTimeout(toastCap);
   toastMsg = '';
   toastUndo = null;
+  toastAct = null;
   toastLeft = 0;
   // A hold belongs to the message it was for; it never carries over to the next one.
   heldBy = { pointer: false, focus: false };
   emit();
 };
 /** A short message at the bottom. `ms` keeps a longer message up for longer (it defaults to 4 s, 7 s with Undo);
- *  no message stays past TOAST_MAX. */
-export function toast(m: string, undo?: () => string | undefined, ms?: number): void {
+ *  no message stays past TOAST_MAX. `act`: a second button, after Undo (toastAct). */
+export function toast(
+  m: string,
+  undo?: () => string | undefined,
+  ms?: number,
+  act?: { label: string; run: () => void },
+): void {
   // Nothing to say (e.g. an answer for the last person on this phone): no toast.
   if (!m) return;
   toastMsg = m;
   toastUndo = undo ?? null;
-  // Without an Undo there is nothing left to hold the focus, so a focus hold ends with the old message.
-  if (!undo) heldBy = { ...heldBy, focus: false };
+  toastAct = act ?? null;
+  // Without a button there is nothing left to hold the focus, so a focus hold ends with the old message.
+  if (!undo && !act) heldBy = { ...heldBy, focus: false };
   emit();
   clearTimeout(toastT);
   clearTimeout(toastCap);
@@ -1200,9 +1210,16 @@ export function holdToast(on: boolean, by: 'pointer' | 'focus'): void {
 export function closeToast(): void {
   hideToast();
 }
+/** The message's second button: closes it, then does its thing. */
+export function runToastAct(): void {
+  const a = toastAct;
+  hideToast();
+  a?.run();
+}
 export function runUndo(): void {
   const u = toastUndo;
   toastUndo = null;
+  toastAct = null;
   // The Undo button goes, and with it its focus, which leaves without a blur: that hold ends here. A mouse pointer
   // still over the message keeps holding the next one.
   heldBy = { ...heldBy, focus: false };

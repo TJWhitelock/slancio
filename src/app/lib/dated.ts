@@ -18,7 +18,15 @@
 import { habitDone } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey, SLOTS } from '../../shared/model/defaults.ts';
-import { type Block, type Cfg, type Day, type Extra, NUM_SETTINGS, type Track } from '../../shared/model/types.ts';
+import {
+  type Block,
+  type Cfg,
+  type Day,
+  type Extra,
+  NUM_SETTINGS,
+  type SetupArea,
+  type Track,
+} from '../../shared/model/types.ts';
 import {
   allExams,
   dailyMins,
@@ -330,7 +338,20 @@ export function anyHabit(rec: Day, d: string): boolean {
   if (row) return row[11] === 1;
   return planOn(d).habits.some((h) => (h.t ? (rec.habn?.[h.k] ?? 0) > 0 : !!rec.hab?.[h.k]));
 }
-/** plan.ts dayCounts, with the day's own plan. */
+/** The first day the set-up is dated (follow-ups, 14 Dec). A plan's history holds no set-up before it, so earlier days
+ *  keep the rules they had then: every row counted, and an area still to set up hidden only from today on. Without
+ *  this, a plan with an area waiting when this version arrives would lose those rows from days gone by (review M1). */
+export const SETUP_DATED_FROM = '2026-12-16';
+/** Whether a day counts an area as still to set up (follow-ups, 14 Dec): read from the day's own plan (the set-up is
+ *  dated), so a day keeps its figure once the area is set up, and the days it was set up keep theirs if it is switched
+ *  on again. Never before SETUP_DATED_FROM. */
+const waitedOn = (area: SetupArea, d: string, c: Cfg): boolean => d >= SETUP_DATED_FROM && needsSetup(area, c);
+/** Whether a day hides an area's made-up rows (a workout, study, meals, waking, work and bedtime): the days it waited
+ *  (waitedOn), whose rows aren't counted either, and from today on while it is still to set up. */
+export const waitingOn = (area: SetupArea, d: string): boolean =>
+  waitedOn(area, d, planOn(d)) || (d >= today() && needsSetup(area));
+/** plan.ts dayCounts, with the day's own plan. The rows of an area still to set up that day aren't counted, as they
+ *  aren't shown (waitedOn). */
 export function dayCounts(d: string): DayCounts {
   const row = ledgerDay(cfg(), d);
   if (row) {
@@ -353,7 +374,8 @@ export function dayCounts(d: string): DayCounts {
     c = planOn(d),
     s = c.settings,
     sh = s.show,
-    tr = s.track;
+    tr = s.track,
+    wait = (a: SetupArea): boolean => waitedOn(a, d, c);
   const sched = { done: 0, total: 0 },
     train = { done: 0, total: 0 },
     meals = { done: 0, total: 0 },
@@ -361,6 +383,7 @@ export function dayCounts(d: string): DayCounts {
   if (!rec.off) {
     for (const x of b.base) {
       if (b.skip[x.id]) continue;
+      if ((x.kind === 'gym' && wait('exercise')) || (x.kind === 'study' && wait('study'))) continue;
       if (x.kind === 'gym') {
         sched.total++;
         train.total++;
@@ -431,7 +454,7 @@ export function dayCounts(d: string): DayCounts {
     const inn = totalsIn(rec.mfp);
     if (!rec.off || inn) meals.total++;
     if (inn) meals.done++;
-  } else if (tr.food === 'meals')
+  } else if (tr.food === 'meals' && !wait('diet'))
     for (const sl of SLOTS) {
       if (!rec.off) meals.total++;
       if (rec.meals?.[sl]?.done) {
@@ -732,8 +755,9 @@ export function timeline(d: string): Item[] {
     (x.t ? timed : untimed).push(x);
   };
   // Planner off (L2 r1 #2): its waking, work and bedtime aren't shown, on any day; they are kept for when it is on.
-  // Nor, from today, before Your week is set up (first-run review, 14 Dec): no made-up waking, work or bedtime.
-  const planner = areaOn('planner') && !(d >= today() && needsSetup('planner'));
+  // Nor on a day before Your week was set up (first-run review and follow-ups, 14 Dec): no made-up waking, work or
+  // bedtime.
+  const planner = areaOn('planner') && !waitingOn('planner', d);
   // The workout's real start goes to the day's first workout row (there is one workout a day).
   const g = rec.gym,
     gymAt = g?.s && g.choice !== 'none' ? g.s : '';

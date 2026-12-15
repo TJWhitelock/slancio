@@ -47,7 +47,7 @@ import * as exCh from './changes/exercise.ts';
 import * as own from './ownedit.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
-import { AREA_NAME } from './areas.ts';
+import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
 import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet, FoodTag } from '../../shared/model/diet.ts';
@@ -59,6 +59,7 @@ import { activeGym, cap, classLabel, exDone, exFor, isWorkout, setsIn, workoutUn
 import { QUICK } from './eat.ts';
 import type { Choice, Length, Place } from '../../shared/model/programmes.ts';
 import { running, runs } from './study.ts';
+import { hasAnyData } from './progress.ts';
 import {
   buzz,
   clearFail,
@@ -69,6 +70,7 @@ import {
   markFinished,
   openSheet,
   openDay,
+  openWeekPage,
   openWorkout,
   setUi,
   startRest,
@@ -345,7 +347,7 @@ export const togglePeriod = (): void => {
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };
-// A box saves on leaving, which can come after the day on screen has changed (a swipe while typing), so the boxes
+// A box saves on leaving, which can come after the day on screen has changed (the week arrow while typing), so the boxes
 // pass the day they were drawn for (`d`), and the value never lands on another day.
 export const setBrisk = (v: number | null, d = date()): void => day.setBrisk(d, v);
 export const setHabitNum = (k: string, v: number | null, d = date()): void => day.setHabitNum(d, k, v);
@@ -868,15 +870,27 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     return false;
   }
   clearFail();
-  const undo = guarded(back, ['cfg']);
-  toast(`${AREA_NAME[area]} is set up`, () => {
-    const m = undo();
-    // The card comes back: the focus goes to its heading, not to the page (L2 r1 #3).
-    if (m === undefined) focusWhenDrawn(`#su-${area}`);
-    return m;
-  });
+  const undo = guarded(back, ['cfg']),
+    // The next area still to set up, as Today's card lists them (follow-ups, 14 Dec): offered on the message, so it is
+    // one tap away; you stay on the tab just set up. After the last one of a first run (nothing logged yet), all is
+    // set up; an area switched on again later just says so (review N2).
+    next = SETUP_AREAS.find((x) => needsSetup(x));
+  toast(
+    next || hasAnyData() ? `${AREA_NAME[area]} is set up` : 'All set up',
+    () => {
+      const m = undo();
+      // The card comes back: the focus goes to its heading, not to the page (L2 r1 #3).
+      if (m === undefined) focusWhenDrawn(`#su-${area}`);
+      return m;
+    },
+    undefined,
+    next ? { label: `Set up ${setupName(next)}`, run: () => goSetUp(next) } : undefined,
+  );
   return true;
 }
+/** Opens where an area is set up: its tab, or Plan week for Your week. */
+export const goSetUp = (area: SetupArea): void =>
+  area === 'planner' ? openWeekPage('planweek') : go(area === 'exercise' ? 'gym' : area === 'study' ? 'study' : 'food');
 /** Settings → What you track: an area on or off (the three tabs through what is tracked, Planner through its own
  *  switch). */
 export function setArea(a: SetupArea, v: boolean): void {
@@ -895,7 +909,7 @@ export function hideSetupNudge(): void {
   undoable(['cfg'], 'Hidden. The set-up stays on each tab', plan.hideSetupNudge);
 }
 /** The name shown on You. */
-export const setName = (raw: string): void => plan.setName(raw);
+export const setName = (first: string, last = ''): void => plan.setName(first, last);
 /** Settings → Diet: the diet type, from today, with Undo. The ideas follow it. */
 export function setDietType(d: Diet): void {
   const r = setDiet(cfg(), d, today());

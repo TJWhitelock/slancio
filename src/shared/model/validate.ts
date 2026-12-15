@@ -257,6 +257,7 @@ export function cleanCfg(raw: unknown): Cfg {
   // Phase L2: the display name and the set-up state, always written (a plan without them was saved by an older app,
   // carry.ts).
   st.name = cleanName(s.name);
+  if (s.lastName !== undefined) st.lastName = cleanName(s.lastName);
   st.setup = cleanSetup(s.setup);
   // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
   const plans = cleanStoredPlans(s.studyPlans);

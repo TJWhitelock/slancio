@@ -606,7 +606,8 @@ describe('budgets and answers', () => {
 
 describe('older app versions', () => {
   it('nothing in the documents or their format changed: an old app simply never sends a card', async () => {
-    expect(FMT).toBe(8);
+    // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10.
+    expect(FMT).toBe(10);
     await four();
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
     await saveMonth(SAM);

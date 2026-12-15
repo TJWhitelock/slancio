@@ -125,7 +125,9 @@ function Plans(): ReactNode {
                 {c.exams.map((e) => (
                   <li key={e.id}>
                     <b>{e.label}</b>
-                    <small className="num">{[e.text, paceText(e.days, t)].filter(Boolean).join(' · ')}</small>
+                    <small className="num">
+                      {[e.text, paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
+                    </small>
                   </li>
                 ))}
               </ul>

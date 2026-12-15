@@ -25,7 +25,7 @@ import {
   Target,
 } from './icons.tsx';
 
-/** Screens where you can move between days (and swipe to do it): Today, and the Body log page. Exercise and Diet show
+/** Screens where you can move between days (the week strip): Today, and the Body log page. Exercise and Diet show
  *  today only (Phase L1). */
 export const showDays = (): boolean =>
   (ui.settings && ui.morePage === 'body') || (!ui.settings && !ui.workout && ui.tab === 'today');
@@ -84,7 +84,7 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       ];
     case 'gym':
       return [
-        { label: 'Workout history', icon: <History />, opener: 'tb-history', go: () => go('more', 'exhistory') },
+        { label: 'Past workouts', icon: <History />, opener: 'tb-history', go: () => go('more', 'exhistory') },
         { label: 'Cardio plan', icon: <Route />, opener: 'tb-cardio', go: () => go('more', 'cardioplan') },
       ];
     case 'study':
@@ -202,8 +202,8 @@ function DayArc({ f }: { f: number }): ReactNode {
 /**
  * The week strip: seven days across the width, in the page so it scrolls away, with the week arrows at its ends (Phase
  * L1: they were a row of their own). Each date has an arc for how much of the day is done (a day off counts as
- * complete). Swipe it to change week; the arrow keys move a day (past Monday or Sunday into the next week) and Home and
- * End go to the ends of the week. Every day is still a Tab stop. Under it, "Back to today" when another day is showing.
+ * complete). The arrows change week (its swipe went, the owner, 15 Dec: a swipe changes subtab); the arrow keys
+ * move a day (past Monday or Sunday into the next week) and Home and End go to the ends of the week. Every day is still a Tab stop. Under it, "Back to today" when another day is showing.
  */
 export function DayStrip(): ReactNode {
   const ws = wkStart(ui.date),
