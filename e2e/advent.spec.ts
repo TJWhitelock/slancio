@@ -269,8 +269,9 @@ test('Festive mode off hides Today’s card and You’s Advent row; on again, th
   await on.tap();
   // Saved before leaving (a slower phone, or the CI runner, can be a moment behind the tap).
   await expect(on).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('button', { name: 'Back to Settings' }).tap();
-  await page.getByRole('button', { name: 'Back to You' }).tap();
+  // Straight to You by its address (the Back buttons are nav.spec's; on the CI runner the second Back could land
+  // before Settings had come back).
+  await page.goto('/#you');
   await expect(page.locator('#app.v-you')).toBeVisible();
   await page.getByRole('button', { name: /^Advent calendar/ }).tap();
   await expect(page.getByRole('button', { name: `Door 9, opened: ${stampOf(9)}` })).toBeVisible();
