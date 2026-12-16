@@ -73,7 +73,7 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
       (x) =>
         Array.isArray(x) &&
         x.length === 2 &&
-        ((x[1] === 'w' && typeof x[0] === 'string' && AT_WORK.test(x[0])) ||
+        (((x[1] === 'w' || x[1] === 'q' || x[1] === 'u') && typeof x[0] === 'string' && AT_WORK.test(x[0])) ||
           ((x[1] === 'x' || x[1] === 'o') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
     )
   )

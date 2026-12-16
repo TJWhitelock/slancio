@@ -311,9 +311,13 @@ test('before a workout: on, a lead time, kept on the server, and the plan’s wo
   // The schedule: kinds and times only, never a workout's name.
   await expect.poll(() => schedule.length).toBeGreaterThan(0);
   const sent = JSON.parse(schedule.at(-1) ?? '{}') as { stamp: number; items: [string, string][] };
-  expect(sent.items.every(([at, k]) => (k === 'w' && /T\d\d:\d\d$/.test(at)) || (k === 'x' && at.length === 10))).toBe(
-    true,
-  );
+  // Workouts and quiet hours (phase 3.4) as date and time; days with something left as a date.
+  expect(
+    sent.items.every(
+      ([at, k]) => (['w', 'q', 'u'].includes(k) && /T\d\d:\d\d$/.test(at)) || (k === 'x' && at.length === 10),
+    ),
+  ).toBe(true);
+  expect(sent.items.some(([, k]) => k === 'q')).toBe(true);
   expect(schedule.at(-1)).not.toMatch(/Gym|Upper|Lower|Push|Pull|Legs/);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Reminders' })).toBeVisible();
@@ -358,7 +362,7 @@ test('a browser with no reminders on still sends the schedule when the app opens
   await expect(page.locator('#tabs')).toBeVisible();
   await expect.poll(() => schedule.length, { timeout: 15000 }).toBeGreaterThan(0);
   const items = JSON.parse(schedule[0] ?? '{}').items as [string, string][];
-  expect(items.every(([, k]) => ['w', 'x', 'o'].includes(k))).toBe(true);
+  expect(items.every(([, k]) => ['w', 'x', 'o', 'q', 'u'].includes(k))).toBe(true);
   await page.context().close();
 });
 
@@ -424,5 +428,39 @@ test('the offer on an iPhone not on the Home Screen: Show me how opens the steps
   await expect(box.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
   await box.getByRole('button', { name: 'Show me how' }).click();
   await expect(page.locator('#sheet').getByText('Step 1 of 3: Share')).toBeVisible();
+  await page.context().close();
+});
+
+// Phase 3.4 (16 Dec): one quiet period a night, from an hour before the Planner's bedtime until waking. Friends
+// notifications and the evening check-in keep it; a time chosen for the morning still comes, and the page says so.
+test('quiet hours: the page says when, and under a time inside them whether it still comes', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifyquiet@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  // A Tuesday: the made-up plan's Planner has bed at 22:30 and waking at 07:00 on weekdays.
+  await page.clock.setFixedTime(new Date('2026-12-08T12:00:00'));
+  await page.reload();
+  await reminders(page);
+  await page.getByRole('switch', { name: 'Kudos on your posts' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders saved.' })).toBeVisible();
+  await expect(page.locator('.ntffacts')).toContainText(
+    'Quiet tonight from 21:30 to 07:00, an hour before bed until you wake: no Friends notifications.',
+  );
+  // A morning reminder at 05:30: inside, and it still comes.
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  await pickTime(page, 'Morning reminder time', '05:30');
+  await expect(page.getByText('Inside tonight’s quiet hours (21:30 to 07:00). It still comes.')).toBeVisible();
+  // The evening check-in starts 90 minutes before bed; at 22:30 it's inside, so it won't come; the line names both.
+  await page.getByRole('switch', { name: 'Evening reminder' }).click();
+  await expect(timeField(page, 'Evening reminder time', '21:00')).toBeVisible();
+  await expect(page.locator('.ntfquiet')).toHaveCount(1);
+  await pickTime(page, 'Evening reminder time', '22:30');
+  await expect(page.getByText('Inside tonight’s quiet hours (21:30 to 07:00), so it won’t come.')).toBeVisible();
+  await expect(page.locator('.ntffacts')).toContainText(
+    'Quiet tonight from 21:30 to 07:00, an hour before bed until you wake: no Friends notifications or evening check-in.',
+  );
   await page.context().close();
 });

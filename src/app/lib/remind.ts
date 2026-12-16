@@ -4,15 +4,20 @@
 // - 'w' "YYYY-MM-DDTHH:MM": a workout (a gym block or a cardio session) with a time, not done yet.
 // - 'x' "YYYY-MM-DD": a day with something still owed (the evening reminder comes only then).
 // - 'o' "YYYY-MM-DD": a day off (F5, 16 Dec): no morning or meal reminders that day.
+// - 'q' and 'u' "YYYY-MM-DDTHH:MM": each night's quiet hours, from and until (phase 3.4, 16 Dec): an hour before the
+//   Planner's "Go to bed" until its "Wake up" the next day, or 22:00 to 07:00 without them. No Friends notifications
+//   or evening check-in then; a time the person chose (a workout, the morning, a meal) still comes.
 // Nothing else: no names, no meals, no weights.
-import { addD, today } from '../../shared/model/dates.ts';
+import { addD, dow, today } from '../../shared/model/dates.ts';
+import { areaOn } from './areas.ts';
 import { planOn, timeline } from './dated.ts';
 import { readDay } from './docs.ts';
 import { habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
 import type { Reminders } from './notify.ts';
+import { wakeBed } from './setup.ts';
 
-export type Entry = [at: string, k: 'w' | 'x' | 'o'];
+export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'q' | 'u'];
 /** How far ahead the schedule goes (Fable's review): two weeks, so a phone left closed for days still gets them. */
 export const DAYS_AHEAD = 14;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -33,9 +38,56 @@ const notOwed = (key: string, d: string): boolean => {
   return !!h && !habitOwed(h, d);
 };
 
+/** Quiet hours without the Planner's times (as Friends notifications always kept). */
+export const QUIET_FROM = '22:00',
+  QUIET_UNTIL = '07:00';
+const toMins = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const atOf = (d: string, mins: number): string => {
+  const day = Math.floor(mins / 1440),
+    m = mins - day * 1440;
+  return `${addD(d, day)}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+/** The night after day `d`: quiet from an hour before its bedtime (a bedtime before noon is after midnight) until
+ *  waking the next day, from the Planner while it is on; otherwise 22:00 to 07:00. */
+export function quietNight(d: string): { from: string; until: string; planner: boolean } {
+  const fixed = { from: `${d}T${QUIET_FROM}`, until: `${addD(d, 1)}T${QUIET_UNTIL}`, planner: false },
+    c = planOn(d),
+    n = addD(d, 1),
+    cn = planOn(n);
+  if (!areaOn('planner', c) || !areaOn('planner', cn)) return fixed;
+  const { bed } = wakeBed(c.schedule[dow(d)] ?? []),
+    { wake } = wakeBed(cn.schedule[dow(n)] ?? []);
+  if (!bed || !wake || !TIME.test(bed) || !TIME.test(wake)) return fixed;
+  const from = atOf(d, toMins(bed) + (bed < '12:00' ? 1440 : 0) - 60),
+    until = `${n}T${wake}`;
+  return from < until ? { from, until, planner: true } : fixed;
+}
+
+/** Whether a clock time falls inside a night's quiet hours (the Reminders page says so under the time). */
+export function insideQuiet(t: string, q: { from: string; until: string }): boolean {
+  if (!TIME.test(t)) return false;
+  const d = q.from.slice(0, 10);
+  return [`${d}T${t}`, `${addD(d, 1)}T${t}`].some((at) => at >= q.from && at < q.until);
+}
+/** "21:30" from "2026-11-16T21:30". */
+export const hhmm = (at: string): string => at.slice(11, 16);
+/** The evening check-in's starting time when first switched on: 90 minutes before bed (half an hour before quiet
+ *  hours) with the Planner's bedtime, or 21:00. */
+export function eveningStart(d: string = today(), fallback = '21:00'): string {
+  const q = quietNight(d);
+  return q.planner ? hhmm(atOf(q.from.slice(0, 10), toMins(hhmm(q.from)) - 30)) : fallback;
+}
+
 /** The schedule from `from` for DAYS_AHEAD days, in time order. */
 export function planSchedule(from: string = today()): Entry[] {
   const out: Entry[] = [];
+  // Quiet hours: the night before (from midnight at the earliest), then each night.
+  for (let i = -1; i < DAYS_AHEAD; i++) {
+    const q = quietNight(addD(from, i)),
+      start = `${from}T00:00`;
+    if (q.until <= start) continue;
+    out.push([q.from < start ? start : q.from, 'q'], [q.until, 'u']);
+  }
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const d = addD(from, i);
     if (readDay(d).off) {

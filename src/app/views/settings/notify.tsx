@@ -21,7 +21,8 @@ import {
   watchReminders,
 } from '../../lib/notify.ts';
 import { openSheet, toast } from '../../lib/ui.ts';
-import { busiest, planSchedule } from '../../lib/remind.ts';
+import { today } from '../../../shared/model/dates.ts';
+import { busiest, eveningStart, hhmm, insideQuiet, planSchedule, quietNight } from '../../lib/remind.ts';
 import { words } from '../../lib/words.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 
@@ -78,6 +79,32 @@ const checked = (): Promise<ReminderState> => {
   ]).finally(() => clearTimeout(timer));
 };
 
+/** Tonight's quiet hours, said only when something keeps them (phase 3.4): Friends notifications and the evening
+ *  check-in. From the Planner (an hour before bed until waking) or 22:00 to 07:00. */
+function quietLine(r: Reminders): string {
+  const what = [r.friends ? 'Friends notifications' : '', r.evening ? 'evening check-in' : ''].filter(Boolean);
+  if (!what.length) return '';
+  const q = quietNight(today()),
+    when = `${hhmm(q.from)} to ${hhmm(q.until)}`;
+  return q.planner
+    ? `Quiet tonight from ${when}, an hour before bed until you wake: no ${what.join(' or ')}.`
+    : `Quiet from ${when}: no ${what.join(' or ')}.`;
+}
+/** Under a chosen time inside tonight's quiet hours: whether it still comes (phase 3.4). Only while something keeps
+ *  quiet hours (Friends or the evening check-in), as the line at the top. */
+function QuietNote(p: { at: string; keeps: boolean; r: Reminders }): ReactNode {
+  const q = quietNight(today());
+  if (!quietLine(p.r) || !insideQuiet(p.at, q)) return null;
+  const when = `${hhmm(q.from)} to ${hhmm(q.until)}`;
+  return (
+    <p className="muted ntfquiet">
+      {p.keeps
+        ? `Inside tonight’s quiet hours (${when}), so it won’t come.`
+        : `Inside tonight’s quiet hours (${when}). It still comes.`}
+    </p>
+  );
+}
+
 /**
  * Phase 2 (16 Dec): "Pause all" first, as easy to reach as switching on (one tap, this phone only, Friends included),
  * then how many could come on a busy day and when Friends notifications keep quiet. Facts, no advice.
@@ -86,10 +113,7 @@ function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boole
   const n = busiest(p.r, planSchedule()),
     facts = p.r.paused
       ? 'Paused: no reminders or Friends notifications come to this phone.'
-      : [
-          n > 0 ? `Up to ${words(n)} reminder${n === 1 ? '' : 's'} on a busy day.` : '',
-          p.r.friends ? 'Friends notifications don’t come between 22:00 and 07:00.' : '',
-        ]
+      : [n > 0 ? `Up to ${words(n)} reminder${n === 1 ? '' : 's'} on a busy day.` : '', quietLine(p.r)]
           .filter(Boolean)
           .join(' ');
   return (
@@ -263,7 +287,12 @@ export function Notify(): ReactNode {
                       aria-labelledby={`ntf-${r.k}`}
                       aria-describedby={`ntf-${r.k}-d`}
                       aria-busy={busy}
-                      onClick={() => void save({ ...ready, [r.k]: at ? null : r.at })}
+                      onClick={() =>
+                        void save({
+                          ...ready,
+                          [r.k]: at ? null : r.k === 'evening' ? eveningStart(today(), r.at) : r.at,
+                        })
+                      }
                     >
                       <span className="lbl">
                         <b id={`ntf-${r.k}`}>{r.t} reminder</b>
@@ -281,6 +310,7 @@ export function Notify(): ReactNode {
                         onChange={(v) => void save({ ...ready, [r.k]: v })}
                       />
                     ) : null}
+                    {at ? <QuietNote at={at} keeps={r.k === 'evening'} r={ready} /> : null}
                   </li>
                 );
               })}
@@ -317,6 +347,7 @@ export function Notify(): ReactNode {
                         onChange={(v) => void save(withMeal(ready, r.k, v))}
                       />
                     ) : null}
+                    {at ? <QuietNote at={at} keeps={false} r={ready} /> : null}
                   </li>
                 );
               })}

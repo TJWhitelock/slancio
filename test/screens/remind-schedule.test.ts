@@ -2,7 +2,7 @@
 // offer card shows. Made-up plan only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
-import { busiest, DAYS_AHEAD, planSchedule } from '../../src/app/lib/remind.ts';
+import { busiest, DAYS_AHEAD, eveningStart, insideQuiet, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
 import { needsSend } from '../../src/app/lib/notify.ts';
 import { showRemindOffer } from '../../src/app/lib/remindoffer.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -17,7 +17,8 @@ describe('the schedule', () => {
     expect(w).toEqual(expect.arrayContaining([`${MON}T18:00`, `${addD(MON, 7)}T18:00`]));
     expect(w).not.toContain(`${MON}T19:30`);
     expect(w.length).toBe(new Set(w).size);
-    expect(s.every(([at]) => at >= MON && at < addD(MON, DAYS_AHEAD))).toBe(true);
+    // Workouts and days in the two weeks (each night's quiet hours, phase 3.4, run on to the morning after).
+    expect(s.filter(([, k]) => k !== 'u').every(([at]) => at >= MON && at < addD(MON, DAYS_AHEAD))).toBe(true);
     expect(s).toContainEqual([MON, 'x']);
     // Only kind and time: no names.
     expect(JSON.stringify(s)).not.toMatch(/Gym|Study|Work/);
@@ -134,5 +135,75 @@ describe('a busy day', () => {
         2,
       ),
     ).toBe(0);
+  });
+});
+
+// Phase 3.4 (16 Dec): one quiet period a night, from the Planner: an hour before "Go to bed" until "Wake up". (The
+// test Monday has neither; the other days are the starter plan's: bed 22:30, up at 7 on weekdays and 8 at weekends.)
+describe('quiet hours', () => {
+  const TUE = addD(MON, 1),
+    plannerOff = (c: Cfg) => {
+      if (c.settings.setup) c.settings.setup.planner = false;
+    },
+    bedTue = (t: string) => (c: Cfg) => {
+      for (const b of c.schedule[2] ?? []) if (b.label === 'Go to bed') b.s = t;
+    };
+  it('each night from the Planner: an hour before bed until waking', () => {
+    useDocs();
+    const q = planSchedule(MON).filter(([, k]) => k === 'q' || k === 'u');
+    // The night before, from midnight (Monday's waking isn't a Planner time, so 07:00); Monday night likewise 22:00
+    // to 07:00; Tuesday night from the Planner; Friday night into a Saturday lie-in.
+    expect(q.slice(0, 6)).toEqual([
+      [`${MON}T00:00`, 'q'],
+      [`${MON}T07:00`, 'u'],
+      [`${MON}T22:00`, 'q'],
+      [`${TUE}T07:00`, 'u'],
+      [`${TUE}T21:30`, 'q'],
+      [`${addD(MON, 2)}T07:00`, 'u'],
+    ]);
+    expect(q).toContainEqual([`${addD(MON, 5)}T08:00`, 'u']);
+    expect(q.filter(([, k]) => k === 'q')).toHaveLength(DAYS_AHEAD + 1);
+    expect(quietNight(TUE)).toEqual({ from: `${TUE}T21:30`, until: `${addD(MON, 2)}T07:00`, planner: true });
+  });
+  it('with the Planner off, or no bedtime, 22:00 to 07:00', () => {
+    useDocs({}, plannerOff);
+    expect(quietNight(TUE)).toEqual({ from: `${TUE}T22:00`, until: `${addD(MON, 2)}T07:00`, planner: false });
+    expect(quietNight(MON).planner).toBe(false);
+  });
+  it('a bedtime after midnight starts quiet hours an hour before it, still that night', () => {
+    useDocs({}, bedTue('00:30'));
+    expect(quietNight(TUE).from).toBe(`${TUE}T23:30`);
+    expect(planSchedule(MON)).toContainEqual([`${TUE}T23:30`, 'q']);
+    // Waking before quiet hours would start (bed at 05:30, so from 04:30; up at 04:00): the fixed hours, never an
+    // empty night.
+    useDocs({}, (c) => {
+      bedTue('05:30')(c);
+      for (const b of c.schedule[3] ?? []) if (b.label === 'Wake up') b.s = '04:00';
+    });
+    expect(quietNight(TUE)).toEqual({ from: `${TUE}T22:00`, until: `${addD(MON, 2)}T07:00`, planner: false });
+  });
+  it('Planner times are used only when both days have them', () => {
+    useDocs({}, (c) => {
+      for (const k of [3]) c.schedule[k] = (c.schedule[k] ?? []).filter((b) => b.label !== 'Wake up');
+    });
+    expect(quietNight(TUE).planner).toBe(false);
+    expect(quietNight(addD(MON, 2)).planner).toBe(true);
+  });
+  it('a time inside says so; the evening check-in starts 90 minutes before bed', () => {
+    useDocs();
+    const q = quietNight(TUE);
+    expect(['21:29', '21:30', '23:59', '05:30', '06:59', '07:00'].map((t) => insideQuiet(t, q))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(eveningStart(TUE)).toBe('21:00');
+    useDocs({}, bedTue('23:30'));
+    expect(eveningStart(TUE)).toBe('22:00');
+    useDocs({}, plannerOff);
+    expect(eveningStart(TUE)).toBe('21:00');
   });
 });

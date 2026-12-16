@@ -742,6 +742,130 @@ describe('before a workout (16 Dec, phase 1)', () => {
     // Friends may wait an hour on the way, as before (F4 is for the clock-time reminders).
     expect(sent.at(-1)?.headers.get('TTL')).toBe('3600');
   });
+  // Phase 3.4 (16 Dec): one quiet period a night, from the person's own Planner times (sent by the app as 'q' and 'u').
+  it('quiet hours from the schedule: Friends wait, a chosen time still comes; none sent or run out means 22:00 to 07:00', async () => {
+    await phone({ evening: '21:45', morning: '05:30', friends: 'k', work: null });
+    expect(
+      (
+        await put([
+          ['2026-12-08T21:30', 'q'],
+          ['2026-12-09T06:00', 'u'],
+          ['2026-12-09T21:30', 'q'],
+          ['2026-12-08', 'x'],
+          ['2026-12-09', 'x'],
+        ])
+      ).status,
+    ).toBe(200);
+    const marks = [
+      ['2026-12-08T21:30', 'q'],
+      ['2026-12-09T06:00', 'u'],
+      ['2026-12-09T21:30', 'q'],
+    ] as const;
+    expect(
+      ['2026-12-08T21:29:00Z', '2026-12-08T21:30:00Z', '2026-12-09T05:59:00Z', '2026-12-09T06:00:00Z'].map((t) =>
+        quietNow('Europe/London', new Date(t), marks),
+      ),
+    ).toEqual([false, true, true, false]);
+    // Run out (more than a night and a bit after the last mark): the fixed hours again.
+    expect(quietNow('Europe/London', new Date('2026-12-10T23:30:00Z'), marks)).toBe(true);
+    expect(quietNow('Europe/London', new Date('2026-12-10T21:45:00Z'), marks)).toBe(false);
+    const friend = (iso: string) =>
+      sendFriendPush({ ...env, DB: db }, { to: 'alex@example.com', kind: 'k', pid: 'p1' }, Date.parse(iso));
+    // Kudos at 21:40 waits (the fixed hours would have let it through); at 06:05 it comes (they would have held it).
+    expect(await friend('2026-12-08T21:40:00Z')).toBe(0);
+    expect(await friend('2026-12-09T06:05:00Z')).toBe(1);
+    // The evening check-in at 21:45 is inside: not sent. The 05:30 morning is a time they chose: sent.
+    expect((await run('2026-12-08T21:46:00Z')).sent).toBe(0);
+    expect((await run('2026-12-09T05:31:00Z')).sent).toBe(1);
+    // The last night sent (a 'q' with nothing after it: the schedule ends there): the fixed hours, so the evening
+    // check-in at 21:45 comes, as before 22:00.
+    expect((await run('2026-12-09T21:46:00Z')).sent).toBe(1);
+    // Kinds and times are checked as for workouts.
+    for (const bad of [[['2026-12-08', 'q']], [['2026-12-08T25:00', 'u']], [['2026-12-08T21:30', 'z']]])
+      expect((await put(bad, 2000)).status).toBe(400);
+  });
+  it('review: the schedule running out means the fixed hours that same night; odd marks; clock-change nights', async () => {
+    const marks = [
+      ['2026-12-08T21:30', 'q'],
+      ['2026-12-09T06:00', 'u'],
+    ] as const;
+    // The last mark is a 'u' with nothing after it: that night keeps 22:00 to 07:00, not "not quiet" for 36 hours.
+    expect(quietNow('Europe/London', new Date('2026-12-09T23:30:00Z'), marks)).toBe(true);
+    expect(quietNow('Europe/London', new Date('2026-12-09T21:45:00Z'), marks)).toBe(false);
+    // A malformed mark is ignored; two at one time, 'q' wins.
+    expect(quietNow('Europe/London', new Date('2026-12-08T21:00:00Z'), [['bad', 'q'], ...marks])).toBe(false);
+    expect(
+      quietNow('Europe/London', new Date('2026-12-09T06:30:00Z'), [
+        ['2026-12-09T06:00', 'u'],
+        ['2026-12-09T06:00', 'q'],
+        ['2026-12-09T08:00', 'u'],
+      ]),
+    ).toBe(true);
+    // Clocks forward (29 Mar 2026: 01:00 GMT becomes 02:00 BST) and back (25 Oct: 01:00 to 01:59 happens twice).
+    const spring = [
+        ['2026-03-28T22:00', 'q'],
+        ['2026-03-29T07:00', 'u'],
+        ['2026-03-29T22:00', 'q'],
+      ] as const,
+      autumn = [
+        ['2026-10-24T23:00', 'q'],
+        ['2026-10-25T06:00', 'u'],
+        ['2026-10-25T23:00', 'q'],
+      ] as const;
+    expect(
+      ['2026-03-29T01:30:00Z', '2026-03-29T05:59:00Z', '2026-03-29T06:00:00Z'].map((t) =>
+        quietNow('Europe/London', new Date(t), spring),
+      ),
+    ).toEqual([true, true, false]);
+    expect(
+      ['2026-10-25T00:30:00Z', '2026-10-25T01:30:00Z', '2026-10-25T05:59:00Z', '2026-10-25T06:00:00Z'].map((t) =>
+        quietNow('Europe/London', new Date(t), autumn),
+      ),
+    ).toEqual([true, true, true, false]);
+  });
+  it('review: one person’s quiet hours are theirs alone; the evening check-in is judged at its own time', async () => {
+    await phone({ evening: '21:15', friends: 'k', work: null });
+    await call('/api/push', {
+      method: 'PUT',
+      jwt: sam,
+      body: sub({ endpoint: `${FCM}sam`, morning: null, friends: 'k' }),
+    });
+    // Sam's day is quiet from noon; Alex has sent no marks.
+    await put(
+      [
+        ['2026-12-08T12:00', 'q'],
+        ['2026-12-08T23:00', 'u'],
+        ['2026-12-09T12:00', 'q'],
+      ],
+      1000,
+      sam,
+    );
+    expect(
+      await sendFriendPush(
+        { ...env, DB: db },
+        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        Date.parse('2026-12-08T12:30:00Z'),
+      ),
+    ).toBe(1);
+    expect(
+      await sendFriendPush(
+        { ...env, DB: db },
+        { to: 'sam@example.com', kind: 'k', pid: 'p1' },
+        Date.parse('2026-12-08T12:30:00Z'),
+      ),
+    ).toBe(0);
+    // Alex: quiet from 21:30. The 21:15 check-in, reached 20 minutes late (21:35, inside), still goes: its time isn't.
+    await put([
+      ['2026-12-08T21:30', 'q'],
+      ['2026-12-09T06:00', 'u'],
+      ['2026-12-08', 'x'],
+    ]);
+    expect((await run('2026-12-08T21:35:00Z')).sent).toBe(1);
+  });
+  it('an older app (no quiet marks) keeps its evening reminder at any time, as always', async () => {
+    await phone({ evening: '22:30', work: null });
+    expect((await run('2026-12-08T22:31:00Z')).sent).toBe(1);
+  });
   it('review: a stamp far ahead is refused; the last phone gone takes the schedule with it', async () => {
     expect((await put([], Date.now() + 3_600_000)).status).toBe(400);
     expect((await put([['2026-12-08T18:00', 'w']], Date.now())).status).toBe(200);

@@ -207,12 +207,34 @@ export function minsTo(at: string, tz: string, now: Date): number | null {
   const { date, mins } = localNow(now, tz);
   return wallOf(at) - wall(date, mins);
 }
-/** Friends notifications wait for the morning: none from 22:00 to 07:00 on the phone's clock (Fable's review). */
-export const quietNow = (tz: string, now: Date): boolean => {
+/** Minutes into the day of an "HH:MM". */
+const timeMins = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/** A night's quiet hours from the schedule (phase 3.4): 'q' from, 'u' until, "YYYY-MM-DDTHH:MM" on the phone's clock. */
+export type QuietMark = readonly [at: string, k: 'q' | 'u'];
+/** How far back the last mark may be and still say what now is: a night and a bit. Older, or none, means the fixed
+ *  hours (an older app, or a schedule that has run out). */
+const QUIET_REACH_MINS = 36 * 60;
+/** Quiet now on the phone's clock: by the person's own nights from the schedule (an hour before bed until waking,
+ *  phase 3.4), or from 22:00 to 07:00 without them (Fable's review). Friends notifications and the evening check-in
+ *  keep it; a time the person chose does not. */
+export const quietNow = (tz: string, now: Date, marks: readonly QuietMark[] = []): boolean => {
   if (!isTz(tz)) return false;
-  const m = localNow(now, tz).mins;
-  return m >= 22 * 60 || m < 7 * 60;
+  const { date, mins } = localNow(now, tz);
+  return quietAt(date, mins, marks);
 };
+/** Quiet at a wall-clock moment (a day and minutes into it). The last mark at or before it decides, if recent and
+ *  only while a later mark follows it: the schedule running out (or cut short) means the fixed hours that same night
+ *  (review). Two marks at one time: 'q' wins (quieter). */
+export function quietAt(date: string, mins: number, marks: readonly QuietMark[] = []): boolean {
+  const here = wall(date, mins),
+    ok = marks.filter((m) => AT_WORK.test(m[0]));
+  let last: QuietMark | undefined;
+  for (const m of ok)
+    if (wallOf(m[0]) <= here && (!last || m[0] > last[0] || (m[0] === last[0] && m[1] === 'q'))) last = m;
+  const followed = !!last && ok.some((m) => last && m[0] > last[0]);
+  if (last && followed && here - wallOf(last[0]) <= QUIET_REACH_MINS) return last[1] === 'q';
+  return mins >= 22 * 60 || mins < 7 * 60;
+}
 
 /** How late a reminder may still go out, and how long it may wait on the way (F4, 16 Dec): "Time for lunch" at 13:25
  *  is noise. The check runs every minute, and can itself run late. */
@@ -490,10 +512,12 @@ export async function runReminders(
       ).results.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
     ),
     works = new Map<string, string[]>(),
+    quiets = new Map<string, QuietMark[]>(),
     left = new Set<string>(),
     offs = new Set<string>();
   for (const r of sched)
     if (r.k === 'w') works.set(r.user, [...(works.get(r.user) ?? []), r.at]);
+    else if (r.k === 'q' || r.k === 'u') quiets.set(r.user, [...(quiets.get(r.user) ?? []), [r.at, r.k]]);
     else if (r.k === 'x') left.add(`${r.user}|${r.at}`);
     else if (r.k === 'o') offs.add(`${r.user}|${r.at}`);
   /** The evening reminder: as always with no schedule ever sent; with one, only on a day with something left, and
@@ -539,7 +563,16 @@ export async function runReminders(
         }
       });
     const today = localNow(now, s.tz).date;
-    for (const k of due(s, now, offs.has(`${s.user}|${today}`)).filter((k) => k !== 'e' || eveningOk(s.user, today)))
+    // The evening check-in keeps the person's quiet hours, once their app sends them (phase 3.4); an older app's
+    // evening reminder comes as it always has.
+    // Judged at the time it is set for, not when the run gets to it (it may run up to 30 minutes late), so the server
+    // agrees with what the Reminders page says under the time (review).
+    const quietUser = quiets.get(s.user),
+      eveningQuiet =
+        !!quietUser && !!s.evening && TIME.test(s.evening) && quietAt(today, timeMins(s.evening), quietUser);
+    for (const k of due(s, now, offs.has(`${s.user}|${today}`)).filter(
+      (k) => k !== 'e' || (eveningOk(s.user, today) && !eveningQuiet),
+    ))
       jobs.push(async () => {
         const date = localNow(now, s.tz).date,
           meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),
@@ -627,8 +660,17 @@ export async function sendFriendPush(
     .all<Sub>();
   let sent = 0;
   const path = `$.${n.kind}`;
+  // Their nights from the schedule (phase 3.4); without them, 22:00 to 07:00.
+  const marks = results.length
+    ? (
+        await db
+          .prepare("SELECT at, k FROM remind WHERE user = ? AND k IN ('q', 'u') ORDER BY at")
+          .bind(n.to)
+          .all<{ at: string; k: 'q' | 'u' }>()
+      ).results.map((r) => [r.at, r.k] as const)
+    : [];
   for (const s of results) {
-    if (quietNow(s.tz, new Date(now))) continue;
+    if (quietNow(s.tz, new Date(now), marks)) continue;
     const claimed = await db
       .prepare(
         `UPDATE push SET friends_sent = json_set(${FRIENDS_SENT}, ?, ?)
