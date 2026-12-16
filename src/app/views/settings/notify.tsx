@@ -20,15 +20,16 @@ import {
   testReminder,
   watchReminders,
 } from '../../lib/notify.ts';
-import { toast } from '../../lib/ui.ts';
+import { openSheet, toast } from '../../lib/ui.ts';
+import { busiest, planSchedule } from '../../lib/remind.ts';
+import { words } from '../../lib/words.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 
 import { NavBar } from '../../components/NavBar.tsx';
 
 const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   unsupported: 'This browser can’t show reminders. Try Slancio in Chrome, Edge, Firefox or Safari.',
-  install:
-    'On iPhone and iPad, reminders only work once Slancio is on your Home Screen. In Safari, tap Share, then Add to Home Screen, then open Slancio from there and come back to this page.',
+  install: 'On iPhone and iPad, reminders work once Slancio is on your Home Screen.',
   'off-site': 'Reminders are not set up on this Slancio yet. The person who runs it can switch them on.',
   blocked:
     'Notifications are switched off for Slancio on this phone. Allow them in your phone’s or browser’s settings for this site, then come back to this page.',
@@ -77,6 +78,49 @@ const checked = (): Promise<ReminderState> => {
   ]).finally(() => clearTimeout(timer));
 };
 
+/**
+ * Phase 2 (16 Dec): "Pause all" first, as easy to reach as switching on (one tap, this phone only, Friends included),
+ * then how many could come on a busy day and when Friends notifications keep quiet. Facts, no advice.
+ */
+function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boolean) => void }): ReactNode {
+  const n = busiest(p.r, planSchedule()),
+    facts = p.r.paused
+      ? 'Paused: no reminders or Friends notifications come to this phone.'
+      : [
+          n > 0 ? `Up to ${words(n)} reminder${n === 1 ? '' : 's'} on a busy day.` : '',
+          p.r.friends ? 'Friends notifications don’t come between 22:00 and 07:00.' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+  return (
+    <>
+      <ul className="rows" aria-label="Pause">
+        <li className="row ntf">
+          <button
+            type="button"
+            className="rowbtn"
+            role="switch"
+            aria-checked={p.r.paused}
+            aria-labelledby="ntf-pause"
+            aria-describedby="ntf-pause-d"
+            aria-busy={p.busy}
+            onClick={() => p.onPause(!p.r.paused)}
+          >
+            <span className="lbl">
+              <b id="ntf-pause">Pause all on this phone</b>
+              <small id="ntf-pause-d">
+                {p.r.paused ? 'Nothing is sent until you turn this off' : 'Your settings below stay as they are'}
+              </small>
+            </span>
+            <span className={`switch${p.r.paused ? ' on' : ''}`} aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
+      {facts ? <p className="muted ntffacts">{facts}</p> : null}
+    </>
+  );
+}
+
 export function Notify(): ReactNode {
   const [st, setSt] = useState<ReminderState>({ k: 'loading' }),
     [busy, setBusy] = useState(false),
@@ -107,6 +151,8 @@ export function Notify(): ReactNode {
     want = useRef<Reminders | null>(null),
     running = useRef(false);
   const save = async (next: Reminders) => {
+    // Whether this phone was paused before this change, to say what Pause all just did.
+    const wasPaused = st.k === 'ready' && st.paused;
     seq.current++;
     if (st.k === 'ready' && !running.current) last.current = st;
     want.current = next;
@@ -138,7 +184,17 @@ export function Notify(): ReactNode {
     setSt(r);
     if (r.k === 'ready') {
       last.current = r;
-      toast(anyOn(r) ? 'Reminders saved.' : 'Reminders are off on this phone.');
+      toast(
+        !anyOn(r)
+          ? 'Reminders are off on this phone.'
+          : r.paused !== wasPaused
+            ? r.paused
+              ? 'Paused on this phone.'
+              : 'Reminders are back on.'
+            : r.paused
+              ? 'Saved. Still paused on this phone.'
+              : 'Reminders saved.',
+      );
     }
   };
   // While checking, the reminders show at once, greyed and inert, so the page shows what it holds (combined review).
@@ -156,6 +212,9 @@ export function Notify(): ReactNode {
         ) : null}
         {ready ? (
           <div className={checking ? 'checking' : undefined} inert={checking}>
+            {anyOn(ready) ? (
+              <PauseAndCount r={ready} busy={busy} onPause={(p) => void save({ ...ready, paused: p })} />
+            ) : null}
             <h2 className="over" id="ntf-plan">
               Your plan
             </h2>
@@ -290,6 +349,7 @@ export function Notify(): ReactNode {
                 );
               })}
             </ul>
+            {anyOn(ready) ? <p className="muted ntffoot">Reminders can arrive late, or not at all.</p> : null}
             {anyOn(ready) ? (
               <button
                 type="button"
@@ -309,6 +369,16 @@ export function Notify(): ReactNode {
         ) : (
           <>
             <p role="status">{WHY[st.k as keyof typeof WHY]}</p>
+            {st.k === 'install' ? (
+              <button
+                type="button"
+                className="btn"
+                aria-haspopup="dialog"
+                onClick={() => openSheet({ k: 'iphoneSteps' })}
+              >
+                Show me how
+              </button>
+            ) : null}
             {st.k === 'error' ? (
               <button
                 type="button"

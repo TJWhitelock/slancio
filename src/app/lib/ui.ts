@@ -29,6 +29,8 @@ export type Sheet =
         | 'dayOff'
         | 'logStudy'
         | 'mfp'
+        /** Reminders on iPhone (phase 2): the three steps to put Slancio on the Home Screen. */
+        | 'iphoneSteps'
         | 'food'
         | 'changeSession'
         /** Workout mode's Finish with sets still to do: it asks first. */
@@ -267,7 +269,8 @@ export const PAGES: Record<string, string> = {
  * Friends.
  */
 const FRIEND_PAGES: readonly string[] = ['friends', 'notifications', 'friend', 'friendpost'];
-/** The Friends pages that open from Feed's top bar, and so go back to Feed. */
+/** The Friends pages that open from Feed's top bar (Notifications: from every tab's bell since 16 Dec; opened from a
+ *  link or a reload, these go up to Feed). In the app, Back goes to wherever they were opened from. */
 const FROM_FEED: readonly string[] = ['friends', 'notifications'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
 /**

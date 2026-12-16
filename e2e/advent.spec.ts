@@ -6,7 +6,7 @@
 // Made-up accounts only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { backAgain, toTab } from './shell.ts';
 import { doorContent } from '../src/app/lib/seasons.ts';
 
 /** 9 December 2026, midday in London: door 9 (Hunt, a stamp) is today's; doors 1 to 8 were missed; 10 is to come. */
@@ -53,10 +53,14 @@ async function huntAll(page: Page): Promise<void> {
 }
 
 /** Today's Advent card, inside the notices row (combined review, 14 Dec): the row opened first if it is closed. */
+/** The Advent door's notice, in the bell (owner, 16 Dec: it left Today's notices for the bell, on every tab). */
 async function adventCard(page: Page, n: number) {
-  const row = page.locator('button.noticerow');
-  if ((await row.getAttribute('aria-expanded')) === 'false') await row.tap();
-  return page.locator('.noticecards').getByRole('button', { name: `Advent · door ${n} is ready` });
+  await page
+    .locator('#app .topbar')
+    .getByRole('button', { name: /^Notifications/ })
+    .tap();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
+  return page.locator('.ntlist').getByRole('button', { name: new RegExp(`^Advent · door ${n} is ready`) });
 }
 
 /** Settings, from You: the You tab, and Settings is the gear in its top bar (the owner's navigation, 11 Dec). */
@@ -103,9 +107,11 @@ test('today’s door: a game played to its end (and again), its reward, and the 
   // Kept: after a reload the door is still opened, and Today's card has gone (today's door is open).
   await page.reload();
   await expect(page.getByRole('button', { name: 'Door 9, opened' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
-  await expect(page.locator('#tabs')).toBeVisible();
+  // Opened from the bell: Back goes to Notifications, where the notice has gone (today's door is open).
+  await page.getByRole('button', { name: 'Back to Notifications' }).tap();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
 
   // A missed door still opens: door 1 is Catch. A tap on the board moves the basket to that lane.
   await page.goto('/#today/advent');
@@ -225,12 +231,15 @@ test('Back from a game or a reward goes to the doors, with the focus on the door
   await expect(page.getByRole('heading', { name: 'Door 5 · Pairs' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Door 5, ready' })).toBeVisible();
+  // The calendar was opened from the bell: Notifications, then Today.
+  await page.goBack();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
   await page.goBack();
   await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await page.context().close();
 });
 
-test('Festive mode off hides Today’s card and You’s Advent row; on again, the stamp is still behind its door', async ({
+test('Festive mode off hides the bell’s Advent notice and You’s Advent row; on again, the stamp is still behind its door', async ({
   browser,
   baseURL,
 }) => {
@@ -243,7 +252,12 @@ test('Festive mode off hides Today’s card and You’s Advent row; on again, th
 
   // Tomorrow's card would be back, but festive mode off hides it (and the calendar). Its switch is in Appearance.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
+  // The calendar was opened from the bell: Back goes to Notifications, then to Today. Each Back after another is tapped
+  // until the app has gone (it ignores one tapped before the browser has finished the last, as a double tap).
+  await backAgain(page, 'Back to Notifications', () =>
+    expect(page).toHaveURL(/#friends\/notifications$/, { timeout: 1500 }),
+  );
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
   await toSettings(page);
   await expect(page.getByText('Seasonal fun')).toHaveCount(0);
   await page.getByRole('button', { name: /^Appearance/ }).tap();
@@ -256,6 +270,13 @@ test('Festive mode off hides Today’s card and You’s Advent row; on again, th
   await toTab(page, 'Today');
   await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
+  await page
+    .locator('#app .topbar')
+    .getByRole('button', { name: /^Notifications/ })
+    .tap();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
+  await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to Today' }).tap();
 
   // With it off, You's Progress has no Advent row.
   await page.getByRole('button', { name: 'You', exact: true }).tap();
@@ -322,7 +343,7 @@ test('door 24 is a reindeer stamp; festive mode is pine, with hats and the count
   await expect(page.getByRole('button', { name: 'Use it now' })).toHaveCount(0);
   // Appearance: no Festive colour; the switch says until when.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
   // The app moves to the new day on a reload (the clock was moved, the page was not).
   await page.reload();
   await expect(page.getByText('Christmas Eve', { exact: true })).toBeVisible();

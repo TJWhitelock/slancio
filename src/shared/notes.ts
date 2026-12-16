@@ -2,8 +2,8 @@
 // reminders research: no guilt or pressure ("missed", "don't forget", "you haven't", "last chance", "we miss you"),
 // no "!", no scores, weights, calories or counts of days, and nothing about anyone else. The push itself only says
 // which note it is (and a workout's time); the words are here.
-// The service worker (src/sw.ts) is a classic script: it must not share a chunk with the app. If the app ever imports
-// this too, check that dist/sw.js still has no `import` in it.
+// The service worker (src/sw.ts) is a classic script: it must not share a chunk with the app, so the app never imports
+// this file (a test checks). The Worker uses it too (the bell's list of reminders sent), in its own bundle.
 
 export interface Note {
   title: string;

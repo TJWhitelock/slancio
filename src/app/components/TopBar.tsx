@@ -132,14 +132,10 @@ export function TopBar(): ReactNode {
         {/* Today says its day (combined review, 14 Dec); every other page the bottom tab's name. */}
         {tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)]}
       </h1>
-      {/* Feed's search and bell (13 Dec), before Friends: only for someone who can use them (Friends loaded, a handle
-          chosen, not paused; review r1). */}
-      {tab === 'feed' && social.loaded && social.me && !social.paused ? (
-        <>
-          <FindButton />
-          <Bell />
-        </>
-      ) : null}
+      {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen, not paused). */}
+      {tab === 'feed' && social.loaded && social.me && !social.paused ? <FindButton /> : null}
+      {/* The bell on every tab (owner, 16 Dec): Friends, reminders sent and notices from Slancio, in one place. */}
+      <Bell />
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"

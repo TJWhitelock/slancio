@@ -150,8 +150,8 @@ describe('the way back', () => {
 describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
   it('is Feed’s top bar’s, with or without the Planner', () => {
     setUi({ tab: 'feed' });
-    // Before a handle: Friends only (stage 4: the bell needs one).
-    expect(labels(html('TopBar'))).toEqual(['Friends']);
+    // Before a handle: the bell (on every tab since 16 Dec) and Friends.
+    expect(labels(html('TopBar'))).toEqual(['Notifications', 'Friends']);
     _setSocialForTest({ ...LINKED, unseen: 0 });
     // With one: search, which opens Friends with its box ready (decision 6A, 14 Dec), and the bell.
     expect(labels(html('TopBar'))).toEqual(['Search people', 'Notifications']);

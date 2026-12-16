@@ -34,7 +34,9 @@ import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts
 import { NavBar } from '../components/NavBar.tsx';
 import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
-import { Bubble, Gear, Kudos, Search } from '../components/icons.tsx';
+import { Bubble, Clock, Gear, Kudos, Search } from '../components/icons.tsx';
+import { cachedSent, loadSent, type SentItem, sentWhen } from '../lib/notify.ts';
+import { adventNotice } from './Advent.tsx';
 import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
@@ -898,9 +900,14 @@ function WeekCard({ name, card }: { name: string; card: Card | null }): ReactNod
   );
 }
 
-/** Feed's Notifications page (13 Dec, like Strava's): see components/Bell.tsx. */
+/** The bell's page (13 Dec, like Strava's; on every tab since 16 Dec): see components/Bell.tsx. Friends, reminders
+ *  already sent and notices from Slancio, newest first, in one list. */
+type Entry =
+  | { k: 'friend'; at: number; x: BellItem }
+  | { k: 'sent'; at: number; x: SentItem }
+  | { k: 'notice'; at: number; line: string };
 export function NotificationsPage(): ReactNode {
-  // Opened from a link or a reload: your profile first (review r1 #2), so no handle or a pause says so.
+  // Opened from a link or a reload: your profile first (review r1 #2).
   useEffect(() => {
     if (!social.loaded) void loadSocial();
   }, []);
@@ -908,6 +915,8 @@ export function NotificationsPage(): ReactNode {
   const [failed, setFailed] = useState(false),
     // When it was last opened before this visit: what came after is shaded.
     [before, setBefore] = useState<number | null>(null),
+    // Reminders sent (phase 2): null while loading or if they couldn't be read (the rest still shows).
+    [sentItems, setSent] = useState<SentItem[] | null | undefined>(cachedSent),
     list = useRef<HTMLUListElement>(null),
     here = useRef(true);
   const load = (): void => {
@@ -927,6 +936,15 @@ export function NotificationsPage(): ReactNode {
       if (upTo !== undefined) void markSeen(upTo);
     });
   };
+  useEffect(() => {
+    let live = true;
+    void loadSent().then((v) => {
+      if (live) setSent(v);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: loaded once, as soon as there is something to load
   useEffect(() => {
     here.current = true;
@@ -935,8 +953,17 @@ export function NotificationsPage(): ReactNode {
       here.current = false;
     };
   }, [ready]);
-  const items = social.activity?.items,
-    seen = before ?? social.activity?.seen ?? 0;
+  const friendItems = ready ? social.activity?.items : [],
+    seen = before ?? social.activity?.seen ?? 0,
+    notice = adventNotice(new Date()),
+    // Still loading Friends (with a handle) or the reminders sent: the list waits, so "Nothing new yet" never shows
+    // before they come (review).
+    waiting = (ready && !friendItems && !failed) || (!social.loaded && !social.failed) || sentItems === undefined,
+    entries: Entry[] = [
+      ...(notice ? [{ k: 'notice' as const, at: startOfToday(), line: notice }] : []),
+      ...(friendItems ?? []).map((x) => ({ k: 'friend' as const, at: x.at, x })),
+      ...(sentItems ?? []).map((x) => ({ k: 'sent' as const, at: x.at, x })),
+    ].sort((a, b) => b.at - a.at);
   const tap = (x: BellItem): void => {
     if (x.kind === 'r') go('more', 'friends');
     else if (x.pid) openPost(x.pid);
@@ -955,25 +982,58 @@ export function NotificationsPage(): ReactNode {
   return (
     <>
       <NavBar title="Notifications" />
-      {social.loaded && social.paused ? (
-        <Paused until={social.paused.until} />
-      ) : social.loaded && !social.me ? (
-        <ChooseHandle />
-      ) : !social.loaded && social.failed ? (
-        <Unreachable again={() => void retrySocial()} />
-      ) : failed ? (
-        <Unreachable again={load} />
-      ) : !items ? (
+      {/* Friends paused (review r1): said, and the rest of the bell still shows. No handle: nothing about Friends here
+          (the bell is for reminders and notices too, 16 Dec). */}
+      {social.loaded && social.paused ? <Paused until={social.paused.until} /> : null}
+      {failed || (!social.loaded && social.failed) ? (
+        <p className="ntnote">
+          Friends couldn’t be loaded.{' '}
+          <button type="button" className="textbtn" onClick={() => (failed ? load() : void retrySocial())}>
+            Try again
+          </button>
+        </p>
+      ) : null}
+      {waiting ? (
         <p className="empty" aria-busy="true">
           Loading…
         </p>
-      ) : !items.length ? (
+      ) : !entries.length ? (
         <p className="empty">Nothing new yet.</p>
       ) : (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul role="list" className="ntlist" ref={list} tabIndex={-1} aria-label="Notifications">
-          {items.map((x) => {
-            const w = bellWords(x),
+          {entries.map((e, idx) => {
+            if (e.k === 'notice')
+              return (
+                <li key="notice">
+                  <button type="button" className="ntrow" onClick={() => go('more', 'advent')}>
+                    <span className="av ntic" aria-hidden="true">
+                      🎄
+                    </span>
+                    <span className="lbl">
+                      <b>{e.line}</b>
+                      <small>From Slancio · today</small>
+                    </span>
+                  </button>
+                </li>
+              );
+            if (e.k === 'sent') {
+              return (
+                <li key={`sent-${e.x.k}-${e.x.at}-${idx}`} className="sent">
+                  <span className="ntrow">
+                    <span className="av ntic" aria-hidden="true">
+                      <Clock />
+                    </span>
+                    <span className="lbl">
+                      <b>{e.x.title}</b>
+                      <small>Reminder sent {sentWhen(e.x.at)}</small>
+                    </span>
+                  </span>
+                </li>
+              );
+            }
+            const x = e.x,
+              w = bellWords(x),
               fresh = x.at > seen;
             return (
               <li key={`${x.kind}-${x.handle}-${x.pid ?? ''}-${x.at}`} className={fresh ? 'new' : undefined}>
@@ -1016,3 +1076,9 @@ export function NotificationsPage(): ReactNode {
     </>
   );
 }
+/** Midnight today, on this phone's clock: where today's notices sit in the list. */
+const startOfToday = (): number => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};

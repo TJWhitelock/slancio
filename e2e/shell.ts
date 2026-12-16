@@ -343,3 +343,15 @@ export async function switchOn(page: Page, areas: string[]): Promise<void> {
   await closeSettings(page);
   await toTab(page, 'Today');
 }
+
+/** Taps a Back that comes straight after another Back, again until `arrived` passes. The app ignores a Back tapped
+ *  before the browser has finished the last one (a double tap), and on CI's Chrome that lasts past the address change
+ *  (PR 77: the page stayed on Notifications). Each page's Back has its own name, so a tap that did work is never
+ *  repeated on the next page: there the button isn't found, and only `arrived` is tried again. */
+export async function backAgain(page: Page, name: string, arrived: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    const b = page.getByRole('button', { name, exact: true });
+    if (await b.isVisible()) await b.click({ timeout: 2000 });
+    await arrived();
+  }).toPass({ timeout: 15000, intervals: [300, 600, 1000] });
+}

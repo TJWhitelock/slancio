@@ -35,3 +35,14 @@ describe('notification words', () => {
     expect(workoutNote('<b>').title).toBe('Workout soon');
   });
 });
+
+describe('the service worker stays one file', () => {
+  it('no app file imports the notification words (they would become a chunk the classic service worker can’t load)', async () => {
+    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+    const offenders = walk('src/app').filter((f) => /shared\/notes(\.ts)?['"]/.test(readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+});

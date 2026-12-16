@@ -53,10 +53,11 @@ export function Privacy(): ReactNode {
         </small>
         <h2>Reminders, if you switch them on</h2>
         <small>
-          For each phone: the reminder times, the phone's time zone, the dates reminders were last sent, and the address
-          and encryption keys its push service (Apple, Google, Mozilla or Microsoft, depending on the phone) gave it for
-          notifications. While any of your phones has notifications on: the dates and times of your workouts for the
-          next 14 days, which days still have something left, and which are days off. No names, meals or weights. The
+          For each phone: the reminder times, whether they are paused, the phone's time zone, the dates reminders were
+          last sent, and the address and encryption keys its push service (Apple, Google, Mozilla or Microsoft,
+          depending on the phone) gave it for notifications. While any of your phones has notifications on: the dates
+          and times of your workouts for the next 14 days, which days still have something left, and which are days off.
+          No names, meals or weights. Which reminders were sent and when, for 2 days, so the bell can list them. The
           notification itself says only which reminder it is, and a workout's start time. It is encrypted, so the push
           service can see that one was sent and when, but not what it says.
         </small>

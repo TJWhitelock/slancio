@@ -177,6 +177,8 @@ export interface Sub {
   work?: string | null;
   /** The last workout entry sent to this phone ("YYYY-MM-DDTHH:MM"). */
   w_sent?: string | null;
+  /** "Pause all" on this phone (phase 2, 16 Dec): "1" sends it nothing at all, Friends included; null: as set. */
+  paused?: string | null;
 }
 
 /** Wall-clock minutes from 2000-01-01 for "YYYY-MM-DDTHH:MM" (or a date and minutes): for comparing local times. */
@@ -390,7 +392,23 @@ export async function forgetScheduleIfNoPhones(db: Db, user: string): Promise<vo
   await db.batch([
     db.prepare('DELETE FROM remind WHERE user = ?').bind(user),
     db.prepare('DELETE FROM remind_stamp WHERE user = ?').bind(user),
+    db.prepare('DELETE FROM sent WHERE user = ?').bind(user),
   ]);
+}
+/** How long the bell keeps a reminder that was sent (phase 2, 16 Dec). */
+export const SENT_KEEP_MS = 2 * 86_400_000;
+/** Records a reminder the push service took, for the bell: one row per reminder (`ref`: the workout's start, or the
+ *  day of a daily one), however many phones got it. Kind and time only. */
+async function noteSent(db: Db, user: string, k: string, ref: string, a: string | null, now: Date): Promise<void> {
+  // The bell's list is a nicety: a failure here must never stop the run or the other reminders (review).
+  try {
+    await db
+      .prepare('INSERT OR IGNORE INTO sent (user, k, ref, at, a) VALUES (?, ?, ?, ?, ?)')
+      .bind(user, k, ref, now.getTime(), a)
+      .run();
+  } catch {
+    /* the reminder went; only its line in the bell is missing */
+  }
 }
 /** The reminders table. Deploys don't run schema.sql, so the Worker makes it on first use (once per instance). */
 let ready = false;
@@ -418,7 +436,7 @@ export async function ensurePushTable(db: Db): Promise<void> {
   await db.prepare('CREATE INDEX IF NOT EXISTS push_user ON push (user)').bind().run();
   // A table made before meal reminders or Friends notifications: add whichever of their columns it lacks.
   const { results } = await db.prepare('PRAGMA table_info(push)').bind().all<{ name: string }>();
-  for (const col of ['meals', 'meals_sent', 'friends', 'friends_sent', 'work', 'w_sent'])
+  for (const col of ['meals', 'meals_sent', 'friends', 'friends_sent', 'work', 'w_sent', 'paused'])
     if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
   // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
   await db
@@ -429,6 +447,13 @@ export async function ensurePushTable(db: Db): Promise<void> {
     .run();
   await db
     .prepare('CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)')
+    .bind()
+    .run();
+  // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
+  await db
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
+    )
     .bind()
     .run();
   ready = true;
@@ -479,7 +504,8 @@ export async function runReminders(
   };
   const jobs: (() => Promise<void>)[] = [];
   for (const s of results) {
-    if (!isTz(s.tz)) continue;
+    // Paused on this phone: nothing at all until it is switched back on (phase 2).
+    if (!isTz(s.tz) || s.paused === '1') continue;
     const at = workDue(s, works.get(s.user) ?? [], now);
     if (at)
       jobs.push(async () => {
@@ -494,8 +520,10 @@ export async function runReminders(
         // Never shown after the start, even by a phone that was offline: it may wait only until then (review).
         const ttl = Math.max(60, (minsTo(at, s.tz, now) ?? Number(s.work)) * 60);
         const status = await sendPush(s, 'w', env, fetchFn, undefined, { a: at.slice(11), ttl });
-        if (status >= 200 && status < 300) n.sent++;
-        else if (status === 404 || status === 410) {
+        if (status >= 200 && status < 300) {
+          n.sent++;
+          await noteSent(db, s.user, 'w', at, at.slice(11), now);
+        } else if (status === 404 || status === 410) {
           n.gone++;
           await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
           await forgetScheduleIfNoPhones(db, s.user);
@@ -535,8 +563,10 @@ export async function runReminders(
               .first();
         if (!claimed) return;
         const status = await sendPush(s, k, env, fetchFn);
-        if (status >= 200 && status < 300) n.sent++;
-        else if (status === 404 || status === 410) {
+        if (status >= 200 && status < 300) {
+          n.sent++;
+          await noteSent(db, s.user, k, date, null, now);
+        } else if (status === 404 || status === 410) {
           n.gone++;
           await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
           await forgetScheduleIfNoPhones(db, s.user);
@@ -590,7 +620,9 @@ export async function sendFriendPush(
   const db = env.DB;
   await ensurePushTable(db);
   const { results } = await db
-    .prepare("SELECT * FROM push WHERE user = ? AND instr(COALESCE(friends, ''), ?) > 0")
+    .prepare(
+      "SELECT * FROM push WHERE user = ? AND instr(COALESCE(friends, ''), ?) > 0 AND COALESCE(paused, '') <> '1'",
+    )
     .bind(n.to, n.kind)
     .all<Sub>();
   let sent = 0;
@@ -627,4 +659,8 @@ export async function purgeRemind(db: Db, now = new Date()): Promise<void> {
   await ensurePushTable(db);
   const cut = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
   await db.prepare('DELETE FROM remind WHERE at < ?').bind(cut).run();
+  await db
+    .prepare('DELETE FROM sent WHERE at < ?')
+    .bind(now.getTime() - SENT_KEEP_MS)
+    .run();
 }

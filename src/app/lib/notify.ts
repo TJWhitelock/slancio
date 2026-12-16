@@ -15,6 +15,9 @@ export type Reminders = {
   friends: string;
   /** Before a workout (16 Dec): minutes of warning, 15, 30 or 60; null: off. */
   work: Lead | null;
+  /** "Pause all" on this phone (phase 2, 16 Dec): nothing is sent here, Friends included, until it is switched off.
+   *  The switches keep their settings meanwhile. */
+  paused: boolean;
 };
 export type Lead = 15 | 30 | 60;
 export const LEADS: readonly Lead[] = [15, 30, 60];
@@ -44,10 +47,10 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
   }
   return out;
 }
-/** Whether any reminder is on. */
+/** Whether any reminder is switched on (paused or not). */
 export const anyOn = (r: Reminders): boolean =>
   !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends || r.work);
-export const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '', work: null };
+export const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '', work: null, paused: false };
 export type ReminderState =
   | { k: 'loading' }
   | { k: 'unsupported' } // this browser can't show web notifications
@@ -160,6 +163,7 @@ export async function loadReminders(): Promise<ReminderState> {
       meals: mealTimes(v.meals),
       friends: friendsOf(v.friends),
       work: leadOf(v.work),
+      paused: v.paused === true,
     };
   } catch {
     return { k: 'error' };
@@ -179,6 +183,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     meals: want.meals,
     friends: want.friends,
     work: want.work,
+    paused: want.paused,
   });
   const kept = {
     morning: want.morning,
@@ -186,6 +191,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     meals: want.meals,
     friends: want.friends,
     work: want.work,
+    paused: want.paused,
   };
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
   if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept }));
@@ -233,6 +239,53 @@ export async function saveReminders(want: Reminders): Promise<SaveResult> {
   }
 }
 
+/** A reminder already sent (the bell, phase 2): its kind ("m", "e", "w", a meal's letter), a workout's time, when, and
+ *  the words its notification had ("Workout at 18:00"). */
+export type SentItem = { k: string; a: string | null; at: number; title: string };
+/** "at 17:45", "yesterday at 07:30", or "on Mon 14 Dec at 07:30", on this device's clock. */
+export function sentWhen(at: number, now = new Date()): string {
+  const d = new Date(at),
+    hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
+    gap = Math.round((day(now) - day(d)) / 86_400_000);
+  if (gap <= 0) return `at ${hm}`;
+  if (gap === 1) return `yesterday at ${hm}`;
+  return `on ${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${hm}`;
+}
+/** The last list read, so the bell opens with it at once (and tests can set it). */
+let sentCache: SentItem[] | null | undefined;
+export const cachedSent = (): SentItem[] | null | undefined => sentCache;
+export function _setSentForTest(v: SentItem[] | null | undefined): void {
+  sentCache = v;
+}
+/** The reminders sent to this person in the last 2 days, newest first, or null if they couldn't be read. */
+export async function loadSent(): Promise<SentItem[] | null> {
+  const v = await readSent();
+  sentCache = v;
+  return v;
+}
+async function readSent(): Promise<SentItem[] | null> {
+  if (!account) return [];
+  try {
+    const r = await call('GET', '/api/push/sent');
+    if (!r.ok) return null;
+    const v = (await r.json()) as { items?: unknown };
+    return Array.isArray(v.items)
+      ? v.items.filter(
+          (x): x is SentItem =>
+            !!x &&
+            typeof x === 'object' &&
+            typeof (x as SentItem).k === 'string' &&
+            typeof (x as SentItem).at === 'number' &&
+            typeof (x as SentItem).title === 'string' &&
+            ((x as SentItem).a === null || typeof (x as SentItem).a === 'string'),
+        )
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Sends a test reminder to this phone now. True if the push service took it. */
 export async function testReminder(): Promise<boolean> {
   const sub = await (await registration())?.pushManager.getSubscription();
@@ -267,6 +320,7 @@ export async function refreshReminders(): Promise<void> {
     meals: mealTimes(was.meals),
     friends: friendsOf(was.friends),
     work: leadOf(was.work),
+    paused: was.paused === true,
   };
   if (!anyOn(want)) return;
   try {
@@ -369,5 +423,6 @@ export function savedReminders(): Reminders {
     meals: mealTimes(was.meals),
     friends: friendsOf(was.friends),
     work: leadOf(was.work),
+    paused: was.paused === true,
   };
 }

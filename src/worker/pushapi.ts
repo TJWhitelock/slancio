@@ -6,16 +6,19 @@
 // friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); left out means off. A
 // phone may have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); left out by older apps, which means off.
+// paused (phase 2, 16 Dec): true sends this phone nothing at all until false. Left out (older apps): kept as it was.
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …] }        the person's plan schedule, replaced whole
 // items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
 // day) or 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders). stamp: when the phone worked it out (ms); an
 // older one than the stored one is refused (409), so a phone that was behind can't replace a newer schedule. Every
 // signed-in copy of the app sends it (a tick on a laptop counts); it is kept only while the person has a phone with
 // reminders, and otherwise answered 200 and dropped.
+//   GET    /api/push/sent  the bell's reminders sent in the last 2 days → { items: [{ k, a, at, title }] } (phase 2)
 //   DELETE /api/push       { endpoint }
 //   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
+import { NOTES, PLAIN, workoutNote } from '../shared/notes.ts';
 import {
   AT_DAY,
   AT_WORK,
@@ -140,6 +143,23 @@ export async function handlePush(
     return { res: json(200, { key: env.VAPID_PUBLIC }) };
   }
   if (path === '/api/push/schedule' && method === 'PUT') return putSchedule(request, db, url, user);
+  // The bell (phase 2, 16 Dec): this person's reminders sent in the last 2 days, newest first. Kind and time only.
+  if (path === '/api/push/sent' && method === 'GET') {
+    if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+    await ensurePushTable(db);
+    // Older ones are erased every 15 minutes (purgeRemind), so what is here is the last 2 days.
+    const { results } = await db
+      .prepare('SELECT k, a, at FROM sent WHERE user = ? ORDER BY at DESC, k LIMIT 50')
+      .bind(user)
+      .all<{ k: string; a: string | null; at: number }>();
+    // Each with the words its notification had (src/shared/notes.ts), so the app never imports the service worker's
+    // words (the worker is a classic script and must not share a chunk with the app).
+    const items = results.map((x) => ({
+      ...x,
+      title: x.k === 'w' ? workoutNote(x.a).title : (NOTES[x.k] ?? PLAIN).title,
+    }));
+    return { res: json(200, { items }) };
+  }
   const known =
     (path === '/api/push' && (method === 'PUT' || method === 'DELETE')) ||
     ((path === '/api/push/get' || path === '/api/push/test') && method === 'POST');
@@ -164,6 +184,7 @@ export async function handlePush(
               meals: cleanMeals(readMap(row.meals)) ?? {},
               friends: isFriends(row.friends) ? row.friends : '',
               work: isLead(Number(row.work)) ? Number(row.work) : null,
+              paused: row.paused === '1',
             }
           : { sub: null },
       ),
@@ -192,8 +213,10 @@ export async function handlePush(
   const keys = v.keys,
     meals = cleanMeals(v.meals),
     friends = v.friends === undefined ? '' : v.friends,
-    work = v.work === undefined ? null : v.work;
+    work = v.work === undefined ? null : v.work,
+    paused = v.paused;
   if (
+    (paused !== undefined && typeof paused !== 'boolean') ||
     !meals ||
     !isFriends(friends) ||
     (work !== null && !isLead(work)) ||
@@ -218,12 +241,13 @@ export async function handlePush(
   // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
   await db
     .prepare(
-      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
          morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, friends = excluded.friends,
          work = excluded.work,
+         paused = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.paused ELSE excluded.paused END,
          w_sent = CASE WHEN push.user = excluded.user THEN push.w_sent ELSE NULL END,
          t = excluded.t,
          friends_sent = CASE WHEN push.user = excluded.user THEN push.friends_sent ELSE NULL END,
@@ -244,6 +268,9 @@ export async function handlePush(
       friends,
       work === null ? null : String(work),
       Date.now(),
+      paused === true ? '1' : null,
+      // Left out (an older app): keep what this phone had.
+      paused === undefined ? 1 : 0,
     )
     .run();
   return { res: json(200, { ok: true }) };
