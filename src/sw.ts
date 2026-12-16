@@ -1,8 +1,9 @@
 // Offline helper. It keeps a copy of the app's own files so Slancio opens with no signal.
 // It never stores anyone's data: requests to /api/ always go straight to the server.
 /// <reference lib="webworker" />
+import { type Note, NOTES, PLAIN, workoutNote } from './shared/notes.ts';
+
 declare const self: ServiceWorkerGlobalScope;
-export {};
 
 const CACHE = 'slancio-app-v1';
 
@@ -67,22 +68,8 @@ self.addEventListener('fetch', (e) => {
   }
 });
 
-// Reminders. The push only says which reminder it is; the words are here, so nothing personal goes through the
-// push service. Tapping one opens Slancio (or brings it to the front).
-const NOTE: Record<string, { title: string; body: string }> = {
-  m: { title: 'Good morning', body: 'Your plan for today is ready.' },
-  e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
-  t: { title: 'Reminders are working', body: 'This is how Slancio will remind you.' },
-  // Meals: only which meal it is.
-  b: { title: 'Breakfast', body: 'Time for breakfast.' },
-  l: { title: 'Lunch', body: 'Time for lunch.' },
-  s: { title: 'Snack', body: 'Time for a snack.' },
-  d: { title: 'Dinner', body: 'Time for dinner.' },
-  // Friends (stage 4): which kind only, never who (the lock screen can be seen by anyone).
-  fr: { title: 'New follow request', body: 'Open Slancio to see who.' },
-  fk: { title: 'New kudos', body: 'Open Slancio to see who.' },
-  fc: { title: 'New comment', body: 'Open Slancio to see it.' },
-};
+// Reminders. The push only says which reminder it is; the words are in src/shared/notes.ts (F7), so nothing personal
+// goes through the push service. Tapping one opens Slancio (or brings it to the front).
 /** Where a tap on a notification opens: Friends for a request, the post for kudos or a comment (by its random id,
  *  checked), and the app's start for a reminder. */
 function whereTo(kind: string, pid: unknown): string {
@@ -92,19 +79,18 @@ function whereTo(kind: string, pid: unknown): string {
   return '/';
 }
 self.addEventListener('push', (e) => {
-  let n = { title: 'Slancio', body: 'Time to look at your plan.' }, // if the message can't be read
+  let n: Note = PLAIN, // if the message can't be read
     kind = 'plain',
     url = '/';
   try {
     const m = e.data?.json() as { k?: unknown; p?: unknown; a?: unknown } | undefined,
       v = m?.k;
-    // Before a workout (16 Dec): "Workout at 18:00", no body (Fable's review), and only a time that reads as one.
+    // Before a workout (16 Dec): "Workout at 18:00".
     if (v === 'w') {
-      const a = typeof m?.a === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(m.a) ? m.a : null;
-      n = { title: a ? `Workout at ${a}` : 'Workout soon', body: '' };
+      n = workoutNote(m?.a);
       kind = 'w';
-    } else if (typeof v === 'string' && Object.hasOwn(NOTE, v)) {
-      n = NOTE[v] ?? n;
+    } else if (typeof v === 'string' && Object.hasOwn(NOTES, v)) {
+      n = NOTES[v] ?? n;
       kind = v;
       url = whereTo(v, m?.p);
     }

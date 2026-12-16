@@ -1,0 +1,37 @@
+// F7 (16 Dec): every word a notification can show, held to the owner's rules and the reminders research: no guilt or
+// pressure, no "!", no scores, weights, calories or counts of days, nothing about anyone else. F6: Friends say only
+// which kind. Made-up data only.
+import { describe, expect, it } from 'vitest';
+import { NOTES, PLAIN, workoutNote } from '../../src/shared/notes.ts';
+
+const ALL = [...Object.values(NOTES), PLAIN, workoutNote('18:00'), workoutNote(undefined), workoutNote('99:99')];
+const NEVER = [
+  /missed/i,
+  /don[’']?t forget/i,
+  /you haven[’']?t/i,
+  /last chance/i,
+  /don[’']?t lose/i,
+  /we miss you/i,
+  /streak/i,
+  /!/,
+  /\bkg\b|\blb\b|\bst\b|kcal|calorie/i,
+  /\bdays?\b.*\d|\d.*\bdays?\b/i,
+  /score|points/i,
+  /overdue|behind|forgot|remember|hurry|before it[’']?s too late/i,
+];
+
+describe('notification words', () => {
+  it('never use the banned words or shapes', () => {
+    for (const n of ALL) for (const re of NEVER) expect(`${n.title} ${n.body}`, `${n.title} / ${re}`).not.toMatch(re);
+  });
+  it('Friends ones name only the kind, with no teaser and no name (F6)', () => {
+    for (const k of ['fr', 'fk', 'fc']) {
+      expect(NOTES[k]?.body).toBe('');
+      expect(NOTES[k]?.title).toMatch(/^New /);
+    }
+  });
+  it('a workout one says the time only when it reads as one', () => {
+    expect(workoutNote('18:00').title).toBe('Workout at 18:00');
+    expect(workoutNote('<b>').title).toBe('Workout soon');
+  });
+});

@@ -15,8 +15,10 @@ export const AT_WORK = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0
 export const AT_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 /** How late a workout reminder may still go: 10 minutes after it was due (Fable's review), never after the start. */
 export const WORK_LATE_MINS = 10;
-/** How long a sent schedule decides whether the evening reminder comes. */
-export const FRESH_MS = 3 * 86_400_000;
+/** F2 (16 Dec, owner): a schedule decides the evening reminder for all it covers. With none sent for 7 days (the app
+ *  not opened), the evening reminder stops until the app sends one again: nightly pings to someone who has stopped
+ *  opening the app are nagging. */
+export const FRESH_MS = 7 * 86_400_000;
 /** Friends notifications (stage 4): a follow request, kudos, a comment. The push says only which, and for kudos and
  *  comments the post's random id (so a tap opens it): no names, no text. */
 export type FriendKind = 'fr' | 'fk' | 'fc';
@@ -210,11 +212,15 @@ export const quietNow = (tz: string, now: Date): boolean => {
   return m >= 22 * 60 || m < 7 * 60;
 };
 
-/** How late a reminder may still go out (the check runs every 15 minutes, and can itself run late). */
-export const LATE_MINS = 60;
-/** The reminders due now: their time has passed today, by less than an hour, and they have not been sent today.
- *  Morning and evening first, then the meals in the order of the day. */
-export function due(s: Sub, now: Date): ('m' | 'e' | MealKind)[] {
+/** How late a reminder may still go out, and how long it may wait on the way (F4, 16 Dec): "Time for lunch" at 13:25
+ *  is noise. The check runs every minute, and can itself run late. */
+export const LATE_MINS = 30;
+/** Friends notifications may wait an hour on the way, as before (F4 is for the clock-time reminders). */
+const FRIENDS_TTL = 60 * 60;
+/** The reminders due now: their time has passed today, by less than 30 minutes, and they have not been sent today.
+ *  Morning and evening first, then the meals in the order of the day. `off`: today is a day off (F5), so no morning
+ *  and no meals. */
+export function due(s: Sub, now: Date, off = false): ('m' | 'e' | MealKind)[] {
   const { date, mins } = localNow(now, s.tz),
     out: ('m' | 'e' | MealKind)[] = [];
   const meals = cleanMeals(readMap(s.meals)) ?? {},
@@ -224,7 +230,7 @@ export function due(s: Sub, now: Date): ('m' | 'e' | MealKind)[] {
     ['e', s.evening, s.e_sent],
     ...MEAL_SLOTS.map((m) => [MEAL_KINDS[m], meals[m] ?? null, sentOn[m] ?? null] as const),
   ] as const) {
-    if (!at || !TIME.test(at) || sent === date) continue;
+    if (!at || !TIME.test(at) || sent === date || (off && k !== 'e')) continue;
     const [h, m] = at.split(':').map(Number),
       t = (h ?? 0) * 60 + (m ?? 0);
     if (mins >= t && mins < t + LATE_MINS) out.push(k);
@@ -376,6 +382,16 @@ export async function sendPush(
   }
 }
 
+/** With no phone left for reminders, the schedule is no longer needed: it goes (review). */
+export async function forgetScheduleIfNoPhones(db: Db, user: string): Promise<void> {
+  const n =
+    (await db.prepare('SELECT COUNT(*) AS n FROM push WHERE user = ?').bind(user).first<{ n: number }>())?.n ?? 0;
+  if (n) return;
+  await db.batch([
+    db.prepare('DELETE FROM remind WHERE user = ?').bind(user),
+    db.prepare('DELETE FROM remind_stamp WHERE user = ?').bind(user),
+  ]);
+}
 /** The reminders table. Deploys don't run schema.sql, so the Worker makes it on first use (once per instance). */
 let ready = false;
 export async function ensurePushTable(db: Db): Promise<void> {
@@ -441,21 +457,26 @@ export async function runReminders(
         .bind()
         .all<{ user: string; at: string; k: string }>()
     ).results,
-    stamped = new Set(
-      // Only a schedule sent in the last 3 days decides the evening reminder: a phone left closed (or one whose
-      // reminders are on another phone) never silently loses it (review).
+    // Who has sent a schedule, and whether within 7 days (F2): a recent one decides the evening reminder for all it
+    // covers; an old one stops it; none at all (an older app) leaves it as it always was.
+    stamps = new Map(
       (
-        await db
-          .prepare('SELECT user FROM remind_stamp WHERE t >= ?')
-          .bind(now.getTime() - FRESH_MS)
-          .all<{ user: string }>()
-      ).results.map((r) => r.user),
+        await db.prepare('SELECT user, t FROM remind_stamp').bind().all<{ user: string; t: number | null }>()
+      ).results.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
     ),
     works = new Map<string, string[]>(),
-    left = new Set<string>();
+    left = new Set<string>(),
+    offs = new Set<string>();
   for (const r of sched)
     if (r.k === 'w') works.set(r.user, [...(works.get(r.user) ?? []), r.at]);
     else if (r.k === 'x') left.add(`${r.user}|${r.at}`);
+    else if (r.k === 'o') offs.add(`${r.user}|${r.at}`);
+  /** The evening reminder: as always with no schedule ever sent; with one, only on a day with something left, and
+   *  only while the schedule is fresh. */
+  const eveningOk = (user: string, day: string): boolean => {
+    const fresh = stamps.get(user);
+    return fresh === undefined || (fresh && left.has(`${user}|${day}`));
+  };
   const jobs: (() => Promise<void>)[] = [];
   for (const s of results) {
     if (!isTz(s.tz)) continue;
@@ -477,6 +498,7 @@ export async function runReminders(
         else if (status === 404 || status === 410) {
           n.gone++;
           await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
+          await forgetScheduleIfNoPhones(db, s.user);
         } else {
           n.failed++;
           codes[status] = (codes[status] ?? 0) + 1;
@@ -489,7 +511,7 @@ export async function runReminders(
         }
       });
     const today = localNow(now, s.tz).date;
-    for (const k of due(s, now).filter((k) => k !== 'e' || !stamped.has(s.user) || left.has(`${s.user}|${today}`)))
+    for (const k of due(s, now, offs.has(`${s.user}|${today}`)).filter((k) => k !== 'e' || eveningOk(s.user, today)))
       jobs.push(async () => {
         const date = localNow(now, s.tz).date,
           meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),
@@ -517,6 +539,7 @@ export async function runReminders(
         else if (status === 404 || status === 410) {
           n.gone++;
           await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
+          await forgetScheduleIfNoPhones(db, s.user);
         } else {
           // Not delivered: give it back, so the next run can try again while it is still within the hour.
           n.failed++;
@@ -584,10 +607,14 @@ export async function sendFriendPush(
       .bind(path, now, s.endpoint, n.to, n.kind, path, now - FRIEND_GAP_MS)
       .first();
     if (!claimed) continue;
-    const status = await sendPush(s, `f${n.kind}` as FriendKind, env, fetchFn, n.kind === 'r' ? undefined : n.pid);
+    const status = await sendPush(s, `f${n.kind}` as FriendKind, env, fetchFn, n.kind === 'r' ? undefined : n.pid, {
+      ttl: FRIENDS_TTL,
+    });
     if (status >= 200 && status < 300) sent++;
-    else if (status === 404 || status === 410)
+    else if (status === 404 || status === 410) {
       await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
+      await forgetScheduleIfNoPhones(db, s.user);
+    }
   }
   return sent;
 }

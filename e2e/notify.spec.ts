@@ -165,7 +165,9 @@ function pushCalls(page: Page): string[] {
   const out: string[] = [];
   page.on('request', (r) => {
     const p = new URL(r.url()).pathname;
-    if (p.startsWith('/api/push') && p !== '/api/push/key') out.push(`${r.method()} ${p}`);
+    // The schedule goes from every signed-in copy whenever it changes (F3), so it isn't one of this phone's calls.
+    if (p.startsWith('/api/push') && p !== '/api/push/key' && p !== '/api/push/schedule')
+      out.push(`${r.method()} ${p}`);
   });
   return out;
 }
@@ -322,5 +324,22 @@ test('the offer on Today: once, after a tick; No thanks hides it for good', asyn
   await page.reload();
   await toTab(page, 'Today');
   await expect(page.getByRole('heading', { name: 'Want a reminder before your next workout?' })).toHaveCount(0);
+  await page.context().close();
+});
+
+// F3 (16 Dec): every signed-in copy of the app sends the plan's schedule, not only a phone with reminders on, so a
+// tick on a laptop stops the evening reminder on the phone. The server keeps it only while there is a phone.
+test('a browser with no reminders on still sends the schedule when the app opens', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifylaptop@example.com');
+  const schedule: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/push/schedule') && r.method() === 'PUT') schedule.push(r.postData() ?? '');
+  });
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await expect.poll(() => schedule.length, { timeout: 15000 }).toBeGreaterThan(0);
+  const items = JSON.parse(schedule[0] ?? '{}').items as [string, string][];
+  expect(items.every(([, k]) => ['w', 'x', 'o'].includes(k))).toBe(true);
   await page.context().close();
 });

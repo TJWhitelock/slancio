@@ -3,8 +3,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
 import { DAYS_AHEAD, planSchedule } from '../../src/app/lib/remind.ts';
+import { needsSend } from '../../src/app/lib/notify.ts';
 import { showRemindOffer } from '../../src/app/lib/remindoffer.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import type { Cfg } from '../../src/shared/model/types.ts';
 
 describe('the schedule', () => {
   it('each workout with a time, and each day with something left; nothing else, for two weeks', () => {
@@ -34,6 +36,32 @@ describe('the schedule', () => {
     expect(s).not.toContainEqual([addD(MON, 7), 'x']);
     expect(w.length).toBeLessThan(before.length);
   });
+  // F1 (16 Dec, habits research): "something left" counts only what is owed that day, or the evening reminder comes
+  // nearly every day and turns into a daily ping.
+  const habitsOnly = (when?: { times: number } | { days: number[] }) => (c: Cfg) => {
+    for (const k of Object.keys(c.schedule)) c.schedule[Number(k)] = [];
+    c.settings.track = { ...c.settings.track, train: false, study: false, food: 'off', weight: false, body: false };
+    c.settings.show = { ...c.settings.show, brisk: false };
+    c.habits = [{ k: 'read', label: 'Read', sub: '', ...(when ? { when } : {}) }];
+  };
+  it('a times-a-week habit not yet met, with nothing else open, leaves nothing left that day (F1)', () => {
+    useDocs({}, habitsOnly({ times: 3 }));
+    expect(planSchedule(MON).filter(([, k]) => k === 'x')).toEqual([]);
+  });
+  it('an every-day habit, or a chosen-days one on its day, not done yet is something left (F1)', () => {
+    useDocs({}, habitsOnly());
+    expect(planSchedule(MON)).toContainEqual([MON, 'x']);
+    useDocs({}, habitsOnly({ days: [1] }));
+    const x = planSchedule(MON).filter(([, k]) => k === 'x');
+    expect(x).toContainEqual([MON, 'x']);
+    expect(x).not.toContainEqual([addD(MON, 1), 'x']);
+  });
+  it('a day off is sent as "o", so the morning and meal reminders keep quiet that day (F5)', () => {
+    useDocs({ [addD(MON, 2)]: { off: 'Holiday' } });
+    const s = planSchedule(MON);
+    expect(s).toContainEqual([addD(MON, 2), 'o']);
+    expect(s.filter(([, k]) => k === 'o')).toHaveLength(1);
+  });
   it('a workout moved to another time that day goes at its new time', () => {
     useDocs({ [MON]: { at: { g: { s: '19:15', e: '20:15' } } } });
     expect(planSchedule(MON).filter(([, k]) => k === 'w')[0]).toEqual([`${MON}T19:15`, 'w']);
@@ -45,5 +73,23 @@ describe('the offer card', () => {
   it('never shows where this browser can’t show notifications', () => {
     useDocs({ [MON]: { t: { a: { m: 0, k: 'routine', l: 'Wake up' } } } });
     expect(showRemindOffer()).toBe(false);
+  });
+});
+
+// Review (16 Dec): the server stops the evening reminder after a week with no schedule (F2), so an unchanged one is
+// sent again once a day by anyone still using the app.
+describe('sending the schedule again', () => {
+  const at = Date.parse('2026-12-08T12:00:00Z'),
+    body = '["a",[]]',
+    stored = `${at}\n${body}`;
+  it('not when it is the same and sent within the day', () => {
+    expect(needsSend(stored, body, at + 3_600_000)).toBe(false);
+  });
+  it('when it is the same but a day old, when it changed, or when nothing (or junk, or an older copy) is stored', () => {
+    expect(needsSend(stored, body, at + 2 * 86_400_000)).toBe(true);
+    expect(needsSend(stored, '["a",[["2026-12-08","x"]]]', at + 60_000)).toBe(true);
+    for (const s of ['', body, `junk\n${body}`]) expect(needsSend(s, body, at), s).toBe(true);
+    // A clock put back: sent again rather than waiting.
+    expect(needsSend(stored, body, at - 60_000)).toBe(true);
   });
 });

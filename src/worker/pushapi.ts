@@ -7,9 +7,11 @@
 // phone may have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); left out by older apps, which means off.
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …] }        the person's plan schedule, replaced whole
-// items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start) or 'x' with "YYYY-MM-DD" (something is left that
-// day). stamp: when the phone worked it out (ms); an older one than the stored one is refused (409), so a phone that
-// was behind can't replace a newer schedule.
+// items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
+// day) or 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders). stamp: when the phone worked it out (ms); an
+// older one than the stored one is refused (409), so a phone that was behind can't replace a newer schedule. Every
+// signed-in copy of the app sends it (a tick on a laptop counts); it is kept only while the person has a phone with
+// reminders, and otherwise answered 200 and dropped.
 //   DELETE /api/push       { endpoint }
 //   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
@@ -18,6 +20,7 @@ import {
   AT_DAY,
   AT_WORK,
   ensurePushTable,
+  forgetScheduleIfNoPhones,
   isLead,
   isB64u,
   isFriends,
@@ -42,16 +45,6 @@ const MAX_SCHEDULE_BODY = 8192;
 /** How far ahead of the server's clock a phone's stamp may be. */
 const STAMP_AHEAD_MS = 10 * 60_000;
 
-/** With no phone left for reminders, the schedule is no longer needed: it goes (review). */
-export async function forgetScheduleIfNoPhones(db: Db, user: string): Promise<void> {
-  const n =
-    (await db.prepare('SELECT COUNT(*) AS n FROM push WHERE user = ?').bind(user).first<{ n: number }>())?.n ?? 0;
-  if (n) return;
-  await db.batch([
-    db.prepare('DELETE FROM remind WHERE user = ?').bind(user),
-    db.prepare('DELETE FROM remind_stamp WHERE user = ?').bind(user),
-  ]);
-}
 /** PUT /api/push/schedule: the person's schedule, replaced in one batch. */
 async function putSchedule(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
   const bad = checkWrite(request, url, user);
@@ -78,18 +71,31 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
         Array.isArray(x) &&
         x.length === 2 &&
         ((x[1] === 'w' && typeof x[0] === 'string' && AT_WORK.test(x[0])) ||
-          (x[1] === 'x' && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
+          ((x[1] === 'x' || x[1] === 'o') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
     )
   )
     return refuse(400, 'bad schedule', 'bad schedule');
   await ensurePushTable(db);
+  // No phone with reminders: nothing to send it for, so nothing is kept, and anything left from a phone that has
+  // gone is forgotten too (F3, 16 Dec).
+  if (!(await db.prepare('SELECT 1 AS n FROM push WHERE user = ? LIMIT 1').bind(user).first())) {
+    await forgetScheduleIfNoPhones(db, user);
+    return { res: json(200, { ok: true }) };
+  }
   const was = await db.prepare('SELECT stamp FROM remind_stamp WHERE user = ?').bind(user).first<{ stamp: number }>();
   if (was && was.stamp > (v.stamp as number)) return refuse(409, 'older schedule', 'schedule older');
   const seen = new Set<string>(),
     rows = (items as [string, string][]).filter(([at, k]) => !seen.has(`${at}|${k}`) && seen.add(`${at}|${k}`));
+  // Replaced only if no newer schedule landed since the check above (two devices at once: review). The batch runs as
+  // one transaction, in order, so the stamp is read before it is raised below.
+  const newer = 'EXISTS (SELECT 1 FROM remind_stamp WHERE user = ? AND stamp > ?)';
   await db.batch([
-    db.prepare('DELETE FROM remind WHERE user = ?').bind(user),
-    ...rows.map(([at, k]) => db.prepare('INSERT INTO remind (user, at, k) VALUES (?, ?, ?)').bind(user, at, k)),
+    db.prepare(`DELETE FROM remind WHERE user = ? AND NOT ${newer}`).bind(user, user, v.stamp),
+    ...rows.map(([at, k]) =>
+      db
+        .prepare(`INSERT OR IGNORE INTO remind (user, at, k) SELECT ?, ?, ? WHERE NOT ${newer}`)
+        .bind(user, at, k, user, v.stamp),
+    ),
     // Never lowered, even by two uploads at once; `t` is when the server took it (the evening reminder trusts a
     // schedule only while it is recent: push.ts).
     db
@@ -170,6 +176,7 @@ export async function handlePush(
     const status = await sendPush(row, 't', env);
     if (status === 404 || status === 410) {
       await db.prepare('DELETE FROM push WHERE endpoint = ? AND user = ?').bind(endpoint, user).run();
+      await forgetScheduleIfNoPhones(db, user);
       return refuse(410, 'subscription expired', 'push gone');
     }
     if (status < 200 || status >= 300) return refuse(502, 'push service refused', `push failed ${status}`);
