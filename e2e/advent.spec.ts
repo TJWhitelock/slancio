@@ -260,6 +260,22 @@ test('Festive mode off hides the bell’s Advent notice and You’s Advent row; 
   await page.getByRole('button', { name: 'Back to Notifications' }).tap();
   await expect(page).toHaveURL(/#friends\/notifications$/);
   await page.getByRole('button', { name: 'Back to Today' }).tap();
+  // TEMPORARY diagnostic for PR 77 CI (to be removed before merge).
+  await page.waitForTimeout(1500);
+  console.log(
+    'DIAG',
+    JSON.stringify(
+      await page.evaluate(() => ({
+        href: location.href,
+        len: history.length,
+        state: history.state,
+        app: document.querySelector('#app')?.className,
+        h1: document.querySelector('h1')?.textContent,
+        tabs: !!document.querySelector('#tabs'),
+        body: document.body.innerText.slice(0, 300),
+      })),
+    ),
+  );
   await expect(page.locator('#tabs')).toBeVisible();
   await toSettings(page);
   await expect(page.getByText('Seasonal fun')).toHaveCount(0);
