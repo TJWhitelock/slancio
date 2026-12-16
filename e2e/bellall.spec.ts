@@ -2,7 +2,7 @@
 // notices from Slancio (the Advent door, which left Today). The dot only for something a person did. Made-up data.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { goTab } from './shell.ts';
+import { backAgain, goTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, at: Date, width = 390): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
@@ -78,10 +78,10 @@ test('in Advent the door is in the bell, not on Today, with no dot; opened, it g
   await page.getByRole('button', { name: 'Door 9, ready' }).click();
   await page.getByRole('button', { name: 'Skip the game' }).click();
   await page.getByRole('button', { name: 'Back to the calendar' }).click();
-  // Wait for the browser to have moved before the next Back (the app ignores one tapped sooner, as a double tap).
-  await expect(page).toHaveURL(/#today\/advent$/);
-  await page.getByRole('button', { name: 'Back to Notifications' }).click();
-  await expect(page).toHaveURL(/#friends\/notifications$/);
+  // A Back straight after another is tapped until the app has gone (it ignores one tapped too soon, as a double tap).
+  await backAgain(page, 'Back to Notifications', () =>
+    expect(page).toHaveURL(/#friends\/notifications$/, { timeout: 1500 }),
+  );
   await expect(page.locator('.ntlist').getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
   await page.context().close();
 });

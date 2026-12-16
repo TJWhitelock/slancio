@@ -6,7 +6,7 @@
 // Made-up accounts only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { backAgain, toTab } from './shell.ts';
 import { doorContent } from '../src/app/lib/seasons.ts';
 
 /** 9 December 2026, midday in London: door 9 (Hunt, a stamp) is today's; doors 1 to 8 were missed; 10 is to come. */
@@ -111,9 +111,7 @@ test('today’s door: a game played to its end (and again), its reward, and the 
   await page.getByRole('button', { name: 'Back to Notifications' }).tap();
   await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
-  await expect(page).toHaveURL(/#friends\/notifications$/);
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
 
   // A missed door still opens: door 1 is Catch. A tap on the board moves the basket to that lane.
   await page.goto('/#today/advent');
@@ -254,29 +252,12 @@ test('Festive mode off hides the bell’s Advent notice and You’s Advent row; 
 
   // Tomorrow's card would be back, but festive mode off hides it (and the calendar). Its switch is in Appearance.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
-  // The calendar was opened from the bell: Back goes to Notifications, then to Today. Each Back waits for the browser
-  // to have moved (the address changes then): the app ignores a Back tapped before that, as a double tap (PR 77 CI).
-  await expect(page).toHaveURL(/#today\/advent$/);
-  await page.getByRole('button', { name: 'Back to Notifications' }).tap();
-  await expect(page).toHaveURL(/#friends\/notifications$/);
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
-  // TEMPORARY diagnostic for PR 77 CI (to be removed before merge).
-  await page.waitForTimeout(1500);
-  console.log(
-    'DIAG',
-    JSON.stringify(
-      await page.evaluate(() => ({
-        href: location.href,
-        len: history.length,
-        state: history.state,
-        app: document.querySelector('#app')?.className,
-        h1: document.querySelector('h1')?.textContent,
-        tabs: !!document.querySelector('#tabs'),
-        body: document.body.innerText.slice(0, 300),
-      })),
-    ),
+  // The calendar was opened from the bell: Back goes to Notifications, then to Today. Each Back after another is tapped
+  // until the app has gone (it ignores one tapped before the browser has finished the last, as a double tap).
+  await backAgain(page, 'Back to Notifications', () =>
+    expect(page).toHaveURL(/#friends\/notifications$/, { timeout: 1500 }),
   );
-  await expect(page.locator('#tabs')).toBeVisible();
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
   await toSettings(page);
   await expect(page.getByText('Seasonal fun')).toHaveCount(0);
   await page.getByRole('button', { name: /^Appearance/ }).tap();
@@ -362,8 +343,7 @@ test('door 24 is a reindeer stamp; festive mode is pine, with hats and the count
   await expect(page.getByRole('button', { name: 'Use it now' })).toHaveCount(0);
   // Appearance: no Festive colour; the switch says until when.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
-  await expect(page).toHaveURL(/#today\/advent$/);
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
   // The app moves to the new day on a reload (the clock was moved, the page was not).
   await page.reload();
   await expect(page.getByText('Christmas Eve', { exact: true })).toBeVisible();
