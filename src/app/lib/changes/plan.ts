@@ -220,6 +220,18 @@ export function setUpDone(a: SetupArea): void {
   });
   save('cfg');
 }
+/** First run (15 Dec): the set-up flow is over. */
+export function endFlow(): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (!st.flow) return;
+  const { flow: _, ...rest } = st;
+  // Dated, as the set-up is: the plan's history keeps today's set-up, and a reload reads it from there.
+  dated(() => {
+    s.setup = rest;
+  });
+  save('cfg');
+}
 /** Phase L2: hides Today's "Finish setting up" lines (the set-up cards stay on their tabs). */
 export function hideSetupNudge(): void {
   const s = cfg().settings;

@@ -13,6 +13,7 @@ import {
   goTab,
   dayOff,
   firstRun,
+  switchOn,
 } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, opts: BrowserContextOptions = {}): Promise<Page> {
@@ -959,8 +960,10 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   await ctx.addCookies([{ name: 'testuser', value: 'onelist@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  // Phase L2: the food targets' calculator is in Diet's own set-up, the exam's date in Study's.
-  await firstRun(page);
+  // The food targets' calculator is in Nutrition's set-up card, the exam's date in Study's: both switched on after the
+  // first run (whose flow sets up the areas chosen at the start, 15 Dec).
+  await firstRun(page, { areas: ['Your week'] });
+  await switchOn(page, ['Nutrition', 'Study']);
   const sheet = page.locator('#sheet');
   await goTab(page, 'Nutrition');
   await expect(page.getByRole('region', { name: 'Set up Nutrition' })).toBeVisible();

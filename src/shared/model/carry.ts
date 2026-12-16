@@ -29,6 +29,7 @@
 // - 11: your own colour (Settings → Appearance, 15 Dec): `tint`, with `look` kept as the nearest palette.
 // - 12: sex, from About you (15 Dec).
 // - 13: festive mode's switch (15 Dec).
+// - 14: the first run's set-up flow under way (set-up's `flow`, 15 Dec).
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -59,7 +60,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 13;
+export const FMT = 14;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -71,7 +72,8 @@ export const FMT_I = 1,
   FMT_LN = 10,
   FMT_TINT = 11,
   FMT_SEX = 12,
-  FMT_FESTIVE = 13;
+  FMT_FESTIVE = 13,
+  FMT_FLOW = 14;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -134,6 +136,7 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'block.p', since: FMT_L5 },
   { k: 'setup.food', since: FMT_L3 },
   { k: 'setup.past', since: FMT_FU },
+  { k: 'setup.flow', since: FMT_FLOW },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -318,6 +321,9 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
     if (!Object.hasOwn(out.settings.setup, 'food') && typeof food === 'string')
       out.settings.setup = { ...out.settings.setup, food };
   }
+  // The first run's set-up flow under way: set-up saved again without it (format 13 and below clean it away).
+  if (keys.includes('setup.flow') && isObj(out.settings.setup) && isObj(st.setup) && st.setup.flow === true)
+    if (!Object.hasOwn(out.settings.setup, 'flow')) out.settings.setup = { ...out.settings.setup, flow: true };
   if (keys.includes('block.p') && isObj(out.schedule) && isObj(stored.schedule)) {
     const sc = (out.schedule = { ...out.schedule });
     for (const [w, list] of Object.entries(sc)) {

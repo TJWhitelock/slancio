@@ -166,6 +166,7 @@ export function cleanSetup(v: unknown): Setup {
     planner: o.planner !== false,
     nudge: o.nudge !== false,
     ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
+    ...(o.flow === true ? { flow: true as const } : {}),
   };
 }
 /** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time

@@ -49,6 +49,7 @@ import * as own from './ownedit.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
+import { cleanSetup } from '../../shared/model/validate.ts';
 import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet, FoodTag } from '../../shared/model/diet.ts';
@@ -922,6 +923,8 @@ export const goSetUp = (area: SetupArea): void =>
 /** Settings → What you track: an area on or off (the three tabs through what is tracked, Planner through its own
  *  switch). */
 export function setArea(a: SetupArea, v: boolean): void {
+  // A first run's flag left over with nothing left to set up (review): an area switched on now gets its card.
+  if (v && cleanSetup(cfg().settings.setup).flow && !SETUP_AREAS.some((x) => needsSetup(x))) plan.endFlow();
   if (a === 'exercise') plan.setTrack({ train: v });
   else if (a === 'study') plan.setTrack({ study: v });
   // Diet on again logs food as it did before (MyFitnessPal stays MyFitnessPal).

@@ -55,7 +55,6 @@ function SetupCard(p: { area: SetupArea; children: ReactNode; onDone: () => bool
       <h2 id={id} className="title2" tabIndex={-1}>
         Set up {AREA_NAME[p.area]}
       </h2>
-      <small>Filled in with a starting point. Change what you like; you can change it all later in Settings.</small>
       {p.children}
       <FormError at={`setup-${p.area}`} />
       <button
@@ -419,7 +418,7 @@ function PlannerSetup(): ReactNode {
 }
 
 /** A week's schedule with each day's work from the hours (the week of `ws`), in place of any "Work" blocks. */
-function withWork(sc: Record<number, Block[]>, w: WorkHours, ws: string): Record<number, Block[]> {
+export function withWork(sc: Record<number, Block[]>, w: WorkHours, ws: string): Record<number, Block[]> {
   const out: Record<number, Block[]> = {};
   for (let i = 0; i < 7; i++) {
     const d = addD(ws, i),
@@ -452,7 +451,7 @@ const keyOf = (x: Block): Key =>
   !x.e ? 'mark' : x.kind === 'free' ? 'note' : x.kind === 'optional' ? 'routine' : (x.kind as Key);
 /** The week as seven bars from 6am to midnight, one per day, with each block where it falls (it was set-up's "Check
  *  your plan"). Each day is also written out for screen readers. */
-function WeekGrid({ schedule }: { schedule: Record<number, Block[]> }): ReactNode {
+export function WeekGrid({ schedule }: { schedule: Record<number, Block[]> }): ReactNode {
   // The key lists only what is in the week.
   const used = new Set<Key>();
   for (const d of WEEK) for (const x of schedule[d] ?? []) if (x.s) used.add(keyOf(x));

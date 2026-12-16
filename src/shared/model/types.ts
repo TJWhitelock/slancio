@@ -185,6 +185,9 @@ export interface Setup {
    *  it was, even switched the same day (the dated history keeps only how the day started). It goes along with the
    *  dated set-up, but nothing reads it from a day gone by. */
   food?: 'meals' | 'mfp';
+  /** First run (15 Dec): a new plan's set-up flow is under way. Only a first run goes through it; an area switched on
+   *  later in Settings is set up with its card. Gone once every area is set up. */
+  flow?: true;
 }
 export interface Copy {
   rules: Pair[];

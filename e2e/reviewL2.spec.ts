@@ -2,7 +2,7 @@
 // again when it is on); Undo after a set-up's Done puts the focus on the card that came back; the set-up's new
 // controls are big enough to tap. On a touch phone. Made-up accounts only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { firstRun as shellFirstRun } from './shell.ts';
+import { firstRun as shellFirstRun, switchOn } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 import { closeSettings, openSettings, toTab } from './shell.ts';
 
@@ -19,8 +19,10 @@ async function setSwitch(page: Page, name: string, on: boolean): Promise<void> {
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
 const card = (page: Page, area: string) => page.getByRole('region', { name: `Set up ${area}` });
+/** A first run with Your week alone (set up in its flow, 15 Dec), then the other areas switched on: each has its card. */
 async function firstRun(page: Page): Promise<void> {
-  await shellFirstRun(page);
+  await shellFirstRun(page, { areas: ['Your week'] });
+  await switchOn(page, ['Exercise', 'Nutrition', 'Study']);
 }
 
 test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again once it is on', async ({

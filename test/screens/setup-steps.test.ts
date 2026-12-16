@@ -140,8 +140,9 @@ describe('the stored name and set-up state', () => {
       'festive',
       'setup.food',
       'setup.past',
+      'setup.flow',
     ]);
-    expect(FMT).toBe(13);
+    expect(FMT).toBe(14);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);
@@ -166,7 +167,7 @@ describe('first run: a name and the areas', () => {
   it('stores the name and every area chosen as still to set up', () => {
     const c = buildPlan({ ...defaultAnswers(), name: ' Sam ' });
     expect(c.settings.name).toBe('Sam');
-    expect(c.settings.setup).toEqual(ALL);
+    expect(c.settings.setup).toEqual({ ...ALL, flow: true });
     expect(cleanCfg(c)).toEqual(c);
   });
   it('leaves areas not chosen off, and with no Planner puts no waking, work or bedtime on the schedule', () => {
@@ -174,7 +175,7 @@ describe('first run: a name and the areas', () => {
     a.track = { ...a.track, study: false, food: 'off' };
     expect(chosenAreas(a)).toEqual(['exercise']);
     const c = buildPlan(a);
-    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true });
+    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true, flow: true });
     expect(c.settings.track).toMatchObject({ train: true, study: false, food: 'off' });
     const labels = Object.values(c.schedule).flatMap((d) => d.map((b) => b.label));
     for (const x of ['Wake up', 'Work', 'Go to bed']) expect(labels, x).not.toContain(x);
