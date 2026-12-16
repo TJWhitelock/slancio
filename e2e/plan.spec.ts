@@ -256,7 +256,9 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'planmeals@example.com', day(2, 7));
-  const breakfast = page.locator('ul.timeline li.row.meal', { hasText: 'Breakfast' });
+  // Meals are chosen and logged on Diet (option A, 16 Dec: Today is a day plan to read).
+  await goTab(page, 'Nutrition');
+  const breakfast = page.locator('#app li.row.meal', { hasText: 'Breakfast' });
   // Eating out today, then eating in again: the idea changes, nothing is logged.
   await breakfast.locator('button.rowbtn').click();
   await sheet(page)
@@ -303,15 +305,12 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   await page.getByLabel('Foods to leave out').press('Enter');
   await page.goto('/#food/ideas');
   await expect(page.locator('.ideaday')).not.toContainText([/porridge/i]);
-  // A shuffle is read out for its own day only: Saturday's isn't read out on Sunday, whose rows are the same
-  // (I-int r2 #7).
+  // Today is a day plan (option A, 16 Dec): another day's meals are named there, with no idea and no shuffle; the
+  // ideas and their shuffles are on Meal ideas.
   await page.goto('/#today');
   await page.locator('.daynav .dayb').nth(5).click();
-  const satRow = page.locator('ul.timeline li.row.meal').first();
-  await satRow.getByRole('button', { name: /^Another idea for / }).click();
-  await expect(satRow.getByRole('status')).toHaveText(/^Idea: \S/);
-  await page.locator('.daynav .dayb').nth(6).click();
-  await expect(page.locator('ul.timeline li.row.meal').first().getByRole('status')).toHaveText('');
+  await expect(page.locator('ul.timeline li.row.plan', { hasText: 'Breakfast' })).toBeVisible();
+  await expect(page.locator('ul.timeline').getByRole('button', { name: /^Another idea for / })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to today' }).click();
   await page.goto('/#food/ideas');
   // A shuffle on a day to come changes that idea only, and logs nothing.

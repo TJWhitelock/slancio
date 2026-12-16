@@ -91,6 +91,8 @@ ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 /* Every control answers a press the same way: its ground goes to --fill-2 in 120ms, with no scale. */
 :is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip,.seg button,.stp button,.cald button){transition:background-color var(--d1) var(--ease-out)}
 :is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip:not(.on),.stp button,.cald button:not(.on)):active{background:var(--fill-2)}
+/* A row to read, not press (Settings' name and sex, 16 Dec): laid out as a row button, with no press. */
+.rowb.info:active{background:none}
 /* Button: filled (the one main action on a screen), tonal (on the fill) or text (accent words). 44px (Phase L1: was
    50), as small ones are.
    A destructive action is a text button in --bad. */
@@ -432,6 +434,12 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
 .row.info .dot::before{content:"";width:8px;height:8px;border-radius:var(--rf);background:var(--ink2);opacity:.5}
 .row.k-free .dot::before{background:transparent;border:2px solid var(--ink2)}
 .row.info .what{color:var(--ink2)}
+/* Today as a day plan (option A, 16 Dec): rows that open their tab. The area's dot in the tick column, "Logged" or
+   "Done" once done there, and the title dimmed then, as done rows are. */
+.row.plan{min-height:48px}
+.row.plan .dot{flex:none;width:24px;display:grid;place-items:center}
+.row.plan .dot::before{content:"";width:10px;height:10px;border-radius:var(--rf);background:var(--c,var(--ink2))}
+.okmark{flex:none;font-size:var(--t-cap);font-weight:600;color:var(--good);background:var(--good-soft);border-radius:var(--rf);padding:3px 9px}
 .row label.lbl{cursor:default}
 .eyebrow,h2.eyebrow{display:block;margin:0;font-family:var(--body);font-size:var(--t-over);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .sect{font-size:var(--t4);margin:var(--sp1) 0 calc(-1 * var(--sp1))}
@@ -1344,7 +1352,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .noticerow .more{flex:none;color:var(--ink2)}
 .noticerow .act{flex:none;color:var(--accent);font-weight:600}
 .noticecards{display:flex;flex-direction:column;gap:var(--s3)}
-.row.info.anchor{min-height:var(--tap)}
+.row.info.anchor{min-height:48px}
 .row.info.anchor .rowbtn{padding-block:var(--s1)}
 .row.info.anchor .what{font-size:var(--t-sub)}
 .row.info.anchor small{font-size:var(--t-cap)}

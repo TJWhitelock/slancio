@@ -75,7 +75,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     (await db(a)).some((r) => r.user === alex && r.name === 'cfg'),
   );
   check('her plan is on screen', (await a.innerText('#app')).includes(MARK.block));
-  await a.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+  await a.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
   await a.waitForTimeout(1700);
   check(
     'ticking a row saves a day to her account',
@@ -147,10 +147,10 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     const doneOf = async (p: Page): Promise<number> =>
       Number(((await p.locator('.todayhero .ringbtn').getAttribute('aria-label')) ?? '').match(/^(\d+)/)?.[1] ?? -1);
     const bBefore = await doneOf(bp);
-    await bp.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+    await bp.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
     await bp.waitForTimeout(2600);
     const aBefore = await doneOf(a);
-    await a.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+    await a.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
     await a.waitForTimeout(3500);
     await a.reload();
     await a.waitForTimeout(1500);

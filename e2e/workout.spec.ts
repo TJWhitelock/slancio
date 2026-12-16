@@ -142,7 +142,7 @@ test('minimise leaves a "Workout in progress" bar over the tabs; the workout sur
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'minimise@example.com', day(0, 18, 10));
   // Started from Today's main card.
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await page.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
   await page.locator('.todayhero').getByRole('button', { name: 'Start workout' }).click();
   await expect(mode(page)).toBeVisible();
   await expect(page).toHaveURL(/#workout$/);

@@ -46,7 +46,7 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
     .click();
   await expect(page).toHaveURL(/#friends$/);
   await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await expect(sheet(page).getByLabel('Display name')).toHaveValue(name);
+  await expect(sheet(page)).toContainText(`Shown as ${name}`);
   await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -282,7 +282,7 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
   await bar(g).getByRole('button', { name: 'Friends', exact: true }).click();
   const s = sheet(g);
   await expect(s.getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await expect(s.getByLabel('Display name')).toHaveValue('Practice Exam');
+  await expect(s).toContainText('Shown as Practice Exam');
   for (const [typed, said] of [
     ['ab', 'Use at least three characters'],
     ['9lives', 'Start with a letter'],

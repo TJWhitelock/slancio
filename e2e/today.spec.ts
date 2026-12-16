@@ -70,11 +70,8 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   const wake = tl.locator('li.row', { hasText: 'Wake up' });
   await expect(wake.locator('.tick')).toHaveCount(0);
   await expect(wake.locator('button[aria-pressed]')).toHaveCount(0);
-  // No "···" on a note: the whole row opens its menu.
-  await expect(wake.locator('button.dots')).toHaveCount(0);
-  await wake.locator('button.rowbtn').click();
-  await expect(page.locator('#sheet').getByRole('heading', { name: 'Wake up' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Today is a day plan (option A, 16 Dec): a note is read, not opened (it is changed in Your week).
+  await expect(wake.locator('button')).toHaveCount(0);
   // Ticking a row adds one to the day's count (there is no second count in a sticky bar any more). Read from the week
   // strip, which says it for the chosen day: on day one the hero's ring counts the getting-started steps (L1 r1a #9).
   const count = async () =>

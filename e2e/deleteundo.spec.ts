@@ -269,7 +269,7 @@ test('another phone never brings deleted data back: its old copy and unsaved cha
   // Phone B goes offline and ticks something: a change only it has.
   await b.context().setOffline(true);
   await b.evaluate(() => window.dispatchEvent(new Event('offline')));
-  const row = b.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first();
+  const row = b.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first();
   await row.click();
   await expect.poll(() => pending(b)).toBeGreaterThan(0);
 

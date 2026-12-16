@@ -77,6 +77,7 @@ test('Friends lives on Feed (layout D): its button, then the magnifying glass, o
   await bar(p).getByRole('button', { name: 'Friends', exact: true }).click();
   await expect(p).toHaveURL(/#friends$/);
   // The first time, the handle sheet: chosen, then Friends itself.
+  // The plain fixture has no name, so one is typed here (a plan named in About you only shows it).
   await p.locator('#sheet').getByLabel('Display name').fill('Robin');
   await p.locator('#sheet').getByRole('textbox', { name: 'Handle' }).fill('sc_robin');
   await p.locator('#sheet').getByRole('button', { name: 'Save' }).click();

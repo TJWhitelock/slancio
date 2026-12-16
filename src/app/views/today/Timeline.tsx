@@ -31,7 +31,8 @@ import {
   weekStats,
 } from '../../lib/plan.ts';
 import { type Item, nowAt } from '../../lib/today.ts';
-import { openSheet } from '../../lib/ui.ts';
+import { isWork, WORK_END, withFinishWork } from '../../lib/dayplan.ts';
+import { go, openDay, openSheet } from '../../lib/ui.ts';
 import { needsSetup } from '../../lib/areas.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
 import { ChevronRight, Shuffle } from '../../components/icons.tsx';
@@ -290,7 +291,8 @@ function GymRow({
   );
 }
 
-/** One item of the day as a row. `next` marks the row the hero is about. Also used by the Study tab. */
+/** One item of the day as a row. `next` marks the row the hero is about. Also used by the Study tab (without `plan`,
+ *  so its rows keep their ticks and menus). */
 export function Row({
   x,
   d,
@@ -300,7 +302,12 @@ export function Row({
   readOnly = false,
   ideas,
   firstOfKind = false,
+  plan = false,
 }: {
+  /** Today as a day plan to read (owner, 16 Dec, option A): meals, study and cardio open their own tab, where they are
+   *  chosen and ticked, and say "Logged" or "Done" here; work is Start work and Finish work; markers open nothing.
+   *  What lives only on Today (habits, other blocks, things added for the day) keeps its tick. */
+  plan?: boolean;
   /** The day's first row of its kind (meal, workout or study): an area not set up yet says so once, there. */
   firstOfKind?: boolean;
   x: Item;
@@ -316,6 +323,10 @@ export function Row({
 }): ReactNode {
   const cls = next ? ' next' : '';
   if (readOnly) return <SavedRow x={x} d={d} />;
+  if (plan) {
+    const p = planRow(x, d, cls);
+    if (p !== undefined) return p;
+  }
   // Phase L3: the day's work, from the work hours: its menu changes work on that day only.
   if (x.k === 'marker' && !x.extra && (x.b.id === WORK_ID || x.b.id === LEAVE_ID))
     return (
@@ -537,9 +548,13 @@ export function Timeline(p: {
   next: string | null;
   /** A day saved as it was: its rows from the record, read-only. */
   readOnly?: boolean;
+  /** Today as a day plan to read (option A, 16 Dec): see Row. */
+  plan?: boolean;
 }): ReactNode {
-  const ideas = p.items.some((x) => x.k === 'meal') && !p.readOnly ? mealIdeas() : undefined,
-    at = p.now && p.items.length ? nowAt(p.items, p.now) : -1,
+  const plan = !!p.plan && !p.readOnly,
+    items = plan ? withFinishWork(p.items) : p.items,
+    ideas = !plan && items.some((x) => x.k === 'meal') && !p.readOnly ? mealIdeas() : undefined,
+    at = p.now && items.length ? nowAt(items, p.now) : -1,
     nowLine = (
       <li className="nowline" key="now">
         <span className="nl" aria-hidden="true">
@@ -551,8 +566,8 @@ export function Timeline(p: {
   return (
     // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
     <ul className="rows timeline group" role="list">
-      {p.items.length ? (
-        p.items.map((x, i) => [
+      {items.length ? (
+        items.map((x, i) => [
           i === at ? nowLine : null,
           <Row
             key={keyOf(x)}
@@ -562,17 +577,155 @@ export function Timeline(p: {
             next={keyOf(x) === p.next}
             swipe={!p.readOnly}
             readOnly={!!p.readOnly}
+            plan={plan}
             // The first row of its kind (an area not set up yet says so there, once).
-            firstOfKind={i === p.items.findIndex((y) => sameKind(y, x))}
+            firstOfKind={i === items.findIndex((y) => sameKind(y, x))}
             {...(ideas ? { ideas } : {})}
           />,
         ])
       ) : (
         <li className="empty">{p.rec.off ? 'Nothing planned on a day off.' : 'Nothing planned for this day.'}</li>
       )}
-      {at === p.items.length ? nowLine : null}
+      {at === items.length ? nowLine : null}
     </ul>
   );
+}
+
+/** A row of the day plan that opens its own tab (or nothing): its time, the area's dot, the title, and "Logged" or
+ *  "Done" once done there. */
+function PlanRow(p: {
+  at: string;
+  label: string;
+  sub?: string;
+  area: string;
+  done: boolean;
+  doneWord: string;
+  cls: string;
+  onOpen?: () => void;
+}): ReactNode {
+  const body = (
+    <>
+      <At at={p.at} />
+      <span className={`dot s-${p.area}`} aria-hidden="true" />
+      <span className="lbl">
+        <span className="what">{p.label}</span>
+        <Meta sub={p.sub} />
+      </span>
+      {p.done ? (
+        <span className="okmark">
+          <span className="sr">, </span>
+          {p.doneWord}
+        </span>
+      ) : null}
+    </>
+  );
+  return (
+    <li className={`row plan${p.done ? ' done' : ''}${p.cls}`}>
+      {p.onOpen ? (
+        <button type="button" className="rowbtn" onClick={p.onOpen}>
+          {body}
+          <ChevronRight />
+        </button>
+      ) : (
+        body
+      )}
+    </li>
+  );
+}
+
+/** Today as a day plan (option A): the row for `x`, or undefined to draw it as before (a tick that lives only here). */
+function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
+  const on = d === today();
+  if (x.k === 'marker' && (isWork(x) || (!x.extra && x.b.id === WORK_END)))
+    return (
+      <InfoRow
+        kind="note"
+        at={x.b.s}
+        label={x.b.id === WORK_END ? 'Finish work' : 'Start work'}
+        sub={x.b.id === WORK_END && x.label === 'next day' ? 'Next day' : undefined}
+        className={`anchor${cls}`}
+      />
+    );
+  // The plan's own notes (Wake up, Go to bed, free time) are read here and changed in Your week. A note added to
+  // this day only lives here, so it keeps its menu and Remove.
+  if (x.k === 'marker' && !x.extra)
+    return (
+      <InfoRow
+        kind={x.b.kind === 'free' ? 'free' : 'note'}
+        at={x.b.s}
+        label={x.label}
+        sub={
+          x.b.id === LEAVE_ID
+            ? undefined
+            : line(until(x.b), x.b.kind === 'free' && !/free/i.test(x.label) && 'Free time') || undefined
+        }
+        className={`anchor${cls}`}
+      />
+    );
+  // Study: today's is timed and ticked on the Study tab. The Study tab shows today only, so another day's study keeps
+  // its tick and menu here, to log or correct it (the row as before).
+  const study = (label: string, at: string, sub: string, done: boolean): ReactNode => (
+    <PlanRow
+      at={at}
+      label={label}
+      sub={sub}
+      area="study"
+      done={done}
+      doneWord="Done"
+      cls={cls}
+      onOpen={() => go('study')}
+    />
+  );
+  if (on && x.k === 'block' && !x.skip && x.b.kind === 'study' && !waitingOn('study', d)) {
+    const m = blockMinutes(x.b),
+      studied = x.done ? blockStudied(d, x.b.id) : null;
+    return study(
+      x.b.label,
+      x.t,
+      studied ? studied.text : line(until(x.b), m > 0 && hm(m).replace(/ /g, '\u00a0')),
+      x.done,
+    );
+  }
+  if (on && x.k === 'extra' && x.x.kind === 'study') {
+    const e = x.x;
+    return study(
+      e.label,
+      e.s,
+      line(e.s && e.e ? range(e.s, e.e) : until(e), e.mins > 0 && hm(e.mins), e.from && `Moved from ${fmtD(e.from)}`),
+      x.done,
+    );
+  }
+  // Meals: chosen and logged on the Diet tab (or the day's own Diet page); a day to come opens nothing.
+  if (x.k === 'meal' && !waitingOn('diet', d)) {
+    const when = mealWhen(x.slot, readDay(d).meals?.[x.slot]);
+    return (
+      <PlanRow
+        at={when.at ?? ''}
+        label={SLOTN[x.slot]}
+        {...(!x.done && d < today() ? { sub: 'Not logged' } : {})}
+        area="eat"
+        done={x.done}
+        doneWord="Logged"
+        cls={cls}
+        {...(d <= today() ? { onOpen: () => openDay('food', d) } : {})}
+      />
+    );
+  }
+  // Cardio: ticked on the Exercise tab (or the day's own Exercise page).
+  if (x.k === 'cardio')
+    return (
+      <PlanRow
+        at={x.t}
+        label={cardioName(x)}
+        sub={x.done ? cardioDone(x) : x.t && x.e ? `${x.t}–${x.e}` : undefined}
+        area="train"
+        done={x.done}
+        doneWord="Done"
+        cls={cls}
+        {...(d <= today() ? { onOpen: () => openDay('gym', d) } : {})}
+      />
+    );
+  return undefined;
 }
 
 /** Rows of one kind, for "the first of its kind": meals, workouts, study. */

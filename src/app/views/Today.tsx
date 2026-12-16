@@ -496,6 +496,7 @@ function DayView(): ReactNode {
           now={isToday && !rec.off ? now : null}
           next={subjectKey(subj)}
           readOnly={frozen}
+          plan
         />
       </section>
       {frozen ? null : <Habits d={d} rec={rec} items={habits} />}

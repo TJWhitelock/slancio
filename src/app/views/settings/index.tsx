@@ -24,7 +24,7 @@ import {
 
 import { cfg } from '../../lib/docs.ts';
 import { social } from '../../lib/social.ts';
-import { go, openSheet, PAGES, type Sheet, ui } from '../../lib/ui.ts';
+import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 
 import { WorkPage, workValue } from './work.tsx';
 import { Schedule, Weekday } from './schedule.tsx';
@@ -75,18 +75,18 @@ function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string
     />
   );
 }
-/** A row that opens a one-value sheet. */
-function SheetRow(p: { title: string; icon: ReactNode; value: string; sheet: Sheet; opener: string }): ReactNode {
+/** A value to read, not to change: no button, no chevron. */
+function InfoRow(p: { title: string; icon: ReactNode; value: string }): ReactNode {
   return (
-    <RowBtn
-      title={p.title}
-      lead={<Tile>{p.icon}</Tile>}
-      value={p.value}
-      chevron
-      haspopup
-      opener={p.opener}
-      onClick={() => openSheet(p.sheet)}
-    />
+    <div className="row rowb info">
+      <span className="lead">
+        <Tile>{p.icon}</Tile>
+      </span>
+      <span className="lbl">
+        <span className="what">{p.title}</span>
+      </span>
+      <span className="val num">{p.value}</span>
+    </div>
   );
 }
 /** A switch in place, with its icon. */
@@ -146,20 +146,9 @@ function Hub(): ReactNode {
         />
       </Group>
       <Group id="st-data" title="Your data">
-        <SheetRow
-          title="Your name"
-          icon={<User />}
-          value={fullName(cfg(), social.me?.name) || 'Not set'}
-          sheet={{ k: 'setting', key: 'name' }}
-          opener="set-name"
-        />
-        <SheetRow
-          title="Sex"
-          icon={<User />}
-          value={c.settings.sex ? SEX_NAMES[c.settings.sex] : 'Not set'}
-          sheet={{ k: 'setting', key: 'sex' }}
-          opener="set-sex"
-        />
+        {/* Set once in About you and shown here only (owner, 16 Dec): they can't be changed. */}
+        <InfoRow title="Your name" icon={<User />} value={fullName(cfg(), social.me?.name) || 'Not set'} />
+        <InfoRow title="Sex" icon={<User />} value={c.settings.sex ? SEX_NAMES[c.settings.sex] : 'Not set'} />
         {/* Delete all my data lives in Backup, export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />

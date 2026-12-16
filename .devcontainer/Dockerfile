@@ -24,11 +24,16 @@ RUN curl -fsSL -o /tmp/gitleaks.tgz \
 
 # The test browser and the system libraries it needs, installed from a lockfile (exact versions and hashes) into a
 # shared folder. Its version must match the project's Playwright version (a test checks), or the tests can't find it.
+# The download is tried up to three times, 15 seconds apart: a blip on the download servers once failed a whole CI
+# run (16 Dec). The same browser either way.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY playwright/package.json playwright/package-lock.json /tmp/playwright/
 RUN cd /tmp/playwright \
  && npm ci --ignore-scripts --no-audit --no-fund \
- && ./node_modules/.bin/playwright install --with-deps chromium \
+ && for try in 1 2 3; do \
+      ./node_modules/.bin/playwright install --with-deps chromium && break; \
+      [ "$try" = 3 ] && exit 1; sleep 15; \
+    done \
  && chmod -R a+rX /ms-playwright \
  && cd / && rm -rf /tmp/playwright /root/.npm
 

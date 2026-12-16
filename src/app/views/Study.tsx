@@ -36,8 +36,8 @@ const RANGES: { v: Range; l: string }[] = [
   { v: 'all', l: 'All' },
 ];
 
-/** A study row of today: the plan's name in its shade, and what was studied or is planned. Ticking and the "···" act as
- *  on Today (the day on show is today: see Study). */
+/** A study row of today: the plan's name in its shade, and what was studied or is planned. Ticked here, with its "···"
+ *  menu (Today's day plan opens this tab for today's study: option A, 16 Dec). */
 function StudyRow({ it }: { it: StudyItem }): ReactNode {
   const x = it.x,
     area = it.plan ? shadeClass(it.plan) : 'study';

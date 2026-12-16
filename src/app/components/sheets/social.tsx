@@ -3,7 +3,14 @@
 // approved followers see of your week), the "···" of someone you follow or who follows you (Unfollow; Remove or
 // Block), and the sheets of the feed (who gave kudos; a comment's and your own post's "···").
 import { type ReactNode, useEffect, useState } from 'react';
-import { handleProblem, SHARE_DEFAULTS, type Share, type ShareKey, typedHandle } from '../../../shared/social.ts';
+import {
+  handleProblem,
+  SHARE_DEFAULTS,
+  type Share,
+  type ShareKey,
+  socialName,
+  typedHandle,
+} from '../../../shared/social.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { fullName } from '../../lib/areas.ts';
 import { publishNow } from '../../lib/sharecard.ts';
@@ -30,7 +37,10 @@ import { SheetPage } from './frame.tsx';
 export function SocialHandleSheet(): ReactNode {
   const me = social.me,
     [handle, setHandle] = useState(me?.handle ?? ''),
-    [name, setName] = useState(me?.name ?? fullName()),
+    // The name given in About you, which can't be changed (owner, 16 Dec), as Settings shows it and as Friends keeps it
+    // (40 characters). A plan from before About you asked it, or a name Friends can't use, types one here as before.
+    given = socialName(fullName(undefined, me?.name)) ?? '',
+    [name, setName] = useState(given || (me?.name ?? '')),
     [err, setErr] = useState<{ at: 'handle' | 'name'; msg: string } | null>(null),
     [busy, setBusy] = useState(false);
   const save = (): void => {
@@ -88,21 +98,27 @@ export function SocialHandleSheet(): ReactNode {
           {hErr}
         </p>
       ) : null}
-      <label className="f">
-        Display name
-        <input
-          type="text"
-          value={name}
-          maxLength={MAX_NAME}
-          autoComplete="nickname"
-          aria-invalid={nErr ? true : undefined}
-          aria-describedby={nErr ? 'sh-nerr' : undefined}
-          onChange={(e) => {
-            setName(e.target.value);
-            if (err?.at === 'name') setErr(null);
-          }}
-        />
-      </label>
+      {given ? (
+        <p className="m0">
+          <small>Shown as</small> <b>{given}</b>
+        </p>
+      ) : (
+        <label className="f">
+          Display name
+          <input
+            type="text"
+            value={name}
+            maxLength={MAX_NAME}
+            autoComplete="nickname"
+            aria-invalid={nErr ? true : undefined}
+            aria-describedby={nErr ? 'sh-nerr' : undefined}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (err?.at === 'name') setErr(null);
+            }}
+          />
+        </label>
+      )}
       {nErr ? (
         <p className="err" id="sh-nerr" role="alert">
           {nErr}
