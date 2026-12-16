@@ -83,7 +83,9 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   const list = app(a).getByRole('list', { name: 'Notifications' });
   await expect(list.getByText('Sam wants to follow you')).toBeVisible();
   await expect(list.getByText('@bl_sam')).toBeVisible();
-  await expect(list.getByText('Just now')).toBeVisible();
+  // When, in words: "Just now", or a minute or two on a slow runner (the clock is real here; the release run failed on
+  // "1 minute ago", 16 Dec). The words themselves are unit-tested (ago()).
+  await expect(list.getByText(/^(Just now|\d+ minutes? ago)$/)).toBeVisible();
   await expect(list.locator('li.new')).toHaveCount(1);
   // Approve and Decline are 44px tall.
   for (const n of ['Approve Sam', 'Decline Sam'])
