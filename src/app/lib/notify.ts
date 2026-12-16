@@ -257,6 +257,8 @@ export function watchReminders(f: () => void): () => void {
 /** When the app opens: if this phone had reminders on, send them again when the browser has renewed its subscription
  *  or the phone is in a different time zone, so they keep coming. Quiet: it never asks for anything. */
 export async function refreshReminders(): Promise<void> {
+  // The schedule goes from every signed-in copy, reminders on here or not (F3).
+  if (account) watchSchedule();
   const was = readJson(SAVED);
   if (!account || was.account !== account || support() !== 'ok' || Notification.permission !== 'granted') return;
   const want: Reminders = {
@@ -267,7 +269,6 @@ export async function refreshReminders(): Promise<void> {
     work: leadOf(was.work),
   };
   if (!anyOn(want)) return;
-  watchSchedule();
   try {
     const k = await siteKey(),
       r = await registration();
@@ -311,22 +312,31 @@ export async function unsubscribeOnly(): Promise<void> {
 const DAY_MS = 86_400_000;
 /** The server takes up to 200 entries. */
 const MAX_ITEMS = 200;
-/** The schedule last sent from this phone (as JSON, kept on the phone), so it is only sent again when it changes. */
+/** The schedule last sent from this copy of the app, with when ("ms\nbody", kept on the device). */
 const lastSent = (): string => lsGet(REMIND_SENT) ?? '';
-/** Sends the person's plan schedule (remind.ts) when this phone has a plan reminder on (before a workout, or the
- *  evening one, which now comes only on days with something left) and it has changed. `force`: send it even if the
- *  same, as when a reminder has just been switched on. Quiet: tried again at the next change. */
+/** How often an unchanged schedule is sent again: the server stops the evening reminder after a week with none (F2),
+ *  and a plan can go two weeks with the same 14 days ahead, so someone still using the app must keep it fresh. */
+export const RESEND_MS = DAY_MS;
+/** Whether to send `body` now, given what was last sent (`stored`, "ms\nbody"; anything else counts as never). */
+export function needsSend(stored: string, body: string, now: number): boolean {
+  const cut = stored.indexOf('\n'),
+    at = Number(stored.slice(0, cut));
+  return cut < 0 || !Number.isFinite(at) || stored.slice(cut + 1) !== body || now - at >= RESEND_MS || now < at;
+}
+/** Sends the person's plan schedule (remind.ts) when it has changed, from every signed-in copy of the app (F3, 16 Dec:
+ *  a tick on a laptop counts, so the phone's evening reminder knows). The server keeps it only while the person has a
+ *  phone with reminders. `force`: send it even if the same, as when a reminder has just been switched on. Quiet: tried
+ *  again at the next change. */
 export async function sendSchedule(force = false): Promise<void> {
-  const was = readJson(SAVED);
-  if (!account || was.account !== account || (!leadOf(was.work) && typeof was.evening !== 'string')) return;
+  if (!account) return;
   // Never before the first check with the server: an empty copy would wipe the schedule (review).
   if (!booted) return;
   const items = planSchedule().slice(0, MAX_ITEMS),
     body = JSON.stringify([account, items]);
-  if (!force && body === lastSent()) return;
+  if (!force && !needsSend(lastSent(), body, Date.now())) return;
   try {
     const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), items });
-    if (r.ok) lsPut(REMIND_SENT, body);
+    if (r.ok) lsPut(REMIND_SENT, `${Date.now()}\n${body}`);
   } catch {
     /* sent at the next change */
   }
@@ -341,6 +351,11 @@ export function watchSchedule(): void {
   subscribe(() => {
     clearTimeout(timer);
     timer = setTimeout(() => void sendSchedule(), 4000);
+  });
+  // Kept fresh while the app stays open for days, and each time it comes back to the front (review).
+  setInterval(() => void sendSchedule(), 3_600_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void sendSchedule();
   });
 }
 

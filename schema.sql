@@ -22,9 +22,19 @@ CREATE TABLE IF NOT EXISTS push (
   meals    TEXT, -- meal reminder times (JSON: meal -> "HH:MM")
   meals_sent TEXT, -- the day each meal reminder was last sent (JSON: meal -> date)
   friends  TEXT, -- Friends notifications on (stage 4): letters from "rkc" (requests, kudos, comments); none: off
-  friends_sent TEXT -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
+  friends_sent TEXT, -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
+  work     TEXT, -- minutes of warning before a workout (15, 30 or 60); none: off
+  w_sent   TEXT -- the start ("YYYY-MM-DDTHH:MM") of the last workout reminded of
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
+
+-- Each person's plan schedule (16 Dec), worked out by the app: kind and local time only. 'w' a workout's start, 'x' a
+-- day with something owed, 'o' a day off. Replaced whole; kept only while the person has a phone in `push`. The
+-- Worker also makes these tables itself on first use.
+CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k));
+-- When the app worked the schedule out (`stamp`, so an older one never replaces it) and when it arrived (`t`: a week
+-- with none stops the evening reminder).
+CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER);
 
 -- Which delete or restore each person is on (0, with no row, until their first). The account name handed to the app
 -- changes with it, so a phone's copy from before can't be saved over the account (src/worker/gen.ts). Kept after a

@@ -150,11 +150,12 @@ describe('when a reminder is due', () => {
     ...o,
   });
   const at = (iso: string) => new Date(iso);
-  it('goes from its time until an hour later, and not before', () => {
+  // F4 (16 Dec): 30 minutes late at most ("Time for lunch" at 13:25 is noise).
+  it('goes from its time until 30 minutes later, and not before', () => {
     expect(due(s(), at('2026-12-08T07:29:00Z'))).toEqual([]);
     expect(due(s(), at('2026-12-08T07:30:00Z'))).toEqual(['m']);
-    expect(due(s(), at('2026-12-08T08:29:00Z'))).toEqual(['m']);
-    expect(due(s(), at('2026-12-08T08:30:00Z'))).toEqual([]);
+    expect(due(s(), at('2026-12-08T07:59:00Z'))).toEqual(['m']);
+    expect(due(s(), at('2026-12-08T08:00:00Z'))).toEqual([]);
   });
   it('is not sent twice in a day', () => {
     expect(due(s({ m_sent: '2026-12-08' }), at('2026-12-08T07:45:00Z'))).toEqual([]);
@@ -178,8 +179,8 @@ describe('when a reminder is due', () => {
     expect(due(m(), at('2026-12-08T08:10:00Z'))).toEqual(['b']);
     expect(due(m(), at('2026-12-08T12:45:00Z'))).toEqual(['l']);
     expect(due(m(), at('2026-12-08T16:00:00Z'))).toEqual(['s']);
-    expect(due(m(), at('2026-12-08T19:59:00Z'))).toEqual(['d']);
-    expect(due(m(), at('2026-12-08T20:00:00Z'))).toEqual([]);
+    expect(due(m(), at('2026-12-08T19:29:00Z'))).toEqual(['d']);
+    expect(due(m(), at('2026-12-08T19:30:00Z'))).toEqual([]);
     expect(due(m({ meals_sent: JSON.stringify({ lunch: '2026-12-08' }) }), at('2026-12-08T12:45:00Z'))).toEqual([]);
     expect(due(m({ meals_sent: JSON.stringify({ lunch: '2026-12-07' }) }), at('2026-12-08T12:45:00Z'))).toEqual(['l']);
     // With the morning one at the same time; and junk in the stored copy sends nothing rather than failing.
@@ -391,7 +392,7 @@ describe('the reminders API', () => {
     expect(sent[0]?.url).toBe(FCM);
     expect(sent[0]?.headers.get('content-encoding')).toBe('aes128gcm');
     expect(sent[0]?.headers.get('authorization')).toMatch(/^vapid t=.+, k=/);
-    expect(sent[0]?.headers.get('ttl')).toBe('3600');
+    expect(sent[0]?.headers.get('ttl')).toBe('1800');
     expect(sent[0]?.headers.get('urgency')).toBe('normal');
     expect(await decrypt(sent[0]?.body ?? new Uint8Array())).toBe('{"k":"t"}');
     reply = 410;
@@ -522,7 +523,15 @@ describe('before a workout (16 Dec, phase 1)', () => {
   const run = (iso: string) => runReminders({ ...env, DB: db }, new Date(iso));
   const phone = (o: Record<string, unknown> = {}) =>
     call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, work: 15, ...o }) });
+  const samPhone = () =>
+    call('/api/push', {
+      method: 'PUT',
+      jwt: sam,
+      body: sub({ endpoint: `${FCM}sam`, morning: null, work: 15 }),
+    });
   it('the schedule: only workouts and days with something left, small, newest wins, each person their own', async () => {
+    await phone();
+    await samPhone();
     expect(
       (
         await put([
@@ -537,6 +546,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
       [['2026-12-08', 'w']],
       [['2026-12-08T24:00', 'w']],
       [['2026-12-08T18:00', 'meal']],
+      [['2026-12-08T18:00', 'o']],
       [['2026-12-08T18:00']],
       'x',
       Array.from({ length: MAX_SCHEDULE + 1 }, () => ['2026-12-08', 'x']),
@@ -558,6 +568,37 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(sqlite.prepare("SELECT at FROM remind WHERE user = 'alex@example.com'").all()).toEqual([
       { at: '2026-12-10T19:00' },
     ]);
+  });
+  // F3 (16 Dec): every signed-in copy sends its schedule (a tick on a laptop counts), but it is kept only while the
+  // person has a phone with reminders.
+  it('a schedule from someone with no phone is taken (200) and nothing is kept; with a phone, it is', async () => {
+    expect((await put([['2026-12-08', 'x']])).status).toBe(200);
+    expect(sqlite.prepare('SELECT * FROM remind').all()).toEqual([]);
+    expect(sqlite.prepare('SELECT * FROM remind_stamp').all()).toEqual([]);
+    await phone();
+    expect((await put([['2026-12-08', 'x']], 1001)).status).toBe(200);
+    expect(sqlite.prepare('SELECT user, at, k FROM remind').all()).toEqual([
+      { user: 'alex@example.com', at: '2026-12-08', k: 'x' },
+    ]);
+  });
+  // F5 (16 Dec): a day off is quiet: no morning and no meals that day. Evening already needs something left.
+  it('a day off ("o") stops the morning and meal reminders that day only', async () => {
+    await phone({ morning: '07:30', meals: { lunch: '12:30' }, work: null });
+    expect((await put([['2026-12-08', 'o']])).status).toBe(200);
+    expect((await run('2026-12-08T07:31:00Z')).sent).toBe(0);
+    expect((await run('2026-12-08T12:31:00Z')).sent).toBe(0);
+    expect((await run('2026-12-09T07:31:00Z')).sent).toBe(1);
+    // Ttl follows F4: 30 minutes.
+    expect(sent.at(-1)?.headers.get('TTL')).toBe('1800');
+  });
+  // Review (16 Dec): the last phone gone by itself (its push service says so) takes the schedule with it too.
+  it('a phone whose push service says it has gone takes the schedule with it when it was the last', async () => {
+    await phone({ morning: '07:30', work: null });
+    await put([['2026-12-08', 'x']]);
+    reply = 410;
+    expect((await run('2026-12-08T07:31:00Z')).gone).toBe(1);
+    expect(sqlite.prepare('SELECT * FROM remind').all()).toEqual([]);
+    expect(sqlite.prepare('SELECT * FROM remind_stamp').all()).toEqual([]);
   });
   it('the lead time is saved with the phone (15, 30 or 60) and read back; anything else is refused', async () => {
     expect((await phone({ work: 30 })).status).toBe(200);
@@ -616,6 +657,8 @@ describe('before a workout (16 Dec, phase 1)', () => {
         Date.parse('2026-12-08T12:00:00Z'),
       ),
     ).toBe(1);
+    // Friends may wait an hour on the way, as before (F4 is for the clock-time reminders).
+    expect(sent.at(-1)?.headers.get('TTL')).toBe('3600');
   });
   it('review: a stamp far ahead is refused; the last phone gone takes the schedule with it', async () => {
     expect((await put([], Date.now() + 3_600_000)).status).toBe(400);
@@ -636,15 +679,27 @@ describe('before a workout (16 Dec, phase 1)', () => {
     reply = 201;
     expect((await run('2026-12-08T17:46:00Z')).sent).toBe(0);
   });
-  it('review: a schedule over 3 days old no longer stops the evening reminder', async () => {
+  // F2 (16 Dec, owner): the schedule decides for all it covers; a week with no schedule sent (the app not opened)
+  // stops the evening reminder, until the app is opened again.
+  it('a schedule 6 days old still decides the evening; after 7 days with none sent, the evening stops', async () => {
     await phone({ evening: '21:00', work: null });
-    await put([['2026-12-10', 'x']]);
-    sqlite.exec('UPDATE remind_stamp SET t = 0');
-    expect((await run('2026-12-09T21:01:00Z')).sent).toBe(1);
+    await put([['2026-12-14', 'x']]);
+    const day = 86_400_000;
+    sqlite.exec(`UPDATE remind_stamp SET t = ${Date.parse('2026-12-14T21:01:00Z') - 6 * day}`);
+    expect((await run('2026-12-13T21:01:00Z')).sent).toBe(0);
+    expect((await run('2026-12-14T21:01:00Z')).sent).toBe(1);
+    sqlite.exec('UPDATE push SET e_sent = NULL');
+    sqlite.exec(`UPDATE remind_stamp SET t = ${Date.parse('2026-12-14T21:01:00Z') - 8 * day}`);
+    expect((await run('2026-12-14T21:01:00Z')).sent).toBe(0);
+    // Opened again: a new schedule, and it comes back.
+    await put([['2026-12-14', 'x']], 2000);
+    expect((await run('2026-12-14T21:02:00Z')).sent).toBe(1);
   });
   it('deleting all data deletes the schedule too', async () => {
     // Sam's: Alex's account has already been deleted once in these tests.
+    await samPhone();
     await put([['2026-12-08T18:00', 'w']], 1000, sam);
+    expect(sqlite.prepare('SELECT * FROM remind').all()).toHaveLength(1);
     expect((await call('/api/docs', { method: 'DELETE', jwt: sam, body: '' })).status).toBe(200);
     expect(sqlite.prepare('SELECT * FROM remind').all()).toEqual([]);
     expect(sqlite.prepare('SELECT * FROM remind_stamp').all()).toEqual([]);

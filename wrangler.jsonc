@@ -22,7 +22,7 @@
   // Worker logs: one line per refused or failed request, with a reason. No emails, no data. Cloudflare's automatic
   // per-request logs are off: they can record request details such as the sign-in token and email.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
-  // Reminders: every 15 minutes the Worker sends any that are due. Without the reminder keys it does nothing.
+  // Reminders: every minute the Worker sends any that are due. Without the reminder keys it does nothing.
   "triggers": { "crons": ["* * * * *"] },
   "env": {
     // Staging: a separate Worker, database and Access app. Every change to main goes here first.
