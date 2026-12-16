@@ -191,6 +191,8 @@ test('Colour at 320px in dark: every swatch is 44px or more to tap and nothing s
   await page.goto('/#more/appearance');
   const radios = page.locator('[role="radiogroup"].swgrid [role="radio"]');
   expect(await radios.count()).toBeGreaterThanOrEqual(18);
+  // Measured once the page has finished sliding in: mid-slide it sits a few pixels to the right (release #74).
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   for (let i = 0; i < (await radios.count()); i++) {
     const b = await radios.nth(i).boundingBox();
     expect(Math.round(b?.height ?? 0), `swatch ${i}`).toBeGreaterThanOrEqual(44);
