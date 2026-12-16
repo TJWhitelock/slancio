@@ -1335,3 +1335,4 @@ export function checkedDefaults(sig: string): void {
     goalsCh.dismissKey(CHECK_KEY, sig);
   });
 }
+export const setWeighDays = (days: number[]): void => plan.setWeighDays(days);

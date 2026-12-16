@@ -8,8 +8,14 @@ import { cfg } from '../../lib/docs.ts';
 import { periodOffered, periodOn } from '../../lib/period.ts';
 import * as A from '../../lib/actions.ts';
 import { NavBar } from '../../components/NavBar.tsx';
-import { RowBtn, TickRow } from '../../components/ui.tsx';
-import { openSheet, toast } from '../../lib/ui.ts';
+import { RowBtn } from '../../components/ui.tsx';
+import { WeighInChoice } from '../../components/WeighIn.tsx';
+import { go, openSheet, toast } from '../../lib/ui.ts';
+import { lastMeasure } from '../../lib/plan.ts';
+import { nextMeasure, weighFreq, weighText } from '../../lib/weighins.ts';
+import { fmtD, today } from '../../../shared/model/dates.ts';
+
+const whenNext = (d: string, t: string): string => (d === t ? 'due today' : `next ${fmtD(d)}`);
 import { planValue } from '../../components/sheets/settings.tsx';
 
 /** The four areas, with what each brings. */
@@ -22,7 +28,7 @@ export const AREAS: Record<SetupArea, { t: string; d: string }> = {
 const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
   { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
   { k: 'weight', t: 'Weigh-ins', d: 'A morning weigh-in on your weigh days, and the weight trend' },
-  { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every two weeks, and reminders for photos' },
+  { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
 ];
 export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
   { k: 'meals', t: 'Tick meals', d: 'Tick each meal from your plan, or log what you had' },
@@ -120,16 +126,17 @@ export function Track(): ReactNode {
         <AreaChoices on={on} set={A.setArea} />
         <h2 className="over">Also track</h2>
         <MoreChoices t={c.settings.track} set={A.setTrack} />
-        {/* The weigh-in's Today row (15 Dec decisions: body things together, out of Habits). */}
+        {/* Weigh-ins on a chosen day, and measurements with them (16 Dec: its own page; it was a Today switch). */}
         {c.settings.track.weight ? (
-          <ul className="rows">
-            <TickRow
-              on={c.settings.show.weigh !== false}
-              onTap={() => A.toggleShow('weigh')}
-              label="Weigh-in on Today"
-              sub="On your weigh-in days"
+          <div className="list group">
+            <RowBtn
+              title="Weigh-ins"
+              value={weighText(c.settings.weighDays, c.settings.show.weigh !== false)}
+              chevron
+              opener="page-weighins"
+              onClick={() => go('more', 'weighins')}
             />
-          </ul>
+          </div>
         ) : null}
         {/* Period days (15 Dec): offered when Sex is Female (or once on, to switch off). Its one home is Body log. */}
         {periodOffered() ? (
@@ -178,6 +185,44 @@ export function Track(): ReactNode {
             onClick={() => openSheet({ k: 'setting', key: 'goal' })}
           />
         </div>
+      </section>
+    </>
+  );
+}
+
+/**
+ * Weigh-ins (16 Dec, the owner's choice of the recommended option): how often, the day for once a week, and waist and
+ * hips every 4 weeks on that day. From What you track.
+ */
+export function WeighIns(): ReactNode {
+  const c = cfg(),
+    s = c.settings,
+    on = s.show.weigh !== false,
+    days = on ? s.weighDays : [],
+    t = today();
+  return (
+    <>
+      <NavBar title="Weigh-ins" />
+      <section className="card" aria-label="How often">
+        <WeighInChoice freq={weighFreq(s.weighDays, on)} days={days} onPick={(d) => A.setWeighDays(d)} />
+      </section>
+      <section className="card" aria-labelledby="wi-m">
+        <h2 className="over" id="wi-m">
+          Measurements
+        </h2>
+        <ul className="rows">
+          <SwitchRow
+            id="meas"
+            t="Waist and hips every 4 weeks"
+            d={
+              s.track.body
+                ? `${days.length ? 'On your weigh-in day' : 'Every 4 weeks'} · ${whenNext(nextMeasure(t, lastMeasure(), days), t)}`
+                : 'With a progress photo'
+            }
+            on={s.track.body}
+            flip={() => A.setTrack({ body: !s.track.body })}
+          />
+        </ul>
       </section>
     </>
   );

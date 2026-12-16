@@ -1497,3 +1497,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .wkstrip i{display:block;height:26px;line-height:26px;margin-top:2px;border-radius:7px;background:var(--fill);font-style:normal;font-weight:700}
 .wkstrip i.on{background:var(--accent);color:var(--accent-ink)}
 .spwork{margin:0;padding:var(--s2) var(--s3);list-style:none;background:var(--fill);border-radius:var(--r-ctl);font-size:var(--t2);display:flex;flex-direction:column;gap:var(--s1)}
+/* Activity minutes (16 Dec) */
+.actcard{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
+.actcard .big{font-size:1.5rem;font-weight:700}
+/* Weigh-in day (16 Dec): seven 44px letters, wrapping onto a second row on the narrowest screens */
+.seg.days7{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+.seg.days7.thumb::before{display:none}
+.seg.days7 button.on{background:var(--surface)}

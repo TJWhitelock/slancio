@@ -649,12 +649,13 @@ describe('Settings: one row per area, each opening one page with all its setting
       return html('More');
     };
     const ex = page('exercise');
-    for (const x of ['Your programme', 'Cardio and classes', 'Brisk minutes a week']) expect(ex, x).toContain(`>${x}<`);
+    for (const x of ['Your programme', 'Cardio and classes', 'Activity minutes a week'])
+      expect(ex, x).toContain(`>${x}<`);
     // Steps live on Habits; brisk minutes are in Exercise, and on Habits only while Exercise is off, so they can
     // still be reached (programme review H2; 15 Dec decisions).
     const hb = page('habits');
     expect(hb).toContain('>Steps<');
-    expect(hb).not.toContain('Brisk minutes a week');
+    expect(hb).not.toContain('Activity minutes a week');
     const nu = page('nutrition');
     for (const x of ['Diet', 'Meals', 'Protein a day']) expect(nu, x).toContain(`>${x}<`);
     // Meal suggestions and preferences are on Diet's page only (one home each).

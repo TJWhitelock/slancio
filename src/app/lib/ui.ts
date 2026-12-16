@@ -209,6 +209,8 @@ export const isOpen = (key: string, def = false): boolean => (ui.open[key] === u
 /** Pages, by their key: Settings pages (#more/habits), and the pages that live in a tab (TAB_PAGES). */
 export const PAGES: Record<string, string> = {
   track: 'What you track',
+  // 16 Dec: how often you weigh in, and measurements on that day.
+  weighins: 'Weigh-ins',
   schedule: 'Your week',
   weekday: 'Edit a day',
   mealprefs: 'Meal preferences',

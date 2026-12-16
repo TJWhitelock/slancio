@@ -40,6 +40,22 @@ describe('weight, 7-day average', () => {
   });
 });
 
+describe('weight trend with weigh-ins once a week (16 Dec)', () => {
+  it('is the last 4 weigh-ins in 4 weeks, read from the weigh-ins themselves', () => {
+    setup({ '2026-11-14': { w: 71 }, '2026-11-21': { w: 70 }, '2026-11-28': { w: 69 }, '2026-12-05': { w: 68 } });
+    expect(rolling7('2026-12-01', '2026-12-07')).toEqual([{ x: 4, y: 69.5 }]);
+    expect(rolling7('2026-11-14', '2026-11-21')).toEqual([
+      { x: 0, y: 71 },
+      { x: 7, y: 70.5 },
+    ]);
+  });
+  it('closer weigh-ins are as before: the 7 days up to each', () => {
+    setup({ '2026-11-14': { w: 71 }, '2026-11-21': { w: 70 }, '2026-11-25': { w: 69 }, '2026-12-05': { w: 68 } });
+    // 21 and 25 Nov are 4 days apart: not weekly, so 5 Dec stands on its own.
+    expect(rolling7('2026-12-01', '2026-12-07')).toEqual([{ x: 4, y: 68 }]);
+  });
+});
+
 describe('waist and hips since week 1', () => {
   const meas: Meas[] = [
     { d: '2026-11-02', waist: 80, hips: 100 },

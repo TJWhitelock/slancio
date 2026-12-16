@@ -11,8 +11,35 @@ import { setText } from './train.ts';
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 
+/** Weigh-ins about once a week (each 5 to 9 days after the one before) with fewer than SPARSE in 7 days use the last
+ *  LAST_N weigh-ins in 4 weeks. Read from the weigh-ins themselves, so a day's line never moves when the plan does. */
+const SPARSE = 3,
+  LAST_N = 4,
+  WEEKLY_GAP = [5, 9] as const;
+/** With weigh-ins about once a week up to ins[i], where its last 4 in 4 weeks start; null otherwise. */
+function weeklyFrom(ins: readonly string[], i: number): number | null {
+  const back4 = addD(ins[i] ?? '', -27);
+  let b = Math.max(0, i - (LAST_N - 1));
+  while ((ins[b] ?? '') < back4) b++;
+  if (b >= i) return null;
+  for (let k = b + 1; k <= i; k++) {
+    const g = diffD(ins[k] ?? '', ins[k - 1] ?? '');
+    if (g < WEEKLY_GAP[0] || g > WEEKLY_GAP[1]) return null;
+  }
+  return b;
+}
+/** Whether the latest trend point up to `to` is the last-4-weigh-ins kind, for its label (review r1 #3). */
+export function weeklyTrend(to: string): boolean {
+  const ins = allDays()
+    .filter((d) => d <= to && (readDay(d).w ?? 0) > 0)
+    .sort();
+  const i = ins.length - 1;
+  if (i < 0) return false;
+  const lo = ins.findIndex((d) => d >= addD(ins[i] ?? '', -6));
+  return i - lo + 1 < SPARSE && weeklyFrom(ins, i) != null;
+}
 /** Each weigh-in in the range, averaged with the other weigh-ins from the 7 days up to it (looking back before the
- *  range if needed). Single weigh-ins jump about; this line is what counts. */
+ *  range if needed), or with weekly weigh-ins the last 4 in 4 weeks. Single weigh-ins jump about; this line counts. */
 export function rolling7(from: string, to: string): Pt[] {
   const ins = allDays()
     .filter((d) => d <= to && (readDay(d).w ?? 0) > 0)
@@ -26,9 +53,12 @@ export function rolling7(from: string, to: string): Pt[] {
       back = addD(d, -6);
     while ((ins[lo] ?? '') < back) lo++;
     if (d < from) continue;
+    // Weigh-ins once a week (16 Dec): the trend is the last 4 weigh-ins in 4 weeks, as the weigh-ins page says.
+    // Closer weigh-ins (and a week with 3 or more) are as before.
+    const a = i - lo + 1 < SPARSE ? (weeklyFrom(ins, i) ?? lo) : lo;
     let sum = 0;
-    for (let k = lo; k <= i; k++) sum += readDay(ins[k] ?? '').w ?? 0;
-    out.push({ x: diffD(d, from), y: r1(sum / (i - lo + 1)) });
+    for (let k = a; k <= i; k++) sum += readDay(ins[k] ?? '').w ?? 0;
+    out.push({ x: diffD(d, from), y: r1(sum / (i - a + 1)) });
   }
   return out;
 }

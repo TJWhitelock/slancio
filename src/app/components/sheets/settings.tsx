@@ -27,7 +27,7 @@ export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: numbe
   studyMin: { t: () => 'Study minimum', f: 'Study minimum (h)', v: (n) => `${n} h`, step: '0.5' },
   lifts: { t: () => 'Lifts a week', f: 'Lifts a week', v: String },
   pilates: { t: classesLabel, f: '', v: String },
-  brisk: { t: () => 'Brisk minutes a week', f: 'Brisk minutes a week', v: (n) => `${n} min` },
+  brisk: { t: () => 'Activity minutes a week', f: 'Activity minutes a week', v: (n) => `${n} min` },
   steps: { t: () => 'Steps a day', f: 'Steps a day', v: (n) => n.toLocaleString('en-GB') },
 };
 const TEXTS = {

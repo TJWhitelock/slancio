@@ -49,6 +49,10 @@ test('a new person builds a plan that runs until their exam, and can change its 
       await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').last().click();
       await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').nth(1).click();
       await expect(page.locator('.calcres')).toContainText(/About [\d,]+ kcal/);
+      await page
+        .getByRole('radiogroup', { name: 'How often you weigh in' })
+        .getByRole('radio', { name: 'Never' })
+        .click();
     },
     // Study: an exam (its date a calendar in a sheet).
     study: async () => {

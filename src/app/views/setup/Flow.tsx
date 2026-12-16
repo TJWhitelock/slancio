@@ -12,6 +12,7 @@ import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import * as F from '../../lib/flow.ts';
 import { GluteSwitch, SplitPicker } from './SplitPicker.tsx';
+import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { ACTIVITY, AIM, type Activity, type Aim } from '../../lib/setup.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
@@ -365,6 +366,13 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           ) : null}
         </>
       ) : null}
+      {/* Weigh-ins (16 Dec): how often, nothing picked; once a week asks for the day, Saturday first. */}
+      <WeighInChoice
+        title="How often do you want to weigh in?"
+        freq={d.weigh ?? null}
+        days={d.weighDays ?? []}
+        onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}
+      />
     </>
   );
 }

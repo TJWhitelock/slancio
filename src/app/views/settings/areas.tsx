@@ -5,8 +5,7 @@ import type { ReactNode } from 'react';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { go, PAGES } from '../../lib/ui.ts';
-import * as Act from '../../lib/actions.ts';
-import { RowBtn, TickRow } from '../../components/ui.tsx';
+import { RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
 import { cardioValue } from './groups.tsx';
@@ -26,23 +25,12 @@ function Go({ k, value, title }: { k: string; value?: string; title?: string }):
   );
 }
 
-/** Brisk minutes' weekly target and whether they show on Today. */
+/** Activity minutes' weekly target (16 Dec: a weekly card on Exercise; 0 leaves them out). */
 export function BriskRows(): ReactNode {
-  const on = cfg().settings.show.brisk !== false;
   return (
-    <>
-      <div className="list group">
-        <NumRow k="brisk" />
-      </div>
-      <ul className="rows">
-        <TickRow
-          on={on}
-          onTap={() => Act.toggleShow('brisk')}
-          label="Brisk minutes on Today"
-          sub="Walking or cardio for your heart"
-        />
-      </ul>
-    </>
+    <div className="list group">
+      <NumRow k="brisk" />
+    </div>
   );
 }
 
@@ -57,10 +45,10 @@ export function ExerciseSettings(): ReactNode {
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
       </Group>
-      {s.track.habits ? (
+      {s.track.habits || s.track.train ? (
         <section className="sgroup" aria-labelledby="ex-brisk">
           <h2 className="over" id="ex-brisk">
-            Brisk minutes
+            Activity minutes
           </h2>
           <BriskRows />
         </section>

@@ -1,5 +1,6 @@
 // The top of Today: one hero card about the next thing to do, with the one button for it, and under it a strip of the
 // day's key figures (protein, study, brisk walking). Design review 3.3 and mockup 1.
+import { briskDaily } from '../../lib/activemins.ts';
 import { FestiveLine } from '../../festive/Festive.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dayFull, dow, hm, mins, today } from '../../../shared/model/dates.ts';
@@ -402,7 +403,8 @@ export function Figures({ d, rec }: { d: string; rec: Day }): ReactNode {
       ok: planned > 0 && done >= planned,
     });
   }
-  if (tr.habits && ft.showBrisk) {
+  // Brisk minutes are a weekly figure from 14 Dec (activity.ts): no daily tile.
+  if (tr.habits && ft.showBrisk && briskDaily(d)) {
     const goal = Math.max(5, Math.round(ft.brisk / 7 / 5) * 5),
       v = rec.brisk ?? 0;
     tiles.push({ k: 'move', l: 'Brisk', v: String(v), of: `/ ${goal} min`, f: v / goal, ok: v >= goal });
