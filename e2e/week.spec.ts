@@ -28,7 +28,7 @@ test('the week view: a grid of the days, targets, other weeks, and a day opens f
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'week@example.com', day(2, 20)); // Wednesday evening
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+  await page.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
   // Week review, on You, with no day strip and no tab bar (You is drawn over the tabs). The focus starts on its title.
   await toWeekReview(page);
   // This week: named by its Monday, with no way back to it needed.

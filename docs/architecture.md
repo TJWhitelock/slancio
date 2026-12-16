@@ -66,12 +66,18 @@ with no extra privileges. The CLI CI uses to start it is installed from its own 
 `test/server/toolchain.test.ts` keeps those versions in step and the container's hardening in place.
 
 CI (`ci.yml`) scans the whole history for secrets, lints, type checks, runs the unit and browser tests, checks
-package signatures and known vulnerabilities, and produces an SBOM. CodeQL and the OpenSSF Scorecard run alongside.
-CodeQL and the dependency audit (`audit.yml`, CI's `npm audit` lines only) also run weekly, so code that hasn't
-changed is re-checked against newly published vulnerabilities.
+package signatures and known vulnerabilities, and produces an SBOM. The browser test runs on pull requests in four
+parts on four machines at once (every test, each part with its own server and database); the one required "Browser
+test" check passes only when all four do. A push to main leaves the browser test to the release, which runs it on
+that same commit. CodeQL and the OpenSSF Scorecard run alongside. CodeQL and the dependency audit (`audit.yml`,
+CI's `npm audit` lines only) also run weekly, so code that hasn't changed is re-checked against newly published
+vulnerabilities.
 
-`release.yml` builds once, attests the package's provenance, verifies that attestation, and hands the package to
-Octopus Deploy, signing in with OpenID Connect so GitHub stores no Octopus key and no Cloudflare credential.
+`release.yml` builds and tests the package, runs the whole browser test (again in four parts at once) on the same
+commit, checks that every part tested exactly the files that were packaged (a fingerprint of each built file), and
+only then attests the package's provenance, so an attested package is always a tested one. It verifies that
+attestation and hands the package to Octopus Deploy, signing in with OpenID Connect so GitHub stores no Octopus key
+and no Cloudflare credential.
 Octopus deploys it to staging automatically and to production when promoted, running `scripts/octopus-deploy.sh`
 from inside the package on a fresh worker, with package install scripts turned off. Database ids are filled into a
 git-ignored copy of `wrangler.jsonc` at deploy time (`scripts/deploy-config.ts`).

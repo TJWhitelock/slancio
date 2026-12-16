@@ -23,14 +23,9 @@ test('period days: offered for Female, logged in Body log with Undo, marked on t
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  await open(page, baseURL, 'periodf@example.com', {});
-  // Not offered until Sex is Female.
-  await page.goto('/#more/track');
-  await expect(app(page).getByRole('switch', { name: /^Period days/ })).toHaveCount(0);
-  await page.goto('/#more');
-  await app(page).getByRole('button', { name: /^Sex/ }).click();
-  await page.locator('#sheet').getByRole('radio', { name: 'Female', exact: true }).click();
-  await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
+  // Sex is given once in About you and can't be changed (owner, 16 Dec), so the plan starts as Female; the Male test
+  // below shows it isn't offered otherwise.
+  await open(page, baseURL, 'periodf@example.com', { sex: 'female' });
   await page.goto('/#more/track');
   const sw = app(page).getByRole('switch', { name: /^Period days/ });
   await expect(sw).toHaveAttribute('aria-checked', 'false');

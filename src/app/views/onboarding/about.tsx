@@ -27,10 +27,10 @@ const AREAS: { k: SetupArea; name: string; line: string; cls: string }[] = [
   { k: 'study', name: 'Study', line: 'Hours and exams', cls: 's-study' },
   { k: 'planner', name: 'Your week', line: 'Work, sleep and training days', cls: 's-move' },
 ];
-const SEXES: { v: 'female' | 'male' | 'unsaid'; l: string }[] = [
+// Female or male only (owner, 16 Dec): the calorie formulas are exact for each. "unsaid" stays readable in older data.
+const SEXES: { v: 'female' | 'male'; l: string }[] = [
   { v: 'female', l: 'Female' },
   { v: 'male', l: 'Male' },
-  { v: 'unsaid', l: 'Prefer not to say' },
 ];
 const NONE: Record<SetupArea, boolean> = { exercise: false, diet: false, study: false, planner: false };
 type Check = 'idle' | 'checking' | 'free' | 'taken';

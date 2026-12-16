@@ -475,8 +475,11 @@ describe('Today: plan = intention, log = what happened', () => {
     expect(timeOf(rowWith(h, '>Dinner</span>'))).toBe('');
     expect(h).toContain('>Snack</span>');
     expect(h).not.toContain('Breakfast · morning');
-    const lunch = rowWith(h, 'Bean chilli');
-    expect(lunch).toContain('Lunch · 13:05');
+    // Today is a day plan (option A, 16 Dec): the meal's name and "Logged", at the time it was had; what was eaten is
+    // on Diet.
+    const lunch = rowWith(h, '>Lunch</span>');
+    expect(lunch).toContain('Logged');
+    expect(lunch).not.toContain('Bean chilli');
     expect(timeOf(lunch)).toBe('13:05');
     // The order: waking, breakfast, …, lunch at 13:05 among the timed rows, dinner after the gym's start.
     const keys = dated
@@ -489,7 +492,7 @@ describe('Today: plan = intention, log = what happened', () => {
     const before = dated.timeline(TODAY).findIndex((i) => i.k === 'meal' && i.slot === 'lunch');
     expect(before).toBeGreaterThan(-1);
   });
-  it('the work row comes from the hours, and Leave shows as a marker; the Work row opens that day’s work', () => {
+  it('the work row comes from the hours, and Leave shows as a marker; Today shows Start work and Finish work', () => {
     useDocs({}, (c) => {
       c.settings.work = { ...SAME, once: { [TODAY]: { k: 'leave' } } };
     });
@@ -498,7 +501,11 @@ describe('Today: plan = intention, log = what happened', () => {
     expect(h).toContain('On leave');
     expect(dated.blocksFor(TODAY).base.some((b) => b.label === 'Work')).toBe(false);
     setUi({ date: addD(TODAY, 1), tab: 'today' });
-    expect(rowWith(html(), 'Until 17:30')).toContain('Work');
+    // Option A (16 Dec): two lines, at the start and the end, with nothing to open on Today.
+    const h2 = html();
+    expect(timeOf(rowWith(h2, '>Start work</span>'))).toBe('09:00');
+    expect(timeOf(rowWith(h2, '>Finish work</span>'))).toBe('17:30');
+    expect(rowWith(h2, '>Start work</span>')).not.toContain('<button');
   });
 });
 

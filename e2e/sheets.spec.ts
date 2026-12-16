@@ -893,8 +893,9 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await expect(sheet(page).getByLabel('Start', { exact: true })).toBeVisible();
   await expect(sheet(page)).not.toContainText('(optional)');
   await page.keyboard.press('Escape');
-  // A meal's "Type what you had".
-  await page.locator('ul.timeline li.row.meal', { hasText: 'Breakfast' }).locator('button.rowbtn').click();
+  // A meal's "Type what you had" (on Diet: Today is a day plan, option A, 16 Dec).
+  await toTab(page, 'Nutrition');
+  await page.locator('#app li.row.meal', { hasText: 'Breakfast' }).locator('button.rowbtn').first().click();
   await sheet(page).getByRole('button', { name: 'Type what you had' }).click();
   await expect(sheet(page).locator('.shead h2')).toHaveText('What you had');
   await expect(sheet(page).getByRole('heading', { name: 'Macros', exact: true })).toBeVisible();
@@ -921,17 +922,17 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await page.context().close();
 });
 
-test('the delete step only suggests skipping when the row can be skipped', async ({ browser, baseURL }) => {
+test('the delete step suggests skipping for a row that can be skipped; a note on Today opens nothing', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheetundo@example.com');
   await toTab(page, 'Today');
+  // Today is a day plan (option A, 16 Dec): a note such as Wake up is read, not opened (it is changed in Your week).
   const note = page.locator('ul.timeline li.row', { hasText: 'Wake up' }).first();
-  await note.locator('button.rowbtn').click(); // a note's whole row opens its menu
-  await expect(sheet(page).getByRole('button', { name: 'Skip today' })).toHaveCount(0);
-  await sheet(page).getByRole('button', { name: 'Delete' }).click();
-  await expect(sheet(page)).not.toContainText('skip it instead');
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  await expect(note).toBeVisible();
+  await expect(note.locator('button')).toHaveCount(0);
   await menuOf(page).click();
   await sheet(page).getByRole('button', { name: 'Delete' }).click();
   await expect(sheet(page)).toContainText('skip it instead');

@@ -133,7 +133,6 @@ export function Suggest({
           : sel('sex', 'Sex', [
               ['female', 'Female'],
               ['male', 'Male'],
-              ['unsaid', 'Prefer not to say'],
             ])}
         <Num blank label="Age" value={b.age} onChange={(v) => setB({ ...b, age: v })} max={120} />
         <Num blank label="Height (cm)" value={b.height} onChange={(v) => setB({ ...b, height: v })} max={250} />

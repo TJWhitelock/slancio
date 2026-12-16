@@ -31,9 +31,9 @@ async function chooseHandle(p: Page, handle: string): Promise<void> {
     .click();
   await expect(sheet(p).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
   await sheet(p).getByRole('textbox', { name: 'Handle' }).fill(handle);
-  // A profile with no name yet (the plain fixture): one is needed too.
+  // A named plan only shows its name (owner, 16 Dec); one with none types it here. The sheet is open (above).
   const name = sheet(p).getByLabel('Display name');
-  if (!(await name.inputValue())) await name.fill('Kim');
+  if (await name.count()) await name.fill('Kim');
   await sheet(p).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(p)).toHaveCount(0);
 }

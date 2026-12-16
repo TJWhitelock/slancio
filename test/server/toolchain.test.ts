@@ -212,6 +212,49 @@ describe('toolchain', () => {
     expect(tagged.length).toBeGreaterThanOrEqual(25);
   });
 
+  // 16 Dec (owner: faster, no shortcuts): the browser test in four parts at once, every test still run, and the
+  // same gates. Pull requests need the one "Browser test" check, green only when all four parts pass; a push to main
+  // leaves it to Release, which hands nothing to Octopus until all four parts pass on that commit.
+  it('runs the whole browser test in four parts at once, on pull requests and before every release', () => {
+    for (const file of ['ci.yml', 'release.yml']) {
+      const wf = read(`.github/workflows/${file}`);
+      expect(wf, file).toMatch(/part: \[1, 2, 3, 4\]/);
+      // The workflow's own expression (GitHub fills in the part's number), not a JavaScript placeholder.
+      expect(wf, file).toContain(`npx playwright test --shard=$${'{{'} matrix.part }}/4`);
+      expect(wf, file).toContain('fail-fast: false');
+      expect(wf, `${file}: never only some of the tests`).not.toMatch(/playwright test[^\n]*--grep/);
+      expect(wf, `${file}: a failing part is never let through`).not.toContain('continue-on-error');
+    }
+    const ci = read('.github/workflows/ci.yml');
+    expect(ci).toMatch(
+      /\n {2}e2e:\n {4}name: Browser test\n {4}if: \$\{\{ always\(\) && github\.event_name == 'pull_request' \}\}\n {4}needs: e2e-part\n/,
+    );
+    expect(ci).toMatch(/"\$RESULT" != success/);
+    expect(ci).toContain(`RESULT: $${'{{'} needs.e2e-part.result }}`);
+    expect(ci).toMatch(/\n {2}e2e-part:\n {4}name: [^\n]*\n {4}if: github\.event_name == 'pull_request'\n/);
+    const release = read('.github/workflows/release.yml');
+    // Attested only when built AND every part passed, on the very files packaged; Octopus gets only that package.
+    expect(release).toMatch(/\n {2}attest:\n[\s\S]*?\n {4}needs: \[build, e2e\]\n/);
+    expect(release).toMatch(/\n {2}publish:\n[\s\S]*?\n {4}needs: attest\n/);
+    expect(release).toContain('for f in parts/*/dist.sha256; do cmp dist.sha256 "$f"; done');
+    expect(release.match(/actions\/attest-build-provenance@/g)).toHaveLength(1);
+    expect(release.split('\n  attest:\n')[1]?.split('\n  publish:\n')[0]).toContain('actions/attest-build-provenance@');
+    // The fingerprint is taken from the package itself, and an empty one can't pass.
+    expect(release).toContain('tar -xzf slancio-build.tgz -C packaged dist');
+    expect(
+      release.match(/LC_ALL=C sort -z \| xargs -0 sha256sum\) > dist\.sha256 && test -s dist\.sha256/g),
+    ).toHaveLength(2);
+    expect(release, 'no status function that would let a failed job through').not.toMatch(
+      /if: [^\n]*(always\(\)|cancelled\(\)|failure\(\))/,
+    );
+    // The build job still lints, type-checks, runs the unit tests and builds; only the browser test moved out.
+    for (const step of ['npm run lint', 'npm run build', 'npm test']) expect(release, step).toContain(step);
+    // The browser download is retried, and still fails the image after the third try.
+    expect(read('.devcontainer/Dockerfile')).toMatch(
+      /for try in 1 2 3; do[\s\S]*?playwright install --with-deps chromium && break;[\s\S]*?\[ "\$try" = 3 \] && exit 1;/,
+    );
+  });
+
   it('runs CI once per change: on every pull request, and on pushes to main only', () => {
     const on = read('.github/workflows/ci.yml').match(/^on:\n((?: {2}.*\n)+)/m)?.[1];
     expect(on).toBe('  push:\n    branches: [main]\n  pull_request:\n');

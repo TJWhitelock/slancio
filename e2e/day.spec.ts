@@ -245,7 +245,7 @@ test('a workout starts only on today: another day shows it as planned or as logg
   if (!baseURL) throw new Error('no baseURL');
   // Monday evening: start Monday's workout from Today and log a set.
   const page = await open(browser, baseURL, 'gymdays@example.com', day(0, 18, 10));
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await page.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
   await page.locator('.todayhero').getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app.v-workout')).toBeVisible();
   const set1 = page.getByRole('button', { name: 'Set 1 done' }).first();

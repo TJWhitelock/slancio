@@ -3,7 +3,7 @@
 // first and has Undo; a workout starts or changes only on today; and a vertical scroll is never taken for a row's
 // swipe. A row's swipe is the row's: the page's own swipe (between subtabs, 15 Dec) never takes it.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixtureProfile, MARK } from './fixture.ts';
 import { swipe, here } from './shell.ts';
 
 /** This week's Monday plus `plus` days, at a time. */
@@ -185,21 +185,21 @@ test('every swipe action is in the row menu too (the "···", a hold, the conte
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'swipekeys@example.com', day(0, 11, 10));
-  // A study block: Skip today, Move… and Delete on a swipe...
-  const study = row(page, 'Study');
+  // A block that lives on Today (today's study is ticked on the Study tab: option A, 16 Dec): Skip today and Delete
+  // on a swipe...
+  const study = block(page);
   await swipe(page, study, -220);
   const tray = study.locator('.swa');
-  for (const n of ['Skip today', 'Move…', 'Delete']) await expect(tray.getByRole('button', { name: n })).toBeVisible();
-  await tray.getByRole('button', { name: 'Move…' }).tap();
-  await expect(sheet(page).getByRole('heading', { name: 'Move Study' })).toBeVisible();
+  for (const n of ['Skip today', 'Delete']) await expect(tray.getByRole('button', { name: n })).toBeVisible();
+  await tray.getByRole('button', { name: 'Delete' }).tap();
+  await expect(sheet(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
   // The focus comes back to the row (the action's button has gone).
   await expect(study.locator('button.rowbtn')).toBeFocused();
   // ...and in its "···" menu.
-  await study.getByRole('button', { name: 'Options for Study' }).click();
-  for (const n of ['Skip today', /^Move…/, 'Delete'])
-    await expect(sheet(page).getByRole('button', { name: n })).toBeVisible();
+  await study.getByRole('button', { name: `Options for ${MARK.block}` }).click();
+  for (const n of ['Skip today', 'Delete']) await expect(sheet(page).getByRole('button', { name: n })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
   // The workout row's options are in its menu, from the context-menu key.

@@ -44,7 +44,7 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
     .click();
   await expect(page).toHaveURL(/#friends$/);
   await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await expect(sheet(page).getByLabel('Display name')).toHaveValue(name);
+  await expect(sheet(page)).toContainText(`Shown as ${name}`);
   await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);

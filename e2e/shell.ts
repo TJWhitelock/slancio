@@ -240,16 +240,20 @@ export function lastWeek(plus: number, h = 12, m = 0): Date {
 }
 
 /**
- * Logs a meal on Today the way a person does now (Phase I: a meal row is an idea, never ticked by a tap): its row opens
- * the meal's sheet, and "I had the idea" logs it. `slot` is the meal's name ("Breakfast").
+ * Logs a meal the way a person does now: Today is a day plan (option A, 16 Dec), so the meal's row there opens Diet;
+ * the meal's row on Diet opens its sheet (Phase I: a meal row is an idea, never ticked by a tap), and "I had the idea"
+ * logs it. Back on Today after. `slot` is the meal's name ("Breakfast").
  */
 export async function hadIdea(page: Page, slot = 'Breakfast'): Promise<void> {
-  await page.locator('ul.timeline li.row.meal', { hasText: slot }).locator('button.rowbtn').click();
+  await page.locator('ul.timeline li.row.plan', { hasText: slot }).locator('button.rowbtn').click();
+  await expect(here(page)).toHaveText(/Nutrition|Health/);
+  await page.locator('#app li.row.meal', { hasText: slot }).locator('button.rowbtn').first().click();
   await page
     .locator('#sheet')
     .getByRole('button', { name: /^I had the idea/ })
     .click();
   await expect(page.locator('#sheet')).toBeHidden();
+  await goTab(page, 'Today');
 }
 
 /** The first run (14 Dec): Get started, About you (names and a username), the areas (all four unless given), and

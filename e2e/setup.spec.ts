@@ -65,8 +65,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(sex.getByRole('radio', { name: 'Female' })).toBeFocused();
   await expect(sex).toHaveAttribute('aria-describedby', 'fr-sex-e');
   await expect(page.getByText('Choose one')).toBeVisible();
-  for (const n of ['Female', 'Male', 'Prefer not to say'])
-    await expect(sex.getByRole('radio', { name: n, exact: true })).toBeVisible();
+  // Female or male only (owner, 16 Dec).
+  await expect(sex.getByRole('radio')).toHaveText(['Female', 'Male']);
   await sex.getByRole('radio', { name: 'Male', exact: true }).click();
   await expect(page.getByText('Choose one')).toHaveCount(0);
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
@@ -276,16 +276,10 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await expect(page.locator('.setupcard')).toHaveCount(0);
   await openYou(page);
   await expect(page.locator('.youprof b')).toHaveText('oldsetup@example.com');
-  // A name given in Settings takes the account's place.
+  // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none says so.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Your name, Not set' }).click();
-  // First and last, as About you asks (15 Dec).
-  await page.locator('#sheet').getByRole('textbox', { name: 'First name' }).fill('Alex');
-  await page.locator('#sheet').getByRole('textbox', { name: 'Last name' }).fill('Lee');
-  await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Your name, Alex Lee' })).toBeFocused();
-  await page.getByRole('button', { name: 'Back to You' }).click();
-  await expect(page.locator('.youprof b')).toHaveText('Alex Lee');
+  await expect(page.getByRole('button', { name: /^Your name/ })).toHaveCount(0);
+  await expect(page.locator('#app')).toContainText('Your nameNot set');
   await page.context().close();
 });
 
