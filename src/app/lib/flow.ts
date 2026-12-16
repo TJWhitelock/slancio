@@ -4,6 +4,7 @@
 // what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
+import { unitsNow } from './units.ts';
 import type { Allergen } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
@@ -322,6 +323,11 @@ function saveDiet(d: DietDraft): Outcome {
           : { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 };
   // Weigh-ins on a chosen day (16 Dec): weight tracking on for every day or once a week; never leaves no weigh-in days.
   if (d.weigh && d.weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
+  // Settings → Units (16 Dec), filled in from the units picked for height and weight here.
+  if (d.targets === 'calc' && (d.hUnit || d.wUnit)) {
+    const u = unitsNow();
+    plan.setUnits({ ...u, ...(d.hUnit ? { h: d.hUnit } : {}), ...(d.wUnit ? { w: d.wUnit } : {}) });
+  }
   const o = setUpDiet({
     ...base,
     ...t,

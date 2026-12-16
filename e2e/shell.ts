@@ -50,7 +50,7 @@ export async function weighToday(page: Page): Promise<void> {
     .locator('#sheet')
     .getByRole('button', { name: /^Weigh-in/ })
     .click();
-  await expect(page.locator('#sheet').getByLabel('Weight in kg')).toBeVisible();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Morning weigh-in' })).toBeVisible();
 }
 /** Opens Settings: the You tab, then the gear in its top bar (You's Settings row in Phase L1). */
 export async function openSettings(page: Page): Promise<void> {

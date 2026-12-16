@@ -45,6 +45,7 @@ import {
   type Slot,
   type Stored,
   type Track,
+  type Units,
   type Workout,
 } from './types.ts';
 
@@ -224,6 +225,17 @@ export function cleanHabits(v: unknown): Habit[] {
     .filter((h, i, a) => a.findIndex((x) => x.k === h.k) === i);
 }
 
+/** Settings → Units from anywhere: each part a known value or its metric default; undefined for no object. */
+export function cleanUnits(v: unknown): Units | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const r = v as Record<string, unknown>;
+  return {
+    w: r.w === 'st' || r.w === 'lb' ? r.w : 'kg',
+    h: r.h === 'ft' ? 'ft' : 'cm',
+    d: r.d === 'mi' ? 'mi' : 'km',
+    m: r.m === 'in' ? 'in' : 'cm',
+  };
+}
 export function cleanCfg(raw: unknown): Cfg {
   const c = asObject(raw),
     d = defaultCfg(),
@@ -250,6 +262,10 @@ export function cleanCfg(raw: unknown): Cfg {
           ? (OLD_COLOURS[s.accent] as Look)
           : 'berry';
   st.matchPhone = s.matchPhone !== false;
+  // Units (16 Dec): kept only when set, each part to a known value, so plans from before stay metric.
+  const un = cleanUnits(s.units);
+  if (un) st.units = un;
+  else delete st.units;
   st.taper = s.taper !== false;
   st.prog = typeof s.prog === 'string' && own(PROGRAMMES, s.prog) ? s.prog : '';
   st.progLen = s.progLen === 30 || s.progLen === 60 ? s.progLen : 45;

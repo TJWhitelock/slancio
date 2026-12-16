@@ -43,6 +43,7 @@ import { Guide } from './guide.tsx';
 import { MealPlan } from './mealplan.tsx';
 import { Shopping } from './shopping.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
+import { Units, unitsText } from './units.tsx';
 import { BodyLog, Trends } from '../Progress.tsx';
 import { WeekReviewPage } from '../Week.tsx';
 import { PlanWeekPage } from '../PlanWeek.tsx';
@@ -130,6 +131,7 @@ function Hub(): ReactNode {
       <Group id="st-app" title="App">
         <PageRow k="notify" icon={<Bell />} />
         <PageRow k="appearance" icon={<Contrast />} value={v.appearance} />
+        <PageRow k="units" icon={<Sliders />} value={unitsText()} />
         <RowBtn
           title="Add to Calendar"
           lead={
@@ -223,6 +225,8 @@ export function More(): ReactNode {
       return <Shopping />;
     case 'appearance':
       return <Appearance />;
+    case 'units':
+      return <Units />;
     case 'body':
       return <BodyLog />;
     case 'advent':

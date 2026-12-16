@@ -1,5 +1,6 @@
 // Progress: the 7-day weight average, change since week 1, lift trends and the one-line summary.
 // Pure reads of the store.
+import { lenAxis, unitsNow, weightAxis } from './units.ts';
 import { anyHabit } from './habits.ts';
 import { addD, diffD } from '../../shared/model/dates.ts';
 import { allDays, body, readDay } from './docs.ts';
@@ -152,10 +153,16 @@ export function summary(from: string, to: string, r7?: Pt[]): string | null {
     .meas.filter((m) => m.d >= from && m.d <= to)
     .sort((a, b) => a.d.localeCompare(b.d));
   const parts: string[] = [];
-  const say = (label: string, a: number | undefined, b: number | undefined, unit: string): void => {
+  // In the person's units (Settings → Units, 16 Dec); stone and pounds say a change in pounds.
+  const say = (
+    label: string,
+    a: number | undefined,
+    b: number | undefined,
+    ax: { of: (v: number) => number; unit: string },
+  ): void => {
     if (a == null || b == null) return;
-    const c = r1(b - a);
-    if (c !== 0) parts.push(`${label} ${c < 0 ? 'down' : 'up'} ${Math.abs(c)} ${unit}`);
+    const c = r1(ax.of(b) - ax.of(a));
+    if (c !== 0) parts.push(`${label} ${c < 0 ? 'down' : 'up'} ${Math.abs(c)}${ax.unit}`);
   };
   // Only what the person tracks: measurements with body on, weight with weigh-ins on.
   const tr = trackingOn(to);
@@ -165,11 +172,12 @@ export function summary(from: string, to: string, r7?: Pt[]): string | null {
       ['hips', 'hips'],
     ] as const) {
       const has = ms.filter((m) => m[k] != null);
-      if (has.length > 1) say(l, has[0]?.[k] ?? undefined, has[has.length - 1]?.[k] ?? undefined, 'cm');
+      if (has.length > 1) say(l, has[0]?.[k] ?? undefined, has[has.length - 1]?.[k] ?? undefined, lenAxis());
     }
   if (tr.weight) {
     const w = r7 ?? rolling7(from, to);
-    if (w.length > 1) say('weight', w[0]?.y, w[w.length - 1]?.y, 'kg');
+    const wu = unitsNow().w;
+    if (w.length > 1) say('weight', w[0]?.y, w[w.length - 1]?.y, weightAxis(wu === 'st' ? 'lb' : wu));
   }
   if (!parts.length) return null;
   const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;

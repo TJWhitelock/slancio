@@ -1,5 +1,7 @@
 // Settings › Diet (Phase L2's page; Phase L6's screens): the diet type, from today, and the pieces Meal preferences and
 // the Diet set-up card share with it.
+import { WeightInput } from '../../components/UnitInputs.tsx';
+import { fmtWeight } from '../../lib/units.ts';
 import { type ReactNode, useState } from 'react';
 import { DIET_NAME, DIETS, dietNow, nutrientsFor, proteinGuide, suggestionsOn } from '../../lib/diet.ts';
 import { weightNow } from '../../lib/eat.ts';
@@ -9,7 +11,7 @@ import { go } from '../../lib/ui.ts';
 import { cfg } from '../../lib/docs.ts';
 import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import * as A from '../../lib/actions.ts';
-import { ChoiceRows, Input, RowBtn } from '../../components/ui.tsx';
+import { ChoiceRows, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group, Switch } from './parts.tsx';
 
@@ -42,8 +44,8 @@ export function DietPicker(): ReactNode {
 export function ProteinCard(): ReactNode {
   const c = cfg(),
     known = weightNow(),
-    [typed, setTyped] = useState(''),
-    kg = known ?? Number.parseFloat(typed),
+    [typed, setTyped] = useState<number | null>(null),
+    kg = known ?? typed ?? Number.NaN,
     g = proteinGuide(c, kg),
     // No training in the plan: nothing to suggest from (the sum needs workouts or cardio).
     none = !proteinGuide(c, 70);
@@ -59,7 +61,7 @@ export function ProteinCard(): ReactNode {
         <>
           {known == null ? (
             <>
-              <Input type="number" label="Your weight (kg)" value={typed} onChange={setTyped} mode="decimal" />
+              <WeightInput kg={typed} onChange={setTyped} label="Your weight" />
               <small>Only used for this suggestion. It isn't saved.</small>
             </>
           ) : null}
@@ -67,7 +69,8 @@ export function ProteinCard(): ReactNode {
             <>
               <p className="m0 num">
                 Suggested: <b>{g.perDay} g a day</b>, {g.perKg} g for each kg
-                {known == null ? '' : ` of your ${known} kg average`}. About {g.perMeal} g at each meal or snack.
+                {known == null ? '' : ` of your ${fmtWeight(known)} average`}. About {g.perMeal} g at each meal or
+                snack.
               </p>
               {g.differs ? (
                 <button type="button" id="dp-use" className="btn sm self-start" onClick={() => A.takeProtein(g.perDay)}>

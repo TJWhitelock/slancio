@@ -230,6 +230,7 @@ export const PAGES: Record<string, string> = {
   privacy: 'Privacy',
   guide: 'The plan in one page',
   appearance: 'Appearance',
+  units: 'Units',
   body: 'Body log',
   advent: 'Advent calendar',
   // Phase L1: You's pages, which took over from the Progress tab, and Plan week on Today. (You itself and its Logbook
@@ -1094,10 +1095,28 @@ export function onPop(): void {
   else if (e.step && !stepBack) goBack(1);
   emit();
 }
+/**
+ * A new visit (owner, 16 Dec): a new tab, a typed or autocompleted address or a bookmark opens on Today, even when the
+ * address names another tab (the browser offers the one visited most, such as #study). A reload, Back or Forward, and
+ * any address deeper than a tab (a page, a day, a friend, the workout) stay where they are.
+ */
+export function newVisitHash(hash: string, navType: string | undefined, appEntry: boolean): string | null {
+  if (navType !== 'navigate' || appEntry) return null;
+  const r = parseHash(hash);
+  if (!r || r.settings || r.workout || r.date || r.morePage || !r.tab || r.tab === 'today') return null;
+  return tabHash('today');
+}
 /** On start-up: follow the address, and pick up where the history says the app was. */
 export function startHistory(): void {
   const h = H();
   if (!h) return;
+  try {
+    const nav = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type,
+      to = newVisitHash(location.hash, nav, h.state != null);
+    if (to) h.replaceState(h.state, '', to);
+  } catch {
+    /* ignore */
+  }
   const e = entry();
   // Settings reloaded: Done goes back to the tab it was opened over.
   const under = e.sd && e.under ? parseHash(e.under) : null;

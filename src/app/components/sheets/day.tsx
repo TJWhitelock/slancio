@@ -1,5 +1,7 @@
 // Sheets for the day on screen: a day off, a schedule row's menu, a schedule block or an extra, and adding things.
 // Moving a workout or study is in plan.tsx.
+import { unitsNow } from '../../lib/units.ts';
+import { WeightInput } from '../UnitInputs.tsx';
 import { useState, type ReactNode } from 'react';
 import { addD, dayFull, dow, fmtD, hm, num, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID, KINDS, OFFS } from '../../../shared/model/defaults.ts';
@@ -502,25 +504,28 @@ export function BodySheet(): ReactNode {
 /** The morning weigh-in for day `d`: one box, started from that day's weight or the last one logged, with steps of
  *  0.1 kg. Used from Today and Progress. */
 export function WeighSheet({ d }: { d: string }): ReactNode {
-  const cur = readDay(d).w;
-  const [v, setV] = useState(() => {
-    const start = cur ?? lastWeight(d);
-    return start != null ? String(start) : '';
-  });
-  const x = num(v);
+  const cur = readDay(d).w,
+    u = unitsNow().w;
+  // Held in kg; the boxes are in the person's units (Settings → Units, 16 Dec).
+  const [kg, setKg] = useState<number | null>(() => cur ?? lastWeight(d) ?? null);
+  const stepBy = u === 'kg' ? 0.1 : 0.5 / 2.20462262,
+    stepWord = u === 'kg' ? '0.1 kg' : '½ lb';
   const step = (n: number): void => {
-    if (x != null) setV((Math.round((x + n) * 10) / 10).toFixed(1));
+    if (kg != null) setKg(Math.round((kg + n) * 100) / 100);
   };
   return (
-    <SheetPage title="Morning weigh-in" save={{ l: 'Save', on: () => A.saveWeighIn(d, x) }}>
+    <SheetPage
+      title="Morning weigh-in"
+      save={{ l: 'Save', on: () => A.saveWeighIn(d, kg == null ? null : Math.round(kg * 10) / 10) }}
+    >
       <small>{fmtD(d)}</small>
-      <Input label="Weight in kg" type="number" step="0.1" mode="decimal" value={v} onChange={setV} />
+      <WeightInput kg={kg} onChange={setKg} label="Weight" />
       <div className="btns fill">
-        <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(-0.1)}>
-          −0.1 kg
+        <button type="button" className="btn tonal" disabled={kg == null} onClick={() => step(-stepBy)}>
+          −{stepWord}
         </button>
-        <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(0.1)}>
-          +0.1 kg
+        <button type="button" className="btn tonal" disabled={kg == null} onClick={() => step(stepBy)}>
+          +{stepWord}
         </button>
       </div>
       {cur != null ? (

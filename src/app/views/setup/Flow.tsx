@@ -1,5 +1,6 @@
 // First run phase 1 (15 Dec): the set-up flow after About you, one area per screen (lib/flow.ts), then the last look.
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
+import { unitsNow } from '../../lib/units.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
@@ -187,8 +188,9 @@ function Duration(p: { label: string; mins: number; maxH: number; onChange: (min
 /** Height and weight in the units the person uses (owner, 16 Dec): cm or feet and inches, kg or stone and pounds.
  *  Kept in cm and kg. */
 function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
-  const hu = d.hUnit ?? 'cm',
-    wu = d.wUnit ?? 'kg';
+  // Starting from Settings → Units (16 Dec); what is picked here fills that in.
+  const hu = d.hUnit ?? unitsNow().h,
+    wu = d.wUnit ?? (unitsNow().w === 'kg' ? 'kg' : 'st');
   return (
     <>
       <Seg

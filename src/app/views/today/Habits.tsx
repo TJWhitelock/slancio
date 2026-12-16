@@ -1,5 +1,6 @@
 // Today's daily habits: ticks, a box for minutes or a count, and the weigh-in. Untimed habits have a section of their
 // own under the schedule; a weigh-in placed after waking up sits in the schedule (Timeline.tsx uses HabitRow there).
+import { fmtWeight } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
@@ -48,7 +49,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
             <span className="what">Morning weigh-in</span>
             <small className="num">
               {/* A meta line, not instructions: the row is a button that opens the weigh-in. */}
-              {rec.w != null ? `${rec.w} kg` : 'Before eating'}
+              {rec.w != null ? fmtWeight(rec.w) : 'Before eating'}
             </small>
           </span>
         </button>

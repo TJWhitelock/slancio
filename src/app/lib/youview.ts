@@ -1,6 +1,7 @@
 // The You tab's Progress (the owner's option C, 11 Dec): the last 12 weeks as one square a day, and the 12-week trends
 // (a best lift, weekly study, the 7-day average weight). Pure reads of the store, through the dated readers, so a day
 // gone by is always shown as it was: a plan changed today never changes it.
+import { fmtWeight, unitsNow, weightAxis } from './units.ts';
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import { cfg } from './docs.ts';
 import { weekOnPlan, weekStats } from './dated.ts';
@@ -86,12 +87,14 @@ export function trendRows(t: string = today()): TrendRow[] {
   const r7 = rolling7(from, t),
     now = r7[r7.length - 1]?.y;
   if (now != null) {
-    const ch = r7.length > 1 ? change(r7[0]?.y, now, ' kg') : null;
+    const cu = unitsNow().w === 'st' ? 'lb' : unitsNow().w,
+      cax = weightAxis(cu),
+      ch = r7.length > 1 ? change(cax.of(r7[0]?.y ?? 0), cax.of(now), cax.unit) : null;
     rows.push({
       k: 'weight',
       title: 'Weight',
       sub: `${weeklyTrend(t) ? 'Average of your last 4 weigh-ins' : '7-day average'}${ch && ch !== 'No change' ? `, ${lower(ch)}` : ''}`,
-      value: `${now.toFixed(1)} kg`,
+      value: fmtWeight(now),
       pts: r7.map((p) => p.y),
       area: 'eat',
     });

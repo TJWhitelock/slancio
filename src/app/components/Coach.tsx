@@ -2,6 +2,7 @@
 // goal ("Block finished, nice work"), and the coach's suggestions on Train. Each only suggests: nothing changes until
 // a button is tapped, and every change has Undo. The note and the end card show on Today on one day only, then only in
 // their own tab, so they never nag.
+import { inDist } from '../lib/units.ts';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import * as A from '../lib/actions.ts';
@@ -104,8 +105,8 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
   const h = idOf(c);
   return (
     <article className={`card coachcard k-${c.kind}`} aria-labelledby={h}>
-      <h3 id={h}>{c.title}</h3>
-      <p className="m0">{c.body}</p>
+      <h3 id={h}>{inDist(c.title)}</h3>
+      <p className="m0">{inDist(c.body)}</p>
       <div className="btns">
         {/* A note has nothing to accept: "Got it" puts it off, as "Not now" does (r1a #9), and says "OK, noted". */}
         {c.note ? (

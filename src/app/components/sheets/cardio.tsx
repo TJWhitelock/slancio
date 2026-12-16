@@ -1,6 +1,7 @@
 // Phase L4, the cardio plan's sheets: a session's time and distance (it is ticked off, not timed), a fixed session
 // (its day, what it is, how long), the plan's activities, and its sessions a week. Nothing changes until Save; each
 // change applies from today with Undo (actions.ts saveCardioPlan).
+import { distIn, distWord, fmtDist, inDist, kmFrom, unitsNow } from '../../lib/units.ts';
 import { type ReactNode, useState } from 'react';
 import {
   type Activity,
@@ -58,14 +59,15 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     l = readDay(d).cardio?.find((x) => x.id === id),
     placed = placeDay(d).find((x) => x.key === `c${id}`),
     [mins, setMins] = useState(l?.mins != null ? String(l.mins) : ''),
-    [km, setKm] = useState(l?.km != null ? String(l.km) : ''),
+    seedKm = l?.km != null ? String(distIn(l.km)) : '',
+    [km, setKm] = useState(seedKm),
     [at, setAt] = useState(l?.at ?? '');
   if (!planned && !l) return <Gone />;
   const s = { id, act: (planned ?? l)?.act ?? 'run', ...((planned ?? l)?.type ? { type: (planned ?? l)?.type } : {}) },
     title = planned ? sessionTitle(planned) : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
     locked = later || isFrozen(d),
-    got = l ? [l.mins ? `${l.mins} min` : '', l.km ? `${l.km} km` : '', l.at ?? ''].filter(Boolean).join(' · ') : '';
+    got = l ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ?? ''].filter(Boolean).join(' · ') : '';
   return (
     <SheetPage
       title={title}
@@ -77,7 +79,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               l: 'Save',
               on: () => {
                 const m = optNum(mins),
-                  k = optNum(km);
+                  // Typed in km or miles (Settings → Units, 16 Dec), kept in km.
+                  // Unchanged, it keeps the km stored (no drift through miles and back; units review #2).
+                  k = km === seedKm && l?.km != null ? l.km : kmFrom(unitsNow().d, optNum(km));
                 if ((mins.trim() && m == null) || (km.trim() && k == null)) {
                   fail('Enter numbers, or leave a box blank.');
                   return;
@@ -87,7 +91,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             }
       }
     >
-      <p className="m0 hsub">{[fmtD(d), planned?.desc].filter(Boolean).join(' · ')}</p>
+      <p className="m0 hsub">{[fmtD(d), planned?.desc ? inDist(planned.desc) : ''].filter(Boolean).join(' · ')}</p>
       {locked ? (
         <small>
           {later
@@ -99,7 +103,13 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
           <div className="grid2">
             <Input type="number" label="Minutes (optional)" value={mins} onChange={setMins} mode="numeric" step="1" />
             {s.act === 'class' ? null : (
-              <Input type="number" label="Distance in km (optional)" value={km} onChange={setKm} step="0.1" />
+              <Input
+                type="number"
+                label={`Distance in ${distWord()} (optional)`}
+                value={km}
+                onChange={setKm}
+                step="0.1"
+              />
             )}
           </div>
           <TimeField label="When did you go?" value={at} onChange={setAt} optional />
@@ -134,11 +144,12 @@ export function CardioFixedSheet({ id }: { id: string | null }): ReactNode {
     [type, setType] = useState<SessionType>(cur?.type ?? 'long'),
     [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
     [mins, setMins] = useState(cur?.mins != null ? String(cur.mins) : ''),
-    [km, setKm] = useState(cur?.km != null ? String(cur.km) : '');
+    seedKm = cur?.km != null ? String(distIn(cur.km)) : '',
+    [km, setKm] = useState(seedKm);
   if (!p) return <SheetPage title="Fixed session">Start a cardio plan first.</SheetPage>;
   const save = (): void => {
     const m = optNum(mins),
-      k = act === 'class' ? null : optNum(km);
+      k = act === 'class' ? null : km === seedKm && cur?.km != null ? cur.km : kmFrom(unitsNow().d, optNum(km));
     if ((mins.trim() && (m == null || m < 5 || m > 600)) || (act !== 'class' && km.trim() && (k == null || k <= 0))) {
       fail('Enter minutes from 5 to 600 and a distance above 0, or leave them blank.');
       return;
@@ -210,7 +221,7 @@ export function CardioFixedSheet({ id }: { id: string | null }): ReactNode {
       <div className="grid2">
         <Input type="number" label="Minutes (optional)" value={mins} onChange={setMins} mode="numeric" step="1" />
         {act === 'class' ? null : (
-          <Input type="number" label="Distance in km (optional)" value={km} onChange={setKm} step="0.1" />
+          <Input type="number" label={`Distance in ${distWord()} (optional)`} value={km} onChange={setKm} step="0.1" />
         )}
       </div>
       {cur ? (
