@@ -31,7 +31,7 @@ import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
-import { habitDone } from '../../lib/habits.ts';
+import { habitDone, habitOwed } from '../../lib/habits.ts';
 import { CardioTicks } from './Cardio.tsx';
 import { programmeValue } from './Split.tsx';
 import { Done } from './Done.tsx';
@@ -290,7 +290,16 @@ function ThisWeek({ d }: { d: string }): ReactNode {
     steps = soFar.filter((x) => {
       const h = stepsOn(x);
       return !!h && habitDone(h, readDay(x));
-    }).length;
+    }).length,
+    // Habits (16 Dec): days the steps habit was due (every day unless it has chosen days); a times-a-week one counts
+    // of its times. Done on a day it wasn't due still counts as done (review).
+    owedDays = soFar.filter((x) => {
+      const h = stepsOn(x);
+      return !!h && habitOwed(h, x);
+    }).length,
+    sw = stepsOn(d)?.when,
+    stepsOf = sw && 'times' in sw ? sw.times : Math.max(owedDays, steps),
+    stepsUnit = sw && 'times' in sw ? 'this week' : stepsOf === 1 ? 'day' : 'days';
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
   return (
     <section className="sgroup" aria-labelledby="tw-h">
@@ -340,7 +349,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
               <span className="what">Steps</span>
               <small className="num">{`${s.steps.toLocaleString('en-GB')} a day`}</small>
             </span>
-            <span className="val num">{`${steps} of ${soFar.length} ${soFar.length === 1 ? 'day' : 'days'}`}</span>
+            <span className="val num">{`${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}</span>
           </li>
         ) : null}
       </ul>

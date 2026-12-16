@@ -122,7 +122,7 @@ function Hub(): ReactNode {
         {areaOn('planner', c) ? (
           <PageRow k="schedule" icon={<Clock />} value={workValue()} opener="page-yourweek" />
         ) : null}
-        <PageRow k="habits" title="Habits and body" icon={<Repeat />} value={v.habits} />
+        <PageRow k="habits" title="Habits" icon={<Repeat />} value={v.habits} />
         <PageRow k="track" icon={<Sliders />} value={v.track} />
       </Group>
       {/* Said once, here, for every plan setting (13 Dec): it was on seven pages. */}

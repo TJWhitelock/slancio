@@ -59,6 +59,8 @@ import {
   NUM_SETTINGS,
 } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { dismissKey } from '../../src/app/lib/changes/goals.ts';
+import { CHECK_KEY } from '../../src/app/lib/checkthese.ts';
 import { fromBlocks, readWork, withOnce, type WorkHours } from '../../src/shared/model/work.ts';
 
 const SPAN = Number(process.env.SPAN ?? 70); // days of history
@@ -352,6 +354,9 @@ function useHistory(h: { edits: [number, Edit][]; days: Record<string, Day>; exa
     c = withHistory(c, next, addD(MON, i));
   }
   setCfg(c);
+  // Today's one-off check of a plan's old defaults (first run phase 2) is about the plan now, not a figure of a day:
+  // answered, so a later change can't add or take it away.
+  dismissKey(CHECK_KEY, 'test');
 }
 /** Every dated part of the plan changed at once: each number target (to none, or from none), each area tracked and
  *  row shown switched over, the other weigh-in days, each habit renamed (and ticked or counted the other way), and

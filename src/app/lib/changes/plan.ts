@@ -6,6 +6,7 @@ import type {
   Exercise,
   Habit,
   HabitType,
+  HabitWhen,
   Look,
   NumSetting,
   SetupArea,
@@ -17,6 +18,7 @@ import {
   cleanName,
   cleanSetup,
   cleanText,
+  cleanWhen,
   MAX_HABIT_GOAL,
   SETTING_MAX,
   SETUP_AREAS,
@@ -226,7 +228,8 @@ export function endFlow(): void {
     st = cleanSetup(s.setup);
   if (!st.flow) return;
   const { flow: _, ...rest } = st;
-  // Dated, as the set-up is: the plan's history keeps today's set-up, and a reload reads it from there.
+  // Through dated(), as every set-up change is (while the flag is still on, dated() records no history: a first run's
+  // answers count from the plan's start).
   dated(() => {
     s.setup = rest;
   });
@@ -405,17 +408,22 @@ export interface HabitForm {
   sub: string;
   t: HabitType;
   goal: number | null;
+  /** Every day when left out (15 Dec). */
+  when?: HabitWhen;
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
   const label = cleanText(f.label, 60).trim(),
     sub = cleanText(f.sub, 160).trim();
   if (!label) return 'Give the habit a name';
-  if (f.t === 'tick') return { k: '', label, sub };
+  if (f.when && 'days' in f.when && !f.when.days.length) return 'Choose at least one day';
+  const when = cleanWhen(f.when),
+    w = when ? { when } : {};
+  if (f.t === 'tick') return { k: '', label, sub, ...w };
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
-  return { k: '', label, sub, t: f.t, goal };
+  return { k: '', label, sub, t: f.t, goal, ...w };
 }
 /** Adds a habit (up to 12), switched on for Today. */
 export function addHabit(f: HabitForm): Outcome {

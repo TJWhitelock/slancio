@@ -7,9 +7,11 @@
 import type { Allergen } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
-import { type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
+import { SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
+import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
+import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
@@ -90,6 +92,10 @@ export interface ExDraft {
   lifts: number | null;
   place: Place | null;
   level: Answers['level'] | null;
+  /** What the person wants from lifting (16 Dec: asked in set-up, as Train asks it): it sets reps and weekly sets. */
+  aim?: Answers['aim'] | null;
+  /** "Extra glute work" (16 Dec): off unless switched on. */
+  glutes?: boolean;
   split: SplitKey | 'own' | null;
   steps: 'yes' | 'no' | null;
   stepGoal: number | null;
@@ -101,8 +107,16 @@ export interface DietDraft {
   food: 'meals' | 'mfp' | null;
   targets: 'calc' | 'own' | 'none' | null;
   age: number | null;
+  /** In cm and kg, whichever units were typed (owner, 16 Dec: ft/in and st/lb too). */
   height: number | null;
   weight: number | null;
+  hUnit?: 'cm' | 'ft';
+  wUnit?: 'kg' | 'st';
+  /** The imperial boxes as typed (so a box never changes under the person while they type). */
+  ft?: number | null;
+  inch?: number | null;
+  st?: number | null;
+  lb?: number | null;
   activity: Activity | null;
   aim: Aim | null;
   kcal: number | null;
@@ -130,10 +144,20 @@ export const exDraft = (): ExDraft => ({
   lifts: null,
   place: null,
   level: null,
+  aim: null,
   split: null,
   steps: null,
   stepGoal: null,
 });
+/** Feet and inches, or stone and pounds, as cm and kg (null until something is typed). */
+export function fromFeet(ft: number | null | undefined, inch: number | null | undefined): number | null {
+  const v = (ft ?? 0) * 30.48 + (inch ?? 0) * 2.54;
+  return v > 0 ? Math.round(v * 10) / 10 : null;
+}
+export function fromStone(st: number | null | undefined, lb: number | null | undefined): number | null {
+  const v = ((st ?? 0) * 14 + (lb ?? 0)) * 0.45359237;
+  return v > 0 ? Math.round(v * 10) / 10 : null;
+}
 export const dietDraft = (): DietDraft => ({
   diet: null,
   allergens: null,
@@ -186,41 +210,74 @@ export function keepDraft<K extends SetupArea>(k: K, d: NonNullable<Drafts[K]>):
 }
 
 /* ---------- Exercise ---------- */
-const trainerOf = (d: ExDraft): Answers =>
+/** The trainer's answers for the step so far (the split cards are built from them). */
+export const trainerOf = (d: ExDraft): Answers =>
   cleanAnswers({
     ...(cfg().trainer ?? {}),
     days: d.lifts ?? 3,
     level: d.level ?? 'some',
+    ...(d.aim ? { aim: d.aim } : {}),
+    glutes: d.glutes === true,
     // "Both" trains with the gym's equipment (the home versions are a swap away on each exercise).
     place: d.place === 'home' ? 'home' : 'gym',
   });
 /** The split suggested for the answers so far (null until workouts, place and experience are answered, or for one
  *  workout a week, which has no ready-made split). */
 export function suggested(d: ExDraft): SplitKey | null {
-  if (!d.lifts || !d.place || !d.level || d.lifts < 2 || d.lifts > 6) return null;
-  return splitsForDays(d.lifts, d.level)[0] ?? null;
+  return splitChoices(d)[0] ?? null;
+}
+/** Every ready-made split for the workouts asked for, the suggestion first (owner, 16 Dec: at 3 a week he wanted Push,
+ *  pull, legs as well as Full body 3); none a new lifter shouldn't start with, besides the suggestion itself. */
+export function splitChoices(d: ExDraft): SplitKey[] {
+  if (!d.lifts || !d.place || !d.level || d.lifts < 1 || d.lifts > 6) return [];
+  const all = splitsForDays(d.lifts, d.level);
+  return all.filter((k, i) => i === 0 || !(d.level === 'new' && SPLITS[k].notNew));
 }
 export function exProblem(d: ExDraft): string | null {
   if (!d.lifts) return 'Choose how many workouts a week';
   if (!d.place) return 'Choose where you train';
   if (!d.level) return 'Choose your experience';
-  if (!d.split || (d.split !== 'own' && d.split !== suggested(d)))
-    return 'Choose the suggested split or build your own';
+  if (!d.aim) return 'Choose what you want from training';
+  if (!d.split || (d.split !== 'own' && !splitChoices(d).includes(d.split))) return 'Choose a split or build your own';
   if (d.steps === 'yes' && !d.stepGoal) return 'Choose a daily step goal';
   return null;
 }
+/** The ready-made split "I'll build my own" starts from (owner, 15 Dec: start from the suggestion): the suggested one
+ *  (Full body 1 for one workout a week, 16 Dec). */
+const ownBase = (d: ExDraft): SplitKey => suggested(d) ?? 'fb3';
+/** As many days as workouts asked for (review, 15 Dec): cut, or made up by repeating the split's days in turn ("Full
+ *  body 3" alternates two sessions over three days, so a third day is "Full body A (2)"), each with a key of its own. */
+export function ownDays(days: readonly OwnDay[], n: number): OwnDay[] {
+  if (!days.length) return [];
+  return Array.from({ length: n }, (_, i) => {
+    const d = days[i % days.length] as OwnDay,
+      round = Math.floor(i / days.length);
+    return {
+      ...d,
+      key: `own${i + 1}`,
+      name: round ? `${d.name} (${round + 1})` : d.name,
+      items: d.items.map((x) => ({ ...x })),
+    };
+  });
+}
 function saveExercise(d: ExDraft): Outcome {
   const base = answersNow(),
-    split = d.split === 'own' ? null : d.split;
-  return setUpExercise({
+    tr = trainerOf(d),
+    split = d.split === 'own' ? ownBase(d) : d.split;
+  const o = setUpExercise({
     ...base,
     lifts: d.lifts ?? 0,
-    trainer: split ? trainerOf(d) : base.trainer,
+    trainer: tr,
     split,
     steps: d.steps === 'yes' ? (d.stepGoal ?? 0) : 0,
     className: '',
     classes: 0,
   });
+  if (!o.ok || d.split !== 'own' || !split) return o;
+  // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
+  // Exercise (the own-split editor always starts from a ready-made split).
+  const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place, glutes: tr.glutes === true });
+  return exCh.chooseSplit({ id: 'own', own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) } });
 }
 
 /* ---------- Nutrition ---------- */
@@ -279,9 +336,9 @@ function saveDiet(d: DietDraft): Outcome {
 export function studyProblem(d: StudyDraft): string | null {
   if (!d.name.trim()) return 'Enter what you are studying for';
   if (!d.target) return 'Choose a daily or weekly target';
-  if (d.target === 'weekly' && !(d.hours && d.hours > 0)) return 'Enter your hours a week';
+  if (d.target === 'weekly' && !(d.hours && d.hours > 0)) return 'Enter your study time a week';
   if (d.target === 'daily') {
-    if (!(d.mins && d.mins > 0)) return 'Enter your minutes a study day';
+    if (!(d.mins && d.mins > 0)) return 'Enter your study time a day';
     if (!d.days.length) return 'Choose the days you study';
   }
   return null;

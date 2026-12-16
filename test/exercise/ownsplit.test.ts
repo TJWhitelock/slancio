@@ -59,10 +59,10 @@ describe('exercises', () => {
   it('adds a library exercise at the end or at a position, with its usual prescription', () => {
     const a = okOwn(addExercise(own(), 'own1', 'hammer'));
     expect(ids(a, 'own1').at(-1)).toBe('hammer');
-    expect(a.days[0]?.items.at(-1)).toMatchObject({ n: EXERCISES.hammer?.n, sets: 2, lo: 10, hi: 15, rest: 75 });
+    expect(a.days[0]?.items.at(-1)).toMatchObject({ n: EXERCISES.hammer?.n, sets: 2, lo: 10, hi: 15, rest: 90 });
     const b = okOwn(addExercise(own(), 'own1', 'hipthrust', 0));
     expect(ids(b, 'own1')[0]).toBe('hipthrust');
-    expect(b.days[0]?.items[0]).toMatchObject({ sets: 3, lo: 8, hi: 12, rest: 90 });
+    expect(b.days[0]?.items[0]).toMatchObject({ sets: 3, lo: 8, hi: 12, rest: 120 });
     expect(libraryExercise('plank')).toMatchObject({ u: 'sec', lo: 30, hi: 45 });
   });
   it('refuses an exercise not in the library, one already in the day, a gym one at home, and a 13th', () => {
@@ -155,12 +155,13 @@ describe('using and storing it', () => {
     expect(w.lifts).toBe(4);
     expect(w.workouts.own2).toMatchObject({ name: 'Lower A', lower: true });
   });
-  it('notes big muscles under 10 sets and any over 20, kindly', () => {
+  it('notes big muscles under 4 sets and any over 20, kindly (exercise reference 1-A)', () => {
     expect(notes(fromSplit('ul4'), 4)).toEqual([]);
-    expect(notes(fromSplit('fb2'), 2)).toContain('Chest: about 6 sets a week; 10 to 20 suits most people.');
+    expect(notes(fromSplit('fb2'), 2)).toEqual([]);
+    expect(notes(fromSplit('fb2'), 1)).toContain('Chest: under 4 sets a week; about 4 or more starts to build it.');
     const upper = okOwn(removeDay(okOwn(removeDay(fromSplit('ul4'), 'own2')), 'own4'));
     expect(notes(upper, 2)).toContain('Quads: not worked yet.');
-    expect(notes(fromSplit('ppl6'), 12).join(' ')).toMatch(
+    expect(notes(fromSplit('ppl6', { level: 'experienced' }), 12).join(' ')).toMatch(
       /Shoulders: about \d+ sets a week; more than 20 adds little/,
     );
   });

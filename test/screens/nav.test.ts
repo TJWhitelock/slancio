@@ -73,7 +73,7 @@ describe('addresses', () => {
     expect(hashTitle('#gym')).toBe('Exercise');
     expect(hashTitle('#more')).toBe('Settings');
     expect(hashTitle('#more/meals')).toBe('Meals');
-    expect(hashTitle('#more/look')).toBe('Habits and body');
+    expect(hashTitle('#more/look')).toBe('Habits');
   });
   it('opens Appearance as a Settings page', () => {
     expect(PAGES.appearance).toBe('Appearance');

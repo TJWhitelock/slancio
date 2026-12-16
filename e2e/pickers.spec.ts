@@ -4,7 +4,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { addToToday, openSettings, toTab } from './shell.ts';
-import { pickDate, pickTime, spoken } from './pick.ts';
+import { pickDate, pickTime, spoken, timeField } from './pick.ts';
 
 const USER = 'pick@example.com';
 
@@ -38,7 +38,7 @@ const isoIn = (page: Page, days: number): Promise<string> =>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, days);
 
-test('a time is the phone’s own time box: typed or turned, by keyboard too, and cleared', async ({
+test('a time is two wheels: tapped or turned by keyboard, read out, cancelled and cleared', async ({
   browser,
   baseURL,
 }) => {
@@ -46,19 +46,30 @@ test('a time is the phone’s own time box: typed or turned, by keyboard too, an
   const page = await open(browser, baseURL);
   await toTab(page, 'Today');
   await addToToday(page);
-  const field = page.getByLabel('Start', { exact: true });
-  await expect(field).toHaveAttribute('type', 'time');
-  await expect(field).toHaveValue('');
+  await expect(timeField(page, 'Start', 'Not set')).toBeVisible();
   await pickTime(page, 'Start', '18:30');
-  await expect(field).toHaveValue('18:30');
-  // The keyboard works it too: up and down change the part in focus (here the hour).
-  await field.focus();
+  await expect(timeField(page, 'Start', '18:30')).toBeVisible();
+  // The keyboard: each wheel is a spin button, read out as its value. Up and Down by one, Home and End to the ends.
+  await timeField(page, 'Start', '18:30').click();
+  const hours = page.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = page.getByRole('spinbutton', { name: 'Minutes', exact: true });
+  await expect(hours).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(field).toHaveValue('19:30');
-  // An optional time can be cleared with its own button, which says what it clears.
-  await page.getByRole('button', { name: 'Clear Start' }).click();
-  await expect(field).toHaveValue('');
-  await expect(page.getByRole('button', { name: 'Clear Start' })).toHaveCount(0);
+  await expect(hours).toHaveAttribute('aria-valuetext', '17');
+  await page.keyboard.press('End');
+  await expect(hours).toHaveAttribute('aria-valuetext', '23');
+  await minutes.focus();
+  await page.keyboard.press('Home');
+  await expect(minutes).toHaveAttribute('aria-valuetext', '00');
+  // 44px rows, and the wheels fit a 320px screen.
+  const row = await minutes.locator('[data-v="05"]').boundingBox();
+  expect(row?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
+  await expect(timeField(page, 'Start', '23:00')).toBeVisible();
+  // An optional time is cleared from its picker.
+  await timeField(page, 'Start', '23:00').click();
+  await page.locator('#sheet').getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(timeField(page, 'Start', 'Not set')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Add to your day' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.context().close();

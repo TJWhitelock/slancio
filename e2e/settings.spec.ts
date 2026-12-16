@@ -65,7 +65,7 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   // No Targets and dates or Goals pages (their values are on each area's page).
   await expect(app.getByRole('button', { name: /^(Targets and dates|Goals)/ })).toHaveCount(0);
   // A count says what it counts (F review r1a #4).
-  await expect(app.getByRole('button', { name: 'Habits and body, 1 habit', exact: true })).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Habits, 1 habit', exact: true })).toBeVisible();
   // Each row has its icon tile, and the old four-palette picker and Match my phone are gone.
   expect(await app.locator('.rowb .itile svg').count()).toBeGreaterThanOrEqual(11);
   await expect(app.locator('.looks')).toHaveCount(0);
@@ -469,7 +469,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   // Habits are edited from Today's Habits section too; back returns there, to the same button.
   await goTab(page, 'Today');
   await app.getByRole('button', { name: 'Edit habits' }).click();
-  await expect(title(page, 'Habits and body')).toBeVisible();
+  await expect(title(page, 'Habits')).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
   await expect(app.getByRole('button', { name: 'Edit habits' })).toBeFocused();
 
@@ -507,7 +507,7 @@ test('old addresses and page keys still open the pages, in their new homes', asy
     ['#more/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
     ['#gym/programme', '#exercise/programme', 'Your programme', 'Exercise'],
     ['#food/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
-    ['#more/look', '#more/habits', 'Habits and body', 'Settings'],
+    ['#more/look', '#more/habits', 'Habits', 'Settings'],
     ['#more/data', '#more/data', 'Backup, export and delete', 'Settings'],
   ] as const) {
     await page.goto(`/${old}`);

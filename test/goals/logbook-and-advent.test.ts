@@ -19,7 +19,6 @@ import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { LOG_NO_PHASE, logPhaseName } from '../../src/shared/model/goals.ts';
 import { cleanRewards, mergeRewards, type Rewards } from '../../src/shared/model/rewards.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import { LOOKS, appearanceOf, lookFor } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { addD } from '../../src/shared/model/dates.ts';

@@ -5,7 +5,7 @@ import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { planOn, shownHabit } from '../../lib/dated.ts';
-import { goalText, habitDone } from '../../lib/habits.ts';
+import { goalText, habitDone, habitWeek } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { At, SaveOnLeave, TickBox, TickRow } from '../../components/ui.tsx';
@@ -58,8 +58,20 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
   // Steps say their target (combined review, 14 Dec): "8,000 steps", not "Daily steps".
   const found = planOn(d).habits.find((x) => x.k === k);
   if (!found) return null;
-  const h = shownHabit(d, found);
-  if (!h.t) return <TickRow on={!!rec.hab?.[k]} onTap={() => A.toggleHabit(k)} label={h.label} sub={h.sub} at={at} />;
+  const h = shownHabit(d, found),
+    // A times-a-week habit says how its week is going (Fable's review): "1 of 3 this week".
+    wk = h.when && 'times' in h.when ? habitWeek(h, d) : null,
+    week = wk ? `${wk.done} of ${wk.of} this week` : '';
+  if (!h.t)
+    return (
+      <TickRow
+        on={!!rec.hab?.[k]}
+        onTap={() => A.toggleHabit(k)}
+        label={h.label}
+        sub={[h.sub, week].filter(Boolean).join('. ')}
+        at={at}
+      />
+    );
   // Counted or timed: a number box, done once the day's goal is reached.
   const on = habitDone(h, rec),
     id = `hab-${k}-${d}`;
@@ -71,7 +83,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </label>
       <label className="lbl" htmlFor={id}>
         <span className="what">{h.label}</span>
-        <small>{[h.sub, goalText(h)].filter(Boolean).join('. ')}</small>
+        <small>{[h.sub, goalText(h), week].filter(Boolean).join('. ')}</small>
       </label>
       <span className="numin">
         <SaveOnLeave

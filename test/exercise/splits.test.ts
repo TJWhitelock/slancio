@@ -11,6 +11,9 @@ import {
   MAJOR,
   MAX_WEEKLY_SETS,
   MUSCLES,
+  SESSION_SET_CAP,
+  SET_BANDS,
+  sessionMins,
   SPLIT_KEYS,
   SPLITS,
   buildSplit,
@@ -35,19 +38,20 @@ describe('the split for the days a week (research §1.6)', () => {
   it('2 Full body 2, 3 Full body 3, 4 Upper/lower, 5 U/L + PPL, 6 PPL 6', () => {
     expect([2, 3, 4, 5, 6].map((d) => splitForDays(d))).toEqual(['fb2', 'fb3', 'ul4', 'ulppl5', 'ppl6']);
   });
-  it('offers PPL 3 as the three-day alternative, after Full body 3', () => {
-    expect(splitsForDays(3)).toEqual(['fb3', 'ppl3']);
+  it('offers Upper, lower, full body and PPL 3 as the three-day alternatives, after Full body 3', () => {
+    expect(splitsForDays(3)).toEqual(['fb3', 'ulfb3', 'ppl3']);
   });
   it('keeps new lifters to Full body 3 above three days (ACSM: 2–3 days for novices)', () => {
     for (const d of [4, 5, 6]) expect(splitForDays(d, 'new')).toBe('fb3');
   });
-  it('clamps odd input to 2–6 days', () => {
-    expect(splitForDays(0)).toBe('fb2');
+  it('clamps odd input to 1–6 days (Full body 1, 16 Dec)', () => {
+    expect(splitForDays(0)).toBe('fb1');
+    expect(splitForDays(1)).toBe('fb1');
     expect(splitForDays(9)).toBe('ppl6');
     expect(splitForDays(Number.NaN)).toBe('fb3');
   });
-  it('has a split for every number of days from 2 to 6, including PPL 3, PPL 6 and a five-day one', () => {
-    expect(new Set(SPLIT_KEYS.map((k) => SPLITS[k].days))).toEqual(new Set([2, 3, 4, 5, 6]));
+  it('has a split for every number of days from 1 to 6, including PPL 3, PPL 6 and a five-day one', () => {
+    expect(new Set(SPLIT_KEYS.map((k) => SPLITS[k].days))).toEqual(new Set([1, 2, 3, 4, 5, 6]));
     expect(SPLITS.ppl3.days).toBe(3);
     expect(SPLITS.ppl6.days).toBe(6);
     expect(SPLITS.ulppl5.days).toBe(5);
@@ -89,15 +93,56 @@ describe('every split', () => {
             if (place === 'home') for (const id of ids) expect(GYM_ONLY, `${k}: ${id}`).not.toContain(id);
           }
       });
-      it(`gives each big muscle ${def.range[0]}–${def.range[1]} sets a week at the gym, for every aim and experience`, () => {
+      it('keeps every muscle inside its level’s band, at the gym and at home, for every aim (Agreed rules, 16 Dec)', () => {
+        for (const place of PLACES)
+          for (const aim of AIMS)
+            for (const level of LEVELS) {
+              const s = splitSets(k, { aim, level, place }),
+                band = SET_BANDS[level],
+                floor = level === 'new' ? 3 : 4;
+              for (const m of MUSCLES) expect(s[m], `${k} ${place} ${aim} ${level} ${m}`).toBeLessThanOrEqual(band.cap);
+              // PPL 3 at home: one row stands in for the gym's three (the home library), so its back is lower. Full body 1
+              // is one session: below the floor, but it holds strength (research §1.8), so only the cap applies.
+              for (const m of MAJOR)
+                if (k !== 'fb1' && !(k === 'ppl3' && place === 'home' && m === 'back'))
+                  expect(s[m], `${k} ${place} ${aim} ${level} ${m}`).toBeGreaterThanOrEqual(floor);
+            }
+      });
+      it('new lifters: 2 sets an exercise, and simpler lifts in place of the barbell ones at the gym', () => {
+        for (const aim of AIMS) {
+          const b = buildSplit(k, { aim, level: 'new', place: 'gym' });
+          for (const w of Object.values(b?.workouts ?? {}))
+            for (const e of w.items) {
+              expect(e.sets, `${k} ${e.id}`).toBe(2);
+              expect(['squat', 'deadlift', 'rdl', 'bench', 'bbrow', 'ohp']).not.toContain(e.id);
+            }
+        }
+      });
+      it('sessions of 4–8 exercises and at most 20 hard sets, with an honest time (2.75 min a set + warm-up)', () => {
         for (const aim of AIMS)
           for (const level of LEVELS) {
-            const s = splitSets(k, { aim, level, place: 'gym' });
-            for (const m of MAJOR) {
-              expect(s[m], `${k} ${aim} ${level} ${m}`).toBeGreaterThanOrEqual(def.range[0]);
-              expect(s[m], `${k} ${aim} ${level} ${m}`).toBeLessThanOrEqual(def.range[1]);
+            const b = buildSplit(k, { aim, level });
+            for (const w of Object.values(b?.workouts ?? {})) {
+              const sets = w.items.reduce((n, e) => n + e.sets, 0);
+              expect(w.items.length, `${k} ${w.name}`).toBeGreaterThanOrEqual(level === 'new' ? 3 : 4);
+              expect(w.items.length, `${k} ${w.name}`).toBeLessThanOrEqual(8);
+              expect(sets, `${k} ${w.name}`).toBeLessThanOrEqual(SESSION_SET_CAP);
+              expect(w.mins).toBe(sessionMins(sets));
             }
           }
+      });
+      it('a session length trims accessories from the end, keeping at least four exercises', () => {
+        const long = buildSplit(k, { level: 'experienced', aim: 'muscle' }),
+          short = buildSplit(k, { level: 'experienced', aim: 'muscle', length: 45 });
+        for (const key of long?.order ?? []) {
+          const a = long?.workouts[key],
+            b = short?.workouts[key];
+          expect(b?.items.length ?? 0).toBeGreaterThanOrEqual(Math.min(4, a?.items.length ?? 0));
+          // Only exercises from the full session, in its order: nothing added or moved.
+          const ids = (b?.items ?? []).map((e) => e.id),
+            full = (a?.items ?? []).map((e) => e.id);
+          expect(ids).toEqual(full.filter((id) => ids.includes(id)));
+        }
       });
       it('never suggests more than 20 sets a week for any muscle, at the gym or at home', () => {
         expect(def.range[1]).toBeLessThanOrEqual(MAX_WEEKLY_SETS);
@@ -107,18 +152,7 @@ describe('every split', () => {
             for (const m of MUSCLES) expect(s[m], `${k} ${place} ${m}`).toBeLessThanOrEqual(MAX_WEEKLY_SETS);
           }
       });
-      it('at home, big muscles stay in range too (except the pull day of PPL 3: the home library has two rows)', () => {
-        const s = splitSets(k, { place: 'home' });
-        for (const m of MAJOR) {
-          if (k === 'ppl3' && m === 'back') {
-            expect(s[m]).toBeGreaterThanOrEqual(6);
-            continue;
-          }
-          expect(s[m], `${k} home ${m}`).toBeGreaterThanOrEqual(def.range[0]);
-          expect(s[m], `${k} home ${m}`).toBeLessThanOrEqual(def.range[1]);
-        }
-      });
-      it('prescribes every exercise inside the research tables for its job', () => {
+      it('prescribes every exercise inside the research tables for its job (Agreed rules "Rep ranges")', () => {
         for (const aim of AIMS)
           for (const level of LEVELS)
             for (const s of def.sessions)
@@ -126,39 +160,36 @@ describe('every split', () => {
                 const hold = !!EXERCISES[id]?.sec,
                   sc = scheme(role, sets, aim, level, hold);
                 expect(sc.sets).toBeGreaterThanOrEqual(2);
-                expect(sc.sets).toBeLessThanOrEqual(5);
-                if (hold) return;
-                if (level === 'new') {
-                  // Beginner: 2–3 × 8–12, 1–2 min.
-                  expect(sc.sets).toBeLessThanOrEqual(3);
-                  if (role !== 'acc') expect([sc.lo, sc.hi]).toEqual([8, 12]);
-                  if (role !== 'acc') expect(sc.rest).toBeLessThanOrEqual(120);
-                } else if (role === 'main' && aim === 'strength') {
-                  // Strength: 3–5 × 3–6, 3–5 min.
-                  expect(sc.lo).toBeGreaterThanOrEqual(3);
-                  expect(sc.hi).toBeLessThanOrEqual(6);
-                  expect(sc.rest).toBeGreaterThanOrEqual(180);
-                  expect(sc.rest).toBeLessThanOrEqual(300);
-                } else if (role !== 'acc') {
-                  // Hypertrophy: 3–4 × 6–12, 1–2 min (2–3 min on heavy lifts).
-                  expect(sc.lo).toBeGreaterThanOrEqual(6);
-                  expect(sc.hi).toBeLessThanOrEqual(12);
-                  expect(sc.rest).toBeGreaterThanOrEqual(60);
-                  expect(sc.rest).toBeLessThanOrEqual(180);
+                expect(sc.sets).toBeLessThanOrEqual(level === 'new' ? 3 : 4);
+                if (hold) {
+                  expect([sc.lo, sc.hi]).toEqual([30, 45]);
+                  return;
                 }
-                if (role === 'acc') {
-                  // Accessory: 2–3 × 10–15, 60–90 s.
-                  expect(sc.sets).toBeLessThanOrEqual(3);
+                if (role === 'main') {
+                  const want =
+                    aim === 'strength'
+                      ? level === 'new'
+                        ? [5, 8]
+                        : [3, 6]
+                      : aim === 'muscle' && level !== 'new'
+                        ? [6, 10]
+                        : [8, 12];
+                  expect([sc.lo, sc.hi], `${aim} ${level}`).toEqual(want);
+                  expect(sc.rest).toBeGreaterThanOrEqual(120);
+                  expect(sc.rest).toBeLessThanOrEqual(180);
+                } else if (role === 'hyp') {
+                  expect([sc.lo, sc.hi]).toEqual(aim === 'strength' && level !== 'new' ? [6, 10] : [8, 12]);
+                  expect(sc.rest).toBe(120);
+                } else {
                   expect([sc.lo, sc.hi]).toEqual([10, 15]);
-                  expect(sc.rest).toBeGreaterThanOrEqual(60);
-                  expect(sc.rest).toBeLessThanOrEqual(90);
+                  expect(sc.rest).toBe(90);
                 }
               });
       });
     });
   it('trains each big muscle at least twice a week on every split but PPL 3 (research [3])', () => {
     for (const k of SPLIT_KEYS) {
-      if (k === 'ppl3') continue;
+      if (k === 'ppl3' || k === 'fb1') continue;
       const def = SPLITS[k],
         each = def.days / def.sessions.length;
       for (const m of MAJOR) {

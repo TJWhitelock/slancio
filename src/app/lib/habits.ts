@@ -1,5 +1,7 @@
-// Habits: whether one is done on a day, and how to describe its goal. Pure reads.
+// Habits: whether one is done on a day, when one is due, and how to describe its goal. Pure reads.
+import { addD, dow, wkStart } from '../../shared/model/dates.ts';
 import type { Day, Habit } from '../../shared/model/types.ts';
+import { readDay } from './docs.ts';
 
 /** A tick habit is done when ticked; a counted or timed one when the day's number reaches its goal. */
 export const habitDone = (h: Habit, rec: Day): boolean =>
@@ -13,3 +15,69 @@ export { anyHabit } from './dated.ts';
 /** "Goal 8 a day" or "Goal 20 minutes a day". Empty for a tick. */
 export const goalText = (h: Habit): string =>
   h.t === 'mins' ? `Goal ${h.goal ?? 1} minutes a day` : h.t === 'count' ? `Goal ${h.goal ?? 1} a day` : '';
+
+/** Times done in the week of `d` before `d` (Monday to the day before), for a times-a-week habit. */
+function doneBefore(h: Habit, d: string): number {
+  let n = 0;
+  for (let x = wkStart(d); x < d; x = addD(x, 1)) if (habitDone(h, readDay(x))) n++;
+  return n;
+}
+/** Habits (15 Dec): whether a habit shows on a day. Every day (no `when`); chosen days on those days, or any day it was
+ *  done; times a week until done that many times in the week (the day it was met still shows it, done). */
+export function habitDue(h: Habit, d: string, rec: Day = readDay(d)): boolean {
+  const w = h.when;
+  if (!w) return true;
+  if ('days' in w) return w.days.includes(dow(d)) || habitDone(h, rec);
+  return habitDone(h, rec) || doneBefore(h, d) < w.times;
+}
+/** Whether a habit not done on a day counts against it: only an every-day habit, or a chosen-days one on its days.
+ *  Times-a-week habits, and chosen-days ones done on another day, only ever add (Fable's review). */
+export function habitOwed(h: Habit, d: string): boolean {
+  const w = h.when;
+  return !w || ('days' in w && w.days.includes(dow(d)));
+}
+/** A times-a-week habit's week so far, `d` included: "2 of 3". */
+export function habitWeek(h: Habit, d: string): { done: number; of: number } {
+  const of = h.when && 'times' in h.when ? h.when.times : 7;
+  return { done: Math.min(of, doneBefore(h, d) + (habitDone(h, readDay(d)) ? 1 : 0)), of };
+}
+/** How a habit has gone lately: done of the days it was due in the last seven days to `d` (a times-a-week habit: its
+ *  week so far, of its times). `marks` has one square per due day (or per time), oldest first, filled when done. Days
+ *  not due are never counted or drawn (Fable's review). No streaks. */
+export function habitRecent(
+  h: Habit,
+  d: string,
+  /** The habit as each day had it (planOn), so days before it was added or its rule changed use that day's rule or
+   *  are left out (review). Left out: the habit as it is now. */
+  asOn: (x: string) => Habit | undefined = () => h,
+): { done: number; of: number; marks: boolean[] } {
+  const w = h.when;
+  if (w && 'times' in w) {
+    const wk = habitWeek(h, d);
+    return { ...wk, marks: Array.from({ length: wk.of }, (_, i) => i < wk.done) };
+  }
+  const marks: boolean[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const x = addD(d, -i),
+      then = asOn(x);
+    if (then && habitOwed(then, x)) marks.push(habitDone(then, readDay(x)));
+  }
+  return { done: marks.filter(Boolean).length, of: marks.length, marks };
+}
+/** The words for habitRecent: "5 of 7 days" or "2 of 3 this week". */
+export function recentText(h: Habit, d: string, r = habitRecent(h, d)): string {
+  return h.when && 'times' in h.when
+    ? `${r.done} of ${r.of} this week`
+    : `${r.done} of ${r.of} ${r.of === 1 ? 'day' : 'days'}`;
+}
+/** "Every day", "Mon, Wed, Fri" or "3 times a week". */
+export function whenText(h: Habit): string {
+  const w = h.when;
+  if (!w) return 'Every day';
+  if ('times' in w) return w.times === 1 ? 'Once a week' : `${w.times} times a week`;
+  const N = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return [1, 2, 3, 4, 5, 6, 0]
+    .filter((x) => w.days.includes(x))
+    .map((x) => N[x])
+    .join(', ');
+}

@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { go, PAGES } from '../../lib/ui.ts';
-import { RowBtn } from '../../components/ui.tsx';
+import * as Act from '../../lib/actions.ts';
+import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
 import { cardioValue } from './groups.tsx';
@@ -25,8 +26,30 @@ function Go({ k, value, title }: { k: string; value?: string; title?: string }):
   );
 }
 
-/** Settings → Exercise. */
+/** Brisk minutes' weekly target and whether they show on Today. */
+export function BriskRows(): ReactNode {
+  const on = cfg().settings.show.brisk !== false;
+  return (
+    <>
+      <div className="list group">
+        <NumRow k="brisk" />
+      </div>
+      <ul className="rows">
+        <TickRow
+          on={on}
+          onTap={() => Act.toggleShow('brisk')}
+          label="Brisk minutes on Today"
+          sub="Walking or cardio for your heart"
+        />
+      </ul>
+    </>
+  );
+}
+
+/** Settings → Exercise. Brisk minutes' weekly target and its Today row are here (15 Dec decisions: out of Habits).
+ *  They still follow the daily-habits switch, as they always have, so the weekly score is unchanged. */
 export function ExerciseSettings(): ReactNode {
+  const s = cfg().settings;
   return (
     <>
       <NavBar title="Exercise" />
@@ -34,6 +57,14 @@ export function ExerciseSettings(): ReactNode {
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
       </Group>
+      {s.track.habits ? (
+        <section className="sgroup" aria-labelledby="ex-brisk">
+          <h2 className="over" id="ex-brisk">
+            Brisk minutes
+          </h2>
+          <BriskRows />
+        </section>
+      ) : null}
     </>
   );
 }

@@ -136,29 +136,65 @@ export interface Scheme {
   rest: number;
 }
 /**
- * Sets, reps and rest for an exercise's job (research §1.2, ACSM [7]):
- * - main lift: strength 4 × 3–6, 3 min rest; otherwise 6–10 reps with 2.5 min (2–3 min on heavy squats and deadlifts,
- *   a common approach); new lifters 8–12 reps with 2 min.
- * - muscle-building lift: 8–12 reps (inside 6–12), 90 s rest.
- * - accessory: 10–15 reps, 75 s rest (60–90 s, a common approach); a hold 30–45 seconds.
- * `sets` is the session's own number (the splits use 2 or 3, so the weekly sets stay in range whatever the aim); new
- * lifters keep every exercise to 3 sets at most (2–3 × 8–12).
+ * Reps and rest for an exercise's job (exercise reference, Agreed rules "Rep ranges"; 16 Dec):
+ * - main lift: strength 3–6 (new lifters 5–8), 3 min rest; muscle 6–10; general 8–12; 2.5 min (new lifters 2 min).
+ * - muscle-building lift (multi-joint): strength 6–10, otherwise 8–12; 2 min rest.
+ * - accessory (single-joint): 10–15, 1 min 30 s.
+ * - a hold: 30–45 seconds, 1 min.
+ * `sets` is the session's own number; the whole split is then tuned to the weekly sets for the person's level and aim
+ * (tuneSets). New lifters keep every exercise to 3 sets at most.
  */
 export function scheme(role: Role, sets: number, aim: Aim, level: Level, hold = false): Scheme {
   const n = level === 'new' ? Math.min(3, sets) : sets;
   if (hold) return { sets: n, lo: 30, hi: 45, rest: 60 };
   if (role === 'main') {
-    if (level === 'new') return { sets: n, lo: 8, hi: 12, rest: 120 };
-    if (aim === 'strength') return { sets: n, lo: 3, hi: 6, rest: 180 };
-    return { sets: n, lo: 6, hi: 10, rest: 150 };
+    if (aim === 'strength')
+      return level === 'new' ? { sets: n, lo: 5, hi: 8, rest: 150 } : { sets: n, lo: 3, hi: 6, rest: 180 };
+    const rest = level === 'new' ? 120 : 150;
+    return aim === 'muscle' && level !== 'new' ? { sets: n, lo: 6, hi: 10, rest } : { sets: n, lo: 8, hi: 12, rest };
   }
-  if (role === 'hyp') return { sets: n, lo: 8, hi: 12, rest: 90 };
-  return { sets: n, lo: 10, hi: 15, rest: 75 };
+  if (role === 'hyp')
+    return {
+      sets: n,
+      lo: aim === 'strength' && level !== 'new' ? 6 : 8,
+      hi: aim === 'strength' && level !== 'new' ? 10 : 12,
+      rest: 120,
+    };
+  return { sets: n, lo: 10, hi: 15, rest: 90 };
 }
 
+/** Simpler versions of the barbell lifts for new lifters at the gym (research §1.7, §7.15: stable, easy to learn;
+ *  the barbell lift is one swap away). Each swap keeps the same muscles and the same legs-day pattern. */
+const NEW_SWAP: Readonly<Record<string, string>> = {
+  squat: 'gobletsquat',
+  deadlift: 'dbrdl',
+  rdl: 'dbrdl',
+  bench: 'dbbench',
+  bbrow: 'dbrow',
+  ohp: 'shoulderpress',
+};
+
+/** Weekly hard sets for each big muscle by experience (Agreed rules "Sets per muscle a week"): what the app aims for,
+ *  and the most it ever proposes. New lifters stand at 2 sets an exercise (Fable's review: no silent step-up; more
+ *  only through a card the person accepts). A muscle aim aims for the top of the usual band. */
+export const SET_BANDS: Readonly<Record<Level, { aim: number; muscleAim: number; cap: number; perExercise: number }>> =
+  {
+    new: { aim: 6, muscleAim: 6, cap: 10, perExercise: 2 },
+    some: { aim: 10, muscleAim: 12, cap: 16, perExercise: 4 },
+    experienced: { aim: 12, muscleAim: 14, cap: 20, perExercise: 4 },
+  };
+/** The most hard sets in one session (research A: 12–20). */
+export const SESSION_SET_CAP = 20;
+/** About how long a session takes: 2.75 minutes a set with its rest, and 8 minutes to warm up (research A, §1.10),
+ *  to the nearest 5 minutes. */
+export const sessionMins = (sets: number): number => Math.max(20, Math.round((sets * 2.75 + 8) / 5) * 5);
+
 /* ---------- the splits ---------- */
-export type SplitKey = 'fb2' | 'fb3' | 'ppl3' | 'ul4' | 'ulppl5' | 'ppl6';
-export const SPLIT_KEYS: readonly SplitKey[] = ['fb2', 'fb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6'];
+export type SplitKey = 'fb1' | 'fb2' | 'fb3' | 'ulfb3' | 'ppl3' | 'ul4' | 'ulppl5' | 'ppl6';
+export const SPLIT_KEYS: readonly SplitKey[] = ['fb1', 'fb2', 'fb3', 'ulfb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6'];
+/** Splits added after the first exercise-plan version (16 Dec). A plan holding one is saved as version 2, so an older
+ *  app shows it read-only rather than dropping a split it doesn't know (exercise.ts). */
+export const V2_SPLITS: readonly SplitKey[] = ['fb1', 'ulfb3'];
 /** One exercise in a session: [library id, job, sets, home version if not the library's usual]. */
 type It = [string, Role, number, string?];
 export interface SplitSession {
@@ -208,6 +244,51 @@ const FB_B = S('fbb', 'Full body B', false, [
   ['curl', 'acc', 2],
   ['pushdown', 'acc', 2],
 ]);
+// Full body 1 (research §1.8, H; 16 Dec): one real session a week, which can hold strength; a squat, a hinge, a press,
+// a pull and a row, then a little for the shoulders and trunk (15–18 sets).
+const FB_1 = S('fb1s', 'Full body', false, [
+  ['squat', 'main', 3],
+  ['bench', 'main', 3],
+  ['rdl', 'hyp', 3],
+  ['latpull', 'hyp', 3, 'csrow'],
+  ['shoulderpress', 'hyp', 2],
+  ['seatedrow', 'hyp', 2],
+  ['plank', 'acc', 2],
+]);
+// Upper, lower, full body (16 Dec): the programme of that name brought over as a split (splits review C), with a split
+// id and session keys of its own, as Fable's review asked: the programme's "ulf3" and its workouts stay as they are for
+// anyone on it. Upper and lower once a week, then a full-body day; the leg extension left out (research A: 5–8
+// exercises a session), and a leg curl in place of the hammer curl on the full-body day, so every big muscle is
+// trained twice a week (research [3]). Not offered first to new lifters: it was "once you know the lifts".
+const ULF_U = S('ulfbu', 'Upper', false, [
+  ['bench', 'main', 3],
+  ['latpull', 'hyp', 3, 'csrow'],
+  ['seatedrow', 'hyp', 3],
+  ['shoulderpress', 'hyp', 2],
+  ['latraise', 'acc', 2],
+  ['facepull', 'acc', 2],
+  ['curl', 'acc', 2],
+  ['pushdown', 'acc', 2],
+]);
+const ULF_L = S('ulfbl', 'Lower', true, [
+  ['squat', 'main', 3],
+  ['rdl', 'hyp', 3],
+  ['revlunge', 'hyp', 2],
+  ['hipthrust', 'hyp', 2],
+  ['legcurl', 'acc', 2],
+  ['calf', 'acc', 3],
+  ['deadbug', 'acc', 2],
+]);
+const ULF_F = S('ulfbf', 'Full body', false, [
+  ['legpress', 'hyp', 3],
+  ['inclinedb', 'hyp', 3],
+  ['latpull', 'hyp', 3, 'csrow'],
+  ['hipthrust', 'hyp', 2],
+  ['legcurl', 'acc', 2],
+  ['latraise', 'acc', 2],
+  ['plank', 'acc', 2],
+  ['ohext', 'acc', 2],
+]);
 // Push, pull, legs: each muscle once a week, so each session carries the whole week's work for its muscles (long
 // sessions: the reason Full body 3 is suggested instead, research §1.6).
 const PUSH = S('push', 'Push', false, [
@@ -227,15 +308,14 @@ const PULL = S('pull', 'Pull', false, [
   ['curl', 'acc', 3],
   ['hammer', 'acc', 2],
 ]);
+// Seven exercises (research A: 5–8 a session); one leg curl.
 const LEGS = S('legs', 'Legs', true, [
   ['squat', 'main', 3],
   ['rdl', 'hyp', 3],
   ['legpress', 'hyp', 3],
   ['legcurl', 'acc', 3],
-  ['seatedlegcurl', 'acc', 3],
   ['walklunge', 'hyp', 2],
   ['hipthrust', 'hyp', 2],
-  ['legext', 'acc', 2],
   ['calf', 'acc', 2],
 ]);
 // Upper and lower, A and B (research §1.6).
@@ -356,6 +436,15 @@ const LEGS_B = S('legsb', 'Legs B', true, [
 
 // Weekdays: 0 Sunday … 6 Saturday.
 export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
+  fb1: {
+    id: 'fb1',
+    name: 'Full body 1',
+    days: 1,
+    weekdays: [6],
+    sessions: [FB_1],
+    range: [3, 8],
+    suits: 'One day a week',
+  },
   fb2: {
     id: 'fb2',
     name: 'Full body 2',
@@ -373,6 +462,16 @@ export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
     sessions: [FB_A, FB_B],
     range: [9, 15],
     suits: 'New lifters and those with some experience',
+  },
+  ulfb3: {
+    id: 'ulfb3',
+    name: 'Upper, lower, full body',
+    days: 3,
+    weekdays: [1, 3, 5],
+    sessions: [ULF_U, ULF_L, ULF_F],
+    range: [10, 16],
+    suits: 'Some experience and three days',
+    notNew: true,
   },
   ppl3: {
     id: 'ppl3',
@@ -418,7 +517,8 @@ export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
  *  legs 3 as the alternative), 4 Upper/lower 4, 5 the five-day mix, 6 Push, pull, legs 6. New lifters keep Full body 3
  *  above three days (ACSM: two to three days for novices [7]). */
 export function splitForDays(days: number, level: Level = 'some'): SplitKey {
-  const d = Math.min(6, Math.max(2, Math.round(Number.isFinite(days) ? days : 3)));
+  const d = Math.min(6, Math.max(1, Math.round(Number.isFinite(days) ? days : 3)));
+  if (d === 1) return 'fb1';
   if (d === 2) return 'fb2';
   if (d === 3 || level === 'new') return 'fb3';
   return d === 4 ? 'ul4' : d === 5 ? 'ulppl5' : 'ppl6';
@@ -426,7 +526,7 @@ export function splitForDays(days: number, level: Level = 'some'): SplitKey {
 /** Every split that fits a number of days: the suggestion first, then the alternatives with the same days. */
 export function splitsForDays(days: number, level: Level = 'some'): SplitKey[] {
   const pick = splitForDays(days, level),
-    d = Math.min(6, Math.max(2, Math.round(Number.isFinite(days) ? days : 3)));
+    d = Math.min(6, Math.max(1, Math.round(Number.isFinite(days) ? days : 3)));
   return [pick, ...SPLIT_KEYS.filter((k) => k !== pick && SPLITS[k].days === d)];
 }
 
@@ -438,6 +538,10 @@ export interface BuildOpts {
   aim?: Aim;
   level?: Level;
   place?: Place;
+  /** Minutes a session, when known: accessories come off the end until it fits (at least four exercises stay). */
+  length?: number;
+  /** "Extra glute work" (16 Dec): a hip thrust in each session that already trains the legs hard. */
+  glutes?: boolean;
 }
 /** A session's workout: library names and weight steps, sets, reps and rest from each exercise's job. */
 export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
@@ -445,8 +549,9 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
     level = o.level ?? 'some',
     place = o.place ?? 'gym';
   const seen = new Set<string>();
-  const items = s.items.flatMap(([id, role, sets, home]): Exercise[] => {
-    const use = atPlace(id, place, home);
+  const items = s.items.flatMap(([gid, role, sets, home]): Exercise[] => {
+    const id = level === 'new' && place === 'gym' ? (NEW_SWAP[gid] ?? gid) : gid,
+      use = atPlace(id, place, id === gid ? home : undefined);
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.
     if (seen.has(use)) return [];
@@ -465,13 +570,140 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
         step: e?.step ?? 2.5,
         rest: sc.rest,
         ...(hold ? { u: 'sec' as const } : {}),
+        ...{ role },
       },
     ];
   });
-  // About two minutes a set with its rest, rounded to 5 minutes, at least 30 (only a guide for the planner).
-  const sets = items.reduce((n, e) => n + e.sets, 0),
-    mins = Math.max(30, Math.round((sets * 2.2) / 5) * 5);
-  return { name: s.name, lower: s.lower, mins, items };
+  return { name: s.name, lower: s.lower, mins: sessionMins(items.reduce((n, e) => n + e.sets, 0)), items };
+}
+
+type Tuned = Exercise & { role?: Role };
+const GLUTE_LIFTS = new Set(['hipthrust', 'dbhipthrust', 'bhipthrust', 'slhipthrust']);
+/**
+ * "Extra glute work" (splits review C, 16 Dec: a switch on any split, not an aim of its own): more glute sets, a set at
+ * a time, until the glutes reach the level's cap. A set more on a hip thrust that is there already, else a hip thrust
+ * (2 sets) in a session that already has a heavy legs lift, after the bigger lifts; only those sessions, so the legs days
+ * (and the cardio rules that read them) stay as they were. Only ever adds, and never takes any muscle past the cap, an
+ * exercise past its most sets or a session past 20: where the split already gives the glutes about the most for the
+ * level, nothing changes (the switch says so).
+ */
+function addGlutes(workouts: Record<string, Workout>, order: string[], perWeek: number, o: BuildOpts): void {
+  const level = o.level ?? 'some',
+    band = SET_BANDS[level],
+    keys = [...new Set(order)],
+    week = (): Record<Muscle, number> => weeklySets(workouts, order, perWeek),
+    fits = (): boolean => MUSCLES.every((m) => week()[m] <= band.cap),
+    sessionSets = (w: Workout): number => w.items.reduce((n, e) => n + e.sets, 0);
+  for (let guard = 0; guard < 40; guard++) {
+    let done = false;
+    for (const k of keys) {
+      const w = workouts[k];
+      if (done || !w || !heavyLegs(w.items) || sessionSets(w) >= SESSION_SET_CAP) continue;
+      const there = w.items.find((x) => GLUTE_LIFTS.has(x.id));
+      if (there) {
+        if (there.sets >= band.perExercise) continue;
+        there.sets++;
+        if (fits()) done = true;
+        else there.sets--;
+        continue;
+      }
+      if (sessionSets(w) + 2 > SESSION_SET_CAP) continue;
+      const add = sessionWorkout(S(k, w.name, !!w.lower, [['hipthrust', 'hyp', 2]]), o).items[0];
+      if (!add) continue;
+      const firstAcc = (w.items as Tuned[]).findIndex((x) => x.role === 'acc'),
+        at = firstAcc < 0 ? w.items.length : firstAcc;
+      w.items.splice(at, 0, add);
+      if (fits()) done = true;
+      else w.items.splice(at, 1);
+    }
+    if (!done) break;
+  }
+}
+/**
+ * The split's weekly sets, tuned to the person (Agreed rules "Sets per muscle a week"; 16 Dec): new lifters 2 sets an
+ * exercise; others raised a set at a time towards their level's aim (main and muscle-building lifts first, at most
+ * 4 sets an exercise and 20 hard sets a session), then any muscle over the level's cap is brought down (accessories
+ * first, never below 2 sets). A session that runs past `length` loses accessories from the end. Changes nothing but
+ * sets, and only in what is built for a new choice: plans keep their own copies.
+ */
+function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: number, o: BuildOpts): void {
+  const level = o.level ?? 'some',
+    band = SET_BANDS[level],
+    target = o.aim === 'muscle' ? band.muscleAim : band.aim,
+    items = (k: string): Tuned[] => (workouts[k]?.items ?? []) as Tuned[],
+    week = (): Record<Muscle, number> => weeklySets(workouts, order, perWeek),
+    sessionSets = (k: string): number => items(k).reduce((n, e) => n + e.sets, 0),
+    // Each workout's share of the week: done perWeek ÷ workouts times.
+    each = perWeek / Math.max(1, order.length);
+  if (level === 'new') for (const k of order) for (const e of items(k)) e.sets = Math.min(e.sets, band.perExercise);
+  // Before the other muscles are raised, so a session's 20 sets leave room for it.
+  if (o.glutes) addGlutes(workouts, order, perWeek, o);
+  if (level !== 'new')
+    for (let guard = 0; guard < 200; guard++) {
+      const w = week(),
+        low = MAJOR.filter((m) => w[m] + each <= target).sort((a, b) => w[a] - w[b])[0];
+      if (!low) break;
+      let done = false;
+      for (const role of ['main', 'hyp'] as const)
+        for (const k of order) {
+          if (done || sessionSets(k) >= SESSION_SET_CAP) continue;
+          const e = items(k).find(
+            (x) => x.role === role && x.sets < band.perExercise && worksOf(x.id).primary.includes(low),
+          );
+          if (!e) continue;
+          e.sets++;
+          // Never past the cap for any muscle this exercise works.
+          const after = week();
+          if ([...worksOf(e.id).primary, ...worksOf(e.id).secondary].some((m) => after[m] > band.cap)) e.sets--;
+          else done = true;
+        }
+      if (!done) break;
+    }
+  for (let guard = 0; guard < 200; guard++) {
+    const w = week(),
+      over = MUSCLES.filter((m) => w[m] > band.cap).sort((a, b) => w[b] - w[a])[0];
+    if (!over) break;
+    let done = false;
+    for (const role of ['acc', 'hyp', 'main'] as const)
+      for (const k of order) {
+        if (done) continue;
+        const e = [...items(k)]
+          .reverse()
+          .find((x) => x.role === role && x.sets > 2 && worksOf(x.id).primary.includes(over));
+        if (e) {
+          e.sets--;
+          done = true;
+        }
+      }
+    // Every set already at 2: an accessory for that muscle comes out, then a muscle-building lift; never a main lift,
+    // and a session keeps at least four exercises (three for new lifters).
+    for (const role of ['acc', 'hyp'] as const)
+      for (const k of order) {
+        const w = workouts[k];
+        // New lifters' sessions may go down to three exercises: shorter suits them, and their cap is lower.
+        if (done || !w || w.items.length <= (level === 'new' ? 3 : 4)) continue;
+        const at = (w.items as Tuned[])
+          .map((x) => x.role === role && worksOf(x.id).primary.includes(over))
+          .lastIndexOf(true);
+        if (at >= 0) {
+          w.items.splice(at, 1);
+          done = true;
+        }
+      }
+    if (!done) break;
+  }
+  for (const k of order) {
+    const w = workouts[k];
+    if (!w) continue;
+    if (o.length)
+      while (sessionMins(sessionSets(k)) > o.length && w.items.length > 4) {
+        const at = w.items.map((x) => (x as Tuned).role).lastIndexOf('acc');
+        if (at < 0) break;
+        w.items.splice(at, 1);
+      }
+    w.mins = sessionMins(sessionSets(k));
+    for (const e of w.items) delete (e as Tuned).role;
+  }
 }
 export interface BuiltSplit {
   workouts: Record<string, Workout>;
@@ -487,7 +719,9 @@ export function buildSplit(id: SplitKey, o: BuildOpts = {}): BuiltSplit | null {
   if (!def) return null;
   const workouts: Record<string, Workout> = {};
   for (const s of def.sessions) workouts[s.key] = sessionWorkout(s, o);
-  return { workouts, order: def.sessions.map((s) => s.key), lifts: def.days, weekdays: [...def.weekdays] };
+  const order = def.sessions.map((s) => s.key);
+  tuneSets(workouts, order, def.days, o);
+  return { workouts, order, lifts: def.days, weekdays: [...def.weekdays] };
 }
 
 /* ---------- weekly sets ---------- */

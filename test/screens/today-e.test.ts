@@ -72,8 +72,9 @@ describe('notices', () => {
     useSettled();
     const h = html('Today');
     expect(h).toContain('class="notices"');
-    // The end-date question leads (it comes first), with the review and Advent counted behind it.
-    expect(text(h)).toMatch(/A question about your plan’s end date · 2 more Open/);
+    // The end-date question leads (it comes first), with the review, Advent and the check of what a plan from before
+    // was filled in with (first run phase 2) counted behind it.
+    expect(text(h)).toMatch(/A question about your plan’s end date · 3 more Open/);
     // The cards themselves wait until it is opened.
     expect(h).not.toContain('Plan next week');
     expect(h).not.toContain('door 14 is ready');
@@ -85,7 +86,8 @@ describe('notices', () => {
     const h = html('Today');
     expect(h).toContain('id="td-notice-cards"');
     expect(h).toMatch(/aria-expanded="true" aria-controls="td-notice-cards"/);
-    expect(text(h)).toMatch(/· 2 more Close/);
+    expect(text(h)).toMatch(/· 3 more Close/);
+    expect(h).toContain('Check these');
     setUi({ open: {} });
   });
   it('a finished goal is only in the notices, never a second card above the hero (review r1 H2)', () => {

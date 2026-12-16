@@ -41,7 +41,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
     /^Nutrition, Vegetarian · \d+ g protein$/,
     /^Study, 1 plan$/,
     /^Your week, 5 days a week$/,
-    /^Habits and body, /,
+    /^Habits, /,
     /^What you track, /,
   ])
     await expect(app.getByRole('button', { name }), String(name)).toBeVisible();
@@ -74,8 +74,8 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await expect(app.getByRole('button', { name: /^Protein a day/ })).toBeVisible();
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
-  // Habits and body: steps opens its one-value sheet (reachable with Exercise off too).
-  await app.getByRole('button', { name: /^Habits and body/ }).tap();
+  // Habits: steps opens its one-value sheet (reachable with Exercise off too).
+  await app.getByRole('button', { name: /^Habits,/ }).tap();
   await app.getByRole('button', { name: /^Steps/ }).tap();
   await expect(page.locator('#sheet').getByRole('heading', { name: 'Steps a day' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -108,7 +108,7 @@ test('old Settings addresses still open their pages, and the new pages have addr
     ['#more/workouts', 'Workouts'],
     ['#more/meals', 'Meals'],
     ['#more/mealprefs', 'Meal preferences'],
-    ['#more/look', 'Habits and body'],
+    ['#more/look', 'Habits'],
     ['#more/notify', 'Reminders'],
     ['#more/appearance', 'Appearance'],
     ['#more/weights', 'Your programme'],

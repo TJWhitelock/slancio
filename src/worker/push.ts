@@ -5,7 +5,18 @@
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
 
-export type Kind = 'm' | 'e' | 't' | MealKind | FriendKind;
+export type Kind = 'm' | 'e' | 't' | 'w' | MealKind | FriendKind;
+/** Reminders from the plan (16 Dec, phase 1): before a workout ('w'). The phone works the times out (the day's rules
+ *  live in the app) and sends the person's next 14 days as kind and local time only: 'w' "YYYY-MM-DDTHH:MM" for each
+ *  workout, and 'x' "YYYY-MM-DD" for each day with something left (the evening reminder comes only then). */
+export const WORK_LEADS = [15, 30, 60] as const;
+export const isLead = (v: unknown): v is (typeof WORK_LEADS)[number] => WORK_LEADS.includes(v as 15);
+export const AT_WORK = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
+export const AT_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** How late a workout reminder may still go: 10 minutes after it was due (Fable's review), never after the start. */
+export const WORK_LATE_MINS = 10;
+/** How long a sent schedule decides whether the evening reminder comes. */
+export const FRESH_MS = 3 * 86_400_000;
 /** Friends notifications (stage 4): a follow request, kudos, a comment. The push says only which, and for kudos and
  *  comments the post's random id (so a tap opens it): no names, no text. */
 export type FriendKind = 'fr' | 'fk' | 'fc';
@@ -160,7 +171,44 @@ export interface Sub {
   friends?: string | null;
   /** When each friend kind was last sent here (JSON: kind -> ms). */
   friends_sent?: string | null;
+  /** Before a workout (16 Dec): minutes of warning ("15", "30" or "60"); null: off. */
+  work?: string | null;
+  /** The last workout entry sent to this phone ("YYYY-MM-DDTHH:MM"). */
+  w_sent?: string | null;
 }
+
+/** Wall-clock minutes from 2000-01-01 for "YYYY-MM-DDTHH:MM" (or a date and minutes): for comparing local times. */
+const wall = (date: string, mins: number): number =>
+  Math.round(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 60_000) + mins;
+const wallOf = (at: string): number => wall(at.slice(0, 10), +at.slice(11, 13) * 60 + +at.slice(14, 16));
+/** The workout to remind this phone of now, if any: the latest entry after the last one sent whose warning time
+ *  (start − lead) has come, by no more than 10 minutes, and whose start hasn't. `ats` sorted. */
+export function workDue(s: Sub, ats: readonly string[], now: Date): string | null {
+  const lead = Number(s.work);
+  if (!isLead(lead) || !isTz(s.tz)) return null;
+  const { date, mins } = localNow(now, s.tz),
+    n = wall(date, mins);
+  let pick: string | null = null;
+  for (const at of ats) {
+    if (!AT_WORK.test(at) || (s.w_sent && at <= s.w_sent)) continue;
+    const start = wallOf(at),
+      from = start - lead;
+    if (n >= from && n <= from + WORK_LATE_MINS && n < start) pick = at;
+  }
+  return pick;
+}
+/** Minutes from now until a workout's start, on the phone's clock (null if the zone is unknown). */
+export function minsTo(at: string, tz: string, now: Date): number | null {
+  if (!isTz(tz) || !AT_WORK.test(at)) return null;
+  const { date, mins } = localNow(now, tz);
+  return wallOf(at) - wall(date, mins);
+}
+/** Friends notifications wait for the morning: none from 22:00 to 07:00 on the phone's clock (Fable's review). */
+export const quietNow = (tz: string, now: Date): boolean => {
+  if (!isTz(tz)) return false;
+  const m = localNow(now, tz).mins;
+  return m >= 22 * 60 || m < 7 * 60;
+};
 
 /** How late a reminder may still go out (the check runs every 15 minutes, and can itself run late). */
 export const LATE_MINS = 60;
@@ -301,10 +349,13 @@ export async function sendPush(
   env: PushEnv,
   fetchFn: typeof fetch = fetch,
   pid?: string,
+  /** A workout's start ("HH:MM", shown as "Workout at 18:00"), and how long the push may wait before it is pointless. */
+  opts?: { a?: string; ttl?: number },
 ): Promise<number> {
   if (!isPushEndpoint(s.endpoint)) return 0;
   try {
-    const body = await encrypt(utf8(JSON.stringify(pid ? { k: kind, p: pid } : { k: kind })), s.p256dh, s.auth);
+    const msg = pid ? { k: kind, p: pid } : opts?.a ? { k: kind, a: opts.a } : { k: kind };
+    const body = await encrypt(utf8(JSON.stringify(msg)), s.p256dh, s.auth);
     const r = await fetchFn(s.endpoint, {
       method: 'POST',
       redirect: 'manual',
@@ -313,8 +364,9 @@ export async function sendPush(
         Authorization: await vapidAuth(s.endpoint, env),
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
-        TTL: String(LATE_MINS * 60),
-        Urgency: 'normal',
+        TTL: String(opts?.ttl ?? LATE_MINS * 60),
+        // A reminder before a workout is worth waking a dozing phone for (Fable's review); the rest can wait a little.
+        Urgency: kind === 'w' ? 'high' : 'normal',
       },
       body,
     });
@@ -350,8 +402,19 @@ export async function ensurePushTable(db: Db): Promise<void> {
   await db.prepare('CREATE INDEX IF NOT EXISTS push_user ON push (user)').bind().run();
   // A table made before meal reminders or Friends notifications: add whichever of their columns it lacks.
   const { results } = await db.prepare('PRAGMA table_info(push)').bind().all<{ name: string }>();
-  for (const col of ['meals', 'meals_sent', 'friends', 'friends_sent'])
+  for (const col of ['meals', 'meals_sent', 'friends', 'friends_sent', 'work', 'w_sent'])
     if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
+  // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
+  await db
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k))',
+    )
+    .bind()
+    .run();
+  await db
+    .prepare('CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)')
+    .bind()
+    .run();
   ready = true;
 }
 export const _resetPushTableForTest = (): void => {
@@ -370,10 +433,63 @@ export async function runReminders(
   const db = env.DB;
   await ensurePushTable(db);
   const { results } = await db.prepare('SELECT * FROM push').bind().all<Sub>();
+  // The plan schedules (16 Dec): workouts by person, the days with something left, and who has sent one at all (an
+  // older app never does, so its evening reminder comes as it always has).
+  const sched = (
+      await db
+        .prepare('SELECT user, at, k FROM remind ORDER BY at')
+        .bind()
+        .all<{ user: string; at: string; k: string }>()
+    ).results,
+    stamped = new Set(
+      // Only a schedule sent in the last 3 days decides the evening reminder: a phone left closed (or one whose
+      // reminders are on another phone) never silently loses it (review).
+      (
+        await db
+          .prepare('SELECT user FROM remind_stamp WHERE t >= ?')
+          .bind(now.getTime() - FRESH_MS)
+          .all<{ user: string }>()
+      ).results.map((r) => r.user),
+    ),
+    works = new Map<string, string[]>(),
+    left = new Set<string>();
+  for (const r of sched)
+    if (r.k === 'w') works.set(r.user, [...(works.get(r.user) ?? []), r.at]);
+    else if (r.k === 'x') left.add(`${r.user}|${r.at}`);
   const jobs: (() => Promise<void>)[] = [];
   for (const s of results) {
     if (!isTz(s.tz)) continue;
-    for (const k of due(s, now))
+    const at = workDue(s, works.get(s.user) ?? [], now);
+    if (at)
+      jobs.push(async () => {
+        // Claimed first, as the others are, so two overlapping runs can never both send it.
+        const claimed = await db
+          .prepare(
+            'UPDATE push SET w_sent = ? WHERE endpoint = ? AND (w_sent IS NULL OR w_sent < ?) RETURNING endpoint',
+          )
+          .bind(at, s.endpoint, at)
+          .first();
+        if (!claimed) return;
+        // Never shown after the start, even by a phone that was offline: it may wait only until then (review).
+        const ttl = Math.max(60, (minsTo(at, s.tz, now) ?? Number(s.work)) * 60);
+        const status = await sendPush(s, 'w', env, fetchFn, undefined, { a: at.slice(11), ttl });
+        if (status >= 200 && status < 300) n.sent++;
+        else if (status === 404 || status === 410) {
+          n.gone++;
+          await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
+        } else {
+          n.failed++;
+          codes[status] = (codes[status] ?? 0) + 1;
+          // Given back only when another go may work (busy, a server error, no answer); a refusal keeps the claim.
+          if (status === 0 || status === 429 || status >= 500)
+            await db
+              .prepare('UPDATE push SET w_sent = ? WHERE endpoint = ? AND w_sent = ?')
+              .bind(s.w_sent ?? null, s.endpoint, at)
+              .run();
+        }
+      });
+    const today = localNow(now, s.tz).date;
+    for (const k of due(s, now).filter((k) => k !== 'e' || !stamped.has(s.user) || left.has(`${s.user}|${today}`)))
       jobs.push(async () => {
         const date = localNow(now, s.tz).date,
           meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),
@@ -457,6 +573,7 @@ export async function sendFriendPush(
   let sent = 0;
   const path = `$.${n.kind}`;
   for (const s of results) {
+    if (quietNow(s.tz, new Date(now))) continue;
     const claimed = await db
       .prepare(
         `UPDATE push SET friends_sent = json_set(${FRIENDS_SENT}, ?, ?)
@@ -477,3 +594,10 @@ export async function sendFriendPush(
 /** friends_sent as a JSON object (anything else, or nothing, starts again from {}). */
 const FRIENDS_IS_OBJ = "json_valid(friends_sent) AND json_type(friends_sent) = 'object'";
 const FRIENDS_SENT = `CASE WHEN ${FRIENDS_IS_OBJ} THEN friends_sent ELSE '{}' END`;
+
+/** Days gone from the plan schedules (kept two days, for phones a day behind or ahead). Runs with the 15-minute jobs. */
+export async function purgeRemind(db: Db, now = new Date()): Promise<void> {
+  await ensurePushTable(db);
+  const cut = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
+  await db.prepare('DELETE FROM remind WHERE at < ?').bind(cut).run();
+}

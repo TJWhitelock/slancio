@@ -141,8 +141,9 @@ describe('the stored name and set-up state', () => {
       'setup.food',
       'setup.past',
       'setup.flow',
+      'habit.when',
     ]);
-    expect(FMT).toBe(14);
+    expect(FMT).toBe(15);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);
@@ -613,7 +614,7 @@ describe('Settings: one row per area, each opening one page with all its setting
       ['Nutrition', 'Vegetarian · \\d+ g protein'],
       ['Study', '1 plan'],
       ['Your week', '[^<]+'],
-      ['Habits and body', '\\d+ habits?'],
+      ['Habits', '\\d+ habits?'],
       ['What you track', '4 of 4 areas'],
       ['Appearance', 'Berry · Auto'],
       ['Your name', 'Not set'],
@@ -648,10 +649,12 @@ describe('Settings: one row per area, each opening one page with all its setting
       return html('More');
     };
     const ex = page('exercise');
-    for (const x of ['Your programme', 'Cardio and classes']) expect(ex, x).toContain(`>${x}<`);
-    // Steps and brisk minutes live on Habits and body, reachable with Exercise off (programme review H2).
+    for (const x of ['Your programme', 'Cardio and classes', 'Brisk minutes a week']) expect(ex, x).toContain(`>${x}<`);
+    // Steps live on Habits; brisk minutes are in Exercise, and on Habits only while Exercise is off, so they can
+    // still be reached (programme review H2; 15 Dec decisions).
     const hb = page('habits');
-    for (const x of ['Steps', 'Brisk minutes a week']) expect(hb, x).toContain(`>${x}<`);
+    expect(hb).toContain('>Steps<');
+    expect(hb).not.toContain('Brisk minutes a week');
     const nu = page('nutrition');
     for (const x of ['Diet', 'Meals', 'Protein a day']) expect(nu, x).toContain(`>${x}<`);
     // Meal suggestions and preferences are on Diet's page only (one home each).

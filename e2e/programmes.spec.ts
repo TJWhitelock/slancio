@@ -42,7 +42,8 @@ test('pick a programme for two home days with a glute focus, use it, and undo it
   await expect(first.getByRole('heading')).toHaveText('Glute focus, two days');
   await expect(first).toContainText('2 sessions a week · about 30 min');
   await expect(first).toContainText('Glutes A, Glutes B');
-  await expect(first).toContainText('Progress is slower on two days');
+  // Facts, never a ranking (16 Dec).
+  await expect(first).toContainText('Two days meets the NHS strength guidance.');
   // New lifters with five days are offered three days and a walking day first, and nothing too demanding.
   await q('Days a week you can train').getByRole('radio', { name: '5', exact: true }).click();
   await expect(page.locator('.card.prog').first()).toContainText('Plus two days of brisk walking or cardio.');

@@ -238,8 +238,9 @@ export function check(own: OwnSplit): string | null {
   const empty = own.days.find((d) => !d.items.length);
   return empty ? `${empty.name} has no exercises yet.` : null;
 }
-/** Notes on the weekly sets, at the number of sessions a week: big muscles under 10 sets (or none at all) and any
- *  muscle over 20 (research §1.2). Kind words, not rules: it is the person's plan. */
+/** Notes on the weekly sets, at the number of sessions a week: big muscles under 4 sets (or none at all) and any
+ *  muscle over 20 (exercise reference 1-A, D: about 4 starts gains, returns flatten by about 20). Kind words, not rules:
+ *  it is the person's plan. */
 export function notes(own: OwnSplit, perWeek: number): string[] {
   const w = toWorkouts(own),
     sets = weeklySets(w.workouts, w.order, perWeek),
@@ -247,8 +248,7 @@ export function notes(own: OwnSplit, perWeek: number): string[] {
   const name = (m: Muscle): string => m.charAt(0).toUpperCase() + m.slice(1);
   for (const m of MAJOR)
     if (sets[m] === 0) out.push(`${name(m)}: not worked yet.`);
-    else if (sets[m] < 10)
-      out.push(`${name(m)}: about ${Math.round(sets[m])} sets a week; 10 to 20 suits most people.`);
+    else if (sets[m] < 4) out.push(`${name(m)}: under 4 sets a week; about 4 or more starts to build it.`);
   for (const m of MUSCLES)
     if (sets[m] > MAX_WEEKLY_SETS)
       out.push(`${name(m)}: about ${Math.round(sets[m])} sets a week; more than 20 adds little.`);

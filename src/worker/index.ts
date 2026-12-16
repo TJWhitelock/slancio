@@ -5,7 +5,7 @@
 import { verifyAccess } from './access.ts';
 import { handleApi, type Db } from './api.ts';
 import { purgeKept } from './gen.ts';
-import { type PushEnv, runReminders, sendFriendPush } from './push.ts';
+import { purgeRemind, type PushEnv, runReminders, sendFriendPush } from './push.ts';
 import { handlePush } from './pushapi.ts';
 import { handleSocial } from './social.ts';
 import { text, withHeaders } from './headers.ts';
@@ -113,12 +113,22 @@ export default {
       return text(500, 'Something went wrong. Please try again.');
     }
   },
-  /** Every 15 minutes: send the reminders that are due, and erase deleted data whose 7 days are up (gen.ts). Needs no
-   *  sign-in: it reads only the reminders table, and erases only by date. */
-  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+  /** Every minute (16 Dec: a reminder before a workout can't wait 15): send the reminders that are due. Every 15
+   *  minutes: erase deleted data whose 7 days are up (gen.ts) and days gone from the plan schedules. Needs no sign-in:
+   *  it reads only the reminders tables, and erases only by date. */
+  async scheduled(
+    event: { scheduledTime?: number } | undefined,
+    env: Env,
+    ctx: { waitUntil(p: Promise<unknown>): void },
+  ): Promise<void> {
     const failed = (job: string) => (e: unknown) =>
       console.log(JSON.stringify({ at: 'slancio', job, error: e instanceof Error ? e.name : 'unknown' }));
     ctx.waitUntil(runReminders(env).catch(failed('reminders')));
-    if (env.DB) ctx.waitUntil(purgeKept(env.DB).catch(failed('kept')));
+    // Called without a time (as the tests do), the 15-minute jobs run too.
+    const t = event?.scheduledTime;
+    if (env.DB && (typeof t !== 'number' || new Date(t).getUTCMinutes() % 15 === 0)) {
+      ctx.waitUntil(purgeKept(env.DB).catch(failed('kept')));
+      ctx.waitUntil(purgeRemind(env.DB, new Date(t ?? Date.now())).catch(failed('remind')));
+    }
   },
 };

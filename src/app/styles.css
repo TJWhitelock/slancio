@@ -135,13 +135,19 @@ input[type=number],input[type=text],input[type=time],textarea{background:var(--f
 input[type=time]{display:block;-webkit-appearance:none;appearance:none;text-align:left}
 .row input[type=number]{min-height:var(--tap)}
 label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);font-weight:400;color:var(--ink2);flex:1;min-width:0}
-.timein{position:relative;display:flex;align-items:center}
-.timein input{flex:1}
+/* Times (owner, 16 Dec): two wheels in a sheet, hours and minutes. The middle row is the choice, on a band. */
+.timepick{display:flex;flex-direction:column;align-items:center;gap:var(--s3);padding:var(--s3) 0}
+.wheels{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;max-width:320px}
+.wheels::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;margin-top:-22px;background:var(--fill);border-radius:var(--r-ctl);pointer-events:none}
+.wheel{position:relative;flex:1;max-width:120px;border-radius:var(--r-ctl)}
+.wheel:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wlist{overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;box-sizing:border-box;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wlist::-webkit-scrollbar{display:none}
+.wlist div{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font-size:22px;color:var(--ink2);font-variant-numeric:tabular-nums;cursor:pointer;user-select:none}
+.wlist div.on{color:var(--ink);font-weight:700;font-size:26px}
+.wsep{position:relative;font-size:26px;font-weight:700}
+@media (prefers-reduced-motion:reduce){.wlist{scroll-behavior:auto}}
 /* An optional time's clear button sits inside the box, at its end. */
-.timein.clr input{padding-right:44px}
-.timein.clr input::-webkit-calendar-picker-indicator{margin-right:0}
-.timein .iconbtn{position:absolute;right:3px;top:50%;margin-top:-22px;color:var(--ink2)}
-.timein .iconbtn svg.ic{width:18px;height:18px}
 .pickbtn{display:flex;justify-content:space-between;align-items:center;gap:var(--s1);width:100%;min-height:var(--tap);padding:var(--s3) var(--s2) var(--s3) var(--s3);background:var(--fill);border:0;border-radius:var(--r-ctl);color:var(--ink);font-size:max(var(--t3),16px);font-weight:400;text-align:left}
 .pickbtn.unset{color:var(--ink2)}
 .pickbtn .num{min-width:0;overflow-wrap:anywhere}
@@ -868,7 +874,7 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
 .herobar{display:block;position:relative;height:3px;margin:var(--s2) 0 var(--s1);border-radius:2px;background:var(--fill);overflow:hidden}
 .herobar::after{content:"";position:absolute;top:0;bottom:0;left:0;width:var(--p);border-radius:2px;background:var(--c)}
 /* Fields inside a callout (set-up's target calculator) sit on the surface, so they still show as boxes. */
-.callout :is(input,textarea,.pickbtn,.timein){background:var(--surface)}
+.callout :is(input,textarea,.pickbtn){background:var(--surface)}
 /* A tonal button on a callout is the callout's own fill: lift it onto the surface, as fields are (K-int r1a #8). */
 .callout .btn.tonal:not(:active){background:var(--surface)}
 .fieldstack{display:flex;flex-direction:column;gap:var(--s3)}
@@ -1033,6 +1039,8 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .door:active{background:var(--fill-2)}
 .door.today{box-shadow:inset 0 0 0 2px var(--accent)}
 .door.opened{background:var(--accent-soft)}
+.door .dnum{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.door .dnum small{font-size:var(--t-cap);font-weight:400}
 /* Locked doors are see-through with a hairline, in both themes, so they never look raised or ready to tap (J-int r1a #3) */
 .door.locked{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);cursor:default}
 .advent .secth{padding:0}
@@ -1459,3 +1467,33 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .flowstep .f{display:flex;flex-direction:column;gap:6px}
 .flowstep .flab{font-size:var(--t-sub);color:var(--ink2)}
 .calcres{margin:0;font-weight:600;color:var(--ink)}
+/* Habits (16 Dec): how a habit has gone lately. Squares are decoration (the words carry it); empty ones keep 3:1. */
+.hrec{display:flex;align-items:center;gap:var(--s2)}
+.hsq{display:inline-flex;gap:3px}
+.hsq i{width:10px;height:10px;border-radius:3px;border:1.5px solid var(--ink2);box-sizing:border-box}
+.hsq i.on{background:var(--accent);border-color:var(--accent)}
+.chips.days{gap:var(--s1)}
+.chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
+/* Reminders (16 Dec): the lead-time choice sits under its switch, clear of the next heading. */
+.ntf > .seg{margin:var(--s2) 0 var(--s3)}
+/* Your workouts in set-up (16 Dec): a short list, the suggestion open as a card. */
+.spsets{margin:0;padding:var(--s2) var(--s3);background:var(--fill);border-radius:var(--r-ctl);font-weight:600}
+.spick{display:flex;flex-direction:column;gap:var(--s2)}
+.sprow{border:1.5px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:var(--s2) var(--s3)}
+.sprow.on{border-color:var(--accent);border-width:2px}
+.sphead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.spradio{flex:1 1 12em;display:flex;align-items:center;gap:var(--s3);min-height:var(--tap);padding:var(--s1) 0;background:none;border:0;color:var(--ink);text-align:left;font:inherit}
+.spradio .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink2)}
+.spradio[aria-checked="true"] .dot{border:7px solid var(--accent)}
+.spradio .lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.spradio .what{font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.spradio small{color:var(--ink2)}
+.spabout{flex:none;min-height:var(--tap);margin-left:auto}
+.spfacts{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s1) 0 var(--s2)}
+.spwhy{margin:0;color:var(--accent);font-weight:700}
+.spchips{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
+.spchips li{background:var(--fill);border-radius:var(--r-full);padding:4px 10px;font-size:var(--t2);font-weight:600}
+.wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:var(--t-cap);color:var(--ink2);text-align:center}
+.wkstrip i{display:block;height:26px;line-height:26px;margin-top:2px;border-radius:7px;background:var(--fill);font-style:normal;font-weight:700}
+.wkstrip i.on{background:var(--accent);color:var(--accent-ink)}
+.spwork{margin:0;padding:var(--s2) var(--s3);list-style:none;background:var(--fill);border-radius:var(--r-ctl);font-size:var(--t2);display:flex;flex-direction:column;gap:var(--s1)}

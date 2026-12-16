@@ -8,7 +8,7 @@ import { cfg } from '../../lib/docs.ts';
 import { periodOffered, periodOn } from '../../lib/period.ts';
 import * as A from '../../lib/actions.ts';
 import { NavBar } from '../../components/NavBar.tsx';
-import { RowBtn } from '../../components/ui.tsx';
+import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { openSheet, toast } from '../../lib/ui.ts';
 import { planValue } from '../../components/sheets/settings.tsx';
 
@@ -120,6 +120,17 @@ export function Track(): ReactNode {
         <AreaChoices on={on} set={A.setArea} />
         <h2 className="over">Also track</h2>
         <MoreChoices t={c.settings.track} set={A.setTrack} />
+        {/* The weigh-in's Today row (15 Dec decisions: body things together, out of Habits). */}
+        {c.settings.track.weight ? (
+          <ul className="rows">
+            <TickRow
+              on={c.settings.show.weigh !== false}
+              onTap={() => A.toggleShow('weigh')}
+              label="Weigh-in on Today"
+              sub="On your weigh-in days"
+            />
+          </ul>
+        ) : null}
         {/* Period days (15 Dec): offered when Sex is Female (or once on, to switch off). Its one home is Body log. */}
         {periodOffered() ? (
           <ul className="rows">

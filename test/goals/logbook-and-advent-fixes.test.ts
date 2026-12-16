@@ -12,10 +12,8 @@ import fc from 'fast-check';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
-import { _setDocsForTest, cfg, getDoc } from '../../src/app/lib/docs.ts';
+import { cfg, getDoc } from '../../src/app/lib/docs.ts';
 import { hashOf, parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
-import { LOOKS } from '../../src/shared/model/defaults.ts';
 import { emit } from '../../src/app/lib/events.ts';
 import { dirtyDays, isPending, noteChange, resetJournal } from '../../src/app/lib/journal.ts';
 import { _dropHeldForTest, bankWeeks, kept, openAdventDoor, openedDoors } from '../../src/app/lib/rewards.ts';
@@ -294,6 +292,8 @@ describe('opened doors say what is behind them (J-int r1a #12)', () => {
     const page = html(V.AdventPage);
     expect(page).toContain('aria-label="Door 1, opened: Bird stamp"');
     expect(page).toContain('aria-label="Door 2, opened: a festive meal idea"');
+    // An opened door keeps its number, with what was behind it small beneath (Fable's Advent review, 16 Dec).
+    expect(page).toContain('class="dnum">2<small>🥧</small></span>');
     expect(page).toContain('aria-label="Door 3, ready"');
     expect(page).toContain('aria-label="Door 10, opens on 10 December"');
     Object.assign(ui, { settings: false, morePage: null });
@@ -314,22 +314,6 @@ describe('You before the first good week (J-int r1a #11)', () => {
   });
 });
 
-/** CIE76 colour difference, from sRGB. */
-function deltaE(a: string, b: string): number {
-  const lab = (hex: string): number[] => {
-    const [r, g, b2] = [1, 3, 5].map((i) => {
-      const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number];
-    const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b2) / 0.95047),
-      y = f(0.2126 * r + 0.7152 * g + 0.0722 * b2),
-      z = f((0.0193 * r + 0.1192 * g + 0.9505 * b2) / 1.08883);
-    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-  };
-  const [p, q] = [lab(a), lab(b)];
-  return Math.hypot(...p.map((v, i) => v - (q[i] ?? 0)));
-}
 describe('the old festive colour (door 24, before festive mode)', () => {
   it('loads as Berry, or Night in dark, from any older save, backup or file', () => {
     for (const [old, now] of [

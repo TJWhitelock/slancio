@@ -4,7 +4,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup } from './fixture.ts';
 import { lastWeek, openSettings, toTab, here } from './shell.ts';
-import { pickDate } from './pick.ts';
+import { pickDate, pickTime, timeField } from './pick.ts';
 
 /** This week's Monday plus `dayOffset` days at a time: the fixture has study from 19:30 to 20:30 on weekdays. */
 function weekday(dayOffset: number, h: number, m: number): Date {
@@ -122,7 +122,7 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   await expect(sheet(page).getByRole('heading', { name: 'Log study time' })).toBeVisible();
   // Starts now less the minutes: 45 minutes from 20:15, ending now. It overlaps the 19:30–20:30 block.
   await sheet(page).getByRole('radiogroup', { name: 'Minutes studied' }).getByRole('radio', { name: '45 min' }).tap();
-  await expect(sheet(page).getByLabel('Started at')).toHaveValue('20:15');
+  await expect(timeField(sheet(page), 'Started at', '20:15')).toBeVisible();
   await expect(sheet(page)).toContainText('Ends 21:00');
   // More than the day has had so far is refused in the sheet.
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('2000');
@@ -137,13 +137,13 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   // Again, inside the block: added, never replaced (the span from the first start to the last finish).
   await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('20');
-  await sheet(page).getByLabel('Started at').fill('19:40');
+  await pickTime(page, 'Started at', '19:40');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(block).toContainText('Studied 1 h 5 min · 19:40–21:00');
   // Outside any block: a row of its own at its real times.
   await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('25');
-  await sheet(page).getByLabel('Started at').fill('17:00');
+  await pickTime(page, 'Started at', '17:00');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   const own = today.locator('li.row', { hasText: '17:00' });
   await expect(own).toContainText('17:00–17:25 · 25 min');
@@ -151,7 +151,7 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   // Ending after now is refused, with the reason beside the form.
   await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('30');
-  await sheet(page).getByLabel('Started at').fill('20:50');
+  await pickTime(page, 'Started at', '20:50');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(sheet(page).getByText('That would end after now.', { exact: false })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Cancel' }).tap();

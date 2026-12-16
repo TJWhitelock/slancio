@@ -24,6 +24,7 @@ import {
   type AnyStored,
   type Block,
   type Habit,
+  type HabitWhen,
   type Body,
   type Card,
   type Cfg,
@@ -193,6 +194,17 @@ export function cleanBlocks(v: unknown, planV: unknown): Block[] {
     return r;
   });
 }
+/** When a habit is due (15 Dec): chosen days (each 0 to 6 once, sorted) or 1 to 7 times a week; anything else is
+ *  every day (none). */
+export function cleanWhen(v: unknown): HabitWhen | undefined {
+  const w = asObject(v);
+  if (Array.isArray(w.days)) {
+    const days = [...new Set(w.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+    return days.length && days.length < 7 ? { days } : undefined;
+  }
+  const t = w.times;
+  return typeof t === 'number' && Number.isInteger(t) && t >= 1 && t <= 7 ? { times: t } : undefined;
+}
 /** The habits: up to 12, never one of the built-in daily items' keys, each key once (the first valid one wins). */
 export function cleanHabits(v: unknown): Habit[] {
   return asList(v, 12)
@@ -204,6 +216,8 @@ export function cleanHabits(v: unknown): Habit[] {
         out.t = h.t;
         out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
       }
+      const when = cleanWhen(h.when);
+      if (when) out.when = when;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))

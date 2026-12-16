@@ -23,7 +23,7 @@
   // per-request logs are off: they can record request details such as the sign-in token and email.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // Reminders: every 15 minutes the Worker sends any that are due. Without the reminder keys it does nothing.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  "triggers": { "crons": ["* * * * *"] },
   "env": {
     // Staging: a separate Worker, database and Access app. Every change to main goes here first.
     "staging": {
@@ -38,7 +38,7 @@
       },
       "d1_databases": [{ "binding": "DB", "database_name": "slancio-staging", "database_id": "FILLED-IN-AT-DEPLOY" }],
       "observability": { "enabled": true, "logs": { "invocation_logs": false } },
-      "triggers": { "crons": ["*/15 * * * *"] }
+      "triggers": { "crons": ["* * * * *"] }
     }
   }
 }

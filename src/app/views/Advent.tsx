@@ -196,7 +196,11 @@ export function AdventPage(): ReactNode {
               showDoor(d.n);
             }}
           >
-            <span aria-hidden="true">{d.state === 'opened' ? doorEmoji(doorContent(d.n, year).reward) : d.n}</span>
+            {/* An opened door keeps its number, with what was behind it small beneath (Fable's Advent review). */}
+            <span aria-hidden="true" className="dnum">
+              {d.n}
+              {d.state === 'opened' ? <small>{doorEmoji(doorContent(d.n, year).reward)}</small> : null}
+            </span>
           </button>
         ))}
       </div>

@@ -189,7 +189,7 @@ test('the now line, You, Settings and pages of an area switched off (r1a #4, #7,
     history.pushState({ from: '#progress/week', sd: 1, under: '#progress/week' }, '', '#more/habits');
   });
   await page.reload();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Habits and body');
+  await expect(page.locator('#app .navbar h1')).toHaveText('Habits');
   await page.getByRole('button', { name: 'Back to Week review' }).click();
   await expect(page.locator('#app .navbar h1')).toHaveText('Week review');
   await expect(page).toHaveURL(/#you\/week$/);

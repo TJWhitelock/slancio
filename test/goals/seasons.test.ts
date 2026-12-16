@@ -273,3 +273,10 @@ describe('round 2 review fixes', () => {
     for (const m of MEAL_IDEAS) expect(m).not.toMatch(/\bale\b|stir-fry/i);
   });
 });
+
+describe('Fable’s Advent fixes (16 Dec)', () => {
+  it('door 25 says Merry Christmas and claims nothing more', () => {
+    const r = doorContent(25, 2026).reward;
+    expect(r.kind === 'treat' ? r.text : '').toBe('Merry Christmas');
+  });
+});

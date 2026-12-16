@@ -15,7 +15,7 @@
 // figures never change: those are what is dated here (and frozen in the ledger). Habit names are the one exception
 // kept from Phase I: a frozen day lists its habits by the names they had (the ledger's `names`). The exam date and
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
-import { habitDone } from './habits.ts';
+import { habitDone, habitDue, habitOwed } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey, SLOTS } from '../../shared/model/defaults.ts';
 import {
@@ -438,8 +438,12 @@ export function dayCounts(d: string): DayCounts {
     }
     for (const h of tr.habits ? c.habits : []) {
       if (sh[h.k] === false) continue;
+      // Habits (15 Dec): one not due that day (a chosen-days habit off its days, a times-a-week one) only adds when
+      // done, as optional rows do; it never counts against the day. A habit with no `when` counts as it always did.
+      const ok = habitDone(h, rec);
+      if (!habitOwed(h, d) && !ok) continue;
       habits.total++;
-      if (habitDone(h, rec)) habits.done++;
+      if (ok) habits.done++;
     }
     if (tr.habits && sh.brisk !== false) {
       habits.total++;
@@ -837,7 +841,8 @@ export function timeline(d: string): Item[] {
   }
   if (!rec.off && tr.habits) {
     for (const h of c.habits)
-      if (sh[h.k] !== false) untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, rec) });
+      if (sh[h.k] !== false && habitDue(h, d, rec))
+        untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, rec) });
     if (sh.brisk !== false) untimed.push({ k: 'habit', key: 'brisk', t: '', done: !!rec.brisk });
   }
   untimed.sort((p, q) => (p.k === 'mfp' ? 1 : 0) - (q.k === 'mfp' ? 1 : 0));

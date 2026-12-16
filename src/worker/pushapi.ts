@@ -5,12 +5,20 @@
 // meals: an object of meal (breakfast, lunch, snack, dinner) → "HH:MM"; left out by older apps, which means none.
 // friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); left out means off. A
 // phone may have only these on, with no reminder times.
+// work (16 Dec): minutes of warning before a workout (15, 30 or 60); left out by older apps, which means off.
+//   PUT    /api/push/schedule { stamp, items: [[at, k], …] }        the person's plan schedule, replaced whole
+// items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start) or 'x' with "YYYY-MM-DD" (something is left that
+// day). stamp: when the phone worked it out (ms); an older one than the stored one is refused (409), so a phone that
+// was behind can't replace a newer schedule.
 //   DELETE /api/push       { endpoint }
 //   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
 import {
+  AT_DAY,
+  AT_WORK,
   ensurePushTable,
+  isLead,
   isB64u,
   isFriends,
   isPhoneKey,
@@ -28,6 +36,71 @@ import {
 /** How many phones one person can have reminders on. */
 export const MAX_PHONES = 10;
 const MAX_BODY = 2048;
+/** The plan schedule: 14 days of workouts and days with something left. */
+export const MAX_SCHEDULE = 200;
+const MAX_SCHEDULE_BODY = 8192;
+/** How far ahead of the server's clock a phone's stamp may be. */
+const STAMP_AHEAD_MS = 10 * 60_000;
+
+/** With no phone left for reminders, the schedule is no longer needed: it goes (review). */
+export async function forgetScheduleIfNoPhones(db: Db, user: string): Promise<void> {
+  const n =
+    (await db.prepare('SELECT COUNT(*) AS n FROM push WHERE user = ?').bind(user).first<{ n: number }>())?.n ?? 0;
+  if (n) return;
+  await db.batch([
+    db.prepare('DELETE FROM remind WHERE user = ?').bind(user),
+    db.prepare('DELETE FROM remind_stamp WHERE user = ?').bind(user),
+  ]);
+}
+/** PUT /api/push/schedule: the person's schedule, replaced in one batch. */
+async function putSchedule(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
+  if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
+  const b = await readBody(request, MAX_SCHEDULE_BODY);
+  if (b.tooBig) return refuse(413, 'too large', 'too large');
+  const v = b.value;
+  // A stamp from a phone whose clock is far ahead would lock out every other phone: refused (review).
+  if (
+    !isObj(v) ||
+    !Number.isSafeInteger(v.stamp) ||
+    (v.stamp as number) <= 0 ||
+    (v.stamp as number) > Date.now() + STAMP_AHEAD_MS ||
+    !Array.isArray(v.items)
+  )
+    return refuse(400, 'bad schedule', 'bad schedule');
+  const items = v.items as unknown[];
+  if (
+    items.length > MAX_SCHEDULE ||
+    !items.every(
+      (x) =>
+        Array.isArray(x) &&
+        x.length === 2 &&
+        ((x[1] === 'w' && typeof x[0] === 'string' && AT_WORK.test(x[0])) ||
+          (x[1] === 'x' && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
+    )
+  )
+    return refuse(400, 'bad schedule', 'bad schedule');
+  await ensurePushTable(db);
+  const was = await db.prepare('SELECT stamp FROM remind_stamp WHERE user = ?').bind(user).first<{ stamp: number }>();
+  if (was && was.stamp > (v.stamp as number)) return refuse(409, 'older schedule', 'schedule older');
+  const seen = new Set<string>(),
+    rows = (items as [string, string][]).filter(([at, k]) => !seen.has(`${at}|${k}`) && seen.add(`${at}|${k}`));
+  await db.batch([
+    db.prepare('DELETE FROM remind WHERE user = ?').bind(user),
+    ...rows.map(([at, k]) => db.prepare('INSERT INTO remind (user, at, k) VALUES (?, ?, ?)').bind(user, at, k)),
+    // Never lowered, even by two uploads at once; `t` is when the server took it (the evening reminder trusts a
+    // schedule only while it is recent: push.ts).
+    db
+      .prepare(
+        `INSERT INTO remind_stamp (user, stamp, t) VALUES (?, ?, ?)
+         ON CONFLICT(user) DO UPDATE SET stamp = MAX(remind_stamp.stamp, excluded.stamp), t = excluded.t`,
+      )
+      .bind(user, v.stamp, Date.now()),
+  ]);
+  return { res: json(200, { ok: true }) };
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const timeOrNull = (v: unknown): v is string | null => v === null || (typeof v === 'string' && TIME.test(v));
@@ -60,6 +133,7 @@ export async function handlePush(
     if (!(await vapidReady(env))) return { res: json(404, { error: 'not set up' }) };
     return { res: json(200, { key: env.VAPID_PUBLIC }) };
   }
+  if (path === '/api/push/schedule' && method === 'PUT') return putSchedule(request, db, url, user);
   const known =
     (path === '/api/push' && (method === 'PUT' || method === 'DELETE')) ||
     ((path === '/api/push/get' || path === '/api/push/test') && method === 'POST');
@@ -83,6 +157,7 @@ export async function handlePush(
               evening: row.evening,
               meals: cleanMeals(readMap(row.meals)) ?? {},
               friends: isFriends(row.friends) ? row.friends : '',
+              work: isLead(Number(row.work)) ? Number(row.work) : null,
             }
           : { sub: null },
       ),
@@ -103,22 +178,25 @@ export async function handlePush(
   if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
   if (method === 'DELETE') {
     await db.prepare('DELETE FROM push WHERE endpoint = ? AND user = ?').bind(endpoint, user).run();
+    await forgetScheduleIfNoPhones(db, user);
     return { res: json(200, { ok: true }) };
   }
   // PUT: switch reminders on (or change their times) for this phone.
   const keys = v.keys,
     meals = cleanMeals(v.meals),
-    friends = v.friends === undefined ? '' : v.friends;
+    friends = v.friends === undefined ? '' : v.friends,
+    work = v.work === undefined ? null : v.work;
   if (
     !meals ||
     !isFriends(friends) ||
+    (work !== null && !isLead(work)) ||
     !isObj(keys) ||
     !(await isPhoneKey(keys.p256dh)) ||
     !isB64u(keys.auth, 16) ||
     !isTz(v.tz) ||
     !timeOrNull(v.morning) ||
     !timeOrNull(v.evening) ||
-    (v.morning === null && v.evening === null && Object.keys(meals).length === 0 && friends === '')
+    (v.morning === null && v.evening === null && Object.keys(meals).length === 0 && friends === '' && work === null)
   )
     return refuse(400, 'bad subscription', 'bad push body');
   const existing = await db
@@ -133,11 +211,13 @@ export async function handlePush(
   // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
   await db
     .prepare(
-      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, t)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
          morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, friends = excluded.friends,
+         work = excluded.work,
+         w_sent = CASE WHEN push.user = excluded.user THEN push.w_sent ELSE NULL END,
          t = excluded.t,
          friends_sent = CASE WHEN push.user = excluded.user THEN push.friends_sent ELSE NULL END,
          meals_sent = CASE WHEN push.user = excluded.user THEN push.meals_sent ELSE NULL END,
@@ -155,6 +235,7 @@ export async function handlePush(
       v.evening,
       JSON.stringify(meals),
       friends,
+      work === null ? null : String(work),
       Date.now(),
     )
     .run();

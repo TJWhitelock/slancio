@@ -67,7 +67,10 @@ export interface Habit {
   t?: 'count' | 'mins';
   /** For a count or minutes: the day's goal. Reaching it counts as done. */
   goal?: number;
+  /** Habits (15 Dec): on chosen days (0 Sunday to 6 Saturday) or a number of times a week. Left out: every day. */
+  when?: HabitWhen;
 }
+export type HabitWhen = { days: number[] } | { times: number };
 export interface Pair {
   t: string;
   b: string;

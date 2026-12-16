@@ -49,6 +49,8 @@ import * as own from './ownedit.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
+import { OFFER_KEY } from './remindoffer.ts';
+import { CHECK_KEY } from './checkthese.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
 import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
@@ -1319,4 +1321,17 @@ export function logCardio(
     r = exCh.tickCardio(d, s, o);
   if (r.ok && !was) buzz(TICK_BUZZ);
   return finish(r, was ? 'Saved' : 'Ticked off');
+}
+
+/** The reminder offer's "No thanks" (16 Dec): hidden for good, on every phone, with Undo. */
+export function noRemindOffer(): void {
+  undoable(['cfg'], 'Hidden', () => {
+    goalsCh.dismissKey(OFFER_KEY, 'no');
+  });
+}
+/** First run phase 2: Today's check of a plan's old defaults, "These are right" (with Undo). */
+export function checkedDefaults(sig: string): void {
+  undoable(['cfg'], 'Hidden', () => {
+    goalsCh.dismissKey(CHECK_KEY, sig);
+  });
 }

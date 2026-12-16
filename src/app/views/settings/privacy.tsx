@@ -55,7 +55,9 @@ export function Privacy(): ReactNode {
         <small>
           For each phone: the reminder times, the phone's time zone, the dates reminders were last sent, and the address
           and encryption keys its push service (Apple, Google, Mozilla or Microsoft, depending on the phone) gave it for
-          notifications. The notification itself says only that it is time to look at your plan. It is encrypted, so the
+          notifications. With a reminder from your plan on (before a workout, or the evening one): the dates and times
+          of your workouts for the next 14 days, and which days still have something left. No names, meals or weights.
+          The notification itself says only which reminder it is, and a workout's start time. It is encrypted, so the
           push service can see that one was sent and when, but not what it says.
         </small>
         <h2>Friends, if you use it</h2>
