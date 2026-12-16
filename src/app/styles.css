@@ -1515,6 +1515,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Reminders (phase 2, 16 Dec): the facts under Pause all, and the line at the foot. */
 .ntffacts{margin:var(--s2) 0 var(--s3);font-size:var(--t-sub)}
 .ntffoot{margin:var(--s4) 0 var(--s3);font-size:var(--t-cap)}
+.ntfquiet{margin:var(--s1) 0 var(--s2);font-size:var(--t-cap)}
 /* Reminders on iPhone (phase 2, 16 Dec): three drawn steps. The drawings are decoration; the words carry the step. */
 .isteps{display:flex;flex-direction:column;gap:var(--s3)}
 .isteps .btns{justify-content:flex-end}

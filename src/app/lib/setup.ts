@@ -375,6 +375,10 @@ const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label === 
 /** The Planner's own blocks: waking, work and bedtime. Today hides them while Planner is off (L2 r1 #2); the schedule
  *  keeps them, so they come back when it is switched on again. */
 export const plannerBlock = (b: Block): boolean => isWake(b) || isBed(b) || isWork(b);
+/** A weekday's waking and bedtime from the Planner's blocks, where it has them (quiet hours read them: remind.ts). */
+export function wakeBed(day: readonly Block[]): { wake?: string; bed?: string } {
+  return { wake: day.find(isWake)?.s || undefined, bed: day.find(isBed)?.s || undefined };
+}
 /** Monday first, as the week is shown. */
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
 const weekendDay = (d: number): boolean => d === 0 || d === 6;
