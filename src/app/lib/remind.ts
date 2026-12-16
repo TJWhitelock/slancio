@@ -10,6 +10,7 @@ import { planOn, timeline } from './dated.ts';
 import { readDay } from './docs.ts';
 import { habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
+import type { Reminders } from './notify.ts';
 
 export type Entry = [at: string, k: 'w' | 'x' | 'o'];
 /** How far ahead the schedule goes (Fable's review): two weeks, so a phone left closed for days still gets them. */
@@ -46,4 +47,20 @@ export function planSchedule(from: string = today()): Entry[] {
     for (const x of items) if (workout(x) && 'done' in x && !x.done && TIME.test(x.t)) out.push([`${d}T${x.t}`, 'w']);
   }
   return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+/** Phase 2 (16 Dec): the most reminders this phone could get on one day of the next `days`, from its switches and the
+ *  plan's schedule: the morning and each meal (not on a day off, as the server sends them), the evening (only on a day
+ *  with something left) and each workout. Friends notifications aren't counted: they come when people do things. */
+export function busiest(r: Reminders, sched: readonly Entry[], from: string = today(), days = DAYS_AHEAD): number {
+  let most = 0;
+  const meals = Object.keys(r.meals).length;
+  for (let i = 0; i < days; i++) {
+    const d = addD(from, i),
+      off = sched.some(([at, k]) => k === 'o' && at === d),
+      left = sched.some(([at, k]) => k === 'x' && at === d),
+      works = r.work ? sched.filter(([at, k]) => k === 'w' && at.startsWith(`${d}T`)).length : 0;
+    most = Math.max(most, (off ? 0 : (r.morning ? 1 : 0) + meals) + (r.evening && left ? 1 : 0) + works);
+  }
+  return most;
 }

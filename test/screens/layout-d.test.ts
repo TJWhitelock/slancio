@@ -108,7 +108,7 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
   it('keeps every shortcut, with Friends now on Feed', () => {
     const want = {
       today: ['This day', 'Plan week'],
-      // The bell only once Friends has loaded with a handle (stage 4): none here.
+      // Search only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
       gym: ['Past workouts', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
@@ -117,7 +117,8 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
     } as const;
     for (const [tab, labels] of Object.entries(want)) {
       setUi({ tab: tab as keyof typeof want });
-      expect(shortcuts(html('TopBar')), tab).toEqual(labels);
+      // The bell first, on every tab (16 Dec).
+      expect(shortcuts(html('TopBar')), tab).toEqual(['Notifications', ...labels]);
     }
   });
 });

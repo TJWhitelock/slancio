@@ -20,7 +20,13 @@ export const doorToday = (now: Date): number => Number(londonDate(now).slice(8, 
  *  to 31 December, a quiet row while doors are left to open (the owner's decision, J-int r1b #6); none from 1 January. */
 /** The Advent row's words now, or null when there's nothing to open (also Today's notice line, 14 Dec). */
 export function adventLine(now: Date): string | null {
-  if (!seasonalOn() || ui.date !== today()) return null;
+  if (ui.date !== today()) return null;
+  return adventNotice(now);
+}
+/** The bell's notice from Slancio (phase 2, 16 Dec): the Advent door's words today, whatever day Today shows. Goes once
+ *  the door is opened, and at the end of the day. */
+export function adventNotice(now: Date): string | null {
+  if (!seasonalOn()) return null;
   const doors = openedDoors(now);
   if (!doors) return null;
   if (seasonOn(now) === 'advent') {

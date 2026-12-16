@@ -53,7 +53,9 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await bell.click();
   await expect(a).toHaveURL(/#friends\/notifications$/);
   await expect(a.locator('#app .navbar h1')).toHaveText('Notifications');
-  await expect(app(a)).toContainText('Nothing new yet.');
+  // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
+  await expect(app(a).locator('.empty[aria-busy]')).toHaveCount(0);
+  await expect(app(a).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(a).toHaveURL(/#feed$/);
   await expect(bell).toBeFocused();
@@ -91,13 +93,16 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
     ).toBeGreaterThanOrEqual(44);
   // Still seen after a reload: no longer shaded, and Approve there.
   await a.reload();
-  await expect(list.locator('li')).toHaveCount(1);
+  await expect(list.locator('li:not(:has(.ntic))')).toHaveCount(1);
   await expect(list.locator('li.new')).toHaveCount(0);
   await list.getByRole('button', { name: 'Approve Sam' }).click();
   await expect(a.locator('#toast')).toContainText('Sam now follows you');
-  await expect(app(a)).toContainText('Nothing new yet.');
-  // The last one answered: the focus goes to the page's heading, not lost (review r1).
-  await expect(a.locator('#app .navbar h1')).toBeFocused();
+  // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
+  await expect(app(a).locator('.empty[aria-busy]')).toHaveCount(0);
+  await expect(app(a).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);
+  // The last one answered: the focus goes to the list (the Advent notice can still be in it, 16 Dec) or, with the list
+  // gone, the page's heading; never lost (review r1).
+  expect(await a.evaluate(() => !!document.activeElement?.matches('#app .navbar h1, #app .ntlist'))).toBe(true);
   // Back on Feed, no dots anywhere.
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(bell).toHaveAccessibleName('Notifications');
@@ -126,7 +131,9 @@ test('at 320px in dark, Notifications fits and its buttons are 44px', async ({ b
   await bar(c)
     .getByRole('button', { name: /^Notifications/ })
     .click();
-  await expect(app(c)).toContainText('Nothing new yet.');
+  // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
+  await expect(app(c).locator('.empty[aria-busy]')).toHaveCount(0);
+  await expect(app(c).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);
   // Once the page has slid in.
   await c.waitForFunction(() => document.getAnimations().length === 0);
   const wide = await c.evaluate(() =>

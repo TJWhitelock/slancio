@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS push (
   friends  TEXT, -- Friends notifications on (stage 4): letters from "rkc" (requests, kudos, comments); none: off
   friends_sent TEXT, -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
   work     TEXT, -- minutes of warning before a workout (15, 30 or 60); none: off
-  w_sent   TEXT -- the start ("YYYY-MM-DDTHH:MM") of the last workout reminded of
+  w_sent   TEXT, -- the start ("YYYY-MM-DDTHH:MM") of the last workout reminded of
+  paused   TEXT -- "Pause all" on this phone: "1" sends it nothing until switched back on; NULL: as set
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 
@@ -35,6 +36,10 @@ CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT 
 -- When the app worked the schedule out (`stamp`, so an older one never replaces it) and when it arrived (`t`: a week
 -- with none stops the evening reminder).
 CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER);
+-- Reminders sent, for the bell (phase 2, 16 Dec): kind, the workout's start or the day (`ref`), when it was sent
+-- (`at`, ms) and a workout's time (`a`). One row per reminder, however many phones got it; kept 2 days.
+CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT,
+  PRIMARY KEY (user, k, ref));
 
 -- Which delete or restore each person is on (0, with no row, until their first). The account name handed to the app
 -- changes with it, so a phone's copy from before can't be saved over the account (src/worker/gen.ts). Kept after a

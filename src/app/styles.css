@@ -1512,3 +1512,15 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .seg.days7{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
 .seg.days7.thumb::before{display:none}
 .seg.days7 button.on{background:var(--surface)}
+/* Reminders (phase 2, 16 Dec): the facts under Pause all, and the line at the foot. */
+.ntffacts{margin:var(--s2) 0 var(--s3);font-size:var(--t-sub)}
+.ntffoot{margin:var(--s4) 0 var(--s3);font-size:var(--t-cap)}
+/* Reminders on iPhone (phase 2, 16 Dec): three drawn steps. The drawings are decoration; the words carry the step. */
+.isteps{display:flex;flex-direction:column;gap:var(--s3)}
+.isteps .btns{justify-content:flex-end}
+.ipic{width:100%;max-width:340px;height:auto;align-self:center}
+.ip-bg{fill:#1c1b1f}.ip-menu{fill:#3a3840}.ip-bar{fill:#2c2a30}.ip-hl{fill:none;stroke:#f2b705;stroke-width:3}
+.ip-ring{fill:none;stroke:#f2b705;stroke-width:3}.ip-t{fill:#eee;font-size:14px;font-family:system-ui,sans-serif}
+.ip-s{fill:#eee;font-size:11px;font-family:system-ui,sans-serif}.ip-app{fill:#55525a}.ip-slancio{fill:var(--accent)}
+.ip-on{fill:#34c759}.ip-knob{fill:#fff}
+.ntnote{margin:var(--s2) 0;font-size:var(--t-sub);color:var(--ink2)}

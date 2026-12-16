@@ -11,6 +11,7 @@ import {
   localNow,
   quietNow,
   runReminders,
+  purgeRemind,
   sendFriendPush,
   type Sub,
   workDue,
@@ -69,7 +70,7 @@ beforeEach(() => {
   sent.length = 0;
   reply = 201;
   sqlite.exec('DELETE FROM push');
-  for (const t of ['remind', 'remind_stamp'])
+  for (const t of ['remind', 'remind_stamp', 'sent'])
     try {
       sqlite.exec(`DELETE FROM ${t}`);
     } catch {
@@ -324,6 +325,7 @@ describe('the reminders API', () => {
       meals: {},
       friends: '',
       work: null,
+      paused: false,
     });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
     // Someone else can't delete it, or send to it.
@@ -337,10 +339,34 @@ describe('the reminders API', () => {
       meals: {},
       friends: '',
       work: null,
+      paused: false,
     });
     // Its own person can.
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
     expect(JSON.parse((await get(alex)).text)).toEqual({ sub: null });
+  });
+  // Phase 2 (16 Dec, owner): "Pause all" on this phone. Kept on the server; an older app that leaves it out keeps it.
+  it('pauses a phone and reads it back; a save without "paused" keeps it; anything but true or false is refused', async () => {
+    const get = async () =>
+      JSON.parse(
+        (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
+      );
+    const put = (o: Record<string, unknown>) => call('/api/push', { method: 'PUT', jwt: alex, body: sub(o) });
+    expect((await put({ paused: true })).status).toBe(200);
+    expect((await get()).paused).toBe(true);
+    expect((await put({ evening: '21:00' })).status).toBe(200);
+    expect(await get()).toMatchObject({ evening: '21:00', paused: true });
+    expect((await put({ paused: false })).status).toBe(200);
+    expect((await get()).paused).toBe(false);
+    for (const paused of ['true', 1, null]) expect((await put({ paused })).status, String(paused)).toBe(400);
+    // Handed to someone else who signs in on it: not paused for them.
+    await put({ paused: true });
+    await call('/api/push', { method: 'PUT', jwt: sam, body: sub({}) });
+    expect(
+      JSON.parse(
+        (await call('/api/push/get', { method: 'POST', jwt: sam, body: JSON.stringify({ endpoint: FCM }) })).text,
+      ).paused,
+    ).toBe(false);
   });
   it('saves meal reminders alone or with the others, and reads them back', async () => {
     const get = () => call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
@@ -348,7 +374,14 @@ describe('the reminders API', () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, meals }) })).status).toBe(
       200,
     );
-    expect(JSON.parse((await get()).text)).toEqual({ morning: null, evening: null, meals, friends: '', work: null });
+    expect(JSON.parse((await get()).text)).toEqual({
+      morning: null,
+      evening: null,
+      meals,
+      friends: '',
+      work: null,
+      paused: false,
+    });
     // An older app's save (no meals) keeps working, and clears them.
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
     expect(JSON.parse((await get()).text)).toEqual({
@@ -357,6 +390,7 @@ describe('the reminders API', () => {
       meals: {},
       friends: '',
       work: null,
+      paused: false,
     });
   });
   it('hands a phone over to whoever signs in on it next', async () => {
@@ -432,6 +466,54 @@ describe('the scheduled run', () => {
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:00:00Z'))).sent).toBe(0);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:05:00Z'))).sent).toBe(1);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-09T07:31:00Z'))).sent).toBe(1);
+  });
+  it('a paused phone gets nothing: no morning, meal, workout or Friends notification; the test still goes', async () => {
+    await add({ evening: '21:00', meals: { lunch: '12:30' }, work: 15, friends: 'k', paused: true });
+    await call('/api/push/schedule', {
+      method: 'PUT',
+      jwt: alex,
+      body: JSON.stringify({
+        stamp: 1000,
+        items: [
+          ['2026-12-08T18:00', 'w'],
+          ['2026-12-08', 'x'],
+        ],
+      }),
+    });
+    for (const at of ['07:31', '12:31', '17:46', '21:01'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-08T${at}:00Z`))).sent, at).toBe(0);
+    expect(
+      await sendFriendPush(
+        { ...env, DB: db },
+        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        Date.parse('2026-12-08T12:00:00Z'),
+      ),
+    ).toBe(0);
+    expect(
+      (await call('/api/push/test', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).status,
+    ).toBe(200);
+    // Back on, the same switches: each kind comes again (so the zeros above were the pause, not something else).
+    await add({ evening: '21:00', meals: { lunch: '12:30' }, work: 15, friends: 'k', paused: false });
+    await call('/api/push/schedule', {
+      method: 'PUT',
+      jwt: alex,
+      body: JSON.stringify({
+        stamp: 2000,
+        items: [
+          ['2026-12-09T18:00', 'w'],
+          ['2026-12-09', 'x'],
+        ],
+      }),
+    });
+    for (const at of ['07:31', '12:31', '17:46', '21:01'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-09T${at}:00Z`))).sent, at).toBe(1);
+    expect(
+      await sendFriendPush(
+        { ...env, DB: db },
+        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        Date.parse('2026-12-09T12:00:00Z'),
+      ),
+    ).toBe(1);
   });
   it('sends each meal reminder once, saying only which meal', async () => {
     await add({ morning: null, meals: { lunch: '12:30', dinner: '19:00' } });
@@ -695,14 +777,60 @@ describe('before a workout (16 Dec, phase 1)', () => {
     await put([['2026-12-14', 'x']], 2000);
     expect((await run('2026-12-14T21:02:00Z')).sent).toBe(1);
   });
+  // Phase 2 (16 Dec): the bell lists reminders already sent, for 2 days: kind and time only, one row per reminder even
+  // with two phones, only for its own person.
+  const sentList = async (jwt = alex) =>
+    JSON.parse((await call('/api/push/sent', { jwt })).text) as { items: unknown[] };
+  it('the bell: reminders sent are listed for 2 days, kind and time only, once each, to their own person only', async () => {
+    await phone({ morning: '07:30', work: 15 });
+    await call('/api/push', {
+      method: 'PUT',
+      jwt: alex,
+      body: sub({ endpoint: `${FCM}two`, morning: '07:30', work: 15 }),
+    });
+    await put([['2026-12-08T18:00', 'w']]);
+    await run('2026-12-08T07:31:00Z');
+    await run('2026-12-08T17:46:00Z');
+    expect(sent.length).toBe(4); // two phones, two reminders each
+    const items = (await sentList()).items as { k: string; a: string | null; at: number }[];
+    expect(items.map((x) => [x.k, x.a, (x as { title?: string }).title])).toEqual([
+      ['w', '18:00', 'Workout at 18:00'],
+      ['m', null, 'Good morning'],
+    ]);
+    expect(items[0]?.at).toBe(Date.parse('2026-12-08T17:46:00Z'));
+    expect(JSON.stringify(items)).not.toMatch(/endpoint|p256dh|alex/);
+    expect((await sentList(sam)).items).toEqual([]);
+    // Gone after 2 days.
+    await purgeRemind(db, new Date('2026-12-10T17:00:00Z'));
+    expect((await sentList()).items.map((x) => (x as { k: string }).k)).toEqual(['w']);
+    await purgeRemind(db, new Date('2026-12-11T07:00:00Z'));
+    expect((await sentList()).items).toEqual([]);
+    // A push the service refused isn't listed.
+    reply = 410;
+    await call('/api/push', { method: 'PUT', jwt: sam, body: sub({ endpoint: `${FCM}sam`, morning: '07:30' }) });
+    await runReminders({ ...env, DB: db }, new Date('2026-12-09T07:31:00Z'));
+    expect((await sentList(sam)).items).toEqual([]);
+    reply = 201;
+  });
+  it('the last phone gone takes the sent list with it (deleting all data: the test below)', async () => {
+    await phone({ morning: '07:30', work: null });
+    await run('2026-12-08T07:31:00Z');
+    expect((await sentList()).items).toHaveLength(1);
+    await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
+    expect(sqlite.prepare('SELECT * FROM sent').all()).toEqual([]);
+  });
   it('deleting all data deletes the schedule too', async () => {
     // Sam's: Alex's account has already been deleted once in these tests.
     await samPhone();
     await put([['2026-12-08T18:00', 'w']], 1000, sam);
     expect(sqlite.prepare('SELECT * FROM remind').all()).toHaveLength(1);
+    // And the bell's sent list (phase 2).
+    await runReminders({ ...env, DB: db }, new Date('2026-12-08T17:46:00Z'));
+    expect(sqlite.prepare('SELECT * FROM sent').all()).toHaveLength(1);
     expect((await call('/api/docs', { method: 'DELETE', jwt: sam, body: '' })).status).toBe(200);
     expect(sqlite.prepare('SELECT * FROM remind').all()).toEqual([]);
     expect(sqlite.prepare('SELECT * FROM remind_stamp').all()).toEqual([]);
+    expect(sqlite.prepare('SELECT * FROM sent').all()).toEqual([]);
   });
 });
 const base = (): Sub => ({

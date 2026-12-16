@@ -25,7 +25,13 @@ function ticked(): boolean {
 let memo: { v: number; t: string; out: boolean } | null = null;
 export function showRemindOffer(): boolean {
   if (storedCoach().store.dismissed[OFFER_KEY]) return false;
-  if (support() !== 'ok' || typeof Notification === 'undefined' || Notification.permission === 'denied') return false;
+  // An iPhone not yet on the Home Screen gets the card too, with "Show me how" (phase 2, owner's choice 16 Dec).
+  const s = support();
+  if (
+    s === 'unsupported' ||
+    (s === 'ok' && (typeof Notification === 'undefined' || Notification.permission === 'denied'))
+  )
+    return false;
   if (savedReminders().work) return false;
   const v = getVersion(),
     t = today();

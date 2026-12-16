@@ -2,7 +2,7 @@
 // offer card shows. Made-up plan only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
-import { DAYS_AHEAD, planSchedule } from '../../src/app/lib/remind.ts';
+import { busiest, DAYS_AHEAD, planSchedule } from '../../src/app/lib/remind.ts';
 import { needsSend } from '../../src/app/lib/notify.ts';
 import { showRemindOffer } from '../../src/app/lib/remindoffer.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -91,5 +91,48 @@ describe('sending the schedule again', () => {
     for (const s of ['', body, `junk\n${body}`]) expect(needsSend(s, body, at), s).toBe(true);
     // A clock put back: sent again rather than waiting.
     expect(needsSend(stored, body, at - 60_000)).toBe(true);
+  });
+});
+
+// Phase 2 (16 Dec): the Reminders page says how many could come on a busy day, from this phone's switches and the
+// plan's next two weeks. Friends notifications aren't counted (they come when people do things).
+describe('a busy day', () => {
+  const on = {
+    morning: '07:30',
+    evening: '21:00',
+    meals: { lunch: '12:30', dinner: '19:00' },
+    friends: 'rkc',
+    work: 15 as const,
+  };
+  const D = '2026-12-07';
+  it('adds the morning, the meals, the evening on a day with something left, and each workout', () => {
+    const s: [string, 'w' | 'x' | 'o'][] = [
+      [D, 'x'],
+      [`${D}T07:00`, 'w'],
+      [`${D}T18:00`, 'w'],
+      ['2026-12-08', 'o'],
+    ];
+    // 7 Dec: morning + 2 meals + evening + 2 workouts = 6; 8 Dec, a day off: nothing.
+    expect(busiest({ ...on, paused: false }, s, D)).toBe(6);
+    expect(busiest({ ...on, work: null, evening: null, paused: false }, s, D)).toBe(3);
+  });
+  it('is 0 with nothing on, or with only Friends on', () => {
+    expect(busiest({ morning: null, evening: null, meals: {}, friends: 'rk', work: null, paused: false }, [], D)).toBe(
+      0,
+    );
+  });
+  it('a day off is quiet: no morning or meals (and no evening: nothing is left)', () => {
+    expect(busiest({ ...on, paused: false }, [[D, 'o']], D)).toBe(3);
+    expect(
+      busiest(
+        { ...on, paused: false },
+        [
+          [D, 'o'],
+          ['2026-12-08', 'o'],
+        ],
+        D,
+        2,
+      ),
+    ).toBe(0);
   });
 });

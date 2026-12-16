@@ -26,8 +26,8 @@ import { Figures, Hero, subjectKey, subjectOf } from './today/Hero.tsx';
 import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
 import { FinishCard, OldPlanNote } from '../components/Coach.tsx';
-import { AdventCard, adventLine } from './Advent.tsx';
 import { showCheck } from '../lib/checkthese.ts';
+import { support } from '../lib/notify.ts';
 import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
 import { finishCard, oldPlanNote } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
@@ -313,6 +313,24 @@ function CheckCard(): ReactNode {
 /** The offer of a reminder before workouts (16 Dec): once, after the first tick. */
 function RemindOffer(): ReactNode {
   const [busy, setBusy] = useState(false);
+  // An iPhone not yet on the Home Screen (phase 2): the same card, with the steps in place of Turn on.
+  if (support() === 'install')
+    return (
+      <section className="card" aria-labelledby="td-remind">
+        <h2 className="title2" id="td-remind">
+          Want a reminder before your next workout?
+        </h2>
+        <small>On iPhone, reminders work once Slancio is on your Home Screen.</small>
+        <div className="btns">
+          <button type="button" className="btn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'iphoneSteps' })}>
+            Show me how
+          </button>
+          <button type="button" className="btn tonal" onClick={() => A.noRemindOffer()}>
+            No thanks
+          </button>
+        </div>
+      </section>
+    );
   return (
     <section className="card" aria-labelledby="td-remind">
       <h2 className="title2" id="td-remind">
@@ -357,7 +375,6 @@ function Notices(): ReactNode {
     st = goalsState(t),
     c = cfg(),
     rv = review(t, new Date().getHours()),
-    advent = adventLine(new Date()),
     list: { k: string; line: string; card: ReactNode }[] = [];
   if (!st.readOnly && oldPlanNote(st.goals, t, 'today'))
     list.push({ k: 'plan', line: 'A question about your plan’s end date', card: <OldPlanNote where="today" /> });
@@ -376,7 +393,7 @@ function Notices(): ReactNode {
       line: `${rv.title === 'Last week' ? 'Last week’s' : 'Your week’s'} review is ready`,
       card: <WeekReview />,
     });
-  if (advent) list.push({ k: 'advent', line: advent, card: <AdventCard /> });
+  // The Advent door's notice is in the bell now, on every tab (owner, 16 Dec).
   // First run phase 2: a plan made before the set-up flow, with the old starting point still in it.
   if (showCheck().length) list.push({ k: 'check', line: 'Check what was filled in for you', card: <CheckCard /> });
   if (showRemindOffer()) list.push({ k: 'remind', line: 'A reminder before your workouts?', card: <RemindOffer /> });

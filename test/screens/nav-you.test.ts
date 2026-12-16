@@ -102,7 +102,8 @@ describe('the top bar', () => {
     } as const;
     for (const [tab, labels] of Object.entries(want)) {
       setUi({ tab: tab as keyof typeof want });
-      expect(shortcuts(html('TopBar')), tab).toEqual(labels);
+      // The bell first, on every tab (16 Dec).
+      expect(shortcuts(html('TopBar')), tab).toEqual(['Notifications', ...labels]);
     }
   });
   it('leaves out Plan week without the Planner (Today then has only This day), and the ideas and list while meal suggestions are off', () => {
@@ -111,9 +112,9 @@ describe('the top bar', () => {
       c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });
-    expect(shortcuts(html('TopBar'))).toEqual(['This day']);
+    expect(shortcuts(html('TopBar'))).toEqual(['Notifications', 'This day']);
     setUi({ tab: 'food' });
-    expect(shortcuts(html('TopBar'))).toEqual([]);
+    expect(shortcuts(html('TopBar'))).toEqual(['Notifications']);
   });
 });
 

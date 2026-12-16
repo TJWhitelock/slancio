@@ -155,8 +155,26 @@ test('reminders: blocked notifications and browsers that can’t, say what to do
   });
   await ios.reload();
   await reminders(ios);
-  await expect(ios.getByText(/only work once Slancio is on your Home Screen/)).toBeVisible();
+  await expect(ios.getByText(/reminders work once Slancio is on your Home Screen/)).toBeVisible();
   await expect(ios.getByRole('switch', { name: 'Morning reminder' })).toHaveCount(0);
+  // Phase 2 (16 Dec): "Show me how", three steps in words (the drawings are decoration), Back and Next, then Done.
+  await ios.getByRole('button', { name: 'Show me how' }).click();
+  const sheet = ios.locator('#sheet');
+  await expect(sheet.getByText('Step 1 of 3: Share')).toBeVisible();
+  await expect(sheet).toContainText('tap the three dots');
+  await expect(sheet.locator('svg.ipic')).toHaveAttribute('aria-hidden', 'true');
+  await sheet.getByRole('button', { name: 'Next' }).click();
+  await expect(sheet.getByText('Step 2 of 3: Add to Home Screen')).toBeVisible();
+  await expect(sheet).toContainText('Open as Web App');
+  await sheet.getByRole('button', { name: 'Back' }).click();
+  await expect(sheet.getByText('Step 1 of 3: Share')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Next' }).click();
+  await sheet.getByRole('button', { name: 'Next' }).click();
+  await expect(sheet.getByText('Step 3 of 3: Open from your Home Screen')).toBeVisible();
+  for (const b of await sheet.locator('.isteps .btn').all())
+    expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await sheet.locator('.isteps').getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toHaveCount(0);
   await ios.context().close();
 });
 
@@ -341,5 +359,70 @@ test('a browser with no reminders on still sends the schedule when the app opens
   await expect.poll(() => schedule.length, { timeout: 15000 }).toBeGreaterThan(0);
   const items = JSON.parse(schedule[0] ?? '{}').items as [string, string][];
   expect(items.every(([, k]) => ['w', 'x', 'o'].includes(k))).toBe(true);
+  await page.context().close();
+});
+
+// Phase 2 (16 Dec): "Pause all" at the top, one tap, kept on the server for this phone; how many could come on a
+// busy day; and a line saying reminders can arrive late. Made-up plan only.
+test('Pause all: one tap stops everything on this phone and is kept; the page says how many could come', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifypause@example.com');
+  // Nothing on: no Pause all yet.
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  await expect(page.getByRole('switch', { name: 'Pause all on this phone' })).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders saved.' })).toBeVisible();
+  await expect(page.locator('.ntffacts')).toHaveText(
+    /^Up to (one|two|three|four|five|six|seven|eight|nine|\d+) reminders? on a busy day\.$/,
+  );
+  await expect(page.locator('.ntffoot')).toHaveText('Reminders can arrive late, or not at all.');
+  // Pause: sent to the server, said, and kept after a reload.
+  const pause = page.getByRole('switch', { name: 'Pause all on this phone' });
+  const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await pause.click();
+  expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ paused: true, morning: '07:30' });
+  await expect(page.getByRole('status').filter({ hasText: 'Paused on this phone.' })).toBeVisible();
+  await expect(page.locator('.ntffacts')).toHaveText(
+    'Paused: no reminders or Friends notifications come to this phone.',
+  );
+  // The settings below stay as they were.
+  await expect(page.getByRole('switch', { name: 'Morning reminder' })).toHaveAttribute('aria-checked', 'true');
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Pause all on this phone' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('switch', { name: 'Pause all on this phone' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders are back on.' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Pause all on this phone' })).toHaveAttribute('aria-checked', 'false');
+  // The switch is 44px or more to tap.
+  expect(
+    (await page.getByRole('switch', { name: 'Pause all on this phone' }).boundingBox())?.height ?? 0,
+  ).toBeGreaterThanOrEqual(44);
+  await page.context().close();
+});
+
+// Phase 2 (16 Dec, owner's choice): on an iPhone not yet on the Home Screen the offer still shows, with "Show me how"
+// in place of Turn on.
+test('the offer on an iPhone not on the Home Screen: Show me how opens the steps', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'remindofferios@example.com', {
+    ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  });
+  await page.addInitScript(() => {
+    delete (window as unknown as Record<string, unknown>).PushManager;
+  });
+  await page.reload();
+  await toTab(page, 'Today');
+  await page.locator('#app li.row button.rowbtn[aria-pressed="false"]').first().click();
+  await openNotices(page);
+  const card = page.getByRole('heading', { name: 'Want a reminder before your next workout?' });
+  await expect(card).toBeVisible();
+  const box = page.locator('section.card', { has: card });
+  await expect(box.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
+  await box.getByRole('button', { name: 'Show me how' }).click();
+  await expect(page.locator('#sheet').getByText('Step 1 of 3: Share')).toBeVisible();
   await page.context().close();
 });
