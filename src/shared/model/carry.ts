@@ -61,7 +61,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 15;
+export const FMT = 16;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -75,7 +75,8 @@ export const FMT_I = 1,
   FMT_SEX = 12,
   FMT_FESTIVE = 13,
   FMT_FLOW = 14,
-  FMT_WHEN = 15;
+  FMT_WHEN = 15,
+  FMT_UNITS = 16;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -122,6 +123,8 @@ export const OWNED: readonly Owned[] = [
   set('tint', FMT_TINT),
   set('sex', FMT_SEX),
   set('festive', FMT_FESTIVE),
+  // Settings → Units (16 Dec): an older app keeps them when it saves.
+  set('units', FMT_UNITS),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and

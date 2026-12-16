@@ -1,6 +1,8 @@
 // What a tap does: each action makes a change (in changes/) to the day on screen, then handles the screen:
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
+import { fmtDist, fmtWeight, unitsNow } from './units.ts';
+import type { Units } from '../../shared/model/types.ts';
 import type { MealPrefs, Rotation } from '../../shared/model/rotations.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
@@ -402,17 +404,21 @@ export function logWeight(raw: string, d = date()): void {
   }
   const v = num(raw);
   if (v == null || !(v > 20 && v < 300)) {
-    fail(WEIGHT_RANGE, 'weighlog');
+    fail(weightRange(), 'weighlog');
     return;
   }
   clearFail();
   day.setWeight(d, v);
 }
 /** Saves the weigh-in sheet for day `d`: a weight between 20 and 300 kg, or says what's wrong and keeps it open. */
-const WEIGHT_RANGE = 'Enter your weight in kg: more than 20 and less than 300.';
+// In the person's units (Settings → Units, 16 Dec).
+const weightRange = (): string => {
+  const w = (kg: number): string => (unitsNow().w === 'kg' ? `${kg} kg` : fmtWeight(kg));
+  return `Enter your weight: more than ${w(20)} and less than ${w(300)}.`;
+};
 export function saveWeighIn(d: string, v: number | null): void {
   if (v == null || !(v > 20 && v < 300)) {
-    fail(WEIGHT_RANGE);
+    fail(weightRange());
     return;
   }
   day.setWeight(d, v);
@@ -885,6 +891,7 @@ export function saveExam(name: string, date: string, shown?: string): void {
   if (cfg().settings.exam !== was) goalsCh.followExam();
 }
 export const savePlan = (start: string, weeks: number): void => plan.savePlan(start, weeks);
+export const setUnits = (u: Units): void => plan.setUnits(u);
 export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
 export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
@@ -1306,7 +1313,7 @@ export function logCardio(
     return false;
   }
   if ((o.mins != null && !(o.mins >= 1 && o.mins <= 1440)) || (o.km != null && !(o.km > 0 && o.km <= 500))) {
-    fail('Enter minutes from 1 to 1440 and km up to 500.');
+    fail(`Enter minutes from 1 to 1440 and a distance up to ${fmtDist(500)}.`);
     return false;
   }
   if (o.at && !cleanTime(o.at)) {

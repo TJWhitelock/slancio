@@ -114,6 +114,14 @@ export interface Track {
   /** Calories shown beside protein. Off is protein-only: no calorie numbers or target anywhere. */
   kcal: boolean;
 }
+/** Body weight in kg, stone and pounds or pounds; height in cm or feet and inches; distance in km or miles; waist and
+ *  hips in cm or inches. */
+export interface Units {
+  w: 'kg' | 'st' | 'lb';
+  h: 'cm' | 'ft';
+  d: 'km' | 'mi';
+  m: 'cm' | 'in';
+}
 export interface Settings extends Record<NumSetting, number> {
   start: string;
   exam: string;
@@ -125,6 +133,8 @@ export interface Settings extends Record<NumSetting, number> {
   look: Look;
   /** When on, a light palette turns into its dark partner while the phone is in dark mode. */
   matchPhone: boolean;
+  /** Units the app shows and asks in (16 Dec: Settings → Units). Data stays in kg, cm and km; left out is metric. */
+  units?: Units;
   /** The programme the workouts came from (its id), or '' for the person's own, and the answers it was built with. */
   prog: string;
   progLen: 30 | 45 | 60;

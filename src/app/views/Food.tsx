@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { fmtWeight, fmtWeightChange } from '../lib/units.ts';
 import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
 import { SLOTS } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
@@ -82,7 +83,7 @@ function BodyCard(): ReactNode {
       </div>
       <div className="surf bodycard">
         <div className="lbl">
-          <span className="what num">{now != null ? `${now} kg` : 'No weigh-ins yet'}</span>
+          <span className="what num">{now != null ? fmtWeight(now) : 'No weigh-ins yet'}</span>
           {now != null ? (
             <small className="num">
               {stale && when
@@ -91,7 +92,7 @@ function BodyCard(): ReactNode {
                   ? 'Average of your last 4 weigh-ins'
                   : '7-day average'}
               {change != null && !stale
-                ? ` · ${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change)} kg in 4 weeks`
+                ? ` · ${change > 0 ? '+' : change < 0 ? '−' : '±'}${fmtWeightChange(change)} in 4 weeks`
                 : ''}
             </small>
           ) : null}

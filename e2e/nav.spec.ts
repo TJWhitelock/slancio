@@ -207,7 +207,7 @@ test('Settings is a layer over You: focus goes in, and Back or Escape close it w
   await page.context().close();
 });
 
-test('old links open the right tab', async ({ browser, baseURL }) => {
+test('old links open the right tab inside the app; a fresh start opens on Today', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   for (const [hash, tab, h1] of [
@@ -219,20 +219,25 @@ test('old links open the right tab', async ({ browser, baseURL }) => {
     ['#feed', 'Feed', 'Home'],
     ['#home', 'Today', 'Home'],
   ] as const) {
-    // A fresh start from the link, and the same link followed inside the app.
+    // A fresh start from a tab's link opens on Today (owner, 16 Dec: a new tab offered #study every time); the same
+    // link followed inside the app opens its tab.
     await page.goto('about:blank');
     await page.goto(`/${hash}`);
-    await expect(current(page), hash).toHaveText(tab);
+    await expect(current(page), hash).toHaveText('Today');
     // Today says its day (combined review, 14 Dec).
     await expect(
-      tab === 'Today'
-        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
-        : title(page, h1),
+      page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ }),
       hash,
     ).toBeVisible();
     await page.goto('/#study');
     await page.goto(`/${hash}`);
     await expect(current(page), `${hash} in the app`).toHaveText(tab);
+    await expect(
+      tab === 'Today'
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        : title(page, h1),
+      `${hash} in the app`,
+    ).toBeVisible();
   }
   expect(page.url()).toMatch(/#today$/);
   await page.goto('/#more');

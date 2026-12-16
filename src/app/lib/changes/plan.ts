@@ -1,4 +1,8 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
+import type { Units } from '../../../shared/model/types.ts';
+import { cleanUnits } from '../../../shared/model/validate.ts';
+import { METRIC } from '../units.ts';
+
 import { addD, num, today, uid } from '../../../shared/model/dates.ts';
 import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
@@ -137,6 +141,15 @@ export function setAppearance(a: { look: Look; matchPhone: boolean; tint?: Tint 
   s.matchPhone = a.matchPhone === true;
   if (tint) s.tint = tint;
   else delete s.tint;
+  save('cfg');
+}
+/** Settings → Units (16 Dec): how the app shows and asks weights, heights, distances and measurements. Not dated: data
+ *  stays in kg, cm and km, so this only changes how it reads. */
+export function setUnits(u: Units): void {
+  const s = cfg().settings,
+    v = cleanUnits(u);
+  if (!v || JSON.stringify(s.units ?? METRIC) === JSON.stringify(v)) return;
+  s.units = v;
   save('cfg');
 }
 export function setTaper(on: boolean): void {

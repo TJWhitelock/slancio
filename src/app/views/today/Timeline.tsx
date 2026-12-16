@@ -1,6 +1,7 @@
 // Today's schedule as a timeline: a time column, a tick (or a dot for notes), the title with a line under it, and the
 // row's "···" menu. Done rows stay where they are, ticked and dimmed. On today, a line marks now. Row is also used by
 // the Study tab.
+import { fmtDist, inDist } from '../../lib/units.ts';
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -723,7 +724,7 @@ function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
 }
 /** What a cardio tick logged: "32 min · 5 km". */
 const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>
-  line(x.log?.mins ? `${x.log.mins} min` : '', x.log?.km ? `${x.log.km} km` : '');
+  line(x.log?.mins ? `${x.log.mins} min` : '', x.log?.km ? fmtDist(x.log.km) : '');
 
 /**
  * A cardio session (Phase L3, from the L4 cardio plan): a tick, as the owner decided (runs live in Strava), at its
@@ -743,7 +744,9 @@ function CardioRow({ x, d, cls }: { x: Extract<Item, { k: 'cardio' }>; d: string
       onMenu={() => openSheet({ k: 'cardioLog', d, id: x.id })}
       label={cardioName(x)}
       at={x.t}
-      sub={(x.done ? cardioDone(x) : line(s?.desc, x.t && x.e ? `${x.t}–${x.e}` : '')) || undefined}
+      sub={
+        (x.done ? cardioDone(x) : line(s?.desc ? inDist(s.desc) : '', x.t && x.e ? `${x.t}–${x.e}` : '')) || undefined
+      }
       area="train"
       className={cls.trim() || undefined}
       swipe={{ tick: { on: x.done, act: tap }, acts: [] }}

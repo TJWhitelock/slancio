@@ -81,10 +81,10 @@ describe('Nutrition (14 Dec)', () => {
       });
     // Five weeks ago: still shown, with when.
     at({ [addD(DAY, -35)]: 71 });
-    expect(text(html('Food'))).toContain('71 kg Last weighed');
+    expect(text(html('Food'))).toContain('71.0 kg Last weighed');
     // 25 days ago: the value with when, not "7-day average".
     at({ [addD(DAY, -25)]: 71 });
-    expect(text(html('Food'))).toMatch(/71 kg Last weighed/);
+    expect(text(html('Food'))).toMatch(/71.0 kg Last weighed/);
     expect(text(html('Food'))).not.toContain('7-day average');
     // Two days apart: no "in 4 weeks".
     at({ [addD(DAY, -2)]: 71, [DAY]: 70.5 });

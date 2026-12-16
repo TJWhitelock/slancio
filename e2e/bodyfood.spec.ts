@@ -85,6 +85,34 @@ test('Activity minutes (16 Dec): brisk walking off Today, a weekly card on Exerc
   await page.context().close();
 });
 
+test('Settings → Units (16 Dec): stone and pounds in the weigh-in, Trends and the Body log; inches for waist', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'unitsset@example.com');
+  await openSettings(page);
+  const row = page.getByRole('button', { name: /^Units/ });
+  await expect(row).toContainText('Metric');
+  await row.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Units' })).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Weight' }).getByRole('radio', { name: 'st and lb' }).click();
+  await page.getByRole('radiogroup', { name: 'Waist and hips' }).getByRole('radio', { name: 'inches' }).click();
+  await expect(page.getByText('12 st 8 lb')).toBeVisible();
+  // The weigh-in asks in stone and pounds, and saves kg underneath.
+  await weighToday(page);
+  const sheet = page.locator('#sheet');
+  await sheet.getByLabel('Weight, stone').fill('11');
+  await sheet.getByLabel('Pounds').fill('0');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' })).toContainText('11 st 0 lb');
+  // The Body log: waist and hips in inches.
+  await page.goto('/#you/body');
+  await expect(page.getByLabel('Waist (in)')).toBeVisible();
+  await page.context().close();
+});
+
 test('weigh-ins, body measurements and calories each have a switch', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'switches@example.com');
@@ -186,7 +214,7 @@ test('one weigh-in sheet, from Today and from You', async ({ browser, baseURL })
   await box.fill('');
   await expect(sheet.getByRole('button', { name: '+0.1 kg' })).toBeDisabled();
   await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(sheet.getByRole('alert')).toContainText('more than 20 and less than 300');
+  await expect(sheet.getByRole('alert')).toContainText('more than 20 kg and less than 300 kg');
   await box.fill('725');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet.getByRole('alert')).toHaveCount(1); // said once
