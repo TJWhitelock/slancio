@@ -1,4 +1,5 @@
-// Settings: reminder notifications on this phone, in the morning, the evening and at meals chosen.
+// Settings: reminder notifications on this phone: before a workout (from the plan, 16 Dec), in the morning, the
+// evening (only on days with something left) and at meals chosen.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { TimeField } from '../../components/pickers.tsx';
 import {
@@ -6,6 +7,7 @@ import {
   EVENING,
   type FriendSwitch,
   friendsOf,
+  LEADS,
   loadReminders,
   MEAL_AT,
   type MealSlot,
@@ -19,6 +21,7 @@ import {
   watchReminders,
 } from '../../lib/notify.ts';
 import { toast } from '../../lib/ui.ts';
+import { RadioGrid } from '../../components/ui.tsx';
 
 import { NavBar } from '../../components/NavBar.tsx';
 
@@ -32,9 +35,9 @@ const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   error: 'Couldn’t reach Slancio to check your reminders. Check your signal and try again.',
 };
 
-const ROWS: { k: 'morning' | 'evening'; t: string; d: string; at: string }[] = [
+const ROWS: { k: 'morning' | 'evening'; t: string; d: string; at: string; when?: string }[] = [
   { k: 'morning', t: 'Morning', d: 'Your plan for today is ready', at: MORNING },
-  { k: 'evening', t: 'Evening', d: 'A minute to tick off today?', at: EVENING },
+  { k: 'evening', t: 'Evening', d: 'A minute to tick off today?', at: EVENING, when: 'Only if something is left' },
 ];
 /** Meal reminders: the notification says only which meal it is. */
 const MEALS: { k: MealSlot; t: string; d: string }[] = [
@@ -48,7 +51,7 @@ const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders =>
   const meals = { ...r.meals };
   if (at) meals[slot] = at;
   else delete meals[slot];
-  return { morning: r.morning, evening: r.evening, meals, friends: r.friends };
+  return { ...r, meals };
 };
 /** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
 const FRIENDS: { k: FriendSwitch; t: string; d: string }[] = [
@@ -153,6 +156,38 @@ export function Notify(): ReactNode {
         ) : null}
         {ready ? (
           <div className={checking ? 'checking' : undefined} inert={checking}>
+            <h2 className="over" id="ntf-plan">
+              Your plan
+            </h2>
+            <ul className="rows" aria-labelledby="ntf-plan">
+              <li className="row ntf">
+                <button
+                  type="button"
+                  className="rowbtn"
+                  role="switch"
+                  aria-checked={!!ready.work}
+                  aria-labelledby="ntf-work"
+                  aria-describedby="ntf-work-d"
+                  aria-busy={busy}
+                  onClick={() => void save({ ...ready, work: ready.work ? null : 15 })}
+                >
+                  <span className="lbl">
+                    <b id="ntf-work">Before a workout</b>
+                    <small id="ntf-work-d">“Workout at 18:00”</small>
+                  </span>
+                  <span className={`switch${ready.work ? ' on' : ''}`} aria-hidden="true" />
+                </button>
+                {ready.work ? (
+                  <RadioGrid
+                    label="How long before"
+                    className="seg tap"
+                    items={LEADS.map((v) => ({ v, l: `${v} min` }))}
+                    value={ready.work}
+                    onPick={(v) => void save({ ...ready, work: v })}
+                  />
+                ) : null}
+              </li>
+            </ul>
             <h2 className="over" id="ntf-day">
               Your day
             </h2>
@@ -173,7 +208,9 @@ export function Notify(): ReactNode {
                     >
                       <span className="lbl">
                         <b id={`ntf-${r.k}`}>{r.t} reminder</b>
-                        <small id={`ntf-${r.k}-d`}>“{r.d}”</small>
+                        <small id={`ntf-${r.k}-d`}>
+                          “{r.d}”{r.when ? ` ${r.when}.` : ''}
+                        </small>
                       </span>
                       <span className={`switch${at ? ' on' : ''}`} aria-hidden="true" />
                     </button>

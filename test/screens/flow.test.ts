@@ -1,6 +1,7 @@
 // First run phase 1 (owner's decisions, 15 Dec 16:29; Fable's first-run review): one set-up flow after About you, in
 // the order Exercise → Nutrition → Study → Your week, with nothing chosen for the person. Made-up people only.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { proteinWeek } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -83,28 +84,67 @@ describe('Exercise', () => {
     d.place = 'home';
     expect(F.exProblem(d)).toBe('Choose your experience');
     d.level = 'new';
-    expect(F.exProblem(d)).toBe('Choose the suggested split or build your own');
+    // What you want from lifting (16 Dec), asked as Train asks it.
+    expect(F.exProblem(d)).toBe('Choose what you want from training');
+    d.aim = 'general';
+    expect(F.exProblem(d)).toBe('Choose a split or build your own');
     expect(F.suggested(d)).not.toBeNull();
     d.split = 'own';
     expect(F.exProblem(d)).toBeNull();
   });
   it('steps only when chosen, then with a goal', () => {
-    const d = { ...F.exDraft(), lifts: 2, place: 'gym' as const, level: 'some' as const, split: 'own' as const };
+    const d = {
+      ...F.exDraft(),
+      lifts: 2,
+      place: 'gym' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+      split: 'own' as const,
+    };
     d.steps = 'yes';
     expect(F.exProblem(d)).toBe('Choose a daily step goal');
     d.stepGoal = 7500;
     expect(F.exProblem(d)).toBeNull();
   });
   it('saves the split chosen and moves on to Nutrition; no steps unless chosen', () => {
-    const d = { ...F.exDraft(), lifts: 3, place: 'gym' as const, level: 'some' as const };
+    const d = { ...F.exDraft(), lifts: 3, place: 'gym' as const, level: 'some' as const, aim: 'general' as const };
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', d)).toBeNull();
     expect((cfg().exercise as { split?: { id: string } } | undefined)?.split?.id).toBe(d.split);
     expect(cfg().settings.show.steps).toBe(false);
     expect(F.flowAt()).toBe('diet');
   });
+  it('Extra glute work: saved with the split as plan version 2, the hip thrust in its workouts, and in the answers', () => {
+    const d = {
+      ...F.exDraft(),
+      lifts: 2,
+      place: 'gym' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+      glutes: true,
+      split: 'fb2' as const,
+    };
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(cfg().exercise).toMatchObject({ v: 2, split: { id: 'fb2', glutes: true } });
+    expect(Object.values(cfg().workouts).some((w) => w.items.some((e) => e.id === 'hipthrust'))).toBe(true);
+    expect((cfg().trainer as { glutes?: boolean } | undefined)?.glutes).toBe(true);
+  });
+  it('Full body 1 from set-up is saved as plan version 2', () => {
+    const d = { ...F.exDraft(), lifts: 1, place: 'gym' as const, level: 'some' as const, aim: 'general' as const };
+    d.split = F.suggested(d);
+    expect(d.split).toBe('fb1');
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(cfg().exercise).toMatchObject({ v: 2, split: { id: 'fb1' } });
+  });
   it('steps chosen: the goal and its habit row', () => {
-    const d = { ...F.exDraft(), lifts: 2, place: 'home' as const, level: 'new' as const, split: 'own' as const };
+    const d = {
+      ...F.exDraft(),
+      lifts: 2,
+      place: 'home' as const,
+      level: 'new' as const,
+      aim: 'general' as const,
+      split: 'own' as const,
+    };
     expect(F.saveArea('exercise', { ...d, steps: 'yes', stepGoal: 10000 })).toBeNull();
     expect(cfg().settings.steps).toBe(10000);
     expect(cfg().settings.show.steps).toBe(true);
@@ -186,11 +226,11 @@ describe('Study', () => {
     d.name = 'Course A';
     expect(F.studyProblem(d)).toBe('Choose a daily or weekly target');
     d.target = 'weekly';
-    expect(F.studyProblem(d)).toBe('Enter your hours a week');
+    expect(F.studyProblem(d)).toBe('Enter your study time a week');
     d.hours = 6;
     expect(F.studyProblem(d)).toBeNull();
     d.target = 'daily';
-    expect(F.studyProblem(d)).toBe('Enter your minutes a study day');
+    expect(F.studyProblem(d)).toBe('Enter your study time a day');
     d.mins = 45;
     expect(F.studyProblem(d)).toBe('Choose the days you study');
   });
@@ -303,5 +343,78 @@ describe('review fixes (15 Dec)', () => {
   it('a profile file never carries the flow', () => {
     const prof = JSON.parse(files.profileText('2026-12-15')) as { docs: { cfg: { data: Cfg } } };
     expect('flow' in (prof.docs.cfg.data.settings.setup ?? {})).toBe(false);
+  });
+});
+
+describe('phase 2 (15 Dec)', () => {
+  beforeEach(() => fresh());
+  it('a new plan has no starter meals, meal rotation or exam taper', () => {
+    expect(Object.values(cfg().meals).map((x) => x.length)).toEqual([0, 0, 0, 0]);
+    for (const day of Object.values(cfg().picks)) expect(day).toEqual({});
+    expect(cfg().settings.taper).toBe(false);
+  });
+  it.each(
+    [1, 2, 3, 4, 5, 6].flatMap((n) =>
+      (['new', 'some'] as const).flatMap((level) =>
+        (['home', 'gym'] as const).map((place) => [n, level, place] as const),
+      ),
+    ),
+  )('I’ll build my own: your own split from the suggestion, as many days as asked (%i, %s, %s)', (n, level, place) => {
+    const d = { ...F.exDraft(), lifts: n, place, level, aim: 'general' as const, split: 'own' as const };
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const p = (cfg().exercise ?? {}) as { split?: { id: string }; own?: { days: unknown[] } };
+    expect(p.split?.id).toBe('own');
+    expect(p.own?.days).toHaveLength(n);
+    expect(cfg().settings.lifts).toBe(n);
+    expect(cfg().order).toHaveLength(n);
+    expect(new Set(cfg().order).size).toBe(n);
+  });
+});
+
+describe('answers in the flow count from the plan’s start', () => {
+  it('a protein target answered mid-week is the whole week’s', async () => {
+    vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+    await fresh();
+    expect(
+      F.saveArea('diet', {
+        ...F.dietDraft(),
+        diet: 'any',
+        allergens: [],
+        food: 'meals',
+        targets: 'own',
+        kcal: 2000,
+        protein: 110,
+      }),
+    ).toBeNull();
+    expect(proteinWeek('2026-12-16').target).toBe(110);
+    vi.useRealTimers();
+  });
+});
+
+describe('every split for the days asked for (owner, 16 Dec)', () => {
+  beforeEach(() => fresh());
+  it('3 a week offers Full body 3 (suggested), Upper, lower, full body and Push, pull, legs; any can be chosen', () => {
+    const d = { ...F.exDraft(), lifts: 3, place: 'gym' as const, level: 'some' as const, aim: 'general' as const };
+    expect(F.splitChoices(d)).toEqual(['fb3', 'ulfb3', 'ppl3']);
+    // Not offered to new lifters ("once you know the lifts").
+    expect(F.splitChoices({ ...d, level: 'new' })).toEqual(['fb3', 'ppl3']);
+    expect(F.exProblem({ ...d, split: 'ppl3' })).toBeNull();
+    expect(F.saveArea('exercise', { ...d, split: 'ppl3' })).toBeNull();
+    expect((cfg().exercise as { split?: { id: string } }).split?.id).toBe('ppl3');
+  });
+  it('a split not on offer is refused; a new lifter isn’t offered one marked not for beginners', () => {
+    const d = { ...F.exDraft(), lifts: 6, place: 'gym' as const, level: 'new' as const, aim: 'general' as const };
+    for (const k of F.splitChoices(d).slice(1)) expect(F.exProblem({ ...d, split: k })).toBeNull();
+    expect(F.exProblem({ ...d, split: 'fb2' })).toBe('Choose a split or build your own');
+  });
+});
+
+describe('units (owner, 16 Dec)', () => {
+  it('feet and inches, stone and pounds, as cm and kg', () => {
+    expect(F.fromFeet(5, 10)).toBe(177.8);
+    expect(F.fromFeet(6, 0)).toBe(182.9);
+    expect(F.fromStone(12, 8)).toBe(79.8);
+    expect(F.fromFeet(null, null)).toBeNull();
+    expect(F.fromStone(0, 0)).toBeNull();
   });
 });

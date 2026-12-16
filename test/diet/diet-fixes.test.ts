@@ -253,6 +253,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       // The first run's follow-ups: the set-up's history entries.
       'setup.past',
       'setup.flow',
+      'habit.when',
     ]);
     // Without carrying, the older save would read as Vegetarian and lose the reminders.
     expect(cleanCfg(old).settings.diet).toBe('vegetarian');

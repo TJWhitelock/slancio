@@ -8,7 +8,7 @@ import { addD, dayFull, dow, today, wkStart } from '../../../shared/model/dates.
 import { isWorkBlock, workBlocks, type WorkHours } from '../../../shared/model/work.ts';
 import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
-import { cleanAnswers } from '../../../shared/model/trainer.ts';
+import { cleanAnswers, recommend, type SplitCard } from '../../../shared/model/trainer.ts';
 import { SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
@@ -112,13 +112,18 @@ function useAnswers(): [SetupAnswers, SetAnswer, SetAll] {
   return [a, set, setA];
 }
 
+/** The one-line facts of a split, as set-up's picker shows them. */
+const factLine = (c: SplitCard | undefined): string =>
+  c ? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min` : '';
 /** Phase L4, the split picker in set-up: for 2 to 6 workouts a week, the suggested prebuilt split and the others for
  *  that many days (splits.ts), or the workouts as they are. The trainer below asks more and can choose any split. */
 function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
   const n = Math.round(a.lifts);
-  if (n < 2 || n > 6) return null;
+  if (n < 1 || n > 6) return null;
+  // As set-up's picker offers them (16 Dec review): one day too, and none marked not for beginners after the first.
   const ta = cleanAnswers({ ...(a.trainer ?? {}), days: n }),
-    ids = splitsForDays(n, ta.level);
+    ids = splitsForDays(n, ta.level).filter((k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew)),
+    cards = recommend(ta).cards;
   return (
     <Field label="Split">
       <ChoiceRows label="Split" className="group">
@@ -126,7 +131,7 @@ function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
           <RowBtn
             key={id}
             title={SPLITS[id].name}
-            meta={`${i === 0 ? 'Suggested · ' : ''}${SPLITS[id].sessions.map((x) => x.name).join(', ')}`}
+            meta={`${i === 0 ? 'Suggested · ' : ''}${factLine(cards.find((c) => c.id === id))}`}
             checked={a.split === id}
             onClick={() => setA((o) => ({ ...o, trainer: ta, split: id, lifts: SPLITS[id].days }))}
           />

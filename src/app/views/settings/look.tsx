@@ -1,15 +1,19 @@
-// Settings: your habits (add, change, remove) and which daily items show on Today.
+// Settings → Habits: your habits (add, change, remove), when each is due and how it has gone lately, the steps target,
+// and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
+// you track beside the other body things.
 import type { ReactNode } from 'react';
+import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
+import { BriskRows } from './areas.tsx';
 import * as A from '../../lib/actions.ts';
 import { EditRow, RowBtn, TickRow } from '../../components/ui.tsx';
 import { stepsValue } from './groups.tsx';
-import { NumRow } from './targets.tsx';
-import { goalText } from '../../lib/habits.ts';
+import { goalText, habitRecent, recentText, whenText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
-import { shownHabit } from '../../lib/dated.ts';
+import { planOn, shownHabit } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
+import type { Habit } from '../../../shared/model/types.ts';
 
 import { NavBar } from '../../components/NavBar.tsx';
 
@@ -22,8 +26,11 @@ export function Look(): ReactNode {
   );
   return (
     <>
-      <NavBar title="Habits and body" />
-      {/* The daily targets for steps and brisk minutes live here (programme review H2: reachable with Exercise off). */}
+      <NavBar title="Habits" />
+      {/* The steps target lives here (programme review H2: reachable with Exercise off). */}
+      {/* Brisk minutes' home is Exercise; with Exercise off they stay here, so they can still be reached (programme
+          review H2, Fable's habits review). */}
+      {s.track.habits && !areaOn('exercise', c) ? <BriskRows /> : null}
       {s.track.habits ? (
         <div className="list group">
           <RowBtn
@@ -34,7 +41,6 @@ export function Look(): ReactNode {
             opener="set-steps"
             onClick={() => openSheet({ k: 'setting', key: 'steps' })}
           />
-          <NumRow k="brisk" />
         </div>
       ) : null}
       <section className="card">
@@ -52,7 +58,8 @@ export function Look(): ReactNode {
                         <span className="sr">Change </span>
                         {h.label}
                       </b>
-                      <small>{[goalText(h) || 'Tick when done', h.sub].filter(Boolean).join('. ')}</small>
+                      <small>{[goalText(h) || 'Tick when done', whenText(h), h.sub].filter(Boolean).join('. ')}</small>
+                      <Recent h={h} />
                     </EditRow>
                   ))}
               </ul>
@@ -71,16 +78,30 @@ export function Look(): ReactNode {
           <small>Daily habits are switched off. Switch them on in What you track to add your own.</small>
         )}
       </section>
-      <section className="card">
-        <h2>Show on Today</h2>
-        <ul className="rows">
-          {c.settings.track.habits
-            ? c.habits.map((x) => shownHabit(today(), x)).map((h) => tg(h.k, h.label, h.sub))
-            : null}
-          {c.settings.track.habits ? tg('brisk', 'Brisk minutes', 'Walking or cardio for your heart') : null}
-          {c.settings.track.weight ? tg('weigh', 'Weigh-in', 'On your weigh-in days') : null}
-        </ul>
-      </section>
+      {c.settings.track.habits && c.habits.length ? (
+        <section className="card">
+          <h2>Show on Today</h2>
+          <ul className="rows">{c.habits.map((x) => shownHabit(today(), x)).map((h) => tg(h.k, h.label, h.sub))}</ul>
+        </section>
+      ) : null}
     </>
+  );
+}
+
+/** How a habit has gone lately: the words carry it ("5 of 7 days"); the squares are for the eye only (Fable's review). */
+function Recent({ h }: { h: Habit }): ReactNode {
+  const d = today(),
+    start = cfg().settings.start,
+    r = habitRecent(h, d, (x) => (x < start ? undefined : planOn(x).habits.find((y) => y.k === h.k)));
+  if (!r.of) return null;
+  return (
+    <small className="hrec">
+      <span className="hsq" aria-hidden="true">
+        {r.marks.map((on, i) => (
+          <i key={i} className={on ? 'on' : ''} />
+        ))}
+      </span>
+      {recentText(h, d, r)}
+    </small>
   );
 }

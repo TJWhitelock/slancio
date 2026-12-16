@@ -293,7 +293,8 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
       await pick('Workouts a week', '3');
       await pick('Where do you train?', 'Gym');
       await pick('Experience', 'Some');
-      await pick('Your workouts', 'I’ll build my own');
+      await pick('What you want from training', 'General fitness');
+      await pick('Your workouts', /^I’ll build my own/);
       await pick('Track a daily step goal?', 'Not now');
     } else if (t === 'Nutrition') {
       await pick('What do you eat?', 'Everything');

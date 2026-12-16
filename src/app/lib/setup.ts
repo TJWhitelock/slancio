@@ -6,6 +6,7 @@ import { defaultCfg } from '../../shared/model/defaults.ts';
 import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/model/goals.ts';
 import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
+import { planVersion, type SplitChoice } from '../../shared/model/exercise.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -69,6 +70,9 @@ export interface SetupAnswers {
   dailyMins?: number;
   /** Phase L5: more exams for the plan beyond the first (`exam`, `examName`), e.g. "Part B". Blank dates are left out. */
   moreExams?: { name: string; date: string }[];
+  /** First run phase 2 (15 Dec): a new plan from blankAnswers, with none of the starter plan's meals, meal rotation or
+   *  exam taper (the starter workouts stay until Exercise's set-up chooses a split: a plan always has workouts). */
+  clean?: true;
 }
 
 export function defaultAnswers(): SetupAnswers {
@@ -134,6 +138,7 @@ export function blankAnswers(): SetupAnswers {
     brisk: 0,
     weighDays: [],
     diet: 'any',
+    clean: true,
   };
 }
 
@@ -230,20 +235,25 @@ export function buildPlan(a: SetupAnswers): Cfg {
     c.settings.lifts = built.lifts;
     c.settings.prog = '';
     c.settings.progPlace = tra.place;
-    c.exercise = {
-      v: 1,
-      split: {
-        id: a.split,
-        aim: tra.aim,
-        level: tra.level,
-        place: tra.place,
-        weekdays: built.weekdays,
-        from: wkStart(today()),
-        cadence: DEFAULT_CADENCE,
-      },
+    const split: SplitChoice = {
+      id: a.split,
+      aim: tra.aim,
+      level: tra.level,
+      place: tra.place,
+      weekdays: built.weekdays,
+      from: wkStart(today()),
+      cadence: DEFAULT_CADENCE,
+      ...(tra.glutes ? { glutes: true as const } : {}),
     };
+    // Version 2 for Full body 1 or Extra glute work, as exerciseplan.ts saves (an older app keeps it read-only).
+    c.exercise = { v: planVersion({ split }), split };
   }
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);
+  if (a.clean) {
+    c.meals = { breakfast: [], lunch: [], dinner: [], snack: [] };
+    c.picks = {};
+    c.settings.taper = false;
+  }
   c.goals = setupGoals(a);
   c.habits =
     a.steps > 0

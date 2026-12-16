@@ -32,7 +32,7 @@ export function programmeValue(): string {
 export function SplitPage(): ReactNode {
   const { readOnly } = exercisePlan(),
     lifts = cfg().settings.lifts,
-    [a, setA] = useState<Answers>(() => cleanAnswers({ ...startAnswers(), days: Math.min(6, Math.max(2, lifts)) }));
+    [a, setA] = useState<Answers>(() => cleanAnswers({ ...startAnswers(), days: Math.min(6, Math.max(1, lifts)) }));
   return (
     <>
       <NavBar title="Change programme" />

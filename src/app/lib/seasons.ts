@@ -298,7 +298,8 @@ export function doorContent(n: number, year: number): Door {
       id: `advent-${year}-25`,
       label: 'Christmas Day',
       emoji: '🎄',
-      text: 'Merry Christmas! Every game from the calendar is here to play again.',
+      // Fable's Advent review: nothing claimed (every opened door could already be played again).
+      text: 'Merry Christmas',
     };
   else {
     const slot = (n - 1) % 4;

@@ -47,7 +47,7 @@ describe('the recommendation', () => {
           expect(recommend(A({ days: 4, aim, place, length })).pick).toBe('ul4');
   });
   it('the alternatives are the other splits for the same days: PPL 3 beside Full body 3', () => {
-    expect(recommend(A({ days: 3 })).alts).toEqual(['ppl3']);
+    expect(recommend(A({ days: 3 })).alts).toEqual(['ulfb3', 'ppl3']);
     expect(recommend(A({ days: 4 })).alts).toEqual([]);
     expect(recommend(A({ days: 6 })).alts).toEqual([]);
     // New to lifting with four days: Full body 3 first, Upper/lower 4 as the four-day alternative.
@@ -76,8 +76,8 @@ describe('the recommendation', () => {
   });
   it('reads naturally: "You’re new to lifting, so…", "the other days suit…", and numbers of days in words', () => {
     expect(recommend(A({ days: 5, level: 'new' })).reason).toBe(
-      "You're new to lifting, so Full body 3 is plenty with five days a week, since extra lifting days add little at " +
-        'first, and the other two days suit walking or cardio.',
+      "You're new to lifting, so Full body 3 is plenty to start with on five days a week, and the other two days suit " +
+        'walking or cardio.',
     );
     expect(recommend(A({ days: 5 })).reason).toBe(
       'With five days a week and some experience, Upper/lower and push, pull, legs works each muscle twice a week ' +
@@ -97,26 +97,36 @@ describe('the recommendation', () => {
 describe('the split cards', () => {
   it('every prebuilt split and "Your own", in order, with the spec’s words', () => {
     const r = recommend(base);
-    expect(r.cards.map((c) => c.id)).toEqual(['fb2', 'fb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6', 'own']);
-    expect(SPLIT_IDS).toEqual(['fb2', 'fb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6', 'own']);
+    expect(r.cards.map((c) => c.id)).toEqual(['fb1', 'fb2', 'fb3', 'ulfb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6', 'own']);
+    expect(SPLIT_IDS).toEqual(['fb1', 'fb2', 'fb3', 'ulfb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6', 'own']);
     const by = Object.fromEntries(r.cards.map((c) => [c.id, c]));
-    expect(by.fb2).toMatchObject({ name: 'Full body 2', days: 2, ifMissed: 'A small gap', perMuscle: 'Twice a week' });
+    expect(by.fb2).toMatchObject({ name: 'Full body 2', days: 2, ifSkip: 'Costs little', perMuscle: 'Twice a week' });
     expect(by.fb3).toMatchObject({
       name: 'Full body 3',
       days: 3,
-      ifMissed: 'Barely matters',
-      perMuscle: 'Two or three times a week',
+      ifSkip: 'Costs little; every muscle comes round again soon',
+      perMuscle: 'Three times a week',
     });
-    expect(by.ul4).toMatchObject({ name: 'Upper/lower 4', days: 4, ifMissed: 'One half waits' });
+    expect(by.ul4).toMatchObject({ name: 'Upper/lower 4', days: 4, ifSkip: 'That half waits a few days' });
     expect(by.ppl3).toMatchObject({
       name: 'Push, pull, legs 3',
       days: 3,
-      ifMissed: 'That group waits a week',
+      ifSkip: 'That group waits until next week',
       perMuscle: 'Once a week',
     });
-    expect(by.ulppl5).toMatchObject({ days: 5, ifMissed: 'One session waits', perMuscle: 'Twice a week' });
-    expect(by.ppl6).toMatchObject({ name: 'Push, pull, legs 6', days: 6, ifMissed: 'Easy to shuffle' });
-    expect(by.own).toMatchObject({ name: 'Your own', days: 3, ifMissed: 'Depends', suits: 'Anyone', sessions: [] });
+    expect(by.ulppl5).toMatchObject({ days: 5, ifSkip: 'One session waits', perMuscle: 'Twice a week' });
+    expect(by.ppl6).toMatchObject({
+      name: 'Push, pull, legs 6',
+      days: 6,
+      ifSkip: 'Each muscle still has its other session',
+    });
+    expect(by.own).toMatchObject({
+      name: 'Your own',
+      days: 3,
+      ifSkip: 'Depends on your workouts',
+      suits: 'Anyone',
+      sessions: [],
+    });
     for (const c of r.cards) expect(c.suits.length).toBeGreaterThan(0);
   });
   it('every prebuilt split is ready: its sessions, length and weekdays as splits.ts builds it for the answers', () => {
@@ -185,14 +195,16 @@ describe('choosing a split', () => {
     expect(p3.recommended).toBe(false);
     expect(p3.card.id).toBe('ppl3');
     expect(p3.note).toMatch(/once a week/);
-    expect(p3.note).toMatch(/Full body 3/);
+    // Facts, never a ranking (16 Dec): another split is named only for a strength aim, where it's the evidence.
+    expect(p3.note).not.toMatch(/Full body 3|better|best/);
+    expect(choose(A({ aim: 'strength' }), 'ppl3').note).toMatch(/more than once a week helps\.$/);
     expect(p3.note).not.toMatch(/ready-made/i);
     expect(choose(A({ days: 4 }), 'ppl6').note).toMatch(/six days and you have four/);
     expect(choose(A({ level: 'new', days: 6 }), 'ppl6').note).toMatch(/new/);
     expect(choose(A({ days: 4 }), 'fb2').note).toMatch(/two of your four days/);
     expect(choose(A({ level: 'new', days: 4 }), 'ul4').note).toMatch(/some experience/);
     expect(choose(A({ level: 'new', days: 5 }), 'ulppl5').note).toMatch(/some experience/);
-    expect(choose(base, 'own').note).toMatch(/coach/);
+    expect(choose(base, 'own').note).toMatch(/You choose the workouts/);
     expect(choose(A({ days: 6, level: 'experienced' }), 'ul4').note).toBe(
       'Upper/lower 4 uses four of your six days, which still meets the NHS guidance; the other days suit walking or cardio.',
     );
@@ -236,7 +248,7 @@ describe('the coach’s programme rule (Phase K, kept for the days card)', () =>
 });
 
 describe('answers are cleaned', () => {
-  it('days 2 to 6, lengths 30/45/60, known levels, aims and places, a list of words to avoid', () => {
+  it('days 1 to 6, lengths 30/45/60, known levels, aims and places, a list of words to avoid', () => {
     expect(cleanAnswers({ days: 9, length: 50, level: 'pro', aim: 'x', place: 'park', avoid: 'squat' })).toEqual({
       days: 6,
       length: 45,
@@ -245,7 +257,8 @@ describe('answers are cleaned', () => {
       place: 'gym',
       avoid: [],
     });
-    expect(cleanAnswers({ days: 1 }).days).toBe(2);
+    expect(cleanAnswers({ days: 1 }).days).toBe(1);
+    expect(cleanAnswers({ days: 0 }).days).toBe(1);
     expect(cleanAnswers({ days: Number.NaN }).days).toBe(3);
     expect(cleanAnswers(null)).toEqual(base);
     expect(cleanAnswers({ avoid: [' Lunges ', '', 3, 'x'.repeat(100)] }).avoid).toEqual(['lunges']);

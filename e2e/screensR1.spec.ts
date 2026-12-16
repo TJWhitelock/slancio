@@ -5,7 +5,7 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { lastWeek, openSettings, toTab } from './shell.ts';
-import { pickTime } from './pick.ts';
+import { pickTime, timeField } from './pick.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
@@ -152,8 +152,7 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   const row = app(page).locator('li.row', { hasText: '10 km long run' });
   await app(page).getByRole('button', { name: 'Time and distance: 10 km long run' }).tap();
   // Nothing logged yet: the box is empty, the plan's time only a hint.
-  const when = sheet(page).getByLabel('When did you go?', { exact: true });
-  await expect(when).toHaveValue('');
+  await expect(timeField(sheet(page), 'When did you go?', 'Not set')).toBeVisible();
   await expect(sheet(page)).toContainText(/Planned for \d\d:\d\d\. Leave it blank to keep it there\./);
   // A time later than now is refused.
   await sheet(page).getByLabel('Minutes (optional)').fill('62');

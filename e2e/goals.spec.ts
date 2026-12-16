@@ -233,9 +233,10 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
   await q('Days a week you can train').getByRole('radio', { name: '6', exact: true }).click();
   await q('Your experience').getByRole('radio', { name: 'Experienced' }).click();
   await expect(pick).toHaveText('Push, pull, legs 6');
-  // Every prebuilt split and "Your own", none marked as missing a programme.
+  // Every prebuilt split (Full body 1 and Upper, lower, full body added 16 Dec) and "Your own", none marked as missing
+  // a programme.
   const cards = app(page).locator('.card.split');
-  await expect(cards).toHaveCount(7);
+  await expect(cards).toHaveCount(9);
   await expect(app(page).getByText('No programme yet')).toHaveCount(0);
   // Choosing one that isn't suggested gives an honest note; nothing changes until Use.
   await app(page).getByRole('button', { name: 'Choose Push, pull, legs 3' }).click();

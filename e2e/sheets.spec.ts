@@ -1,4 +1,5 @@
 // Redesign C: one sheet (a header with Cancel and Save, a grabber, dragged down to close, the page behind held still,
+import { pickTime } from './pick.ts';
 // toasts kept off its buttons), a "···" menu on Today's rows that never changes every week in one tap, the phone's own
 // time box, the calendar as a step with a back chevron, ticks that draw themselves in place, and reduced motion.
 import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
@@ -255,31 +256,40 @@ test('"···" on a row is a short menu for today; nothing changes every week in
   await page.context().close();
 });
 
-test('times use the phone’s time box and are saved and shown in 24-hour form', async ({ browser, baseURL }) => {
+test('times: two wheels in a step of the sheet, saved and shown in 24-hour form', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'timein@example.com');
   await toTab(page, 'Today');
   await addToToday(page);
-  const start = sheet(page).getByLabel('Start', { exact: true }),
-    end = sheet(page).getByLabel('End', { exact: true });
-  await expect(start).toHaveAttribute('type', 'time');
   await sheet(page).getByLabel('What is it').fill('Timebox check');
-  await start.fill('18:30');
-  // A minute off the five-minute steps is kept as it is.
-  await end.fill('19:07');
-  await expect(start).toHaveValue('18:30');
-  // An optional time can be cleared, and set again.
-  await sheet(page).getByRole('button', { name: 'Clear End' }).click();
-  await expect(end).toHaveValue('');
-  // The clear button goes with the time, and the focus stays in the box.
-  await expect(end).toBeFocused();
-  await end.fill('19:07');
+  await pickTime(page, 'Start', '18:30');
+  await pickTime(page, 'End', '19:05');
+  // The fields read the times back.
+  await expect(sheet(page).getByRole('button', { name: 'Start 18:30' })).toBeVisible();
+  // The keyboard: a spin button for each wheel. Up and Down move by one, Page Down by 3 hours or 15 minutes.
+  await sheet(page).getByRole('button', { name: 'End 19:05' }).click();
+  const hours = page.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = page.getByRole('spinbutton', { name: 'Minutes', exact: true });
+  await hours.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(hours).toHaveAttribute('aria-valuetext', '20');
+  await minutes.focus();
+  await page.keyboard.press('PageDown');
+  await expect(minutes).toHaveAttribute('aria-valuetext', '20');
+  // Back without Set keeps the time as it was.
+  await sheet(page).getByRole('button', { name: /^Back/ }).click();
+  await expect(sheet(page).getByRole('button', { name: 'End 19:05' })).toBeVisible();
+  // An optional time can be cleared from its picker.
+  await sheet(page).getByRole('button', { name: 'End 19:05' }).click();
+  await sheet(page).getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(sheet(page).getByRole('button', { name: 'End Not set' })).toBeVisible();
+  await pickTime(page, 'End', '19:05');
   await sheet(page).locator('.shead').getByRole('button', { name: 'Add' }).click();
   await expect(sheet(page)).toHaveCount(0);
   // In 24-hour form: the start in the time column, the end under the title.
   const row = page.locator('ul.timeline li.row', { hasText: 'Timebox check' });
   await expect(row.locator('.at')).toHaveText('18:30');
-  await expect(row).toContainText('Until 19:07');
+  await expect(row).toContainText('Until 19:05');
   await page.context().close();
 });
 

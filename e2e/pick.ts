@@ -1,6 +1,6 @@
 // Test helpers for the date and time fields. Dates are picked the way a person does, by tapping the calendar (a step
-// in a sheet, or just below its field on a set-up page). Times are typed into the phone's own time box.
-import { expect, type Page } from '@playwright/test';
+// in a sheet, or just below its field on a set-up page). Times are set on two wheels, hours and minutes (16 Dec).
+import { expect, type Locator, type Page } from '@playwright/test';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = [
@@ -53,12 +53,27 @@ export async function setExamDate(page: Page, iso: string): Promise<void> {
   await expect(page.locator('#sheet')).toHaveCount(0);
 }
 
-/** Types "HH:MM" into the time box with this label (the phone's own; a person turns its wheel). */
+/** Sets "HH:MM" on the time field with this label (owner, 16 Dec: two wheels in a sheet): opens it, taps the hour
+ *  and the minute, and taps Set. */
 export async function pickTime(page: Page, label: string, hhmm: string): Promise<void> {
-  const box = page.getByLabel(label, { exact: true });
-  await expect(box).toHaveAttribute('type', 'time');
-  await box.fill(hhmm);
-  await expect(box).toHaveValue(hhmm);
-  // Done with it: a time saved as it changes (a reminder) is saved on leaving the box.
-  await box.blur();
+  const [h, m] = hhmm.split(':') as [string, string];
+  await page
+    .getByRole('button', { name: new RegExp(`^${esc(label)} (\\d\\d:\\d\\d|Not set)$`) })
+    .first()
+    .click();
+  const hours = page.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = page.getByRole('spinbutton', { name: 'Minutes', exact: true });
+  await expect(hours).toBeVisible();
+  await hours.locator(`[data-v="${h}"]`).click();
+  await expect(hours).toHaveAttribute('aria-valuetext', h);
+  await minutes.locator(`[data-v="${m}"]`).click();
+  await expect(minutes).toHaveAttribute('aria-valuetext', m);
+  await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
+  await expect(hours).toHaveCount(0);
+}
+const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The time field with this label, by what it shows ("07:30" or "Not set"). */
+export function timeField(page: Page | Locator, label: string, shown: string): Locator {
+  return page.getByRole('button', { name: `${label} ${shown}`, exact: true });
 }

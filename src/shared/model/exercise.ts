@@ -8,7 +8,7 @@ import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
 import type { Level, Place } from './programmes.ts';
-import { type Aim, type SplitKey, SPLIT_KEYS } from './splits.ts';
+import { type Aim, type SplitKey, SPLIT_KEYS, V2_SPLITS } from './splits.ts';
 
 export interface SplitChoice {
   /** A prebuilt split, or "own" for the person's own (kept in `own`). */
@@ -22,9 +22,12 @@ export interface SplitChoice {
   from: string;
   /** Build weeks before each easier week (3 + 1 by default). */
   cadence: Cadence;
+  /** "Extra glute work" (16 Dec). Plans with it are version 2: an older app would drop it on saving. */
+  glutes?: true;
 }
 export interface ExercisePlan {
-  v: 1;
+  /** 1, or 2 when the split is one added later (V2_SPLITS): an older app then keeps it read-only. */
+  v: 1 | 2;
   split?: SplitChoice;
   own?: OwnSplit;
   cardio?: CardioPlan;
@@ -57,6 +60,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
     weekdays,
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,
+    ...(r.glutes === true ? { glutes: true as const } : {}),
   };
 }
 /** The store from anywhere, made safe, part by part (a bad part is dropped). Another version comes back untouched,
@@ -64,9 +68,9 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
 export function cleanExercise(raw: unknown): ExercisePlan | Unknown | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const v = (raw as { v?: unknown }).v;
-  // Only a whole number above 1 is a newer version (L4 r1 #2); "1", 0, 1.5 and the like are junk.
-  if (v !== 1)
-    return typeof v === 'number' && Number.isInteger(v) && v > 1 && JSON.stringify(raw).length <= MAX_UNKNOWN
+  // Only a whole number above 2 is a newer version (L4 r1 #2); "1", 0, 1.5 and the like are junk.
+  if (v !== 1 && v !== 2)
+    return typeof v === 'number' && Number.isInteger(v) && v > 2 && JSON.stringify(raw).length <= MAX_UNKNOWN
       ? (raw as Unknown)
       : undefined;
   const r = raw as Record<string, unknown>,
@@ -77,8 +81,17 @@ export function cleanExercise(raw: unknown): ExercisePlan | Unknown | undefined 
   if (split) out.split = split;
   if (own) out.own = own;
   if (cardio) out.cardio = cardio;
+  out.v = planVersion(out);
   return out;
 }
+/** The version a plan is saved as: 2 when its split is one an older app doesn't know, or it has Extra glute work (which
+ *  an older app would drop), else 1 (Fable's review). */
+export const planVersion = (p: Pick<ExercisePlan, 'split' | 'own'>): 1 | 2 =>
+  (p.split && (p.split.glutes || (p.split.id !== 'own' && V2_SPLITS.includes(p.split.id)))) ||
+  // "Your own" built from one of them: an older app would turn its base into Full body 3 (review r1 #2).
+  (p.own && V2_SPLITS.includes(p.own.base))
+    ? 2
+    : 1;
 /** The parts of the plan, each kept and dated on its own (history.ts). */
 export const EXERCISE_PARTS = ['split', 'own', 'cardio'] as const;
 export type ExercisePart = (typeof EXERCISE_PARTS)[number];
@@ -153,7 +166,8 @@ export function cleanOwnDelta(raw: unknown): OwnDelta | undefined {
   const head = cleanOwn({ base: r.base, place: r.place, days: [{ key: 'own1', name: 'x', items: [] }] });
   return { delta: 1, base: head?.base ?? 'fb3', place: head?.place ?? 'gym', order, days };
 }
-export const isPlan = (x: ExercisePlan | Unknown | undefined | null): x is ExercisePlan => !!x && x.v === 1;
+export const isPlan = (x: ExercisePlan | Unknown | undefined | null): x is ExercisePlan =>
+  !!x && (x.v === 1 || x.v === 2);
 /**
  * The exercise plan from whatever a plan stores: `plan` is null when there is none yet or it is another version, and
  * `readOnly` says it is another version (never save over it).

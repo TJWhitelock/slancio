@@ -233,6 +233,8 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
           ['DELETE FROM kept WHERE user = ?', [user]],
           ['DELETE FROM docs WHERE user = ?', [user]],
           ['DELETE FROM push WHERE user = ?', [user]],
+          ['DELETE FROM remind WHERE user = ?', [user]],
+          ['DELETE FROM remind_stamp WHERE user = ?', [user]],
           ...eraseSocial(user, owner, now),
         ]
       : [
@@ -243,6 +245,8 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
           ],
           ['DELETE FROM docs WHERE user = ?', [user]],
           ['DELETE FROM push WHERE user = ?', [user]],
+          ['DELETE FROM remind WHERE user = ?', [user]],
+          ['DELETE FROM remind_stamp WHERE user = ?', [user]],
           ...hideSocial(user, until),
           ...eraseUnkeptSocial(user, owner, now),
         ],

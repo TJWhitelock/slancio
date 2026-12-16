@@ -12,7 +12,7 @@ import { cfg, readDay } from '../lib/docs.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
-import { go, isOpen, openDay, openSheet, openWeekPage, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openDay, openSheet, openWeekPage, toast, toggleOpen, ui } from '../lib/ui.ts';
 import { reminders, type StarterItem } from '../lib/reminders.ts';
 import { mealBlocks } from '../lib/mealtimes.ts';
 import { hasAnyData } from '../lib/progress.ts';
@@ -27,6 +27,8 @@ import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
 import { FinishCard, OldPlanNote } from '../components/Coach.tsx';
 import { AdventCard, adventLine } from './Advent.tsx';
+import { showCheck } from '../lib/checkthese.ts';
+import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
 import { finishCard, oldPlanNote } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
@@ -280,6 +282,71 @@ export function Today(): ReactNode {
   );
 }
 
+/** First run phase 2: what of the old starting point is still in the plan, each row opening where it changes. */
+function CheckCard(): ReactNode {
+  const items = showCheck();
+  return (
+    <section className="card" aria-labelledby="td-check">
+      <h2 className="title2" id="td-check">
+        Check these
+      </h2>
+      <div className="list group">
+        {items.map((x) => (
+          <button key={x.k} type="button" className="row rowb" onClick={() => go('more', x.page)}>
+            <span className="lbl">
+              <span className="what">{x.title}</span>
+            </span>
+            <span className="val num">{x.value}</span>
+            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        ))}
+      </div>
+      <button type="button" className="btn tonal" onClick={() => A.checkedDefaults(items.map((x) => x.k).join(' '))}>
+        These are right
+      </button>
+    </section>
+  );
+}
+
+/** The offer of a reminder before workouts (16 Dec): once, after the first tick. */
+function RemindOffer(): ReactNode {
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="card" aria-labelledby="td-remind">
+      <h2 className="title2" id="td-remind">
+        Want a reminder before your next workout?
+      </h2>
+      <small>“Workout at 18:00”, 15 minutes before. Change it in Reminders.</small>
+      <div className="btns">
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const r = await turnOn();
+            setBusy(false);
+            toast(
+              r === 'on'
+                ? 'Reminder on. You’ll get it 15 minutes before each workout.'
+                : r === 'blocked'
+                  ? 'Notifications are switched off for Slancio. Allow them in your settings, then try again.'
+                  : 'Couldn’t turn it on. Try again in Reminders.',
+            );
+          }}
+        >
+          Turn on
+        </button>
+        <button type="button" className="btn tonal" disabled={busy} onClick={() => A.noRemindOffer()}>
+          No thanks
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /**
  * The notices of the day (combined review, 14 Dec): the end-date question, a goal finished, moving meal blocks, the
  * week's review and Advent, stacked into one slim row (the first, and how many more) so the schedule starts on the first
@@ -310,6 +377,9 @@ function Notices(): ReactNode {
       card: <WeekReview />,
     });
   if (advent) list.push({ k: 'advent', line: advent, card: <AdventCard /> });
+  // First run phase 2: a plan made before the set-up flow, with the old starting point still in it.
+  if (showCheck().length) list.push({ k: 'check', line: 'Check what was filled in for you', card: <CheckCard /> });
+  if (showRemindOffer()) list.push({ k: 'remind', line: 'A reminder before your workouts?', card: <RemindOffer /> });
   const first = list[0],
     open = isOpen('td-notices', false),
     shownKeys = list.map((x) => x.k).join(' ');

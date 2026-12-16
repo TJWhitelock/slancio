@@ -9,13 +9,16 @@ import {
   fromB64u,
   isPushEndpoint,
   localNow,
+  quietNow,
   runReminders,
+  sendFriendPush,
   type Sub,
+  workDue,
   toB64u,
   vapidAuth,
   vapidReady,
 } from '../../src/worker/push.ts';
-import { MAX_PHONES } from '../../src/worker/pushapi.ts';
+import { MAX_PHONES, MAX_SCHEDULE } from '../../src/worker/pushapi.ts';
 import { call, db, env, sqlite, setUpServerTests, token } from '../harness.ts';
 
 setUpServerTests();
@@ -66,6 +69,12 @@ beforeEach(() => {
   sent.length = 0;
   reply = 201;
   sqlite.exec('DELETE FROM push');
+  for (const t of ['remind', 'remind_stamp'])
+    try {
+      sqlite.exec(`DELETE FROM ${t}`);
+    } catch {
+      /* made on first use */
+    }
 });
 
 /** The phone's side of RFC 8291: decrypts what the Worker sent. */
@@ -308,14 +317,26 @@ describe('the reminders API', () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ evening: '21:00' }) })).status).toBe(200);
     const get = (jwt: string) =>
       call('/api/push/get', { method: 'POST', jwt, body: JSON.stringify({ endpoint: FCM }) });
-    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {}, friends: '' });
+    expect(JSON.parse((await get(alex)).text)).toEqual({
+      morning: '07:30',
+      evening: '21:00',
+      meals: {},
+      friends: '',
+      work: null,
+    });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
     // Someone else can't delete it, or send to it.
     await call('/api/push', { method: 'DELETE', jwt: sam, body: JSON.stringify({ endpoint: FCM }) });
     expect(
       (await call('/api/push/test', { method: 'POST', jwt: sam, body: JSON.stringify({ endpoint: FCM }) })).status,
     ).toBe(404);
-    expect(JSON.parse((await get(alex)).text)).toEqual({ morning: '07:30', evening: '21:00', meals: {}, friends: '' });
+    expect(JSON.parse((await get(alex)).text)).toEqual({
+      morning: '07:30',
+      evening: '21:00',
+      meals: {},
+      friends: '',
+      work: null,
+    });
     // Its own person can.
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
     expect(JSON.parse((await get(alex)).text)).toEqual({ sub: null });
@@ -326,10 +347,16 @@ describe('the reminders API', () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, meals }) })).status).toBe(
       200,
     );
-    expect(JSON.parse((await get()).text)).toEqual({ morning: null, evening: null, meals, friends: '' });
+    expect(JSON.parse((await get()).text)).toEqual({ morning: null, evening: null, meals, friends: '', work: null });
     // An older app's save (no meals) keeps working, and clears them.
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
-    expect(JSON.parse((await get()).text)).toEqual({ morning: '07:30', evening: null, meals: {}, friends: '' });
+    expect(JSON.parse((await get()).text)).toEqual({
+      morning: '07:30',
+      evening: null,
+      meals: {},
+      friends: '',
+      work: null,
+    });
   });
   it('hands a phone over to whoever signs in on it next', async () => {
     await call('/api/push', { method: 'PUT', jwt: alex, body: sub() });
@@ -488,3 +515,152 @@ function localNowHHMM(): string {
   const m = Math.floor(mins / 15) * 15;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
+
+describe('before a workout (16 Dec, phase 1)', () => {
+  const put = (items: unknown, stamp = 1000, jwt = alex) =>
+    call('/api/push/schedule', { method: 'PUT', jwt, body: JSON.stringify({ stamp, items }) });
+  const run = (iso: string) => runReminders({ ...env, DB: db }, new Date(iso));
+  const phone = (o: Record<string, unknown> = {}) =>
+    call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, work: 15, ...o }) });
+  it('the schedule: only workouts and days with something left, small, newest wins, each person their own', async () => {
+    expect(
+      (
+        await put([
+          ['2026-12-08T18:00', 'w'],
+          ['2026-12-08', 'x'],
+        ])
+      ).status,
+    ).toBe(200);
+    for (const bad of [
+      [['2026-12-08 18:00', 'w']],
+      [['2026-12-08T18:00', 'x']],
+      [['2026-12-08', 'w']],
+      [['2026-12-08T24:00', 'w']],
+      [['2026-12-08T18:00', 'meal']],
+      [['2026-12-08T18:00']],
+      'x',
+      Array.from({ length: MAX_SCHEDULE + 1 }, () => ['2026-12-08', 'x']),
+    ])
+      expect((await put(bad, 2000)).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+    expect(
+      (await call('/api/push/schedule', { method: 'PUT', jwt: alex, body: '{"stamp":"1","items":[]}' })).status,
+    ).toBe(400);
+    // A phone that was behind can't replace a newer schedule.
+    expect((await put([], 999)).status).toBe(409);
+    await put([['2026-12-09T07:00', 'w']], 1001, sam);
+    expect(sqlite.prepare('SELECT user, at, k FROM remind ORDER BY user, at').all()).toEqual([
+      { user: 'alex@example.com', at: '2026-12-08', k: 'x' },
+      { user: 'alex@example.com', at: '2026-12-08T18:00', k: 'w' },
+      { user: 'sam@example.com', at: '2026-12-09T07:00', k: 'w' },
+    ]);
+    // Replaced whole.
+    expect((await put([['2026-12-10T19:00', 'w']], 1002)).status).toBe(200);
+    expect(sqlite.prepare("SELECT at FROM remind WHERE user = 'alex@example.com'").all()).toEqual([
+      { at: '2026-12-10T19:00' },
+    ]);
+  });
+  it('the lead time is saved with the phone (15, 30 or 60) and read back; anything else is refused', async () => {
+    expect((await phone({ work: 30 })).status).toBe(200);
+    const get = await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
+    expect(JSON.parse(get.text).work).toBe(30);
+    for (const work of [10, '15', 0, true]) expect((await phone({ work })).status, String(work)).toBe(400);
+    // On its own, it is enough to keep the phone.
+    expect((await phone({ work: 15, evening: null })).status).toBe(200);
+  });
+  it('sends "Workout at 18:00" from the lead time until 10 minutes after, once, never after the start', async () => {
+    await phone();
+    await put([['2026-12-08T18:00', 'w']]);
+    expect((await run('2026-12-08T17:44:00Z')).sent).toBe(0);
+    expect((await run('2026-12-08T17:47:00Z')).sent).toBe(1);
+    expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"w","a":"18:00"}');
+    expect(sent.at(-1)?.headers.get('TTL')).toBe('780'); // 13 minutes to the start
+    expect(sent.at(-1)?.headers.get('Urgency')).toBe('high');
+    expect((await run('2026-12-08T17:50:00Z')).sent).toBe(0);
+    expect(workDue({ ...base(), w_sent: null }, ['2026-12-08T18:00'], new Date('2026-12-08T17:56:00Z'))).toBeNull();
+  });
+  it('a failed push is given back for the next minute; two runs at once send it once', async () => {
+    await phone();
+    await put([['2026-12-08T18:00', 'w']]);
+    reply = 500;
+    expect((await run('2026-12-08T17:45:00Z')).failed).toBe(1);
+    reply = 201;
+    const [a, b2] = await Promise.all([run('2026-12-08T17:46:00Z'), run('2026-12-08T17:46:00Z')]);
+    expect(a.sent + b2.sent).toBe(1);
+  });
+  it('the evening reminder comes only on days with something left, once the app has sent a schedule', async () => {
+    await phone({ evening: '21:00', work: null });
+    // An older app (no schedule ever): as before.
+    expect((await run('2026-12-08T21:01:00Z')).sent).toBe(1);
+    await put([['2026-12-10', 'x']]);
+    expect((await run('2026-12-09T21:01:00Z')).sent).toBe(0);
+    expect((await run('2026-12-10T21:01:00Z')).sent).toBe(1);
+  });
+  it('Friends notifications are quiet from 22:00 to 07:00 on the phone’s clock', async () => {
+    expect([
+      quietNow('Europe/London', new Date('2026-12-08T22:30:00Z')),
+      quietNow('Europe/London', new Date('2026-12-08T06:59:00Z')),
+      quietNow('Europe/London', new Date('2026-12-08T07:00:00Z')),
+    ]).toEqual([true, true, false]);
+    await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ friends: 'k' }) });
+    expect(
+      await sendFriendPush(
+        { ...env, DB: db },
+        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        Date.parse('2026-12-08T23:00:00Z'),
+      ),
+    ).toBe(0);
+    expect(
+      await sendFriendPush(
+        { ...env, DB: db },
+        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        Date.parse('2026-12-08T12:00:00Z'),
+      ),
+    ).toBe(1);
+  });
+  it('review: a stamp far ahead is refused; the last phone gone takes the schedule with it', async () => {
+    expect((await put([], Date.now() + 3_600_000)).status).toBe(400);
+    expect((await put([['2026-12-08T18:00', 'w']], Date.now())).status).toBe(200);
+    await phone();
+    await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
+    expect(sqlite.prepare("SELECT * FROM remind WHERE user = 'alex@example.com'").all()).toEqual([]);
+    expect(sqlite.prepare("SELECT * FROM remind_stamp WHERE user = 'alex@example.com'").all()).toEqual([]);
+  });
+  it('review: a late reminder may wait only until the start; a refusal is not tried again', async () => {
+    await phone();
+    await put([['2026-12-08T18:00', 'w']]);
+    expect((await run('2026-12-08T17:54:00Z')).sent).toBe(1);
+    expect(sent.at(-1)?.headers.get('TTL')).toBe('360');
+    sqlite.exec('UPDATE push SET w_sent = NULL');
+    reply = 400;
+    expect((await run('2026-12-08T17:45:00Z')).failed).toBe(1);
+    reply = 201;
+    expect((await run('2026-12-08T17:46:00Z')).sent).toBe(0);
+  });
+  it('review: a schedule over 3 days old no longer stops the evening reminder', async () => {
+    await phone({ evening: '21:00', work: null });
+    await put([['2026-12-10', 'x']]);
+    sqlite.exec('UPDATE remind_stamp SET t = 0');
+    expect((await run('2026-12-09T21:01:00Z')).sent).toBe(1);
+  });
+  it('deleting all data deletes the schedule too', async () => {
+    // Sam's: Alex's account has already been deleted once in these tests.
+    await put([['2026-12-08T18:00', 'w']], 1000, sam);
+    expect((await call('/api/docs', { method: 'DELETE', jwt: sam, body: '' })).status).toBe(200);
+    expect(sqlite.prepare('SELECT * FROM remind').all()).toEqual([]);
+    expect(sqlite.prepare('SELECT * FROM remind_stamp').all()).toEqual([]);
+  });
+});
+const base = (): Sub => ({
+  user: 'alex@example.com',
+  endpoint: FCM,
+  p256dh: '',
+  auth: '',
+  tz: 'Europe/London',
+  morning: null,
+  evening: null,
+  m_sent: null,
+  e_sent: null,
+  meals: null,
+  meals_sent: null,
+  work: '15',
+});

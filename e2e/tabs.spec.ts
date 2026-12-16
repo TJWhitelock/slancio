@@ -441,6 +441,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await pick('Workouts a week', '3');
       await pick('Where do you train?', 'Both');
       await pick('Experience', 'Some');
+      await pick('What you want from training', 'General fitness');
       await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
       await pick('Track a daily step goal?', 'Yes');
       await pick('Steps a day', '10,000');

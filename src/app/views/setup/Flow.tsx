@@ -11,6 +11,7 @@ import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import * as F from '../../lib/flow.ts';
+import { GluteSwitch, SplitPicker } from './SplitPicker.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { ACTIVITY, AIM, type Activity, type Aim } from '../../lib/setup.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
@@ -87,7 +88,9 @@ function TimeChips(p: {
 }
 
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
-  const sug = F.suggested(d);
+  const choices = F.splitChoices(d),
+    // The switch's fact is for the split chosen, or the one "I'll build my own" starts from.
+    gluteFor = d.split && d.split !== 'own' ? d.split : choices[0];
   return (
     <>
       <Seg
@@ -118,17 +121,26 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           set({ ...d, level: v, split: d.split === 'own' ? 'own' : null })
         }
       />
-      {d.lifts && d.place && d.level ? (
-        <Seg
-          label="Your workouts"
-          wrap
-          items={[
-            ...(sug ? [{ v: sug, l: `${SPLITS[sug].name} · ${SPLITS[sug].days} days (suggested)` }] : []),
-            { v: 'own' as const, l: 'I’ll build my own' },
-          ]}
-          value={d.split}
-          onPick={(v) => set({ ...d, split: v })}
-        />
+      <Seg
+        label="What you want from training"
+        wrap
+        items={[
+          { v: 'strength', l: 'Get stronger' },
+          { v: 'muscle', l: 'Build muscle' },
+          { v: 'general', l: 'General fitness' },
+        ]}
+        value={d.aim ?? null}
+        onPick={(v: NonNullable<F.ExDraft['aim']>) => set({ ...d, aim: v })}
+      />
+      {d.lifts && d.place && d.level && d.aim ? (
+        <>
+          <SplitPicker a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
+          {gluteFor ? (
+            <div className="list">
+              <GluteSwitch a={F.trainerOf(d)} id={gluteFor} flip={() => set({ ...d, glutes: !d.glutes })} />
+            </div>
+          ) : null}
+        </>
       ) : null}
       <Seg
         label="Track a daily step goal?"
@@ -148,6 +160,96 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           onPick={(v) => set({ ...d, stepGoal: v })}
         />
       ) : null}
+    </>
+  );
+}
+
+/** A time as hours and minutes (owner, 16 Dec: study was minutes only). Two boxes, read as "Hours a week" and
+ *  "Minutes a week"; the value is in minutes. */
+function Duration(p: { label: string; mins: number; maxH: number; onChange: (mins: number) => void }): ReactNode {
+  const [h, setH] = useState(() => Math.floor(p.mins / 60)),
+    [m, setM] = useState(() => p.mins % 60),
+    put = (hh: number, mm: number): void => {
+      setH(hh);
+      setM(mm);
+      // Never more than the hours allowed in all (review: 24 h and 59 min went over a day).
+      p.onChange(Math.min(p.maxH * 60, Math.max(0, Math.round(hh * 60 + mm))));
+    };
+  return (
+    <div className="grid2">
+      <Num label={`Hours ${p.label}`} value={h} blank onChange={(v) => put(Math.floor(v), m)} max={p.maxH} />
+      <Num label={`Minutes ${p.label}`} value={m} blank onChange={(v) => put(h, Math.round(v))} max={59} />
+    </div>
+  );
+}
+
+/** Height and weight in the units the person uses (owner, 16 Dec): cm or feet and inches, kg or stone and pounds.
+ *  Kept in cm and kg. */
+function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+  const hu = d.hUnit ?? 'cm',
+    wu = d.wUnit ?? 'kg';
+  return (
+    <>
+      <Seg
+        label="Height in"
+        items={[
+          { v: 'cm', l: 'cm' },
+          { v: 'ft', l: 'ft and in' },
+        ]}
+        value={hu}
+        onPick={(v: 'cm' | 'ft') => set({ ...d, hUnit: v, height: null, ft: null, inch: null })}
+      />
+      {hu === 'cm' ? (
+        <Num label="Height (cm)" value={d.height ?? 0} blank onChange={(v) => set({ ...d, height: v })} max={250} />
+      ) : (
+        <div className="grid2">
+          <Num
+            label="Feet"
+            value={d.ft ?? 0}
+            blank
+            onChange={(v) => set({ ...d, ft: v, height: F.fromFeet(v, d.inch) })}
+            max={8}
+          />
+          <Num
+            label="Inches"
+            value={d.inch ?? 0}
+            blank
+            onChange={(v) => set({ ...d, inch: v, height: F.fromFeet(d.ft, v) })}
+            step="0.1"
+            max={11.9}
+          />
+        </div>
+      )}
+      <Seg
+        label="Weight in"
+        items={[
+          { v: 'kg', l: 'kg' },
+          { v: 'st', l: 'st and lb' },
+        ]}
+        value={wu}
+        onPick={(v: 'kg' | 'st') => set({ ...d, wUnit: v, weight: null, st: null, lb: null })}
+      />
+      {wu === 'kg' ? (
+        <Num label="Weight (kg)" value={d.weight ?? 0} blank onChange={(v) => set({ ...d, weight: v })} max={400} />
+      ) : (
+        <div className="grid2">
+          <Num
+            label="Stone"
+            value={d.st ?? 0}
+            blank
+            onChange={(v) => set({ ...d, st: v, weight: F.fromStone(v, d.lb) })}
+            max={60}
+          />
+          <Num
+            label="Pounds"
+            value={d.lb ?? 0}
+            blank
+            onChange={(v) => set({ ...d, lb: v, weight: F.fromStone(d.st, v) })}
+            step="0.1"
+            max={13.9}
+          />
+        </div>
+      )}
     </>
   );
 }
@@ -240,11 +342,8 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
       ) : null}
       {d.targets === 'calc' ? (
         <>
-          <div className="grid3">
-            <Num label="Age" value={d.age ?? 0} blank onChange={(v) => set({ ...d, age: Math.round(v) })} max={120} />
-            <Num label="Height (cm)" value={d.height ?? 0} blank onChange={(v) => set({ ...d, height: v })} max={250} />
-            <Num label="Weight (kg)" value={d.weight ?? 0} blank onChange={(v) => set({ ...d, weight: v })} max={400} />
-          </div>
+          <Num label="Age" value={d.age ?? 0} blank onChange={(v) => set({ ...d, age: Math.round(v) })} max={120} />
+          <BodyUnits d={d} set={set} />
           <Seg
             label="How active is a typical week?"
             wrap
@@ -290,24 +389,16 @@ function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void
         onPick={(v: 'daily' | 'weekly') => set({ ...d, target: v })}
       />
       {d.target === 'weekly' ? (
-        <Num
-          label="Hours a week"
-          value={d.hours ?? 0}
-          blank
-          step="0.5"
-          onChange={(v) => set({ ...d, hours: v })}
-          max={168}
+        <Duration
+          label="a week"
+          mins={d.hours ? Math.round(d.hours * 60) : 0}
+          maxH={168}
+          onChange={(m) => set({ ...d, hours: m / 60 })}
         />
       ) : null}
       {d.target === 'daily' ? (
         <>
-          <Num
-            label="Minutes a study day"
-            value={d.mins ?? 0}
-            blank
-            onChange={(v) => set({ ...d, mins: Math.round(v) })}
-            max={1440}
-          />
+          <Duration label="a study day" mins={d.mins ?? 0} maxH={24} onChange={(m) => set({ ...d, mins: m })} />
           <DayPicker label="Days you study" value={d.days} onChange={(v) => set({ ...d, days: v })} />
         </>
       ) : null}
@@ -462,7 +553,8 @@ function summary(area: SetupArea): string {
     return `${dietLabel(s.diet ?? 'any')} · ${s.kcal || s.protein ? `${s.kcal ? `${s.kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein` : 'No targets'}`;
   if (area === 'study') {
     const p = studyPlans()[0];
-    return p ? `${p.name} · ${p.target === 'daily' ? 'Daily' : `${Math.round((p.week / 60) * 10) / 10} h a week`}` : '';
+    const hm = p ? `${Math.floor(p.week / 60)} h${p.week % 60 ? ` ${p.week % 60}` : ''}` : '';
+    return p ? `${p.name} · ${p.target === 'daily' ? 'Daily' : `${hm} a week`}` : '';
   }
   return 'Wake-up, bedtime, work and gym';
 }

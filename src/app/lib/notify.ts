@@ -1,8 +1,10 @@
 // Reminder notifications on this phone: one in the morning, one in the evening, and one for each meal chosen, sent by
 // the server at the times chosen. Each phone is set up on its own, and the notification says nothing from the plan
 // (a meal's says only which meal it is).
-import { lsDel, lsPut, readJson, REMIND } from './storage.ts';
-import { account } from './sync.ts';
+import { lsDel, lsGet, lsPut, readJson, REMIND, REMIND_SENT } from './storage.ts';
+import { account, booted } from './sync.ts';
+import { subscribe } from './events.ts';
+import { planSchedule } from './remind.ts';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 export type Reminders = {
@@ -11,7 +13,12 @@ export type Reminders = {
   meals: Partial<Record<MealSlot, string>>;
   /** Friends notifications on this phone (stage 4): letters from "rkc" (requests, kudos, comments); "": off. */
   friends: string;
+  /** Before a workout (16 Dec): minutes of warning, 15, 30 or 60; null: off. */
+  work: Lead | null;
 };
+export type Lead = 15 | 30 | 60;
+export const LEADS: readonly Lead[] = [15, 30, 60];
+export const leadOf = (v: unknown): Lead | null => (LEADS.includes(v as Lead) ? (v as Lead) : null);
 /** A Friends switch: follow requests, kudos, comments. */
 export type FriendSwitch = 'r' | 'k' | 'c';
 /** The switches as sent: only r, k and c, once each, in that order. */
@@ -38,8 +45,9 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
   return out;
 }
 /** Whether any reminder is on. */
-export const anyOn = (r: Reminders): boolean => !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends);
-export const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '' };
+export const anyOn = (r: Reminders): boolean =>
+  !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends || r.work);
+export const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '', work: null };
 export type ReminderState =
   | { k: 'loading' }
   | { k: 'unsupported' } // this browser can't show web notifications
@@ -151,6 +159,7 @@ export async function loadReminders(): Promise<ReminderState> {
       evening: v.evening ?? null,
       meals: mealTimes(v.meals),
       friends: friendsOf(v.friends),
+      work: leadOf(v.work),
     };
   } catch {
     return { k: 'error' };
@@ -169,9 +178,22 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     evening: want.evening,
     meals: want.meals,
     friends: want.friends,
+    work: want.work,
   });
-  const kept = { morning: want.morning, evening: want.evening, meals: want.meals, friends: want.friends };
-  if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, ...kept }));
+  const kept = {
+    morning: want.morning,
+    evening: want.evening,
+    meals: want.meals,
+    friends: want.friends,
+    work: want.work,
+  };
+  // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
+  if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept }));
+  if (r.ok && (want.work || want.evening)) {
+    // Kept up to date from now on, in this visit too (review).
+    watchSchedule();
+    void sendSchedule(true);
+  }
   return r.ok;
 }
 
@@ -242,8 +264,10 @@ export async function refreshReminders(): Promise<void> {
     evening: typeof was.evening === 'string' ? was.evening : null,
     meals: mealTimes(was.meals),
     friends: friendsOf(was.friends),
+    work: leadOf(was.work),
   };
   if (!anyOn(want)) return;
+  watchSchedule();
   try {
     const k = await siteKey(),
       r = await registration();
@@ -254,7 +278,9 @@ export async function refreshReminders(): Promise<void> {
       sub = null;
     }
     sub ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
-    if ((sub.endpoint !== was.endpoint || tz() !== was.tz) && (await send(sub, want))) for (const f of watchers) f();
+    const stale = typeof was.at !== 'number' || Date.now() - was.at > DAY_MS;
+    if ((sub.endpoint !== was.endpoint || tz() !== was.tz || stale) && (await send(sub, want)))
+      for (const f of watchers) f();
   } catch {
     /* tried again next time the app opens */
   }
@@ -280,4 +306,53 @@ export async function unsubscribeOnly(): Promise<void> {
   } catch {
     /* nothing more to do */
   }
+}
+
+const DAY_MS = 86_400_000;
+/** The server takes up to 200 entries. */
+const MAX_ITEMS = 200;
+/** The schedule last sent from this phone (as JSON, kept on the phone), so it is only sent again when it changes. */
+const lastSent = (): string => lsGet(REMIND_SENT) ?? '';
+/** Sends the person's plan schedule (remind.ts) when this phone has a plan reminder on (before a workout, or the
+ *  evening one, which now comes only on days with something left) and it has changed. `force`: send it even if the
+ *  same, as when a reminder has just been switched on. Quiet: tried again at the next change. */
+export async function sendSchedule(force = false): Promise<void> {
+  const was = readJson(SAVED);
+  if (!account || was.account !== account || (!leadOf(was.work) && typeof was.evening !== 'string')) return;
+  // Never before the first check with the server: an empty copy would wipe the schedule (review).
+  if (!booted) return;
+  const items = planSchedule().slice(0, MAX_ITEMS),
+    body = JSON.stringify([account, items]);
+  if (!force && body === lastSent()) return;
+  try {
+    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), items });
+    if (r.ok) lsPut(REMIND_SENT, body);
+  } catch {
+    /* sent at the next change */
+  }
+}
+/** Sends the schedule again a few seconds after the plan or a day changes (a tick, a move, a skip). Once per run. */
+let watching = false,
+  timer: ReturnType<typeof setTimeout> | undefined;
+export function watchSchedule(): void {
+  if (watching) return;
+  watching = true;
+  void sendSchedule();
+  subscribe(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void sendSchedule(), 4000);
+  });
+}
+
+/** What this phone last saved (for a tap that must ask for permission at once, before any network call). */
+export function savedReminders(): Reminders {
+  const was = readJson(SAVED);
+  if (was.account !== account) return NONE;
+  return {
+    morning: typeof was.morning === 'string' ? was.morning : null,
+    evening: typeof was.evening === 'string' ? was.evening : null,
+    meals: mealTimes(was.meals),
+    friends: friendsOf(was.friends),
+    work: leadOf(was.work),
+  };
 }

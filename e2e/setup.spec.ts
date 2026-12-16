@@ -92,7 +92,13 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(step).toBeFocused();
   await expect(page.locator('#tabs')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0);
-  for (const g of ['Workouts a week', 'Where do you train?', 'Experience', 'Track a daily step goal?'])
+  for (const g of [
+    'Workouts a week',
+    'Where do you train?',
+    'Experience',
+    'What you want from training',
+    'Track a daily step goal?',
+  ])
     await expect(page.getByRole('radiogroup', { name: g }).getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(next).toHaveAttribute('aria-disabled', 'true');
   await next.click({ force: true });
@@ -100,10 +106,12 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await pick('Workouts a week', '4');
   await pick('Where do you train?', 'Home');
   await pick('Experience', 'New');
-  // The suggested split for 4 days, new, at home; or your own.
+  await pick('What you want from training', 'Build muscle');
+  // The suggested split for 4 days, new, at home, open as a card; or your own.
   const yours = page.getByRole('radiogroup', { name: 'Your workouts' });
-  await expect(yours.getByRole('radio', { name: 'I’ll build my own' })).toBeVisible();
-  await yours.getByRole('radio', { name: /\(suggested\)$/ }).click();
+  await expect(yours.getByRole('radio', { name: /^I’ll build my own/ })).toBeVisible();
+  await expect(page.getByText(/^About 6 hard sets for each main muscle a week at your level/)).toBeVisible();
+  await yours.getByRole('radio', { name: /Suggested/ }).click();
   await pick('Track a daily step goal?', 'Yes');
   await pick('Steps a day', '10,000');
   await next.click();
@@ -302,6 +310,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   await pick('Workouts a week', '3');
   await pick('Where do you train?', 'Gym');
   await pick('Experience', 'Some');
+  await pick('What you want from training', 'General fitness');
   await pick('Track a daily step goal?', 'Yes');
   await check('Exercise');
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
@@ -312,4 +321,71 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   await page.getByRole('button', { name: 'Don’t plan Study' }).click();
   await check('Your week');
   await ctx.close();
+});
+
+test('the flow offers every split for the days, takes feet and inches, stone and pounds, and study in hours and minutes', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'flowunits@example.com');
+  await shellFirstRun(page, { areas: ['Exercise', 'Nutrition', 'Study'], flow: 'stay' });
+  const pick = (group: string, name: string | RegExp) =>
+    page
+      .getByRole('radiogroup', { name: group })
+      .getByRole('radio', { name, exact: typeof name === 'string' })
+      .click();
+  // Owner, 16 Dec: at 3 a week, Push, pull, legs as well as Full body 3.
+  await pick('Workouts a week', '3');
+  await pick('Where do you train?', 'Gym');
+  await pick('Experience', 'Some');
+  await pick('What you want from training', 'Build muscle');
+  // Research review (16 Dec): the suggestion open as a card with its facts, the others one line with "About this split".
+  const yours = page.getByRole('radiogroup', { name: 'Your workouts' });
+  await expect(yours.getByRole('radio')).toHaveCount(4);
+  await expect(yours.getByRole('radio').nth(0)).toHaveAccessibleName(/^Full body 3 ?Suggested/);
+  await expect(yours.getByRole('radio').nth(1)).toHaveAccessibleName(
+    /^Upper, lower, full body ?Each muscle twice a week/,
+  );
+  await expect(yours.getByRole('radio').nth(2)).toHaveAccessibleName(/^Push, pull, legs 3 ?Each muscle once a week/);
+  await expect(yours.getByRole('radio').nth(3)).toHaveAccessibleName(/^I’ll build my own/);
+  await expect(yours).toContainText('If you skip a day:');
+  await expect(yours).toContainText('Room for cardio:');
+  await page.getByRole('button', { name: 'About this split, Push, pull, legs 3' }).click();
+  await expect(page.locator('#spfacts-ppl3')).toBeFocused();
+  await expect(yours).toContainText('Pushing muscles one day, pulling the next, then legs.');
+  await pick('Your workouts', /^Push, pull, legs/);
+  // Extra glute work: off, with the glutes' weekly sets for the split chosen.
+  const glutes = page.getByRole('switch', { name: 'Extra glute work' });
+  await expect(glutes).toHaveAttribute('aria-checked', 'false');
+  await expect(glutes).toHaveAccessibleDescription(/^Glutes: about \d+ hard sets a week/);
+  await glutes.click();
+  await expect(glutes).toHaveAttribute('aria-checked', 'true');
+  await pick('Track a daily step goal?', 'Not now');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Nutrition: the calculator in feet and inches, stone and pounds.
+  await pick('What do you eat?', 'Everything');
+  await page.getByRole('button', { name: 'None', exact: true }).click();
+  await pick('How do you log food?', 'Tick off meals');
+  await pick('Daily targets', 'Work them out');
+  await page.getByLabel('Age').fill('30');
+  await pick('Height in', 'ft and in');
+  await page.getByLabel('Feet').fill('5');
+  await page.getByLabel('Inches').fill('10');
+  await pick('Weight in', 'st and lb');
+  await page.getByLabel('Stone').fill('12');
+  await page.getByLabel('Pounds').fill('8');
+  await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').first().click();
+  await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').nth(1).click();
+  await expect(page.locator('.calcres')).toContainText(/About [\d,]+ kcal · 130 g protein/);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Study: hours and minutes.
+  await page.getByLabel('What are you studying for?').fill('Course A');
+  await pick('Target', 'Weekly');
+  await page.getByLabel('Hours a week').fill('4');
+  await page.getByLabel('Minutes a week').fill('30');
+  await page.getByRole('button', { name: 'See my plan' }).click();
+  await expect(page.getByRole('button', { name: /^Study/ })).toContainText('Course A · 4 h 30 a week');
+  await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText('Push, pull, legs 3');
+  await page.context().close();
 });

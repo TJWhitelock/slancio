@@ -3,6 +3,7 @@
 // dated parts were before today. Phase I's own changes are pure and hand back a whole new plan (Done); commit() stores
 // one and returns its Undo.
 import { clone, earlier, today } from '../../../shared/model/dates.ts';
+import { cleanSetup } from '../../../shared/model/validate.ts';
 import { ledgerJudge } from '../dated.ts';
 import { allDays, cfg, putDay, putPlan, readDay } from '../docs.ts';
 import { compactHistory, type Judge, overBudget, withHistory } from '../history.ts';
@@ -28,6 +29,13 @@ export function judgeFor(t: string): Judge {
 
 /** Runs a change that edits the plan in place, then dates it from today in the plan's history. The caller saves. */
 export function dated(change: () => void): void {
+  // A first run's set-up flow (15 Dec): the plan is being made, not changed, and nothing can be logged until it is done,
+  // so its answers apply from the plan's start (a target answered on a Wednesday counts on Monday too).
+  // Only while nothing is logged (a second phone could, in theory, have logged a day before the flag reached it).
+  if (cleanSetup(cfg().settings.setup).flow && !allDays().length) {
+    change();
+    return;
+  }
   compactIfDue();
   const before = clone(cfg());
   change();

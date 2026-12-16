@@ -12,7 +12,7 @@ import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.
 import { isFrozen, trackingOn } from '../../lib/dated.ts';
 import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
-import { ChoiceField, TimeField } from '../pickers.tsx';
+import { ChoiceField, TimeField, TimeWheelsField } from '../pickers.tsx';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone, KindSelect } from './parts.tsx';
 
@@ -538,7 +538,7 @@ function WhenBody({ what, at }: { what: When; at: string }): ReactNode {
   const [v, setV] = useState(at);
   return (
     <>
-      <TimeField label="Time" value={v} onChange={setV} />
+      <TimeWheelsField label="Time" value={v} onChange={setV} />
       <small>Its row moves to this time. Nothing else changes.</small>
       <button
         type="button"

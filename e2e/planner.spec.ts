@@ -134,7 +134,9 @@ test('real times: a workout at the time it started, "When did you go?" for a tic
     .getByRole('button', { name: `Options for ${MARK.block}` })
     .tap();
   await sheet.getByRole('button', { name: /^When did you go\?/ }).tap();
-  await pickTime(page, 'Time', '06:30');
+  // The step is the picker: its two wheels.
+  await sheet.getByRole('spinbutton', { name: 'Hours', exact: true }).locator('[data-v="06"]').click();
+  await sheet.getByRole('spinbutton', { name: 'Minutes', exact: true }).locator('[data-v="30"]').click();
   await sheet.getByRole('button', { name: 'Save' }).tap();
   await expect(timeOf(page, MARK.block)).toHaveText('06:30');
   // It now comes before waking up (07:00).

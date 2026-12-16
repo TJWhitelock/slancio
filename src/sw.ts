@@ -96,9 +96,14 @@ self.addEventListener('push', (e) => {
     kind = 'plain',
     url = '/';
   try {
-    const m = e.data?.json() as { k?: unknown; p?: unknown } | undefined,
+    const m = e.data?.json() as { k?: unknown; p?: unknown; a?: unknown } | undefined,
       v = m?.k;
-    if (typeof v === 'string' && Object.hasOwn(NOTE, v)) {
+    // Before a workout (16 Dec): "Workout at 18:00", no body (Fable's review), and only a time that reads as one.
+    if (v === 'w') {
+      const a = typeof m?.a === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(m.a) ? m.a : null;
+      n = { title: a ? `Workout at ${a}` : 'Workout soon', body: '' };
+      kind = 'w';
+    } else if (typeof v === 'string' && Object.hasOwn(NOTE, v)) {
       n = NOTE[v] ?? n;
       kind = v;
       url = whereTo(v, m?.p);
@@ -107,6 +112,7 @@ self.addEventListener('push', (e) => {
     /* browsers require something to be shown for every push, so the plain note above is used */
   }
   e.waitUntil(
+    // `renotify` is in the standard but not yet in TypeScript's types for NotificationOptions.
     self.registration.showNotification(n.title, {
       body: n.body,
       icon: '/icon-192.png',
@@ -114,8 +120,10 @@ self.addEventListener('push', (e) => {
       // One per kind, so a meal's never silently replaces an unread morning one (or the other way round); a newer
       // friend's of a kind replaces the older one on the lock screen.
       tag: `slancio-reminder-${kind}`,
+      // A new one of a kind still alerts when the older one hasn't been read (Fable's review).
+      renotify: true,
       data: { url },
-    }),
+    } as NotificationOptions),
   );
 });
 self.addEventListener('notificationclick', (e) => {

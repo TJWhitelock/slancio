@@ -30,6 +30,7 @@
 // - 12: sex, from About you (15 Dec).
 // - 13: festive mode's switch (15 Dec).
 // - 14: the first run's set-up flow under way (set-up's `flow`, 15 Dec).
+// - 15: when a habit is due (a habit's `when`: chosen days or times a week, 16 Dec).
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -60,7 +61,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 14;
+export const FMT = 15;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -73,7 +74,8 @@ export const FMT_I = 1,
   FMT_TINT = 11,
   FMT_SEX = 12,
   FMT_FESTIVE = 13,
-  FMT_FLOW = 14;
+  FMT_FLOW = 14,
+  FMT_WHEN = 15;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -137,6 +139,7 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'setup.food', since: FMT_L3 },
   { k: 'setup.past', since: FMT_FU },
   { k: 'setup.flow', since: FMT_FLOW },
+  { k: 'habit.when', since: FMT_WHEN },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -273,7 +276,7 @@ function carryPlan(
   if (dated.length) {
     const fake: Record<string, string> = {};
     for (const k of past) fake[k] = changed[k] as string;
-    const h = carryHistory(incoming.history, stored, dated, now, fake);
+    const h = carryHistory(out.history, stored, dated, now, fake);
     // Over the history's budget (null): none here, so the caller starts from the stored one, the past kept whole.
     if (h === null) delete out.history;
     else if (h !== undefined) out.history = h;
@@ -297,6 +300,35 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
         const add = meal.flatMap(fields).filter((f) => !Object.hasOwn(m, f) && Object.hasOwn(o, f) && small(o[f]));
         return add.length ? { ...m, ...Object.fromEntries(add.map((f) => [f, copy(o[f])])) } : m;
       });
+    }
+  }
+  // A habit's when (format 15): the same habit (same key) saved again without it keeps it, in the live list and in
+  // each dated change's copy (the same change by date), so days before a change keep the rule they had (review).
+  if (keys.includes('habit.when')) {
+    const keepWhen = (list: unknown, was: unknown): unknown =>
+      Array.isArray(list) && Array.isArray(was)
+        ? list.map((h) => {
+            const o = was.find((x) => isObj(x) && isObj(h) && x.k === h.k);
+            return isObj(h) && isObj(o) && !Object.hasOwn(h, 'when') && isObj(o.when) && small(o.when)
+              ? { ...h, when: copy(o.when) }
+              : h;
+          })
+        : list;
+    if (Array.isArray(out.habits)) out.habits = keepWhen(out.habits, stored.habits);
+    const inH = out.history,
+      stH = stored.history;
+    if (isObj(inH) && Array.isArray(inH.changes) && isObj(stH) && Array.isArray(stH.changes)) {
+      const was = stH.changes as unknown[];
+      out.history = {
+        ...inH,
+        changes: inH.changes.map((c) => {
+          if (!isObj(c) || !isObj(c.before) || !Array.isArray(c.before.habits)) return c;
+          const o = was.find((x) => isObj(x) && x.on === c.on && isObj(x.before) && Array.isArray(x.before.habits));
+          return isObj(o) && isObj(o.before)
+            ? { ...c, before: { ...c.before, habits: keepWhen(c.before.habits, o.before.habits) } }
+            : c;
+        }),
+      };
     }
   }
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
