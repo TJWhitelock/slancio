@@ -24,6 +24,7 @@ import { freshIdeas } from './ideas.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, saveIdeaPrefs } from './mealweek.ts';
 import { type Activity, type Aim, type Suggested, suggestTargets } from './setup.ts';
 import { go } from './ui.ts';
+import { daysFor, type WeighFreq } from './weighins.ts';
 
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
  *  the areas before it chose. */
@@ -121,6 +122,9 @@ export interface DietDraft {
   aim: Aim | null;
   kcal: number | null;
   protein: number | null;
+  /** Weigh-ins (16 Dec): how often, asked with nothing picked, and the day for once a week. */
+  weigh?: Exclude<WeighFreq, 'custom'> | null;
+  weighDays?: number[];
 }
 export interface StudyDraft {
   name: string;
@@ -304,6 +308,7 @@ export function dietProblem(d: DietDraft): string | null {
     if (!d.aim) return 'Choose your aim';
     if (!calcResult(d)) return 'Check your height and weight';
   }
+  if (!d.weigh) return 'Choose how often you weigh in';
   return null;
 }
 function saveDiet(d: DietDraft): Outcome {
@@ -315,9 +320,12 @@ function saveDiet(d: DietDraft): Outcome {
         : r
           ? { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, fibre: r.fibre }
           : { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 };
+  // Weigh-ins on a chosen day (16 Dec): weight tracking on for every day or once a week; never leaves no weigh-in days.
+  if (d.weigh && d.weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
   const o = setUpDiet({
     ...base,
     ...t,
+    weighDays: d.weigh ? (d.weighDays ?? daysFor(d.weigh)) : base.weighDays,
     ...(d.diet ? { diet: d.diet } : {}),
     track: { ...base.track, food: d.food ?? 'meals', kcal: d.targets !== 'none' },
   });

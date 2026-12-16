@@ -11,7 +11,7 @@ export const MARK = {
 
 /** The plan starts on this week's Monday, as the starter plan does, or with `week` on the Monday of that day's week
  *  (for a test whose phone's clock is in another week). */
-export function fixtureProfile(week?: Date): string {
+export function fixtureProfile(week?: Date, tweak?: (c: ReturnType<typeof defaultCfg>) => void): string {
   const cfg = defaultCfg();
   if (week) cfg.settings.start = wkStart(iso(week));
   const lowerA = cfg.workouts.lowerA;
@@ -22,6 +22,7 @@ export function fixtureProfile(week?: Date): string {
   cfg.settings.track.body = true;
   for (const [d, blocks] of Object.entries(cfg.schedule))
     blocks.splice(1, 0, { id: `fx${d}`, s: '12:00', e: '12:30', label: MARK.block, kind: 'routine' });
+  tweak?.(cfg);
   return JSON.stringify({
     app: 'plan-tracker',
     kind: 'setup',

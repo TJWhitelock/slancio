@@ -5,9 +5,10 @@ import type { Card } from '../../shared/model/types.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { trackingOn } from './dated.ts';
 import { lastMeasure, lastPhoto, totalsIn, weekNo } from './plan.ts';
+import { measureDue } from './weighins.ts';
 
-/** Days between measurements, and between progress photos. */
-export const MEASURE_EVERY = 14;
+/** Days between measurements (16 Dec: every 4 weeks, on the weigh-in day; weighins.ts), and between progress photos. */
+export { MEASURE_EVERY } from './weighins.ts';
 export const PHOTO_EVERY = 28;
 /** The getting-started list shows in the first weeks of the plan only. */
 export const STARTER_WEEKS = 2;
@@ -61,7 +62,9 @@ export function reminders(today: string, showStarter: boolean): Reminder[] {
     lastP = lastPhoto();
   // Measurements and photos only for someone who chose to track their body that way.
   if (trackingOn(today).body) {
-    if (w >= 1 && (!lastM || diffD(today, lastM) >= MEASURE_EVERY)) out.push({ k: 'meas', first: !lastM });
+    const s = cfg().settings,
+      weighDays = trackingOn(today).weight && s.show.weigh !== false ? s.weighDays : [];
+    if (w >= 1 && measureDue(today, lastM, weighDays)) out.push({ k: 'meas', first: !lastM });
     if (w >= 1 && (!lastP || diffD(today, lastP) >= PHOTO_EVERY)) out.push({ k: 'photo', first: !lastP });
   }
   const dismissed = body().checks;

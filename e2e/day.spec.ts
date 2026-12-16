@@ -9,14 +9,24 @@ import { lastWeek, goTab, here, dayOff } from './shell.ts';
 function day(plus: number, h: number, m = 0): Date {
   return lastWeek(plus, h, m);
 }
-async function open(browser: Browser, baseURL: string, user: string, at: Date): Promise<Page> {
+/** A habit timed in minutes (16 Dec: brisk minutes left Today's habits, so the tests of a minutes box use this). */
+const withRead = (c: Parameters<NonNullable<Parameters<typeof fixtureProfile>[1]>>[0]): void => {
+  c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
+};
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  at: Date,
+  tweak?: Parameters<typeof fixtureProfile>[1],
+): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12), tweak));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
@@ -353,9 +363,9 @@ test('row details: a habit ring goes to its box, the time column grows with the 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'rowdetails@example.com', day(2, 9));
+  const page = await open(browser, baseURL, 'rowdetails@example.com', day(2, 9), withRead);
   // Tapping the ring beside a minutes box goes to the box (it is not an inert tick).
-  const brisk = page.locator('ul.rows.habits li.row', { hasText: 'Brisk walking' });
+  const brisk = page.locator('ul.rows.habits li.row', { hasText: 'Read' });
   await brisk.locator('.tickl').click();
   await expect(brisk.getByRole('spinbutton')).toBeFocused();
   // In the schedule, a row's ring stops at its "···" rather than running under it.

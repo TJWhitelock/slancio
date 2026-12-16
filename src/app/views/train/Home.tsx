@@ -2,6 +2,7 @@
 // programme (its row opens the personal trainer), the lifts' progress (from the Progress tab), the workouts in the
 // plan, and the rules for every session. A finished workout shows its summary (Done.tsx); a workout under way opens full
 // screen (Workout.tsx). The tab shows today only (App.tsx); a workout starts, or changes to another, only on today.
+import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
 import { addD, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
@@ -473,6 +474,8 @@ export function Train(): ReactNode {
       <CardioTicks d={d} />
       {/* The shared order (combined review, 14 Dec): do it now, this week, recent, one trend, your plan. */}
       <ThisWeek d={d} />
+      {/* Activity minutes (16 Dec): brisk walking and cardio against the weekly target. */}
+      <ActivityCard d={d} />
       <CoachCards />
       <Recent />
       <LiftsSection max={3} />

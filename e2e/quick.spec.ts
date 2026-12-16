@@ -7,7 +7,13 @@ import { goTab, firstRun } from './shell.ts';
 
 const USER = 'quick@example.com';
 
-async function open(browser: Browser, baseURL: string, user = USER, mobile = false): Promise<Page> {
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user = USER,
+  mobile = false,
+  tweak?: Parameters<typeof fixtureProfile>[1],
+): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: mobile, isMobile: mobile });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
@@ -16,7 +22,7 @@ async function open(browser: Browser, baseURL: string, user = USER, mobile = fal
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(undefined, tweak));
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -221,9 +227,12 @@ test('a number typed on one day and left by the week arrow, still typing, stays 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'saveday@example.com', true);
+  // A habit timed in minutes (16 Dec: brisk minutes left Today's habits).
+  const page = await open(browser, baseURL, 'saveday@example.com', true, (c) => {
+    c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
+  });
   await goTab(page, 'Today');
-  const box = page.getByLabel('Brisk walking minutes');
+  const box = page.getByLabel(/^Read, minutes/);
   await box.fill('33');
   await expect(box).toBeFocused();
   // Still typing (no blur, as the strip's swipe did before it went, 15 Dec): the strip moves a week on, and the box for
@@ -231,9 +240,9 @@ test('a number typed on one day and left by the week arrow, still typing, stays 
   await page.evaluate(() => window.scrollTo(0, 0));
   await nextWeek(page);
   await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
-  await expect(page.getByLabel('Brisk walking minutes')).toHaveValue('');
+  await expect(page.getByLabel(/^Read, minutes/)).toHaveValue('');
   await page.getByRole('button', { name: 'Back to today' }).click();
-  await expect(page.getByLabel('Brisk walking minutes')).toHaveValue('33');
+  await expect(page.getByLabel(/^Read, minutes/)).toHaveValue('33');
   await page.context().close();
 });
 

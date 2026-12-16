@@ -6,7 +6,7 @@ import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
 import { body, cfg, frozenDay, readDay } from '../lib/docs.ts';
 import { savedWeeks } from '../lib/rewards.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
-import { hasAnyData, liftTrends, rolling7, sinceFirst, summary } from '../lib/progress.ts';
+import { hasAnyData, liftTrends, rolling7, sinceFirst, summary, weeklyTrend } from '../lib/progress.ts';
 import {
   briskByWeek,
   change,
@@ -159,9 +159,13 @@ const RANGE_CNT: Record<Range, string> = { '1m': 'Last month', '3m': 'Last 3 mon
 function aboutTrends(tr: Shown): string[] {
   return [
     'Targets count only the days you’ve been on the plan.',
-    tr.weight ? 'Weight trend: dots are weigh-ins; the line is the seven-day average, which is what counts.' : '',
+    tr.weight
+      ? `Weight trend: dots are weigh-ins; the line is the seven-day average${weeklyTrend(today()) ? ', or with weigh-ins about once a week the average of your last 4' : ''}, which is what counts.`
+      : '',
     tr.body ? 'Waist and hips: the change since your first measurement, in cm.' : '',
-    tr.habits ? 'Brisk minutes: the dashed line is your weekly target, for a healthy heart.' : '',
+    tr.habits
+      ? 'Activity minutes (brisk walking and cardio): the dashed line is your weekly target, for a healthy heart.'
+      : '',
   ].filter(Boolean);
 }
 
@@ -235,7 +239,9 @@ function Stats(): ReactNode {
             area: 'eat',
           },
         ]),
-    ...(on.habits ? [tile('brisk', 'Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk, 'move')] : []),
+    ...(on.habits || on.train
+      ? [tile('brisk', 'Activity minutes', String(tot.brisk), tot.brisk, tg.brisk, 'move')]
+      : []),
     { k: 'ticks', l: 'Ticked off', v: String(tot.ticks), area: 'plan' },
   ];
   const wch = r7.length > 1 ? change(r7[0]?.y, r7[r7.length - 1]?.y, ' kg') : null;
@@ -366,11 +372,11 @@ function Stats(): ReactNode {
       {/* The food by week is here since 14 Dec (Nutrition keeps today and this week). */}
       {on.food ? <MacroSection trends /> : null}
       {on.habits ? (
-        <Sec id="bb-h" title="Brisk minutes by week">
+        <Sec id="bb-h" title="Activity minutes by week">
           {bb.some((x) => x.v > 0) ? (
-            <BarChart label="Brisk minutes by week" items={bb} unit=" min" target={s.brisk} />
+            <BarChart label="Activity minutes by week" items={bb} unit=" min" target={s.brisk} />
           ) : (
-            <Empty>Brisk minutes in this period show here.</Empty>
+            <Empty>Activity minutes in this period show here.</Empty>
           )}
         </Sec>
       ) : null}

@@ -69,6 +69,7 @@ describe('a plan from the set-up flow', () => {
       targets: 'own',
       kcal: 2000,
       protein: 100,
+      weigh: 'never',
     });
     expect(cfg().settings.diet).toBe('vegetarian');
     // Chosen in the flow, not filled in: with no starter meals or workouts, a vegetarian 2,000 kcal plan is their own.

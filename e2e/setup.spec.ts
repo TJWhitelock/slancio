@@ -135,6 +135,14 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('alert')).toHaveText('Choose your aim');
   await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').nth(1).click();
   await expect(page.locator('.calcres')).toContainText(/About [\d,]+ kcal · \d+ g protein/);
+  // Weigh-ins (16 Dec): how often, nothing picked; once a week asks the day, Saturday first.
+  await next.click({ force: true });
+  await expect(page.getByRole('alert')).toHaveText('Choose how often you weigh in');
+  await pick('How often you weigh in', 'Once a week');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Weigh-in day' }).getByRole('radio', { name: 'Saturday' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await pick('Weigh-in day', 'Sunday');
   await next.click();
 
   // Study: what for, a daily target, and an exam (its date a calendar in a sheet).
@@ -315,6 +323,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   await check('Exercise');
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
   await pick('Daily targets', 'Work them out');
+  await pick('How often you weigh in', 'Once a week');
   await check('Nutrition');
   await page.getByRole('button', { name: 'Don’t plan Nutrition' }).click();
   await check('Study');
@@ -378,6 +387,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').first().click();
   await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').nth(1).click();
   await expect(page.locator('.calcres')).toContainText(/About [\d,]+ kcal · 130 g protein/);
+  await pick('How often you weigh in', 'Every day');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Study: hours and minutes.
   await page.getByLabel('What are you studying for?').fill('Course A');

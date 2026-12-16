@@ -2,9 +2,10 @@
 // area (plan, training, food, move, study), each day drawn as a fill of what is done (review L6), and the week's
 // targets against what is done so far. Tapping a day opens it on Today. Planning the week as Normal, Busy or Away moved
 // to Plan week (PlanWeek), opened from Today.
+import { ActivityCard } from '../components/ActivityCard.tsx';
 import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
-import { GOOD_WEEK, pctText, weekScore, weekStudy } from '../lib/dated.ts';
+import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStudy } from '../lib/dated.ts';
 import { nextWeekTip, weekDays, weekTargets } from '../lib/week.ts';
 import { PARTS } from '../components/Rings.tsx';
 import type { CSSProperties, ReactNode } from 'react';
@@ -106,6 +107,8 @@ export function Week(): ReactNode {
           Back to this week
         </button>
       )}
+      {/* Activity minutes on Exercise; here when Exercise is off (16 Dec). */}
+      {trackingOn(d).train ? null : <ActivityCard d={thisWeek ? t : addD(ws, 6)} />}
       <section className="tsec weekgrid-card" aria-label="Each day">
         <div className="surf weekgrid-wrap">
           {/* A day to a row, so each day's button is the width of its column and at least 44px each way (small

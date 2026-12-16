@@ -15,6 +15,7 @@
 // figures never change: those are what is dated here (and frozen in the ledger). Habit names are the one exception
 // kept from Phase I: a frozen day lists its habits by the names they had (the ledger's `names`). The exam date and
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
+import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey, SLOTS } from '../../shared/model/defaults.ts';
@@ -445,7 +446,8 @@ export function dayCounts(d: string): DayCounts {
       habits.total++;
       if (ok) habits.done++;
     }
-    if (tr.habits && sh.brisk !== false) {
+    // From 14 Dec brisk minutes are weekly activity minutes, not one of the day's habits (activity.ts).
+    if (tr.habits && sh.brisk !== false && briskDaily(d)) {
       habits.total++;
       if (rec.brisk) habits.done++;
     }
@@ -682,7 +684,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     if (liftDone(x)) lifts++;
     if (rec.gym?.done && rec.gym.choice === CLASS_ID) classes++;
     if (p > 0 && foodTotals(x).p >= p * PROTEIN_OK) prot++;
-    brisk += rec.brisk || 0;
+    brisk += activityMins(rec, x);
   }
   const lp = liftPlan(d, avail, taperWeek(d), busy),
     liftTarget = lp.lifts,
@@ -843,7 +845,7 @@ export function timeline(d: string): Item[] {
     for (const h of c.habits)
       if (sh[h.k] !== false && habitDue(h, d, rec))
         untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, rec) });
-    if (sh.brisk !== false) untimed.push({ k: 'habit', key: 'brisk', t: '', done: !!rec.brisk });
+    if (sh.brisk !== false && briskDaily(d)) untimed.push({ k: 'habit', key: 'brisk', t: '', done: !!rec.brisk });
   }
   untimed.sort((p, q) => (p.k === 'mfp' ? 1 : 0) - (q.k === 'mfp' ? 1 : 0));
   return [...rows, ...untimed];
@@ -881,7 +883,7 @@ export function recordTimeline(d: string): Item[] {
   if (rec.w) put({ k: 'habit', key: 'weigh', t: '', done: true });
   for (const [k, v] of Object.entries(rec.hab ?? {})) if (v) put({ k: 'habit', key: k, t: '', done: true });
   for (const [k, v] of Object.entries(rec.habn ?? {})) if (v > 0) put({ k: 'habit', key: k, t: '', done: true });
-  if (rec.brisk) put({ k: 'habit', key: 'brisk', t: '', done: true });
+  if (rec.brisk && briskDaily(d)) put({ k: 'habit', key: 'brisk', t: '', done: true });
   timed.sort((p, q) => p.t.localeCompare(q.t));
   return [...timed, ...untimed];
 }
@@ -931,8 +933,17 @@ export function weekTargets(d: string, upTo?: string): Target[] {
       of: 7 - w.off,
       unit: 'n',
     });
-  if (tr.habits && w.briskTarget > 0)
-    out.push({ k: 'brisk', label: 'Brisk minutes', done: w.brisk, of: w.briskTarget, unit: 'n' });
+  // From 14 Dec: activity minutes (brisk walking and cardio), with Exercise or the daily habits on (activity.ts).
+  // From 14 Dec with Exercise or the daily habits on; the card always shows then (activityShown), so a week can always
+  // reach its full score (review r1 #6). A target of 0 leaves activity minutes out.
+  if (briskDaily(w.ws) ? tr.habits && w.briskTarget > 0 : (tr.habits || tr.train) && w.briskTarget > 0)
+    out.push({
+      k: 'brisk',
+      label: briskDaily(w.ws) ? 'Brisk minutes' : 'Activity minutes',
+      done: w.brisk,
+      of: w.briskTarget,
+      unit: 'n',
+    });
   return out;
 }
 

@@ -53,7 +53,7 @@ const WIN: Record<string, (x: Target) => string> = {
   class: (x) => `${cap(words(x.done))} of ${words(x.of)} ${x.of === 1 ? classNoun() : classesNoun()} done.`,
   study: (x) => `${hm(x.done)} of study banked.`,
   protein: (x) => `Protein on target on ${words(x.done)} ${x.done === 1 ? 'day' : 'days'}.`,
-  brisk: (x) => `${x.done} brisk minutes.`,
+  brisk: (x) => `${x.done} activity minutes.`,
 };
 const TIP: Record<string, string> = {
   lifts: 'Pick the days for next week’s workouts now, so they have a slot.',

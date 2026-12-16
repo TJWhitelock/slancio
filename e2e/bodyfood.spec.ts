@@ -29,6 +29,62 @@ async function trackPage(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^What you track/ }).click();
 }
 
+test('Weigh-ins (16 Dec): how often, the day for once a week, and measurements every 4 weeks on it', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'weighday@example.com');
+  await trackPage(page);
+  // The test plan weighs in Mon, Wed and Fri: kept as "Your days" until another choice.
+  const row = page.getByRole('button', { name: /^Weigh-ins/ });
+  await expect(row).toContainText('Mon, Wed, Fri');
+  await row.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Weigh-ins' })).toBeVisible();
+  const how = page.getByRole('radiogroup', { name: 'How often you weigh in' });
+  await expect(how.getByRole('radio', { name: 'Mon, Wed, Fri' })).toHaveAttribute('aria-checked', 'true');
+  await how.getByRole('radio', { name: 'Once a week' }).click();
+  const day = page.getByRole('radiogroup', { name: 'Weigh-in day' });
+  await expect(day.getByRole('radio', { name: 'Saturday' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('With weigh-ins about once a week, the trend uses your last 4.')).toBeVisible();
+  // "Your days" goes once another choice is made.
+  await expect(how.getByRole('radio')).toHaveCount(3);
+  await day.getByRole('radio', { name: 'Sunday' }).click();
+  await expect(day.getByRole('radio', { name: 'Sunday' })).toHaveAttribute('aria-checked', 'true');
+  // Measurements: every 4 weeks, on the weigh-in day.
+  const meas = page.getByRole('switch', { name: 'Waist and hips every 4 weeks' });
+  await expect(meas).toHaveAttribute('aria-checked', 'true');
+  await expect(meas).toHaveAccessibleDescription(/^On your weigh-in day · (next |due today)/);
+  await page.getByRole('button', { name: 'Back' }).first().click();
+  await expect(page.getByRole('button', { name: /^Weigh-ins/ })).toContainText('Once a week, Sunday');
+  // Never: no weigh-in on Today.
+  await page.getByRole('button', { name: /^Weigh-ins/ }).click();
+  await how.getByRole('radio', { name: 'Never' }).click();
+  await expect(day).toHaveCount(0);
+  await toTab(page, 'Today');
+  await expect(page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' })).toHaveCount(0);
+  await page.context().close();
+});
+
+test('Activity minutes (16 Dec): brisk walking off Today, a weekly card on Exercise with cardio counted', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'activitymins@example.com');
+  await toTab(page, 'Today');
+  await expect(page.getByText('Brisk walking or cardio')).toHaveCount(0);
+  await expect(page.getByLabel('Brisk walking minutes')).toHaveCount(0);
+  await toTab(page, 'Exercise');
+  const card = page.getByRole('region', { name: 'Activity minutes' });
+  await expect(card).toContainText(/^Activity minutes\s*0 of \d+ this week/);
+  await card.getByLabel('Brisk walking today in minutes').fill('30');
+  await card.getByLabel('Brisk walking today in minutes').press('Enter');
+  await expect(card).toContainText(/30 of \d+ this week/);
+  await expect(card).toContainText('Brisk walking 30.');
+  await page.context().close();
+});
+
 test('weigh-ins, body measurements and calories each have a switch', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'switches@example.com');
@@ -240,7 +296,7 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   await expect(page.locator('#app')).not.toContainText('resting estimate');
   // Weigh-ins get their own part, and steps (Exercise's) aren't asked.
   await expect(page.getByRole('heading', { name: 'Weigh-ins' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Weigh-in days' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'How often you weigh in' })).toBeVisible();
   await expect(page.getByLabel(/^Steps a day/)).toHaveCount(0);
   await diet.getByRole('button', { name: 'Done' }).click();
   await expect(diet).toHaveCount(0);

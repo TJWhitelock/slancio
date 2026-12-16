@@ -12,7 +12,7 @@ import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/
 import { words } from '../lib/words.ts';
 import { Acc } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
-import { rolling7 } from '../lib/progress.ts';
+import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { RowBtn } from '../components/ui.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
@@ -69,7 +69,9 @@ function BodyCard(): ReactNode {
           .at(-1),
     now = last?.y ?? (older ? readDay(older).w : undefined),
     when = last ? addD(from, last.x) : older,
-    stale = when != null && when < addD(t, -6),
+    // Weigh-ins about once a week (16 Dec): the last 4 weigh-ins, and a week and a bit before it reads as old.
+    weekly = weeklyTrend(t),
+    stale = when != null && when < addD(t, weekly ? -9 : -6),
     first = pts[0],
     // A change only over three weeks or more, so "in 4 weeks" is near enough true.
     change = last && first && last.x - first.x >= 21 ? Math.round((last.y - first.y) * 10) / 10 : null;
@@ -83,7 +85,11 @@ function BodyCard(): ReactNode {
           <span className="what num">{now != null ? `${now} kg` : 'No weigh-ins yet'}</span>
           {now != null ? (
             <small className="num">
-              {stale && when ? `Last weighed ${fmtD(when)}` : '7-day average'}
+              {stale && when
+                ? `Last weighed ${fmtD(when)}`
+                : weekly
+                  ? 'Average of your last 4 weigh-ins'
+                  : '7-day average'}
               {change != null && !stale
                 ? ` · ${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change)} kg in 4 weeks`
                 : ''}

@@ -24,6 +24,8 @@ import { ChoiceRows, FormError, Input, RadioGrid, RowBtn } from '../../component
 import { DateField, TimeField } from '../../components/pickers.tsx';
 import { InfoButton } from '../../components/sheets/about.tsx';
 import { PlanLengthField } from '../../components/PlanLength.tsx';
+import { WeighInChoice } from '../../components/WeighIn.tsx';
+import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
 import { FOOD } from '../settings/track.tsx';
 import { FoodPart, Part, type SetAll, type SetAnswer, TrainerPart } from '../onboarding/steps.tsx';
@@ -371,7 +373,8 @@ function DietSetup(): ReactNode {
             />
           }
         >
-          <DayPicker label="Weigh-in days" value={a.weighDays} onChange={(v) => set('weighDays', v)} />
+          {/* How often first (16 Dec), as on the Weigh-ins page. */}
+          <WeighInChoice freq={weighFreq(a.weighDays)} days={a.weighDays} onPick={(v) => set('weighDays', v)} />
         </Part>
       ) : null}
     </SetupCard>

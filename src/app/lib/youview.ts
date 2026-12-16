@@ -4,7 +4,7 @@
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import { cfg } from './docs.ts';
 import { weekOnPlan, weekStats } from './dated.ts';
-import { liftTrends, rolling7 } from './progress.ts';
+import { liftTrends, rolling7, weeklyTrend } from './progress.ts';
 import { change } from './stats.ts';
 import { fig } from './studyview.ts';
 
@@ -90,7 +90,7 @@ export function trendRows(t: string = today()): TrendRow[] {
     rows.push({
       k: 'weight',
       title: 'Weight',
-      sub: ch && ch !== 'No change' ? `7-day average, ${lower(ch)}` : '7-day average',
+      sub: `${weeklyTrend(t) ? 'Average of your last 4 weigh-ins' : '7-day average'}${ch && ch !== 'No change' ? `, ${lower(ch)}` : ''}`,
       value: `${now.toFixed(1)} kg`,
       pts: r7.map((p) => p.y),
       area: 'eat',

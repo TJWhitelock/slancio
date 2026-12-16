@@ -167,11 +167,41 @@ describe('Nutrition', () => {
     expect(F.dietProblem(d)).toBe('Enter your calories and protein');
     d.kcal = 2100;
     d.protein = 120;
+    // Weigh-ins (16 Dec): how often, asked with nothing picked.
+    expect(F.dietProblem(d)).toBe('Choose how often you weigh in');
+    d.weigh = 'never';
     expect(F.dietProblem(d)).toBeNull();
+  });
+  it('weigh-ins: once a week on the day chosen, weight tracked; never leaves no weigh-in days', () => {
+    const d = {
+      ...F.dietDraft(),
+      diet: 'any' as const,
+      allergens: [],
+      food: 'meals' as const,
+      targets: 'none' as const,
+      weigh: 'weekly' as const,
+      weighDays: [0],
+    };
+    expect(F.saveArea('diet', d)).toBeNull();
+    expect([cfg().settings.weighDays, cfg().settings.track.weight, cfg().settings.show.weigh]).toEqual([
+      [0],
+      true,
+      true,
+    ]);
+    fresh();
+    expect(F.saveArea('diet', { ...d, weigh: 'never', weighDays: [] })).toBeNull();
+    expect(cfg().settings.weighDays).toEqual([]);
   });
   it('No targets is a real empty state: calories off, no protein target', () => {
     expect(
-      F.saveArea('diet', { ...F.dietDraft(), diet: 'vegan', allergens: ['peanuts'], food: 'mfp', targets: 'none' }),
+      F.saveArea('diet', {
+        ...F.dietDraft(),
+        diet: 'vegan',
+        allergens: ['peanuts'],
+        food: 'mfp',
+        targets: 'none',
+        weigh: 'never',
+      }),
     ).toBeNull();
     const s = cfg().settings;
     expect([s.diet, s.kcal, s.protein, s.track.kcal, s.track.food]).toEqual(['vegan', 0, 0, false, 'mfp']);
@@ -190,6 +220,7 @@ describe('Nutrition', () => {
       weight: 70,
       activity: 'light' as const,
       aim: null,
+      weigh: 'daily' as const,
     };
     expect(F.dietProblem(d)).toBe('Choose your aim');
     const r = suggestTargets({ sex: 'female', age: 30, height: 170, weight: 70, activity: 'light', aim: 'keep' });
@@ -384,6 +415,7 @@ describe('answers in the flow count from the plan’s start', () => {
         targets: 'own',
         kcal: 2000,
         protein: 110,
+        weigh: 'never',
       }),
     ).toBeNull();
     expect(proteinWeek('2026-12-16').target).toBe(110);

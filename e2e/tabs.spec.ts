@@ -457,6 +457,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await page.getByLabel('Weight (kg)').fill('70');
       await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').last().click();
       await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').last().click();
+      await pick('How often you weigh in', 'Once a week');
       await fits('Nutrition');
     },
     study: async () => {

@@ -303,6 +303,7 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
       await pick('Daily targets', 'I know my numbers');
       await page.getByLabel('Calories').fill('2000');
       await page.getByLabel('Protein (g)').fill('100');
+      await pick('How often you weigh in', 'Never');
     } else if (t === 'Study') {
       await page.getByLabel('What are you studying for?').fill('Study');
       await pick('Target', 'Weekly');

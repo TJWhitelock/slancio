@@ -35,7 +35,7 @@ import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } fr
 import { Workouts } from './workouts.tsx';
 import { Meals } from './meals.tsx';
 import { Look } from './look.tsx';
-import { Track } from './track.tsx';
+import { Track, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
 import { Notify } from './notify.tsx';
@@ -205,6 +205,8 @@ export function More(): ReactNode {
       return <Look />;
     case 'track':
       return <Track />;
+    case 'weighins':
+      return <WeighIns />;
     case 'data':
       return <Data />;
     case 'privacy':
