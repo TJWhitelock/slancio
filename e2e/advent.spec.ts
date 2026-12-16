@@ -111,6 +111,7 @@ test('today’s door: a game played to its end (and again), its reward, and the 
   await page.getByRole('button', { name: 'Back to Notifications' }).tap();
   await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/#friends\/notifications$/);
   await page.getByRole('button', { name: 'Back to Today' }).tap();
   await expect(page.locator('#tabs')).toBeVisible();
 
@@ -253,9 +254,13 @@ test('Festive mode off hides the bell’s Advent notice and You’s Advent row; 
 
   // Tomorrow's card would be back, but festive mode off hides it (and the calendar). Its switch is in Appearance.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
-  // The calendar was opened from the bell: Back goes to Notifications, then to Today.
+  // The calendar was opened from the bell: Back goes to Notifications, then to Today. Each Back waits for the browser
+  // to have moved (the address changes then): the app ignores a Back tapped before that, as a double tap (PR 77 CI).
+  await expect(page).toHaveURL(/#today\/advent$/);
   await page.getByRole('button', { name: 'Back to Notifications' }).tap();
+  await expect(page).toHaveURL(/#friends\/notifications$/);
   await page.getByRole('button', { name: 'Back to Today' }).tap();
+  await expect(page.locator('#tabs')).toBeVisible();
   await toSettings(page);
   await expect(page.getByText('Seasonal fun')).toHaveCount(0);
   await page.getByRole('button', { name: /^Appearance/ }).tap();
@@ -341,6 +346,7 @@ test('door 24 is a reindeer stamp; festive mode is pine, with hats and the count
   await expect(page.getByRole('button', { name: 'Use it now' })).toHaveCount(0);
   // Appearance: no Festive colour; the switch says until when.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
+  await expect(page).toHaveURL(/#today\/advent$/);
   await page.getByRole('button', { name: 'Back to Today' }).tap();
   // The app moves to the new day on a reload (the clock was moved, the page was not).
   await page.reload();

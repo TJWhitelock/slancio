@@ -78,7 +78,10 @@ test('in Advent the door is in the bell, not on Today, with no dot; opened, it g
   await page.getByRole('button', { name: 'Door 9, ready' }).click();
   await page.getByRole('button', { name: 'Skip the game' }).click();
   await page.getByRole('button', { name: 'Back to the calendar' }).click();
+  // Wait for the browser to have moved before the next Back (the app ignores one tapped sooner, as a double tap).
+  await expect(page).toHaveURL(/#today\/advent$/);
   await page.getByRole('button', { name: 'Back to Notifications' }).click();
+  await expect(page).toHaveURL(/#friends\/notifications$/);
   await expect(page.locator('.ntlist').getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
   await page.context().close();
 });
