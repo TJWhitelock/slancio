@@ -161,6 +161,13 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
           <RadioGrid label="Times a week" items={TIMES} value={times} onPick={setTimes} />
         </div>
       ) : null}
+      {/* Ranked list 17 (17 Dec, the habits research): two lines of information, on adding a habit only. */}
+      {h ? null : (
+        <small>
+          A daily habit takes about two months to feel automatic, and that varies a lot. A day off makes no measurable
+          difference.
+        </small>
+      )}
       {h ? (
         <button type="button" className="btn text bad" onClick={() => A.removeHabit(h.k)}>
           Remove habit

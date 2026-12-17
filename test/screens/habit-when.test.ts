@@ -182,6 +182,9 @@ describe('on screen', () => {
     expect(add).toContain('When will you do it? (optional)');
     expect(HABIT_STARTS.map((x) => x.l)).toContain('Phone on charge');
     expect(HABIT_STARTS.map((x) => x.l)).not.toContain('No phone in bed');
+    // Ranked list 17: two lines of information, when adding only.
+    expect(add).toContain('about two months to feel automatic');
+    expect(renderToStaticMarkup(createElement(HabitSheet, { k: 'stretch' }))).not.toContain('about two months');
   });
   it('the sheet: ready-made starts only when adding, and When with its choices', () => {
     const add = renderToStaticMarkup(createElement(HabitSheet, { k: null }));
