@@ -72,7 +72,7 @@ test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it
   await expect(page.locator('#toast')).toContainText('Diet: Vegan');
   await expect(diet.getByRole('radio', { name: 'Vegan' })).toHaveAttribute('aria-checked', 'true');
   await expect(watch).toContainText('Calcium');
-  await expect(watch).toContainText('Check with your GP or pharmacist before starting a supplement.');
+  await expect(watch).not.toContainText(/GP|pharmacist/);
   await undo(page).tap();
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toBeFocused();
