@@ -1,5 +1,5 @@
 // Social (the approved designs): Friends, from You's top bar (#friends), with a line for each person you follow from
-// their weekly card; Find people (#friends/find); and someone's profile (#friends/p/<handle>): before you follow them,
+// their weekly card and a search box (Find people's page went, 14 Dec); and someone's profile (#friends/p/<handle>): before you follow them,
 // their name and Request to follow; once they approve you, their week as they choose to share it (stage 2). People
 // find each other by name or @handle and ask to follow; each one is approved.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -20,6 +20,7 @@ import {
   markSeen,
   retrySocial,
   type Person,
+  postFigures,
   postWords,
   social,
   socialAct,
@@ -33,7 +34,9 @@ import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts
 import { NavBar } from '../components/NavBar.tsx';
 import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
-import { Bubble, Gear, Kudos, Search } from '../components/icons.tsx';
+import { Bubble, Clock, Gear, Kudos, Search } from '../components/icons.tsx';
+import { cachedSent, loadSent, type SentItem, sentWhen } from '../lib/notify.ts';
+import { adventNotice } from './Advent.tsx';
 import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
@@ -89,8 +92,15 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   }, [auto]);
   return (
     <section className="card" aria-labelledby="fr-choose">
-      <h2 id="fr-choose">Choose your @handle</h2>
-      {auto ? null : <small>Then follow people and see their posts here.</small>}
+      <h2 id="fr-choose">{auto ? 'Choose your @handle' : 'A small, private feed'}</h2>
+      {auto ? null : (
+        // What it is before you join (combined review, 14 Dec): what can be shared, what never is, and who sees it.
+        <ul className="frwhat">
+          <li>Share finished workouts, study targets and exams, only the ones you switch on.</li>
+          <li>Never your weight, body, meals or notes.</li>
+          <li>Only people you approve see your posts.</li>
+        </ul>
+      )}
       <button
         type="button"
         className="btn self-start"
@@ -202,8 +212,12 @@ export function FeedTab(): ReactNode {
   ) : !s.me ? (
     <ChooseHandle auto={false} />
   ) : (
-    // Just the posts (stage 4): requests waiting are in the bell, and on Friends.
-    <Feed />
+    // The posts, with requests waiting at the top so they can be answered here (combined review, 14 Dec); they are in
+    // the bell and on Friends too.
+    <>
+      <Requests />
+      <Feed />
+    </>
   );
 }
 
@@ -252,10 +266,7 @@ export function FriendsPage(): ReactNode {
               </span>
             </span>
           </section>
-          <button type="button" className="frsearch" data-opener="fr-find" onClick={() => go('more', 'findpeople')}>
-            <Search />
-            <span>Search by name or @handle</span>
-          </button>
+          <PeopleSearch />
           <Requests />
           {/* The people (layout D: the posts are on Home's Feed now). */}
           <Lists following={s.following} followers={s.followers} cards={s.cards} />
@@ -285,24 +296,24 @@ function PostActions({ p, onComments }: { p: FeedPost; onComments?: () => void }
         onClick={() => void giveKudos(p.pid, !p.given).then((r) => r !== true && toast(r))}
       >
         <Kudos on={p.given} />
-        <span className="num">{p.kudos}</span>
+        <span aria-hidden="true">Kudos{p.kudos ? <span className="num"> · {p.kudos}</span> : null}</span>
       </button>
       {onComments ? (
         <button
           type="button"
           className="postact"
-          aria-label={`Comments, ${p.comments}`}
+          aria-label={`Comment, ${p.comments}`}
           data-opener={`fr-post-${p.pid}`}
           onClick={onComments}
         >
           <Bubble />
-          <span className="num">{p.comments}</span>
+          <span aria-hidden="true">Comment{p.comments ? <span className="num"> · {p.comments}</span> : null}</span>
         </button>
       ) : (
         <span className="postact">
           <Bubble />
           <span className="num">{p.comments}</span>
-          <span className="sr"> comments</span>
+          <span> {p.comments === 1 ? 'comment' : 'comments'}</span>
         </span>
       )}
     </div>
@@ -311,7 +322,8 @@ function PostActions({ p, onComments }: { p: FeedPost; onComments?: () => void }
 
 /** A post: who, when, what (a workout, the study target, an exam or plan), and its kudos and comments. */
 function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
-  const w = postWords(p);
+  const w = postWords(p),
+    fg = postFigures(p);
   const who = p.own ? 'You' : p.name;
   return (
     <article className="card post" aria-label={`${who}: ${w.title}`}>
@@ -346,7 +358,29 @@ function PostCard({ p, page }: { p: FeedPost; page?: boolean }): ReactNode {
           {w.sub ? <small>{w.sub}</small> : null}
         </span>
       </div>
+      {fg.figs.length ? (
+        // The numbers worth kudos (combined review, 14 Dec): sets, time, new bests.
+        <dl className="postfigs">
+          {fg.figs.map((x) => (
+            <div key={x.l}>
+              <dt>{x.l}</dt>
+              <dd className="num">{x.v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {fg.best ? (
+        <p className="postbest">
+          <b>Best:</b> <span className="num">{fg.best}</span>
+        </p>
+      ) : null}
       <PostActions p={p} {...(page ? {} : { onComments: () => openPost(p.pid) })} />
+      {!page && p.latest ? (
+        <p className="postlast">
+          <span className="sr">Latest comment: </span>
+          <b>{p.latest.name}</b> {p.latest.text}
+        </p>
+      ) : null}
     </article>
   );
 }
@@ -384,28 +418,14 @@ function Feed(): ReactNode {
         </small>
       </section>
     );
-  const t = today(),
-    group = (p: FeedPost): string =>
-      p.d === t ? 'Today' : wkStart(p.d) === wkStart(t) ? 'Earlier this week' : 'Earlier';
-  const groups: [string, FeedPost[]][] = [];
-  for (const p of f) {
-    const g = group(p),
-      last = groups[groups.length - 1];
-    if (last && last[0] === g) last[1].push(p);
-    else groups.push([g, [p]]);
-  }
+  // One list, newest first: each post says its own day, so no Today / Earlier headings over them (combined review).
   return (
     <>
-      {groups.map(([g, ps], n) => (
-        <section key={g} className="postgrp" aria-labelledby={`fr-g-${n}`}>
-          <h2 className="over" id={`fr-g-${n}`}>
-            {g}
-          </h2>
-          {ps.map((p) => (
-            <PostCard key={p.pid} p={p} />
-          ))}
-        </section>
-      ))}
+      <section className="postgrp" aria-label="Posts">
+        {f.map((p) => (
+          <PostCard key={p.pid} p={p} />
+        ))}
+      </section>
       {social.feedMore ? (
         <button
           type="button"
@@ -693,15 +713,15 @@ function StateButton(p: { f: Found; big?: boolean; onState?: (s: Standing) => vo
   );
 }
 
-/** Find people: at least two characters, looked up a moment after typing stops. */
-export function FindPeoplePage(): ReactNode {
+/** Friends' search (decision 6A, 14 Dec: the Find people page went): at least two characters, looked up a moment
+ *  after typing stops. Feed's magnifying glass opens Friends with this box focused, so the keyboard is up. */
+function PeopleSearch(): ReactNode {
   const [q, setQ] = useState(''),
     [results, setResults] = useState<Found[] | null>(null),
     [why, setWhy] = useState(''),
     seq = useRef(0),
     box = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!social.loaded) void loadSocial();
     // From Feed's search button: the box has the focus, so the keyboard is up (ui.ts focusAfter leaves it there).
     if (takeTypeNext() && box.current) {
       box.current.focus();
@@ -747,62 +767,55 @@ export function FindPeoplePage(): ReactNode {
             : 'No one found');
   return (
     <>
-      <NavBar title="Find people" />
-      {social.loaded && !social.me && !social.paused ? (
-        <ChooseHandle />
-      ) : (
-        <>
-          <div className="frfind">
-            <Search />
-            <input
-              ref={box}
-              type="search"
-              aria-label="Search by name or @handle"
-              placeholder="Search by name or @handle"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="search"
-              maxLength={40}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          {q.trim() && query === null ? (
-            <small className="frhint">
-              {looksLikeEmail(q) ? 'Search by name or @handle, not email' : 'Type at least two characters'}
-            </small>
-          ) : null}
-          <p className="sr" role="status">
-            {said}
-          </p>
-          {why ? <p className="err">{why}</p> : null}
-          {shown.length ? (
-            <div className="list group frresults">
-              {shown.map((f) => (
-                <div className="row frrow" key={f.handle}>
-                  <button
-                    type="button"
-                    className="frwho"
-                    data-opener={`fr-p-${f.handle}`}
-                    aria-label={`${f.name}, @${f.handle}`}
-                    onClick={() => openFriend(f.handle)}
-                  >
-                    <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="sm" />
-                    <span className="lbl">
-                      <span className="what clip">{f.name}</span>
-                      <small className="clip">@{f.handle}</small>
-                    </span>
-                  </button>
-                  <StateButton f={f} onState={(st) => setState(f.handle, st)} />
-                </div>
-              ))}
+      <div className="frfind">
+        <Search />
+        <input
+          ref={box}
+          type="search"
+          aria-label="Search by name or @handle"
+          placeholder="Search by name or @handle"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
+          maxLength={40}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      {q.trim() && query === null ? (
+        <small className="frhint">
+          {looksLikeEmail(q) ? 'Search by name or @handle, not email' : 'Type at least two characters'}
+        </small>
+      ) : null}
+      <p className="sr" role="status">
+        {said}
+      </p>
+      {why ? <p className="err">{why}</p> : null}
+      {shown.length ? (
+        <div className="list group frresults">
+          {shown.map((f) => (
+            <div className="row frrow" key={f.handle}>
+              <button
+                type="button"
+                className="frwho"
+                data-opener={`fr-p-${f.handle}`}
+                aria-label={`${f.name}, @${f.handle}`}
+                onClick={() => openFriend(f.handle)}
+              >
+                <Face name={f.name} handle={f.handle} {...(f.pic ? { pic: f.pic } : {})} size="sm" />
+                <span className="lbl">
+                  <span className="what clip">{f.name}</span>
+                  <small className="clip">@{f.handle}</small>
+                </span>
+              </button>
+              <StateButton f={f} onState={(st) => setState(f.handle, st)} />
             </div>
-          ) : results && query !== null ? (
-            <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
-          ) : null}
-        </>
-      )}
+          ))}
+        </div>
+      ) : results && query !== null ? (
+        <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
+      ) : null}
     </>
   );
 }
@@ -887,9 +900,14 @@ function WeekCard({ name, card }: { name: string; card: Card | null }): ReactNod
   );
 }
 
-/** Feed's Notifications page (13 Dec, like Strava's): see components/Bell.tsx. */
+/** The bell's page (13 Dec, like Strava's; on every tab since 16 Dec): see components/Bell.tsx. Friends, reminders
+ *  already sent and notices from Slancio, newest first, in one list. */
+type Entry =
+  | { k: 'friend'; at: number; x: BellItem }
+  | { k: 'sent'; at: number; x: SentItem }
+  | { k: 'notice'; at: number; line: string };
 export function NotificationsPage(): ReactNode {
-  // Opened from a link or a reload: your profile first (review r1 #2), so no handle or a pause says so.
+  // Opened from a link or a reload: your profile first (review r1 #2).
   useEffect(() => {
     if (!social.loaded) void loadSocial();
   }, []);
@@ -897,6 +915,8 @@ export function NotificationsPage(): ReactNode {
   const [failed, setFailed] = useState(false),
     // When it was last opened before this visit: what came after is shaded.
     [before, setBefore] = useState<number | null>(null),
+    // Reminders sent (phase 2): null while loading or if they couldn't be read (the rest still shows).
+    [sentItems, setSent] = useState<SentItem[] | null | undefined>(cachedSent),
     list = useRef<HTMLUListElement>(null),
     here = useRef(true);
   const load = (): void => {
@@ -916,6 +936,15 @@ export function NotificationsPage(): ReactNode {
       if (upTo !== undefined) void markSeen(upTo);
     });
   };
+  useEffect(() => {
+    let live = true;
+    void loadSent().then((v) => {
+      if (live) setSent(v);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: loaded once, as soon as there is something to load
   useEffect(() => {
     here.current = true;
@@ -924,8 +953,17 @@ export function NotificationsPage(): ReactNode {
       here.current = false;
     };
   }, [ready]);
-  const items = social.activity?.items,
-    seen = before ?? social.activity?.seen ?? 0;
+  const friendItems = ready ? social.activity?.items : [],
+    seen = before ?? social.activity?.seen ?? 0,
+    notice = adventNotice(new Date()),
+    // Still loading Friends (with a handle) or the reminders sent: the list waits, so "Nothing new yet" never shows
+    // before they come (review).
+    waiting = (ready && !friendItems && !failed) || (!social.loaded && !social.failed) || sentItems === undefined,
+    entries: Entry[] = [
+      ...(notice ? [{ k: 'notice' as const, at: startOfToday(), line: notice }] : []),
+      ...(friendItems ?? []).map((x) => ({ k: 'friend' as const, at: x.at, x })),
+      ...(sentItems ?? []).map((x) => ({ k: 'sent' as const, at: x.at, x })),
+    ].sort((a, b) => b.at - a.at);
   const tap = (x: BellItem): void => {
     if (x.kind === 'r') go('more', 'friends');
     else if (x.pid) openPost(x.pid);
@@ -944,25 +982,58 @@ export function NotificationsPage(): ReactNode {
   return (
     <>
       <NavBar title="Notifications" />
-      {social.loaded && social.paused ? (
-        <Paused until={social.paused.until} />
-      ) : social.loaded && !social.me ? (
-        <ChooseHandle />
-      ) : !social.loaded && social.failed ? (
-        <Unreachable again={() => void retrySocial()} />
-      ) : failed ? (
-        <Unreachable again={load} />
-      ) : !items ? (
+      {/* Friends paused (review r1): said, and the rest of the bell still shows. No handle: nothing about Friends here
+          (the bell is for reminders and notices too, 16 Dec). */}
+      {social.loaded && social.paused ? <Paused until={social.paused.until} /> : null}
+      {failed || (!social.loaded && social.failed) ? (
+        <p className="ntnote">
+          Friends couldn’t be loaded.{' '}
+          <button type="button" className="textbtn" onClick={() => (failed ? load() : void retrySocial())}>
+            Try again
+          </button>
+        </p>
+      ) : null}
+      {waiting ? (
         <p className="empty" aria-busy="true">
           Loading…
         </p>
-      ) : !items.length ? (
+      ) : !entries.length ? (
         <p className="empty">Nothing new yet.</p>
       ) : (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul role="list" className="ntlist" ref={list} tabIndex={-1} aria-label="Notifications">
-          {items.map((x) => {
-            const w = bellWords(x),
+          {entries.map((e, idx) => {
+            if (e.k === 'notice')
+              return (
+                <li key="notice">
+                  <button type="button" className="ntrow" onClick={() => go('more', 'advent')}>
+                    <span className="av ntic" aria-hidden="true">
+                      🎄
+                    </span>
+                    <span className="lbl">
+                      <b>{e.line}</b>
+                      <small>From Slancio · today</small>
+                    </span>
+                  </button>
+                </li>
+              );
+            if (e.k === 'sent') {
+              return (
+                <li key={`sent-${e.x.k}-${e.x.at}-${idx}`} className="sent">
+                  <span className="ntrow">
+                    <span className="av ntic" aria-hidden="true">
+                      <Clock />
+                    </span>
+                    <span className="lbl">
+                      <b>{e.x.title}</b>
+                      <small>Reminder sent {sentWhen(e.x.at)}</small>
+                    </span>
+                  </span>
+                </li>
+              );
+            }
+            const x = e.x,
+              w = bellWords(x),
               fresh = x.at > seen;
             return (
               <li key={`${x.kind}-${x.handle}-${x.pid ?? ''}-${x.at}`} className={fresh ? 'new' : undefined}>
@@ -1005,3 +1076,9 @@ export function NotificationsPage(): ReactNode {
     </>
   );
 }
+/** Midnight today, on this phone's clock: where today's notices sit in the list. */
+const startOfToday = (): number => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};

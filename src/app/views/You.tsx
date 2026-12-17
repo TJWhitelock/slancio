@@ -3,35 +3,45 @@
 // followers, following and the run of good weeks, the counts opening Friends), then Progress | Activity | Logbook as
 // underlined tabs with icons. Progress: the last 12 weeks a square a day, this week in each area that is on, the
 // 12-week trends, and the rows to Week review, Trends, Body and Goals. Activity: what was done, newest first, by week.
-// Logbook: good weeks, the Advent calendar in its season, stamps. Settings is the top bar's gear.
+// History: what was done, week by week (the Logbook went on 14 Dec). Settings is the top bar's gear.
 import type { KeyboardEvent, ReactNode } from 'react';
-import { fmtD, today, wkStart } from '../../shared/model/dates.ts';
-import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
+import { addD, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
+import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStats, weekTargets } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
-import { displayName } from '../lib/areas.ts';
+import { displayName, fullName } from '../lib/areas.ts';
 import { Face } from '../components/Face.tsx';
 import { go, openDay, openSheet, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
 import { DAY, refocusThen } from '../components/TopBar.tsx';
 import { activityWeeks, type ActivityItem, workoutCount } from '../lib/activity.ts';
 import { myPic, social } from '../lib/social.ts';
-import { fig } from '../lib/studyview.ts';
+import { fig, paceText, planCards } from '../lib/studyview.ts';
+import { clockAt } from '../lib/studylog.ts';
+import { studyOn } from '../lib/study.ts';
+import { cfg } from '../lib/docs.ts';
+import { stamps } from '../lib/logbook.ts';
+import { appSource } from '../lib/logsource.ts';
+import { goalsValue } from './settings/goals.tsx';
 import { heat, type TrendRow, trendRows } from '../lib/youview.ts';
-import { RowBtn, RowLink } from '../components/ui.tsx';
-import { Activity, BarChart, Book, Camera } from '../components/icons.tsx';
+import { RadioGrid, RowBtn, RowLink } from '../components/ui.tsx';
+import { Activity, BarChart, Camera } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
 import { KeptCard } from '../components/KeptCard.tsx';
-import { goalsValue } from './settings/goals.tsx';
-import { goodWeeksNow, LogbookView, useBank, weeksText } from './Logbook.tsx';
+import { adventMeta, goodWeeksNow, useBank, weeksText } from './Logbook.tsx';
+import { setYouChooser, YOU_VIEWS } from '../lib/subtabs.ts';
+import { seasonalOn } from '../lib/rewards.ts';
+import { adventDoors } from '../lib/seasons.ts';
 
-/** The profile row's line: the good weeks (and the run, from 2), or before the first, this week's score against a good
- *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. */
+/** The profile row's line: the good weeks (their total only: no run to keep up, study audit 17 Dec), or before the first, this week's score against a good
+ *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. None for a week with nothing to score (no weekly
+ *  target, follow-ups 14 Dec): it would wait for a first good week for ever. */
 function goodWeeksLine(): string {
   const gw = goodWeeksNow();
-  if (gw.total) return `${weeksText(gw.total)}${gw.inRow ? ` · ${gw.inRow} in a row` : ''}`;
+  if (gw.total) return weeksText(gw.total);
   const w = gw.thisWeek;
+  if (!weekTargets(today()).some((x) => x.of > 0)) return '';
   return w.pct !== null && !w.paused
     ? `${pctText(w.pct)} this week · a good week is ${pctText(GOOD_WEEK)}`
     : 'Your first good week is on its way';
@@ -39,12 +49,12 @@ function goodWeeksLine(): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** The header's second line: followers, following (each opens Friends) and the run of good weeks. Only once a handle
- *  is chosen; before, the good weeks line as it was. */
+/** The header's second line: followers, following (each opens Friends) and the good weeks' total (no run: study
+ *  audit, 17 Dec). Only once a handle is chosen; before, the good weeks line as it was. */
 function Counts(): ReactNode {
   const gw = goodWeeksNow(),
     c = social.counts,
-    weeks = (gw.inRow ?? 0) >= 2 ? `${gw.inRow} good weeks in a row` : gw.total ? weeksText(gw.total) : '';
+    weeks = gw.total ? weeksText(gw.total) : '';
   const count = (n: number, one: string, many: string): ReactNode => (
     <button type="button" className="ycount" data-opener={`you-${many}`} onClick={() => go('more', 'friends')}>
       <b className="num">{n}</b> {n === 1 ? one : many}
@@ -63,7 +73,8 @@ function Profile(): ReactNode {
   const name = displayName(),
     gw = goodWeeksNow(),
     me = social.loaded && !social.paused ? social.me : null,
-    n = plural(workoutCount(), 'workout', 'workouts');
+    n = plural(workoutCount(), 'workout', 'workouts'),
+    gwLine = me ? '' : goodWeeksLine();
   // Banks the good weeks shown, so the total never drops (as the Logbook does).
   useBank(gw);
   return (
@@ -90,9 +101,9 @@ function Profile(): ReactNode {
         )}
         <span className="lbl">
           {/* Phase L2: the name given at the start, in place of the account's email. */}
-          <b className="clip">{name || shownAccount()}</b>
+          <b className="clip">{fullName(cfg(), social.me?.name) || shownAccount()}</b>
           <span className="yhandle">{me ? `@${me.handle} · ${n}` : n}</span>
-          {me ? null : <span className="gw num">{goodWeeksLine()}</span>}
+          {me || !gwLine ? null : <span className="gw num">{gwLine}</span>}
           <SyncLine />
         </span>
       </div>
@@ -101,7 +112,7 @@ function Profile(): ReactNode {
   );
 }
 
-/** The last 12 weeks: a square a day, a week to a column, darker the more of its plan was done. Read out as one
+/** The last 12 weeks: a square a day, a week to a column, stronger the more of its plan was done (its key: Less to More). Read out as one
  *  figure: the squares carry no more than it says. */
 function Heat(): ReactNode {
   const h = heat(today()),
@@ -113,7 +124,15 @@ function Heat(): ReactNode {
         <h2 id="yh-h" className="over">
           Last 12 weeks
         </h2>
-        <small>darker = more done</small>
+        {/* The key is the squares themselves (15 Dec): "darker = more" was wrong in dark mode, where more is lighter. */}
+        <span className="heatkey" aria-hidden="true">
+          Less
+          <span className="hd l0" />
+          <span className="hd l1" />
+          <span className="hd l2" />
+          <span className="hd l3" />
+          More
+        </span>
       </div>
       <div
         className="heat"
@@ -195,7 +214,9 @@ function Trends12(): ReactNode {
 /** What the You page linked to that the figures above don't cover: Week review, Trends, Body and Goals. */
 function Rows(): ReactNode {
   const t = today(),
-    sc = weekScore(t),
+    // On a Monday or Tuesday the row opens last week (combined review, 14 Dec), so it says last week's score.
+    early = dow(t) === 1 || dow(t) === 2,
+    sc = early ? weekScore(addD(wkStart(t), -1)) : weekScore(t),
     // Nobody is counted against before they have logged anything (L1 r1b #4, as Progress was).
     fresh = !hasAnyData(),
     tr = trackingOn(t),
@@ -210,11 +231,19 @@ function Rows(): ReactNode {
     <div className="group">
       <RowBtn
         title="Week review"
-        value={fresh ? 'Nothing to count yet' : sc ? `${pctText(sc.pct)} so far` : `Week of ${fmtD(wkStart(t))}`}
+        value={
+          fresh
+            ? 'Nothing to count yet'
+            : sc
+              ? early
+                ? `Last week ${pctText(sc.pct)}`
+                : `${pctText(sc.pct)} so far`
+              : `Week of ${fmtD(wkStart(t))}`
+        }
         chevron
         opener="page-week"
-        // This week, whatever day Today is on (L1 r1b #3).
-        onClick={() => openWeekPage('week')}
+        // This week, whatever day Today is on (L1 r1b #3); on a Monday or Tuesday, last week (combined review, 14 Dec).
+        onClick={() => openWeekPage('week', early ? addD(wkStart(t), -7) : t)}
       />
       <RowBtn
         title="Trends"
@@ -223,6 +252,21 @@ function Rows(): ReactNode {
         opener="page-trends"
         onClick={() => go('more', 'trends')}
       />
+      {/* The Advent calendar in its season (it was on the Logbook, which went on 14 Dec). */}
+      {seasonalOn() && adventDoors(new Date(), []) !== null ? (
+        <RowBtn
+          title="Advent calendar"
+          lead={
+            <span className="emo" aria-hidden="true">
+              🎄
+            </span>
+          }
+          meta={adventMeta(new Date())}
+          chevron
+          opener="page-advent"
+          onClick={() => go('more', 'advent')}
+        />
+      ) : null}
       {bodyOn ? (
         <RowBtn
           title="Body"
@@ -232,45 +276,106 @@ function Rows(): ReactNode {
           onClick={() => go('more', 'body')}
         />
       ) : null}
-      <RowBtn
-        title="Goals"
-        value={goalsValue() || undefined}
-        chevron
-        opener="page-goals"
-        onClick={() => go('more', 'goals')}
-      />
     </div>
   );
 }
 
-const VIEWS: { v: YouView; l: string; icon: ReactNode }[] = [
-  { v: 'progress', l: 'Progress', icon: <BarChart /> },
-  { v: 'activity', l: 'Activity', icon: <Activity /> },
-  { v: 'logbook', l: 'Logbook', icon: <Book /> },
-];
+/** Progress | History (combined review, 14 Dec): the Logbook went; its rare milestones are on Progress. */
+/** Goals (combined review, 14 Dec): how long training runs, each exam with its pace, and your own goal. */
+function Goals(): ReactNode {
+  const t = today(),
+    s = cfg().settings,
+    rows: { k: string; l: string; v: string }[] = [];
+  if (trackingOn(t).train) rows.push({ k: 'train', l: 'Training', v: goalsValue() });
+  for (const c of planCards(clockAt(Date.now())))
+    for (const e of c.exams)
+      rows.push({
+        k: `exam-${c.plan.id}-${e.id}`,
+        l: e.label,
+        v: [e.text, paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · '),
+      });
+  if (s.goal) rows.push({ k: 'own', l: 'Your goal', v: s.goal });
+  if (!rows.length) return null;
+  return (
+    <section className="tsec" aria-labelledby="yg-h">
+      <div className="secth">
+        <h2 id="yg-h">Goals</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {rows.map((r) => (
+          <li key={r.k} className="row">
+            <span className="lbl">
+              <span className="what">{r.l}</span>
+              <small className="num">{r.v}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Milestones (from the Logbook, which went on 14 Dec): only the rare ones, the latest three. */
+function Milestones(): ReactNode {
+  const t = today(),
+    list = stamps(appSource(t))
+      .filter((x) => x.kind === 'milestone')
+      .slice(-3)
+      .reverse();
+  if (!list.length) return null;
+  return (
+    <section className="tsec" aria-labelledby="ym-h">
+      <div className="secth">
+        <h2 id="ym-h">Milestones</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {list.map((x) => (
+          <li key={x.id} className="row">
+            <span className="lbl">
+              <span className="what">{x.label}</span>
+            </span>
+            <span className="val num">{fmtD(x.d)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const VIEW: Record<YouView, { l: string; icon: ReactNode }> = {
+  progress: { l: 'Progress', icon: <BarChart /> },
+  activity: { l: 'History', icon: <Activity /> },
+};
+// In the order a swipe goes through them (subtabs.ts).
+const VIEWS = YOU_VIEWS.map((v) => ({ v, ...VIEW[v] }));
+/** Opens one of You's views: chosen while stuck under the bar (scrolled down), the new view opens at its start, just
+ *  under the tabs, not part-way down. `focus`: the tab is focused without scrolling, so the page doesn't nudge. A swipe
+ *  (subtabs.ts) opens them this way too. */
+function chooseYouView(v: YouView, focus: boolean): void {
+  const bar = document.querySelector<HTMLElement>('.youtabs'),
+    stuck =
+      !!bar &&
+      window.scrollY > 0 &&
+      bar.getBoundingClientRect().top <= Number.parseFloat(getComputedStyle(bar).top) + 0.5;
+  setYouView(v);
+  if (focus) document.getElementById(tabId(v))?.focus({ preventScroll: true });
+  if (stuck && bar)
+    requestAnimationFrame(() => {
+      const panel = document.getElementById('you-panel');
+      // Measured, not assumed: the tabs grow with large text.
+      if (panel) window.scrollBy(0, panel.getBoundingClientRect().top - bar.getBoundingClientRect().bottom);
+    });
+}
+setYouChooser((v) => chooseYouView(v, false));
 const tabId = (v: YouView): string => `you-t-${v}`;
 
 /** Progress | Activity | Logbook: real tabs (the arrow keys, Home and End move between them and choose, as tabs do),
  *  each with its icon above its name and a line under the one that is open. */
 function YouTabs(): ReactNode {
   const at = VIEWS.findIndex((x) => x.v === ui.you);
-  const choose = (v: YouView): void => {
-    // Chosen while stuck under the bar (scrolled down): the new view opens at its start, just under the tabs, not
-    // part-way down. The tab is focused without scrolling, so the page doesn't nudge.
-    const bar = document.querySelector<HTMLElement>('.youtabs'),
-      stuck =
-        !!bar &&
-        window.scrollY > 0 &&
-        bar.getBoundingClientRect().top <= Number.parseFloat(getComputedStyle(bar).top) + 0.5;
-    setYouView(v);
-    document.getElementById(tabId(v))?.focus({ preventScroll: true });
-    if (stuck && bar)
-      requestAnimationFrame(() => {
-        const panel = document.getElementById('you-panel');
-        // Measured, not assumed: the tabs grow with large text.
-        if (panel) window.scrollBy(0, panel.getBoundingClientRect().top - bar.getBoundingClientRect().bottom);
-      });
-  };
+  const choose = (v: YouView): void => chooseYouView(v, true);
   const onKey = (e: KeyboardEvent): void => {
     const n = VIEWS.length,
       i =
@@ -337,32 +442,72 @@ function showEarlier(): void {
 /** Activity: what was done, newest first, by week; 8 weeks, then 8 more on each "Show earlier" (kept for the visit). */
 function ActivityView(): ReactNode {
   const weeks = MORE_WEEKS * (1 + (ui.youMore ?? 0)),
-    a = activityWeeks(today(), weeks);
+    a = activityWeeks(today(), weeks),
+    kind = ui.historyKind ?? 'all';
   if (!a.weeks.length) return <p className="yempty">Your workouts, study and cardio will show here as you do them.</p>;
   return (
     <>
-      {a.weeks.map((w) => (
-        <section key={w.week} className="yact" aria-labelledby={`ya-${w.week}`}>
-          <h2 className="over" id={`ya-${w.week}`} tabIndex={-1}>
-            {w.label}
-          </h2>
-          <div className="list group">
-            {w.items.map((x) => (
-              <RowBtn
-                key={`${x.d}-${x.key}`}
-                lead={<span className={`adot k-${x.kind}`} />}
-                title={x.title}
-                meta={x.sub}
-                value={x.when}
-                label={`${x.title}, ${x.when}, ${x.sub}`.replaceAll(' · ', ', ')}
-                chevron
-                opener={`ya-${x.d}-${x.key}`}
-                onClick={() => openItem(x)}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
+      {/* A filter, and each week's totals (combined review, 14 Dec). */}
+      <RadioGrid
+        label="Show"
+        className="seg tap"
+        // Two by two: four in a row don't fit a 320px phone with large text ("Workouts").
+        cols={2}
+        items={[
+          { v: 'all', l: 'All' },
+          { v: 'gym', l: 'Workouts' },
+          { v: 'study', l: 'Study' },
+          { v: 'cardio', l: 'Cardio' },
+        ]}
+        value={kind}
+        onPick={(v) => setUi({ historyKind: v })}
+      />
+      {a.weeks.map((w) => {
+        const items = kind === 'all' ? w.items : w.items.filter((x) => x.kind === kind);
+        if (!items.length) return null;
+        // The totals follow the filter (review r1 #7).
+        const gym = items.filter((x) => x.kind === 'gym').length,
+          cardio = items.filter((x) => x.kind === 'cardio').length,
+          mins = [...new Set(items.filter((x) => x.kind === 'study').map((x) => x.d))].reduce(
+            (n, d) => n + studyOn(d),
+            0,
+          ),
+          totals = [
+            gym ? plural(gym, 'workout', 'workouts') : '',
+            mins ? `${fig(mins)} study` : '',
+            cardio ? plural(cardio, 'cardio session', 'cardio sessions') : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+        return (
+          <section key={w.week} className="yact" aria-labelledby={`ya-${w.week}`}>
+            <h2 className="over" id={`ya-${w.week}`} tabIndex={-1}>
+              {w.label}
+              {totals ? <span className="ytot num"> · {totals}</span> : null}
+            </h2>
+            <div className="list group">
+              {items.map((x) => (
+                <RowBtn
+                  key={`${x.d}-${x.key}`}
+                  lead={<span className={`adot k-${x.kind}`} />}
+                  title={x.title}
+                  meta={x.sub}
+                  value={x.when}
+                  label={`${x.title}, ${x.when}, ${x.sub}`.replaceAll(' · ', ', ')}
+                  chevron
+                  opener={`ya-${x.d}-${x.key}`}
+                  onClick={() => openItem(x)}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {kind !== 'all' && !a.weeks.some((w) => w.items.some((x) => x.kind === kind)) ? (
+        <p className="yempty">
+          {kind === 'gym' ? 'No workouts' : kind === 'study' ? 'No study' : 'No cardio'} in these weeks.
+        </p>
+      ) : null}
       {a.more ? (
         <RowLink expanded={false} onClick={showEarlier}>
           Show earlier
@@ -379,14 +524,14 @@ export function YouTab(): ReactNode {
       <KeptCard at="you" />
       <YouTabs />
       <div className="youpanel" id="you-panel" role="tabpanel" aria-labelledby={tabId(ui.you)}>
-        {ui.you === 'logbook' ? (
-          <LogbookView />
-        ) : ui.you === 'activity' ? (
+        {ui.you === 'activity' ? (
           <ActivityView />
         ) : (
           <>
             <Heat />
             <ThisWeek />
+            <Goals />
+            <Milestones />
             <Trends12 />
             <Rows />
           </>

@@ -1,5 +1,7 @@
 // The top of Today: one hero card about the next thing to do, with the one button for it, and under it a strip of the
 // day's key figures (protein, study, brisk walking). Design review 3.3 and mockup 1.
+import { briskDaily } from '../../lib/activemins.ts';
+import { FestiveLine } from '../../festive/Festive.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dayFull, dow, hm, mins, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID } from '../../../shared/model/defaults.ts';
@@ -18,6 +20,7 @@ import {
   suggestion,
 } from '../../lib/plan.ts';
 import { hasAnyData } from '../../lib/progress.ts';
+import { needsSetup } from '../../lib/areas.ts';
 import { starterItems } from '../../lib/reminders.ts';
 import { lastSubject, running, studyOn } from '../../lib/study.ts';
 import { countable, stillOpen, timeline } from '../../lib/today.ts';
@@ -59,8 +62,12 @@ export interface Subject {
 }
 export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
   if (d !== today() || rec.off) return null;
-  const it = nowItem(d, hhmm),
-    open = stillOpen(d, hhmm);
+  // An area not set up yet has no made-up workout or study to start (first-run review, 14 Dec).
+  const real = (x: { blockKind?: string }): boolean =>
+      !((x.blockKind === 'gym' && needsSetup('exercise')) || (x.blockKind === 'study' && needsSetup('study'))),
+    now = nowItem(d, hhmm),
+    it = now && real(now) ? now : null,
+    open = stillOpen(d, hhmm).filter(real);
   if (it?.current) return { x: it, state: 'now', rest: open.map((o) => o.label) };
   // Something about to start (within 15 minutes) comes before what was left from earlier.
   if (it && nextIsSoon(it.s, hhmm)) return { x: it, state: 'next', rest: open.map((o) => o.label) };
@@ -298,6 +305,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
               {sub ? <p className="hsub num">{sub}</p> : null}
             </>
           )}
+          <FestiveLine d={d} />
         </div>
         {fresh && !run ? (
           // Day one counts the getting-started steps, as the list under it does (L1 r1a #9).
@@ -395,7 +403,8 @@ export function Figures({ d, rec }: { d: string; rec: Day }): ReactNode {
       ok: planned > 0 && done >= planned,
     });
   }
-  if (tr.habits && ft.showBrisk) {
+  // Brisk minutes are a weekly figure from 14 Dec (activity.ts): no daily tile.
+  if (tr.habits && ft.showBrisk && briskDaily(d)) {
     const goal = Math.max(5, Math.round(ft.brisk / 7 / 5) * 5),
       v = rec.brisk ?? 0;
     tiles.push({ k: 'move', l: 'Brisk', v: String(v), of: `/ ${goal} min`, f: v / goal, ok: v >= goal });

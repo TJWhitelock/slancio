@@ -2,7 +2,7 @@
 // subjects (Phase L5: behind the timer's "···"; the plan is the hero's chip).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { hadIdea, lastWeek, toTab, openSettings, youStudy } from './shell.ts';
+import { hadIdea, lastWeek, toTab, youStudy } from './shell.ts';
 
 /** Monday of last week at a time (lastWeek in shell.ts): the test plan has study from 19:30 to 20:30 on weekdays. */
 function monday(h: number, m: number): Date {
@@ -14,7 +14,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
   const page = await ctx.newPage();
   await page.clock.install({ time: monday(at[0], at[1]) });
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -117,8 +117,8 @@ test('Today offers the timer for the study block coming up, shows it running, an
 test('subjects are kept in Settings, and a plan with no exam says so', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'subjects@example.com', [12, 0]);
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // Subjects are on Study's Plans and exams (14 Dec).
+  await page.goto('/#more/studyset');
   const card = page.getByRole('region', { name: 'Study subjects' }),
     sheet = page.locator('#sheet');
   // A subject is added in its own sheet.

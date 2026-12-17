@@ -1,5 +1,6 @@
 // The numbers on the Progress screen for a time range: totals against targets, and the series for each chart.
 // Pure reads of the documents; nothing here changes data. Chart x values are days since the range starts.
+import { activityMins } from './activemins.ts';
 import { knownExercises } from './exercises.ts';
 import { addD, diffD, earlier, fmtS, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey } from '../../shared/model/defaults.ts';
@@ -73,7 +74,7 @@ export function totals(from: string, to: string): Totals {
       // Against that day's own target (Phase I): raising it later never takes a past protein day away.
       if (proteinDay(d)) out.proteinDays++;
     }
-    out.brisk += r.brisk || 0;
+    out.brisk += activityMins(r, d);
   }
   return out;
 }
@@ -141,9 +142,6 @@ export function exerciseNames(): Record<string, string> {
   return names;
 }
 
-/** Study hours per week, to one decimal place. */
-export const studyByWeek = (weeks: string[]): BarItem[] =>
-  weeks.map((w) => ({ l: fmtS(w), v: Math.round(weekStats(w).study / 6) / 10 }));
 export const briskByWeek = (weeks: string[]): BarItem[] => weeks.map((w) => ({ l: fmtS(w), v: weekStats(w).brisk }));
 /** One macro as the daily average by week. Days with no food logged are left out of the averages. */
 export function macroBars(weeks: string[], mk: MacKey): BarItem[] {

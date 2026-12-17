@@ -208,10 +208,6 @@ export const range = (s: string, e: string): string => (s && e ? `${s}–${e}` :
 /** A block or study done, as it shows once done: "Studied 2 h · 18:00–20:00" (without times: "Studied 2 h"). */
 export const studiedText = (m: number, s?: string, e?: string): string =>
   `Studied ${hm(m)}${s && e ? ` · ${range(s, e)}` : ''}`;
-/** A session of its own on the timeline: "Practice Exam · 21:10–21:55 · 45 min". */
-export const sessionText = (name: string, s: string, e: string, m: number): string =>
-  [name, range(s, e), hm(m)].filter(Boolean).join(' · ');
-
 /* ----- the 25/5 timer ----- */
 export const POM = { study: 25, rest: 5, long: 15, rounds: 4 } as const;
 /** One round of four study parts with their breaks, in minutes. */

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GROUP_TITLES, groupOf, hashOf, hashTitle, parseHash, setUi, TAB_TITLES, ui } from '../../src/app/lib/ui.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { twelveWeeks, trendRows } from '../../src/app/lib/youview.ts';
+import { heat, trendRows } from '../../src/app/lib/youview.ts';
 import { addD, fmtD } from '../../src/shared/model/dates.ts';
 import type { Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -53,18 +53,20 @@ describe('addresses: You is a tab', () => {
       you: 'You',
     });
   });
-  it('opens #you as the tab, on Progress, and #you/logbook on Logbook', () => {
+  it('opens #you as the tab, on Progress, and #you/history on History (14 Dec)', () => {
     expect(parseHash('#you')).toEqual({ ...youAt, you: 'progress' });
-    expect(parseHash('#you/logbook')).toEqual({ ...youAt, you: 'logbook' });
+    expect(parseHash('#you/history')).toEqual({ ...youAt, you: 'activity' });
+    expect(parseHash('#you/activity')).toEqual({ ...youAt, you: 'activity' });
     expect(hashOf({ tab: 'you', settings: false, morePage: null, you: 'progress' })).toBe('#you');
-    expect(hashOf({ tab: 'you', settings: false, morePage: null, you: 'logbook' })).toBe('#you/logbook');
+    expect(hashOf({ tab: 'you', settings: false, morePage: null, you: 'activity' })).toBe('#you/history');
     expect(hashTitle('#you')).toBe('You');
-    expect(hashTitle('#you/logbook')).toBe('You');
+    expect(hashTitle('#you/history')).toBe('You');
   });
   it('opens every old address of You on the tab', () => {
     for (const h of ['#progress', '#more/you']) expect(parseHash(h), h).toEqual({ ...youAt, you: 'progress' });
-    for (const h of ['#progress/logbook', '#more/logbook'])
-      expect(parseHash(h), h).toEqual({ ...youAt, you: 'logbook' });
+    // The Logbook went (14 Dec): its old addresses open Progress.
+    for (const h of ['#progress/logbook', '#more/logbook', '#you/logbook'])
+      expect(parseHash(h), h).toEqual({ ...youAt, you: 'progress' });
     // You's pages are still pages, at their own addresses.
     for (const p of ['week', 'trends', 'body']) {
       expect(parseHash(`#you/${p}`), p).toEqual({ settings: true, morePage: p });
@@ -93,14 +95,15 @@ describe('the top bar', () => {
       today: ['This day', 'Plan week'],
       // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
-      gym: ['Workout history', 'Cardio plan'],
+      gym: ['Past workouts', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
       food: ['Shopping list', 'Meal ideas'],
       you: ['Settings'],
     } as const;
     for (const [tab, labels] of Object.entries(want)) {
       setUi({ tab: tab as keyof typeof want });
-      expect(shortcuts(html('TopBar')), tab).toEqual(labels);
+      // The bell first, on every tab (16 Dec).
+      expect(shortcuts(html('TopBar')), tab).toEqual(['Notifications', ...labels]);
     }
   });
   it('leaves out Plan week without the Planner (Today then has only This day), and the ideas and list while meal suggestions are off', () => {
@@ -109,9 +112,9 @@ describe('the top bar', () => {
       c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });
-    expect(shortcuts(html('TopBar'))).toEqual(['This day']);
+    expect(shortcuts(html('TopBar'))).toEqual(['Notifications', 'This day']);
     setUi({ tab: 'food' });
-    expect(shortcuts(html('TopBar'))).toEqual([]);
+    expect(shortcuts(html('TopBar'))).toEqual(['Notifications']);
   });
 });
 
@@ -145,7 +148,7 @@ describe('the tab bar', () => {
 });
 
 describe('You (option C)', () => {
-  it('has the profile row, Progress | Activity | Logbook as real tabs, and no social counts before a handle', () => {
+  it('has the profile row, Progress | History as real tabs, and no social counts before a handle', () => {
     useDocs({}, (c) => {
       c.settings.name = 'Robin';
     });
@@ -155,8 +158,8 @@ describe('You (option C)', () => {
     expect(h).toMatch(/role="tablist" aria-label="You"/);
     // Each tab: its icon (read as nothing), then its name (12 Dec, Strava-style).
     expect(h).toMatch(/role="tab" [^>]*aria-selected="true"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Progress</);
-    expect(h).toMatch(/role="tab" [^>]*aria-selected="false"[^>]*><svg[\s\S]*?<\/svg>Activity</);
-    expect(h).toMatch(/role="tab" [^>]*aria-selected="false"[^>]*><svg[\s\S]*?<\/svg>Logbook</);
+    expect(h).toMatch(/role="tab" [^>]*aria-selected="false"[^>]*><svg[\s\S]*?<\/svg>History</);
+    expect(h).not.toContain('Logbook');
     expect(h).toMatch(/role="tabpanel"/);
     for (const x of ['following', 'follower', 'Following', 'Followers']) expect(h, x).not.toContain(x);
   });
@@ -164,16 +167,16 @@ describe('You (option C)', () => {
     setUi({ tab: 'you' });
     const h = html('YouTab');
     expect(h).toContain('Last 12 weeks');
-    expect(h.match(/class="hd[^"]*"/g)).toHaveLength(84);
+    // 84 days, plus the key's four squares (Less to More, 15 Dec).
+    expect(h.match(/class="hd[^"]*"/g)).toHaveLength(84 + 4);
     for (const x of ['Workouts', 'Study', 'Protein']) expect(text(h), x).toContain(x);
-    for (const x of ['Week review', 'Trends', 'Body', 'Goals']) expect(h, x).toContain(`>${x}<`);
+    // Goals left You's rows on 14 Dec (each area's own page says how long it runs).
+    for (const x of ['Week review', 'Trends', 'Body']) expect(h, x).toContain(`>${x}<`);
   });
-  it('shows the Logbook on Logbook', () => {
-    setUi({ tab: 'you', you: 'logbook' });
+  it('shows History on History', () => {
+    setUi({ tab: 'you', you: 'activity' });
     const h = html('YouTab');
-    expect(h).toMatch(/aria-selected="true"[^>]*><svg[\s\S]*?<\/svg>Logbook</);
-    expect(h).toContain('Good weeks');
-    expect(h).toContain('Stamps');
+    expect(h).toMatch(/aria-selected="true"[^>]*><svg[\s\S]*?<\/svg>History</);
     expect(h).not.toContain('Last 12 weeks');
     expect(h).not.toContain('class="navbar"');
   });
@@ -189,8 +192,9 @@ describe('You (option C)', () => {
 });
 
 describe('the last 12 weeks', () => {
+  // The heat map You draws (heat().days; the old twelveWeeks wrapper went in the dead-code clean-up, 15 Dec).
   it('is 84 days, oldest first, a week to a column, with days before the plan and days to come empty', () => {
-    const cells = twelveWeeks(TODAY);
+    const cells = heat(TODAY).days;
     expect(cells).toHaveLength(84);
     expect(cells[0]?.d).toBe(addD(MON, 7 * 4 - 77));
     expect(cells[83]?.d).toBe(addD(MON, 34));
@@ -226,7 +230,7 @@ describe('the last 12 weeks', () => {
     useDocs(days, (c) => {
       c.settings.track = { ...c.settings.track, food: 'off', habits: false, weight: false };
     });
-    const at = (d: string) => twelveWeeks(TODAY).find((c) => c.d === d)?.level;
+    const at = (d: string) => heat(TODAY).days.find((c) => c.d === d)?.level;
     expect(at(addD(MON, 7))).toBe(0);
     expect(at(addD(MON, 14))).toBeGreaterThan(0);
     expect(at(addD(MON, 21))).toBeGreaterThan(at(addD(MON, 14)) ?? 0);
@@ -255,6 +259,6 @@ describe('the trends', () => {
 });
 
 it('keeps You open on the segment last chosen', () => {
-  setUi({ tab: 'you', you: 'logbook' });
-  expect(ui.you).toBe('logbook');
+  setUi({ tab: 'you', you: 'activity' });
+  expect(ui.you).toBe('activity');
 });

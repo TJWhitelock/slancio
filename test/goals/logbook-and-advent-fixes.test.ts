@@ -4,7 +4,7 @@
 // device asks, a newer version of a part winning whole, with anything stored badly made safe first (#3, fuzzed).
 // Sync with a fake server is in sync.test.ts; the Logbook's past figures in logbook.test.ts and past-figures.test.ts.
 // Also the smaller fixes: the door's own address (r1a #1), Today's row after Christmas (owner's decision), what opened
-// doors are called (r1a #12), You's good-weeks line before the first good week (r1a #11, now on the You tab), festive colours told apart (r1b
+// doors are called (r1a #12), You's good-weeks line before the first good week (r1a #11, now on the You tab), festive colours told apart, since gone (r1b
 // #5) and setup files without the festive accent (r1b #8). The browser side is in e2e/advent.spec.ts.
 // Made-up data only.
 import { fileURLToPath } from 'node:url';
@@ -12,22 +12,14 @@ import fc from 'fast-check';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
-import { _setDocsForTest, cfg, getDoc } from '../../src/app/lib/docs.ts';
+import { cfg, getDoc } from '../../src/app/lib/docs.ts';
 import { hashOf, parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
-import { LOOKS } from '../../src/shared/model/defaults.ts';
 import { emit } from '../../src/app/lib/events.ts';
 import { dirtyDays, isPending, noteChange, resetJournal } from '../../src/app/lib/journal.ts';
-import {
-  _dropHeldForTest,
-  bankWeeks,
-  festiveUnlocked,
-  kept,
-  openAdventDoor,
-  openedDoors,
-} from '../../src/app/lib/rewards.ts';
+import { _dropHeldForTest, bankWeeks, kept, openAdventDoor, openedDoors } from '../../src/app/lib/rewards.ts';
 import { _setConfirmedForTest } from '../../src/app/lib/sync.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { mergeDoc, REWARDS_PART, WHOLE } from '../../src/shared/model/merge.ts';
 import { cleanRewards, mergeRewards, type Rewards } from '../../src/shared/model/rewards.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
@@ -113,10 +105,9 @@ describe('a door opened before the account is confirmed (J-int r1b #2)', () => {
     const t0 = getDoc('cfg')?.t;
     expect(openAdventDoor(dec24, 9)).toBe(true);
     expect(openAdventDoor(dec24, 24)).toBe(true);
-    // Shown: the doors and the accent.
+    // Shown: the doors and door 24's stamp.
     expect(openedDoors(dec24)).toEqual([9, 24]);
-    expect(festiveUnlocked()).toBe(true);
-    expect(kept()).toContain('festive');
+    expect(kept()).toContain('advent-2026-eve');
     // Not saved, not queued: nothing can be sent over the account's copy yet.
     expect(getDoc('cfg')?.t).toBe(t0);
     expect(cfg().rewards).toBeUndefined();
@@ -125,7 +116,7 @@ describe('a door opened before the account is confirmed (J-int r1b #2)', () => {
     _setConfirmedForTest(true);
     emit();
     expect(cfg().rewards?.advent).toEqual({ v: 1, year: 2026, doors: [9, 24] });
-    expect(cfg().rewards?.kept).toContain('festive');
+    expect(cfg().rewards?.kept).toContain('advent-2026-eve');
     expect(dirtyDays('cfg')).toEqual([REWARDS_PART]);
     expect(openedDoors(dec24)).toEqual([9, 24]);
   });
@@ -231,7 +222,9 @@ describe('two devices’ rewards combined (J-int r1b #3)', () => {
 
 /* ----- the smaller fixes ----- */
 type Screen = FunctionComponent;
-const V: Record<'AdventCard' | 'AdventPage' | 'YouTab', Screen> = {} as never;
+const V: Record<'AdventPage' | 'YouTab', Screen> = {} as never;
+/** The bell's Advent notice (16 Dec: it left Today), '' when there is none. */
+let notice: () => string = () => '';
 beforeAll(async () => {
   // Loaded by path: the test type-check has no JSX, and these are only rendered.
   const load = async (file: string) =>
@@ -241,7 +234,8 @@ beforeAll(async () => {
     >;
   const advent = await load('Advent.tsx'),
     you = await load('You.tsx');
-  V.AdventCard = advent.AdventCard as Screen;
+  const adventNotice = advent.adventNotice as unknown as (now: Date) => string | null;
+  notice = () => adventNotice(new Date()) ?? '';
   V.AdventPage = advent.AdventPage as Screen;
   V.YouTab = you.YouTab as Screen;
 });
@@ -261,32 +255,32 @@ describe('an Advent door has its own address (J-int r1a #1)', () => {
   });
 });
 
-describe('Today’s Advent row (the owner’s decision for 26 to 31 December)', () => {
+describe('the Advent notice in the bell (the owner’s decision for 26 to 31 December)', () => {
   it('to the 25th: today’s door while it is shut; 26 to 31: doors still to open; none from 1 January', () => {
     useDocs();
     _setConfirmedForTest(true);
     at('2026-12-09T12:00:00Z');
-    expect(html(V.AdventCard)).toContain('Advent · door 9 is ready');
+    expect(notice()).toContain('Advent · door 9 is ready');
     openAdventDoor(new Date('2026-12-09T12:00:00Z'), 9);
-    expect(html(V.AdventCard)).toBe('');
+    expect(notice()).toBe('');
     at('2026-12-26T12:00:00Z');
-    expect(html(V.AdventCard)).toContain('24 Advent doors still to open');
+    expect(notice()).toContain('24 Advent doors still to open');
     const late = new Date('2026-12-26T12:00:00Z');
     for (let n = 1; n <= 25; n++) if (n !== 3) openAdventDoor(late, n);
-    expect(html(V.AdventCard)).toContain('1 Advent door still to open');
+    expect(notice()).toContain('1 Advent door still to open');
     at('2026-12-31T23:00:00Z');
-    expect(html(V.AdventCard)).toContain('1 Advent door still to open');
+    expect(notice()).toContain('1 Advent door still to open');
     openAdventDoor(new Date('2026-12-31T23:00:00Z'), 3);
-    expect(html(V.AdventCard)).toBe('');
+    expect(notice()).toBe('');
     // A new year: nothing, opened or not.
     useDocs();
     at('2027-01-01T12:00:00Z');
-    expect(html(V.AdventCard)).toBe('');
-    // Seasonal fun off: nothing after Christmas either.
+    expect(notice()).toBe('');
+    // Festive mode off: nothing after Christmas either.
     at('2026-12-27T12:00:00Z');
-    expect(html(V.AdventCard)).toContain('Advent doors still to open');
-    cfg().settings.show.seasonal = false;
-    expect(html(V.AdventCard)).toBe('');
+    expect(notice()).toContain('Advent doors still to open');
+    cfg().settings.festive = false;
+    expect(notice()).toBe('');
   });
 });
 
@@ -301,6 +295,8 @@ describe('opened doors say what is behind them (J-int r1a #12)', () => {
     const page = html(V.AdventPage);
     expect(page).toContain('aria-label="Door 1, opened: Bird stamp"');
     expect(page).toContain('aria-label="Door 2, opened: a festive meal idea"');
+    // An opened door keeps its number, with what was behind it small beneath (Fable's Advent review, 16 Dec).
+    expect(page).toContain('class="dnum">2<small>🥧</small></span>');
     expect(page).toContain('aria-label="Door 3, ready"');
     expect(page).toContain('aria-label="Door 10, opens on 10 December"');
     Object.assign(ui, { settings: false, morePage: null });
@@ -321,50 +317,15 @@ describe('You before the first good week (J-int r1a #11)', () => {
   });
 });
 
-/** CIE76 colour difference, from sRGB. */
-function deltaE(a: string, b: string): number {
-  const lab = (hex: string): number[] => {
-    const [r, g, b2] = [1, 3, 5].map((i) => {
-      const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number];
-    const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b2) / 0.95047),
-      y = f(0.2126 * r + 0.7152 * g + 0.0722 * b2),
-      z = f((0.0193 * r + 0.1192 * g + 0.9505 * b2) / 1.08883);
-    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-  };
-  const [p, q] = [lab(a), lab(b)];
-  return Math.hypot(...p.map((v, i) => v - (q[i] ?? 0)));
-}
-describe('the festive palettes tell the accent’s soft colour from a warning’s (J-int r1b #5)', () => {
-  it('accent-soft and warn-soft are clearly different, light and dark', () => {
-    for (const look of ['festive', 'festiveDark'] as const) {
-      const t = LOOKS[look].tokens as Record<string, string>;
-      expect(deltaE(t['accent-soft'] ?? '', t['warn-soft'] ?? '')).toBeGreaterThan(5);
+describe('the old festive colour (door 24, before festive mode)', () => {
+  it('loads as Berry, or Night in dark, from any older save, backup or file', () => {
+    for (const [old, now] of [
+      ['festive', 'berry'],
+      ['festiveDark', 'night'],
+    ] as const) {
+      const c = cleanCfg(defaultCfg());
+      (c.settings as { look: string }).look = old;
+      expect(cleanCfg(JSON.parse(JSON.stringify(c))).settings.look).toBe(now);
     }
-  });
-});
-
-describe('setup files never hand over the festive accent (J-int r1b #8)', () => {
-  it('a profile carries Berry in its place, and loading one with it set keeps it only for an account that has it', () => {
-    useDocs({}, (c) => {
-      c.settings.look = 'festiveDark';
-      c.rewards = { kept: ['festive'] };
-    });
-    const txt = profileText('2026-12-10');
-    expect(txt).not.toContain('festive');
-    expect(cfg().settings.look).toBe('festiveDark');
-    // A file with it set (made by hand, or before this fix).
-    const file = JSON.parse(txt) as { docs: { cfg: { data: Cfg } } };
-    file.docs.cfg.data.settings.look = 'festive';
-    expect(restoreFrom(JSON.stringify(file), '2026-12-10').ok).toBe(true);
-    expect(cfg().settings.look).toBe('festive');
-    useDocs();
-    expect(restoreFrom(JSON.stringify(file), '2026-12-10').ok).toBe(true);
-    expect(cfg().settings.look).toBe('berry');
-    _setDocsForTest({});
-    expect(restoreFrom(JSON.stringify(file), '2026-12-10').ok).toBe(true);
-    expect(cfg().settings.look).toBe('berry');
   });
 });

@@ -1,10 +1,10 @@
-// First impressions: a plan as long as the person needs (or until their exam), a streak that forgives one rest day a
-// week, a calorie formula for people who would rather not give their sex, and spotting a brand-new account.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// First impressions: a plan as long as the person needs (or until their exam), a calorie formula for people who
+// would rather not give their sex, and spotting a brand-new account.
+import { describe, expect, it, vi } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { blockIn, defaultCfg, lighterIn, shapeFor } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
-import { blkChoices, blkText, blockRanges, phase, planEnd, streak, weeksText } from '../../src/app/lib/plan.ts';
+import { blkChoices, blkText, blockRanges, phase, planEnd, weeksText } from '../../src/app/lib/plan.ts';
 import { hasAnyData } from '../../src/app/lib/progress.ts';
 import { buildPlan, defaultAnswers, planEndFrom, suggestTargets, weeksUntil } from '../../src/app/lib/setup.ts';
 import type { Cfg, Day, Meas } from '../../src/shared/model/types.ts';
@@ -122,46 +122,6 @@ describe('suggested targets', () => {
       u = suggestTargets({ ...base, sex: 'unsaid' });
     if (!f || !m || !u) throw new Error('no result');
     expect(u.bmr).toBe(Math.round((f.bmr + m.bmr) / 2));
-  });
-});
-
-describe('the streak forgives one rest day a week', () => {
-  afterEach(() => vi.useRealTimers());
-  const at = (d: string) => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(`${d}T20:00:00`));
-  };
-  const did: Day = { hab: { steps: true } };
-  it('carries on over one missed day in a week', () => {
-    at('2026-11-20');
-    setup({ [MON]: did, '2026-11-17': did, '2026-11-19': did, '2026-11-20': did });
-    expect(streak()).toBe(4);
-  });
-  it('stops at the second missed day in the same week', () => {
-    at('2026-11-20');
-    setup({ [MON]: did, '2026-11-19': did, '2026-11-20': did });
-    expect(streak()).toBe(2);
-  });
-  it('never forgives two missed days in a row, even across a week boundary', () => {
-    at('2026-11-17');
-    // Sat 14 done, Sun 15 and Mon 16 missed (different weeks), Tue 17 done.
-    setup({ '2026-11-12': did, '2026-11-13': did, '2026-11-14': did, '2026-11-17': did });
-    expect(streak()).toBe(1);
-  });
-  it('steps over days off without using the rest day', () => {
-    at('2026-11-20');
-    setup({ [MON]: did, '2026-11-17': { off: 'Sick day' }, '2026-11-18': did, '2026-11-20': did });
-    // Thu 19 missed (the week's rest day), Tue 17 a day off: Mon, Wed and Fri count.
-    expect(streak()).toBe(3);
-  });
-  it('gives each week its own rest day', () => {
-    at('2026-11-18');
-    // Week of 9 Nov: Thu 12 missed. Week of 16 Nov: Tue 17 missed.
-    const days: Record<string, Day> = {};
-    for (const d of ['2026-11-10', '2026-11-11', '2026-11-13', '2026-11-14', '2026-11-15', MON, '2026-11-18'])
-      days[d] = did;
-    setup(days);
-    expect(streak()).toBe(7);
   });
 });
 

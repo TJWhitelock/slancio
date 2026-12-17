@@ -188,7 +188,7 @@ describe('#1 a cardio change mid-week', () => {
 describe('#2 junk versions', () => {
   it('only a number above 1 is a newer version; anything else is junk', () => {
     for (const v of [0, -1, '1', null, 1.5, '2', true]) expect(cleanExercise({ v, x: 1 }), String(v)).toBeUndefined();
-    expect(cleanExercise({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
+    expect(cleanExercise({ v: 3, x: 1 })).toEqual({ v: 3, x: 1 });
   });
   it('junk from the other device never overwrites a valid plan', () => {
     const mine = ok(saveCardio(base(), defaultCardio(MON), MON)),

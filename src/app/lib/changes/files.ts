@@ -1,9 +1,7 @@
 // Backup, restore and profile files, as text. Handing a file to the phone is done by the caller.
 import { addD, clone, later, today as todayNow } from '../../../shared/model/dates.ts';
 import { withHistory, type DatedCfg } from '../../../shared/model/history.ts';
-import { cleanKept } from '../../../shared/model/rewards.ts';
 import { keepExams, plansStored, studyPlansOf, withStudyPlans } from '../../../shared/model/studyplans.ts';
-import type { Look } from '../../../shared/model/types.ts';
 import { cleanDocs, cleanName, cleanSetup } from '../../../shared/model/validate.ts';
 import { allDocs, cfg, hasPlan, replaceDocs } from '../docs.ts';
 import { buildIcs } from '../ics.ts';
@@ -13,9 +11,6 @@ import { effective } from '../goals.ts';
 
 /** Files larger than this are refused before they are read. */
 export const MAX_FILE = 5_000_000;
-/** The festive accent is earned with the Advent calendar's door 24, not handed over in a setup file: Berry (in the same
- *  theme) in its place (J-int r1b #8). */
-const unfestive = (look: Look): Look => (look === 'festive' ? 'berry' : look === 'festiveDark' ? 'night' : look);
 
 /** Everything: the plan and every logged day. */
 export function backupText(today: string): string {
@@ -33,13 +28,22 @@ export function profileText(today: string): string {
     // are about this account's days too. The trainer's answers stay: they describe the plan.
     delete c.data.goals;
     delete c.data.coach;
-    // Phase J: banked weeks, opened doors and stamps are this account's too, and so is the festive accent they unlock.
+    // Phase J: banked weeks, opened doors and stamps are this account's too.
     delete c.data.rewards;
-    c.data.settings = { ...c.data.settings, look: unfestive(c.data.settings.look) };
+    // A copy: the changes below are for the file only, never the plan in use.
+    c.data.settings = { ...c.data.settings };
     // Phase L2: the person's name is theirs, and a plan to follow is set up as it is: the one who loads it has nothing
     // left to set up (Planner stays as the plan has it).
     c.data.settings.name = '';
-    c.data.settings.setup = { ...cleanSetup(c.data.settings.setup), todo: [], nudge: true };
+    c.data.settings.lastName = '';
+    // Sex is the person's own too (review, 15 Dec): never in a file made for someone else.
+    delete c.data.settings.sex;
+    // Nor festive mode's switch (Fable's festive review).
+    delete c.data.settings.festive;
+    // Nor the period switch (period review, 15 Dec).
+    c.data.settings.show = { ...c.data.settings.show, period: false };
+    const { flow: _flow, ...setup } = cleanSetup(c.data.settings.setup);
+    c.data.settings.setup = { ...setup, todo: [], nudge: true };
   }
   return JSON.stringify(
     {
@@ -78,9 +82,6 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
     delete loaded.goals;
     delete loaded.coach;
     delete loaded.rewards;
-    // The festive accent only for an account that has unlocked it.
-    if (!(hasPlan() && cleanKept(cfg().rewards?.kept).includes('festive')))
-      loaded.settings.look = unfestive(loaded.settings.look);
     if (hasPlan()) {
       // The plan's start and exam stay as they are: past weeks are judged from them, and a setup file is a plan to
       // follow from today (I-int r2 #6). Its goals and coach's store stay too (Phase K): past days keep their phases,
@@ -110,6 +111,12 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
       if (cur.settings.work != null) loaded.settings.work = clone(cur.settings.work);
       // Phase L2: so are their name and how far they have set up.
       loaded.settings.name = cleanName(cur.settings.name);
+      loaded.settings.lastName = cleanName(cur.settings.lastName);
+      // And their sex, or none: a file's never replaces it (review, 15 Dec).
+      if (cur.settings.sex) loaded.settings.sex = cur.settings.sex;
+      else delete loaded.settings.sex;
+      if (cur.settings.festive !== undefined) loaded.settings.festive = cur.settings.festive;
+      else delete loaded.settings.festive;
       loaded.settings.setup = cleanSetup(cur.settings.setup);
       if (cur.goals !== undefined) loaded.goals = cur.goals;
       if (cur.coach !== undefined) loaded.coach = cur.coach;

@@ -4,7 +4,6 @@
 // (Phase I, the dated plan history): they are in dated.ts and exported from here, so every screen uses them.
 export { blocksFor, dayCounts, freedStudy, liftPlan, nowItem, onPlan, sessionMinutes, weekOnPlan, weekStats };
 import {
-  anyHabit,
   blocksFor,
   dayCounts,
   freedStudy,
@@ -19,19 +18,7 @@ import {
   weekStats,
 } from './dated.ts';
 import { workoutOfBlock } from './weekplan.ts';
-import {
-  addD,
-  dayName,
-  diffD,
-  dow,
-  earlier,
-  fmtS,
-  later,
-  mins,
-  pad,
-  today,
-  wkStart,
-} from '../../shared/model/dates.ts';
+import { addD, diffD, dow, earlier, fmtS, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID, SLOTS, blockIn, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
@@ -513,47 +500,6 @@ export function activeParts(t: Track = tracking()): PartKey[] {
 }
 
 export type WeekDayState = 'on' | 'missed' | 'today' | 'future' | 'before';
-/** Whether anything was done on a day, counting only the areas that are tracked (in MyFitnessPal mode, the totals). */
-function anyActivity(d: string): boolean {
-  const r = readDay(d),
-    t = trackingOn(d);
-  return !!(
-    Object.values(r.t ?? {}).some((x) => !hiddenKind(x.k, t)) ||
-    (t.food === 'meals' && r.meals && SLOTS.some((s) => r.meals?.[s]?.done)) ||
-    (t.food === 'mfp' && totalsIn(r.mfp)) ||
-    (t.train && r.gym?.done) ||
-    (t.habits && anyHabit(r, d)) ||
-    (r.extra ?? []).some((e) => e.done && !hiddenKind(e.kind, t))
-  );
-}
-/** Days in a row with something done. Days off are skipped, and each week (Monday to Sunday) forgives one missed day,
- *  so a single rest day never resets it. */
-export function streak(): number {
-  let n = 0,
-    d = today();
-  if (!anyActivity(d) && !readDay(d).off) d = addD(d, -1);
-  const rested = new Set<string>();
-  let lastRested = false;
-  for (let i = 0; i < 400; i++) {
-    if (readDay(d).off) {
-      d = addD(d, -1);
-      continue;
-    }
-    if (!anyActivity(d)) {
-      // One rest day a week, and never two in a row (a missed Sunday and Monday are in different weeks).
-      const wk = wkStart(d);
-      if (rested.has(wk) || lastRested) break;
-      rested.add(wk);
-      lastRested = true;
-      d = addD(d, -1);
-      continue;
-    }
-    lastRested = false;
-    n++;
-    d = addD(d, -1);
-  }
-  return n;
-}
 
 export function weeklyAvg(from: string, to: string): { d: string; v: number; n: number }[] {
   const m: Record<string, number[]> = {};
@@ -569,30 +515,6 @@ export function weeklyAvg(from: string, to: string): { d: string; v: number; n: 
       const a = m[k] ?? [];
       return { d: k, v: a.reduce((x, y) => x + y, 0) / a.length, n: a.length };
     });
-}
-
-/** Study hours still owed this week that have no slot left to cover them. */
-export function studyGap(date: string): { owed: number; free: string[] } | null {
-  if (!trackingOn(date).study) return null;
-  const st = weekStats(date),
-    owed = Math.max(0, st.studyTarget * 60 - st.study);
-  if (!(owed > 0) || st.ws !== wkStart(today())) return null;
-  let left = 0;
-  const free: string[] = [],
-    from = date > today() ? date : today();
-  for (let i = 0; i < 7; i++) {
-    const x = addD(st.ws, i);
-    if (x < from || readDay(x).off) continue;
-    const b = blocksFor(x),
-      rec = readDay(x);
-    for (const k of b.base) {
-      if (k.kind === 'study' && !b.skip[k.id] && !rec.t?.[k.id]) left += blockMinutes(k);
-      if (k.kind === 'free') free.push(`${dayName(dow(x))} ${k.s}–${k.e}`);
-    }
-    for (const k of b.extra) if (!k.done && k.kind === 'study') left += k.mins || 0;
-  }
-  if (left >= owed) return null;
-  return { owed: owed - left, free };
 }
 
 /** Reminders for Today: measurements, photos, lighter weeks and the plan's own cards. */

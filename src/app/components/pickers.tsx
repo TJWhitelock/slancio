@@ -1,22 +1,16 @@
-// Date, time and choice fields. Times use the phone's own time box (a wheel on an iPhone), which hands back "HH:MM";
-// the app prints every time in 24-hour form itself. Dates use our UK calendar (it starts on Monday, and can grey out
+// Date, time and choice fields. Times use our own wheels, hours and minutes in 5-minute steps (owner, 16 Dec), which
+// hand back "HH:MM" in 24-hour form. Dates use our UK calendar (it starts on Monday, and can grey out
 // days that can't be picked). Inside a sheet, the calendar and a list of choices open as a second step in place of the
 // sheet's body, with a back chevron; on a page (set-up, the study timer), they open in a sheet of their own. All hand
 // back the same "YYYY-MM-DD", "HH:MM" and option strings the plan stores.
-import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addD, pad, pd, today } from '../../shared/model/dates.ts';
-import { fieldDate, monthGrid, monthTitle, spokenDate, validTime } from '../lib/pickers.ts';
+import { fieldDate, monthGrid, monthTitle, spokenDate, startTime, validTime } from '../lib/pickers.ts';
 import { closeSheet, openSheet } from '../lib/ui.ts';
 import { RadioGrid } from './ui.tsx';
 import { ChevronDown, ChevronLeft, ChevronRight } from './icons.tsx';
 import { SheetPage, useStep } from './sheets/frame.tsx';
-
-const X = (): ReactNode => (
-  <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M7 7l10 10M17 7L7 17" />
-  </svg>
-);
 
 /** The button that shows a field's value and opens its picker. The label and value are read out together. */
 function FieldButton(p: {
@@ -62,11 +56,151 @@ function FieldButton(p: {
   );
 }
 
+/** Rows a wheel shows at once (the chosen one in the middle), and each row's height in px (a 44px target). */
+const ROWS = 5,
+  ROW = 44;
+/** One wheel of the time picker: a spin button over a list that snaps to a row. A tap on a row picks it; the arrow
+ *  keys, Page Up and Page Down and Home and End move it. The list is drawn for the eye; the spin button speaks. */
+function Wheel(p: {
+  label: string;
+  values: readonly number[];
+  value: number;
+  page: number;
+  /** The wheel a sheet's step puts the focus on when it opens. */
+  first?: boolean;
+  onChange: (v: number) => void;
+}): ReactNode {
+  const list = useRef<HTMLDivElement>(null),
+    i = Math.max(0, p.values.indexOf(p.value)),
+    // Set while the list is being moved by code, so its own scroll events don't hand a value back mid-way.
+    moving = useRef(false),
+    timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el || Math.round(el.scrollTop / ROW) === i) return;
+    moving.current = true;
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && el.dataset.drawn === '1';
+    el.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'auto' });
+    el.dataset.drawn = '1';
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => (moving.current = false), smooth ? 400 : 50);
+  }, [i]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const go = (n: number): void => {
+    const v = p.values[Math.min(p.values.length - 1, Math.max(0, n))];
+    if (v !== undefined && v !== p.value) p.onChange(v);
+  };
+  return (
+    <div
+      className="wheel"
+      data-focus={p.first ? '' : undefined}
+      role="spinbutton"
+      tabIndex={0}
+      aria-label={p.label}
+      aria-valuenow={p.value}
+      aria-valuemin={p.values[0]}
+      aria-valuemax={p.values.at(-1)}
+      aria-valuetext={pad(p.value)}
+      onKeyDown={(e) => {
+        const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -p.page, PageDown: p.page }[e.key];
+        if (step !== undefined) go(i + step);
+        else if (e.key === 'Home') go(0);
+        else if (e.key === 'End') go(p.values.length - 1);
+        else return;
+        e.preventDefault();
+      }}
+    >
+      <div
+        ref={list}
+        className="wlist"
+        aria-hidden="true"
+        style={{ height: ROWS * ROW, paddingBlock: ((ROWS - 1) / 2) * ROW }}
+        onScroll={(e) => {
+          if (moving.current) return;
+          const el = e.currentTarget;
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => go(Math.round(el.scrollTop / ROW)), 90);
+        }}
+      >
+        {p.values.map((v, n) => (
+          // biome-ignore lint/a11y/useKeyWithClickEvents: the spin button around it takes the keys
+          // biome-ignore lint/a11y/noStaticElementInteractions: a row to tap, hidden from screen readers
+          <div key={v} className={n === i ? 'on' : undefined} data-v={pad(v)} onClick={() => go(n)}>
+            {pad(v)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The time being picked: hours and minutes, in 5-minute steps (a time set on another minute keeps it). */
+function TimeWheels(p: { label: string; value: string; onChange: (v: string) => void }): ReactNode {
+  const [h, m] = p.value.split(':').map(Number) as [number, number],
+    mins = Array.from({ length: 12 }, (_, n) => n * 5),
+    minutes = mins.includes(m) ? mins : [...mins, m].sort((a, b) => a - b);
+  return (
+    <div className="wheels" role="group" aria-label={`${p.label}: choose a time`}>
+      <Wheel
+        label="Hours"
+        first
+        values={HOURS}
+        value={h}
+        page={3}
+        onChange={(v) => p.onChange(`${pad(v)}:${pad(m)}`)}
+      />
+      <span className="wsep" aria-hidden="true">
+        :
+      </span>
+      <Wheel label="Minutes" values={minutes} value={m} page={3} onChange={(v) => p.onChange(`${pad(h)}:${pad(v)}`)} />
+    </div>
+  );
+}
+const HOURS = Array.from({ length: 24 }, (_, n) => n);
+/** The wheels on their own, for a step that is itself the time's picker ("When did you go?"): a step can't open a
+ *  step of its own. */
+export function TimeWheelsField(p: { label: string; value: string; onChange: (v: string) => void }): ReactNode {
+  return (
+    <div className="pick timepick">
+      <TimeWheels label={p.label} value={validTime(p.value) ? p.value : startTime()} onChange={p.onChange} />
+    </div>
+  );
+}
+
+/** The wheels and what they hold, for a field's picker (in a sheet's step, or a page field's own sheet). */
+function TimePick(p: {
+  label: string;
+  start: string;
+  pick: { current: string };
+  clear?: (() => void) | undefined;
+}): ReactNode {
+  const [v, setV] = useState(p.start),
+    box = useRef<HTMLDivElement>(null);
+  p.pick.current = v;
+  // The hours wheel takes the focus once open, so the keys and a screen reader start there.
+  useEffect(() => {
+    const t = requestAnimationFrame(() => {
+      if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('.wheel')?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, []);
+  return (
+    <div ref={box} className="pick timepick">
+      <TimeWheels label={p.label} value={v} onChange={setV} />
+      {p.clear ? (
+        <button type="button" className="btn text" onClick={p.clear}>
+          Clear
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
- * A 24-hour time in the phone's own time box. Empty is "not set"; an optional time has a clear button. With `lazy`,
- * the new time is handed back when the box is left, Enter is pressed or the field goes off screen (Back straight
- * after turning the wheel), rather than at every turn of the wheel (for a time that is saved to the server as it
- * changes). A required time left empty shows the saved time again.
+ * A 24-hour time (owner, 16 Dec: a scroll wheel in a sheet, in place of the phone's own time box). The field shows the
+ * time, or "Not set"; a tap opens two wheels, hours and minutes in 5-minute steps, with Set. In a sheet they are a
+ * second step; on a page they open in a sheet of their own. Nothing is handed back until Set, so `lazy` (a time saved
+ * as it changes) needs nothing more. An optional time that is set can be cleared.
  */
 export function TimeField(p: {
   label: string;
@@ -75,66 +209,53 @@ export function TimeField(p: {
   optional?: boolean;
   lazy?: boolean;
 }): ReactNode {
-  const id = useId(),
-    shown = validTime(p.value) ? p.value : '',
-    [v, setV] = useState(shown),
-    input = useRef<HTMLInputElement>(null);
-  useEffect(() => setV(shown), [shown]);
-  // What is typed and not yet handed back (lazy only), and the latest of everything commit() reads, so it still
-  // works from the cleanup when the field goes away.
-  const pending = useRef<string | null>(null),
-    now = useRef({ shown, onChange: p.onChange, optional: !!p.optional });
-  now.current = { shown, onChange: p.onChange, optional: !!p.optional };
-  const commit = useCallback((): void => {
-    const x = pending.current,
-      c = now.current;
-    pending.current = null;
-    if (x === null) return;
-    if (x !== c.shown && (x || c.optional)) c.onChange(x);
-    else setV(c.shown);
-  }, []);
-  useEffect(() => commit, [commit]);
-  // A time box can hold seconds on some phones; the plan keeps hours and minutes.
-  const hhmm = (x: string): string => x.slice(0, 5);
+  const shown = validTime(p.value) ? p.value : '',
+    [open, setOpen] = useState(false),
+    id = useId(),
+    pick = useRef(shown || startTime());
+  const st = useStep(open, p.label, () => setOpen(false));
+  const done = (): void => {
+    if (st.inSheet) setOpen(false);
+    else closeSheet();
+  };
+  const set = (): void => {
+    const v = pick.current;
+    if (validTime(v) && v !== shown) p.onChange(v);
+    done();
+  };
+  const clear =
+    p.optional && shown
+      ? (): void => {
+          p.onChange('');
+          done();
+        }
+      : undefined;
+  const body = (key: string): ReactNode => (
+    <TimePick key={key} label={p.label} start={shown || startTime()} pick={pick} clear={clear} />
+  );
+  usePagePick(id, st.inSheet ? null : { title: p.label, body: body('page'), set });
   return (
-    <div className="f">
-      <label htmlFor={id}>{p.label}</label>
-      <span className={`timein${p.optional && shown ? ' clr' : ''}`}>
-        <input
-          id={id}
-          ref={input}
-          type="time"
-          value={p.lazy ? v : shown}
-          onChange={(e) => {
-            const x = hhmm(e.target.value);
-            if (p.lazy) {
-              pending.current = x;
-              setV(x);
-            } else if (x || p.optional || !shown) p.onChange(x);
-          }}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commit();
-          }}
-        />
-        {p.optional && shown ? (
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label={`Clear ${p.label}`}
-            onClick={() => {
-              pending.current = null;
-              setV('');
-              p.onChange('');
-              // The button goes with the time: the focus stays in the field.
-              input.current?.focus();
-            }}
-          >
-            <X />
-          </button>
-        ) : null}
-      </span>
-    </div>
+    <>
+      <FieldButton
+        label={p.label}
+        shown={shown || 'Not set'}
+        dialog={!st.inSheet}
+        onClick={() => {
+          pick.current = shown || startTime();
+          if (st.inSheet) setOpen(true);
+          else openSheet({ k: 'pick', id });
+        }}
+      />
+      {st.body ? createPortal(body('step'), st.body) : null}
+      {st.trail
+        ? createPortal(
+            <button type="button" className="btn text sm hb save" onClick={set}>
+              Set
+            </button>,
+            st.trail,
+          )
+        : null}
+    </>
   );
 }
 
@@ -256,6 +377,8 @@ interface PagePick {
   title: string;
   body: ReactNode;
   clear?: () => void;
+  /** A picker that holds its choice until Set (the time wheels): Set in the header, which saves and closes. */
+  set?: () => void;
 }
 /** The fields on a page, by id, so the sheet one opens can draw its picker. Each field keeps its entry up to date once
  *  drawn (not while drawing) and takes it away when it goes. */
@@ -278,12 +401,13 @@ export function PickSheet({ id }: { id: string }): ReactNode {
     if (!p) closeSheet();
   }, [p]);
   if (!p) return null;
-  const { clear } = p;
+  const { clear, set } = p;
   return (
     <SheetPage
       title={p.title}
       cancel
-      {...(clear
+      {...(set ? { save: { l: 'Set', on: set } } : {})}
+      {...(!set && clear
         ? {
             save: {
               l: 'Clear',

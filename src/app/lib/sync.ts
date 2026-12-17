@@ -454,7 +454,13 @@ const CLASHED =
   'Your data was also changed on another device, so nothing was deleted or restored. Check it, then try again.';
 /** A change to the whole account: sends what is waiting first (so it is kept, or replaced and kept, with the rest),
  *  then asks the server. True, or what to tell the person. */
-async function whole(method: 'POST' | 'DELETE', path: string): Promise<{ status: number; json: unknown } | string> {
+/** A request that got no answer in time (Delete all my data's limit, below). */
+const NO_ANSWER = Symbol('no answer');
+async function whole(
+  method: 'POST' | 'DELETE',
+  path: string,
+  limitMs = 0,
+): Promise<{ status: number; json: unknown } | string | typeof NO_ANSWER> {
   if (!account || !confirmed) return NO_REACH;
   // A save already on its way (tapped just after a change) lands first, then anything still waiting is sent.
   clashed = false;
@@ -464,7 +470,19 @@ async function whole(method: 'POST' | 'DELETE', path: string): Promise<{ status:
   // or restored it (the save was refused as from before, and this phone is loading the account again).
   if (pendingCount()) return clashed || !confirmed ? CLASHED : NO_REACH;
   try {
-    return await api(method, path);
+    // The limit starts only now, once everything waiting has been saved, so giving up never loses a change.
+    if (!limitMs) return await api(method, path);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        api(method, path),
+        new Promise<typeof NO_ANSWER>((ok) => {
+          timer = setTimeout(ok, limitMs, NO_ANSWER);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (e) {
     if (e instanceof WrongAccount) {
       // This phone's copy is from before a delete or restore made elsewhere: loading again puts it right.
@@ -480,20 +498,44 @@ async function whole(method: 'POST' | 'DELETE', path: string): Promise<{ status:
  *  `forever`, it erases them and anything already kept at once). This phone stays signed in: its copy goes and the
  *  page reloads into set-up. This phone's reminders went with the data, so they stop here too. */
 export async function deleteAccountData(forever = false): Promise<true | string> {
-  const r = await whole('DELETE', forever ? '/api/docs?forever=1' : '/api/docs');
+  const r = await whole('DELETE', forever ? '/api/docs?forever=1' : '/api/docs', DELETE_MS);
+  // No answer in 20 seconds (hotfix, 14 Dec): everything was saved before it was sent, so this phone's copy can go, and
+  // the reload shows the account as it is: set-up if the delete went through, the data if it didn't.
+  // Not if something was changed here while waiting (the sheet can be closed meanwhile): that would be lost, so it says
+  // it couldn't reach the account instead. Reminders and the picture cache are left as they are: whether the delete
+  // landed isn't known.
+  if (r === NO_ANSWER) {
+    if (pendingCount()) return NO_REACH;
+    startAfresh(undefined);
+    return true;
+  }
   if (typeof r === 'string') return r;
   if (r.status !== 200) return NO_REACH;
+  const user = (r.json as { user?: unknown } | null)?.user;
+  // Stop this phone's reminders, and clear other people's pictures from this browser's cache, asked apart from the
+  // delete (its own answer would wait for the cache to clear). Each gives up after 3 seconds.
   await Promise.race([
-    import('./notify.ts').then((m) => m.unsubscribeOnly()),
+    Promise.all([
+      import('./notify.ts').then((m) => m.unsubscribeOnly()),
+      typeof user === 'string'
+        ? fetch('/api/forget', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Slancio-Account': user },
+          }).catch(() => undefined)
+        : undefined,
+    ]),
     new Promise((ok) => setTimeout(ok, 3000)),
   ]).catch(() => undefined);
-  startAfresh((r.json as { user?: unknown } | null)?.user);
+  startAfresh(user);
   return true;
 }
+/** How long Delete all my data waits for its answer before reloading anyway. */
+const DELETE_MS = 20_000;
 /** Puts the kept data back. What it replaces is kept for 7 days in its place (so this can be undone the same way). */
 export async function restoreKept(): Promise<true | string> {
   const r = await whole('POST', '/api/kept/restore');
-  if (typeof r === 'string') return r;
+  if (typeof r === 'string' || r === NO_ANSWER) return typeof r === 'string' ? r : NO_REACH;
   if (r.status === 404) {
     kept = null;
     emit();
@@ -506,7 +548,7 @@ export async function restoreKept(): Promise<true | string> {
 /** "Delete for good now" on the restore card: erases the kept data. The account itself is unchanged. */
 export async function eraseKept(): Promise<true | string> {
   const r = await whole('DELETE', '/api/kept');
-  if (typeof r === 'string') return r;
+  if (typeof r === 'string' || r === NO_ANSWER) return typeof r === 'string' ? r : NO_REACH;
   if (r.status !== 200) return NO_REACH;
   kept = null;
   emit();

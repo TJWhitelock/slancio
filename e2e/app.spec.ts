@@ -3,13 +3,13 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, openSettings, toTrends, goTab, here } from './shell.ts';
+import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
 
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
 const mode = (page: Page, m: 'ok' | 'down' | 'expired') => page.request.post('/__mode', { data: m });
 // Settings is a row on You, behind the round initial button at the top of each tab; everything else is a tab.
-// You and Settings cover the tab bar, so going to a tab from them closes them first (Escape, as Done does).
+// You and Settings cover the tab bar, so going to a tab from them closes them first (Escape).
 const tab = async (page: Page, t: string): Promise<void> => {
   if (t === 'Settings') return openSettings(page);
   if (!(await page.locator('#tabs').count())) await page.keyboard.press('Escape');
@@ -61,9 +61,9 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await a.waitForTimeout(1000);
   check(
     "a new account starts on the setup screen, not anyone's plan",
-    (await a.locator('text=Welcome to Slancio').count()) === 1 && (await a.locator('#tabs').count()) === 0,
+    (await a.locator('text=Your whole day, on one plan').count()) === 1 && (await a.locator('#tabs').count()) === 0,
   );
-  await a.click('text=Import a profile');
+  await a.click('text=I was sent a profile file');
   await a.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await a.click('text=Import and start');
   await a.waitForTimeout(1800);
@@ -75,7 +75,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     (await db(a)).some((r) => r.user === alex && r.name === 'cfg'),
   );
   check('her plan is on screen', (await a.innerText('#app')).includes(MARK.block));
-  await a.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+  await a.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
   await a.waitForTimeout(1700);
   check(
     'ticking a row saves a day to her account',
@@ -89,19 +89,22 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await t.waitForTimeout(1000);
   check(
     "a second person sees a blank set-up, not Alex's plan",
-    (await t.locator('text=Welcome to Slancio').count()) === 1,
+    (await t.locator('text=Your whole day, on one plan').count()) === 1,
   );
-  await t.click('text=Build my plan');
-  // Phase L2: a short first run (a name and the areas), then each area's set-up on its own tab.
-  check('set-up starts by asking for a name', (await t.locator('text=Your name').count()) === 1);
-  await t.click('button:has-text("Next")'); // to Your areas
-  check('then which areas', (await t.locator('text=Your areas').count()) === 1);
+  await t.click('text=Get started');
+  // About you and the areas (one screen since 14 Dec), then the set-up flow (15 Dec).
+  check('set-up asks About you', (await t.locator('text=About you').count()) === 1);
+  check('and which areas', (await t.locator('text=What should Slancio plan?').count()) === 1);
+  await t.getByLabel('First name').fill('Sam');
+  await t.getByLabel('Last name').fill('Lee');
+  await t.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  await t.locator('#fr-handle').fill('app_sam_lee');
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await t.click('text=Create my plan');
-  await t.waitForTimeout(1200);
-  await tab(t, 'Exercise');
-  await t.fill('input[placeholder="e.g. Pilates"]', 'Spin');
-  await t.locator('.setupcard').getByRole('button', { name: 'Done' }).click();
-  check('Exercise is set up in place', (await t.locator('.setupcard').count()) === 0);
+  // The set-up flow (15 Dec): each area chosen, one screen each, then the last look and Today.
+  await setupFlow(t);
+  check('the areas are set up in the flow', (await t.locator('.setupcard').count()) === 0);
   await t.waitForTimeout(1800);
   await tab(t, 'Today');
   const tomText = await t.innerText('body');
@@ -119,7 +122,8 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await tab(bp, 'Today');
   check(
     "Alex's second phone gets her plan and ticks, with no set-up screen",
-    (await bp.locator('li.row.done').count()) === ticked && (await bp.locator('text=Welcome to Slancio').count()) === 0,
+    (await bp.locator('li.row.done').count()) === ticked &&
+      (await bp.locator('text=Your whole day, on one plan').count()) === 0,
   );
 
   // Two phones change the same month at once: both changes survive.
@@ -143,10 +147,10 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     const doneOf = async (p: Page): Promise<number> =>
       Number(((await p.locator('.todayhero .ringbtn').getAttribute('aria-label')) ?? '').match(/^(\d+)/)?.[1] ?? -1);
     const bBefore = await doneOf(bp);
-    await bp.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+    await bp.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
     await bp.waitForTimeout(2600);
     const aBefore = await doneOf(a);
-    await a.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+    await a.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
     await a.waitForTimeout(3500);
     await a.reload();
     await a.waitForTimeout(1500);
@@ -191,7 +195,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     .click();
   await a.waitForTimeout(2500);
   await tab(a, 'Settings');
-  await a.click('text=Backup and export');
+  await a.click('text=Backup, export and delete');
   check('offline status is shown', (await a.innerText('#syncnote')).includes('Offline'));
   await mode(a, 'ok');
   await a.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -222,8 +226,8 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // More: editors and sheets.
   await tab(a, 'Settings');
-  // Phase L2: the week's schedule opens from the Planner group's rows (Work, Wake and bed, Gym and class times).
-  await a.getByRole('button', { name: /^Wake and bed/ }).click();
+  // The week's schedule is Settings' Your week row (14 Dec: one row per area).
+  await a.getByRole('button', { name: /^Your week/ }).click();
   await a.getByRole('button', { name: /^Monday/ }).click();
   await a.click('ul.rows li.row > button.rowbtn >> nth=0');
   await a.keyboard.press('Escape');
@@ -256,7 +260,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // Injection: hostile text shows as text and never runs.
   const evil = '<img src=x onerror="window.__pwned=1">';
-  await a.getByRole('button', { name: 'Done' }).click();
+  await a.getByRole('button', { name: 'Back to You' }).click();
   await tab(a, 'Today');
   await addToToday(a);
   await a.fill('label:has-text("What is it") input', evil);
@@ -318,7 +322,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // Sam deletes all his data (kept 7 days, so it can be restored: delete-undo.spec.ts). He stays signed in.
   await tab(t, 'Settings');
-  await t.click('text=Backup and export');
+  await t.click('text=Backup, export and delete');
   await t.click('button:has-text("Delete all my data")');
   await t.click('#sheet button:has-text("Delete for good now")');
   check(
@@ -336,7 +340,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // Export her profile, then sign out.
   await tab(a, 'Settings');
-  await a.click('text=Backup and export');
+  await a.click('text=Backup, export and delete');
   const [dl] = await Promise.all([a.waitForEvent('download'), a.click('text=Export my profile')]);
   const path = await dl.path();
   const { readFile } = await import('node:fs/promises');

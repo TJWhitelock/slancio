@@ -1,0 +1,1106 @@
+{
+  "fb2 gym 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb2",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 4],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 4
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "fb2 gym 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb2",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 4],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 4
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "fb2 home 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb2",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 4],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 4
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "fb2 home 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb2",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 4],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 4
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "fb3 gym 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb3",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 3
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "fb3 gym 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb3",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 3
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "fb3 home 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb3",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 3
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "fb3 home 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "fb3",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 1
+      },
+      {
+        "day": 3
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ppl3 gym 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl3",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ppl3 gym 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl3",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ppl3 home 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl3",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ppl3 home 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl3",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ul4 gym 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ul4",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 2, 4, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ul4 gym 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ul4",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 2, 4, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ul4 home 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ul4",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 2, 4, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ul4 home 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ul4",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 2, 4, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 5
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ulppl5 gym 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ulppl5",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 2, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ulppl5 gym 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ulppl5",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 2, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ulppl5 home 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ulppl5",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 2, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ulppl5 home 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ulppl5",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 2, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 2
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ppl6 gym 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl6",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 2, 3, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 3
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ppl6 gym 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl6",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 2, 3, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 3
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "ppl6 home 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl6",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 2, 3, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [
+      {
+        "day": 3
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "ppl6 home 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "ppl6",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 2, 3, 4, 5, 6],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [
+      {
+        "day": 3
+      },
+      {
+        "day": 6
+      }
+    ],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "own gym 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "own",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "own gym 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "own",
+        "aim": "general",
+        "level": "some",
+        "place": "gym",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "own home 3": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "own",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 3
+      }
+    },
+    "legs": [],
+    "easier": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "own home 4": {
+    "clean": {
+      "v": 1,
+      "split": {
+        "id": "own",
+        "aim": "general",
+        "level": "some",
+        "place": "home",
+        "weekdays": [1, 3, 5],
+        "from": "2026-11-16",
+        "cadence": 4
+      }
+    },
+    "legs": [],
+    "easier": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "programmes": {
+    "fb2": "fb2",
+    "fb3": "fb3",
+    "ulf3": "ulf3",
+    "gfb2": "gfb2",
+    "gfb3": "gfb3",
+    "ul4": "ul4",
+    "gul4": "gul4",
+    "gul5": "gul5",
+    "ulppl5": "ulppl5",
+    "rfb": "rfb"
+  }
+}

@@ -19,7 +19,7 @@ async function phone(browser: Browser, baseURL: string, dark = false): Promise<P
   const page = await ctx.newPage();
   await page.goto('/');
   // Either the account already has the test plan (the tabs show), or this is its first visit (set-up shows).
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -63,12 +63,8 @@ test('form fields are at least 16 px, so iPhone does not zoom in on them', async
   await page.locator('#sheet').getByText('Type what you had').click();
   await expectFieldsBigEnough(page);
   await page.keyboard.press('Escape');
-  await page.goto('/#more');
-  await page
-    .getByRole('button', { name: /Targets/ })
-    .first()
-    .click();
-  // Targets are rows now; each opens a sheet with its one field.
+  // The food targets are on Settings → Nutrition (14 Dec); each row opens a sheet with its one field.
+  await page.goto('/#more/nutrition');
   await page.getByRole('button', { name: /^Protein a day/ }).click();
   await expectFieldsBigEnough(page);
   await page.context().close();
@@ -91,6 +87,26 @@ const tickContrast = (page: Page, selector: string): Promise<number> =>
       const svg = el.querySelector('svg');
       const a = lum(rgb(getComputedStyle(svg ?? el).stroke)),
         b = lum(rgb(getComputedStyle(el).backgroundColor));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+
+/** Text contrast of an element on its own background (the "Logged" mark). */
+const markContrast = (page: Page, selector: string): Promise<number> =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = (c: number[]) => {
+        const [r, g, b] = c.map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+      };
+      const cs = getComputedStyle(el),
+        a = lum(rgb(cs.color)),
+        b = lum(rgb(cs.backgroundColor));
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
 
@@ -130,9 +146,12 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, true);
   // Check it really is showing a dark palette, so this test can't quietly end up testing a light one.
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
-  // Breakfast logged (its idea): the row stays in place, ticked, so its tick is right there (once its fill has run).
+  // Breakfast logged (its idea): Today is a day plan (option A, 16 Dec), so Today's row says "Logged" and the tick is
+  // on Eat.
   await hadIdea(page);
-  await expect.poll(() => tickContrast(page, 'ul.timeline li.row.done .tick.on')).toBeGreaterThanOrEqual(4.5);
+  await expect(page.locator('ul.timeline li.row.plan.done', { hasText: 'Breakfast' })).toContainText('Logged');
+  // "Logged" is readable: its text on its own ground.
+  expect(await markContrast(page, 'ul.timeline li.row.plan.done .okmark')).toBeGreaterThanOrEqual(4.5);
   // The meal tick on Eat.
   await toTab(page, 'Nutrition');
   await expect.poll(() => tickContrast(page, 'ul.meals li.row.done .tick.on')).toBeGreaterThanOrEqual(4.5);

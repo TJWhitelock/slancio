@@ -1,5 +1,6 @@
 // Bottom sheets: every edit form, menu and picker opens here (the frame is in frame.tsx). Escape, tapping outside,
 // dragging it down or the phone's Back closes them.
+import { IphoneStepsSheet } from './iphone.tsx';
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { closeSheet, type Sheet as SheetState, sheetKey, ui } from '../../lib/ui.ts';
 import { trapTab, useDragToClose } from './frame.tsx';
@@ -175,6 +176,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <OwnExSheet day={sh.day} i={sh.i} />;
     case 'socialHandle':
       return <SocialHandleSheet />;
+    case 'iphoneSteps':
+      return <IphoneStepsSheet />;
     case 'socialSettings':
       return <SocialSettingsSheet />;
     case 'socialPic':

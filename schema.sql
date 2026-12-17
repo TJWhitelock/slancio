@@ -22,9 +22,28 @@ CREATE TABLE IF NOT EXISTS push (
   meals    TEXT, -- meal reminder times (JSON: meal -> "HH:MM")
   meals_sent TEXT, -- the day each meal reminder was last sent (JSON: meal -> date)
   friends  TEXT, -- Friends notifications on (stage 4): letters from "rkc" (requests, kudos, comments); none: off
-  friends_sent TEXT -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
+  friends_sent TEXT, -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
+  work     TEXT, -- minutes of warning before a workout (15, 30 or 60); none: off
+  w_sent   TEXT, -- the start ("YYYY-MM-DDTHH:MM") of the last workout reminded of
+  paused   TEXT, -- "Pause all" on this phone: "1" sends it nothing until switched back on; NULL: as set
+  weigh    TEXT, -- "1": the morning reminder says "Weigh-in today." on a weigh-in day (phase 3.3)
+  study    TEXT, -- "0": a study block's start; "10": also 10 minutes before (phase 3.2); NULL: off
+  y_sent   TEXT, -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
+  discreet TEXT -- "1": this phone's notifications say only "Slancio" and a time (phase 4.2)
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
+
+-- Each person's plan schedule (16 Dec), worked out by the app: kind and local time only. 'w' a workout's start, 'x' a
+-- day with something owed, 'o' a day off. Replaced whole; kept only while the person has a phone in `push`. The
+-- Worker also makes these tables itself on first use.
+CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k));
+-- When the app worked the schedule out (`stamp`, so an older one never replaces it) and when it arrived (`t`: a week
+-- with none stops the evening reminder).
+CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER);
+-- Reminders sent, for the bell (phase 2, 16 Dec): kind, the workout's start or the day (`ref`), when it was sent
+-- (`at`, ms) and a workout's time (`a`). One row per reminder, however many phones got it; kept 2 days.
+CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT,
+  PRIMARY KEY (user, k, ref));
 
 -- Which delete or restore each person is on (0, with no row, until their first). The account name handed to the app
 -- changes with it, so a phone's copy from before can't be saved over the account (src/worker/gen.ts). Kept after a

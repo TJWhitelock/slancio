@@ -12,7 +12,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     const t = await page.evaluate(() => {
@@ -42,10 +42,10 @@ test('each shortcut is the one way in: no copy of it on the page, and what has n
   await expect(bar(p).getByRole('button', { name: 'Plan week', exact: true })).toBeVisible();
   await expect(p.getByRole('heading', { name: 'Schedule' })).toBeVisible();
   await expect(body(p).getByRole('button', { name: 'Plan week', exact: true })).toHaveCount(0);
-  await expect(bar(p).getByRole('button', { name: /^Friends/ })).toHaveCount(0);
+  await expect(bar(p).getByRole('button', { name: /^(Friends|Search people)/ })).toHaveCount(0);
   // Exercise: Programme stays in Your plan; Cardio plan and History only in the bar.
   await goTab(p, 'Exercise');
-  await expect(body(p).getByRole('button', { name: /^Programme/ })).toBeVisible();
+  await expect(body(p).getByRole('button', { name: /^Your programme/ })).toBeVisible();
   await expect(body(p).getByRole('button', { name: /^Cardio plan/ })).toHaveCount(0);
   await expect(body(p).getByRole('button', { name: /^History/ })).toHaveCount(0);
   // Study: Log time only in the bar.
@@ -61,16 +61,13 @@ test('each shortcut is the one way in: no copy of it on the page, and what has n
   await bar(p).getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(p.locator('#app .navbar h1')).toHaveText('Settings');
   await expect(body(p).getByRole('button', { name: /^Plan week/ })).toHaveCount(0);
-  await expect(body(p).getByRole('button', { name: /^Plans and exams/ })).toBeVisible();
-  await body(p)
-    .getByRole('button', { name: /^Targets/ })
-    .click();
-  await expect(p.locator('#app .navbar h1')).toHaveText('Targets and dates');
+  // Study's row opens Plans and exams (one row per area, 14 Dec).
+  await expect(body(p).getByRole('button', { name: /^Study, / })).toBeVisible();
   await expect(body(p).getByRole('button', { name: /^Study plans/ })).toHaveCount(0);
   await p.context().close();
 });
 
-test('Friends lives on Feed (layout D): its button opens it, Back comes to Feed, and You’s counts still open it', async ({
+test('Friends lives on Feed (layout D): its button, then the magnifying glass, open it; Back comes to Feed; You’s counts open it', async ({
   browser,
   baseURL,
 }) => {
@@ -80,18 +77,26 @@ test('Friends lives on Feed (layout D): its button opens it, Back comes to Feed,
   await bar(p).getByRole('button', { name: 'Friends', exact: true }).click();
   await expect(p).toHaveURL(/#friends$/);
   // The first time, the handle sheet: chosen, then Friends itself.
+  // The plain fixture has no name, so one is typed here (a plan named in About you only shows it).
   await p.locator('#sheet').getByLabel('Display name').fill('Robin');
   await p.locator('#sheet').getByRole('textbox', { name: 'Handle' }).fill('sc_robin');
   await p.locator('#sheet').getByRole('button', { name: 'Save' }).click();
   await expect(p.locator('#sheet')).toHaveCount(0);
   await expect(p.getByRole('button', { name: 'Back to Feed' })).toBeVisible();
-  // Back goes to Feed, with the focus on the Friends button.
+  // Back goes to Feed. With a handle, the magnifying glass is the way to Friends (decision 6A, 14 Dec): no second
+  // Friends button.
   await p.getByRole('button', { name: 'Back to Feed' }).click();
   await expect(p).toHaveURL(/#feed$/);
   await expect(here(p)).toHaveText('Feed');
-  await expect(bar(p).getByRole('button', { name: 'Friends', exact: true })).toBeFocused();
+  await expect(bar(p).getByRole('button', { name: 'Friends', exact: true })).toHaveCount(0);
+  const find = bar(p).getByRole('button', { name: 'Search people' });
+  await find.click();
+  await expect(p).toHaveURL(/#friends$/);
+  await expect(p.locator('#app').getByRole('searchbox', { name: 'Search by name or @handle' })).toBeFocused();
+  await p.getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(find).toBeFocused();
   // A reload on Friends keeps it on Feed: its back chevron still goes to Feed.
-  await bar(p).getByRole('button', { name: 'Friends', exact: true }).click();
+  await find.click();
   await p.reload();
   await expect(p.getByRole('button', { name: 'Back to Feed' })).toBeVisible();
   await p.getByRole('button', { name: 'Back to Feed' }).click();

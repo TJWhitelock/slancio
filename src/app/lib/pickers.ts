@@ -61,3 +61,9 @@ export function dateLimits(kind: 'start' | 'exam', current: string): { min: stri
 
 /** A real 24-hour "HH:MM" time. */
 export const validTime = (v: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+/** Where the time wheels start for a time not set yet: now, to the nearest 5 minutes. */
+export function startTime(now = new Date()): string {
+  const t = (Math.round((now.getHours() * 60 + now.getMinutes()) / 5) * 5) % (24 * 60);
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}

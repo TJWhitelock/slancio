@@ -35,14 +35,6 @@ export function monthStudy(d: string): { done: number; target: number; from: str
   return { done, target: Math.round(target), from, to };
 }
 
-/** Every minute studied from the plan's start up to and including `d`: Study's "Since you started" while there is no
- *  exam (an ongoing plan has no whole-plan total to count towards, r1a #5). */
-export function studiedSince(d: string): number {
-  let done = 0;
-  for (let x = planStart(); x <= d; x = addD(x, 1)) done += studyOn(x);
-  return done;
-}
-
 /**
  * Study banked up to the exam (or the old plan length's end if there is no exam): minutes done so far, minutes that were
  * due before `d`, and the minutes due in all. Days off and days before the plan don't count. The end is the exam as

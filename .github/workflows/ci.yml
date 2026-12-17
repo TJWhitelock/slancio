@@ -1,5 +1,8 @@
-# Every pull request, and every push to main: secret scan, lint, type checks, unit tests, the browser test and
-# supply-chain checks. A push to any other branch runs nothing here, because its pull request runs the same checks.
+# Every pull request: secret scan, lint, type checks, unit tests, the browser test and supply-chain checks. Every push
+# to main: the same, except the browser test, which the Release workflow runs on that same commit before anything
+# reaches Octopus (release.yml). A push to any other branch runs nothing here, because its pull request runs the
+# same checks. The browser test is split into four parts on four machines at once: every test still runs, each part
+# with its own server and database.
 # Project code runs inside the Dev Container (.devcontainer/), the same image you develop in, so "it passed on my
 # machine" and "it passed in CI" mean the same thing. The secret scan runs no project code, so it runs directly.
 # Actions are pinned to a full commit (not a movable tag), each at least two weeks old when chosen.
@@ -75,10 +78,16 @@ jobs:
           name: sbom
           path: sbom.cdx.json
 
-  e2e:
-    name: Browser test
+  e2e-part:
+    name: Browser test (part ${{ matrix.part }} of 4)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      # Every part runs to the end, so one failure doesn't hide another.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     permissions:
       contents: read
       attestations: read
@@ -100,8 +109,26 @@ jobs:
           gh attestation verify "oci://$(sed -n 's/^FROM //p' .devcontainer/Dockerfile)"
           --repo TJWhitelock/dev-base --signer-workflow TJWhitelock/dev-base/.github/workflows/build-image.yml
           --source-ref refs/heads/main --deny-self-hosted-runners
-      - name: Build the Dev Container and run the browser test inside it
+      - name: Build the Dev Container and run this part of the browser test inside it
         uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
           push: never
-          runCmd: npm run e2e
+          runCmd: npm run build && npx playwright test --shard=${{ matrix.part }}/4
+
+  # The one check the branch rules require ("Browser test"): green only when all four parts passed.
+  e2e:
+    name: Browser test
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: e2e-part
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every part of the browser test passed
+        env:
+          RESULT: ${{ needs.e2e-part.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "The browser test's parts did not all pass (result: $RESULT)."
+            exit 1
+          fi

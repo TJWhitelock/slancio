@@ -4,12 +4,12 @@ import { addD, dayFull, dow, fmtS, today } from '../../../shared/model/dates.ts'
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, type LibMeal } from '../../../shared/model/meals.ts';
 import { type MealPrefs, misfits, proteinLine, rotations } from '../../../shared/model/rotations.ts';
-import { RowBtn } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { mealIdeas } from '../../lib/ideas.ts';
 import { ideaWeek } from '../../lib/mealweek.ts';
-import { go } from '../../lib/ui.ts';
+import { go, setUi, ui } from '../../lib/ui.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { MealRow } from '../today/Timeline.tsx';
 
@@ -62,7 +62,8 @@ export function MealPlan(): ReactNode {
       </>
     );
   const ideas = mealIdeas(),
-    week = ideaWeek(c, ideas.prefs, today(), readDay, ideas.st);
+    week = ideaWeek(c, ideas.prefs, today(), readDay, ideas.st),
+    view = ui.ideasView === 'ready' ? 'ready' : 'week';
   // Meal suggestions off (Phase L6): no week of ideas, and nothing to pin a ready-made week into.
   if (!week.shown)
     return (
@@ -85,20 +86,36 @@ export function MealPlan(): ReactNode {
           onClick={() => go('more', 'mealprefs')}
         />
       </div>
-      {week.rows.map((r) => (
-        <section className="sgroup ideaday" key={r.date} aria-labelledby={`id-${r.date}`}>
-          <h2 className="over" id={`id-${r.date}`}>
-            {dayTitle(r.date)}
-          </h2>
-          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-          <ul className="rows group meals" role="list">
-            {SLOTS.map((sl) => (
-              <MealRow key={sl} slot={sl} d={r.date} ideas={ideas} />
-            ))}
-          </ul>
-        </section>
-      ))}
-      {s.track.food === 'meals' ? <ReadyWeeks /> : null}
+      {/* This week | Ready-made weeks (combined review, 14 Dec): one at a time, not one long page. */}
+      {s.track.food === 'meals' ? (
+        <RadioGrid
+          label="Show"
+          className="seg tap"
+          items={[
+            { v: 'week', l: 'This week' },
+            { v: 'ready', l: 'Ready-made weeks' },
+          ]}
+          value={view}
+          onPick={(v) => setUi({ ideasView: v })}
+        />
+      ) : null}
+      {view === 'ready' && s.track.food === 'meals' ? (
+        <ReadyWeeks />
+      ) : (
+        week.rows.map((r) => (
+          <section className="sgroup ideaday" key={r.date} aria-labelledby={`id-${r.date}`}>
+            <h2 className="over" id={`id-${r.date}`}>
+              {dayTitle(r.date)}
+            </h2>
+            {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+            <ul className="rows group meals compact" role="list">
+              {SLOTS.map((sl) => (
+                <MealRow key={sl} slot={sl} d={r.date} ideas={ideas} compact />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
     </>
   );
 }
@@ -116,7 +133,6 @@ function ReadyWeeks(): ReactNode {
   );
   return (
     <>
-      <h2 className="sect">Ready-made weeks</h2>
       <small>
         Weeks of meals that fit your preferences, aiming for your {s.protein} g of protein a day. Using one pins each
         day's meal; you can change any of them afterwards. If you have an allergy, always check the label of everything

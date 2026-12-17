@@ -179,17 +179,17 @@ describe('S6: the cardio sheet’s "When did you go?" is what happened, never th
     if (!x?.cardio) throw new Error('no cardio placed');
     return { id: x.cardio.id, s: x.s };
   };
-  it('the time box starts empty with the planned time only as a hint', () => {
+  it('the time starts not set, with the planned time only as a hint', () => {
     const { id, s } = setUp();
     const h = html('CardioLogSheet', { d: DAY, id });
-    expect(h).toMatch(/<input[^>]*type="time"[^>]*value=""/);
+    expect(h).toMatch(/class="pickbtn unset"[^>]*>.*?Not set/);
     expect(h).toContain(`Planned for ${s}`);
-    expect(h).not.toMatch(new RegExp(`<input[^>]*type="time"[^>]*value="${s}"`));
+    expect(h).not.toMatch(new RegExp(`class="pickbtn"[^>]*><span class="num">${s}<`));
   });
-  it('a time already logged is shown in the box', () => {
+  it('a time already logged is shown in the field', () => {
     const { id } = setUp();
     expect(A.logCardio(DAY, { id, act: 'run' }, { mins: 30, km: null, at: '06:40' })).toBe(true);
-    expect(html('CardioLogSheet', { d: DAY, id })).toMatch(/<input[^>]*type="time"[^>]*value="06:40"/);
+    expect(html('CardioLogSheet', { d: DAY, id })).toMatch(/class="pickbtn"[^>]*><span class="num">06:40</);
   });
   it('Save without a time stores none: the row stays at its planned time on Today', () => {
     const { id, s } = setUp();

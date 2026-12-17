@@ -5,7 +5,32 @@
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
 
-export type Kind = 'm' | 'e' | 't' | MealKind | FriendKind;
+export type Kind = 'm' | 'mg' | 'e' | 't' | 'w' | 'y' | MealKind | FriendKind | '+';
+/** One reminder due for a phone in a run (phase 3.5): how it is claimed (so two runs can never both send it), and
+ *  how the claim is given back if the push doesn't get through. */
+interface Due {
+  kind: Exclude<Kind, '+'>;
+  /** A workout's or study block's start ("HH:MM"), or null. */
+  a: string | null;
+  /** What the bell's list keys it by (the day, the start, or the study key). */
+  ref: string;
+  ttl: number;
+  claim(): Promise<boolean>;
+  giveBack(status: number): Promise<void>;
+}
+/** Reminders from the plan (16 Dec, phase 1): before a workout ('w'). The phone works the times out (the day's rules
+ *  live in the app) and sends the person's next 14 days as kind and local time only: 'w' "YYYY-MM-DDTHH:MM" for each
+ *  workout, and 'x' "YYYY-MM-DD" for each day with something left (the evening reminder comes only then). */
+export const WORK_LEADS = [15, 30, 60] as const;
+export const isLead = (v: unknown): v is (typeof WORK_LEADS)[number] => WORK_LEADS.includes(v as 15);
+export const AT_WORK = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
+export const AT_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** How late a workout reminder may still go: 10 minutes after it was due (Fable's review), never after the start. */
+export const WORK_LATE_MINS = 10;
+/** F2 (16 Dec, owner): a schedule decides the evening reminder for all it covers. With none sent for 7 days (the app
+ *  not opened), the evening reminder stops until the app sends one again: nightly pings to someone who has stopped
+ *  opening the app are nagging. */
+export const FRESH_MS = 7 * 86_400_000;
 /** Friends notifications (stage 4): a follow request, kudos, a comment. The push says only which, and for kudos and
  *  comments the post's random id (so a tap opens it): no names, no text. */
 export type FriendKind = 'fr' | 'fk' | 'fc';
@@ -160,13 +185,107 @@ export interface Sub {
   friends?: string | null;
   /** When each friend kind was last sent here (JSON: kind -> ms). */
   friends_sent?: string | null;
+  /** Before a workout (16 Dec): minutes of warning ("15", "30" or "60"); null: off. */
+  work?: string | null;
+  /** The last workout entry sent to this phone ("YYYY-MM-DDTHH:MM"). */
+  w_sent?: string | null;
+  /** "Pause all" on this phone (phase 2, 16 Dec): "1" sends it nothing at all, Friends included; null: as set. */
+  paused?: string | null;
+  /** Phase 3.3: '1' when this phone's morning reminder says so on a weigh-in day. */
+  weigh?: string | null;
+  /** Phase 4.2: '1' when this phone's notifications say only "Slancio" (and a time): the lock screen isn't private. */
+  discreet?: string | null;
+  /** Phase 3.2: before study blocks: '0' at the start, '10' also 10 minutes before; null off. */
+  study?: string | null;
+  /** The last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start), so each goes once. */
+  y_sent?: string | null;
 }
 
-/** How late a reminder may still go out (the check runs every 15 minutes, and can itself run late). */
-export const LATE_MINS = 60;
-/** The reminders due now: their time has passed today, by less than an hour, and they have not been sent today.
- *  Morning and evening first, then the meals in the order of the day. */
-export function due(s: Sub, now: Date): ('m' | 'e' | MealKind)[] {
+/** Wall-clock minutes from 2000-01-01 for "YYYY-MM-DDTHH:MM" (or a date and minutes): for comparing local times. */
+const wall = (date: string, mins: number): number =>
+  Math.round(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 60_000) + mins;
+const wallOf = (at: string): number => wall(at.slice(0, 10), +at.slice(11, 13) * 60 + +at.slice(14, 16));
+/** The workout to remind this phone of now, if any: the latest entry after the last one sent whose warning time
+ *  (start − lead) has come, by no more than 10 minutes, and whose start hasn't. `ats` sorted. */
+export function workDue(s: Sub, ats: readonly string[], now: Date): string | null {
+  const lead = Number(s.work);
+  if (!isLead(lead) || !isTz(s.tz)) return null;
+  const { date, mins } = localNow(now, s.tz),
+    n = wall(date, mins);
+  let pick: string | null = null;
+  for (const at of ats) {
+    if (!AT_WORK.test(at) || (s.w_sent && at <= s.w_sent)) continue;
+    const start = wallOf(at),
+      from = start - lead;
+    if (n >= from && n <= from + WORK_LATE_MINS && n < start) pick = at;
+  }
+  return pick;
+}
+/** Study reminders (phase 3.2): at the start, it may still go for 10 minutes (study can start a little late, unlike a
+ *  workout warning); 10 minutes before, only until the start. */
+export const STUDY_LATE_MINS = 10;
+export const isStudy = (v: unknown): v is '0' | '10' => v === '0' || v === '10';
+/** The study reminder due now for this phone, if any: the block's start ("YYYY-MM-DDTHH:MM") and which ("#b" 10
+ *  minutes before, "#s" at the start), later than the last one sent. `ats` sorted. */
+export function studyDue(s: Sub, ats: readonly string[], now: Date): { at: string; key: string; until: number } | null {
+  if (!isStudy(s.study) || !isTz(s.tz)) return null;
+  const { date, mins } = localNow(now, s.tz),
+    n = wall(date, mins);
+  let pick: { at: string; key: string; until: number } | null = null;
+  for (const at of ats) {
+    if (!AT_WORK.test(at)) continue;
+    const start = wallOf(at),
+      opts: [string, number, number][] = [[`${at}#s`, start, start + STUDY_LATE_MINS]];
+    if (s.study === '10') opts.unshift([`${at}#b`, start - 10, start]);
+    for (const [key, from, to] of opts)
+      if (n >= from && n < to && (!s.y_sent || key > s.y_sent)) pick = { at, key, until: start + STUDY_LATE_MINS - n };
+  }
+  return pick;
+}
+/** Minutes from now until a workout's start, on the phone's clock (null if the zone is unknown). */
+export function minsTo(at: string, tz: string, now: Date): number | null {
+  if (!isTz(tz) || !AT_WORK.test(at)) return null;
+  const { date, mins } = localNow(now, tz);
+  return wallOf(at) - wall(date, mins);
+}
+/** Minutes into the day of an "HH:MM". */
+const timeMins = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/** A night's quiet hours from the schedule (phase 3.4): 'q' from, 'u' until, "YYYY-MM-DDTHH:MM" on the phone's clock. */
+export type QuietMark = readonly [at: string, k: 'q' | 'u'];
+/** How far back the last mark may be and still say what now is: a night and a bit. Older, or none, means the fixed
+ *  hours (an older app, or a schedule that has run out). */
+const QUIET_REACH_MINS = 36 * 60;
+/** Quiet now on the phone's clock: by the person's own nights from the schedule (an hour before bed until waking,
+ *  phase 3.4), or from 22:00 to 07:00 without them (Fable's review). Friends notifications and the evening check-in
+ *  keep it; a time the person chose does not. */
+export const quietNow = (tz: string, now: Date, marks: readonly QuietMark[] = []): boolean => {
+  if (!isTz(tz)) return false;
+  const { date, mins } = localNow(now, tz);
+  return quietAt(date, mins, marks);
+};
+/** Quiet at a wall-clock moment (a day and minutes into it). The last mark at or before it decides, if recent and
+ *  only while a later mark follows it: the schedule running out (or cut short) means the fixed hours that same night
+ *  (review). Two marks at one time: 'q' wins (quieter). */
+export function quietAt(date: string, mins: number, marks: readonly QuietMark[] = []): boolean {
+  const here = wall(date, mins),
+    ok = marks.filter((m) => AT_WORK.test(m[0]));
+  let last: QuietMark | undefined;
+  for (const m of ok)
+    if (wallOf(m[0]) <= here && (!last || m[0] > last[0] || (m[0] === last[0] && m[1] === 'q'))) last = m;
+  const followed = !!last && ok.some((m) => last && m[0] > last[0]);
+  if (last && followed && here - wallOf(last[0]) <= QUIET_REACH_MINS) return last[1] === 'q';
+  return mins >= 22 * 60 || mins < 7 * 60;
+}
+
+/** How late a reminder may still go out, and how long it may wait on the way (F4, 16 Dec): "Time for lunch" at 13:25
+ *  is noise. The check runs every minute, and can itself run late. */
+export const LATE_MINS = 30;
+/** Friends notifications may wait an hour on the way, as before (F4 is for the clock-time reminders). */
+const FRIENDS_TTL = 60 * 60;
+/** The reminders due now: their time has passed today, by less than 30 minutes, and they have not been sent today.
+ *  Morning and evening first, then the meals in the order of the day. `off`: today is a day off (F5), so no morning
+ *  and no meals. */
+export function due(s: Sub, now: Date, off = false): ('m' | 'e' | MealKind)[] {
   const { date, mins } = localNow(now, s.tz),
     out: ('m' | 'e' | MealKind)[] = [];
   const meals = cleanMeals(readMap(s.meals)) ?? {},
@@ -176,7 +295,7 @@ export function due(s: Sub, now: Date): ('m' | 'e' | MealKind)[] {
     ['e', s.evening, s.e_sent],
     ...MEAL_SLOTS.map((m) => [MEAL_KINDS[m], meals[m] ?? null, sentOn[m] ?? null] as const),
   ] as const) {
-    if (!at || !TIME.test(at) || sent === date) continue;
+    if (!at || !TIME.test(at) || sent === date || (off && k !== 'e')) continue;
     const [h, m] = at.split(':').map(Number),
       t = (h ?? 0) * 60 + (m ?? 0);
     if (mins >= t && mins < t + LATE_MINS) out.push(k);
@@ -296,15 +415,27 @@ export async function encrypt(
 
 /** Sends one reminder to one phone. Returns the push service's status (0 if it couldn't be reached). */
 export async function sendPush(
-  s: Pick<Sub, 'endpoint' | 'p256dh' | 'auth'>,
+  s: Pick<Sub, 'endpoint' | 'p256dh' | 'auth'> & Partial<Pick<Sub, 'discreet'>>,
   kind: Kind,
   env: PushEnv,
   fetchFn: typeof fetch = fetch,
   pid?: string,
+  /** A workout's start ("HH:MM", shown as "Workout at 18:00"), how long the push may wait before it is pointless, and
+   *  for '+' (phase 3.5) the reminders it carries, each with its start where it has one. */
+  opts?: { a?: string; ttl?: number; x?: { k: Kind; a?: string }[] },
 ): Promise<number> {
   if (!isPushEndpoint(s.endpoint)) return 0;
   try {
-    const body = await encrypt(utf8(JSON.stringify(pid ? { k: kind, p: pid } : { k: kind })), s.p256dh, s.auth);
+    const base = pid
+        ? { k: kind, p: pid }
+        : opts?.x
+          ? { k: kind, x: opts.x }
+          : opts?.a
+            ? { k: kind, a: opts.a }
+            : { k: kind },
+      // Discreet (phase 4.2): the phone shows "Slancio" and at most a time, whatever the kind.
+      msg = s.discreet === '1' ? { ...base, d: 1 } : base;
+    const body = await encrypt(utf8(JSON.stringify(msg)), s.p256dh, s.auth);
     const r = await fetchFn(s.endpoint, {
       method: 'POST',
       redirect: 'manual',
@@ -313,8 +444,9 @@ export async function sendPush(
         Authorization: await vapidAuth(s.endpoint, env),
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
-        TTL: String(LATE_MINS * 60),
-        Urgency: 'normal',
+        TTL: String(opts?.ttl ?? LATE_MINS * 60),
+        // A reminder before a workout is worth waking a dozing phone for (Fable's review); the rest can wait a little.
+        Urgency: kind === 'w' || opts?.x?.some((i) => i.k === 'w') ? 'high' : 'normal',
       },
       body,
     });
@@ -324,6 +456,32 @@ export async function sendPush(
   }
 }
 
+/** With no phone left for reminders, the schedule is no longer needed: it goes (review). */
+export async function forgetScheduleIfNoPhones(db: Db, user: string): Promise<void> {
+  const n =
+    (await db.prepare('SELECT COUNT(*) AS n FROM push WHERE user = ?').bind(user).first<{ n: number }>())?.n ?? 0;
+  if (n) return;
+  await db.batch([
+    db.prepare('DELETE FROM remind WHERE user = ?').bind(user),
+    db.prepare('DELETE FROM remind_stamp WHERE user = ?').bind(user),
+    db.prepare('DELETE FROM sent WHERE user = ?').bind(user),
+  ]);
+}
+/** How long the bell keeps a reminder that was sent (phase 2, 16 Dec). */
+export const SENT_KEEP_MS = 2 * 86_400_000;
+/** Records a reminder the push service took, for the bell: one row per reminder (`ref`: the workout's start, or the
+ *  day of a daily one), however many phones got it. Kind and time only. */
+async function noteSent(db: Db, user: string, k: string, ref: string, a: string | null, now: Date): Promise<void> {
+  // The bell's list is a nicety: a failure here must never stop the run or the other reminders (review).
+  try {
+    await db
+      .prepare('INSERT OR IGNORE INTO sent (user, k, ref, at, a) VALUES (?, ?, ?, ?, ?)')
+      .bind(user, k, ref, now.getTime(), a)
+      .run();
+  } catch {
+    /* the reminder went; only its line in the bell is missing */
+  }
+}
 /** The reminders table. Deploys don't run schema.sql, so the Worker makes it on first use (once per instance). */
 let ready = false;
 export async function ensurePushTable(db: Db): Promise<void> {
@@ -350,8 +508,38 @@ export async function ensurePushTable(db: Db): Promise<void> {
   await db.prepare('CREATE INDEX IF NOT EXISTS push_user ON push (user)').bind().run();
   // A table made before meal reminders or Friends notifications: add whichever of their columns it lacks.
   const { results } = await db.prepare('PRAGMA table_info(push)').bind().all<{ name: string }>();
-  for (const col of ['meals', 'meals_sent', 'friends', 'friends_sent'])
+  for (const col of [
+    'meals',
+    'meals_sent',
+    'friends',
+    'friends_sent',
+    'work',
+    'w_sent',
+    'paused',
+    'weigh',
+    'study',
+    'y_sent',
+    'discreet',
+  ])
     if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
+  // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
+  await db
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k))',
+    )
+    .bind()
+    .run();
+  await db
+    .prepare('CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)')
+    .bind()
+    .run();
+  // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
+  await db
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
+    )
+    .bind()
+    .run();
   ready = true;
 }
 export const _resetPushTableForTest = (): void => {
@@ -370,41 +558,134 @@ export async function runReminders(
   const db = env.DB;
   await ensurePushTable(db);
   const { results } = await db.prepare('SELECT * FROM push').bind().all<Sub>();
+  // The plan schedules (16 Dec): workouts by person, the days with something left, and who has sent one at all (an
+  // older app never does, so its evening reminder comes as it always has).
+  const sched = (
+      await db
+        .prepare('SELECT user, at, k FROM remind ORDER BY at')
+        .bind()
+        .all<{ user: string; at: string; k: string }>()
+    ).results,
+    // Who has sent a schedule, and whether within 7 days (F2): a recent one decides the evening reminder for all it
+    // covers; an old one stops it; none at all (an older app) leaves it as it always was.
+    stamps = new Map(
+      (
+        await db.prepare('SELECT user, t FROM remind_stamp').bind().all<{ user: string; t: number | null }>()
+      ).results.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
+    ),
+    works = new Map<string, string[]>(),
+    studies = new Map<string, string[]>(),
+    quiets = new Map<string, QuietMark[]>(),
+    left = new Set<string>(),
+    offs = new Set<string>(),
+    weighs = new Set<string>();
+  for (const r of sched)
+    if (r.k === 'w') works.set(r.user, [...(works.get(r.user) ?? []), r.at]);
+    else if (r.k === 'y') studies.set(r.user, [...(studies.get(r.user) ?? []), r.at]);
+    else if (r.k === 'q' || r.k === 'u') quiets.set(r.user, [...(quiets.get(r.user) ?? []), [r.at, r.k]]);
+    else if (r.k === 'x') left.add(`${r.user}|${r.at}`);
+    else if (r.k === 'o') offs.add(`${r.user}|${r.at}`);
+    else if (r.k === 'g') weighs.add(`${r.user}|${r.at}`);
+  /** The evening reminder: as always with no schedule ever sent; with one, only on a day with something left, and
+   *  only while the schedule is fresh. */
+  const eveningOk = (user: string, day: string): boolean => {
+    const fresh = stamps.get(user);
+    return fresh === undefined || (fresh && left.has(`${user}|${day}`));
+  };
   const jobs: (() => Promise<void>)[] = [];
   for (const s of results) {
-    if (!isTz(s.tz)) continue;
-    for (const k of due(s, now))
-      jobs.push(async () => {
-        const date = localNow(now, s.tz).date,
-          meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),
-          col = k === 'm' ? 'm_sent' : 'e_sent', // morning and evening only
-          path = `$.${meal}`; // meals only
+    // Paused on this phone: nothing at all until it is switched back on (phase 2).
+    if (!isTz(s.tz) || s.paused === '1') continue;
+    // Everything due for this phone in this run (phase 3.5): claimed one by one, then sent as one push, so two
+    // reminders due in the same minute make one notification ("Workout at 18:00 · Dinner"). Nothing is moved.
+    const items: Due[] = [];
+    const at = workDue(s, works.get(s.user) ?? [], now);
+    if (at)
+      items.push({
+        kind: 'w',
+        a: at.slice(11),
+        ref: at,
+        // Never shown after the start, even by a phone that was offline: it may wait only until then (review).
+        ttl: Math.max(60, (minsTo(at, s.tz, now) ?? Number(s.work)) * 60),
+        claim: async () =>
+          !!(await db
+            .prepare(
+              'UPDATE push SET w_sent = ? WHERE endpoint = ? AND (w_sent IS NULL OR w_sent < ?) RETURNING endpoint',
+            )
+            .bind(at, s.endpoint, at)
+            .first()),
+        // Given back only when another go may work (busy, a server error, no answer); a refusal keeps the claim.
+        giveBack: async (status) => {
+          if (status === 0 || status === 429 || status >= 500)
+            await db
+              .prepare('UPDATE push SET w_sent = ? WHERE endpoint = ? AND w_sent = ?')
+              .bind(s.w_sent ?? null, s.endpoint, at)
+              .run();
+        },
+      });
+    const y = studyDue(s, studies.get(s.user) ?? [], now);
+    if (y)
+      items.push({
+        kind: 'y',
+        a: y.at.slice(11),
+        ref: y.key,
+        // Pointless once the block is 10 minutes in: it may wait only until then.
+        ttl: Math.max(60, y.until * 60),
+        claim: async () =>
+          !!(await db
+            .prepare(
+              'UPDATE push SET y_sent = ? WHERE endpoint = ? AND (y_sent IS NULL OR y_sent < ?) RETURNING endpoint',
+            )
+            .bind(y.key, s.endpoint, y.key)
+            .first()),
+        giveBack: async (status) => {
+          if (status === 0 || status === 429 || status >= 500)
+            await db
+              .prepare('UPDATE push SET y_sent = ? WHERE endpoint = ? AND y_sent = ?')
+              .bind(s.y_sent ?? null, s.endpoint, y.key)
+              .run();
+        },
+      });
+    const today = localNow(now, s.tz).date;
+    // The evening check-in keeps the person's quiet hours, once their app sends them (phase 3.4); an older app's
+    // evening reminder comes as it always has.
+    // Judged at the time it is set for, not when the run gets to it (it may run up to 30 minutes late), so the server
+    // agrees with what the Reminders page says under the time (review).
+    const quietUser = quiets.get(s.user),
+      eveningQuiet =
+        !!quietUser && !!s.evening && TIME.test(s.evening) && quietAt(today, timeMins(s.evening), quietUser);
+    for (const k of due(s, now, offs.has(`${s.user}|${today}`)).filter(
+      (k) => k !== 'e' || (eveningOk(s.user, today) && !eveningQuiet),
+    )) {
+      const date = today,
+        meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),
+        col = k === 'm' ? 'm_sent' : 'e_sent', // morning and evening only
+        path = `$.${meal}`; // meals only
+      items.push({
+        // On a weigh-in day, the morning reminder says so, if this phone asked (phase 3.3).
+        kind: k === 'm' && s.weigh === '1' && weighs.has(`${s.user}|${date}`) ? 'mg' : k,
+        a: null,
+        ref: date,
+        ttl: LATE_MINS * 60,
         // Claim today's reminder first, so two overlapping runs can never both send it.
-        const claimed = meal
-          ? await db
-              .prepare(
-                `UPDATE push SET meals_sent = json_set(${SENT_OBJ}, ?, ?)
+        claim: async () =>
+          !!(meal
+            ? await db
+                .prepare(
+                  `UPDATE push SET meals_sent = json_set(${SENT_OBJ}, ?, ?)
                  WHERE endpoint = ? AND COALESCE(CASE WHEN ${IS_OBJ} THEN json_extract(meals_sent, ?) END, '') IS NOT ?
                  RETURNING endpoint`,
-              )
-              .bind(path, date, s.endpoint, path, date)
-              .first()
-          : await db
-              .prepare(
-                `UPDATE push SET ${col} = ? WHERE endpoint = ? AND (${col} IS NULL OR ${col} <> ?) RETURNING endpoint`,
-              )
-              .bind(date, s.endpoint, date)
-              .first();
-        if (!claimed) return;
-        const status = await sendPush(s, k, env, fetchFn);
-        if (status >= 200 && status < 300) n.sent++;
-        else if (status === 404 || status === 410) {
-          n.gone++;
-          await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
-        } else {
-          // Not delivered: give it back, so the next run can try again while it is still within the hour.
-          n.failed++;
-          codes[status] = (codes[status] ?? 0) + 1;
+                )
+                .bind(path, date, s.endpoint, path, date)
+                .first()
+            : await db
+                .prepare(
+                  `UPDATE push SET ${col} = ? WHERE endpoint = ? AND (${col} IS NULL OR ${col} <> ?) RETURNING endpoint`,
+                )
+                .bind(date, s.endpoint, date)
+                .first()),
+        // Not delivered: give it back, so the next run can try again while it is still within the time allowed.
+        giveBack: async () => {
           if (meal) {
             const before = readMap(s.meals_sent)[meal];
             await db
@@ -420,6 +701,36 @@ export async function runReminders(
               .prepare(`UPDATE push SET ${col} = ? WHERE endpoint = ?`)
               .bind(k === 'm' ? s.m_sent : s.e_sent, s.endpoint)
               .run();
+        },
+      });
+    }
+    if (items.length)
+      jobs.push(async () => {
+        // A claim that fails (a database error) counts as not claimed; the others still go (review).
+        const mine: Due[] = [];
+        for (const it of items) if (await it.claim().catch(() => false)) mine.push(it);
+        const [one] = mine;
+        if (!one) return;
+        // One reminder: as it always was. Two or more: one push listing them, kept only as long as the shortest may.
+        const status =
+          mine.length === 1
+            ? await sendPush(s, one.kind, env, fetchFn, undefined, { ...(one.a ? { a: one.a } : {}), ttl: one.ttl })
+            : await sendPush(s, '+', env, fetchFn, undefined, {
+                x: mine.map((i) => (i.a ? { k: i.kind, a: i.a } : { k: i.kind })),
+                ttl: Math.min(...mine.map((i) => i.ttl)),
+              });
+        if (status >= 200 && status < 300) {
+          n.sent++;
+          for (const i of mine) await noteSent(db, s.user, i.kind, i.ref, i.a, now);
+        } else if (status === 404 || status === 410) {
+          n.gone++;
+          await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
+          await forgetScheduleIfNoPhones(db, s.user);
+        } else {
+          n.failed++;
+          codes[status] = (codes[status] ?? 0) + 1;
+          // Each given back on its own, so one failing doesn't keep the others claimed (review).
+          await Promise.allSettled(mine.map((i) => i.giveBack(status)));
         }
       });
   }
@@ -451,12 +762,24 @@ export async function sendFriendPush(
   const db = env.DB;
   await ensurePushTable(db);
   const { results } = await db
-    .prepare("SELECT * FROM push WHERE user = ? AND instr(COALESCE(friends, ''), ?) > 0")
+    .prepare(
+      "SELECT * FROM push WHERE user = ? AND instr(COALESCE(friends, ''), ?) > 0 AND COALESCE(paused, '') <> '1'",
+    )
     .bind(n.to, n.kind)
     .all<Sub>();
   let sent = 0;
   const path = `$.${n.kind}`;
+  // Their nights from the schedule (phase 3.4); without them, 22:00 to 07:00.
+  const marks = results.length
+    ? (
+        await db
+          .prepare("SELECT at, k FROM remind WHERE user = ? AND k IN ('q', 'u') ORDER BY at")
+          .bind(n.to)
+          .all<{ at: string; k: 'q' | 'u' }>()
+      ).results.map((r) => [r.at, r.k] as const)
+    : [];
   for (const s of results) {
+    if (quietNow(s.tz, new Date(now), marks)) continue;
     const claimed = await db
       .prepare(
         `UPDATE push SET friends_sent = json_set(${FRIENDS_SENT}, ?, ?)
@@ -467,13 +790,28 @@ export async function sendFriendPush(
       .bind(path, now, s.endpoint, n.to, n.kind, path, now - FRIEND_GAP_MS)
       .first();
     if (!claimed) continue;
-    const status = await sendPush(s, `f${n.kind}` as FriendKind, env, fetchFn, n.kind === 'r' ? undefined : n.pid);
+    const status = await sendPush(s, `f${n.kind}` as FriendKind, env, fetchFn, n.kind === 'r' ? undefined : n.pid, {
+      ttl: FRIENDS_TTL,
+    });
     if (status >= 200 && status < 300) sent++;
-    else if (status === 404 || status === 410)
+    else if (status === 404 || status === 410) {
       await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
+      await forgetScheduleIfNoPhones(db, s.user);
+    }
   }
   return sent;
 }
 /** friends_sent as a JSON object (anything else, or nothing, starts again from {}). */
 const FRIENDS_IS_OBJ = "json_valid(friends_sent) AND json_type(friends_sent) = 'object'";
 const FRIENDS_SENT = `CASE WHEN ${FRIENDS_IS_OBJ} THEN friends_sent ELSE '{}' END`;
+
+/** Days gone from the plan schedules (kept two days, for phones a day behind or ahead). Runs with the 15-minute jobs. */
+export async function purgeRemind(db: Db, now = new Date()): Promise<void> {
+  await ensurePushTable(db);
+  const cut = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
+  await db.prepare('DELETE FROM remind WHERE at < ?').bind(cut).run();
+  await db
+    .prepare('DELETE FROM sent WHERE at < ?')
+    .bind(now.getTime() - SENT_KEEP_MS)
+    .run();
+}

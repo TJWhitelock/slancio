@@ -2,10 +2,11 @@
 // area (plan, training, food, move, study), each day drawn as a fill of what is done (review L6), and the week's
 // targets against what is done so far. Tapping a day opens it on Today. Planning the week as Normal, Busy or Away moved
 // to Plan week (PlanWeek), opened from Today.
+import { ActivityCard } from '../components/ActivityCard.tsx';
 import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
-import { GOOD_WEEK, pctText, weekScore, weekStudy } from '../lib/dated.ts';
-import { weekDays, weekTargets } from '../lib/week.ts';
+import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStudy } from '../lib/dated.ts';
+import { nextWeekTip, weekDays, weekTargets } from '../lib/week.ts';
 import { PARTS } from '../components/Rings.tsx';
 import type { CSSProperties, ReactNode } from 'react';
 import { Bar } from '../components/ui.tsx';
@@ -79,6 +80,9 @@ export function Week(): ReactNode {
     // The week as it was (Phase I): study tracked then, and that week's target.
     { on: study, dayShare } = weekStudy(d),
     thisWeek = ws === wkStart(t),
+    // Next week's advice, for the area that fell short (combined review, 14 Dec).
+    // Only once the week is nearly done: from Sunday, or a week gone by (review r1 #9).
+    tip = score && (!thisWeek || dow(t) === 0) ? nextWeekTip(d) : null,
     // The areas across the top: the parts tracked, then study.
     cols = [
       ...parts.map((p) => ({ k: p, l: PARTS.find((x) => x.k === p)?.l ?? '' })),
@@ -103,6 +107,8 @@ export function Week(): ReactNode {
           Back to this week
         </button>
       )}
+      {/* Activity minutes on Exercise; here when Exercise is off (16 Dec). */}
+      {trackingOn(d).train ? null : <ActivityCard d={thisWeek ? t : addD(ws, 6)} />}
       <section className="tsec weekgrid-card" aria-label="Each day">
         <div className="surf weekgrid-wrap">
           {/* A day to a row, so each day's button is the width of its column and at least 44px each way (small
@@ -174,35 +180,48 @@ export function Week(): ReactNode {
               ))}
             </tbody>
           </table>
-        </div>
-      </section>
-      <section className="tsec" aria-labelledby="wt-h">
-        <div className="secth">
-          <h2 id="wt-h">{thisWeek ? 'Targets so far' : 'Targets'}</h2>
-        </div>
-        {score ? (
-          <p className="wscore">
-            <b className="num">{pctText(score.pct)}</b> of your plan
-            {score.good ? ' · Good week' : thisWeek ? ` so far · a good week is ${pctText(GOOD_WEEK)}` : ''}
+          {/* What the letters stand for (combined review, 14 Dec), when the columns are too narrow for the words. */}
+          <p className="wlegend" aria-hidden="true">
+            {cols.map((c) => `${c.l.slice(0, 1)} ${c.l}`).join(' · ')}
           </p>
-        ) : (
-          <p className="wscore">Nothing to count yet</p>
-        )}
-        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-        <ul className="targets surf" role="list">
-          {targets.map((x) => (
-            <li key={x.k}>
-              <span className="lbl">
-                <span>{x.label}</span>
-                <b className="num">
-                  {x.unit === 'min' ? hm(x.done) : x.done} <small>of {x.unit === 'min' ? hm(x.of) : x.of}</small>
-                </b>
-              </span>
-              {x.of ? <Bar v={x.done} t={x.of} /> : null}
-            </li>
-          ))}
-        </ul>
+        </div>
       </section>
+      {/* A week with no weekly target has nothing to score (follow-ups, 14 Dec): just the days. */}
+      {score || targets.some((x) => x.of > 0) ? (
+        <section className="tsec" aria-labelledby="wt-h">
+          <div className="secth">
+            <h2 id="wt-h">{thisWeek ? 'Targets so far' : 'Targets'}</h2>
+          </div>
+          {score ? (
+            <p className="wscore">
+              <b className="num">{pctText(score.pct)}</b> of your plan
+              {score.good ? ' · Good week' : thisWeek ? ` so far · a good week is ${pctText(GOOD_WEEK)}` : ''}
+            </p>
+          ) : (
+            <p className="wscore">Nothing to count yet</p>
+          )}
+          {tip ? (
+            <p className="m0">
+              <b>Next week: </b>
+              {tip}
+            </p>
+          ) : null}
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+          <ul className="targets surf" role="list">
+            {targets.map((x) => (
+              <li key={x.k}>
+                <span className="lbl">
+                  <span>{x.label}</span>
+                  <b className="num">
+                    {x.unit === 'min' ? hm(x.done) : x.done} <small>of {x.unit === 'min' ? hm(x.of) : x.of}</small>
+                  </b>
+                </span>
+                {x.of ? <Bar v={x.done} t={x.of} /> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }

@@ -5,7 +5,7 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { lastWeek, openSettings, toTab } from './shell.ts';
-import { pickTime } from './pick.ts';
+import { pickTime, timeField } from './pick.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
@@ -17,7 +17,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
-  await page.getByText('Import a profile file').tap();
+  await page.getByText('I was sent a profile file').tap();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.getByRole('button', { name: 'Import and start' }).tap();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -97,6 +97,9 @@ for (const [width, user] of [
     // Work: a rota of weeks (How it repeats, Weeks in the rota, Week of the rota) and a day's Working / Day off.
     await openSettings(page);
     await app(page)
+      .getByRole('button', { name: /^Your week/ })
+      .tap();
+    await app(page)
       .getByRole('button', { name: /^Work, / })
       .tap();
     await app(page)
@@ -109,15 +112,16 @@ for (const [width, user] of [
     // Your split: Days a week, and once a split is chosen, Easier week.
     await toTab(page, 'Exercise');
     await app(page)
-      .getByRole('button', { name: /^Programme, / })
+      .getByRole('button', { name: /^Your programme, / })
       .tap();
-    await expect(app(page).locator('.navbar h1')).toHaveText('Your split');
-    await segTall(app(page).getByRole('radiogroup', { name: 'Days a week' }));
+    await app(page).getByRole('button', { name: 'Change programme' }).tap();
+    await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
+    await segTall(app(page).getByRole('radiogroup', { name: 'Days a week you can train' }));
     await app(page).getByRole('button', { name: 'Choose Full body 3' }).tap();
     await sheet(page).getByRole('button', { name: 'Use Full body 3' }).tap();
     await expect(page.locator('#toast')).toContainText('Done. Your past workouts are kept.');
     await app(page)
-      .getByRole('button', { name: /^Programme, / })
+      .getByRole('button', { name: /^Your programme, / })
       .tap();
     await segTall(app(page).getByRole('radiogroup', { name: 'Easier week' }));
     await page.context().close();
@@ -148,8 +152,7 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   const row = app(page).locator('li.row', { hasText: '10 km long run' });
   await app(page).getByRole('button', { name: 'Time and distance: 10 km long run' }).tap();
   // Nothing logged yet: the box is empty, the plan's time only a hint.
-  const when = sheet(page).getByLabel('When did you go?', { exact: true });
-  await expect(when).toHaveValue('');
+  await expect(timeField(sheet(page), 'When did you go?', 'Not set')).toBeVisible();
   await expect(sheet(page)).toContainText(/Planned for \d\d:\d\d\. Leave it blank to keep it there\./);
   // A time later than now is refused.
   await sheet(page).getByLabel('Minutes (optional)').fill('62');

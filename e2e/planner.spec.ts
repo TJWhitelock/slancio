@@ -3,7 +3,7 @@
 // "When did you go?" for a tick, meals by part of the day with the time they were had). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { finishWorkout, openSettings, toTab, toWorkout } from './shell.ts';
+import { finishWorkout, hadIdea, openSettings, toTab, toWorkout } from './shell.ts';
 import { pickTime } from './pick.ts';
 
 /** Monday of this week at a time: the test plan has work 09:00–17:30, the gym at 18:00 and study at 19:30. */
@@ -17,7 +17,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
   const page = await ctx.newPage();
   await page.clock.install({ time: monday(at[0], at[1]) });
   await page.goto('/');
-  await page.getByText('Import a profile file').tap();
+  await page.getByText('I was sent a profile file').tap();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
   await page.getByRole('button', { name: 'Import and start' }).tap();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -26,7 +26,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
 const row = (page: Page, text: string | RegExp) => page.locator('ul.timeline > li.row', { hasText: text });
 const timeOf = (page: Page, text: string | RegExp) => row(page, text).locator('.at').first();
 /** The day's work (or leave) marker: an info row. */
-const workRow = (page: Page) => page.locator('ul.timeline > li.row.info', { hasText: /^\d\d:\d\dWork/ });
+// Today is a day plan (option A, 16 Dec): work is "Start work" and "Finish work", and opens nothing there.
+const workRow = (page: Page) => page.locator('ul.timeline > li.row.info', { hasText: /^\d\d:\d\dStart work/ });
+const workEnd = (page: Page) => page.locator('ul.timeline > li.row.info', { hasText: /^\d\d:\d\dFinish work/ });
 
 test('work hours: a rota from Settings, a day of leave and a late shift from Plan week; the gym is fitted around it', async ({
   browser,
@@ -36,8 +38,9 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   const page = await open(browser, baseURL, 'workhours@example.com', [8, 0]);
   const app = page.locator('#app'),
     sheet = page.locator('#sheet');
-  // Settings › Planner › Work: a rota of four days on and four off, from this Monday.
+  // Settings › Your week › Work: a rota of four days on and four off, from this Monday.
   await openSettings(page);
+  await app.getByRole('button', { name: /^Your week/ }).tap();
   await app.getByRole('button', { name: 'Work, 5 days a week' }).tap();
   await app.getByRole('radio', { name: /^Repeating rota/ }).tap();
   await app.getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Days on and off' }).tap();
@@ -50,7 +53,7 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   await expect(next.nth(8)).toContainText('09:00–17:30');
   await app.getByRole('button', { name: 'Save work hours' }).tap();
   await expect(page.locator('#toast')).toContainText('Work hours saved');
-  await app.getByRole('button', { name: 'Back to Settings' }).tap();
+  await app.getByRole('button', { name: 'Back to Your week' }).tap();
   await expect(app.getByRole('button', { name: 'Work, Rota, 4 on 4 off' })).toBeFocused();
   // Plan week from Today: this week's work, a row a day.
   await toTab(page, 'Today');
@@ -90,12 +93,19 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   // Today: work from 14:00 and the gym at its new time.
   await app.getByRole('button', { name: /^Back/ }).tap();
   await expect(workRow(page).locator('.at')).toHaveText('14:00');
-  await expect(workRow(page)).toContainText('Until 22:00');
-  // Tomorrow: leave, from Today's own Work row on that day.
-  await page.locator('.daynav .dayb').nth(1).tap();
-  await workRow(page).locator('button').tap();
+  await expect(workEnd(page).locator('.at')).toHaveText('22:00');
+  await expect(workRow(page).locator('button')).toHaveCount(0);
+  // Tomorrow: leave, from Plan week.
+  await app.locator('.topbar').getByRole('button', { name: 'Plan week' }).tap();
+  await work
+    .getByRole('button', { name: /work 09:00–17:30/ })
+    .first()
+    .tap();
   await sheet.getByRole('radio', { name: /^Leave/ }).tap();
   await sheet.getByRole('button', { name: 'Save' }).tap();
+  await expect(page.locator('#toast')).toContainText('changed');
+  await app.getByRole('button', { name: /^Back/ }).tap();
+  await page.locator('.daynav .dayb').nth(1).tap();
   await expect(row(page, 'On leave')).toBeVisible();
   await expect(workRow(page)).toHaveCount(0);
   // Saved: after a reload the leave is still there.
@@ -133,21 +143,24 @@ test('real times: a workout at the time it started, "When did you go?" for a tic
     .getByRole('button', { name: `Options for ${MARK.block}` })
     .tap();
   await sheet.getByRole('button', { name: /^When did you go\?/ }).tap();
-  await pickTime(page, 'Time', '06:30');
+  // The step is the picker: its two wheels.
+  await sheet.getByRole('spinbutton', { name: 'Hours', exact: true }).locator('[data-v="06"]').click();
+  await sheet.getByRole('spinbutton', { name: 'Minutes', exact: true }).locator('[data-v="30"]').click();
   await sheet.getByRole('button', { name: 'Save' }).tap();
   await expect(timeOf(page, MARK.block)).toHaveText('06:30');
   // It now comes before waking up (07:00).
   const order = await page.locator('ul.timeline > li.row .what').allInnerTexts();
   expect(order.indexOf(MARK.block)).toBeLessThan(order.indexOf('Wake up'));
-  // A meal logged: the time it was had, which can be changed in its sheet.
+  // A meal logged (on Diet: Today is a day plan, option A, 16 Dec): Today shows it at the time it was had, which can
+  // be changed in its sheet on Diet.
+  await hadIdea(page);
+  await expect(timeOf(page, 'Breakfast')).toHaveText('19:10');
+  await expect(row(page, 'Breakfast')).toContainText('Logged');
   await row(page, 'Breakfast').locator('button.rowbtn').tap();
-  await sheet.getByRole('button', { name: /^I had the idea/ }).tap();
-  await expect(sheet).toBeHidden();
-  const bf = row(page, /Breakfast · \d\d:\d\d/);
-  await expect(bf.locator('.at')).toHaveText('19:10');
-  await bf.locator('button.rowbtn').tap();
+  await page.locator('#app li.row.meal.done', { hasText: 'Breakfast' }).locator('button.rowbtn').first().tap();
   await pickTime(page, 'When did you have it?', '08:05');
   await expect(page.locator('#toast')).toContainText('Breakfast at 08:05');
-  await expect(timeOf(page, 'Breakfast · 08:05')).toHaveText('08:05');
+  await toTab(page, 'Today');
+  await expect(timeOf(page, 'Breakfast')).toHaveText('08:05');
   await page.context().close();
 });

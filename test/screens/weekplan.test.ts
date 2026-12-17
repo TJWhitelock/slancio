@@ -16,7 +16,6 @@ import {
   gymDays,
   moveChoices,
   moveWorkout,
-  nextInRotation,
   ROTATION_LABEL,
   setWeekday,
   setWeeklyTarget,
@@ -335,13 +334,6 @@ describe('adding a workout day', () => {
     expect(addWorkoutDay(plan(), { weekday: 2, s: '18:00', workout: 'nope' }, { today: TODAY, dayOf })).toMatchObject({
       reason: 'no-workout',
     });
-  });
-  it('defaults to the next workout in the rotation', () => {
-    useDocs();
-    expect(nextInRotation(plan(), null)).toBe('lowerA');
-    expect(nextInRotation(plan(), 'lowerA')).toBe('upper');
-    expect(nextInRotation(plan(), 'lowerB')).toBe('lowerA');
-    expect(nextInRotation(plan(), 'gone')).toBe('lowerA');
   });
   it('Undo takes the day back off', () => {
     useDocs();

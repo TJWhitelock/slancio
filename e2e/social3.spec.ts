@@ -19,7 +19,7 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -40,17 +40,17 @@ async function toFriends(page: Page): Promise<void> {
   // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its tabs), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('button', { name: 'Search by name or @handle' });
+  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
   await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
 /** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await expect(app(page).getByRole('button', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(page).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
 }
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await toFriends(page);
@@ -64,7 +64,7 @@ async function chooseHandle(page: Page, handle: string): Promise<void> {
 /** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
 async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: string): Promise<void> {
   await toFriends(a);
-  await app(a).getByRole('button', { name: 'Search by name or @handle' }).click();
+  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
   await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).fill(bHandle);
   await app(a)
     .getByRole('button', { name: `Request to follow ${bName}` })
@@ -141,7 +141,7 @@ test('the feed: a follower sees a finished workout, gives kudos and comments; th
   await expect(heart).toHaveAttribute('aria-pressed', 'true');
   await expect(heart).toHaveAccessibleName('Kudos, 1');
   // Comments: the post's page.
-  await post.getByRole('button', { name: 'Comments, 0' }).click();
+  await post.getByRole('button', { name: 'Comment, 0' }).click();
   await expect(a).toHaveURL(/#friends\/post\/[0-9a-f]{16}$/);
   const box = app(a).getByRole('textbox', { name: 'Add a comment' });
   await box.fill('see example.com');
@@ -157,14 +157,14 @@ test('the feed: a follower sees a finished workout, gives kudos and comments; th
   await expect(
     app(a)
       .getByRole('article', { name: /^Sam: Finished / })
-      .getByRole('button', { name: 'Comments, 1' }),
+      .getByRole('button', { name: 'Comment, 1' }),
   ).toBeVisible();
 
   // Sam: their own post, with Alex's kudos and comment.
   await toFeed(b);
   const mine = app(b).getByRole('article', { name: /^You: Finished / });
   await expect(mine.getByRole('button', { name: 'Kudos, 1' })).toBeVisible();
-  await mine.getByRole('button', { name: 'Comments, 1' }).click();
+  await mine.getByRole('button', { name: 'Comment, 1' }).click();
   await app(b)
     .getByRole('button', { name: /^Kudos from Alex$/ })
     .click();
@@ -198,7 +198,7 @@ test('deleting your own post: “···” on it, Delete post, gone for you and 
   await toFeed(b);
   await app(b)
     .getByRole('article', { name: /^You: Finished / })
-    .getByRole('button', { name: /^Comments/ })
+    .getByRole('button', { name: /^Comment, / })
     .click();
   await expect(b).toHaveURL(/#friends\/post\//);
   await app(b)
@@ -243,7 +243,7 @@ test('Home is Today | Feed: arrow keys move between them, and Friends is Feed’
   await expect(feed).toHaveAttribute('aria-selected', 'true');
   await expect(feed).toBeFocused();
   await bar(a)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(app(a).getByRole('heading', { name: 'Following' })).toBeVisible();
   // Back from Friends goes to Feed.
@@ -275,7 +275,7 @@ test('at 320px in dark: the feed and a post fit, with 44px targets', async ({ br
   await fits('feed');
   await app(a)
     .getByRole('article', { name: /^Sam: Finished / })
-    .getByRole('button', { name: /^Comments/ })
+    .getByRole('button', { name: /^Comment, / })
     .click();
   await app(a).getByRole('textbox', { name: 'Add a comment' }).fill('Nice one');
   await app(a).getByRole('button', { name: 'Post', exact: true }).click();

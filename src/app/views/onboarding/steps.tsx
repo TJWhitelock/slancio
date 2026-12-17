@@ -1,36 +1,16 @@
-// The first run's two questions (Phase L2: a name, and the areas wanted), and the parts each area's own set-up uses
-// (views/setup): the personal trainer and the food targets.
-import { createContext, useContext, useState, type ReactNode } from 'react';
+// The parts each area's own set-up uses (views/setup): the personal trainer and the food targets. (The first run's
+// questions are onboarding/about.tsx since 14 Dec.)
+import { useState, type ReactNode } from 'react';
 import type { SetupAnswers } from '../../lib/setup.ts';
 import { defaultAnswers } from '../../lib/setup.ts';
-import type { SetupArea } from '../../../shared/model/types.ts';
-import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { toast } from '../../lib/ui.ts';
-import { Input } from '../../components/ui.tsx';
 
 import { Num, Suggest } from './fields.tsx';
-import { AreaChoices } from '../settings/track.tsx';
 import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
 export type SetAnswer = <K extends keyof SetupAnswers>(k: K, v: SetupAnswers[K]) => void;
 export type SetAll = (f: (o: SetupAnswers) => SetupAnswers) => void;
-
-/** Which step this is ("Step 2 of 5"), for the step's heading. */
-export const StepNo = createContext('');
-/**
- * A step's heading, focused on arrival. It starts with "Step 2 of 5: " for screen readers, as the focus lands on it
- * and passes over the step bar (G review r1a #2).
- */
-function StepTitle({ children }: { children: ReactNode }): ReactNode {
-  const n = useContext(StepNo);
-  return (
-    <h1 className="h2" tabIndex={-1}>
-      {n ? <span className="sr">{n}: </span> : null}
-      {children}
-    </h1>
-  );
-}
 
 /** A heading inside a part. */
 export const Sub = ({ children }: { children: ReactNode }): ReactNode => <h3>{children}</h3>;
@@ -49,63 +29,6 @@ export function Part({ title, info, children }: { title: string; info?: ReactNod
       )}
       {children}
     </div>
-  );
-}
-
-/** A step of its own: a card with the step's heading (focused on arrival) and the Back and Next buttons. */
-function StepCard({ title, children, nav }: { title: string; children: ReactNode; nav: ReactNode }): ReactNode {
-  return (
-    <section className="card">
-      <StepTitle>{title}</StepTitle>
-      {children}
-      {nav}
-    </section>
-  );
-}
-
-/** First run, step 1: what to call the person. Optional: without one, You shows the account. */
-export function NameStep({ a, set, nav }: { a: SetupAnswers; set: SetAnswer; nav: ReactNode }): ReactNode {
-  return (
-    <StepCard title="Your name" nav={nav}>
-      <Input
-        label="What should we call you?"
-        value={a.name}
-        onChange={(v) => set('name', v)}
-        max={MAX_NAME}
-        autoComplete="given-name"
-      />
-      {/* True of the plan's name: Friends uses the name chosen there, which only starts as this (review, 14 Dec). */}
-      <small>Shown on You. Only you see it, unless you use it in Friends.</small>
-    </StepCard>
-  );
-}
-
-/** First run, step 2: the areas wanted. Each one chosen is set up on its own tab the first time it is opened. */
-export function AreasStep({ a, setA, nav }: { a: SetupAnswers; setA: SetAll; nav: ReactNode }): ReactNode {
-  const on: Record<SetupArea, boolean> = {
-    exercise: a.track.train,
-    study: a.track.study,
-    diet: a.track.food !== 'off',
-    planner: a.planner,
-  };
-  const set = (k: SetupArea, v: boolean): void =>
-    setA((o) =>
-      k === 'planner'
-        ? { ...o, planner: v }
-        : {
-            ...o,
-            track: {
-              ...o.track,
-              ...(k === 'exercise' ? { train: v } : k === 'study' ? { study: v } : { food: v ? 'meals' : 'off' }),
-            },
-          },
-    );
-  return (
-    <StepCard title="Your areas" nav={nav}>
-      <small>Choose what you want help with. Each one is set up when you first open it.</small>
-      <AreaChoices on={on} set={set} />
-      <small>You can switch areas on or off any time in Settings.</small>
-    </StepCard>
   );
 }
 

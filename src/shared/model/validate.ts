@@ -6,6 +6,7 @@ import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import { PROGRAMMES } from './programmes.ts';
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
+import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
 import { cleanIdeas } from './ideas.ts';
 import { cleanCoach } from './coach.ts';
@@ -23,6 +24,7 @@ import {
   type AnyStored,
   type Block,
   type Habit,
+  type HabitWhen,
   type Body,
   type Card,
   type Cfg,
@@ -43,6 +45,7 @@ import {
   type Slot,
   type Stored,
   type Track,
+  type Units,
   type Workout,
 } from './types.ts';
 
@@ -50,6 +53,8 @@ type Obj = Record<string, unknown>;
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
 const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
+/** The festive colour (door 24, before festive mode, 15 Dec) is Berry again, in the same theme. */
+const OLD_LOOKS: Record<string, Look> = { festive: 'berry', festiveDark: 'night' };
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
 const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
@@ -163,6 +168,7 @@ export function cleanSetup(v: unknown): Setup {
     planner: o.planner !== false,
     nudge: o.nudge !== false,
     ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
+    ...(o.flow === true ? { flow: true as const } : {}),
   };
 }
 /** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
@@ -189,6 +195,17 @@ export function cleanBlocks(v: unknown, planV: unknown): Block[] {
     return r;
   });
 }
+/** When a habit is due (15 Dec): chosen days (each 0 to 6 once, sorted) or 1 to 7 times a week; anything else is
+ *  every day (none). */
+export function cleanWhen(v: unknown): HabitWhen | undefined {
+  const w = asObject(v);
+  if (Array.isArray(w.days)) {
+    const days = [...new Set(w.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+    return days.length && days.length < 7 ? { days } : undefined;
+  }
+  const t = w.times;
+  return typeof t === 'number' && Number.isInteger(t) && t >= 1 && t <= 7 ? { times: t } : undefined;
+}
 /** The habits: up to 12, never one of the built-in daily items' keys, each key once (the first valid one wins). */
 export function cleanHabits(v: unknown): Habit[] {
   return asList(v, 12)
@@ -200,12 +217,25 @@ export function cleanHabits(v: unknown): Habit[] {
         out.t = h.t;
         out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
       }
+      const when = cleanWhen(h.when);
+      if (when) out.when = when;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))
     .filter((h, i, a) => a.findIndex((x) => x.k === h.k) === i);
 }
 
+/** Settings → Units from anywhere: each part a known value or its metric default; undefined for no object. */
+export function cleanUnits(v: unknown): Units | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const r = v as Record<string, unknown>;
+  return {
+    w: r.w === 'st' || r.w === 'lb' ? r.w : 'kg',
+    h: r.h === 'ft' ? 'ft' : 'cm',
+    d: r.d === 'mi' ? 'mi' : 'km',
+    m: r.m === 'in' ? 'in' : 'cm',
+  };
+}
 export function cleanCfg(raw: unknown): Cfg {
   const c = asObject(raw),
     d = defaultCfg(),
@@ -226,10 +256,16 @@ export function cleanCfg(raw: unknown): Cfg {
   st.look =
     typeof s.look === 'string' && own(LOOKS, s.look)
       ? (s.look as Look)
-      : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
-        ? (OLD_COLOURS[s.accent] as Look)
-        : 'berry';
+      : typeof s.look === 'string' && own(OLD_LOOKS, s.look)
+        ? (OLD_LOOKS[s.look] as Look)
+        : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
+          ? (OLD_COLOURS[s.accent] as Look)
+          : 'berry';
   st.matchPhone = s.matchPhone !== false;
+  // Units (16 Dec): kept only when set, each part to a known value, so plans from before stay metric.
+  const un = cleanUnits(s.units);
+  if (un) st.units = un;
+  else delete st.units;
   st.taper = s.taper !== false;
   st.prog = typeof s.prog === 'string' && own(PROGRAMMES, s.prog) ? s.prog : '';
   st.progLen = s.progLen === 30 || s.progLen === 60 ? s.progLen : 45;
@@ -257,6 +293,15 @@ export function cleanCfg(raw: unknown): Cfg {
   // Phase L2: the display name and the set-up state, always written (a plan without them was saved by an older app,
   // carry.ts).
   st.name = cleanName(s.name);
+  if (s.lastName !== undefined) st.lastName = cleanName(s.lastName);
+  // Your own colour (15 Dec): a preset name or a hue in 15° steps; anything else is dropped (never CSS).
+  // Only over Berry or Night, as this version stores it: an older app that picks Sage keeps Sage (review S1).
+  const tint = cleanTint(s.tint);
+  if (tint && (st.look === 'berry' || st.look === 'night')) st.tint = tint;
+  // Sex (15 Dec): one of the three answers, or nothing.
+  if (s.sex === 'female' || s.sex === 'male' || s.sex === 'unsaid') st.sex = s.sex;
+  // Festive mode (15 Dec): on or off, or nothing (the default).
+  if (typeof s.festive === 'boolean') st.festive = s.festive;
   st.setup = cleanSetup(s.setup);
   // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
   const plans = cleanStoredPlans(s.studyPlans);

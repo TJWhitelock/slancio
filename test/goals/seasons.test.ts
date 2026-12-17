@@ -121,10 +121,13 @@ describe('Advent calendar', () => {
     expect(openDoor('2026-12-28', [], 26)).toEqual([]);
     expect(openDoor('2027-01-02', [], 1)).toEqual([]);
   });
-  it('unlocks the festive accent with door 24', () => {
-    // Door 24's reward is the accent (rewards.ts keeps 'festive' when it is opened; festiveAccent was unused).
-    expect(doorContent(24, 2026).reward.kind).toBe('accent');
-    expect(doorContent(23, 2026).reward.kind).not.toBe('accent');
+  it('door 24 is a reindeer stamp of its own (festive is a mode now, 15 Dec)', () => {
+    expect(doorContent(24, 2026).reward).toEqual({
+      kind: 'stamp',
+      id: 'advent-2026-eve',
+      label: 'Reindeer',
+      emoji: '🦌',
+    });
   });
 });
 
@@ -133,7 +136,7 @@ describe('what is behind each door', () => {
   it('rotates the three games', () => {
     expect(doors.slice(0, 6).map((d) => d.game)).toEqual(['catch', 'pairs', 'hunt', 'catch', 'pairs', 'hunt']);
   });
-  it('rotates stamp, meal idea, fun fact and mini challenge; 24 is the festive accent and 25 a treat', () => {
+  it('rotates stamp, meal idea, fun fact and mini challenge; 24 a stamp of its own and 25 a treat', () => {
     expect(doors.slice(0, 8).map((d) => d.reward.kind)).toEqual([
       'stamp',
       'meal',
@@ -144,7 +147,7 @@ describe('what is behind each door', () => {
       'fact',
       'challenge',
     ]);
-    expect(doors[23]?.reward.kind).toBe('accent');
+    expect(doors[23]?.reward.kind).toBe('stamp');
     expect(doors[24]?.reward.kind).toBe('treat');
     expect(doors[24]?.treat).toBe(true);
     expect(doors.filter((d) => d.treat)).toHaveLength(1);
@@ -268,5 +271,12 @@ describe('round 2 review fixes', () => {
     expect(MEAL_IDEAS).toContain('Mushroom, chestnut and cranberry filo parcels');
     expect(MEAL_IDEAS).toContain('Sprouts with chestnuts and orange');
     for (const m of MEAL_IDEAS) expect(m).not.toMatch(/\bale\b|stir-fry/i);
+  });
+});
+
+describe('Fable’s Advent fixes (16 Dec)', () => {
+  it('door 25 says Merry Christmas and claims nothing more', () => {
+    const r = doorContent(25, 2026).reward;
+    expect(r.kind === 'treat' ? r.text : '').toBe('Merry Christmas');
   });
 });

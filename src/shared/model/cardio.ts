@@ -770,5 +770,3 @@ export function cleanLogs(raw: unknown): CardioLog[] {
   }
   return out;
 }
-/** The weekday of a date, for callers that think in dates. */
-export const weekdayOf = (d: string): number => dow(d);

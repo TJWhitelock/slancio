@@ -19,7 +19,7 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -40,11 +40,11 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
   await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await expect(sheet(page).getByLabel('Display name')).toHaveValue(name);
+  await expect(sheet(page)).toContainText(`Shown as ${name}`);
   await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -55,17 +55,17 @@ async function toFriends(page: Page): Promise<void> {
   // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
 }
-/** Friends → Find people, and a search. */
+/** Friends' search (Find people's page went, 14 Dec), and a search. */
 async function search(page: Page, q: string): Promise<void> {
-  if (!/#friends\/find$/.test(page.url())) {
+  if (!/#friends$/.test(page.url())) {
     await toFriends(page);
-    await app(page).getByRole('button', { name: 'Search by name or @handle' }).click();
+    await app(page).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
   }
-  await expect(page).toHaveURL(/#friends\/find$/);
+  await expect(page).toHaveURL(/#friends$/);
   // Cleared first, so the same search again looks again.
   const box = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
   await box.fill('');

@@ -1,6 +1,6 @@
 // The You tab, Strava-style (approved 12 Dec), in a real browser: the header shows "@handle · N workouts" and the
-// follower counts, which open Friends; Progress | Activity | Logbook are tabs the arrow keys move between, each named
-// in the address; Activity lists a workout just finished, and its row opens that day. Then each tab at 320px in dark
+// follower counts, which open Friends; Progress | History (the Logbook went, 14 Dec) are tabs the arrow keys move
+// between, each named in the address; History lists a workout just finished, and its row opens that day. Then each tab at 320px in dark
 // with 44px targets and nothing wider than the screen. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
@@ -19,7 +19,7 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -53,7 +53,7 @@ async function finishAWorkout(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
 }
 
-test('the header, the three tabs by keyboard and address, and Activity opening the day', { tag: '@smoke' }, async ({
+test('the header, the two tabs by keyboard and address, and History opening the day', { tag: '@smoke' }, async ({
   browser,
   baseURL,
 }) => {
@@ -73,22 +73,23 @@ test('the header, the three tabs by keyboard and address, and Activity opening t
   await expect(tab('Progress')).toHaveAttribute('aria-selected', 'true');
   await tab('Progress').focus();
   await p.keyboard.press('ArrowRight');
-  await expect(tab('Activity')).toHaveAttribute('aria-selected', 'true');
-  await expect(tab('Activity')).toBeFocused();
-  await expect(p).toHaveURL(/#you\/activity$/);
+  await expect(tab('History')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('History')).toBeFocused();
+  await expect(p).toHaveURL(/#you\/history$/);
+  await p.keyboard.press('Home');
+  await expect(tab('Progress')).toHaveAttribute('aria-selected', 'true');
   await p.keyboard.press('End');
-  await expect(tab('Logbook')).toHaveAttribute('aria-selected', 'true');
-  await expect(p).toHaveURL(/#you\/logbook$/);
-  await p.keyboard.press('ArrowLeft');
-  await expect(tab('Activity')).toHaveAttribute('aria-selected', 'true');
-  // A reload keeps Activity.
+  await expect(tab('History')).toHaveAttribute('aria-selected', 'true');
+  // A reload keeps History.
   await p.reload();
-  await expect(tab('Activity')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('History')).toHaveAttribute('aria-selected', 'true');
+  // The filter (14 Dec): Workouts keeps the workout.
+  await app(p).getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Workouts' }).click();
 
   // The workout just finished, under This week, opens Exercise on its day (around midnight, that is yesterday).
   await expect(
     app(p)
-      .getByRole('heading', { name: /^(This|Last) week$/ })
+      .getByRole('heading', { name: /^(This|Last) week · 1 workout/ })
       .first(),
   ).toBeVisible();
   const row = app(p)
@@ -107,8 +108,7 @@ test('at 320px in dark: each of You’s tabs fits, with 44px targets', async ({ 
   await finishAWorkout(p);
   for (const [hash, where] of [
     ['/#you', 'Progress'],
-    ['/#you/activity', 'Activity'],
-    ['/#you/logbook', 'Logbook'],
+    ['/#you/history', 'History'],
   ] as const) {
     await p.goto(hash);
     await expect(app(p).getByRole('tab', { name: where })).toHaveAttribute('aria-selected', 'true');
@@ -137,7 +137,7 @@ test('scrolled down, the tabs stay right under the You bar, as one block with no
     ['youstickd', { width: 320, height: 640 }, false, true],
   ] as const) {
     const p = await open(browser, baseURL, `${who}@example.com`, { size, dark });
-    await p.goto('/#you/logbook');
+    await p.goto('/#you/history');
     const bar = app(p).locator('.topbar'),
       tabs = app(p).getByRole('tablist', { name: 'You' });
     await expect(tabs).toBeVisible();
@@ -168,9 +168,9 @@ test('scrolled down, the tabs stay right under the You bar, as one block with no
     const bg = (e: Element) => getComputedStyle(e).backgroundColor;
     expect(await tabs.evaluate(bg), who).toBe(await bar.evaluate(bg));
     // Chosen by keyboard while stuck: no nudge, and the new view opens at its start, just under the tabs.
-    await app(p).getByRole('tab', { name: 'Logbook' }).focus();
+    await app(p).getByRole('tab', { name: 'History' }).focus();
     await p.keyboard.press('ArrowLeft');
-    await expect(app(p).getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    await expect(app(p).getByRole('tab', { name: 'Progress' })).toHaveAttribute('aria-selected', 'true');
     await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const t2 = await tabs.boundingBox(),
       panel = await app(p).locator('#you-panel').boundingBox();
@@ -178,7 +178,7 @@ test('scrolled down, the tabs stay right under the You bar, as one block with no
     expect(Math.abs(t2.y - t.y), `${who} tabs still stuck`).toBeLessThan(0.5);
     expect(panel.y, `${who} panel under the tabs`).toBeGreaterThanOrEqual(t2.y + t2.height - 0.5);
     expect(panel.y, `${who} panel at its start`).toBeLessThan(t2.y + t2.height + 40);
-    await expect(app(p).getByRole('tab', { name: 'Activity' })).toBeFocused();
+    await expect(app(p).getByRole('tab', { name: 'Progress' })).toBeFocused();
     // Something brought into view (as the focus moving to it does) stops below the tabs, large text included.
     const last = app(p).locator('#you-panel > div').last();
     await last.evaluate((e) => e.scrollIntoView({ block: 'start' }));

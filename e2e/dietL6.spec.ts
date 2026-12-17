@@ -25,7 +25,7 @@ async function open(
   const at = wednesday();
   await page.clock.install({ time: at });
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.tap();
@@ -42,6 +42,10 @@ const FROM_TODAY = 'Changes apply from today. Days gone by keep what they had.';
 
 async function dietPage(page: Page): Promise<void> {
   await openSettings(page);
+  // Settings → Nutrition → Diet (14 Dec: one row per area).
+  await app(page)
+    .getByRole('button', { name: /^Nutrition/ })
+    .tap();
   await app(page)
     .getByRole('button', { name: /^Diet, / })
     .tap();
@@ -146,6 +150,10 @@ test('"What\'s in it" on an own meal at 320px: ticked from its name, changed, ke
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dietticks@example.com', { width: 320, height: 640 });
   await openSettings(page);
+  // Meals is on Settings → Nutrition (14 Dec).
+  await app(page)
+    .getByRole('button', { name: /^Nutrition/ })
+    .tap();
   await app(page)
     .getByRole('button', { name: /^Meals/ })
     .tap();

@@ -15,7 +15,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
@@ -28,7 +28,7 @@ test('the week view: a grid of the days, targets, other weeks, and a day opens f
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'week@example.com', day(2, 20)); // Wednesday evening
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
+  await page.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click();
   // Week review, on You, with no day strip and no tab bar (You is drawn over the tabs). The focus starts on its title.
   await toWeekReview(page);
   // This week: named by its Monday, with no way back to it needed.
@@ -147,7 +147,7 @@ test('on Monday it looks back at last week, once the plan has run a week', async
   const prof = JSON.parse(fixtureProfile());
   const lm = day(-7, 12);
   prof.docs.cfg.data.settings.start = `${lm.getFullYear()}-${String(lm.getMonth() + 1).padStart(2, '0')}-${String(lm.getDate()).padStart(2, '0')}`;
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
