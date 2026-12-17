@@ -24,6 +24,7 @@ export function shapes(j: Joints, view: View, props: readonly Prop[]): Shape[] {
   line(j.elbow2, j.hand2, far);
   line(j.hip2, j.knee2, far);
   line(j.knee2, j.foot2, far);
+  line(j.heel2, j.toe2, far);
   if (view === 'front') {
     line(j.shoulder, j.shoulder2, 'near');
     line(j.hip, j.hip2, 'near');
@@ -32,6 +33,7 @@ export function shapes(j: Joints, view: View, props: readonly Prop[]): Shape[] {
   line(j.neck, mid(j.hip, j.hip2), 'near');
   line(j.hip, j.knee, 'near');
   line(j.knee, j.foot, 'near');
+  line(j.heel, j.toe, 'near');
   line(j.shoulder, j.elbow, 'near');
   line(j.elbow, j.hand, 'near');
   out.push({ k: 'circle', c: j.head, r: 5, layer: 'near' });
