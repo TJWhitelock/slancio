@@ -1064,6 +1064,20 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(discreetNote('l', undefined)).toEqual({ title: 'Slancio', body: 'Reminder' });
     expect(discreetNote('+', undefined)).toEqual({ title: 'Slancio', body: 'Reminders' });
     expect(discreetNote('fk', undefined)).toEqual({ title: 'Slancio', body: '' });
+    // Every kind there is, and anything unknown: no word says what it is for.
+    for (const k of [...Object.keys(NOTES), 'w', 'y', 'mg', '+', 'zz']) {
+      const n = discreetNote(k, '18:00');
+      expect(n.title, k).toBe('Slancio');
+      expect(['', 'Reminder at 18:00', 'Reminders'], k).toContain(n.body);
+    }
+    // A workout alone carries its time with the flag; so does the test from Reminders.
+    await put([['2026-12-09T20:00', 'w']], 1500);
+    expect((await run('2026-12-09T19:45:00Z')).sent).toBe(1);
+    expect(await body()).toEqual({ k: 'w', a: '20:00', d: 1 });
+    expect(
+      (await call('/api/push/test', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).status,
+    ).toBe(200);
+    expect(await body()).toEqual({ k: 't', d: 1 });
     // An older app's save keeps it; false turns it off; anything else is refused.
     await phone({ morning: '07:30', work: 15 });
     expect(

@@ -564,5 +564,15 @@ test('discreet on the lock screen: shown once something is on, sent and kept', a
     'aria-checked',
     'true',
   );
+  // Everything off forgets the phone, but not the choice: switched on again, it's still discreet (review).
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders are off on this phone.' })).toBeVisible();
+  const again = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  expect(JSON.parse((await again).postData() ?? '{}')).toMatchObject({ discreet: true });
+  await expect(page.getByRole('switch', { name: 'Discreet on the lock screen' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await page.context().close();
 });
