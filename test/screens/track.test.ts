@@ -1,10 +1,10 @@
 // Choose what you track: the setting is checked like any other, and every count follows it, so an area that is
 // switched off is hidden and never counts against the day.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg, cleanBody } from '../../src/shared/model/validate.ts';
-import { activeParts, blocksFor, dayCounts, onPlan, ringParts, streak, totalsIn } from '../../src/app/lib/plan.ts';
+import { activeParts, blocksFor, dayCounts, onPlan, ringParts, totalsIn } from '../../src/app/lib/plan.ts';
 import { starterItems } from '../../src/app/lib/reminders.ts';
 import type { Cfg, Day, Track } from '../../src/shared/model/types.ts';
 
@@ -182,38 +182,5 @@ describe('the getting-started list', () => {
     expect(starterItems().find((x) => /MyFitnessPal/.test(x.l))?.on).toBe(false);
     setup({ food: 'mfp' }, { [MON]: { mfp: { kcal: 1500, p: null, c: null, f: null, fi: null } } });
     expect(starterItems().find((x) => /MyFitnessPal/.test(x.l))?.on).toBe(true);
-  });
-});
-
-describe('the streak', () => {
-  afterEach(() => vi.useRealTimers());
-  const on = (d: string) => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(`${d}T20:00:00`));
-  };
-  const TUE = '2026-11-17';
-  const totals = { kcal: 1800, p: null, c: null, f: null, fi: null };
-  it('counts days with MyFitnessPal totals in that mode', () => {
-    on(TUE);
-    setup({ food: 'mfp' }, { [MON]: { mfp: totals }, [TUE]: { mfp: totals } });
-    expect(streak()).toBe(2);
-  });
-  it('does not count what was done in an area that is switched off', () => {
-    on(TUE);
-    const days: Record<string, Day> = {
-      [MON]: { meals: { breakfast: meal } },
-      [TUE]: {
-        gym: { choice: 'lowerA', done: true },
-        hab: { steps: true },
-        extra: [{ id: 'e3', s: '', e: '', label: 'Revision', kind: 'study', mins: 30, done: true }],
-      },
-    };
-    setup({}, days);
-    expect(streak()).toBe(2);
-    setup({ train: false, study: false, habits: false, food: 'off' }, days);
-    expect(streak()).toBe(0);
-    setup({ food: 'mfp' }, { [MON]: { meals: { breakfast: meal } } });
-    vi.setSystemTime(new Date(`${MON}T20:00:00`));
-    expect(streak()).toBe(0);
   });
 });

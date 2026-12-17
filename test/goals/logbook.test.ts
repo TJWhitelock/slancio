@@ -489,9 +489,13 @@ describe('Sunday surprise', () => {
     const a = surprise(s, '2026-11-30');
     for (let i = 1; i < 7; i++) expect(surprise(s, addD('2026-11-30', i))).toEqual(a);
   });
-  it('picks a record when there is one: the best study week yet', () => {
+  it('never names a best study week (study audit, 17 Dec): a record sets up the next week to fall short', () => {
     const s = fake(heavy(), { today: '2026-12-06' });
-    expect(surprise(s, '2026-12-06')).toEqual({ kind: 'studyBest', text: 'Your best study week yet: 2 h' });
+    expect(
+      surpriseTexts(s, '2026-12-06')
+        .map((x) => x.text)
+        .join(' '),
+    ).not.toMatch(/best study week/i);
   });
   it('compares the kg lifted with something familiar', () => {
     const s = fake(heavy(), { today: '2026-12-06' });

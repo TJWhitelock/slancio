@@ -364,7 +364,7 @@ export function shelf(src: LogSource): Shelf | null {
 /* ---------- the Sunday surprise ---------- */
 
 export interface Surprise {
-  kind: 'studyBest' | 'bests' | 'volume' | 'protein' | 'book';
+  kind: 'bests' | 'volume' | 'protein' | 'book';
   text: string;
 }
 /** Familiar things to compare a week's kg with, heaviest first. Rough figures, said as "about". */
@@ -408,12 +408,8 @@ export function surpriseTexts(src: LogSource, d: string): (Surprise & { record: 
   // The areas as the week had them (its latest day so far), so a later change never changes a week gone by.
   const tr = src.trackingOn(days[days.length - 1] ?? ws);
   if (tr.study) {
+    // No "best study week" records (study audit, 17 Dec): a record sets the next week up to fall short.
     const m = weekStudy(src, ws);
-    // A record needs a few earlier weeks with study to beat, so the first weeks of a plan aren't all "bests".
-    const prior: number[] = [];
-    for (let w = firstWeek(src); w < ws; w = addD(w, 7)) prior.push(weekStudy(src, w));
-    if (m >= 60 && prior.filter((x) => x > 0).length >= 3 && prior.every((x) => m > x))
-      out.push({ kind: 'studyBest', text: `Your best study week yet: ${hm(m)}`, record: true });
     if (m >= BOOK_MIN) out.push({ kind: 'book', text: 'This week’s study was a whole book’s worth', record: false });
   }
   if (tr.train) {
