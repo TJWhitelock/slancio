@@ -11,6 +11,7 @@ import { shortHm } from '../lib/words.ts';
 import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
 import {
+  examsToday,
   hoursByWeek,
   paceText,
   planCards,
@@ -153,6 +154,30 @@ function Plans(): ReactNode {
       ) : null}
       <TaperOfferCard />
     </section>
+  );
+}
+
+/** An exam today (ranked list 2, 17 Dec): its plan's study is off the day (dated.ts examDayBlock), said here, with a
+ *  way to add a block by hand. */
+function ExamDay({ t }: { t: string }): ReactNode {
+  const exams = examsToday(t);
+  if (!exams.length) return null;
+  return (
+    <div className="callout" role="group" aria-labelledby="st-examday">
+      <b id="st-examday">Exam day</b>
+      <small>{exams.map((e) => e.label).join(' · ')}</small>
+      <p>No study is proposed for {exams.length > 1 ? 'them' : 'it'} today.</p>
+      <div className="btns">
+        <button
+          type="button"
+          className="btn sm tonal"
+          aria-haspopup="dialog"
+          onClick={() => openSheet({ k: 'addItem', study: true })}
+        >
+          Add a block anyway
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -318,6 +343,7 @@ export function Study(): ReactNode {
   return (
     <>
       <FinishCard area="study" where="study" />
+      <ExamDay t={t} />
       <StudyTimer />
       <Plans />
       <section className="tsec" aria-labelledby="st-h">

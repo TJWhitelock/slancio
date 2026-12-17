@@ -16,7 +16,7 @@ import {
   plansOn,
 } from './studyplans.ts';
 import { range } from './studylog.ts';
-import { timeline, weekStats } from './dated.ts';
+import { EXAM_DAY_FROM, timeline, weekStats } from './dated.ts';
 import type { Item } from './today.ts';
 import { readDay } from './docs.ts';
 import { shortHm } from './words.ts';
@@ -198,6 +198,14 @@ export function studyItems(d: string): StudyItem[] {
     }
   }
   return out;
+}
+/** The exams on day `d`, each with its plan (ranked list 2, 17 Dec): Study says "Exam day" for them, and their plans'
+ *  study blocks stay off the day (dated.ts examDayBlock). */
+export function examsToday(d: string): { id: string; label: string }[] {
+  if (d < EXAM_DAY_FROM) return [];
+  return plansOn(d).flatMap((p) =>
+    p.exams.filter((e) => e.date === d).map((e) => ({ id: `${p.id}:${e.id}`, label: examLabel(p, e) })),
+  );
 }
 /** The first study still to do today for plan `p` (any plan when ''): what the timer starts for. */
 export function nextStudyFor(t: string, p: string): StudyItem | null {

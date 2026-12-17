@@ -290,6 +290,20 @@ export function weekStudy(d: string): { on: boolean; dayShare: number } {
 }
 
 /* ----- plan.ts ----- */
+/** The first day an exam day proposes no study for its plan (ranked list 2, 17 Dec). Days before it keep the blocks
+ *  they had, so no day gone by reads differently (as activemins.ts ACTIVITY_FROM). */
+export const EXAM_DAY_FROM = '2026-12-18';
+/** Which of a day's planned study blocks are left off it as the exam day of their plan (the block's own plan, else the
+ *  day's first, as studyview.ts studyItems reads it), from EXAM_DAY_FROM; null when none can be. One already ticked
+ *  that day stays, as it was done. */
+function examDayFilter(d: string, c: Cfg, rec: Day): ((b: Block) => boolean) | null {
+  if (d < EXAM_DAY_FROM) return null;
+  const plans = studyPlansOf(c.settings),
+    on = new Set(plans.filter((p) => p.exams.some((e) => e.date === d)).map((p) => p.id)),
+    first = plans[0]?.id;
+  if (!on.size) return null;
+  return (b) => b.kind === 'study' && !rec.t?.[b.id] && on.has((plans.some((p) => p.id === b.p) ? b.p : first) ?? '');
+}
 /** plan.ts blocksFor, with the day's own plan. */
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
@@ -299,9 +313,10 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     // in place of the weekly plan's own "Work" blocks.
     work = readWork(c.settings.work),
     template = c.schedule[dow(d)] ?? [],
-    at = rec.at;
+    at = rec.at,
+    exam = examDayFilter(d, c, rec);
   const base = (work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template)
-    .filter((b) => !hiddenKind(b.kind, t))
+    .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b))
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))
     .sort((a, b) => (a.s || '').localeCompare(b.s || ''));

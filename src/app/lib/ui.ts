@@ -78,7 +78,8 @@ export type Sheet =
   | { k: 'pin'; i?: number }
   /** Something added to the day on screen only. */
   | { k: 'extra'; id: string }
-  | { k: 'addItem'; weekday?: number }
+  /** `study`: with Study chosen (Study's exam day, "Add a block anyway"). */
+  | { k: 'addItem'; weekday?: number; study?: true }
   /** The morning weigh-in for day `d`. */
   | { k: 'weigh'; d: string }
   /** One of your own habits, or null to add one. */

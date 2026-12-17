@@ -1,0 +1,98 @@
+// Ranked list 2 (17 Dec): nothing is proposed on an exam day. From EXAM_DAY_FROM, a study block planned for the plan
+// whose exam it is stays off that day (Today, Study and the timer), uncounted; one already ticked stays. Days before
+// read as they always did. Made-up plans only.
+import { describe, expect, it } from 'vitest';
+import { blocksFor, dayCounts, EXAM_DAY_FROM, studyPlanned } from '../../src/app/lib/dated.ts';
+import { examsToday, nextStudyFor, studyItems } from '../../src/app/lib/studyview.ts';
+import { addD, dow } from '../../src/shared/model/dates.ts';
+import type { StudyPlan } from '../../src/shared/model/studyplans.ts';
+import type { Cfg, Day } from '../../src/shared/model/types.ts';
+import { useDocs } from '../fixtures.ts';
+
+const EXAM = addD(EXAM_DAY_FROM, 7);
+const plan = (id: string, name: string, dates: string[]): StudyPlan => ({
+  id,
+  name,
+  shade: 0,
+  target: 'weekly',
+  week: 300,
+  days: [0, 0, 0, 0, 0, 0, 0],
+  exams: dates.map((date, i) => ({ id: `${id}e${i}`, name: '', date })),
+});
+/** Two study blocks every day: one for Maths (the first plan, by default) and one for Law. */
+function useExamPlan(exams: { maths: string[]; law?: string[] }, days: Record<string, Day> = {}): void {
+  useDocs(days, (c: Cfg) => {
+    c.settings.start = addD(EXAM_DAY_FROM, -28);
+    c.settings.studyPlans = [plan('m', 'Maths', exams.maths), plan('l', 'Law', exams.law ?? [])];
+    for (let w = 0; w < 7; w++)
+      c.schedule[w] = [
+        { id: `sm${w}`, s: '19:00', e: '20:00', label: 'Study', kind: 'study' },
+        { id: `sl${w}`, s: '20:00', e: '21:00', label: 'Study', kind: 'study', p: 'l' },
+      ];
+  });
+}
+const studyIds = (d: string): string[] =>
+  blocksFor(d)
+    .base.filter((b) => b.kind === 'study')
+    .map((b) => b.id);
+
+describe('an exam day', () => {
+  it('leaves the plan’s own study blocks off the day, and keeps the other plan’s', () => {
+    useExamPlan({ maths: [EXAM] });
+    const w = dow(EXAM);
+    expect(studyIds(EXAM)).toEqual([`sl${w}`]);
+    expect(studyIds(addD(EXAM, -1))).toEqual([`sm${dow(addD(EXAM, -1))}`, `sl${dow(addD(EXAM, -1))}`]);
+    expect(studyPlanned(EXAM)).toBe(60);
+    expect(studyItems(EXAM).map((x) => x.label)).toEqual(['Law']);
+  });
+  it('leaves them uncounted, so the day isn’t judged by them', () => {
+    useExamPlan({ maths: [EXAM], law: [EXAM] });
+    expect(studyIds(EXAM)).toEqual([]);
+    const before = dayCounts(addD(EXAM, -7)).sched.total;
+    expect(dayCounts(EXAM).sched.total).toBe(before - 2);
+  });
+  it('offers the timer nothing for that plan', () => {
+    useExamPlan({ maths: [EXAM], law: [EXAM] });
+    expect(nextStudyFor(EXAM, '')).toBeNull();
+  });
+  it('keeps a block already ticked that day, as it was done', () => {
+    const w = dow(EXAM);
+    useExamPlan({ maths: [EXAM] }, { [EXAM]: { t: { [`sm${w}`]: { k: 'study', m: 30 } } } as Day });
+    expect(studyIds(EXAM)).toContain(`sm${w}`);
+  });
+  it('days before EXAM_DAY_FROM read as they always did, and the rule starts on that day', () => {
+    const early = addD(EXAM_DAY_FROM, -1);
+    useExamPlan({ maths: [early] });
+    expect(studyIds(early)).toHaveLength(2);
+    expect(examsToday(early)).toEqual([]);
+    useExamPlan({ maths: [EXAM_DAY_FROM] });
+    expect(studyIds(EXAM_DAY_FROM)).toHaveLength(1);
+  });
+  it('a plan from before study plans (one exam in the settings) works the same way', () => {
+    useDocs({}, (c: Cfg) => {
+      c.settings.start = addD(EXAM_DAY_FROM, -28);
+      c.settings.exam = EXAM;
+      c.settings.studyMin = 5;
+      delete c.settings.studyPlans;
+      for (let w = 0; w < 7; w++)
+        c.schedule[w] = [{ id: `s${w}`, s: '19:00', e: '20:00', label: 'Study', kind: 'study' }];
+    });
+    expect(studyIds(EXAM)).toEqual([]);
+    expect(studyIds(addD(EXAM, 1))).toHaveLength(1);
+  });
+  it('study added to the day by hand (or moved there) still shows', () => {
+    useExamPlan(
+      { maths: [EXAM], law: [EXAM] },
+      {
+        [EXAM]: { extra: [{ id: 'x1', s: '10:00', e: '11:00', label: 'Study', kind: 'study', done: false }] } as Day,
+      },
+    );
+    expect(studyIds(EXAM)).toEqual([]);
+    expect(studyItems(EXAM).map((x) => x.id)).toEqual(['x1']);
+  });
+  it('names the exams of the day for Study, and none on other days', () => {
+    useExamPlan({ maths: [EXAM], law: [addD(EXAM, 1)] });
+    expect(examsToday(EXAM).map((x) => x.label)).toEqual(['Maths']);
+    expect(examsToday(addD(EXAM, -1))).toEqual([]);
+  });
+});

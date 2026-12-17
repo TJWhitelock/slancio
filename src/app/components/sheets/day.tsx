@@ -411,13 +411,13 @@ function StudyTime({ id, cur, full }: { id: string; cur: number; full: number })
 }
 
 /** Add to the day on screen (or every week), or to a weekday of the schedule when opened from the editor. */
-export function AddItemSheet({ weekday: day }: { weekday?: number }): ReactNode {
+export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?: true }): ReactNode {
   const fixed = day != null;
   const [label, setLabel] = useState(''),
     [s, setS] = useState(''),
     [e, setE] = useState(''),
     [m, setM] = useState('');
-  const [kind, setKind] = useState<Kind>('routine'),
+  const [kind, setKind] = useState<Kind>(study ? 'study' : 'routine'),
     [weekly, setWeekly] = useState(false);
   // Nothing from an area that is switched off: it wouldn't show.
   const kinds = (
