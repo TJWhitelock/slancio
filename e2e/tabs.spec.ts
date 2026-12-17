@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { pickBorn } from './pick.ts';
+import { pickBorn, pickTime } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -474,14 +474,14 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await fits('Study');
     },
     week: async () => {
-      await pick('Wake up', '07:00');
-      await pick('Go to bed', '23:00');
+      await pickTime(page, 'Wake up', '07:00');
+      await pickTime(page, 'Go to bed', '23:00');
       await pick('Do you work set hours?', 'Yes');
       await page
         .getByRole('group', { name: 'Days you could go to the gym' })
         .getByRole('button', { name: /^Mon/ })
         .click();
-      await pick('Gym time', '18:00');
+      await pickTime(page, 'Gym time', '18:00');
       await pick('Session length', '60 min');
       await fits('Your week');
       await pick('Do you work set hours?', 'No');
