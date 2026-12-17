@@ -409,15 +409,8 @@ function Feed(): ReactNode {
         Loading…
       </p>
     );
-  if (!f.length)
-    return (
-      <section className="card">
-        <small>
-          Workouts, study targets and exams from you and the people you follow show here, once they’re switched on in
-          What I share.
-        </small>
-      </section>
-    );
+  // Nothing yet: nothing shown (owner, 17 Dec: no placeholder words).
+  if (!f.length) return null;
   // One list, newest first: each post says its own day, so no Today / Earlier headings over them (combined review).
   return (
     <>
