@@ -816,6 +816,7 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 /* Reminders: the time goes under its switch, full width. */
 .row.ntf{flex-direction:column;align-items:stretch;gap:8px}
 .row.ntf .rowbtn{width:100%}
+.row.ntf .ntfsub{margin-top:var(--s2)}
 
 /* ---------- Today (design review mockup 1) ---------- */
 /* The week strip: seven days across the width, a letter over the date. The chosen day is an ink circle; today's date is

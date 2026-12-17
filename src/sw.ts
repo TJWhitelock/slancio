@@ -1,7 +1,7 @@
 // Offline helper. It keeps a copy of the app's own files so Slancio opens with no signal.
 // It never stores anyone's data: requests to /api/ always go straight to the server.
 /// <reference lib="webworker" />
-import { type Note, NOTES, PLAIN, workoutNote } from './shared/notes.ts';
+import { type Note, NOTES, PLAIN, studyNote, workoutNote } from './shared/notes.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -89,6 +89,10 @@ self.addEventListener('push', (e) => {
     if (v === 'w') {
       n = workoutNote(m?.a);
       kind = 'w';
+    } else if (v === 'y') {
+      // Before a study block (phase 3.2): "Study at 19:00".
+      n = studyNote(m?.a);
+      kind = 'y';
     } else if (typeof v === 'string' && Object.hasOwn(NOTES, v)) {
       n = NOTES[v] ?? n;
       kind = v;

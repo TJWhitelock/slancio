@@ -18,10 +18,16 @@ export type Reminders = {
   /** "Pause all" on this phone (phase 2, 16 Dec): nothing is sent here, Friends included, until it is switched off.
    *  The switches keep their settings meanwhile. */
   paused: boolean;
+  /** Phase 3.3: the morning reminder says so on a weigh-in day. */
+  weigh: boolean;
+  /** Phase 3.2: before study blocks: 0 at the start, 10 also 10 minutes before; null off. */
+  study: StudyLead | null;
 };
 export type Lead = 15 | 30 | 60;
 export const LEADS: readonly Lead[] = [15, 30, 60];
 export const leadOf = (v: unknown): Lead | null => (LEADS.includes(v as Lead) ? (v as Lead) : null);
+export type StudyLead = 0 | 10;
+export const studyOf = (v: unknown): StudyLead | null => (v === 0 || v === 10 ? v : null);
 /** A Friends switch: follow requests, kudos, comments. */
 export type FriendSwitch = 'r' | 'k' | 'c';
 /** The switches as sent: only r, k and c, once each, in that order. */
@@ -49,8 +55,17 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
 }
 /** Whether any reminder is switched on (paused or not). */
 export const anyOn = (r: Reminders): boolean =>
-  !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends || r.work);
-export const NONE: Reminders = { morning: null, evening: null, meals: {}, friends: '', work: null, paused: false };
+  !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends || r.work || r.study !== null);
+export const NONE: Reminders = {
+  morning: null,
+  evening: null,
+  meals: {},
+  friends: '',
+  work: null,
+  paused: false,
+  weigh: false,
+  study: null,
+};
 export type ReminderState =
   | { k: 'loading' }
   | { k: 'unsupported' } // this browser can't show web notifications
@@ -164,6 +179,8 @@ export async function loadReminders(): Promise<ReminderState> {
       friends: friendsOf(v.friends),
       work: leadOf(v.work),
       paused: v.paused === true,
+      weigh: v.weigh === true,
+      study: studyOf(v.study),
     };
   } catch {
     return { k: 'error' };
@@ -184,6 +201,8 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     friends: want.friends,
     work: want.work,
     paused: want.paused,
+    weigh: want.weigh,
+    study: want.study,
   });
   const kept = {
     morning: want.morning,
@@ -192,10 +211,12 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     friends: want.friends,
     work: want.work,
     paused: want.paused,
+    weigh: want.weigh,
+    study: want.study,
   };
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
   if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept }));
-  if (r.ok && (want.work || want.evening)) {
+  if (r.ok && (want.work || want.evening || want.study !== null)) {
     // Kept up to date from now on, in this visit too (review).
     watchSchedule();
     void sendSchedule(true);
@@ -321,6 +342,8 @@ export async function refreshReminders(): Promise<void> {
     friends: friendsOf(was.friends),
     work: leadOf(was.work),
     paused: was.paused === true,
+    weigh: was.weigh === true,
+    study: studyOf(was.study),
   };
   if (!anyOn(want)) return;
   try {
@@ -424,5 +447,7 @@ export function savedReminders(): Reminders {
     friends: friendsOf(was.friends),
     work: leadOf(was.work),
     paused: was.paused === true,
+    weigh: was.weigh === true,
+    study: studyOf(was.study),
   };
 }

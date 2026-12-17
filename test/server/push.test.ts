@@ -1,5 +1,6 @@
 // Reminders: where pushes may go, when they are due, that they are signed and encrypted correctly, and that each
 // person can only see and change their own phones.
+import { NOTES } from '../../src/shared/notes.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
@@ -326,6 +327,8 @@ describe('the reminders API', () => {
       friends: '',
       work: null,
       paused: false,
+      weigh: false,
+      study: null,
     });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
     // Someone else can't delete it, or send to it.
@@ -340,6 +343,8 @@ describe('the reminders API', () => {
       friends: '',
       work: null,
       paused: false,
+      weigh: false,
+      study: null,
     });
     // Its own person can.
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
@@ -381,6 +386,8 @@ describe('the reminders API', () => {
       friends: '',
       work: null,
       paused: false,
+      weigh: false,
+      study: null,
     });
     // An older app's save (no meals) keeps working, and clears them.
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
@@ -391,6 +398,8 @@ describe('the reminders API', () => {
       friends: '',
       work: null,
       paused: false,
+      weigh: false,
+      study: null,
     });
   });
   it('hands a phone over to whoever signs in on it next', async () => {
@@ -861,6 +870,100 @@ describe('before a workout (16 Dec, phase 1)', () => {
       ['2026-12-08', 'x'],
     ]);
     expect((await run('2026-12-08T21:35:00Z')).sent).toBe(1);
+  });
+  // Phase 3.3 (16 Dec): the morning reminder says "Weigh-in today." on a weigh-in day, only if this phone asked.
+  it('weigh-in day in the morning reminder: only with the switch on and a "g" day; kept when an older app leaves it out', async () => {
+    const kinds = () =>
+      (sqlite.prepare("SELECT k FROM sent WHERE user = 'alex@example.com' ORDER BY at").all() as { k: string }[]).map(
+        (r) => r.k,
+      );
+    await phone({ morning: '07:30', work: null, weigh: true });
+    await put([['2026-12-08', 'g']]);
+    expect((await run('2026-12-08T07:31:00Z')).sent).toBe(1);
+    // Not a weigh-in day: the plain morning.
+    expect((await run('2026-12-09T07:31:00Z')).sent).toBe(1);
+    expect(kinds()).toEqual(['mg', 'm']);
+    // The words: never a weight, a trend or a target.
+    expect(NOTES.mg).toEqual({ title: 'Good morning', body: 'Weigh-in today.' });
+    // An older app's save (no weigh field) keeps it; false turns it off; anything else is refused.
+    await phone({ morning: '07:30', work: null });
+    expect(
+      JSON.parse(
+        (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
+      ),
+    ).toMatchObject({ weigh: true });
+    await phone({ morning: '07:30', work: null, weigh: false });
+    await put([['2026-12-10', 'g']], 2000);
+    expect((await run('2026-12-10T07:31:00Z')).sent).toBe(1);
+    expect(kinds().at(-1)).toBe('m');
+    expect((await phone({ morning: '07:30', work: null, weigh: 'yes' })).status).toBe(400);
+    expect((await put([['2026-12-10T07:00', 'g']], 3000)).status).toBe(400);
+  });
+  // Phase 3.2 (16 Dec): before study blocks, at the start (it may go up to 10 minutes in), and 10 minutes before
+  // only if asked. A chosen time, so quiet hours don't hold it.
+  it('study reminders: at the start, and 10 minutes before when asked; each once; the bell names them', async () => {
+    const sentRows = () =>
+      (
+        sqlite.prepare("SELECT k, ref, a FROM sent WHERE user = 'alex@example.com' ORDER BY at").all() as {
+          k: string;
+          ref: string;
+          a: string;
+        }[]
+      ).filter((r) => r.k === 'y');
+    // Only study on: allowed (not "nothing on").
+    expect((await phone({ morning: null, work: null, study: 0 })).status).toBe(200);
+    await put([
+      ['2026-12-08T19:00', 'y'],
+      ['2026-12-09T19:00', 'y'],
+    ]);
+    expect((await run('2026-12-08T18:55:00Z')).sent).toBe(0);
+    expect((await run('2026-12-08T19:00:00Z')).sent).toBe(1);
+    expect((await run('2026-12-08T19:05:00Z')).sent).toBe(0);
+    expect(sent.at(-1)?.headers.get('TTL')).toBe('600');
+    // Also 10 minutes before: 18:50 to 18:59, then the start.
+    await phone({ morning: null, work: null, study: 10 });
+    expect((await run('2026-12-09T18:49:00Z')).sent).toBe(0);
+    expect((await run('2026-12-09T18:52:00Z')).sent).toBe(1);
+    expect((await run('2026-12-09T18:58:00Z')).sent).toBe(0);
+    expect((await run('2026-12-09T19:09:00Z')).sent).toBe(1);
+    expect((await run('2026-12-09T19:10:00Z')).sent).toBe(0);
+    expect(sentRows().map((r) => r.ref)).toEqual(['2026-12-08T19:00#s', '2026-12-09T19:00#b', '2026-12-09T19:00#s']);
+    const listed = JSON.parse((await call('/api/push/sent', { jwt: alex })).text) as { items: { title: string }[] };
+    expect(listed.items.map((x) => x.title)).toContain('Study at 19:00');
+    // Switched from 10 to 0 after the "10 before" went: the start still comes; from 0 to 10 after the start went, the
+    // earlier one never does.
+    await put([['2026-12-11T19:00', 'y']], 1500);
+    expect((await run('2026-12-11T18:52:00Z')).sent).toBe(1);
+    await phone({ morning: null, work: null, study: 0 });
+    expect((await run('2026-12-11T19:01:00Z')).sent).toBe(1);
+    await phone({ morning: null, work: null, study: 10 });
+    expect((await run('2026-12-11T18:59:00Z')).sent).toBe(0);
+    // A push service error gives it back for the next minute; a refusal keeps the claim.
+    await put([['2026-12-12T19:00', 'y']], 1600);
+    reply = 500;
+    expect((await run('2026-12-12T19:00:00Z')).failed).toBe(1);
+    reply = 201;
+    expect((await run('2026-12-12T19:01:00Z')).sent).toBe(1);
+    await put([['2026-12-13T19:00', 'y']], 1700);
+    reply = 400;
+    expect((await run('2026-12-13T19:00:00Z')).failed).toBe(1);
+    reply = 201;
+    expect((await run('2026-12-13T19:01:00Z')).sent).toBe(0);
+    // Ten or more minutes in, a block never sent for is left alone.
+    await put([['2026-12-10T19:00', 'y']], 2000);
+    expect((await run('2026-12-10T19:10:00Z')).sent).toBe(0);
+    // An older app's save keeps it; only 0, 10 or null; 'y' needs a time.
+    await phone({ morning: '07:30', work: null });
+    expect(
+      JSON.parse(
+        (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
+      ),
+    ).toMatchObject({ study: 10 });
+    expect((await phone({ morning: null, work: null, study: 5 })).status).toBe(400);
+    // Nothing on at all (study off or left out): refused, as before.
+    expect((await phone({ morning: null, work: null, study: null })).status).toBe(400);
+    expect((await phone({ morning: null, work: null })).status).toBe(400);
+    expect((await put([['2026-12-10', 'y']], 3000)).status).toBe(400);
   });
   it('an older app (no quiet marks) keeps its evening reminder at any time, as always', async () => {
     await phone({ evening: '22:30', work: null });

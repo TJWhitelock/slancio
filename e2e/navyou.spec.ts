@@ -89,8 +89,11 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
   }
   // It stays at the top as the page scrolls.
   await goTab(page, 'Today');
-  await page.evaluate(() => window.scrollTo(0, 500));
-  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(500);
+  // As far as the day's page goes, up to 500px (how long Today is depends on the real date: PR 79's run was short).
+  const to = await page.evaluate(() => Math.min(500, document.documentElement.scrollHeight - window.innerHeight));
+  expect(to).toBeGreaterThan(150);
+  await page.evaluate((y) => window.scrollTo(0, y), to);
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(to);
   expect((await box(page, '#app .topbar')).top).toBeCloseTo(0, 0);
   // Something brought into view (as the focus moving to it does) is not hidden under the bar.
   await page.locator('#yd-h').evaluate((e) => e.scrollIntoView());

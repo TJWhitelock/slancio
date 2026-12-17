@@ -4,20 +4,22 @@
 // - 'w' "YYYY-MM-DDTHH:MM": a workout (a gym block or a cardio session) with a time, not done yet.
 // - 'x' "YYYY-MM-DD": a day with something still owed (the evening reminder comes only then).
 // - 'o' "YYYY-MM-DD": a day off (F5, 16 Dec): no morning or meal reminders that day.
+// - 'y' "YYYY-MM-DDTHH:MM": a study block with a time, not done yet (phase 3.2), the first 3 of a day at most.
+// - 'g' "YYYY-MM-DD": a weigh-in day not yet weighed (phase 3.3): the morning reminder can say so.
 // - 'q' and 'u' "YYYY-MM-DDTHH:MM": each night's quiet hours, from and until (phase 3.4, 16 Dec): an hour before the
 //   Planner's "Go to bed" until its "Wake up" the next day, or 22:00 to 07:00 without them. No Friends notifications
 //   or evening check-in then; a time the person chose (a workout, the morning, a meal) still comes.
 // Nothing else: no names, no meals, no weights.
 import { addD, dow, today } from '../../shared/model/dates.ts';
 import { areaOn } from './areas.ts';
-import { planOn, timeline } from './dated.ts';
+import { planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
 import type { Reminders } from './notify.ts';
 import { wakeBed } from './setup.ts';
 
-export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'q' | 'u'];
+export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u'];
 /** How far ahead the schedule goes (Fable's review): two weeks, so a phone left closed for days still gets them. */
 export const DAYS_AHEAD = 14;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -25,6 +27,11 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** A workout row: a gym block from the plan or added for the day, or a cardio session. */
 const workout = (x: Item): boolean =>
   x.k === 'cardio' || (x.k === 'block' && x.b.kind === 'gym' && !x.skip) || (x.k === 'extra' && x.x.kind === 'gym');
+/** A study block: from the plan (not moved or skipped) or added for the day. */
+const studyRow = (x: Item): boolean =>
+  (x.k === 'block' && x.b.kind === 'study' && !x.skip) || (x.k === 'extra' && x.x.kind === 'study');
+/** At most this many study reminders' blocks a day (the agreed study rule), unless the person asks for more. */
+export const STUDY_PER_DAY = 3;
 /** Something that can be ticked, isn't yet, and is owed that day (markers and "nice to do" rows are never "left"; nor
  *  is a times-a-week habit, or a chosen-days one on another day: F1, 16 Dec, habits research). */
 const open = (x: Item, d: string): boolean =>
@@ -96,7 +103,17 @@ export function planSchedule(from: string = today()): Entry[] {
     }
     const items = timeline(d);
     if (items.some((x) => open(x, d))) out.push([d, 'x']);
+    if (items.some((x) => x.k === 'habit' && x.key === 'weigh' && !x.done)) out.push([d, 'g']);
     for (const x of items) if (workout(x) && 'done' in x && !x.done && TIME.test(x.t)) out.push([`${d}T${x.t}`, 'w']);
+    // The day's first 3 study blocks by time (ticking one doesn't bring a fourth in), only while study is tracked.
+    if (trackingOn(d).study) {
+      const first = items
+        .filter((x) => studyRow(x) && TIME.test(x.t))
+        .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0))
+        .slice(0, STUDY_PER_DAY);
+      for (const t of new Set(first.filter((x) => 'done' in x && !x.done).map((x) => x.t)))
+        out.push([`${d}T${t}`, 'y']);
+    }
   }
   return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 }
@@ -111,8 +128,12 @@ export function busiest(r: Reminders, sched: readonly Entry[], from: string = to
     const d = addD(from, i),
       off = sched.some(([at, k]) => k === 'o' && at === d),
       left = sched.some(([at, k]) => k === 'x' && at === d),
-      works = r.work ? sched.filter(([at, k]) => k === 'w' && at.startsWith(`${d}T`)).length : 0;
-    most = Math.max(most, (off ? 0 : (r.morning ? 1 : 0) + meals) + (r.evening && left ? 1 : 0) + works);
+      works = r.work ? sched.filter(([at, k]) => k === 'w' && at.startsWith(`${d}T`)).length : 0,
+      studies =
+        r.study === null
+          ? 0
+          : sched.filter(([at, k]) => k === 'y' && at.startsWith(`${d}T`)).length * (r.study ? 2 : 1);
+    most = Math.max(most, (off ? 0 : (r.morning ? 1 : 0) + meals) + (r.evening && left ? 1 : 0) + works + studies);
   }
   return most;
 }
