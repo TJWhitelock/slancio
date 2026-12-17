@@ -34,12 +34,12 @@ import { setYouChooser, YOU_VIEWS } from '../lib/subtabs.ts';
 import { seasonalOn } from '../lib/rewards.ts';
 import { adventDoors } from '../lib/seasons.ts';
 
-/** The profile row's line: the good weeks (and the run, from 2), or before the first, this week's score against a good
+/** The profile row's line: the good weeks (their total only: no run to keep up, study audit 17 Dec), or before the first, this week's score against a good
  *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. None for a week with nothing to score (no weekly
  *  target, follow-ups 14 Dec): it would wait for a first good week for ever. */
 function goodWeeksLine(): string {
   const gw = goodWeeksNow();
-  if (gw.total) return `${weeksText(gw.total)}${gw.inRow ? ` · ${gw.inRow} in a row` : ''}`;
+  if (gw.total) return weeksText(gw.total);
   const w = gw.thisWeek;
   if (!weekTargets(today()).some((x) => x.of > 0)) return '';
   return w.pct !== null && !w.paused
@@ -49,12 +49,12 @@ function goodWeeksLine(): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** The header's second line: followers, following (each opens Friends) and the run of good weeks. Only once a handle
- *  is chosen; before, the good weeks line as it was. */
+/** The header's second line: followers, following (each opens Friends) and the good weeks' total (no run: study
+ *  audit, 17 Dec). Only once a handle is chosen; before, the good weeks line as it was. */
 function Counts(): ReactNode {
   const gw = goodWeeksNow(),
     c = social.counts,
-    weeks = (gw.inRow ?? 0) >= 2 ? `${gw.inRow} good weeks in a row` : gw.total ? weeksText(gw.total) : '';
+    weeks = gw.total ? weeksText(gw.total) : '';
   const count = (n: number, one: string, many: string): ReactNode => (
     <button type="button" className="ycount" data-opener={`you-${many}`} onClick={() => go('more', 'friends')}>
       <b className="num">{n}</b> {n === 1 ? one : many}

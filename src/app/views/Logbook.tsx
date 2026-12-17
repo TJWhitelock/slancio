@@ -1,4 +1,4 @@
-// The good weeks (Phase J): a total that never drops, and "in a row" only from 2, gone quietly when a run ends. The
+// The good weeks (Phase J): a total that never drops (no run: study audit, 17 Dec). The
 // Logbook view went on 14 Dec (combined review): You is Progress | History, and the rare milestones are on Progress.
 // What is left here is shared by You: the good weeks, banking them, and the Advent calendar row's line.
 import { useEffect } from 'react';

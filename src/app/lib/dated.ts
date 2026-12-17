@@ -333,7 +333,7 @@ export function shownHabit<H extends { k: string; label: string; t?: unknown }>(
   return steps > 0 ? { ...h, label: `${steps.toLocaleString('en-GB')} steps` } : h;
 }
 /** habits.ts anyHabit, with the habits of the day's plan: frozen in the ledger once its plan is no longer kept (I-int
- *  r3: Today's streak counts a day with only a habit done, back into the days compacted). */
+ *  r3: a day with only a habit done counts as active on Progress, back into the days compacted). */
 export function anyHabit(rec: Day, d: string): boolean {
   const row = ledgerDay(cfg(), d);
   if (row) return row[11] === 1;

@@ -2,11 +2,11 @@
 // new plans), calories can be hidden, and quick protein adds and recent foods make logging food one tap.
 import { describe, expect, it } from 'vitest';
 import { _setDocsForTest, body } from '../../src/app/lib/docs.ts';
-import { addD, today } from '../../src/shared/model/dates.ts';
+import { addD } from '../../src/shared/model/dates.ts';
 import { summary } from '../../src/app/lib/progress.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
-import { dayCounts, ringParts, streak } from '../../src/app/lib/plan.ts';
+import { dayCounts, ringParts } from '../../src/app/lib/plan.ts';
 import { timeline } from '../../src/app/lib/today.ts';
 import { reminders, starterItems } from '../../src/app/lib/reminders.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
@@ -116,15 +116,5 @@ describe('Progress summary follows the switches', () => {
     body().meas.push({ d: MON, waist: 80, hips: 100 }, { d: to, waist: 78, hips: 99 });
     expect(summary(MON, to)).not.toMatch(/waist|hips/i);
     expect(summary(MON, to)).toMatch(/weight down/i);
-  });
-});
-
-describe('a weigh-in alone', () => {
-  it("doesn't make a day count as active (as before weigh-ins had their own switch)", () => {
-    const t = today(),
-      days: Record<string, Day> = {};
-    for (let i = 0; i < 5; i++) days[addD(t, -i)] = { w: 70 } as Day;
-    setup({ weight: true }, days);
-    expect(streak()).toBe(0);
   });
 });
