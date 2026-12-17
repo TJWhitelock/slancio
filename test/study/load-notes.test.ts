@@ -70,6 +70,25 @@ describe('load notes', () => {
       'note: 17 h of study a week, more than most part-time courses ask (about 16 h). A short push, or the plan for the long run?',
     ]);
   });
+  it('boundaries: above 16 and 20 hours, at 48 hours; work alone never brings the note; set-up ignores work', () => {
+    useDocs({}, work);
+    expect(texts({ planId: null, weekMins: 16 * 60, dayMins: null, alone: true })).toEqual([]);
+    expect(texts({ planId: null, weekMins: 20 * 60, dayMins: null, alone: true })[0]).toMatch(/^note: 20 h/);
+    expect(texts({ planId: null, weekMins: 8 * 60 - 1, dayMins: null })).toEqual([]);
+    expect(texts({ planId: null, weekMins: 0, dayMins: null })).toEqual([]);
+  });
+  it('a day’s study counts every daily plan that day', () => {
+    useDocs(
+      {},
+      base((c) => {
+        c.settings.work = { v: 1, mode: 'same', week: [null, NINE, NINE, NINE, NINE, NINE, null] } as WorkHours;
+        c.settings.studyPlans = [{ ...plan('a', 0), target: 'daily', days: [0, 120, 0, 0, 0, 0, 0] }];
+      }),
+    );
+    expect(texts({ planId: null, weekMins: 120, dayMins: [0, 120, 0, 0, 0, 0, 0] })).toEqual([
+      'warn: Over 3 hours of study on a work day.',
+    ]);
+  });
   it('a day’s study: work days at 2 and 3 hours, days without work at 5 and 7', () => {
     useDocs({}, work);
     const day = (mon: number, sat: number) => [0, mon, 0, 0, 0, 0, sat];

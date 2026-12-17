@@ -161,15 +161,18 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
         <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} />
       )}
       {/* Ranked list 5 (17 Dec): facts about the load, never a block; the plan saves whatever they say. */}
-      {loadNotes({
-        planId: was?.id ?? null,
-        weekMins: daily ? dayMins.reduce((n, m) => n + m, 0) : Math.round(hours * 60),
-        dayMins: daily ? dayMins : null,
-      }).map((n) => (
-        <p key={n.text} className={`callout${n.k === 'warn' ? ' warn' : ''}`} role="status">
-          {n.text}
-        </p>
-      ))}
+      <div className="loadnotes" aria-live="polite">
+        {loadNotes({
+          planId: was?.id ?? null,
+          weekMins: daily ? dayMins.reduce((n, m) => n + m, 0) : Math.round(hours * 60),
+          dayMins: daily ? dayMins : null,
+        }).map((n, i) => (
+          // Keyed by place, so a note survives typing; read out through the one polite region around them (review).
+          <p key={i} className={`callout${n.k === 'warn' ? ' warn' : ''}`}>
+            {n.text}
+          </p>
+        ))}
+      </div>
       {was ? (
         <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyPlan(was.id)}>
           Remove this plan

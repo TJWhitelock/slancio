@@ -129,6 +129,8 @@ button.chip::after{content:"";position:absolute;inset:-4px 0}
 /* Callout: one style for notes, hints and tips, on the neutral fill; warn on the warm one. */
 .callout{margin:0;background:var(--fill);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:var(--s2);font-size:var(--t-sub)}
 .callout.warn{background:var(--warn-soft)}
+.loadnotes{display:flex;flex-direction:column;gap:var(--s2)}
+.loadnotes:empty{display:none}
 .callout p{margin:0}
 .callout ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 /* Field: the label above, the box on the fill with no border; focused, a 2px ink edge inside it. */

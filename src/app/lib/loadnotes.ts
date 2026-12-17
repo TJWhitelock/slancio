@@ -7,8 +7,9 @@
 // - A day's study (a daily plan): on a work day above 2 hours a note, above 3 a warning; on a day without work above
 //   5 and 7.
 import { addD, dow, hm, today } from '../../shared/model/dates.ts';
-import { weeklyMins } from '../../shared/model/studyplans.ts';
-import { spanOf, workDay } from './planner.ts';
+import { dailyMins, weeklyMins } from '../../shared/model/studyplans.ts';
+import { shiftMins } from '../../shared/model/work.ts';
+import { workDay } from './planner.ts';
 import { plansOn } from './studyplans.ts';
 
 export interface LoadNote {
@@ -25,7 +26,8 @@ export const WEEK_NOTE = 16 * 60,
   FREEDAY_NOTE = 5 * 60,
   FREEDAY_WARN = 7 * 60;
 
-/** The coming 7 days' work (from `t`): minutes in all, and which weekdays have work. */
+/** The coming 7 days' work (from `t`): minutes in all, and which weekdays have work. A night shift counts on the day it
+ *  starts (Monday 22:00 to 06:00 makes Monday a work day, not Tuesday). */
 export function workAhead(t: string): { mins: number; days: Set<number> } {
   let mins = 0;
   const days = new Set<number>();
@@ -33,8 +35,7 @@ export function workAhead(t: string): { mins: number; days: Set<number> } {
     const d = addD(t, i),
       s = workDay(d).shift;
     if (!s) continue;
-    const x = spanOf(s.s, s.e);
-    mins += x.e - x.s;
+    mins += shiftMins(s);
     days.add(dow(d));
   }
   return { mins, days };
@@ -47,11 +48,8 @@ export function loadNotes(
   t = today(),
 ): LoadNote[] {
   // `alone`: the set-up flow, where this plan is the only one and work isn't known yet (Your week comes after).
-  const others = o.alone
-      ? 0
-      : plansOn(t)
-          .filter((p) => p.id !== o.planId)
-          .reduce((n, p) => n + weeklyMins(p), 0),
+  const rest = o.alone ? [] : plansOn(t).filter((p) => p.id !== o.planId),
+    others = rest.reduce((n, p) => n + weeklyMins(p), 0),
     study = others + o.weekMins,
     work = o.alone ? { mins: 0, days: new Set<number>() } : workAhead(t),
     both = study + work.mins,
@@ -66,10 +64,13 @@ export function loadNotes(
       k: 'note',
       text: `${hm(study)} of study a week, more than most part-time courses ask (about 16 h). A short push, or the plan for the long run?`,
     });
-  if (work.mins > 0 && both >= BOTH_FIRM)
+  // Only with some study in it: work alone never brings a note here (review).
+  if (study >= 60 && work.mins > 0 && both >= BOTH_FIRM)
     out.push({ k: 'warn', text: `With work, that’s ${hm(both)} a week. That’s a lot to keep up for long.` });
-  else if (work.mins > 0 && both >= BOTH_NOTE) out.push({ k: 'note', text: `With work, that’s ${hm(both)} a week.` });
-  const days = o.dayMins;
+  else if (study >= 60 && work.mins > 0 && both >= BOTH_NOTE)
+    out.push({ k: 'note', text: `With work, that’s ${hm(both)} a week.` });
+  // A day's study: this plan's, with the other daily plans' minutes that day added (review).
+  const days = o.dayMins?.map((m, d) => m + rest.reduce((n, p) => n + dailyMins(p, d), 0));
   if (days) {
     const worst = (onWork: boolean): number =>
       Math.max(0, ...days.map((m, d) => (work.days.has(d) === onWork ? m : 0)));
