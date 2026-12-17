@@ -176,7 +176,12 @@ describe('on screen', () => {
     expect(HABIT_STARTS.filter((x) => x.t === 'count').map((x) => x.l)).toEqual(['Steps', 'Water']);
     expect(HABIT_STARTS.filter((x) => x.t === 'mins')).toEqual([]);
     expect(HABIT_STARTS.find((x) => x.l === 'Steps')?.help).toBe('Your usual day plus 500 to 1,000 is a good start.');
-    expect(renderToStaticMarkup(createElement(HabitSheet, { k: null }))).not.toMatch(/value="(8|20|8000)"/);
+    const add = renderToStaticMarkup(createElement(HabitSheet, { k: null }));
+    expect(add).not.toMatch(/value="(8|20|8000)"/);
+    // Ranked list 9: the moment is asked for, optional; a habit to do, never one to stop.
+    expect(add).toContain('When will you do it? (optional)');
+    expect(HABIT_STARTS.map((x) => x.l)).toContain('Phone on charge');
+    expect(HABIT_STARTS.map((x) => x.l)).not.toContain('No phone in bed');
   });
   it('the sheet: ready-made starts only when adding, and When with its choices', () => {
     const add = renderToStaticMarkup(createElement(HabitSheet, { k: null }));

@@ -31,7 +31,8 @@ export const HABIT_STARTS: { l: string; t: HabitType; help?: string }[] = [
   { l: 'Read', t: 'tick' },
   { l: 'Meditate', t: 'tick' },
   { l: 'Walk', t: 'tick' },
-  { l: 'No phone in bed', t: 'tick' },
+  // Said as what to do, not what to stop (ranked list 9, 17 Dec, the habits research).
+  { l: 'Phone on charge', t: 'tick' },
 ];
 type WhenKind = 'day' | 'days' | 'times';
 const KINDS: { v: WhenKind; l: string }[] = [
@@ -96,7 +97,15 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
         </div>
       )}
       <Input label="Name" value={label} onChange={setLabel} max={60} />
-      <Input label="Note" value={sub} onChange={setSub} max={160} />
+      {/* Ranked list 9 (17 Dec): the habit's moment, optional, shown under its name (the habits research: an event or a
+          clock time, both fine; nothing pre-filled). */}
+      <Input
+        label="When will you do it? (optional)"
+        value={sub}
+        onChange={setSub}
+        max={160}
+        placeholder="e.g. after brushing teeth, or 7:30"
+      />
       <div className="q">
         <span className="ql" aria-hidden="true">
           How you log it
