@@ -23,9 +23,9 @@ import {
   watchReminders,
 } from '../../lib/notify.ts';
 import { openSheet, toast } from '../../lib/ui.ts';
-import { today } from '../../../shared/model/dates.ts';
+import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
-import { eveningStart } from '../../lib/remind.ts';
+import { eveningStart, hhmm, inQuiet, quietNight } from '../../lib/remind.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
 
@@ -119,6 +119,36 @@ function Row(p: {
       </button>
     </div>
   );
+}
+
+/** One note beside a time set in quiet hours (ranked list 4, 17 Dec): a time you chose still comes; the evening
+ *  check-in, the app's own, waits, so it says when to pick it before. */
+function QuietNote(p: { still: true } | { before: string; some: boolean }): ReactNode {
+  return (
+    <div className="row plain ntfnote">
+      <small>
+        {'still' in p
+          ? 'In quiet hours. It still comes.'
+          : p.some
+            ? `In quiet hours on some nights, so it won’t come then. Pick a time before ${p.before} to have it every night.`
+            : `In quiet hours, so it won’t come. Pick a time before ${p.before}.`}
+      </small>
+    </div>
+  );
+}
+/** The earliest start of a run of nights' quiet hours, as "HH:MM": a night starting after midnight counts as later. */
+function earliestStart(nights: readonly { from: string }[], first = nights[0]?.from.slice(0, 10) ?? ''): string {
+  let best = '';
+  let bestAt = Number.POSITIVE_INFINITY;
+  nights.forEach((q, i) => {
+    const day = addD(first, i),
+      m = Number(q.from.slice(11, 13)) * 60 + Number(q.from.slice(14, 16)) + (q.from.slice(0, 10) > day ? 1440 : 0);
+    if (m < bestAt) {
+      bestAt = m;
+      best = hhmm(q.from);
+    }
+  });
+  return best;
 }
 
 export function Notify(): ReactNode {
@@ -220,6 +250,12 @@ export function Notify(): ReactNode {
     ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...savedReminders() } : null,
     mainOn = ready ? (anyOn(ready) ? !ready.paused : open) : false,
     t = today(),
+    // Tonight's quiet hours (remind.ts quietNight), for the line under Quiet hours and the notes beside times.
+    quiet = quietNight(t),
+    // The coming 7 nights, as the server judges each day's evening check-in by that night (push.ts eveningQuiet).
+    nights = Array.from({ length: 7 }, (_, i) => quietNight(addD(t, i))),
+    quietOn = (v: string): number => nights.filter((q) => inQuiet(v, q)).length,
+    earliest = earliestStart(nights),
     track = trackingOn(t);
   return (
     <>
@@ -244,6 +280,21 @@ export function Notify(): ReactNode {
           </Group>
           {mainOn ? (
             <>
+              {/* Ranked list 4 (17 Dec): one quiet period for what the app sends, from an hour before bed (the
+                  wind-down) to waking. Not a switch: the app's own prompts never come at night. */}
+              <Group id="ntf-quiet" title="Quiet hours">
+                <div className="row plain ntfquiet">
+                  <span className="lbl">
+                    <span className="what num">
+                      Tonight {hhmm(quiet.from)} – {hhmm(quiet.until)}
+                    </span>
+                    <small>
+                      {quiet.planner ? 'An hour before bed until you wake, from Your week. ' : ''}
+                      Feed notifications and “Anything left to tick” don’t come then. Times you set yourself still come.
+                    </small>
+                  </span>
+                </div>
+              </Group>
               <Group id="ntf-today" title="Today">
                 <Row
                   id="ntf-morning"
@@ -273,6 +324,7 @@ export function Notify(): ReactNode {
                     flip={() => void save({ ...ready, weigh: !ready.weigh })}
                   />
                 ) : null}
+                {ready.morning && quietOn(ready.morning) ? <QuietNote still /> : null}
                 <Row
                   id="ntf-evening"
                   label="Anything left to tick"
@@ -290,6 +342,9 @@ export function Notify(): ReactNode {
                     />
                   ) : null}
                 </Row>
+                {ready.evening && quietOn(ready.evening) ? (
+                  <QuietNote before={earliest} some={quietOn(ready.evening) < nights.length} />
+                ) : null}
               </Group>
               <Group id="ntf-feed" title="Feed">
                 {FRIENDS.map((f) => {
@@ -328,7 +383,7 @@ export function Notify(): ReactNode {
               <Group id="ntf-nutrition" title="Nutrition">
                 {MEALS.map((m) => {
                   const at = ready.meals[m.k];
-                  return (
+                  return [
                     <Row
                       key={m.k}
                       id={`ntf-${m.k}`}
@@ -347,8 +402,9 @@ export function Notify(): ReactNode {
                           onChange={(v) => void save(withMeal(ready, m.k, v))}
                         />
                       ) : null}
-                    </Row>
-                  );
+                    </Row>,
+                    at && quietOn(at) ? <QuietNote key={`${m.k}-q`} still /> : null,
+                  ];
                 })}
               </Group>
               {track.study || ready.study !== null ? (
