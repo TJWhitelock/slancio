@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS push (
   paused   TEXT, -- "Pause all" on this phone: "1" sends it nothing until switched back on; NULL: as set
   weigh    TEXT, -- "1": the morning reminder says "Weigh-in today." on a weigh-in day (phase 3.3)
   study    TEXT, -- "0": a study block's start; "10": also 10 minutes before (phase 3.2); NULL: off
-  y_sent   TEXT -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
+  y_sent   TEXT, -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
+  discreet TEXT -- "1": this phone's notifications say only "Slancio" and a time (phase 4.2)
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 

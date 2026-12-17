@@ -20,6 +20,8 @@ export type Reminders = {
   paused: boolean;
   /** Phase 3.3: the morning reminder says so on a weigh-in day. */
   weigh: boolean;
+  /** Phase 4.2: notifications on this phone say only "Slancio" and a time. */
+  discreet: boolean;
   /** Phase 3.2: before study blocks: 0 at the start, 10 also 10 minutes before; null off. */
   study: StudyLead | null;
 };
@@ -64,6 +66,7 @@ export const NONE: Reminders = {
   work: null,
   paused: false,
   weigh: false,
+  discreet: false,
   study: null,
 };
 export type ReminderState =
@@ -181,6 +184,7 @@ export async function loadReminders(): Promise<ReminderState> {
       work: leadOf(v.work),
       paused: v.paused === true,
       weigh: v.weigh === true,
+      discreet: v.discreet === true,
       study: studyOf(v.study),
     };
   } catch {
@@ -203,6 +207,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     work: want.work,
     paused: want.paused,
     weigh: want.weigh,
+    discreet: want.discreet,
     study: want.study,
   });
   const kept = {
@@ -213,6 +218,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     work: want.work,
     paused: want.paused,
     weigh: want.weigh,
+    discreet: want.discreet,
     study: want.study,
   };
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
@@ -344,6 +350,7 @@ export async function refreshReminders(): Promise<void> {
     work: leadOf(was.work),
     paused: was.paused === true,
     weigh: was.weigh === true,
+    discreet: was.discreet === true,
     study: studyOf(was.study),
   };
   if (!anyOn(want)) return;
@@ -449,6 +456,7 @@ export function savedReminders(): Reminders {
     work: leadOf(was.work),
     paused: was.paused === true,
     weigh: was.weigh === true,
+    discreet: was.discreet === true,
     study: studyOf(was.study),
   };
 }

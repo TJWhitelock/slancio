@@ -53,7 +53,7 @@ export function Privacy(): ReactNode {
         </small>
         <h2>Reminders, if you switch them on</h2>
         <small>
-          For each phone: the reminder times, whether they are paused, whether the morning one mentions weigh-in day,
+          For each phone: the reminder times, whether they are paused, whether the morning one mentions weigh-in day, whether they are discreet,
           the phone's time zone, the dates reminders were last sent, and the address and encryption keys its push
           service (Apple, Google, Mozilla or Microsoft, depending on the phone) gave it for notifications. While any of
           your phones has notifications on: the dates and times of your workouts and study blocks for the next 14 days,

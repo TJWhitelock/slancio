@@ -543,3 +543,26 @@ test('more than five a day: a note to keep them all or choose; nothing is capped
   await expect(note).toHaveCount(0);
   await page.context().close();
 });
+
+// Phase 4.2 (17 Dec): Discreet on the lock screen, per phone: "Slancio" and at most a time. Sent and kept.
+test('discreet on the lock screen: shown once something is on, sent and kept', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifydiscreet@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const discreet = page.getByRole('switch', { name: 'Discreet on the lock screen' });
+  await expect(discreet).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  await expect(discreet).toHaveAttribute('aria-checked', 'false');
+  const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await discreet.click();
+  expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ discreet: true, morning: '07:30' });
+  expect((await discreet.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Discreet on the lock screen' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.context().close();
+});
