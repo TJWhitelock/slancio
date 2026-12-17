@@ -1,6 +1,6 @@
-// Settings: reminder notifications on this phone (reworked 17 Dec): one main switch, then one section per tab (Today,
-// Feed, Exercise, Nutrition, Study) styled as Settings, each reminder on one line with its time. The evening one comes
-// only on days with something left; study at the start of up to 3 blocks a day.
+// Settings › Notification settings (renamed from Reminders, owner, 17 Dec): one main switch, then one section per tab
+// (Today, Feed, Exercise, Nutrition, Study) styled as Settings, each on one line saying what it is, with its time. "Anything
+// left to tick" comes only on days with something left; study follows the plan, at the start of up to 3 blocks a day.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ChoiceField, TimeField } from '../../components/pickers.tsx';
 import {
@@ -14,11 +14,11 @@ import {
   MEAL_AT,
   type MealSlot,
   MORNING,
-  NONE,
   type Reminders,
   type ReminderState,
   type SaveResult,
   saveReminders,
+  savedReminders,
   testReminder,
   watchReminders,
 } from '../../lib/notify.ts';
@@ -30,13 +30,13 @@ import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
 
 const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
-  unsupported: 'This browser can’t show reminders. Try Slancio in Chrome, Edge, Firefox or Safari.',
-  nosw: 'Couldn’t start reminders on this phone. Reload Slancio and try again.',
-  install: 'On iPhone and iPad, reminders work once Slancio is on your Home Screen.',
-  'off-site': 'Reminders are not set up on this Slancio yet. The person who runs it can switch them on.',
+  unsupported: 'This browser can’t show notifications. Try Slancio in Chrome, Edge, Firefox or Safari.',
+  nosw: 'Couldn’t start notifications on this phone. Reload Slancio and try again.',
+  install: 'On iPhone and iPad, notifications work once Slancio is on your Home Screen.',
+  'off-site': 'Notifications are not set up on this Slancio yet. The person who runs it can switch them on.',
   blocked:
     'Notifications are switched off for Slancio on this phone. Allow them in your phone’s or browser’s settings for this site, then come back to this page.',
-  error: 'Couldn’t reach Slancio to check your reminders. Check your signal and try again.',
+  error: 'Couldn’t reach Slancio to check your notifications. Check your signal and try again.',
 };
 
 /** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
@@ -64,6 +64,11 @@ const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
   friends: friendsOf(on ? r.friends + k : r.friends.replace(k, '')),
 });
 const LEAD_ITEMS = LEADS.map((v) => ({ v: String(v) as `${Lead}`, l: `${v} min` }));
+/** Study follows the plan's blocks, so its choice is when, not a clock time (owner, 17 Dec). */
+const STUDY_ITEMS = [
+  { v: '0' as const, l: 'At the start' },
+  { v: '10' as const, l: 'Also 10 min before' },
+];
 
 /** How long the check may take before the page says it couldn't (combined review, 14 Dec: never stuck on checking). */
 const CHECK_MS = 10_000;
@@ -175,8 +180,8 @@ export function Notify(): ReactNode {
       if (last.current) setSt(last.current);
       toast(
         r.k === 'dismissed'
-          ? 'Notifications weren’t allowed, so reminders are still off. Switch one on to be asked again.'
-          : 'Couldn’t save your reminders. Check your signal and try again.',
+          ? 'Notifications weren’t allowed, so they’re still off. Switch one on to be asked again.'
+          : 'Couldn’t save your notifications. Check your signal and try again.',
       );
       return;
     }
@@ -186,11 +191,11 @@ export function Notify(): ReactNode {
       toast(
         r.paused !== wasOff
           ? r.paused
-            ? 'Reminders are off on this phone.'
-            : 'Reminders are on.'
+            ? 'Notifications are off on this phone.'
+            : 'Notifications are on.'
           : !anyOn(r)
             ? 'Nothing chosen yet.'
-            : 'Reminders saved.',
+            : 'Notifications saved.',
       );
     }
   };
@@ -203,33 +208,34 @@ export function Notify(): ReactNode {
       const p = await Notification.requestPermission();
       if (p === 'denied') return setSt({ k: 'blocked' });
       if (p !== 'granted') {
-        toast('Notifications weren’t allowed, so reminders are still off.');
+        toast('Notifications weren’t allowed, so they’re still off.');
         return;
       }
     }
     setOpen(true);
   };
-  // While checking, the reminders show at once, greyed and inert, so the page shows what it holds (combined review).
+  // While checking, the page shows what this phone last saved, inert, not greyed: no flash of "all off" before the real
+  // state (owner, 17 Dec; greyed "all off" from the combined review).
   const checking = st.k === 'loading',
-    ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...NONE } : null,
+    ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...savedReminders() } : null,
     mainOn = ready ? (anyOn(ready) ? !ready.paused : open) : false,
     t = today(),
     track = trackingOn(t);
   return (
     <>
-      <NavBar title="Reminders" />
-      {/* Said outside the greyed rows, so a screen reader hears it (polish review M1). */}
+      <NavBar title="Notification settings" />
+      {/* Said outside the inert rows, so a screen reader hears it (polish review M1); nothing shows on screen. */}
       {checking ? (
-        <p className="muted" role="status">
+        <p className="sr" role="status">
           Checking this phone…
         </p>
       ) : null}
       {ready ? (
-        <div className={`ntfpage${checking ? ' checking' : ''}`} aria-busy={checking} inert={checking}>
+        <div className="ntfpage" aria-busy={checking} inert={checking}>
           <Group id="ntf-main">
             <Row
               id="ntf-on"
-              label="Reminders on this phone"
+              label="Notifications on this phone"
               master
               on={mainOn}
               busy={busy}
@@ -241,8 +247,7 @@ export function Notify(): ReactNode {
               <Group id="ntf-today" title="Today">
                 <Row
                   id="ntf-morning"
-                  label="Morning"
-                  name="Morning reminder"
+                  label="Today’s plan"
                   on={!!ready.morning}
                   busy={busy}
                   flip={() => void save({ ...ready, morning: ready.morning ? null : MORNING })}
@@ -251,7 +256,7 @@ export function Notify(): ReactNode {
                     <TimeField
                       lazy
                       chip
-                      label="Morning reminder time"
+                      label="Today’s plan time"
                       value={ready.morning}
                       onChange={(v) => void save({ ...ready, morning: v })}
                     />
@@ -270,8 +275,7 @@ export function Notify(): ReactNode {
                 ) : null}
                 <Row
                   id="ntf-evening"
-                  label="Evening"
-                  name="Evening reminder"
+                  label="Anything left to tick"
                   on={!!ready.evening}
                   busy={busy}
                   flip={() => void save({ ...ready, evening: ready.evening ? null : eveningStart(t, EVENING) })}
@@ -280,7 +284,7 @@ export function Notify(): ReactNode {
                     <TimeField
                       lazy
                       chip
-                      label="Evening reminder time"
+                      label="Anything left to tick time"
                       value={ready.evening}
                       onChange={(v) => void save({ ...ready, evening: v })}
                     />
@@ -305,7 +309,7 @@ export function Notify(): ReactNode {
               <Group id="ntf-exercise" title="Exercise">
                 <Row
                   id="ntf-work"
-                  label="Before a workout"
+                  label="Before each workout"
                   on={!!ready.work}
                   busy={busy}
                   flip={() => void save({ ...ready, work: ready.work ? null : 15 })}
@@ -348,25 +352,26 @@ export function Notify(): ReactNode {
                 })}
               </Group>
               {track.study || ready.study !== null ? (
-                // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked.
+                // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked. One row with a chip
+                // (owner, 17 Dec): it follows the plan, so there is no clock time to pick.
                 <Group id="ntf-study" title="Study">
                   <Row
                     id="ntf-studyon"
-                    label="Before study"
+                    label="Each study block"
                     on={ready.study !== null}
                     busy={busy}
                     flip={() => void save({ ...ready, study: ready.study === null ? 0 : null })}
-                  />
-                  {ready.study !== null ? (
-                    <Row
-                      id="ntf-study10"
-                      label="Also 10 minutes before"
-                      sub
-                      on={ready.study === 10}
-                      busy={busy}
-                      flip={() => void save({ ...ready, study: ready.study === 10 ? 0 : 10 })}
-                    />
-                  ) : null}
+                  >
+                    {ready.study !== null ? (
+                      <ChoiceField
+                        chip
+                        label="When, for each study block"
+                        value={ready.study === 10 ? '10' : '0'}
+                        items={STUDY_ITEMS}
+                        onChange={(v) => void save({ ...ready, study: v === '10' ? 10 : 0 })}
+                      />
+                    ) : null}
+                  </Row>
                 </Group>
               ) : null}
               {anyOn(ready) ? (

@@ -145,8 +145,6 @@ export function TopBar(): ReactNode {
       </h1>
       {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen, not paused). */}
       {tab === 'feed' && social.loaded && social.me && !social.paused ? <FindButton /> : null}
-      {/* The bell on every tab (owner, 16 Dec): Friends, reminders sent and notices from Slancio, in one place. */}
-      <Bell />
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"
@@ -162,6 +160,9 @@ export function TopBar(): ReactNode {
           {s.dot ? <span className="tbdot" aria-hidden="true" /> : null}
         </button>
       ))}
+      {/* The bell on Home only, the last button (owner, 17 Dec; on every tab from 16 Dec): Friends, reminders sent and
+          notices from Slancio, in one place. */}
+      {tab === 'today' || tab === 'feed' ? <Bell /> : null}
     </header>
   );
 }

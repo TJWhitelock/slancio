@@ -56,7 +56,7 @@ export function FindButton(): ReactNode {
   );
 }
 
-/** The bell on every tab's top bar: to Notifications, with a dot (and its words) only while something a person did is
+/** The bell on Home's top bar (Today and Feed, the last button, 17 Dec): to Notifications, with a dot (and its words) only while something a person did is
  *  new (a request, kudos, a comment). Reminders already came as notifications, and a dot for the Advent door would be
  *  the kind of pull the research says to avoid (phase 2 plan, owner's choice 16 Dec). */
 export function Bell(): ReactNode {

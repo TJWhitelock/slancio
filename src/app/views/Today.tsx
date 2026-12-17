@@ -336,7 +336,7 @@ function RemindOffer(): ReactNode {
       <h2 className="title2" id="td-remind">
         Want a reminder before your next workout?
       </h2>
-      <small>“Workout at 18:00”, 15 minutes before. Change it in Reminders.</small>
+      <small>“Workout at 18:00”, 15 minutes before. Change it in Notification settings.</small>
       <div className="btns">
         <button
           type="button"
@@ -351,7 +351,7 @@ function RemindOffer(): ReactNode {
                 ? 'Reminder on. You’ll get it 15 minutes before each workout.'
                 : r === 'blocked'
                   ? 'Notifications are switched off for Slancio. Allow them in your settings, then try again.'
-                  : 'Couldn’t turn it on. Try again in Reminders.',
+                  : 'Couldn’t turn it on. Try again in Notification settings.',
             );
           }}
         >

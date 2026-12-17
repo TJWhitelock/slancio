@@ -109,7 +109,7 @@ test('old Settings addresses still open their pages, and the new pages have addr
     ['#more/meals', 'Meals'],
     ['#more/mealprefs', 'Meal preferences'],
     ['#more/look', 'Habits'],
-    ['#more/notify', 'Reminders'],
+    ['#more/notify', 'Notification settings'],
     ['#more/appearance', 'Appearance'],
     ['#more/weights', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],

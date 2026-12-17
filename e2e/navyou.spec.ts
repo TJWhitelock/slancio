@@ -77,8 +77,8 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     expect(b.h, name).toBeGreaterThanOrEqual(50);
     expect(b.h, name).toBeLessThanOrEqual(54);
     const btns = bar(page).getByRole('button');
-    // The bell first, on every tab (16 Dec), then the segment's shortcuts.
-    const all = ['Notifications', ...labels];
+    // The segment's shortcuts, then the bell last on Home only (Today and Feed, 17 Dec).
+    const all = name === 'Today' || name === 'Feed' ? [...labels, 'Notifications'] : [...labels];
     await expect(btns, name).toHaveCount(all.length);
     for (const [i, l] of all.entries()) {
       await expect(btns.nth(i)).toHaveAttribute('aria-label', l);

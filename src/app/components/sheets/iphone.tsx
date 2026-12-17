@@ -52,7 +52,7 @@ const STEPS: { title: string; text: string; pic: ReactNode }[] = [
   },
   {
     title: 'Open from your Home Screen',
-    text: 'Open Slancio from its icon on your Home Screen, then come back to Settings and Reminders to switch them on.',
+    text: 'Open Slancio from its icon on your Home Screen, then come back to Settings and Notification settings to switch them on.',
     pic: (
       <svg viewBox="0 0 280 150" aria-hidden="true" className="ipic">
         <rect x="0" y="0" width="280" height="150" rx="14" className="ip-bg" />

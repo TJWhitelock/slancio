@@ -117,8 +117,9 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
     } as const;
     for (const [tab, labels] of Object.entries(want)) {
       setUi({ tab: tab as keyof typeof want });
-      // The bell first, on every tab (16 Dec).
-      expect(shortcuts(html('TopBar')), tab).toEqual(['Notifications', ...labels]);
+      // The bell last, on Home only (Today and Feed, 17 Dec).
+      const home = tab === 'today' || tab === 'feed';
+      expect(shortcuts(html('TopBar')), tab).toEqual(home ? [...labels, 'Notifications'] : [...labels]);
     }
   });
 });

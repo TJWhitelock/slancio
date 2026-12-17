@@ -622,7 +622,7 @@ describe('Settings: one row per area, each opening one page with all its setting
       ['Your name', 'Not set'],
     ])
       expect(h, row).toMatch(new RegExp(`>${row}</span></span><span class="val num">${value}<`));
-    for (const x of ['Reminders', 'Add to Calendar', 'Backup, export and delete', 'Privacy', 'Sign out'])
+    for (const x of ['Notification settings', 'Add to Calendar', 'Backup, export and delete', 'Privacy', 'Sign out'])
       expect(h, x).toContain(`>${x}<`);
     // Seasonal fun is no longer a switch (festive mode, 15 Dec).
     expect(h).not.toContain('Seasonal fun');

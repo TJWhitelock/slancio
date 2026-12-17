@@ -233,7 +233,7 @@ export const PAGES: Record<string, string> = {
   mealplan: 'Meal ideas',
   shopping: 'Shopping list',
   habits: 'Habits',
-  notify: 'Reminders',
+  notify: 'Notification settings',
   data: 'Backup, export and delete',
   privacy: 'Privacy',
   guide: 'The plan in one page',
