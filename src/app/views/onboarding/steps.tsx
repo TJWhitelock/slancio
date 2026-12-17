@@ -8,6 +8,7 @@ import { toast } from '../../lib/ui.ts';
 import { Num, Suggest } from './fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { cfg } from '../../lib/docs.ts';
+import { kcalCheck } from '../../lib/kcalfloor.ts';
 import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
@@ -81,7 +82,8 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
       <Suggest
         kcal={a.track.kcal}
         onUse={(v) => {
-          setA((o) => ({ ...o, ...v }));
+          // The calculator's own answer needs no "Use anyway?" (calorie floors, 17 Dec).
+          setA((o) => ({ ...o, ...v, kcalOk: v.kcal }));
           setUsed(true);
           toast('Targets filled in. You can still change them.');
         }}
@@ -104,7 +106,16 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
       {own ? (
         <div className="grid2">
           {a.track.kcal ? (
-            <Num label="Calories a day" value={a.kcal} onChange={(v) => set('kcal', v)} max={20000} />
+            <Num
+              label="Calories a day"
+              value={a.kcal}
+              onChange={(v) => set('kcal', v)}
+              max={20000}
+              invalid={
+                a.kcal !== cfg().settings.kcal && a.kcal >= 100 && kcalCheck(a.kcal, cfg().settings.sex) === 'stop'
+              }
+              describedBy="su-kcal-floor"
+            />
           ) : null}
           <Num label="Protein a day (g)" value={a.protein} onChange={(v) => set('protein', v)} max={1000} />
           <Num label="Carbs a day (g)" value={a.carbs} onChange={(v) => set('carbs', v)} max={2000} />

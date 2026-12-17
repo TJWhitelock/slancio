@@ -45,7 +45,10 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
     const m = NUMS[k],
       // Calories (17 Dec): refused under the floor, Save off; under the lowest suggested, asked in place of Save.
       n = num(v),
-      floor = k === 'kcal' && n != null ? kcalCheck(n, s.sex) : 'ok';
+      // The target the plan has now, left as it is, is never asked about again (review).
+      floor = k === 'kcal' && n != null && n !== s.kcal ? kcalCheck(n, s.sex) : 'ok',
+      // Said only once three digits are typed, so typing "2000" doesn't announce "2" (review).
+      say = n != null && n >= 100;
     return (
       <SheetPage
         title={m.t()}
@@ -76,18 +79,27 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
           onChange={setV}
           step={m.step}
           id={`set-${k}-box`}
-          invalid={floor === 'stop'}
+          invalid={floor === 'stop' && say}
           describedBy={floor === 'ok' ? undefined : 'set-kcal-floor'}
         />
-        {floor === 'stop' ? (
-          <p className="err" id="set-kcal-floor" role="status">
-            {kcalStopText(s.sex)}
+        {k === 'kcal' ? (
+          // One live region, always there; filled when there is something to say.
+          <p
+            id="set-kcal-floor"
+            role="status"
+            className={floor === 'stop' && say ? 'err' : floor === 'check' && say ? undefined : 'sr'}
+          >
+            {!say || n == null
+              ? ''
+              : floor === 'stop'
+                ? kcalStopText(s.sex)
+                : floor === 'check'
+                  ? kcalCheckText(n, s.sex)
+                  : ''}
           </p>
-        ) : floor === 'check' && n != null ? (
+        ) : null}
+        {floor === 'check' && say && n != null ? (
           <div className="kcalask">
-            <p id="set-kcal-floor" role="status">
-              {kcalCheckText(n, s.sex)}
-            </p>
             <div className="acts">
               <button
                 type="button"

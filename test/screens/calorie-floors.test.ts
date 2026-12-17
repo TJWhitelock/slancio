@@ -13,6 +13,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { kcalCheck, kcalCheckText, kcalFloor, kcalInUse, kcalStopText } from '../../src/app/lib/kcalfloor.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
+import { suggestTargets } from '../../src/app/lib/setup.ts';
 import { today } from '../../src/shared/model/dates.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
@@ -105,19 +106,15 @@ describe('Settings → Calories a day', () => {
     plan.setNumSetting('protein', '20');
     expect(cfg().settings.protein).toBe(20);
   });
-  it('the sheet: under the floor says so and Save is off; under the check asks, with Change it and Use', () => {
-    as('female', 1000);
-    let h = html('SettingSheet', { k: 'kcal' });
-    expect(text(h)).toContain('Slancio won’t set a target under 1,200 kcal a day.');
-    expect(h).toMatch(/aria-invalid="true"/);
-    as('female', 1300);
-    h = html('SettingSheet', { k: 'kcal' });
-    expect(text(h)).toContain('That’s under 1,400, the lowest Slancio suggests. Use 1,300 anyway?');
-    expect(h).toMatch(/>Change it</);
-    expect(h).toMatch(/>Use 1,300</);
-    as('female', 1800);
-    h = html('SettingSheet', { k: 'kcal' });
-    expect(text(h)).not.toMatch(/won’t set|lowest Slancio suggests/);
+  it('the sheet opened on the target the plan already has: not asked about or refused again (typing: e2e)', () => {
+    for (const kcal of [1000, 1300, 1800]) {
+      as('female', kcal);
+      const h = html('SettingSheet', { k: 'kcal' });
+      expect(text(h)).not.toMatch(/won’t set|lowest Slancio suggests/);
+      expect(h).not.toMatch(/aria-invalid="true"/);
+      // The live region is there, empty, ready for what is typed.
+      expect(h).toMatch(/<p id="set-kcal-floor" role="status" class="sr"><\/p>/);
+    }
   });
 });
 
@@ -136,6 +133,32 @@ describe('a target under the floor already in the plan (an older app, a file, a 
     const c = structuredClone(cfg());
     c.settings.kcal = 900;
     expect(cleanCfg(c).settings.kcal).toBe(900);
+  });
+});
+
+describe('the calculator', () => {
+  it('never answers under the floor, whatever the person: a small 70-year-old woman holding steady gets 1,200', () => {
+    const r = suggestTargets({ sex: 'female', age: 70, height: 150, weight: 45, activity: 'low', aim: 'keep' });
+    expect(r?.kcal).toBe(1200);
+    const u = suggestTargets({ sex: 'unsaid', age: 70, height: 150, weight: 45, activity: 'low', aim: 'lose' });
+    expect(u?.kcal).toBeGreaterThanOrEqual(1500);
+    // Its answer goes through set-up without "Use anyway?".
+    const d = {
+      ...F.dietDraft(),
+      diet: 'any' as const,
+      allergens: [],
+      food: 'meals' as const,
+      targets: 'calc' as const,
+      age: 70,
+      height: 150,
+      weight: 45,
+      activity: 'low' as const,
+      aim: 'keep' as const,
+      weigh: 'never' as const,
+    };
+    expect(F.dietProblem(d)).toBeNull();
+    expect(F.saveArea('diet', d)).toBeNull();
+    expect(cfg().settings.kcal).toBe(1200);
   });
 });
 
@@ -169,7 +192,11 @@ describe('set-up', () => {
     expect(ask({ kcal: 1300 })).toContain('Use 1,300');
     expect(ask({ kcal: 1300, ok: 1300 }).trim()).toBe('');
     expect(ask({ kcal: 1300, kept: 1300 }).trim()).toBe('');
+    expect(ask({ kcal: 900, kept: 900 }).trim()).toBe('');
     expect(ask({ kcal: 1800 }).trim()).toBe('');
+    // Nothing said while the first digits are typed.
+    expect(ask({ kcal: 2 }).trim()).toBe('');
+    expect(ask({ kcal: 20 }).trim()).toBe('');
   });
   it('the area set-up card ("Set my own numbers"): the same', () => {
     const a = answersNow();

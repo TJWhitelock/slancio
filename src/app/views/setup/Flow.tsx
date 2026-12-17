@@ -22,6 +22,7 @@ import { DateField, TimeField } from '../../components/pickers.tsx';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
+import { kcalCheck, kcalInUse } from '../../lib/kcalfloor.ts';
 import { Part } from '../onboarding/steps.tsx';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
@@ -334,6 +335,8 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
             blank
             onChange={(v) => set({ ...d, kcal: Math.round(v) })}
             max={20000}
+            invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex) === 'stop' && (d.kcal ?? 0) >= 100}
+            describedBy="fl-kcal-floor"
           />
           <Num
             label="Protein (g)"
@@ -563,8 +566,11 @@ function summary(area: SetupArea): string {
     const id = exerciseOf(cfg()).plan?.split?.id;
     return `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · ${id && id !== 'own' ? SPLITS[id].name : 'Your own'}`;
   }
-  if (area === 'diet')
-    return `${dietLabel(s.diet ?? 'any')} · ${s.kcal || s.protein ? `${s.kcal ? `${s.kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein` : 'No targets'}`;
+  if (area === 'diet') {
+    // A target under the floor is kept but not in use (calorie floors, 17 Dec), so it isn't shown as one.
+    const kcal = kcalInUse(s.kcal, s.sex);
+    return `${dietLabel(s.diet ?? 'any')} · ${kcal || s.protein ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein` : 'No targets'}`;
+  }
   if (area === 'study') {
     const p = studyPlans()[0];
     const hm = p ? `${Math.floor(p.week / 60)} h${p.week % 60 ? ` ${p.week % 60}` : ''}` : '';
