@@ -53,7 +53,7 @@ test('the exam fortnight eases training, adds no study, is asked about once, and
   // Ranked list 1 (17 Dec): nothing is added to study, and easing is an offer. This plan eased before it was one, so
   // Study asks whether to keep it.
   const plans = page.getByRole('region', { name: 'Plans', exact: true }),
-    offer = plans.getByRole('region', { name: 'Ease training before the exam?' });
+    offer = plans.getByRole('group', { name: 'Ease training before the exam?' });
   await expect(plans).not.toContainText('more study');
   await expect(offer).toContainText('Nothing extra goes to study. Easing is on at the moment.');
   await expect(await youStudy(page)).toContainText('of 5 h');

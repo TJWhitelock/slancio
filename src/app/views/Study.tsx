@@ -162,27 +162,25 @@ function TaperOfferCard(): ReactNode {
   const o = taperOffer();
   if (!o) return null;
   return (
-    <section className="card" aria-labelledby="st-taper">
-      <h2 className="title2" id="st-taper">
-        Ease training before the exam?
-      </h2>
+    <div className="callout" role="group" aria-labelledby="st-taper">
+      <b id="st-taper">Ease training before the exam?</b>
       <small className="num">
         {o.label} · {fmtD(o.date)}
       </small>
-      <p className="m0">
+      <p>
         For the last 2 weeks: one gym session fewer a week and a set fewer of each, same weights. Nothing extra goes to
         study.{o.many ? ' This covers all your exams.' : ''}
         {o.on ? ' Easing is on at the moment.' : ''}
       </p>
       <div className="btns">
-        <button type="button" className="btn" onClick={() => A.answerTaper(o, true)}>
+        <button type="button" className="btn sm" onClick={() => A.answerTaper(o, true)}>
           {o.on ? 'Keep easing' : 'Ease'}
         </button>
-        <button type="button" className="btn tonal" onClick={() => A.answerTaper(o, false)}>
+        <button type="button" className="btn sm tonal" onClick={() => A.answerTaper(o, false)}>
           {o.on ? 'Train as normal' : 'Keep as it is'}
         </button>
       </div>
-    </section>
+    </div>
   );
 }
 
