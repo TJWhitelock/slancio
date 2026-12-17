@@ -119,11 +119,12 @@ describe('Friends: Feed | People', () => {
     expect(t).toContain('Workouts, study targets and exams from you and the people you follow show here');
     expect(t).not.toContain('Following');
   });
-  it('Friends: the people only, with no Feed | People tabs (the feed is on Home now)', () => {
+  it('Friends: the people only, in Following | Followers tabs; no posts (the feed is on Home now)', () => {
     _setSocialForTest({ ...BASE, feed: [] });
     const h = html('FriendsPage'),
       t = text(h);
-    expect(h).not.toMatch(/role="tablist"/);
+    expect(h).toMatch(/role="tablist" aria-label="Friends"/);
+    expect(h).not.toMatch(/role="tab"[^>]*>(Feed|People)</);
     expect(t).toContain('Following');
     expect(t).not.toContain('Workouts, study targets and exams');
   });
@@ -137,7 +138,10 @@ describe('Friends: Feed | People', () => {
     const h = html('FeedTab');
     expect(h).toContain('Approve Jo');
     expect(h.indexOf('Approve Jo')).toBeLessThan(h.indexOf('Lower A'));
+    // On Friends, on the Followers tab (17 Dec).
+    setUi({ friendsView: 'followers' });
     expect(html('FriendsPage')).toContain('Approve Jo');
+    setUi({ friendsView: 'following' });
   });
   it('the feed as one list, newest first, with labelled Kudos and Comment on each post (no day headings, 14 Dec)', () => {
     _setSocialForTest({

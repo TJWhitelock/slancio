@@ -12,7 +12,7 @@ import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
 import { displayName, fullName } from '../lib/areas.ts';
 import { Face } from '../components/Face.tsx';
-import { go, openDay, openSheet, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
+import { go, openDay, openFriends, openSheet, openWeekPage, setUi, setYouView, ui, type YouView } from '../lib/ui.ts';
 import { DAY, refocusThen } from '../components/TopBar.tsx';
 import { activityWeeks, type ActivityItem, workoutCount } from '../lib/activity.ts';
 import { myPic, social } from '../lib/social.ts';
@@ -55,8 +55,9 @@ function Counts(): ReactNode {
   const gw = goodWeeksNow(),
     c = social.counts,
     weeks = gw.total ? weeksText(gw.total) : '';
-  const count = (n: number, one: string, many: string): ReactNode => (
-    <button type="button" className="ycount" data-opener={`you-${many}`} onClick={() => go('more', 'friends')}>
+  // Each opens Friends on its own tab (owner, 17 Dec).
+  const count = (n: number, one: string, many: 'followers' | 'following'): ReactNode => (
+    <button type="button" className="ycount" data-opener={`you-${many}`} onClick={() => openFriends(many)}>
       <b className="num">{n}</b> {n === 1 ? one : many}
     </button>
   );

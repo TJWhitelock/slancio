@@ -3,7 +3,18 @@ import { addD, dayName, dow, fmtD, pd, today, wkStart } from '../../shared/model
 import { dayCounts } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
-import { claimFocus, go, GROUP_TITLES, groupOf, openSheet, openWeekPage, setUi, type TabName, ui } from '../lib/ui.ts';
+import {
+  claimFocus,
+  go,
+  GROUP_TITLES,
+  groupOf,
+  openFriends,
+  openSheet,
+  openWeekPage,
+  setUi,
+  type TabName,
+  ui,
+} from '../lib/ui.ts';
 import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { suggestionsOn } from '../lib/diet.ts';
@@ -106,7 +117,7 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       // second button; before one, Friends is the way in.
       return social.loaded && social.me && !social.paused
         ? []
-        : [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => go('more', 'friends') }];
+        : [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => openFriends('following') }];
     case 'you':
       return [{ label: 'Settings', icon: <Gear />, opener: 'tb-settings', go: () => go('more') }];
   }

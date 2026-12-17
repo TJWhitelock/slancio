@@ -52,6 +52,7 @@ beforeAll(async () => {
   await load('components/icons.tsx', 'Gear');
   await load('views/Friends.tsx', 'FriendsPage');
   await load('views/Friends.tsx', 'FriendPage');
+  await load('views/settings/index.tsx', 'More');
   await load('components/sheets/social.tsx', 'ShareSheet');
   await load('components/sheets/social.tsx', 'SocialSettingsSheet');
 });
@@ -393,7 +394,7 @@ const NONE: SocialState = {
 describe('the pages', () => {
   it('Friends: each person you follow with their line, tapping opens their profile', () => {
     _setSocialForTest({ ...NONE, cards: { sam_p: CARD, kim_r: null } });
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    setUi({ tab: 'today', settings: true, morePage: 'friends', friendsView: 'following' });
     const h = html('FriendsPage'),
       t = text(h);
     expect(t).toContain('3 workouts this week · study target hit · protein target hit 4 days');
@@ -529,9 +530,19 @@ describe('the settings icon', () => {
     expect((d.match(/a2 2/g) ?? []).length).toBeGreaterThanOrEqual(16);
     expect(d).not.toContain('M12 2v3');
   });
-  it('keeps its buttons’ names: Settings on You, Friends settings on Friends', () => {
+  it('Friends has no gear (owner, 17 Dec): its settings are a row on Settings, once there is a handle', () => {
     _setSocialForTest({ ...NONE });
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(html('FriendsPage')).toMatch(/aria-label="Friends settings"[^>]*>\s*<svg class="ic" viewBox="0 0 24 24"/);
+    expect(html('FriendsPage')).not.toContain('aria-label="Friends settings"');
+    // Settings: a Friends row with the handle, opening Friends settings.
+    setUi({ tab: 'you', settings: true, morePage: null });
+    expect(text(html('More'))).toMatch(/Friends @alex_k/);
+    // None before Friends has loaded, without a handle, or while Friends is paused.
+    _setSocialForTest({ ...NONE, loaded: false });
+    expect(text(html('More'))).not.toMatch(/Friends @/);
+    _setSocialForTest({ ...NONE, me: null });
+    expect(text(html('More'))).not.toMatch(/Friends @/);
+    _setSocialForTest({ ...NONE, paused: { until: Date.now() + 86_400_000 } });
+    expect(text(html('More'))).not.toMatch(/Friends @/);
   });
 });

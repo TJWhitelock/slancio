@@ -2,7 +2,7 @@
 // their weekly card and a search box (Find people's page went, 14 Dec); and someone's profile (#friends/p/<handle>): before you follow them,
 // their name and Request to follow; once they approve you, their week as they choose to share it (stage 2). People
 // find each other by name or @handle and ask to follow; each one is approved.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Face } from '../components/Face.tsx';
 import {
   addComment,
@@ -29,12 +29,22 @@ import {
 import { cardRows, summaryLine, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
 import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
-import { claimFocus, go, openFriend, openPost, openSheet, toast, ui } from '../lib/ui.ts';
+import {
+  claimFocus,
+  type FriendsView,
+  go,
+  openFriend,
+  openFriends,
+  openPost,
+  openSheet,
+  toast,
+  ui,
+} from '../lib/ui.ts';
 import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
 import { KeptCard, keptDate } from '../components/KeptCard.tsx';
-import { Bubble, Clock, Gear, Kudos, Search } from '../components/icons.tsx';
+import { Bubble, Clock, Kudos, Search } from '../components/icons.tsx';
 import { cachedSent, loadSent, type SentItem, sentWhen } from '../lib/notify.ts';
 import { adventNotice } from './Advent.tsx';
 import { MoreIcon } from '../components/ui.tsx';
@@ -221,28 +231,67 @@ export function FeedTab(): ReactNode {
   );
 }
 
+/** Friends' two tabs (owner, 17 Dec): real tabs, the arrow keys, Home and End moving between them, as You's do. */
+const FRIENDS_VIEWS: { v: FriendsView; l: string }[] = [
+  { v: 'following', l: 'Following' },
+  { v: 'followers', l: 'Followers' },
+];
+function FriendsTabs(): ReactNode {
+  const at = FRIENDS_VIEWS.findIndex((x) => x.v === ui.friendsView);
+  const choose = (v: FriendsView): void => {
+    openFriends(v);
+    document.getElementById(`frtab-${v}`)?.focus({ preventScroll: true });
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    const n = FRIENDS_VIEWS.length,
+      i =
+        e.key === 'ArrowRight'
+          ? (at + 1) % n
+          : e.key === 'ArrowLeft'
+            ? (at + n - 1) % n
+            : e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? n - 1
+                : -1;
+    if (i < 0) return;
+    e.preventDefault();
+    choose(FRIENDS_VIEWS[i]?.v ?? 'following');
+  };
+  return (
+    <div className="frtabs" role="tablist" aria-label="Friends" onKeyDown={onKey}>
+      {FRIENDS_VIEWS.map((x) => {
+        const on = x.v === ui.friendsView;
+        return (
+          <button
+            type="button"
+            key={x.v}
+            id={`frtab-${x.v}`}
+            role="tab"
+            aria-selected={on}
+            aria-controls="fr-panel"
+            tabIndex={on ? 0 : -1}
+            className={on ? 'on' : undefined}
+            onClick={() => choose(x.v)}
+          >
+            {x.l}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function FriendsPage(): ReactNode {
   useSocial();
   const s = social,
-    me = s.me;
+    me = s.me,
+    followers = ui.friendsView === 'followers';
   return (
     <>
       <NavBar
-        title="Friends"
-        trailing={
-          me ? (
-            <button
-              type="button"
-              className="iconbtn"
-              aria-label="Friends settings"
-              aria-haspopup="dialog"
-              data-opener="fr-settings"
-              onClick={() => openSheet({ k: 'socialSettings' })}
-            >
-              <Gear />
-            </button>
-          ) : null
-        }
+        // No gear here (owner, 17 Dec): Friends settings are a row on Settings.
+        title={me && s.loaded && !s.paused ? (followers ? 'Followers' : 'Following') : 'Friends'}
       />
       {!s.loaded && s.failed ? (
         <Unreachable again={() => void retrySocial()} />
@@ -256,20 +305,12 @@ export function FriendsPage(): ReactNode {
         <ChooseHandle />
       ) : (
         <>
-          <section className="youprof frprof" aria-label="Your profile">
-            <Face name={me.name} handle={me.handle} {...(me.pic ? { pic: me.pic } : {})} />
-            <span className="lbl">
-              <b className="clip">{me.name}</b>
-              <span className="clip">@{me.handle}</span>
-              <span className="num frcounts">
-                {s.counts.following} following · {plural(s.counts.followers, 'follower', 'followers')}
-              </span>
-            </span>
-          </section>
-          <PeopleSearch />
-          <Requests />
-          {/* The people (layout D: the posts are on Home's Feed now). */}
-          <Lists following={s.following} followers={s.followers} cards={s.cards} />
+          {/* Following | Followers (owner, 17 Dec, as Strava): search on Following, requests on Followers. */}
+          <FriendsTabs />
+          <div id="fr-panel" role="tabpanel" aria-labelledby={`frtab-${ui.friendsView}`}>
+            {followers ? <Requests /> : <PeopleSearch />}
+            <Lists view={ui.friendsView} following={s.following} followers={s.followers} cards={s.cards} />
+          </div>
         </>
       )}
     </>
@@ -594,10 +635,12 @@ function whenAt(ms: number): string {
 }
 
 function Lists({
+  view,
   following,
   followers,
   cards,
 }: {
+  view: FriendsView;
   following: Person[];
   followers: Person[];
   cards: Record<string, Card | null> | undefined;
@@ -622,49 +665,48 @@ function Lists({
       <MoreIcon />
     </button>
   );
-  return (
-    <>
-      <Group id="fr-following" title="Following">
-        {following.length ? (
-          following.map((p) => {
-            // Their line from this week's card, once the cards have come (never a guess before).
-            const line = cards ? summaryLine(cards[p.handle]) : null;
-            return (
-              <div className="row frrow" key={p.handle}>
-                <button
-                  type="button"
-                  className="frwho"
-                  data-opener={`fr-p-${p.handle}`}
-                  aria-label={`${p.name}, @${p.handle}${line ? `. ${line}` : ''}`}
-                  onClick={() => openFriend(p.handle)}
-                >
-                  <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
-                  <span className="lbl">
-                    <span className="what clip">{p.name}</span>
-                    <small className="clip">@{p.handle}</small>
-                    {line ? <small className="frsum">{line}</small> : null}
-                  </span>
-                </button>
-                {menu(p, 'following')}
-              </div>
-            );
-          })
-        ) : (
-          <p className="row frnone">You don’t follow anyone yet. Search to find people you know.</p>
-        )}
-      </Group>
-      <Group id="fr-followers" title="Followers">
-        {followers.length ? (
-          followers.map((p) => (
-            <PersonRow key={p.handle} p={p}>
-              {menu(p, 'followers')}
-            </PersonRow>
-          ))
-        ) : (
-          <p className="row frnone">No followers yet.</p>
-        )}
-      </Group>
-    </>
+  return view === 'following' ? (
+    <Group id="fr-following" title="People you follow" count={following.length}>
+      {following.length ? (
+        following.map((p) => {
+          // Their line from this week's card, once the cards have come (never a guess before).
+          const line = cards ? summaryLine(cards[p.handle]) : null;
+          return (
+            <div className="row frrow" key={p.handle}>
+              <button
+                type="button"
+                className="frwho"
+                data-opener={`fr-p-${p.handle}`}
+                aria-label={`${p.name}, @${p.handle}${line ? `. ${line}` : ''}`}
+                onClick={() => openFriend(p.handle)}
+              >
+                <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
+                <span className="lbl">
+                  <span className="what clip">{p.name}</span>
+                  <small className="clip">@{p.handle}</small>
+                  {line ? <small className="frsum">{line}</small> : null}
+                </span>
+              </button>
+              {menu(p, 'following')}
+            </div>
+          );
+        })
+      ) : (
+        <p className="row frnone">You don’t follow anyone yet. Search to find people you know.</p>
+      )}
+    </Group>
+  ) : (
+    <Group id="fr-followers" title="People following you" count={followers.length}>
+      {followers.length ? (
+        followers.map((p) => (
+          <PersonRow key={p.handle} p={p}>
+            {menu(p, 'followers')}
+          </PersonRow>
+        ))
+      ) : (
+        <p className="row frnone">No followers yet.</p>
+      )}
+    </Group>
   );
 }
 
@@ -965,7 +1007,7 @@ export function NotificationsPage(): ReactNode {
       ...(sentItems ?? []).map((x) => ({ k: 'sent' as const, at: x.at, x })),
     ].sort((a, b) => b.at - a.at);
   const tap = (x: BellItem): void => {
-    if (x.kind === 'r') go('more', 'friends');
+    if (x.kind === 'r') openFriends('followers');
     else if (x.pid) openPost(x.pid);
   };
   const answer = async (x: BellItem, what: 'approve' | 'decline'): Promise<void> => {
