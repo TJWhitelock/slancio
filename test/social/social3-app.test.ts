@@ -113,10 +113,12 @@ describe('a post’s words', () => {
 });
 
 describe('Friends: Feed | People', () => {
-  it('Home’s Feed: the note when there is nothing yet, and no lists (layout D, 13 Dec)', () => {
+  it('Home’s Feed: nothing at all when there is nothing yet (owner, 17 Dec), and no lists (layout D, 13 Dec)', () => {
     _setSocialForTest({ ...BASE, feed: [] });
-    const t = text(html('FeedTab'));
-    expect(t).toContain('Workouts, study targets and exams from you and the people you follow show here');
+    const h = html('FeedTab'),
+      t = text(h);
+    expect(t).not.toContain('Workouts, study targets and exams');
+    expect(h).not.toContain('aria-label="Posts"');
     expect(t).not.toContain('Following');
   });
   it('Friends: the people only, in Following | Followers tabs; no posts (the feed is on Home now)', () => {
