@@ -11,6 +11,7 @@ import { wkStart, today } from '../../../shared/model/dates.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import type { Activity } from '../../../shared/model/cardio.ts';
 import * as F from '../../lib/flow.ts';
 import { GluteSwitch, SplitPicker } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
@@ -62,6 +63,13 @@ function Seg<T extends string | number>(p: {
     </div>
   );
 }
+
+const CARDIO_ACTS: { v: Activity; l: string }[] = [
+  { v: 'run', l: 'Run' },
+  { v: 'cycle', l: 'Cycle' },
+  { v: 'swim', l: 'Swim' },
+  { v: 'row', l: 'Row' },
+];
 
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
   const choices = F.splitChoices(d),
@@ -136,6 +144,57 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           onPick={(v) => set({ ...d, stepGoal: v })}
         />
       ) : null}
+      {/* Cardio (owner, 17 Dec): nothing chosen until chosen; "Not now" adds nothing. */}
+      <Part title="Cardio">
+        <Seg
+          label="Add cardio to your plan?"
+          items={[
+            { v: 'no', l: 'Not now' },
+            { v: 'yes', l: 'Yes' },
+          ]}
+          value={d.cardio ?? null}
+          onPick={(v: 'yes' | 'no') => set({ ...d, cardio: v })}
+        />
+        {d.cardio === 'yes' ? (
+          <>
+            <div className="f">
+              <span className="flab" id="fl-cardio-acts">
+                Which? (pick any)
+              </span>
+              <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
+                {CARDIO_ACTS.map((x) => {
+                  const on = !!d.cardioActs?.includes(x.v);
+                  return (
+                    <button
+                      key={x.v}
+                      type="button"
+                      className={`chip${on ? ' on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() =>
+                        set({
+                          ...d,
+                          cardioActs: on
+                            ? (d.cardioActs ?? []).filter((a) => a !== x.v)
+                            : [...(d.cardioActs ?? []), x.v],
+                        })
+                      }
+                    >
+                      {x.l}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <Seg
+              label="Cardio sessions a week"
+              items={[1, 2, 3, 4, 5].map((v) => ({ v, l: String(v) }))}
+              value={d.cardioPer ?? null}
+              onPick={(v) => set({ ...d, cardioPer: v })}
+            />
+            <small>Session lengths, fixed days and classes are in Exercise › Cardio plan.</small>
+          </>
+        ) : null}
+      </Part>
     </>
   );
 }
@@ -482,7 +541,6 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
     [tries, setTries] = useState(0),
     all = F.flowAreas(),
     i = all.indexOf(area),
-    lastArea = i === all.length - 1,
     back = F.backFrom(area),
     set = (x: typeof d): void => {
       setErr(null);
@@ -531,7 +589,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
           setErr(F.saveArea(area, d));
         }}
       >
-        {lastArea ? 'See my plan' : 'Next'}
+        Next
       </button>
       {F.canDrop() ? (
         <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
@@ -591,8 +649,94 @@ function LastLook(): ReactNode {
   );
 }
 
-/** The flow's screen: the area to set up, or the last look. */
-export function SetupFlow({ view }: { view: SetupArea | 'last' }): ReactNode {
+/**
+ * Habits (owner, 17 Dec), for everyone, before the last look: nothing picked, "One to three is a good start", nothing
+ * pre-filled. A pick opens its goal (Steps and Water, optional) and "When will you do it?" (optional). Not now skips.
+ */
+function HabitsStep(): ReactNode {
+  const offered = F.habitsOffered(),
+    [picks, setPicks] = useState<F.HabitPick[]>([]),
+    [err, setErr] = useState<string | null>(null),
+    put = (p: F.HabitPick): void => {
+      setErr(null);
+      setPicks((all) => all.map((x) => (x.name === p.name ? p : x)));
+    };
+  return (
+    <section className="card about flowstep" aria-labelledby="fl-h">
+      <h1 id="fl-h" tabIndex={-1}>
+        Habits
+      </h1>
+      <div className="flowbar" aria-hidden="true">
+        {F.flowAreas().map((a) => (
+          <i key={a} className="on" />
+        ))}
+      </div>
+      <p className="m0">
+        Anything you’d like to do most days? One to three is a good start. You can add more any time.
+      </p>
+      <div className="chips" role="group" aria-label="Habits">
+        {offered.map((h) => {
+          const on = picks.some((p) => p.name === h);
+          return (
+            <button
+              key={h}
+              type="button"
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() => {
+                setErr(null);
+                setPicks((all) => (on ? all.filter((p) => p.name !== h) : [...all, { name: h, goal: null, when: '' }]));
+              }}
+            >
+              {h}
+            </button>
+          );
+        })}
+      </div>
+      {picks.map((p) => (
+        <div key={p.name} className="habitpick">
+          <b>{p.name}</b>
+          {F.habitCounts(p.name) ? (
+            <Num
+              label={p.name === 'Steps' ? 'Steps a day (optional)' : 'Glasses a day (optional)'}
+              value={p.goal ?? 0}
+              blank
+              max={10000}
+              onChange={(v) => put({ ...p, goal: v > 0 ? Math.round(v) : null })}
+            />
+          ) : null}
+          {p.name === 'Steps' ? <small>A common start: your usual day plus 500 to 1,000.</small> : null}
+          <Input
+            label="When will you do it? (optional)"
+            value={p.when}
+            onChange={(v) => put({ ...p, when: v })}
+            max={60}
+            placeholder={p.name === 'Stretch' ? 'e.g. after brushing teeth' : p.name === 'Read' ? 'e.g. in bed' : ''}
+          />
+        </div>
+      ))}
+      {err ? (
+        <p className="err" role="alert">
+          {err}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        className="btn"
+        aria-disabled={!picks.length}
+        onClick={() => (picks.length ? setErr(F.saveHabits(picks)) : setErr('Pick a habit, or Not now'))}
+      >
+        See my plan
+      </button>
+      <button type="button" className="btn text self-center" onClick={F.skipHabits}>
+        Not now
+      </button>
+    </section>
+  );
+}
+
+/** The flow's screen: the area to set up, the habits, or the last look. */
+export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): ReactNode {
   // A new screen: back to the top, with the focus on its heading so a screen reader starts there.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new screen, though it does not read it
   useEffect(() => {
@@ -601,7 +745,7 @@ export function SetupFlow({ view }: { view: SetupArea | 'last' }): ReactNode {
   }, [view]);
   return (
     <main id="app" className="onboard">
-      {view === 'last' ? <LastLook /> : <AreaStep key={view} area={view} />}
+      {view === 'last' ? <LastLook /> : view === 'habits' ? <HabitsStep /> : <AreaStep key={view} area={view} />}
     </main>
   );
 }
