@@ -347,6 +347,52 @@ const DEMOS: Record<string, Demo> = {
       'Go as low as you can with a flat back, then stand up through your whole foot.',
     ],
   },
+  // Calf raises (owner, 17 Dec): the toes stay where they are while the heels lift.
+  calf: {
+    view: 'side',
+    a: { hip: [50, 52.5], t: 0, hand: [0, 26], foot: [50, 90], toe: [56.5, 90], toe2: [56.5, 90] },
+    b: { hip: [51.7, 48], t: 0, hand: [0, 26], foot: [51.7, 85.6], toe: [56.5, 90], toe2: [56.5, 90] },
+    props: [{ k: 'weight', at: 'hand', r: 4.5 }],
+    feel: 'Your calves.',
+    points: [
+      'A dumbbell in each hand, feet hip-width, weight through the balls of your feet.',
+      'Rise as high as you can and pause for a second at the top.',
+      'Lower slowly until your heels are back on the floor.',
+    ],
+  },
+  slcalf: {
+    view: 'side',
+    a: {
+      hip: [50, 52.5],
+      t: 0,
+      hand: [0, 26],
+      hand2: [24, 6],
+      foot: [50, 90],
+      toe: [56.5, 90],
+      foot2: [44, 79],
+      elbowDir2: [0, 1],
+    },
+    b: {
+      hip: [51.7, 48],
+      t: 0,
+      hand: [0, 26],
+      hand2: [22.3, 10.5],
+      foot: [51.7, 85.6],
+      toe: [56.5, 90],
+      foot2: [45.5, 74.5],
+      elbowDir2: [0, 1],
+    },
+    props: [
+      { k: 'box', x: 74, y: 14, w: 4, h: 76 },
+      { k: 'weight', at: 'hand', r: 4.5 },
+    ],
+    feel: 'The calf of the leg you stand on.',
+    points: [
+      'Hold a wall or rail with your free hand and the dumbbell in the other.',
+      'Rise as high as you can on one foot and pause at the top.',
+      'Lower slowly all the way, do all your reps, then swap legs.',
+    ],
+  },
 };
 /** Exercises that use another's demo. */
 const SAME: Record<string, string> = { hipthrustlight: 'hipthrust' };

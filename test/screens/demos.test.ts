@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { ALL_DEMOS, DEMO_ALIASES, demoFor, videoUrl } from '../../src/shared/content/demos.ts';
-import { LEN, bend, blendPose, joints, repAt, type Pt } from '../../src/shared/content/figure.ts';
-import { frameFor, repShapes, type Shape } from '../../src/shared/content/draw.ts';
+import { LEN, bend, blendPose, footOf, joints, repAt, type Pt } from '../../src/shared/content/figure.ts';
+import { frameFor, repShapes, shapes, type Shape } from '../../src/shared/content/draw.ts';
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const box = (s: Shape): [number, number, number, number] =>
@@ -19,6 +19,9 @@ describe('which exercises have demos', () => {
     const ids = Object.values(defaultCfg().workouts).flatMap((w) => w.items.map((e) => e.id));
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) expect(demoFor(id), id).not.toBeNull();
+  });
+  it('has one for both calf raises (owner, 17 Dec: the figure has feet now)', () => {
+    for (const id of ['calf', 'slcalf']) expect(demoFor(id), id).not.toBeNull();
   });
   it('has none for an exercise added by hand or a trick name, and aliases point at real demos', () => {
     for (const k of ['xk3j9a2', '__proto__', 'constructor', 'toString', 'hasOwnProperty'])
@@ -152,6 +155,112 @@ describe('the figure engine', () => {
     expect(repAt(4000 + 1800)).toBe(1);
     expect(repAt(800)).toBeGreaterThan(0.4);
     expect(repAt(800)).toBeLessThan(0.6);
+  });
+});
+
+describe('the feet (owner, 17 Dec: a foot on every figure, gym demos too)', () => {
+  const footLen = (j: ReturnType<typeof joints>, n: '' | '2') => dist(j[`heel${n}` as 'heel'], j[`toe${n}` as 'toe']);
+  for (const [id, d] of Object.entries(ALL_DEMOS)) {
+    it(`${id}: both feet stay on or above the floor, all through the rep`, () => {
+      for (let i = 0; i <= 20; i++) {
+        const j = joints(blendPose(d.a, d.b, i / 20), d.view);
+        for (const k of ['heel', 'toe', 'heel2', 'toe2'] as const)
+          expect(j[k][1], `${id} ${k} at ${i / 20}`).toBeLessThanOrEqual(90.001);
+      }
+    });
+    it(`${id}: a foot keeps its length (side view), and toes set by the demo land exactly there`, () => {
+      for (const f of [0, 0.5, 1]) {
+        const p = blendPose(d.a, d.b, f),
+          j = joints(p, d.view);
+        for (const n of ['', '2'] as const) {
+          const toe = n ? p.toe2 : p.toe;
+          if (toe && (f === 0 || f === 1)) expect(dist(j[`toe${n}` as 'toe'], toe), `${id} toe${n}`).toBeLessThan(0.01);
+          if (!toe && d.view === 'side')
+            expect(footLen(j, n), `${id} foot${n} at ${f}`).toBeCloseTo(LEN.foot + LEN.heel, 3);
+        }
+      }
+    });
+    it(`${id}: draws a foot on each leg`, () => {
+      const j = joints(d.a, d.view),
+        s = shapes(j, d.view, d.props),
+        has = (a: Pt, b: Pt) => s.some((x) => x.k === 'line' && dist(x.a, a) < 1e-9 && dist(x.b, b) < 1e-9);
+      expect(has(j.heel, j.toe), `${id} near foot`).toBe(true);
+      expect(has(j.heel2, j.toe2), `${id} far foot`).toBe(true);
+    });
+  }
+  it('standing, the foot lies flat on the floor and points forwards', () => {
+    const j = joints({ hip: [50, 52.5], t: 0, hand: [0, 26], foot: [50, 90] });
+    expect(j.heel[1]).toBeCloseTo(90, 3);
+    expect(j.toe[1]).toBeCloseTo(90, 3);
+    expect(j.toe[0]).toBeGreaterThan(j.foot[0]);
+    expect(j.heel[0]).toBeLessThan(j.foot[0]);
+  });
+  it('seen from the front, each foot is a short flat line under the ankle', () => {
+    const j = joints({ hip: [50, 52.5], t: 0, hand: [0, 26], foot: [45, 90], foot2: [55, 90] }, 'front');
+    for (const [h, t, a] of [
+      [j.heel, j.toe, j.foot],
+      [j.heel2, j.toe2, j.foot2],
+    ] as const) {
+      expect(h[1]).toBeCloseTo(a[1], 6);
+      expect(t[1]).toBeCloseTo(a[1], 6);
+      expect(dist(h, t)).toBeCloseTo(4, 6);
+    }
+  });
+  it('a calf raise keeps its toes put all through the rep while the heel rises steadily', () => {
+    for (const id of ['calf', 'slcalf']) {
+      const d = demoFor(id);
+      if (!d) throw new Error(id);
+      let heel = Number.POSITIVE_INFINITY;
+      for (let i = 0; i <= 20; i++) {
+        const j = joints(blendPose(d.a, d.b, i / 20), d.view);
+        expect(j.toe[0], `${id} toe x at ${i / 20}`).toBeCloseTo(56.5, 6);
+        expect(j.toe[1], `${id} toe y at ${i / 20}`).toBeCloseTo(90, 6);
+        if (id === 'calf') expect(dist(j.toe2, [56.5, 90]), `${id} toe2 at ${i / 20}`).toBeLessThan(1e-6);
+        expect(j.heel[1], `${id} heel at ${i / 20}`).toBeLessThanOrEqual(heel + 1e-9);
+        heel = j.heel[1];
+      }
+    }
+  });
+  it('every demo sets its toes in both positions or in neither, so they never snap mid-rep', () => {
+    for (const [id, d] of Object.entries(ALL_DEMOS))
+      for (const k of ['toe', 'toe2'] as const) expect(!!d.a[k], `${id} ${k}`).toBe(!!d.b[k]);
+  });
+  it('every foot moves smoothly: no heel or toe jumps between moments of a rep', () => {
+    for (const [id, d] of Object.entries(ALL_DEMOS)) {
+      let prev = joints(blendPose(d.a, d.b, 0), d.view);
+      for (let i = 1; i <= 400; i++) {
+        const j = joints(blendPose(d.a, d.b, i / 400), d.view);
+        for (const k of ['heel', 'toe', 'heel2', 'toe2'] as const)
+          expect(dist(j[k], prev[k]), `${id} ${k} at ${i / 400}`).toBeLessThanOrEqual(1.2);
+        prev = j;
+      }
+    }
+  });
+  it('a foot near the floor points forwards whichever way the shin leans, so it never flips', () => {
+    for (let deg = -80; deg <= 80; deg += 0.5) {
+      const r = (deg * Math.PI) / 180,
+        ankle: Pt = [50, 90],
+        knee: Pt = [50 - 19 * Math.sin(r), 90 - 19 * Math.cos(r)],
+        f = footOf(knee, ankle, 'side');
+      expect(f.toe[0], `${deg}`).toBeGreaterThan(ankle[0]);
+      expect(f.toe[1], `${deg}`).toBeLessThanOrEqual(90.001);
+      expect(f.heel[1], `${deg}`).toBeLessThanOrEqual(90.001);
+    }
+    // A shin lying level just above the floor (a kneeling leg): the toes still point forwards, never flipping.
+    const a = footOf([30, 88.9], [49, 89], 'side'),
+      b = footOf([30, 89.1], [49, 89], 'side');
+    expect(dist(a.toe, b.toe)).toBeLessThan(0.5);
+  });
+  it('a calf raise lifts the heel and keeps the toes on the floor', () => {
+    for (const id of ['calf', 'slcalf']) {
+      const d = demoFor(id);
+      if (!d) throw new Error(id);
+      const a = joints(d.a, d.view),
+        b = joints(d.b, d.view);
+      expect(a.heel[1] - b.heel[1], id).toBeGreaterThan(3);
+      expect(b.toe[1], id).toBeGreaterThan(89.9);
+      expect(Math.abs(b.toe[0] - a.toe[0]), id).toBeLessThan(1);
+    }
   });
 });
 
