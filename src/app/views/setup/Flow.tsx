@@ -69,7 +69,6 @@ const CARDIO_ACTS: { v: Activity; l: string }[] = [
   { v: 'cycle', l: 'Cycle' },
   { v: 'swim', l: 'Swim' },
   { v: 'row', l: 'Row' },
-  { v: 'class', l: 'Classes' },
 ];
 
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
@@ -192,7 +191,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
               value={d.cardioPer ?? null}
               onPick={(v) => set({ ...d, cardioPer: v })}
             />
-            <small>Session lengths and fixed days are in Exercise › Cardio plan.</small>
+            <small>Session lengths, fixed days and classes are in Exercise › Cardio plan.</small>
           </>
         ) : null}
       </Part>
@@ -702,7 +701,7 @@ function HabitsStep(): ReactNode {
               label={p.name === 'Steps' ? 'Steps a day (optional)' : 'Glasses a day (optional)'}
               value={p.goal ?? 0}
               blank
-              max={50000}
+              max={10000}
               onChange={(v) => put({ ...p, goal: v > 0 ? Math.round(v) : null })}
             />
           ) : null}

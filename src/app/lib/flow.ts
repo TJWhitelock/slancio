@@ -38,7 +38,8 @@ import {
 } from './setup.ts';
 import { go } from './ui.ts';
 import { ageFrom } from './born.ts';
-import { today as todayNow, wkStart } from '../../shared/model/dates.ts';
+import { today as todayNow } from '../../shared/model/dates.ts';
+import { MAX_HABIT_GOAL } from '../../shared/model/validate.ts';
 import { type Activity, defaultCardio } from '../../shared/model/cardio.ts';
 import { daysFor, type WeighFreq } from './weighins.ts';
 
@@ -128,6 +129,11 @@ export const habitsOffered = (): SetupHabit[] => {
 export const habitCounts = (h: SetupHabit): boolean => h === 'Steps' || h === 'Water';
 /** The habits picked, added as the habit sheet adds them; the first problem stops it. Then the last look. */
 export function saveHabits(picks: HabitPick[]): string | null {
+  // Checked whole first (review, 17 Dec): nothing is saved unless every pick can be, so a retry never adds twice.
+  if (cfg().habits.length + picks.length > plan.MAX_HABITS) return `You can have up to ${plan.MAX_HABITS} habits`;
+  for (const p of picks)
+    if (habitCounts(p.name) && p.goal != null && !(p.goal >= 1 && p.goal <= MAX_HABIT_GOAL))
+      return `${p.name}: set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}, or leave it blank`;
   for (const p of picks) {
     const n = habitCounts(p.name) && p.goal ? p.goal : null;
     const o = plan.addHabit({ label: p.name, sub: p.when.trim(), t: n ? 'count' : 'tick', goal: n });
@@ -361,17 +367,16 @@ function saveExercise(d: ExDraft): Outcome {
   // on Exercise › Cardio plan); "Not now" leaves no cardio plan.
   const t = todayNow(),
     cur = exerciseOf(cfg()).plan?.cardio ?? null;
-  const c =
+  const want =
     d.cardio === 'yes' && d.cardioActs?.length && d.cardioPer
-      ? exCh.saveCardio(
-          {
-            ...(cur ?? defaultCardio(t)),
-            from: cur?.from || wkStart(t),
-            acts: [...d.cardioActs],
-            perWeek: d.cardioPer,
-          },
-          t,
-        )
+      ? { acts: [...d.cardioActs], perWeek: d.cardioPer }
+      : null;
+  // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).
+  const same = !!want && !!cur && cur.perWeek === want.perWeek && cur.acts.join() === want.acts.join();
+  const c = same
+    ? null
+    : want
+      ? exCh.saveCardio({ ...(cur ?? defaultCardio(t)), ...want }, t)
       : cur
         ? exCh.saveCardio(null, t)
         : null;

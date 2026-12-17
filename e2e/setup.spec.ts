@@ -125,11 +125,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Cardio (owner, 17 Dec): nothing chosen until chosen; Yes asks which and how many.
   await pick('Add cardio to your plan?', 'Yes');
   const kinds = page.getByRole('group', { name: 'Which? (pick any)' });
-  await expect(kinds.getByRole('button')).toHaveText(['Run', 'Cycle', 'Swim', 'Row', 'Classes']);
+  await expect(kinds.getByRole('button')).toHaveText(['Run', 'Cycle', 'Swim', 'Row']);
   await next.click({ force: true });
   await expect(page.getByRole('alert')).toHaveText('Choose at least one kind of cardio');
   await kinds.getByRole('button', { name: 'Run' }).click();
-  await kinds.getByRole('button', { name: 'Classes' }).click();
+  await kinds.getByRole('button', { name: 'Swim' }).click();
   await pick('Cardio sessions a week', '2');
   await next.click();
 

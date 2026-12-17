@@ -472,9 +472,12 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     d.split = F.suggested(d);
     expect(d.cardio).toBeNull();
     expect(F.exProblem({ ...d, cardio: 'yes' })).toBe('Choose at least one kind of cardio');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['run', 'class'] })).toBe('Choose cardio sessions a week');
-    expect(F.saveArea('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'class'], cardioPer: 2 })).toBeNull();
-    expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ acts: ['run', 'class'], perWeek: 2 });
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['run', 'swim'] })).toBe('Choose cardio sessions a week');
+    expect(F.saveArea('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'swim'], cardioPer: 2 })).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ acts: ['run', 'swim'], perWeek: 2 });
+    // Opened again and changed to Not now: the plan this flow made goes.
+    expect(F.saveArea('exercise', { ...d, cardio: 'no' })).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
   });
   it('cardio: Not now (or unanswered) leaves no cardio plan', async () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
@@ -517,5 +520,29 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     const n = cfg().habits.length;
     F.skipHabits();
     expect(cfg().habits).toHaveLength(n);
+  });
+  it('habits: every pick is checked before any is saved, so a retry never adds one twice', async () => {
+    await fresh({ exercise: false, diet: false, study: false, planner: true });
+    F.flowView();
+    const n = cfg().habits.length;
+    expect(
+      F.saveHabits([
+        { name: 'Stretch', goal: null, when: '' },
+        { name: 'Steps', goal: 12000, when: '' },
+      ]),
+    ).toBe('Steps: set a goal between 1 and 10,000, or leave it blank');
+    expect(cfg().habits).toHaveLength(n);
+  });
+  it('habits: asked once; opening an area again from the last look goes back to it, not to Habits', async () => {
+    await fresh({ exercise: true, diet: false, study: false, planner: false });
+    const d = { ...F.exDraft(), lifts: 3, place: 'gym' as const, level: 'some' as const, aim: 'general' as const };
+    d.split = F.suggested(d);
+    F.flowView();
+    expect(F.saveArea('exercise', d)).toBeNull();
+    F.skipHabits();
+    expect(F.flowView()).toBe('last');
+    F.openArea('exercise');
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(F.flowView()).toBe('last');
   });
 });
