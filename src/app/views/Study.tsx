@@ -3,7 +3,6 @@
 // way to log time, hours by week (all plans or one, over a range) and hours by subject. Study tracks time, not content.
 import { useEffect, useState, type ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
-import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import { MAX_PLANS } from '../../shared/model/studyplans.ts';
 import { bySubject, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
@@ -13,6 +12,7 @@ import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
 import {
   examsToday,
+  quietUntil,
   hoursByWeek,
   paceText,
   planCards,
@@ -166,7 +166,6 @@ function ExamDay({ t }: { t: string }): ReactNode {
     // An exam today comes first; otherwise the quiet days after one (ranked list 11): said, never prompted.
     exams = day.length ? day : all;
   if (!exams.length) return null;
-  const last = Math.max(...exams.map((e) => e.after));
   return (
     <div className="callout" role="group" aria-labelledby="st-examday">
       <b id="st-examday">{day.length ? 'Exam day' : 'After the exam'}</b>
@@ -174,7 +173,7 @@ function ExamDay({ t }: { t: string }): ReactNode {
       <p>
         {day.length
           ? `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} today.`
-          : `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} until ${dayFull(dow(addD(t, EXAM_QUIET_DAYS + 1 - last)))}.`}
+          : `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} until ${dayFull(dow(quietUntil(t, exams)))}.`}
       </p>
       <div className="btns">
         <button

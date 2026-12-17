@@ -2,6 +2,7 @@
 // button; the day's figures; the schedule as a timeline with a line for now, done rows kept in place; the habits; the
 // day's own settings (day off, editing the weekday); the reminder notes; and one add button for the day.
 // The parts are in today/: Hero.tsx (hero and figures), Timeline.tsx (the schedule) and Habits.tsx.
+import { examStillOn } from '../lib/studyview.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
@@ -379,7 +380,7 @@ function Notices(): ReactNode {
   if (!st.readOnly && oldPlanNote(st.goals, t, 'today'))
     list.push({ k: 'plan', line: 'A question about your plan’s end date', card: <OldPlanNote where="today" /> });
   for (const area of ['training', 'study'] as const)
-    if (!st.readOnly && finishCard(st.goals, area, t, 'today'))
+    if (!st.readOnly && !(area === 'study' && examStillOn(t)) && finishCard(st.goals, area, t, 'today'))
       list.push({
         k: `fin-${area}`,
         line: area === 'study' ? 'Your study goal has finished' : 'Your training goal has finished',

@@ -2,6 +2,7 @@
 // goal ("Block finished, nice work"), and the coach's suggestions on Train. Each only suggests: nothing changes until
 // a button is tapped, and every change has Undo. The note and the end card show on Today on one day only, then only in
 // their own tab, so they never nag.
+import { examStillOn } from '../lib/studyview.ts';
 import { inDist } from '../lib/units.ts';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { today } from '../../shared/model/dates.ts';
@@ -50,7 +51,11 @@ export function OldPlanNote({ where }: { where: 'today' | 'train' }): ReactNode 
 export function FinishCard({ area, where }: { area: Area; where: Where }): ReactNode {
   const t = today(),
     st = goalsState(t),
-    fc = st.readOnly || ui.date !== t ? null : finishCard(st.goals, area, t, where),
+    // An exam still ahead or in its quiet days keeps the study card back (ranked list 11, review).
+    fc =
+      st.readOnly || ui.date !== t || (area === 'study' && examStillOn(t))
+        ? null
+        : finishCard(st.goals, area, t, where),
     onToday = !!fc && where === 'today';
   // Again once the goals are stored: nothing is stored before the account is confirmed (r1b #1).
   // biome-ignore lint/correctness/useExhaustiveDependencies: st.stored re-runs it once the goals are stored

@@ -201,7 +201,7 @@ export function studyItems(d: string): StudyItem[] {
   return out;
 }
 /** The exams on day `d`, each with its plan (ranked list 2, 17 Dec): Study says "Exam day" for them, and their plans'
- *  study blocks stay off the day (dated.ts examDayBlock). */
+ *  study blocks stay off the day (dated.ts examDayFilter). */
 export function examsToday(d: string): { id: string; label: string; after: number }[] {
   if (d < EXAM_DAY_FROM) return [];
   // The exam day (after 0) and its quiet days (1 to EXAM_QUIET_DAYS, ranked list 11).
@@ -212,6 +212,14 @@ export function examsToday(d: string): { id: string; label: string; after: numbe
       .map(({ date: _, ...x }) => x),
   );
 }
+/** The day study is proposed again for every exam listed (examsToday): the one most recently sat decides, as it is
+ *  the last to finish its quiet days. */
+export const quietUntil = (t: string, exams: readonly { after: number }[]): string =>
+  addD(t, EXAM_QUIET_DAYS + 1 - Math.min(...exams.map((e) => e.after)));
+/** An exam still ahead, or still in its quiet days, for any plan on day `t`: the study goal's "How did it go?" waits
+ *  while one is (review: a second exam, or one sat a day later, keeps it quiet). */
+export const examStillOn = (t: string): boolean =>
+  plansOn(t).some((p) => p.exams.some((e) => diffD(t, e.date) <= EXAM_QUIET_DAYS));
 /** The first study still to do today for plan `p` (any plan when ''): what the timer starts for. */
 export function nextStudyFor(t: string, p: string): StudyItem | null {
   return studyItems(t).find((x) => !x.done && (!p || x.plan?.id === p)) ?? null;

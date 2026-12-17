@@ -294,14 +294,14 @@ export function weekStudy(d: string): { on: boolean; dayShare: number } {
 /** The first day an exam day proposes no study for its plan (ranked list 2, 17 Dec). Days before it keep the blocks
  *  they had, so no day gone by reads differently (as activemins.ts ACTIVITY_FROM). */
 export const EXAM_DAY_FROM = '2026-12-18';
-/** Which of a day's planned study blocks are left off it as the exam day of their plan (the block's own plan, else the
- *  day's first, as studyview.ts studyItems reads it), from EXAM_DAY_FROM; null when none can be. One already ticked
- *  that day stays, as it was done. */
 /** Day `d` is an exam's day or one of its quiet days after (EXAM_QUIET_DAYS). */
 const examQuiet = (exam: string, d: string): boolean => {
   const n = diffD(d, exam);
   return n >= 0 && n <= EXAM_QUIET_DAYS;
 };
+/** Which of a day's planned study blocks are left off it on the exam day of their plan or its quiet days (the block's
+ *  own plan, else the day's first, as studyview.ts studyItems reads it), from EXAM_DAY_FROM; null when none can be.
+ *  One already ticked that day stays, as it was done. */
 function examDayFilter(d: string, c: Cfg, rec: Day): ((b: Block) => boolean) | null {
   if (d < EXAM_DAY_FROM) return null;
   const plans = studyPlansOf(c.settings),

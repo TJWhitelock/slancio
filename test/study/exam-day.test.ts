@@ -3,7 +3,7 @@
 // read as they always did. Made-up plans only.
 import { describe, expect, it } from 'vitest';
 import { blocksFor, dayCounts, EXAM_DAY_FROM, studyPlanned } from '../../src/app/lib/dated.ts';
-import { examsToday, nextStudyFor, studyItems } from '../../src/app/lib/studyview.ts';
+import { examStillOn, examsToday, nextStudyFor, quietUntil, studyItems } from '../../src/app/lib/studyview.ts';
 import { addD, dow } from '../../src/shared/model/dates.ts';
 import type { StudyPlan } from '../../src/shared/model/studyplans.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -106,5 +106,22 @@ describe('the quiet days after an exam (ranked list 11, 17 Dec)', () => {
     expect(studyIds(addD(EXAM, 4))).toHaveLength(2);
     expect(examsToday(addD(EXAM, 2))).toEqual([{ id: 'm:me0', label: 'Maths', after: 2 }]);
     expect(examsToday(addD(EXAM, 4))).toEqual([]);
+  });
+});
+
+describe('two exams (review)', () => {
+  it('"until" names the day the most recent one finishes its quiet days', () => {
+    useExamPlan({ maths: [addD(EXAM, -2)], law: [addD(EXAM, -1)] });
+    const ex = examsToday(EXAM);
+    expect(ex.map((e) => e.after).sort()).toEqual([1, 2]);
+    // Law, sat yesterday, is quiet until 3 days from now.
+    expect(quietUntil(EXAM, ex)).toBe(addD(EXAM, 3));
+  });
+  it('the study card waits while any exam is ahead or in its quiet days', () => {
+    useExamPlan({ maths: [EXAM], law: [addD(EXAM, 10)] });
+    expect(examStillOn(addD(EXAM, 5))).toBe(true);
+    useExamPlan({ maths: [EXAM] });
+    expect(examStillOn(addD(EXAM, 3))).toBe(true);
+    expect(examStillOn(addD(EXAM, 4))).toBe(false);
   });
 });
