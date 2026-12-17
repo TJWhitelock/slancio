@@ -8,6 +8,7 @@ import { followHash, hashOf, onPop, startHistory, ui } from './lib/ui.ts';
 import { applyLook } from './lib/theme.ts';
 import { startSharing } from './lib/sharecard.ts';
 import { watchKeyboard } from './lib/keyboard.ts';
+import { registerSw } from './lib/swreg.ts';
 import './styles.css';
 import './festive/festive.css';
 
@@ -51,9 +52,6 @@ if (window.top !== window.self) {
     applyLook();
     emit();
   });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-      /* the app still works without it */
-    });
-  }
+  // Reminders and the offline copy; the app still works without it (swreg.ts).
+  registerSw();
 }

@@ -14,7 +14,9 @@ export const CSP = [
   "form-action 'none'",
   "frame-ancestors 'none'",
   "require-trusted-types-for 'script'",
-  "trusted-types 'none'",
+  // One named policy, which approves only the service worker's address (src/app/lib/swreg.ts): without it, the
+  // browser refuses to install the service worker, and reminders can't start.
+  'trusted-types slancio-sw',
 ].join('; ');
 
 const BASE: Record<string, string> = {
