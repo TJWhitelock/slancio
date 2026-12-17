@@ -247,6 +247,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'festive',
       'units',
       'calc',
+      'born',
       'meal.has',
       'exercise.rest',
       'block.p',
@@ -293,6 +294,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'festive',
       'units',
       'calc',
+      'born',
     ]);
     const huge = { ...s, settings: { ...s.settings, mealTimes: { v: 2, x: 'y'.repeat(MAX_CARRY_BYTES) } } };
     expect(

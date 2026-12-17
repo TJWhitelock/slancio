@@ -183,6 +183,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** Sex from About you (15 Dec): used by the calorie calculator and its floors (and, planned, whether the period
    *  option is offered). Never assumed; plans from before it was asked set it in Settings. */
   sex?: 'female' | 'male' | 'unsaid';
+  /** Month and year of birth, "YYYY-MM" (owner, 17 Dec): asked once in About you, or by the calculator for a plan made
+   *  before it was asked; set once. The age comes from it (the calorie formula, adults only, protein from 65). */
+  born?: string;
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;

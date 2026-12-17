@@ -14,6 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
+import { pickBorn } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -429,6 +430,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
   await page.getByLabel('First name').fill('Alexandria');
   await page.getByLabel('Last name').fill('Montgomery-Smith');
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  await pickBorn(page, 'March', 1996);
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await fits('About you');
@@ -452,7 +454,9 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await page.getByRole('button', { name: 'None', exact: true }).click();
       await pick('How do you log food?', 'MyFitnessPal');
       await pick('Daily targets', 'Work them out');
-      await page.getByLabel('Age').fill('30');
+      // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
+      await expect(page.getByLabel('Age')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
       await page.getByLabel('Height (cm)').fill('170');
       await page.getByLabel('Weight (kg)').fill('70');
       await pick('Your day, mostly', 'Physical job');

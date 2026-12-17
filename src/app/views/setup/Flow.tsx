@@ -19,7 +19,8 @@ import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../..
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { RadioGrid, Input } from '../../components/ui.tsx';
-import { DateField, TimeField } from '../../components/pickers.tsx';
+import { BornField, DateField, TimeField } from '../../components/pickers.tsx';
+import { ageFrom } from '../../lib/born.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
@@ -353,7 +354,14 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
       ) : null}
       {d.targets === 'calc' ? (
         <>
-          <Num label="Age" value={d.age ?? 0} blank onChange={(v) => set({ ...d, age: Math.round(v) })} max={120} />
+          {/* Born comes from About you (17 Dec); asked here only for a plan made before it was asked. */}
+          {cfg().settings.born ? null : (
+            <BornField
+              label="Born"
+              value={d.born ?? ''}
+              onChange={(v) => set({ ...d, born: v, age: ageFrom(v, today()) })}
+            />
+          )}
           <BodyUnits d={d} set={set} />
           {/* Activity in two parts (17 Dec): the research's activity levels, not the old multipliers. */}
           <Seg

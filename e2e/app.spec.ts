@@ -4,6 +4,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
 import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
+import { pickBorn } from './pick.ts';
 
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
@@ -98,6 +99,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await t.getByLabel('First name').fill('Sam');
   await t.getByLabel('Last name').fill('Lee');
   await t.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  await pickBorn(t, 'March', 1996);
   await t.locator('#fr-handle').fill('app_sam_lee');
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();

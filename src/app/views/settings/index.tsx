@@ -1,6 +1,7 @@
 // Settings, opened from the gear in the You tab's top bar (the owner's navigation, 11 Dec): one row per area, each
 // opening the one page with all its settings (combined review, 14 Dec), then the app, your data, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
 // lib/ui.ts. Pick a programme, meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
+import { bornText } from '../../lib/born.ts';
 import { SEX_NAMES } from '../../components/sheets/settings.tsx';
 import { type ReactNode, useEffect } from 'react';
 import { RowBtn } from '../../components/ui.tsx';
@@ -168,6 +169,7 @@ function Hub(): ReactNode {
         {/* Set once in About you and shown here only (owner, 16 Dec): they can't be changed. */}
         <InfoRow title="Your name" icon={<User />} value={fullName(cfg(), social.me?.name) || 'Not set'} />
         <InfoRow title="Sex" icon={<User />} value={c.settings.sex ? SEX_NAMES[c.settings.sex] : 'Not set'} />
+        <InfoRow title="Born" icon={<User />} value={c.settings.born ? bornText(c.settings.born) : 'Not set'} />
         {/* Delete all my data lives in Backup, export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />

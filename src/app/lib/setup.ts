@@ -20,6 +20,8 @@ export interface SetupAnswers {
   lastName?: string;
   /** Sex from About you (15 Dec). */
   sex?: 'female' | 'male' | 'unsaid';
+  /** Month and year of birth from About you, "YYYY-MM" (17 Dec). */
+  born?: string;
   /** What to track. An area switched off adds nothing to the plan. */
   track: Track;
   /** Phase L2: the Planner area (the week's times). Off: no waking, bedtime or work on the schedule. */
@@ -228,6 +230,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     name: cleanName(a.name),
     ...(a.lastName ? { lastName: cleanName(a.lastName) } : {}),
     ...(a.sex ? { sex: a.sex } : {}),
+    ...(a.born ? { born: a.born } : {}),
     setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.

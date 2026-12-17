@@ -32,6 +32,8 @@ export function longDate(s: string): string {
   const d = pd(s);
   return `${dayFull(d.getDay())} ${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}`;
 }
+/** A month's name, 1 to 12 ("March"). */
+export const monthName = (m: number): string => MONTHS[m - 1] ?? '';
 /** "December 2026". Month is 0 to 11. */
 export const monthTitle = (y: number, m: number): string => `${MONTHS[m] ?? ''} ${y}`;
 

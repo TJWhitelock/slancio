@@ -4,6 +4,7 @@
 // Friends paused after a delete, no answer in 10 seconds) still makes the plan, and the handle is chosen later on
 // Friends, as before. The plan keeps the first name (greetings) and the last (Settings and You show both, 15 Dec);
 // Friends shows "First Last".
+import { cleanBorn } from '../../shared/model/validate.ts';
 import { HANDLE_MAX, handleProblem, socialName } from '../../shared/social.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { setPlan } from './docs.ts';
@@ -22,11 +23,13 @@ export interface FirstRun {
   handle: string;
   /** Sex (15 Dec): '' until chosen. */
   sex: '' | 'female' | 'male' | 'unsaid';
+  /** Month and year of birth, "YYYY-MM" (17 Dec): '' until chosen. */
+  born: string;
   areas: Record<SetupArea, boolean>;
   /** The photo chosen, if any. */
   pic: Blob | null;
 }
-export type Field = 'first' | 'last' | 'sex' | 'handle' | 'areas';
+export type Field = 'first' | 'last' | 'sex' | 'born' | 'handle' | 'areas';
 export type Problem = { field: Field; why: string };
 
 /** A username from the names: lower case, accents dropped, anything else as _, starting with a letter, 20 at most.
@@ -64,6 +67,7 @@ export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | nul
   const bad = name(f.first, 'first', 'Add your first name') ?? name(f.last, 'last', 'Add your last name');
   if (bad) return bad;
   if (!f.sex) return { field: 'sex', why: 'Choose one' };
+  if (!cleanBorn(f.born)) return { field: 'born', why: 'Choose your month and year of birth' };
   if (needHandle) {
     if (!f.handle) return { field: 'handle', why: 'Choose a username' };
     const p = handleProblem(f.handle);
@@ -117,6 +121,7 @@ export async function finishFirstRun(
       name: first,
       lastName: last,
       ...(f.sex ? { sex: f.sex } : {}),
+      born: f.born,
       track: {
         ...a.track,
         train: f.areas.exercise,

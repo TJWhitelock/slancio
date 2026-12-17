@@ -146,6 +146,12 @@ function graphemes(s: string): string[] {
   return Array.from(s);
 }
 /** The calorie calculator's kept answers (17 Dec), or null when anything is missing or out of range. */
+/** A month and year of birth, "YYYY-MM", from 1900 up to this month; anything else is null. */
+export function cleanBorn(v: unknown, now = new Date()): string | null {
+  if (typeof v !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) return null;
+  const top = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  return v >= '1900-01' && v <= top ? v : null;
+}
 export function cleanCalc(v: unknown): CalcAnswers | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>,
@@ -331,6 +337,10 @@ export function cleanCfg(raw: unknown): Cfg {
   if (tint && (st.look === 'berry' || st.look === 'night')) st.tint = tint;
   // Sex (15 Dec): one of the three answers, or nothing.
   if (s.sex === 'female' || s.sex === 'male' || s.sex === 'unsaid') st.sex = s.sex;
+  // Month and year of birth (17 Dec): "YYYY-MM", from 1900 to this month, or nothing.
+  const born = cleanBorn(s.born);
+  if (born) st.born = born;
+  else delete st.born;
   // The calculator's answers (17 Dec): kept whole and in range, or not at all.
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;

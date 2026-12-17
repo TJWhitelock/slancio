@@ -17,8 +17,18 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await expect(build).toBeVisible();
   await expect(build).toHaveClass(/\bbtn\b/);
   await expect(page.getByRole('button', { name: 'I was sent a profile file' })).toBeVisible();
+  // Who can see what: a sheet from the line at the foot (17 Dec), the page filling the screen with Get started at the foot.
   await page.getByRole('button', { name: 'How your data is handled' }).click();
-  await expect(page.locator('.welcome2')).toContainText('admin access');
+  await expect(page.locator('#sheet')).toContainText('admin access');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  const vh = page.viewportSize()?.height ?? 0,
+    at = await build.boundingBox();
+  expect((at?.y ?? 0) + (at?.height ?? 0)).toBeGreaterThan(vh * 0.7);
+  for (const name of ['Get started', 'I was sent a profile file', 'How your data is handled'])
+    expect((await page.getByRole('button', { name }).boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+  // The areas, in their tabs' colours.
+  await expect(page.locator('.wareas li')).toHaveText([/^Workouts/, /^Meals/, /^Study/]);
 
   // The first run is About you and the areas, then one set-up flow through them (first run phase 1, 15 Dec).
   await firstRun(page, { flow: 'stay' });
@@ -43,7 +53,9 @@ test('a new person builds a plan that runs until their exam, and can change its 
         .getByRole('radio', { name: 'Work them out' })
         .click();
       await expect(page.getByRole('radiogroup', { name: 'Sex' })).toHaveCount(0);
-      await page.getByLabel('Age').fill('30');
+      // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
+      await expect(page.getByLabel('Age')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
       await page.getByLabel('Height (cm)').fill('165');
       await page.getByLabel('Weight (kg)').fill('62');
       // 17 Dec: the day and sessions asked apart, a pace once an aim is chosen, and the answer explained.
