@@ -44,14 +44,15 @@ export function Privacy(): ReactNode {
       <section className="card">
         <h2>What is kept</h2>
         <small>
-          Your email address (from sign-in), your plan (schedule, workouts, meals, targets and goal), and what you log:
-          ticks, meals, workouts, weight, brisk minutes, period days if you use that, measurements,{' '}
+          Your email address (from sign-in), your name, sex and month and year of birth, your plan (schedule, workouts,
+          meals, targets and goal), and what you log: ticks, meals, workouts, weight, brisk minutes, period days if you
+          use that, measurements,{' '}
           {bloods
             ? 'the dates you took photos (not the photos), and blood results with any notes'
             : 'and the dates you took photos (not the photos)'}
-          . If you keep the calorie calculator’s answers: your year of birth, height, weight when worked out, your day
-          and exercise sessions, and your aim and pace, so your targets can be worked out again. Turn “Keep these
-          answers” off and they’re not kept.
+          . If you keep the calorie calculator’s answers: your height, weight when worked out, your day and exercise
+          sessions, and your aim and pace, so your targets can be worked out again. Turn “Keep these answers” off and
+          they’re not kept.
         </small>
         <h2>Notifications, if you switch them on</h2>
         <small>

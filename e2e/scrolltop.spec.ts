@@ -2,6 +2,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { goTab, firstRun, switchOn } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
+import { pickBorn } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 320, height: 568 } });
@@ -26,6 +27,7 @@ test('Create my plan opens the set-up flow at the top, however far down the butt
   await page.getByLabel('First name').fill('Robin');
   await page.getByLabel('Last name').fill('Kerr');
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  await pickBorn(page, 'March', 1996);
   await page.locator('#fr-handle').fill('scroll_robin');
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();

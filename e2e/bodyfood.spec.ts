@@ -316,7 +316,9 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   await expect(page.getByLabel('Protein a day (g)')).toBeVisible();
   // The calculator, filled in, suggests protein and says nothing about calories.
   // Sex comes from About you (15 Dec), so the calculator doesn't ask it.
-  await page.getByLabel('Age').fill('30');
+  // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
+  await expect(page.getByLabel('Age')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
   await page.getByLabel('Height (cm)').fill('165');
   await page.getByLabel('Weight (kg)').fill('62');
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/\d+ g protein/);

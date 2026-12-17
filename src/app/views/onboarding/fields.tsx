@@ -1,6 +1,6 @@
 // Inputs used only by the setup questions.
 import { useEffect, useState, type ReactNode } from 'react';
-import { DN } from '../../../shared/model/dates.ts';
+import { DN, today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
   AIM,
@@ -19,7 +19,9 @@ import {
 import { weightNow } from '../../lib/eat.ts';
 import { liftsNow } from '../../lib/flow.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
-import { ChoiceField } from '../../components/pickers.tsx';
+import { BornField, ChoiceField } from '../../components/pickers.tsx';
+import { ageFrom } from '../../lib/born.ts';
+import { setBorn as setBornOnce } from '../../lib/changes/plan.ts';
 import { InfoButton } from '../../components/sheets/about.tsx';
 
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -106,7 +108,7 @@ export function Num({
 /** What the calculator does, for its info button: the method (with the figures, once it has them). */
 function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): string[] {
   return [
-    'Fill in age, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
+    'Fill in your month and year of birth, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
     kcal
       ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. To lose fat, they stay within 600 kcal of that, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
       : '',
@@ -145,8 +147,13 @@ export function Suggest({
     // A kept pace no longer offered (e.g. "Faster" once experienced) is asked again (review, 17 Dec).
     return k.pace && !paceItems(k.aim).some((p) => p.v === k.pace) ? { ...k, pace: null } : k;
   });
-  const [keep, setKeep] = useState(true);
-  const r = suggestTargets(b);
+  const [keep, setKeep] = useState(true),
+    // Born from About you (17 Dec); asked here only for a plan made before it was asked, and then kept, once.
+    [born, setBorn] = useState(s.born ?? '');
+  const body: BodyIn = born ? { ...b, age: ageFrom(born, today()) } : { ...b, age: 0 };
+  // Nothing worked out until Born is known (17 Dec: never from a kept year alone); adults only, said plainly.
+  const young = !!born && body.age < 18,
+    r = born && !young ? suggestTargets(body) : null;
   const choice = <T extends string | number>(
     label: string,
     value: T | null,
@@ -181,7 +188,7 @@ export function Suggest({
               ],
               (v) => setB({ ...b, sex: v as BodyIn['sex'] }),
             )}
-        <Num blank label="Age" value={b.age} onChange={(v) => setB({ ...b, age: v })} max={120} />
+        {s.born ? null : <BornField label="Born" value={born} onChange={setBorn} />}
         <Num blank label="Height (cm)" value={b.height} onChange={(v) => setB({ ...b, height: v })} max={250} />
         <Num
           blank
@@ -213,23 +220,25 @@ export function Suggest({
       {paceItems(b.aim).length
         ? choice('How fast?', b.pace ?? null, paceItems(b.aim), (v) => setB({ ...b, pace: v as Pace }))
         : null}
+      {young ? <p className="m0">The calculator is for adults. Enter your own numbers instead.</p> : null}
       {r ? (
         <>
-          <CalcResult r={r} b={b} kcal={kcal} />
+          <CalcResult r={r} b={body} kcal={kcal} />
           <KeepSwitch on={keep} flip={() => setKeep(!keep)} />
           <button
             type="button"
             className="btn sm self-start"
-            onClick={() =>
+            onClick={() => {
+              if (born) setBornOnce(born);
               onUse({
                 kcal: r.kcal,
                 protein: r.protein,
                 carbs: r.carbs,
                 fat: r.fat,
                 fibre: r.fibre,
-                kept: keep ? keptOf(b) : null,
-              })
-            }
+                kept: keep ? keptOf(body, undefined, born) : null,
+              });
+            }}
           >
             Use these targets
           </button>

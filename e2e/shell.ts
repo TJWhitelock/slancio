@@ -1,5 +1,6 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
+import { pickBorn } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
  *  waits for the tab bar. */
@@ -275,6 +276,8 @@ export async function firstRun(
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
   await page.getByLabel('Last name').fill(o.last ?? 'Kerr');
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  // Month and year of birth (17 Dec).
+  await pickBorn(page, 'March', 1996);
   const h = page.locator('#fr-handle');
   if (await h.isVisible()) await h.fill(o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
   for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])

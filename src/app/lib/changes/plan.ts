@@ -1,7 +1,7 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { kcalCheck } from '../kcalfloor.ts';
 import type { CalcAnswers, Units } from '../../../shared/model/types.ts';
-import { cleanUnits } from '../../../shared/model/validate.ts';
+import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
 
 import { addD, num, today, uid } from '../../../shared/model/dates.ts';
@@ -88,6 +88,13 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   return true;
 }
 /** The calorie calculator's answers (17 Dec): kept while "Keep these answers" is on, taken out when it is off. */
+/** The month and year of birth (17 Dec), for a plan made before About you asked: set once, never changed after. */
+export function setBorn(born: string): void {
+  const s = cfg().settings;
+  if (s.born || !cleanBorn(born)) return;
+  s.born = born;
+  save('cfg');
+}
 export function setCalc(c: CalcAnswers | null): void {
   const s = cfg().settings;
   if (JSON.stringify(s.calc ?? null) === JSON.stringify(c)) return;
