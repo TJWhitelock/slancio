@@ -16,8 +16,9 @@ interface Factory {
 }
 let policy: Policy | undefined;
 
-/** The service worker's address, approved by the policy where the browser has Trusted Types. */
-export function swScriptUrl(): string {
+/** The service worker's address, approved by the policy where the browser has Trusted Types (a TrustedScriptURL,
+ *  which register() takes where it takes a string). */
+export function swScriptUrl(): string | object {
   const tt = (globalThis as { trustedTypes?: Factory }).trustedTypes;
   if (!tt?.createPolicy) return SW_URL;
   policy ??= tt.createPolicy(SW_POLICY, {
@@ -26,8 +27,7 @@ export function swScriptUrl(): string {
       return u;
     },
   });
-  // A TrustedScriptURL: register() takes it where it takes a string.
-  return policy.createScriptURL(SW_URL) as string;
+  return policy.createScriptURL(SW_URL) as object;
 }
 
 /** Installs the service worker: on https, or on this computer (localhost) for testing. */
@@ -36,9 +36,12 @@ export function registerSw(): void {
   if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
   // A failure shows on the Reminders page ("Couldn't start reminders on this phone"): the service worker never
   // becomes ready there.
+  // Said in the console too, so a failure can be found (the policy refused, or the install itself).
   try {
-    navigator.serviceWorker.register(swScriptUrl(), { scope: '/' }).catch(() => {});
-  } catch {
-    /* as above */
+    navigator.serviceWorker.register(swScriptUrl() as string, { scope: '/' }).catch((e: unknown) => {
+      console.warn('Slancio: the service worker could not be installed.', e);
+    });
+  } catch (e) {
+    console.warn('Slancio: the service worker could not be installed.', e);
   }
 }

@@ -39,3 +39,28 @@ test('the real service worker installs under the real security policy, with no T
   expect(refused).toEqual([]);
   await ctx.close();
 });
+
+test('if the service worker can’t start, Reminders says so plainly (not “this browser can’t”)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const local = `http://localhost:${new URL(baseURL).port}`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await ctx.addCookies([{ name: 'testuser', value: 'swblocked@example.com', url: local }]);
+  const page = await ctx.newPage();
+  await page.goto(`${local}/`);
+  const welcome = page.getByText('I was sent a profile file');
+  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
+  if (await welcome.isVisible()) {
+    await welcome.click();
+    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.click('text=Import and start');
+  }
+  await page.goto(`${local}/#more/notify`);
+  await expect(page.getByText('Couldn’t start reminders on this phone. Reload Slancio and try again.')).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.getByText(/This browser can’t show reminders/)).toHaveCount(0);
+  await ctx.close();
+});
