@@ -73,6 +73,16 @@ test('a line marks now: under what has started and above what is to come, only o
   });
   expect(box.mid).toBeGreaterThanOrEqual(box.prevBottom - 2);
   expect(box.mid).toBeLessThanOrEqual(box.nextTop + 2);
+  // The line runs the whole width of the day's card, edge to edge, with its time flag where it was (owner, 17 Dec).
+  const across = await line.locator('.nl').evaluate((el) => {
+    const r = el.getBoundingClientRect(),
+      card = (el.closest('ul.timeline') as Element).getBoundingClientRect(),
+      flag = (el.querySelector('b') as Element).getBoundingClientRect();
+    return { l: r.left - card.left, r: card.right - r.right, flag: flag.left - card.left };
+  });
+  expect(Math.abs(across.l)).toBeLessThanOrEqual(1);
+  expect(Math.abs(across.r)).toBeLessThanOrEqual(1);
+  expect(across.flag).toBeGreaterThan(8);
   expect(box.h).toBe('2px');
   expect(box.accent).toBe(true);
   // Another day has no now.
