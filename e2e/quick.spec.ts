@@ -134,9 +134,7 @@ test('the week arrows sit at the ends of the strip, and the top of Today counts 
   // Good weeks replaced the streak (the owner's decision): a line that never shows a broken run, and no pill. On the
   // You tab's profile row since the owner's navigation (11 Dec; it was Today's top line).
   await goTab(page, 'You');
-  await expect(page.locator('#app .youprof .gw')).toHaveText(
-    /^(\d+ good weeks?( · \d+ in a row)?|\d+% this week · a good week is 75%)$/,
-  );
+  await expect(page.locator('#app .youprof .gw')).toHaveText(/^(\d+ good weeks?|\d+% this week · a good week is 75%)$/);
   await expect(page.getByRole('button', { name: /streak/ })).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText(/day streak/);
   await page.context().close();

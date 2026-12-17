@@ -1,6 +1,6 @@
 // The Logbook (Phase J): good weeks, a 14-day momentum line, stamps, the study shelf, an occasional Sunday surprise
-// and fresh-start labels. It replaces the streak pill, so nothing here can ever show a broken streak: totals only
-// grow, "in a row" disappears quietly when it ends, and days off never count against anything.
+// and fresh-start labels. Nothing here keeps a run or a record to live up to (study audit, 17 Dec): totals only grow,
+// and days off never count against anything.
 //
 // Pure: every figure comes from a LogSource, which hands over the app's own rules (onPlan, studyOn, newBests and the
 // rest; see logsource.ts). Nothing here reads the store, the clock or the DOM, so tests can feed in made-up days.
@@ -139,13 +139,10 @@ export interface GoodWeeks {
   /** Every good week ever (their Mondays), oldest first. Save it and pass it back next time: the total never drops. */
   weeks: string[];
   total: number;
-  /** Good weeks in a row up to now, or null below 2 (so a run that ends just disappears). */
-  inRow: number | null;
   thisWeek: WeekResult;
 }
 /** Good weeks. `saved` is the list saved last time (it is cleaned first): weeks in it stay counted even if a tick is
- *  taken off later. For "in a row", this week counts once it is good and never breaks the run while it is still going;
- *  paused weeks are stepped over. */
+ *  taken off later. */
 export function goodWeeks(src: LogSource, saved: readonly string[] = []): GoodWeeks {
   const now = wkStart(src.today),
     kept = new Set(cleanWeeks(saved, src.today).filter((w) => w <= now));
@@ -156,18 +153,10 @@ export function goodWeeks(src: LogSource, saved: readonly string[] = []): GoodWe
     results.set(w, r);
     if (r.good) kept.add(w);
   }
-  let row = 0;
-  for (let w = now; w >= from; w = addD(w, -7)) {
-    const r = results.get(w);
-    if (kept.has(w)) row++;
-    else if (w === now || r?.paused) continue;
-    else break;
-  }
   const weeks = [...kept].sort();
   return {
     weeks,
     total: weeks.length,
-    inRow: row >= 2 ? row : null,
     thisWeek: results.get(now) ?? weekResult(src, now),
   };
 }
