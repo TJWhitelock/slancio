@@ -9,7 +9,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -82,7 +82,7 @@ test('downloads what has been logged as spreadsheets', async ({ browser, baseURL
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'csv@example.com');
   await openSettings(page);
-  await page.getByRole('button', { name: /^Backup and export/ }).click();
+  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
   const card = page.getByRole('region', { name: 'Download as spreadsheets' });
   await expect(card).toBeVisible();
   for (const [b, name, head] of [
@@ -98,5 +98,37 @@ test('downloads what has been logged as spreadsheets', async ({ browser, baseURL
     expect(dl.suggestedFilename()).toMatch(new RegExp(`^slancio-${name}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
     expect((await readFile(await dl.path(), 'utf8')).split('\r\n')[0]).toContain(head);
   }
+  await page.context().close();
+});
+
+test('a ready-made habit, a few times a week: Today shows how the week is going', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'habitwhen@example.com');
+  await habitsPage(page);
+  await page.getByRole('button', { name: 'Add a habit' }).click();
+  const sheet = page.locator('#sheet');
+  // Starting from Read fills the name and minutes, which can still be changed.
+  await sheet.getByRole('radio', { name: 'Read' }).click();
+  await expect(sheet.getByLabel('Name')).toHaveValue('Read');
+  await expect(sheet.getByLabel('Goal a day (minutes)')).toHaveValue('20');
+  await sheet.getByRole('radio', { name: 'Times a week' }).click();
+  await sheet.getByRole('radiogroup', { name: 'Times a week' }).getByRole('radio', { name: '3' }).click();
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  const row = page.getByRole('button', { name: /^Change Read/ });
+  await expect(row).toContainText('3 times a week');
+  await expect(row).toContainText('0 of 3 this week');
+  // Chosen days: a day picker of 44px buttons, Monday first.
+  await row.click();
+  await expect(sheet.getByText('Start from')).toHaveCount(0);
+  await sheet.getByRole('radio', { name: 'Chosen days' }).click();
+  const mon = sheet.getByRole('button', { name: 'Monday' });
+  await expect(mon).toHaveAttribute('aria-pressed', 'true');
+  expect((await mon.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await sheet.getByRole('radio', { name: 'Times a week' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await toTab(page, 'Today');
+  await expect(page.getByLabel(/^Read, minutes/)).toBeVisible();
+  await expect(page.locator('li.row', { has: page.getByLabel(/^Read, minutes/) })).toContainText('0 of 3 this week');
   await page.context().close();
 });

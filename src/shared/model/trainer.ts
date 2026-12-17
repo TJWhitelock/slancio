@@ -14,7 +14,17 @@ import {
   type Level,
   type Place,
 } from './programmes.ts';
-import { buildSplit, SPLIT_KEYS, SPLITS as PREBUILT, type SplitKey, splitsForDays, splitForDays } from './splits.ts';
+import {
+  type BuildOpts,
+  buildSplit,
+  SET_BANDS,
+  SPLIT_KEYS,
+  SPLITS as PREBUILT,
+  type SplitKey,
+  splitSets,
+  splitsForDays,
+  splitForDays,
+} from './splits.ts';
 import type { Exercise } from './types.ts';
 
 /** A prebuilt split (splits.ts), or "Your own". */
@@ -31,27 +41,66 @@ export interface Answers {
   place: Place;
   /** Words for things to avoid ("lunges", "overhead"), matched against exercise names. Lower case. */
   avoid: string[];
+  /** "Extra glute work" (16 Dec): a switch on any split, within the set caps (splits.ts addGlutes). */
+  glutes?: boolean;
 }
 
-/** What a missed day means and how often each muscle is trained, for each split (the Phase K spec's words). */
-const FACTS: Record<SplitId, { ifMissed: string; perMuscle: string }> = {
-  fb2: { ifMissed: 'A small gap', perMuscle: 'Twice a week' },
-  fb3: { ifMissed: 'Barely matters', perMuscle: 'Two or three times a week' },
-  ppl3: { ifMissed: 'That group waits a week', perMuscle: 'Once a week' },
-  ul4: { ifMissed: 'One half waits', perMuscle: 'Twice a week' },
-  ulppl5: { ifMissed: 'One session waits', perMuscle: 'Twice a week' },
-  ppl6: { ifMissed: 'Easy to shuffle', perMuscle: 'Twice a week' },
-  own: { ifMissed: 'Depends', perMuscle: 'Depends on your workouts' },
+/** What skipping a day costs and how often each muscle is trained, for each split (exercise research §1.8, in its
+ *  words; 16 Dec: facts only, never which split is better, and never "missed"). */
+const FACTS: Record<SplitId, { ifSkip: string; perMuscle: string }> = {
+  fb1: { ifSkip: "Next week's session picks it up", perMuscle: 'Once a week' },
+  fb2: { ifSkip: 'Costs little', perMuscle: 'Twice a week' },
+  fb3: { ifSkip: 'Costs little; every muscle comes round again soon', perMuscle: 'Three times a week' },
+  ulfb3: { ifSkip: 'The full-body day still covers it', perMuscle: 'Twice a week' },
+  ppl3: { ifSkip: 'That group waits until next week', perMuscle: 'Once a week' },
+  ul4: { ifSkip: 'That half waits a few days', perMuscle: 'Twice a week' },
+  ulppl5: { ifSkip: 'One session waits', perMuscle: 'Twice a week' },
+  ppl6: { ifSkip: 'Each muscle still has its other session', perMuscle: 'Twice a week' },
+  own: { ifSkip: 'Depends on your workouts', perMuscle: 'Depends on your workouts' },
+};
+/** How each split works, and its room for cardio (research §1.8 and §3.7 week templates), in a line each. */
+const HOW: Record<SplitId, { how: string; cardio: string }> = {
+  fb1: { how: 'One full-body workout a week.', cardio: 'Plenty of room for cardio on the other days.' },
+  fb2: { how: 'Two full-body workouts, A and B.', cardio: 'Plenty of room for cardio on the days between.' },
+  fb3: {
+    how: 'Two full-body workouts, A and B, taken in turn.',
+    cardio: 'One clear day for a hard cardio session, not the day after legs.',
+  },
+  ulfb3: {
+    how: 'An upper-body day, a lower-body day, then a full-body day.',
+    cardio: 'Room for cardio between, with only easy cardio the day after the lower day.',
+  },
+  ppl3: {
+    how: 'Pushing muscles one day, pulling the next, then legs.',
+    cardio: 'Room for cardio between, with only easy cardio the day after legs.',
+  },
+  ul4: {
+    how: 'Two upper-body days and two lower-body days.',
+    cardio: 'Room for cardio on the days between, easy the day after a lower day.',
+  },
+  ulppl5: {
+    how: 'An upper and a lower day, then push, pull and legs.',
+    cardio: 'Little room left for hard cardio.',
+  },
+  ppl6: { how: 'Push, pull and legs, twice through.', cardio: 'Little room left for cardio.' },
+  own: { how: 'You choose the workouts and the days.', cardio: 'Depends on your workouts.' },
 };
 const nameOf = (id: SplitId): string => (id === 'own' ? 'Your own' : PREBUILT[id].name);
 
 export interface SplitCard {
   id: SplitId;
   name: string;
+  /** How it works, in a line. */
+  how: string;
+  /** Room for cardio, in a line. */
+  cardio: string;
+  /** Each session's exercises, by name, in order (none for "Your own"). */
+  workouts: { name: string; items: string[] }[];
   /** Sessions a week (for "Your own", the days answered). */
   days: number;
   suits: string;
-  ifMissed: string;
+  /** What skipping a day costs. */
+  ifSkip: string;
   /** How often each muscle is trained in a week. */
   perMuscle: string;
   /** About how long a session is, in minutes, as the split is built for the person (0 for "Your own"). */
@@ -79,7 +128,7 @@ const DEFAULTS: Answers = { days: 3, length: 45, level: 'some', aim: 'general', 
 /** Answers from anywhere (a form, storage), made safe: unknown values take the defaults. */
 export function cleanAnswers(raw: unknown): Answers {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>,
-    days = typeof r.days === 'number' && Number.isFinite(r.days) ? Math.min(6, Math.max(2, Math.round(r.days))) : 3;
+    days = typeof r.days === 'number' && Number.isFinite(r.days) ? Math.min(6, Math.max(1, Math.round(r.days))) : 3;
   const avoid = Array.isArray(r.avoid)
     ? [
         ...new Set(
@@ -97,6 +146,7 @@ export function cleanAnswers(raw: unknown): Answers {
     aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : DEFAULTS.aim,
     place: r.place === 'home' ? 'home' : 'gym',
     avoid,
+    ...(r.glutes === true ? { glutes: true } : {}),
   };
 }
 
@@ -201,7 +251,7 @@ const list = (xs: string[]): string =>
 function card(id: SplitId, a: Answers): SplitCard {
   const def = id === 'own' ? null : PREBUILT[id],
     days = def ? def.days : a.days,
-    built = def ? buildSplit(def.id, { aim: a.aim, level: a.level, place: a.place }) : null,
+    built = def ? buildSplit(def.id, opts(a)) : null,
     ws = built ? built.order.map((k) => built.workouts[k]).filter((w) => !!w) : [],
     extra = Math.max(0, a.days - days);
   const out: SplitCard = {
@@ -210,6 +260,8 @@ function card(id: SplitId, a: Answers): SplitCard {
     days,
     suits: def ? def.suits : 'Anyone',
     ...FACTS[id],
+    ...HOW[id],
+    workouts: ws.map((w) => ({ name: w.name, items: w.items.map((e) => e.n) })),
     sessionMins: ws.length ? Math.round(ws.reduce((n, w) => n + (w.mins ?? 0), 0) / ws.length / 5) * 5 : 0,
     sessions: ws.map((w) => w.name),
     weekdays: def ? [...def.weekdays] : [],
@@ -283,12 +335,14 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
     lead = `With ${days} days a week and ${LEVEL_WORDS[a.level]}`,
     name = PREBUILT[pick].name;
   switch (pick) {
+    case 'fb1':
+      return `With one day a week, ${name} works every big muscle in one full session, which keeps strength going.`;
     case 'fb2':
       return `With ${days} days a week, ${name} works every muscle twice a week and meets the NHS strength guidance.`;
     case 'fb3':
       return a.level === 'new' && extra
-        ? `You're new to lifting, so ${name} is plenty with ${days} days a week, since extra lifting days add little at first${restOf(extra)}.`
-        : `With ${days} days a week, ${name} works each muscle two or three times a week, and a missed day barely matters.`;
+        ? `You're new to lifting, so ${name} is plenty to start with on ${days} days a week${restOf(extra)}.`
+        : `With ${days} days a week, ${name} works each muscle three times a week, and a skipped day costs little.`;
     case 'ulppl5':
       return `${lead}, ${name} works each muscle twice a week over five focused sessions.`;
     case 'ppl6':
@@ -321,10 +375,9 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
   if (id === r.pick) return { card: c, recommended: true, note: null };
   const name = nameOf(id),
     days = id === 'own' ? null : PREBUILT[id].days,
-    best = nameOf(r.pick),
     out: string[] = [];
   if (id === 'own')
-    out.push('Your own split is fine; no coach has checked it, so aim to work each muscle about twice a week.');
+    out.push('You choose the workouts. The app says if a muscle gets very few or very many sets a week.');
   if (days != null && days > a.days)
     out.push(
       `${name} needs ${numWord(days)} days and you have ${numWord(a.days)}, so some sessions would wait until the next week.`,
@@ -333,17 +386,19 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
     out.push(
       `${name} uses ${numWord(days)} of your ${numWord(a.days)} days, which still meets the NHS guidance; the other days suit walking or cardio.`,
     );
+  // Facts, never a ranking (research §1.8, H): at the same weekly sets the split makes little difference to growth.
+  // For strength, practising a lift twice a week does help (§1.3.4), so that's said with a strength aim.
   if (id === 'ppl3')
     out.push(
-      `${name} works each muscle once a week, and twice a week tends to build more, so ${best} fits your answers better, though ${name} is fine if you enjoy focused sessions.`,
+      `${name} works each muscle once a week, so a skipped day leaves that group until next week.${a.aim === 'strength' ? ' For strength, practising each movement more than once a week helps.' : ''}`,
     );
   if (id === 'ppl6' && a.level !== 'experienced')
     out.push(
-      `${name} is a lot when you're ${a.level === 'new' ? 'new to lifting' : 'still building experience'}; extra days add little when the weekly work is the same.`,
+      `${name} is six days a week, leaving one rest day and little room for cardio.${a.level === 'new' ? " When you're new to lifting, three full-body days are plenty to start with." : ''}`,
     );
-  if ((id === 'ul4' || id === 'ulppl5') && a.level === 'new')
+  if ((id === 'ul4' || id === 'ulppl5' || id === 'ulfb3') && a.level === 'new')
     out.push(`${name} usually suits people with some experience; three full-body days are plenty to start with.`);
-  if (!out.length) out.push(`${best} fits your answers best, but ${name} works too.`);
+  if (!out.length) out.push(`${name} works with your ${numWord(a.days)} days too.`);
   return { card: c, recommended: false, note: out.join(' ') };
 }
 
@@ -370,8 +425,31 @@ export function programmeFor(answers: Answers): { template: Choice; name: string
         ? `With ${days} days a week, ${name} works every muscle twice a week and meets the NHS strength guidance.`
         : id === 'fb3'
           ? a.level === 'new' && extra
-            ? `You're new to lifting, so ${name} is plenty with ${days} days a week, since extra lifting days add little at first${restOf(extra)}.`
-            : `With ${days} days a week, ${name} works each muscle two or three times a week, and a missed day barely matters.`
+            ? `You're new to lifting, so ${name} is plenty to start with on ${days} days a week${restOf(extra)}.`
+            : `With ${days} days a week, ${name} works each muscle two or three times a week, and a skipped day costs little.`
           : `${lead}, ${name} works each muscle twice a week in focused sessions${restOf(extra)}.`;
   return { template: extra ? { id, lifts, cardio: extra } : { id, lifts }, name, reason };
+}
+
+/** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
+ *  research's point): "About 10 hard sets for each main muscle a week at your level." */
+/** The builder's options from the answers. */
+const opts = (a: Answers): BuildOpts => ({
+  aim: a.aim,
+  level: a.level,
+  place: a.place,
+  ...(a.glutes ? { glutes: true } : {}),
+});
+/**
+ * The switch's fact for a split (16 Dec): the glutes' hard sets a week as it is, and whether "Extra glute work" adds any.
+ * It adds nothing where the split already gives them about the most for the level, or the sessions are full.
+ */
+export function gluteSets(id: SplitKey, a: Answers): { sets: number; adds: boolean } {
+  const off = splitSets(id, { ...opts(a), glutes: false }).glutes,
+    on = splitSets(id, { ...opts(a), glutes: true }).glutes;
+  return { sets: Math.round(a.glutes ? on : off), adds: on > off };
+}
+export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>): string {
+  const b = SET_BANDS[a.level];
+  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week at your level, whichever you pick.`;
 }

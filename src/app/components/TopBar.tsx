@@ -3,7 +3,18 @@ import { addD, dayName, dow, fmtD, pd, today, wkStart } from '../../shared/model
 import { dayCounts } from '../lib/plan.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
-import { claimFocus, go, GROUP_TITLES, groupOf, openSheet, openWeekPage, setUi, type TabName, ui } from '../lib/ui.ts';
+import {
+  claimFocus,
+  go,
+  GROUP_TITLES,
+  groupOf,
+  openFriends,
+  openSheet,
+  openWeekPage,
+  setUi,
+  type TabName,
+  ui,
+} from '../lib/ui.ts';
 import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { suggestionsOn } from '../lib/diet.ts';
@@ -25,7 +36,7 @@ import {
   Target,
 } from './icons.tsx';
 
-/** Screens where you can move between days (and swipe to do it): Today, and the Body log page. Exercise and Diet show
+/** Screens where you can move between days (the week strip): Today, and the Body log page. Exercise and Diet show
  *  today only (Phase L1). */
 export const showDays = (): boolean =>
   (ui.settings && ui.morePage === 'body') || (!ui.settings && !ui.workout && ui.tab === 'today');
@@ -40,6 +51,8 @@ interface Shortcut {
   sheet?: boolean;
   /** A small dot on the icon: something new there (Friends: requests to answer; its label says so too). */
   dot?: boolean;
+  /** Its name beside the icon too, where an icon alone is unclear (Study's Log time, combined review, 14 Dec). */
+  shown?: boolean;
   go: () => void;
 }
 
@@ -57,7 +70,8 @@ function logTime(): void {
  * - Study: Log time (its sheet) and Plans and exams (the Settings page).
  * - Diet: the shopping list and meal ideas: only with meals logged here and meal suggestions on (both are made from the
  *   ideas; Phase L6).
- * - Feed: Find people and Notifications (drawn by TopBar, once you have a handle), then Friends (13 Dec).
+ * - Feed: the magnifying glass (Friends, its search ready) and Notifications once you have a handle; Friends before
+ *   one (14 Dec).
  * - You: Settings.
  */
 export function shortcutsFor(tab: TabName): Shortcut[] {
@@ -66,7 +80,7 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
     // Each shortcut is the one way in to what it opens (the owner, 13 Dec): no copy of it on the page.
     case 'today':
       return [
-        // This day (combined review, 14 Dec): the day off, editing the weekday and the period switch, off the day's screen.
+        // This day (combined review, 14 Dec): the day off and editing the weekday, off the day's screen.
         { label: 'This day', icon: <MoreIcon />, opener: 'tb-day', sheet: true, go: () => openSheet({ k: 'day' }) },
         ...(areaOn('planner')
           ? [
@@ -81,12 +95,12 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       ];
     case 'gym':
       return [
-        { label: 'Workout history', icon: <History />, opener: 'tb-history', go: () => go('more', 'exhistory') },
+        { label: 'Past workouts', icon: <History />, opener: 'tb-history', go: () => go('more', 'exhistory') },
         { label: 'Cardio plan', icon: <Route />, opener: 'tb-cardio', go: () => go('more', 'cardioplan') },
       ];
     case 'study':
       return [
-        { label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, go: logTime },
+        { label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, shown: true, go: logTime },
         { label: 'Plans and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
       ];
     case 'food':
@@ -99,7 +113,11 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
     case 'feed':
       // Friends (layout D: it was on You). No dot of its own (the owner, 13 Dec: one is enough): requests are at the
       // top of Feed, and the Feed segment has the dot.
-      return [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => go('more', 'friends') }];
+      // With a handle, the magnifying glass opens Friends with its search (decision 6A, 14 Dec), so Friends has no
+      // second button; before one, Friends is the way in.
+      return social.loaded && social.me && !social.paused
+        ? []
+        : [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => openFriends('following') }];
     case 'you':
       return [{ label: 'Settings', icon: <Gear />, opener: 'tb-settings', go: () => go('more') }];
   }
@@ -125,25 +143,22 @@ export function TopBar(): ReactNode {
         {/* Today says its day (combined review, 14 Dec); every other page the bottom tab's name. */}
         {tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)]}
       </h1>
-      {/* Feed's search and bell (13 Dec), before Friends: only for someone who can use them (Friends loaded, a handle
-          chosen, not paused; review r1). */}
-      {tab === 'feed' && social.loaded && social.me && !social.paused ? (
-        <>
-          <FindButton />
-          <Bell />
-        </>
-      ) : null}
+      {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen, not paused). */}
+      {tab === 'feed' && social.loaded && social.me && !social.paused ? <FindButton /> : null}
+      {/* The bell on every tab (owner, 16 Dec): Friends, reminders sent and notices from Slancio, in one place. */}
+      <Bell />
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"
           key={s.opener}
-          className="iconbtn"
+          className={s.shown ? 'iconbtn tbtext' : 'iconbtn'}
           aria-label={s.label}
           aria-haspopup={s.sheet ? 'dialog' : undefined}
           data-opener={s.opener}
           onClick={s.go}
         >
           {s.icon}
+          {s.shown ? <span aria-hidden="true">{s.label}</span> : null}
           {s.dot ? <span className="tbdot" aria-hidden="true" /> : null}
         </button>
       ))}
@@ -194,8 +209,8 @@ function DayArc({ f }: { f: number }): ReactNode {
 /**
  * The week strip: seven days across the width, in the page so it scrolls away, with the week arrows at its ends (Phase
  * L1: they were a row of their own). Each date has an arc for how much of the day is done (a day off counts as
- * complete). Swipe it to change week; the arrow keys move a day (past Monday or Sunday into the next week) and Home and
- * End go to the ends of the week. Every day is still a Tab stop. Under it, "Back to today" when another day is showing.
+ * complete). The arrows change week (its swipe went, the owner, 15 Dec: a swipe changes subtab); the arrow keys
+ * move a day (past Monday or Sunday into the next week) and Home and End go to the ends of the week. Every day is still a Tab stop. Under it, "Back to today" when another day is showing.
  */
 export function DayStrip(): ReactNode {
   const ws = wkStart(ui.date),

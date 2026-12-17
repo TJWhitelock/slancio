@@ -396,7 +396,7 @@ describe('weigh-ins', () => {
     ui.openSheet({ k: 'weigh', d: DAY });
     for (const v of [null, 725, 20, 300]) {
       A.saveWeighIn(DAY, v);
-      expect(ui.errMsg).toMatch(/more than 20 and less than 300/);
+      expect(ui.errMsg).toMatch(/more than 20 kg and less than 300 kg/);
       expect(docs.readDay(DAY).w).toBe(68.2);
       expect(ui.ui.sheet).not.toBeNull();
     }

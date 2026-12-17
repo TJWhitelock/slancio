@@ -17,6 +17,12 @@ export const SEEN = `${LS}seen`; // when the server last confirmed this phone's 
 export const CLOCK = `${LS}clock`;
 /** The reminder times this phone last saved (notify.ts). Not a document and never synced. */
 export const REMIND = `${LS}reminders`;
+/** The plan schedule this phone last sent for reminders (16 Dec), so it is sent again only when it changes. */
+export const REMIND_SENT = `${LS}remindsent`;
+/** Retired on 17 Dec (the busy-day note and Discreet went): no longer written, cleared when Reminders opens, and kept
+ *  here so an older copy's value is never taken for a document. */
+export const REMIND_MANY = `${LS}remindmany`;
+export const DISCREET = `${LS}discreet`;
 /** What has been ticked off on this week's shopping list (shopping.tsx). Not a document and never synced. */
 export const SHOP = `${LS}shop`;
 /** The meal ideas chosen for the next seven days, shuffles and "Eating out" (lib/ideas.ts). On this phone only, never
@@ -40,6 +46,9 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   SEEN,
   CLOCK,
   REMIND,
+  REMIND_SENT,
+  REMIND_MANY,
+  DISCREET,
   SHOP,
   IDEAS,
   CARRY,

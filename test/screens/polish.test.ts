@@ -58,14 +58,14 @@ describe('no blank pages', () => {
     expect(src('views/settings/index.tsx')).toContain('cfg().copy.guide.length ? <Guide /> : <Hub />');
     expect(src('views/settings/index.tsx')).toContain('c.copy.guide.length ? <PageRow k="guide"');
   });
-  it('Reminders shows its rows at once, greyed and inert, while it checks', () => {
+  it('Reminders shows its main switch at once, greyed and inert, while it checks', () => {
     fresh();
     const h = html('Notify');
     // The status outside the greyed rows, so a screen reader hears it (polish review M1).
-    expect(h).toMatch(/<section class="card" aria-busy="true"><p class="muted" role="status">Checking this phone…/);
-    expect(h).toMatch(/<div class="checking" inert=""/);
-    expect(text(h)).toContain('Morning reminder');
-    expect(text(h)).toContain('Follow requests');
+    expect(h).toMatch(
+      /<p class="muted" role="status">Checking this phone…<\/p><div class="ntfpage checking" aria-busy="true" inert=""/,
+    );
+    expect(text(h)).toContain('Reminders on this phone');
   });
   it('Reminders gives up checking after a while instead of spinning for ever', () => {
     expect(src('views/settings/notify.tsx')).toMatch(/CHECK_MS = 10_000/);
@@ -95,8 +95,8 @@ describe('charts never made up', () => {
 });
 
 describe('a timed hold and the day pages', () => {
-  it('a timed hold never shows a weight', () => {
-    expect(src('views/train/Home.tsx')).toContain("tg.w != null && e.u !== 'sec'");
+  it('the lift days (and their weights) left the tab for Your programme (14 Dec)', () => {
+    expect(src('views/train/Home.tsx')).not.toContain('Your lift days');
   });
   it('a day page’s address without its day opens the tab, today', () => {
     expect(parseHash('#more/exday')).toMatchObject({ tab: 'gym', settings: false, date: DAY });
@@ -113,8 +113,9 @@ describe('allergens and the name step', () => {
     expect(h).toMatch(/aria-pressed="true"><span aria-hidden="true">✓ <\/span>/);
     expect(text(h)).toMatch(/Leaving out: Milk, Peanuts|Leaving out: Peanuts, Milk/);
   });
-  it('the name step says Friends can show it if you use it there', () => {
-    expect(src('views/onboarding/steps.tsx')).toContain('Only you see it, unless you use it in Friends.');
+  it('the name step went (14 Dec): About you asks the names and @handle, with no note under them', () => {
+    expect(src('views/onboarding/steps.tsx')).not.toContain('Only you see it');
+    expect(src('views/onboarding/about.tsx')).not.toContain('Only you see it');
   });
 });
 

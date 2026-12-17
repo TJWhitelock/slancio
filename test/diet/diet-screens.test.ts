@@ -334,7 +334,7 @@ describe('the protein suggestion', () => {
     plan(() => {}, {});
     expect(weightNow()).toBeNull();
     const h = html('DietType');
-    expect(h).toContain('Your weight (kg)');
+    expect(h).toContain('Your weight in kg');
     expect(text(h)).not.toContain('Suggested:');
     plan((c) => {
       c.settings.track.train = false;

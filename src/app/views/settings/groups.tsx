@@ -3,19 +3,14 @@
 // rest, so nothing moved out of reach: those pages are still there, opened from here.
 import type { ReactNode } from 'react';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
-import { PROGRAMMES } from '../../../shared/model/programmes.ts';
-import type { Block } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { go } from '../../lib/ui.ts';
-import { plannerFrom } from '../../lib/setup.ts';
 import * as A from '../../lib/actions.ts';
 import { fixedText, shownAct } from '../../lib/changes/setup.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
-import { goalsValue } from './goals.tsx';
 import { Group } from './parts.tsx';
-import { splitName } from '../train/Split.tsx';
 import { planTitle } from '../train/Cardio.tsx';
 import { ClassNameRow, NumRow } from './targets.tsx';
 
@@ -29,11 +24,6 @@ const ACTS: { v: Act; l: string; n: string }[] = [
 
 /* ----- the hub's values: short, and only what is true now ----- */
 /** "3 days": the workouts a week. */
-export const weightsValue = (): string => {
-  const n = cfg().settings.lifts,
-    s = exerciseOf(cfg()).plan?.split;
-  return `${s ? `${splitName()} · ` : ''}${n} ${n === 1 ? 'day' : 'days'}`;
-};
 /** The cardio plan and the class: "Running, 3 a week", "Pilates, 1 a week", both shortened, or "None". */
 export function cardioValue(): string {
   const s = cfg().settings,
@@ -54,48 +44,9 @@ export const plansValue = (): string => {
   const n = studyPlans().length;
   return `${n} ${n === 1 ? 'plan' : 'plans'}`;
 };
-/** The Planner's rows: work days, waking and bedtime, and the gym's days. */
-export function plannerValues(): { work: string; day: string; gym: string } {
-  const sc = cfg().schedule,
-    p = plannerFrom(sc),
-    has = (f: (b: Block) => boolean): boolean => Object.values(sc).some((d) => d.some(f)),
-    work = has((b) => b.kind === 'note' && !!b.e && b.label === 'Work'),
-    day = has((b) => b.kind === 'note' && !b.e && (b.label === 'Wake up' || b.label === 'Go to bed')),
-    gym = has((b) => b.kind === 'gym');
-  return {
-    work: work ? `${p.workDays.length} ${p.workDays.length === 1 ? 'day' : 'days'}` : 'None',
-    day: day ? `${p.wake} – ${p.bed}` : 'Not set',
-    gym: gym ? `${p.gymDays.length} ${p.gymDays.length === 1 ? 'day' : 'days'}` : 'None',
-  };
-}
-
 /** A row that opens another page. */
 function Go({ k, title, value, meta }: { k: string; title: string; value?: string; meta?: string }): ReactNode {
   return <RowBtn title={title} value={value} meta={meta} chevron opener={`page-${k}`} onClick={() => go('more', k)} />;
-}
-
-/** Exercise → Weight training: the split (Phase L4's picker) and "Your own", the easier weeks, the programme list, the
- *  workouts, how many a week, the goal and the trainer. */
-export function Weights(): ReactNode {
-  const s = cfg().settings,
-    split = exerciseOf(cfg()).plan?.split;
-  return (
-    <>
-      <NavBar title="Weight training" />
-      <Group id="wt-plan">
-        <Go k="split" title="Split" value={splitName()} />
-        <Go k="own" title="Your own split" value={split?.id === 'own' ? 'In use' : undefined} />
-        <Go k="programme" title="Programme" value={PROGRAMMES[s.prog]?.name ?? 'None'} />
-        <Go k="workouts" title="Workouts" value={`${s.lifts} a week`} />
-        <NumRow k="lifts" />
-        <Go k="goals" title="Goal" value={goalsValue()} />
-        <Go k="trainer" title="Personal trainer" />
-      </Group>
-      {split ? (
-        <small className="foot">{`Easier week every ${split.cadence + 1}th week. Change it under Split.`}</small>
-      ) : null}
-    </>
-  );
 }
 
 /** Exercise → Cardio and classes: the cardio plan (its page, Phase L4) and a quick sessions a week and activity, the
@@ -133,9 +84,6 @@ export function Cardio(): ReactNode {
       <Group id="cd-cls" title="Classes">
         <ClassNameRow />
         <NumRow k="pilates" />
-      </Group>
-      <Group id="cd-brisk" title="Walking">
-        <NumRow k="brisk" />
       </Group>
     </>
   );

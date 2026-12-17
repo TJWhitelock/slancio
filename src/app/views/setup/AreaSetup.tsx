@@ -8,7 +8,7 @@ import { addD, dayFull, dow, today, wkStart } from '../../../shared/model/dates.
 import { isWorkBlock, workBlocks, type WorkHours } from '../../../shared/model/work.ts';
 import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
-import { cleanAnswers } from '../../../shared/model/trainer.ts';
+import { cleanAnswers, recommend, type SplitCard } from '../../../shared/model/trainer.ts';
 import { SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
@@ -24,6 +24,8 @@ import { ChoiceRows, FormError, Input, RadioGrid, RowBtn } from '../../component
 import { DateField, TimeField } from '../../components/pickers.tsx';
 import { InfoButton } from '../../components/sheets/about.tsx';
 import { PlanLengthField } from '../../components/PlanLength.tsx';
+import { WeighInChoice } from '../../components/WeighIn.tsx';
+import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
 import { FOOD } from '../settings/track.tsx';
 import { FoodPart, Part, type SetAll, type SetAnswer, TrainerPart } from '../onboarding/steps.tsx';
@@ -55,7 +57,6 @@ function SetupCard(p: { area: SetupArea; children: ReactNode; onDone: () => bool
       <h2 id={id} className="title2" tabIndex={-1}>
         Set up {AREA_NAME[p.area]}
       </h2>
-      <small>Filled in with a starting point. Change what you like; you can change it all later in Settings.</small>
       {p.children}
       <FormError at={`setup-${p.area}`} />
       <button
@@ -113,13 +114,18 @@ function useAnswers(): [SetupAnswers, SetAnswer, SetAll] {
   return [a, set, setA];
 }
 
+/** The one-line facts of a split, as set-up's picker shows them. */
+const factLine = (c: SplitCard | undefined): string =>
+  c ? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min` : '';
 /** Phase L4, the split picker in set-up: for 2 to 6 workouts a week, the suggested prebuilt split and the others for
  *  that many days (splits.ts), or the workouts as they are. The trainer below asks more and can choose any split. */
 function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
   const n = Math.round(a.lifts);
-  if (n < 2 || n > 6) return null;
+  if (n < 1 || n > 6) return null;
+  // As set-up's picker offers them (16 Dec review): one day too, and none marked not for beginners after the first.
   const ta = cleanAnswers({ ...(a.trainer ?? {}), days: n }),
-    ids = splitsForDays(n, ta.level);
+    ids = splitsForDays(n, ta.level).filter((k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew)),
+    cards = recommend(ta).cards;
   return (
     <Field label="Split">
       <ChoiceRows label="Split" className="group">
@@ -127,7 +133,7 @@ function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
           <RowBtn
             key={id}
             title={SPLITS[id].name}
-            meta={`${i === 0 ? 'Suggested · ' : ''}${SPLITS[id].sessions.map((x) => x.name).join(', ')}`}
+            meta={`${i === 0 ? 'Suggested · ' : ''}${factLine(cards.find((c) => c.id === id))}`}
             checked={a.split === id}
             onClick={() => setA((o) => ({ ...o, trainer: ta, split: id, lifts: SPLITS[id].days }))}
           />
@@ -367,7 +373,8 @@ function DietSetup(): ReactNode {
             />
           }
         >
-          <DayPicker label="Weigh-in days" value={a.weighDays} onChange={(v) => set('weighDays', v)} />
+          {/* How often first (16 Dec), as on the Weigh-ins page. */}
+          <WeighInChoice freq={weighFreq(a.weighDays)} days={a.weighDays} onPick={(v) => set('weighDays', v)} />
         </Part>
       ) : null}
     </SetupCard>
@@ -419,7 +426,7 @@ function PlannerSetup(): ReactNode {
 }
 
 /** A week's schedule with each day's work from the hours (the week of `ws`), in place of any "Work" blocks. */
-function withWork(sc: Record<number, Block[]>, w: WorkHours, ws: string): Record<number, Block[]> {
+export function withWork(sc: Record<number, Block[]>, w: WorkHours, ws: string): Record<number, Block[]> {
   const out: Record<number, Block[]> = {};
   for (let i = 0; i < 7; i++) {
     const d = addD(ws, i),
@@ -452,7 +459,7 @@ const keyOf = (x: Block): Key =>
   !x.e ? 'mark' : x.kind === 'free' ? 'note' : x.kind === 'optional' ? 'routine' : (x.kind as Key);
 /** The week as seven bars from 6am to midnight, one per day, with each block where it falls (it was set-up's "Check
  *  your plan"). Each day is also written out for screen readers. */
-function WeekGrid({ schedule }: { schedule: Record<number, Block[]> }): ReactNode {
+export function WeekGrid({ schedule }: { schedule: Record<number, Block[]> }): ReactNode {
   // The key lists only what is in the week.
   const used = new Set<Key>();
   for (const d of WEEK) for (const x of schedule[d] ?? []) if (x.s) used.add(keyOf(x));

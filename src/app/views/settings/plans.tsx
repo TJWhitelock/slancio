@@ -9,11 +9,11 @@ import { MAX_EXAMS, MAX_PLANS } from '../../../shared/model/studyplans.ts';
 import { cfg } from '../../lib/docs.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { examChip, shadeClass, targetText } from '../../lib/studyview.ts';
-import { go, openSheet } from '../../lib/ui.ts';
+import { openSheet } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
-import { goalsValue } from './goals.tsx';
+import { StudyLength } from './goals.tsx';
 import { Group } from './parts.tsx';
 import { Subjects, TaperSwitch } from './targets.tsx';
 
@@ -95,8 +95,9 @@ export function StudySet(): ReactNode {
       </Group>
       <Group id="sp-rows">
         <TaperSwitch />
-        <RowBtn title="Goal" value={goalsValue()} chevron opener="page-goals" onClick={() => go('more', 'goals')} />
       </Group>
+      {/* How long study runs (14 Dec): here, not on a Goals page of its own. */}
+      <StudyLength />
       <Subjects list={s.subjects} />
     </>
   );

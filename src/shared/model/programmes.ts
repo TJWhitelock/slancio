@@ -448,8 +448,7 @@ export function choices(days: number, goal: Goal, level: Level): Choice[] {
 /** Warnings worth saying for a choice: fewer days or shorter sessions than the goal needs, and home pulling. */
 export function notes(c: Choice, goal: Goal, length: Length, place: Place, level: Level = 'some'): string[] {
   const out: string[] = [];
-  if (c.lifts === 2 && goal !== 'general')
-    out.push('Progress is slower on two days than on three or four, but still worthwhile and within NHS guidance.');
+  if (c.lifts === 2 && goal !== 'general') out.push('Two days meets the NHS strength guidance.');
   if (c.lifts === 2 && goal === 'muscle' && length < 60 && level !== 'new')
     out.push('Sixty-minute sessions suit this best, if you can.');
   if (length === 30 && goal === 'muscle' && !PROGRAMMES[c.id]?.rotate)

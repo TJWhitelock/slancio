@@ -5,14 +5,16 @@
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { NumSetting } from '../../../shared/model/types.ts';
-import { MAX_NAME, SETTING_MAX } from '../../../shared/model/validate.ts';
+import { SETTING_MAX } from '../../../shared/model/validate.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
+import { FIRST_MAX, LAST_MAX } from '../../lib/firstrun.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
-import { closeSheet, fail, go, type SettingKey } from '../../lib/ui.ts';
+import { renameAll } from '../../lib/rename.ts';
+import { closeSheet, fail, go, type SettingKey, toast } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
-import { Input } from '../ui.tsx';
+import { Input, RadioGrid } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
 /** Each number's name (the row's title and the sheet's), the box's label, and how its value reads in the row. */
@@ -25,16 +27,14 @@ export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: numbe
   studyMin: { t: () => 'Study minimum', f: 'Study minimum (h)', v: (n) => `${n} h`, step: '0.5' },
   lifts: { t: () => 'Lifts a week', f: 'Lifts a week', v: String },
   pilates: { t: classesLabel, f: '', v: String },
-  brisk: { t: () => 'Brisk minutes a week', f: 'Brisk minutes a week', v: (n) => `${n} min` },
+  brisk: { t: () => 'Activity minutes a week', f: 'Activity minutes a week', v: (n) => `${n} min` },
   steps: { t: () => 'Steps a day', f: 'Steps a day', v: (n) => n.toLocaleString('en-GB') },
 };
 const TEXTS = {
   className: { t: 'Name of your class', max: 30 },
   goal: { t: 'Your goal', max: 200 },
-  // Phase L2: the name shown on You.
-  name: { t: 'Your name', max: MAX_NAME },
 } as const;
-const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal' && k !== 'name';
+const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal' && k !== 'name' && k !== 'sex';
 
 /** One number, the class's name or the goal. */
 export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
@@ -69,6 +69,8 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
       </SheetPage>
     );
   }
+  if (k === 'name') return <NameSheet />;
+  if (k === 'sex') return <SexSheet />;
   const m = TEXTS[k];
   return (
     <SheetPage
@@ -76,8 +78,7 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
       save={{
         l: 'Save',
         on: () => {
-          if (k === 'name') A.setName(v);
-          else A.setTextSetting(k, v);
+          A.setTextSetting(k, v);
           closeSheet();
         },
       }}
@@ -87,7 +88,65 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
   );
 }
 
-/** When the plan starts (the calendar is a second step). How long training runs is a goal now: Settings → Goals. */
+/** Your name, as About you asks it (15 Dec): first and last. */
+function NameSheet(): ReactNode {
+  const s = cfg().settings,
+    [first, setFirst] = useState(s.name ?? ''),
+    [last, setLast] = useState(s.lastName ?? '');
+  return (
+    <SheetPage
+      title="Your name"
+      save={{
+        l: 'Save',
+        on: () => {
+          // As About you: a name with an @ is refused (it would look like a handle on Friends).
+          if (first.includes('@') || last.includes('@')) {
+            fail('Enter a name without @');
+            return;
+          }
+          // One name everywhere (15 Dec): Friends gets it too, with Undo for both.
+          closeSheet();
+          void renameAll(first, last).then((r) => {
+            if (r.friends === 'saved') toast('Name saved, Friends too', r.undo);
+            else if (r.friends !== 'none') toast(`Name saved. ${r.friends}`);
+          });
+        },
+      }}
+    >
+      <Input label="First name" value={first} onChange={setFirst} max={FIRST_MAX} autoComplete="given-name" />
+      <Input label="Last name" value={last} onChange={setLast} max={LAST_MAX} autoComplete="family-name" />
+    </SheetPage>
+  );
+}
+
+export const SEX_NAMES = { female: 'Female', male: 'Male', unsaid: 'Prefer not to say' } as const;
+/** Sex (15 Dec), as About you asks it: for plans made before it was asked, or to change it. */
+function SexSheet(): ReactNode {
+  const [v, setV] = useState(cfg().settings.sex ?? null);
+  return (
+    <SheetPage
+      title="Sex"
+      save={{
+        l: 'Save',
+        off: !v,
+        on: () => {
+          if (v) A.setSex(v);
+          closeSheet();
+        },
+      }}
+    >
+      <RadioGrid
+        items={(Object.keys(SEX_NAMES) as (keyof typeof SEX_NAMES)[]).map((x) => ({ v: x, l: SEX_NAMES[x] }))}
+        value={v}
+        onPick={setV}
+        label="Sex"
+        wrap
+      />
+    </SheetPage>
+  );
+}
+
+/** When the plan starts (the calendar is a second step). How long training runs is on Your programme (14 Dec). */
 export function PlanSheet(): ReactNode {
   const s = cfg().settings,
     [start, setStart] = useState(s.start);
@@ -105,16 +164,19 @@ export function PlanSheet(): ReactNode {
       <DateField label="Plan start date" value={start} onChange={setStart} {...dateLimits('start', s.start)} />
       {/* What the date does, and a way to where the length is set now (r1a #6). */}
       <small>Days before it don't count towards your targets.</small>
-      <button
-        type="button"
-        className="btn text sm self-start"
-        onClick={() => {
-          closeSheet();
-          go('more', 'goals');
-        }}
-      >
-        How long training runs: Goals
-      </button>
+      {/* Only with training on: Your programme is an Exercise page (programme review M1). */}
+      {s.track.train ? (
+        <button
+          type="button"
+          className="btn text sm self-start"
+          onClick={() => {
+            closeSheet();
+            go('more', 'programme');
+          }}
+        >
+          How long training runs: Your programme
+        </button>
+      ) : null}
     </SheetPage>
   );
 }

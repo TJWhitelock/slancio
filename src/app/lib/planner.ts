@@ -266,8 +266,3 @@ export function workDay(d: string): {
   const x = workOn(fromBlocks(c.schedule), d);
   return { ...x, mode: 'blocks', stored: false };
 }
-/** A cardio session's time on a day: its one-day time, its own, or the Planner's. */
-export function cardioTime(d: string, id: string): { s: string; e: string } | null {
-  const p = placeDay(d).find((x) => x.key === `c${id}`);
-  return p ? { s: p.s, e: p.e } : null;
-}

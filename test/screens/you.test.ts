@@ -142,7 +142,7 @@ describe('Activity: what was done, newest first, by week', () => {
 });
 
 describe('addresses', () => {
-  it('#you/activity opens You on Activity, and names it', () => {
+  it('#you/activity (History since 14 Dec) opens You on History, at #you/history', () => {
     expect(parseHash('#you/activity')).toEqual({
       tab: 'you',
       settings: false,
@@ -150,7 +150,7 @@ describe('addresses', () => {
       workout: false,
       you: 'activity',
     });
-    expect(hashOf({ tab: 'you', settings: false, morePage: null, you: 'activity' })).toBe('#you/activity');
+    expect(hashOf({ tab: 'you', settings: false, morePage: null, you: 'activity' })).toBe('#you/history');
   });
 });
 
@@ -173,10 +173,10 @@ describe('the header', () => {
 });
 
 describe('the tabs', () => {
-  it('Progress, Activity and Logbook: real tabs, each with an icon read as nothing', () => {
+  it('Progress and History: real tabs, each with an icon read as nothing (the Logbook went, 14 Dec)', () => {
     const h = html('YouTab');
     const tabs = [...h.matchAll(/<button[^>]*role="tab"[^>]*>([\s\S]*?)<\/button>/g)];
-    expect(tabs.map((m) => text(m[1] ?? '').trim())).toEqual(['Progress', 'Activity', 'Logbook']);
+    expect(tabs.map((m) => text(m[1] ?? '').trim())).toEqual(['Progress', 'History']);
     for (const m of tabs) expect(m[1]).toMatch(/<svg[^>]*aria-hidden="true"/);
     expect(h).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>[\s\S]*?Progress/);
   });
@@ -228,5 +228,31 @@ describe('Show earlier', () => {
     const a = activityWeeks(TODAY, 8);
     expect(a.more).toBe(false);
     expect(a.weeks).toHaveLength(3);
+  });
+});
+
+describe('Progress | History (combined review, 14 Dec)', () => {
+  it('History: a filter, each week’s totals following it, and a line when nothing matches', () => {
+    setUi({ you: 'activity', historyKind: 'all' });
+    let t = text(html('YouTab'));
+    expect(t).toMatch(/This week · 1 workout · 1 h study · 1 cardio session/);
+    setUi({ historyKind: 'study' });
+    t = text(html('YouTab'));
+    expect(t).toMatch(/This week · 1 h study/);
+    expect(t).not.toMatch(/This week · 1 workout/);
+    expect(t).not.toContain('Last week');
+    useDocs({ [TODAY]: lift('lowerA', { squat: [{ w: 60, r: 5 }] }) }, plan);
+    t = text(html('YouTab'));
+    expect(t).toContain('No study in these weeks.');
+  });
+  it('Progress: Goals with the training length, and Milestones once there is one', () => {
+    const h = html('YouTab');
+    expect(h).toContain('>Goals<');
+    expect(text(h)).toMatch(/Training \S/);
+  });
+  it('Week review’s row: this week’s score midweek; last week’s on a Monday, which it opens', () => {
+    expect(text(html('YouTab'))).toMatch(/Week review \d+% so far/);
+    vi.setSystemTime(new Date(`${addD(WEEK, 7)}T09:00:00`));
+    expect(text(html('YouTab'))).toMatch(/Week review (Last week \d+%|Week of)/);
   });
 });

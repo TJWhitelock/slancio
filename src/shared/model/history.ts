@@ -30,6 +30,7 @@ import {
   cleanHabits,
   cleanId,
   cleanNum,
+  cleanSetup,
   cleanShow,
   cleanText,
   cleanTrack,
@@ -43,8 +44,9 @@ import { type Block, type Cfg, type Habit, NUM_SETTINGS, type Settings } from '.
  *  rows shown, and the exam date and easing before it (their fortnight changes a week's targets and sets, I-int r4 #1),
  *  the study plans (Phase L5: their targets and exams; null in a change for "not stored yet", studyplans.ts) and the
  *  diet type (Phase L6: which meal ideas a day offers) and the work hours (Phase L3: where the Planner fits the day
- *  around; null in a change for "not stored yet", work.ts). Everything else in settings (look, names, the plan's start and
- *  length) is not. */
+ *  around; null in a change for "not stored yet", work.ts) and the set-up (follow-ups, 14 Dec: the areas still to set
+ *  up, whose rows a day neither shows nor counts; null in a change for "not stored yet"). Everything else in settings
+ *  (look, names, the plan's start and length) is not. */
 export const DATED_SETTINGS = [
   ...NUM_SETTINGS,
   'weighDays',
@@ -55,6 +57,7 @@ export const DATED_SETTINGS = [
   'studyPlans',
   'diet',
   'work',
+  'setup',
 ] as const;
 export type DatedKey = (typeof DATED_SETTINGS)[number];
 export type DatedSettings = Pick<Settings, DatedKey>;
@@ -91,8 +94,8 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  * - `days`: [scheduleDone, scheduleTotal, trainDone, trainTotal, mealsDone, mealsTotal, habitsDone, habitsTotal,
  *   mark, studyDue, studyPlanned, habit]: the counts dayCounts gave, the day's mark (onPlan: 0 not on plan, 1 on plan, 2
  *   nothing planned; plus 3 when before the plan's start), its study due in hours, the study minutes its schedule held
- *   (Today's study figure, I-int r3 #1) and whether a habit of its plan was done (1 or 0, for Today's streak). A day
- *   with nothing (all 0, mark 2) is left out.
+ *   (Today's study figure, I-int r3 #1) and whether a habit of its plan was done (1 or 0, for whether the day was
+ *   active). A day with nothing (all 0, mark 2) is left out.
  * - `targets`: the day's targets and areas tracked, [protein, kcal, carbs, fat, fibre, areas, brisk (weekly minutes),
  *   brisk shown (1 or 0)], kept as runs: each applies from its date to the next one's.
  * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study
@@ -519,6 +522,7 @@ export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { 
         else if (k === 'studyPlans') out2.studyPlans = cleanStoredPlans(st.studyPlans);
         else if (k === 'diet') out2.diet = cleanDiet(st.diet) ?? EXISTING_DIET;
         else if (k === 'work') out2.work = cleanWork(st.work);
+        else if (k === 'setup') out2.setup = (st.setup === null ? null : cleanSetup(st.setup)) as never;
         else if (k === 'taper')
           out2.taper = typeof st.taper === 'boolean' ? st.taper : (defaults ??= defaultCfg().settings).taper;
         else {

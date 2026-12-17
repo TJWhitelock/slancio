@@ -238,7 +238,7 @@ describe('Log time', () => {
     const h = html('LogTimeSheet');
     // 30 minutes is more than there has been today: the box starts at 20, from midnight.
     expect(h).toContain('value="20"');
-    expect(h).toContain('value="00:00"');
+    expect(h).toMatch(/class="pickbtn"[^>]*><span class="num">00:00</);
     expect(h).toMatch(/aria-disabled="true"[^>]*>30 min</);
     expect(text(h)).toContain('Ends 00:20');
   });

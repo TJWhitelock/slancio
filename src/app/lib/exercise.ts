@@ -7,7 +7,7 @@ import { type Longest, longestBefore, type Planned } from '../../shared/model/ca
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { wkStart } from '../../shared/model/dates.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
-import { cardioClashes, cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { coachState } from './coaching.ts';
 import { cfg, readDay } from './docs.ts';
@@ -39,5 +39,3 @@ export function cardioCardsNow(t: string): Card[] {
   // The longest before this week's Monday, as the week's cap reads it (r1 #11).
   return cardioCards({ cfg: cfg(), store: st.store, today: t, longest: longestFor(t) });
 }
-/** What the cardio plan's fixed sessions break now. */
-export const cardioClashesNow = () => cardioClashes(cfg());

@@ -5,12 +5,30 @@ import { ChoiceRows, RowBtn } from '../../components/ui.tsx';
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** A heading on the page ground and its grouped list (review V3). */
-export function Group({ id, title, children }: { id: string; title?: string; children: ReactNode }): ReactNode {
+export function Group({
+  id,
+  title,
+  count,
+  children,
+}: {
+  id: string;
+  title?: string;
+  /** How many, at the heading's end ("People following you · 8": Friends, 17 Dec). */
+  count?: number;
+  children: ReactNode;
+}): ReactNode {
   return (
     <section className="sgroup" aria-labelledby={title ? id : undefined}>
       {title ? (
         <h2 className="over" id={id}>
           {title}
+          {/* The space keeps "People following you 8" apart when read out. */}
+          {count === undefined ? null : (
+            <>
+              {' '}
+              <span className="num cnt">{count}</span>
+            </>
+          )}
         </h2>
       ) : null}
       <div className="list group">{children}</div>

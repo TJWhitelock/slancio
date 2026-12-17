@@ -6,6 +6,7 @@ import { defaultCfg } from '../../shared/model/defaults.ts';
 import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/model/goals.ts';
 import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
+import { planVersion, type SplitChoice } from '../../shared/model/exercise.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -14,6 +15,10 @@ import { cleanDiet, type Diet } from '../../shared/model/diet.ts';
 export interface SetupAnswers {
   /** Phase L2: what the person likes to be called ('' for none: You shows the account then). */
   name: string;
+  /** The last name from About you (15 Dec). */
+  lastName?: string;
+  /** Sex from About you (15 Dec). */
+  sex?: 'female' | 'male' | 'unsaid';
   /** What to track. An area switched off adds nothing to the plan. */
   track: Track;
   /** Phase L2: the Planner area (the week's times). Off: no waking, bedtime or work on the schedule. */
@@ -65,6 +70,9 @@ export interface SetupAnswers {
   dailyMins?: number;
   /** Phase L5: more exams for the plan beyond the first (`exam`, `examName`), e.g. "Part B". Blank dates are left out. */
   moreExams?: { name: string; date: string }[];
+  /** First run phase 2 (15 Dec): a new plan from blankAnswers, with none of the starter plan's meals, meal rotation or
+   *  exam taper (the starter workouts stay until Exercise's set-up chooses a split: a plan always has workouts). */
+  clean?: true;
 }
 
 export function defaultAnswers(): SetupAnswers {
@@ -107,6 +115,33 @@ export function defaultAnswers(): SetupAnswers {
   };
 }
 
+/** First run phase 1 (15 Dec): a new plan's answers before any are given. Nothing is assumed: no times, targets,
+ *  steps, brisk walking, weigh-ins or diet restriction; each area's set-up asks for its own. */
+export function blankAnswers(): SetupAnswers {
+  const a = defaultAnswers();
+  return {
+    ...a,
+    track: { ...a.track, kcal: false },
+    wake: '',
+    bed: '',
+    workDays: [],
+    gymDays: [],
+    lifts: 0,
+    studyHours: 0,
+    studyDays: [],
+    kcal: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    fibre: 0,
+    steps: 0,
+    brisk: 0,
+    weighDays: [],
+    diet: 'any',
+    clean: true,
+  };
+}
+
 /** Phase L2: the areas chosen at the start, in the order they are set up. */
 export function chosenAreas(a: Pick<SetupAnswers, 'track' | 'planner'>): SetupArea[] {
   const on: Record<SetupArea, boolean> = {
@@ -145,16 +180,16 @@ export function buildPlan(a: SetupAnswers): Cfg {
   for (let d = 0; d < 7; d++) {
     // Waking, work and bedtime are the Planner's (Phase L2): without it the schedule holds only what the areas plan.
     const weekend = d === 0 || d === 6,
-      day: Block[] = a.planner ? [B(a.wake, '', 'Wake up', 'note')] : [];
+      day: Block[] = a.planner && a.wake ? [B(a.wake, '', 'Wake up', 'note')] : [];
     if (a.planner && a.workDays.includes(d) && mins(a.workStart, a.workEnd) > 0)
       day.push(B(a.workStart, a.workEnd, 'Work', 'note'));
-    if (tr.train && a.gymDays.includes(d)) {
+    if (tr.train && a.gymDays.includes(d) && (weekend ? a.gymWeekend : a.gymWeekday)) {
       const s = weekend ? a.gymWeekend : a.gymWeekday;
       day.push(B(s, addMins(s, a.gymMins), 'Gym session', 'gym'));
     }
     if (studyEach && a.studyDays.includes(d))
       day.push(B(a.studyTime, addMins(a.studyTime, studyEach), 'Study', 'study'));
-    if (a.planner) day.push(B(a.bed, '', 'Go to bed', 'note'));
+    if (a.planner && a.bed) day.push(B(a.bed, '', 'Go to bed', 'note'));
     c.schedule[d] = day;
   }
   const cls = a.className.trim();
@@ -181,7 +216,9 @@ export function buildPlan(a: SetupAnswers): Cfg {
     examName: tr.study ? a.examName.trim() : '',
     // Phase L2: the name, and each area chosen still to set up on its own tab (Planner on Plan week).
     name: cleanName(a.name),
-    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true },
+    ...(a.lastName ? { lastName: cleanName(a.lastName) } : {}),
+    ...(a.sex ? { sex: a.sex } : {}),
+    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
   const diet = cleanDiet(a.diet) ?? c.settings.diet;
@@ -198,20 +235,25 @@ export function buildPlan(a: SetupAnswers): Cfg {
     c.settings.lifts = built.lifts;
     c.settings.prog = '';
     c.settings.progPlace = tra.place;
-    c.exercise = {
-      v: 1,
-      split: {
-        id: a.split,
-        aim: tra.aim,
-        level: tra.level,
-        place: tra.place,
-        weekdays: built.weekdays,
-        from: wkStart(today()),
-        cadence: DEFAULT_CADENCE,
-      },
+    const split: SplitChoice = {
+      id: a.split,
+      aim: tra.aim,
+      level: tra.level,
+      place: tra.place,
+      weekdays: built.weekdays,
+      from: wkStart(today()),
+      cadence: DEFAULT_CADENCE,
+      ...(tra.glutes ? { glutes: true as const } : {}),
     };
+    // Version 2 for Full body 1 or Extra glute work, as exerciseplan.ts saves (an older app keeps it read-only).
+    c.exercise = { v: planVersion({ split }), split };
   }
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);
+  if (a.clean) {
+    c.meals = { breakfast: [], lunch: [], dinner: [], snack: [] };
+    c.picks = {};
+    c.settings.taper = false;
+  }
   c.goals = setupGoals(a);
   c.habits =
     a.steps > 0
@@ -280,7 +322,8 @@ export const AIM: Record<Aim, { x: number; l: string }> = {
 
 /**
  * Starting targets from the Mifflin-St Jeor estimate of resting energy, times activity, adjusted for the aim.
- * Calories never go below the resting estimate. Protein is about 1.6 g per kg, fat about 30% of calories,
+ * Calories never go below the resting estimate; to lose, never more than 600 under maintenance nor under 1,400
+ * (women) / 1,900 (men, and Prefer not to say), unless maintenance itself is lower. Protein is about 1.6 g per kg, fat about 30% of calories,
  * carbs the rest, fibre 30 g (the UK guideline for adults). Returns null if the numbers are out of range.
  */
 export function suggestTargets(b: BodyIn): Suggested | null {
@@ -294,7 +337,15 @@ export function suggestTargets(b: BodyIn): Suggested | null {
   const tdee = bmr * ACTIVITY[b.activity].x;
   const r50 = (n: number) => Math.round(n / 50) * 50,
     r5 = (n: number) => Math.round(n / 5) * 5;
-  const kcal = Math.max(r50(tdee * AIM[b.aim].x), Math.ceil(bmr / 50) * 50);
+  // Never below resting energy. Losing: never more than 600 kcal under maintenance, nor under the default floor
+  // (nutrition reference, agreed rules: 1,400 for women, 1,900 for men and "Prefer not to say"; design choices built
+  // on the NHS 12-week plan), which itself never goes above maintenance (review, 15 Dec: a floor is no surplus).
+  const up50 = (n: number) => Math.ceil(n / 50) * 50;
+  const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee));
+  const kcal =
+    b.aim === 'lose'
+      ? Math.max(r50(tdee * AIM.lose.x), up50(bmr), up50(tdee - 600), floor)
+      : Math.max(r50(tdee * AIM[b.aim].x), up50(bmr));
   const protein = r5(b.weight * 1.6),
     fat = r5((kcal * 0.3) / 9);
   const carbs = Math.max(0, r5((kcal - protein * 4 - fat * 9) / 4));
@@ -324,6 +375,10 @@ const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label === 
 /** The Planner's own blocks: waking, work and bedtime. Today hides them while Planner is off (L2 r1 #2); the schedule
  *  keeps them, so they come back when it is switched on again. */
 export const plannerBlock = (b: Block): boolean => isWake(b) || isBed(b) || isWork(b);
+/** A weekday's waking and bedtime from the Planner's blocks, where it has them (quiet hours read them: remind.ts). */
+export function wakeBed(day: readonly Block[]): { wake?: string; bed?: string } {
+  return { wake: day.find(isWake)?.s || undefined, bed: day.find(isBed)?.s || undefined };
+}
 /** Monday first, as the week is shown. */
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
 const weekendDay = (d: number): boolean => d === 0 || d === 6;

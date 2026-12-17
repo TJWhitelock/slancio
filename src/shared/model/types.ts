@@ -3,13 +3,13 @@ import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
 import type { StudyPlan } from './studyplans.ts';
 import type { FoodTag } from './diet.ts';
+import type { Tint } from './tint.ts';
 
 export type { DocName, MonthName } from '../limits.ts';
 export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean), and the festive accent's light and dark
- *  (Phase J, unlocked by the Advent calendar's door 24). */
-export type Look = 'berry' | 'night' | 'sage' | 'ocean' | 'festive' | 'festiveDark';
+/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). The old festive pair loads as Berry or Night. */
+export type Look = 'berry' | 'night' | 'sage' | 'ocean';
 export type Off = 'Holiday' | 'Social event' | 'Sick day';
 
 export interface Block {
@@ -67,7 +67,10 @@ export interface Habit {
   t?: 'count' | 'mins';
   /** For a count or minutes: the day's goal. Reaching it counts as done. */
   goal?: number;
+  /** Habits (15 Dec): on chosen days (0 Sunday to 6 Saturday) or a number of times a week. Left out: every day. */
+  when?: HabitWhen;
 }
+export type HabitWhen = { days: number[] } | { times: number };
 export interface Pair {
   t: string;
   b: string;
@@ -111,6 +114,14 @@ export interface Track {
   /** Calories shown beside protein. Off is protein-only: no calorie numbers or target anywhere. */
   kcal: boolean;
 }
+/** Body weight in kg, stone and pounds or pounds; height in cm or feet and inches; distance in km or miles; waist and
+ *  hips in cm or inches. */
+export interface Units {
+  w: 'kg' | 'st' | 'lb';
+  h: 'cm' | 'ft';
+  d: 'km' | 'mi';
+  m: 'cm' | 'in';
+}
 export interface Settings extends Record<NumSetting, number> {
   start: string;
   exam: string;
@@ -122,6 +133,8 @@ export interface Settings extends Record<NumSetting, number> {
   look: Look;
   /** When on, a light palette turns into its dark partner while the phone is in dark mode. */
   matchPhone: boolean;
+  /** Units the app shows and asks in (16 Dec: Settings → Units). Data stays in kg, cm and km; left out is metric. */
+  units?: Units;
   /** The programme the workouts came from (its id), or '' for the person's own, and the answers it was built with. */
   prog: string;
   progLen: 30 | 45 | 60;
@@ -151,6 +164,16 @@ export interface Settings extends Record<NumSetting, number> {
   /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given.
    *  Always set by this version, so a plan without it was saved by an older app (carry.ts). */
   name?: string;
+  /** The last name given on About you (15 Dec), shown with `name` in Settings and on You. '' when not given. */
+  lastName?: string;
+  /** Your own colour (15 Dec): a preset (Blue, Violet, Rose, Graphite) or a hue; none for Berry and Sage,
+   *  which `look` holds. `look` stays the nearest palette for older apps. */
+  tint?: Tint;
+  /** Sex from About you (15 Dec): used by the calorie calculator and its floors (and, planned, whether the period
+   *  option is offered). Never assumed; plans from before it was asked set it in Settings. */
+  sex?: 'female' | 'male' | 'unsaid';
+  /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
+  festive?: boolean;
   /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as
    *  fully set up, with Planner on. */
   setup?: Setup;
@@ -161,6 +184,8 @@ export interface Settings extends Record<NumSetting, number> {
 /** Phase L2: the four areas a person chooses at the start. Exercise, Study and Diet are tabs (and switched on and off by
  *  `track`); Planner is the week's times (work, waking, bedtime, when to train), with no tab of its own. */
 export type SetupArea = 'exercise' | 'study' | 'diet' | 'planner';
+/** How far the plan is set up. A dated setting (follow-ups, 14 Dec: history.ts DATED_SETTINGS): a day neither shows nor
+ *  counts the rows of an area still to set up that day (dated.ts waitingOn). */
 export interface Setup {
   /** Areas chosen but not set up yet: each shows its "Set up …" card (on its tab; Planner on Plan week) until done. An
    *  area switched on again in Settings comes back here. Empty for anyone with a plan from before Phase L2. */
@@ -170,8 +195,12 @@ export interface Setup {
   /** Today's quiet "Finish setting up …" rows show (false once hidden). */
   nudge: boolean;
   /** How food was logged when Diet was last switched off in Settings, while it stays off, so on again it comes back as
-   *  it was, even switched the same day (the dated history keeps only how the day started). Not dated. */
+   *  it was, even switched the same day (the dated history keeps only how the day started). It goes along with the
+   *  dated set-up, but nothing reads it from a day gone by. */
   food?: 'meals' | 'mfp';
+  /** First run (15 Dec): a new plan's set-up flow is under way. Only a first run goes through it; an area switched on
+   *  later in Settings is set up with its card. Gone once every area is set up. */
+  flow?: true;
 }
 export interface Copy {
   rules: Pair[];
@@ -204,7 +233,7 @@ export interface Cfg {
   coach?: unknown;
   /** Phase K: the personal trainer's answers (trainer.ts Answers), so the coach knows experience, aim and what to avoid. */
   trainer?: unknown;
-  /** Phase J: the Logbook's banked good weeks, this December's opened Advent doors, and the stamps and festive accent
+  /** Phase J: the Logbook's banked good weeks, this December's opened Advent doors, and the stamps
    *  kept for good (rewards.ts, cleaned by cleanRewards). Absent until something is banked or opened. */
   rewards?: Rewards;
   /** Phase L4: the exercise plan (exercise.ts ExercisePlan): the gym split chosen, "Your own" split and the cardio

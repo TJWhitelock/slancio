@@ -16,7 +16,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
@@ -142,7 +142,7 @@ test('minimise leaves a "Workout in progress" bar over the tabs; the workout sur
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'minimise@example.com', day(0, 18, 10));
   // Started from Today's main card.
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await page.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
   await page.locator('.todayhero').getByRole('button', { name: 'Start workout' }).click();
   await expect(mode(page)).toBeVisible();
   await expect(page).toHaveURL(/#workout$/);
@@ -399,7 +399,7 @@ test('on a 320px phone, and with large text, every kg and reps box is at least 4
   const page = await ctx.newPage();
   await page.clock.setFixedTime(day(0, 18, 0));
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
   await page.click('text=Import and start');
   await start(page);

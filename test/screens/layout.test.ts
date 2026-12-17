@@ -10,6 +10,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { hashOf, hashTitle, PAGES, parseHash, setUi, TAB_TITLES } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { goalsState } from '../../src/app/lib/coaching.ts';
+import { todayLabel } from '../../src/app/lib/goals.ts';
+import { today } from '../../src/shared/model/dates.ts';
 
 const tabAt = { settings: false, morePage: null, workout: false };
 
@@ -52,7 +55,7 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
       expect(parseHash(h), h).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
     for (const h of ['#diet/ideas', '#food/ideas', '#eat/ideas'])
       expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'mealplan' });
-    expect(hashTitle('#exercise/programme')).toBe('Pick a programme');
+    expect(hashTitle('#exercise/programme')).toBe('Your programme');
   });
 });
 
@@ -76,7 +79,8 @@ describe('L1: You, behind the avatar, takes what Progress had', () => {
     expect(parseHash('#progress/week')).toEqual({ settings: true, morePage: 'week' });
     expect(parseHash('#progress/trends')).toEqual({ settings: true, morePage: 'trends' });
     expect(parseHash('#progress/body')).toEqual({ settings: true, morePage: 'body' });
-    expect(parseHash('#progress/logbook')).toMatchObject({ tab: 'you', settings: false, you: 'logbook' });
+    // The Logbook went (14 Dec): its old address opens Progress.
+    expect(parseHash('#progress/logbook')).toMatchObject({ tab: 'you', settings: false, you: 'progress' });
     expect(parseHash('#body')).toEqual({ settings: true, morePage: 'body' });
     expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash('#progress/week') })).toBe('#you/week');
   });
@@ -156,8 +160,8 @@ describe('L1: the screens', () => {
     });
     setUi({ tab: 'gym' });
     expect(html('TopBar')).not.toMatch(/Week \d+ of/);
-    setUi({ tab: 'you', you: 'progress' });
-    expect(html('YouTab')).toMatch(/>Goals<\/span><\/span><span class="val num">Week 2 of 12</);
+    // How long training runs is on Your programme since 14 Dec (no Goals page): its line there gives the week.
+    expect(todayLabel(goalsState().goals, today())).toBe('Week 2 of 12');
   });
   it('gives the Exercise hero one main button and "···" for the rest', () => {
     setUi({ tab: 'gym' });
@@ -181,19 +185,19 @@ describe('L1: the screens', () => {
   });
   // The owner's navigation (11 Dec), deliberately: You is a tab (no Done; its title is the top bar's), Settings is the
   // top bar's gear, and the Logbook (with the Advent calendar) is its second view.
-  it('has You: the account, this week, Week review, Trends, Body, and the Logbook as a view', () => {
+  it('has You: the account, this week, Week review, Trends, Body, and History as a view (no Logbook, 14 Dec)', () => {
     setUi({ tab: 'you', you: 'progress' });
     const h = html('YouTab');
     expect(h).not.toContain('>Done</button>');
     expect(h).toMatch(/aria-label="This week"/);
-    for (const x of ['Week review', 'Trends', 'Body', 'Logbook']) expect(h, x).toContain(`>${x}<`);
+    for (const x of ['Week review', 'Trends', 'Body']) expect(h, x).toContain(`>${x}<`);
+    expect(h).toMatch(/<\/svg>History</);
+    expect(h).not.toContain('Logbook');
   });
-  it('moved "Plan the week as" from the week view to Plan week, and the food by week to Diet (today only)', () => {
+  it('moved "Plan the week as" from the week view to Plan week, and the food by week to Trends (14 Dec)', () => {
     expect(html('PlanWeekPage')).toContain('Plan the week as');
     expect(html('WeekReviewPage')).not.toContain('Plan the week as');
     expect(html('WeekReviewPage')).toContain('Week review');
-    expect(html('Food')).toContain('id="mac-h"');
-    setUi({ date: addD(WED, -1) });
     expect(html('Food')).not.toContain('id="mac-h"');
   });
 });

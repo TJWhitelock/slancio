@@ -1,28 +1,23 @@
-// The Advent calendar (Phase J), kept thin until Phase L's "You" page: Today's small seasonal card, and the calendar
-// page (doors, then a short game, then what is behind the door). Doors open by date only, never by how the plan is
-// going; a missed door stays openable to the end of December, and an opened one can be played again. Nothing nags:
-// the card shows only while today's door is still shut (and from 26 to 31 December only while doors are left to open),
-// and "Seasonal fun" in Settings switches all of it off.
+// The Advent calendar (Phase J): the bell's notice (16 Dec: it left Today), and the calendar page (doors, then a short
+// game, then what is behind the door). Doors open by date only, never by how the plan is going; a missed door stays
+// openable to the end of December, and an opened one can be played again. Nothing nags: the notice shows only while
+// today's door is still shut (and from 26 to 31 December only while doors are left to open), and only while festive
+// mode is on (Settings › Appearance, December only).
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Game, GAME_NAMES, howTo } from '../components/Games.tsx';
 import { NavBar } from '../components/NavBar.tsx';
-import { RowBtn } from '../components/ui.tsx';
 import * as A from '../lib/actions.ts';
-import { festiveUnlocked, openAdventDoor, openedDoors, seasonalOn } from '../lib/rewards.ts';
+import { openAdventDoor, openedDoors, seasonalOn } from '../lib/rewards.ts';
 import { adventDoors, adventYear, type Door, doorContent, londonDate, type Reward, seasonOn } from '../lib/seasons.ts';
-import { back, dropDoor, go, showDoor, ui } from '../lib/ui.ts';
-import { today } from '../../shared/model/dates.ts';
-import { appearanceOf } from '../../shared/model/defaults.ts';
-import { cfg } from '../lib/docs.ts';
+import { back, dropDoor, showDoor, ui } from '../lib/ui.ts';
 
 /** Today's door (1 to 25) in December, by the London date. */
 export const doorToday = (now: Date): number => Number(londonDate(now).slice(8, 10));
 
-/** On Today, while it is Advent: one row that opens the calendar, and only while today's door is still shut. From 26
- *  to 31 December, a quiet row while doors are left to open (the owner's decision, J-int r1b #6); none from 1 January. */
-/** The Advent row's words now, or null when there's nothing to open (also Today's notice line, 14 Dec). */
-export function adventLine(now: Date): string | null {
-  if (!seasonalOn() || ui.date !== today()) return null;
+/** The bell's notice from Slancio (phase 2, 16 Dec): the Advent door's words today, whatever day Today shows. Goes once
+ *  the door is opened, and at the end of the day. */
+export function adventNotice(now: Date): string | null {
+  if (!seasonalOn()) return null;
   const doors = openedDoors(now);
   if (!doors) return null;
   if (seasonOn(now) === 'advent') {
@@ -32,26 +27,6 @@ export function adventLine(now: Date): string | null {
   const left = (adventDoors(now, doors) ?? []).filter((d) => d.state === 'open').length;
   return left ? `${left} Advent ${left === 1 ? 'door' : 'doors'} still to open` : null;
 }
-export function AdventCard(): ReactNode {
-  const title = adventLine(new Date());
-  if (!title) return null;
-  return (
-    <div className="group seasonal">
-      <RowBtn
-        title={title}
-        lead={
-          <span className="emo" aria-hidden="true">
-            🎄
-          </span>
-        }
-        chevron
-        opener="page-advent"
-        onClick={() => go('more', 'advent')}
-      />
-    </div>
-  );
-}
-
 const DOOR_WORDS = { locked: 'opens on', open: 'ready', opened: 'opened' } as const;
 /** What an opened door has behind it, for its name on a screen reader ("Door 1, opened: Bird stamp"). */
 function behind(r: Reward): string {
@@ -64,8 +39,6 @@ function behind(r: Reward): string {
       return 'a festive fun fact';
     case 'challenge':
       return 'a mini-challenge';
-    case 'accent':
-      return 'the festive accent colour';
     case 'treat':
       return 'Christmas Day’s treat';
   }
@@ -84,7 +57,7 @@ export function AdventPage(): ReactNode {
   useEffect(() => {
     if (showing.endsWith('reward')) head.current?.focus({ preventScroll: true });
   }, [showing]);
-  // A door that can't be played (still to come, the calendar shut, or Seasonal fun off) shows the doors, or what is
+  // A door that can't be played (still to come, the calendar shut, or festive mode off) shows the doors, or what is
   // said instead: its address goes too, so the first Back leaves the calendar (J-int r2 nit 1).
   const playable =
     shown !== null &&
@@ -94,13 +67,14 @@ export function AdventPage(): ReactNode {
   useEffect(() => {
     if (shown !== null && !playable) dropDoor();
   });
-  if (!seasonalOn())
+  // Festive mode switched off (in December; from January the calendar says when it opens again).
+  if (!seasonalOn() && openedDoors(now) !== null)
     return (
       <>
         <NavBar title="Advent calendar" />
         <div className="callout">
-          <p>Seasonal fun is switched off.</p>
-          <button type="button" className="btn tonal sm" onClick={A.toggleSeasonal}>
+          <p>Festive mode is off.</p>
+          <button type="button" className="btn tonal sm" onClick={() => A.setFestive(true)}>
             Switch it on
           </button>
         </div>
@@ -199,7 +173,11 @@ export function AdventPage(): ReactNode {
               showDoor(d.n);
             }}
           >
-            <span aria-hidden="true">{d.state === 'opened' ? doorEmoji(doorContent(d.n, year).reward) : d.n}</span>
+            {/* An opened door keeps its number, with what was behind it small beneath (Fable's Advent review). */}
+            <span aria-hidden="true" className="dnum">
+              {d.n}
+              {d.state === 'opened' ? <small>{doorEmoji(doorContent(d.n, year).reward)}</small> : null}
+            </span>
           </button>
         ))}
       </div>
@@ -225,35 +203,22 @@ function doorEmoji(r: Reward): string {
 }
 
 /** What is behind a door. Never a lesson: a stamp, a vegetarian meal idea, a bit of festive trivia, an optional
- *  mini-challenge, the festive accent, or Christmas Day's treat. */
+ *  mini-challenge, or Christmas Day's treat. */
 function RewardCard({ door }: { door: Door }): ReactNode {
   const r = door.reward;
   const body = ((): { over: string; title: string; line?: string; small?: string; action?: ReactNode } => {
     switch (r.kind) {
       case 'stamp':
-        return { over: 'A stamp', title: `${r.label} stamp`, small: 'It’s in your Logbook.' };
+        // The Logbook went (14 Dec): the stamp stays behind its door.
+        return { over: 'A stamp', title: `${r.label} stamp` };
       case 'meal':
         return { over: 'A festive meal idea', title: r.title, small: 'Vegetarian.' };
       case 'fact':
         return { over: 'Festive fun fact', title: r.text };
       case 'challenge':
         return { over: 'A mini-challenge, if you fancy it', title: r.text };
-      case 'accent': {
-        const on = appearanceOf(cfg().settings.look, cfg().settings.matchPhone).accent === 'festive';
-        return {
-          over: 'Unlocked',
-          title: r.label,
-          line: 'Gold, for the season. It’s in Settings › Appearance.',
-          action:
-            festiveUnlocked() && !on ? (
-              <button type="button" className="btn sm" onClick={A.pickFestive}>
-                Use it now
-              </button>
-            ) : null,
-        };
-      }
       case 'treat':
-        return { over: r.label, title: r.text, small: 'Your Christmas Day stamp is in your Logbook.' };
+        return { over: r.label, title: r.text };
     }
   })();
   const emoji = r.kind === 'stamp' || r.kind === 'treat' ? r.emoji : doorEmoji(r);

@@ -7,17 +7,17 @@ import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
 import { dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
-import { AREA_NAME, areaOn, displayName, needsSetup, SETUP_AREAS, toFinish } from '../lib/areas.ts';
+import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
-import { go, isOpen, openDay, openSheet, openWeekPage, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openDay, openSheet, openWeekPage, toast, toggleOpen, ui } from '../lib/ui.ts';
 import { reminders, type StarterItem } from '../lib/reminders.ts';
 import { mealBlocks } from '../lib/mealtimes.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import * as A from '../lib/actions.ts';
-import { Acc, RowBtn, TickBox } from '../components/ui.tsx';
+import { Acc, RowBtn } from '../components/ui.tsx';
 import { SyncBar } from '../components/SyncBar.tsx';
 import { DayStrip, refocusThen, useRefocus } from '../components/TopBar.tsx';
 import { Plus } from '../components/icons.tsx';
@@ -26,7 +26,9 @@ import { Figures, Hero, subjectKey, subjectOf } from './today/Hero.tsx';
 import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
 import { FinishCard, OldPlanNote } from '../components/Coach.tsx';
-import { AdventCard, adventLine } from './Advent.tsx';
+import { showCheck } from '../lib/checkthese.ts';
+import { support } from '../lib/notify.ts';
+import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
 import { finishCard, oldPlanNote } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
@@ -280,6 +282,89 @@ export function Today(): ReactNode {
   );
 }
 
+/** First run phase 2: what of the old starting point is still in the plan, each row opening where it changes. */
+function CheckCard(): ReactNode {
+  const items = showCheck();
+  return (
+    <section className="card" aria-labelledby="td-check">
+      <h2 className="title2" id="td-check">
+        Check these
+      </h2>
+      <div className="list group">
+        {items.map((x) => (
+          <button key={x.k} type="button" className="row rowb" onClick={() => go('more', x.page)}>
+            <span className="lbl">
+              <span className="what">{x.title}</span>
+            </span>
+            <span className="val num">{x.value}</span>
+            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        ))}
+      </div>
+      <button type="button" className="btn tonal" onClick={() => A.checkedDefaults(items.map((x) => x.k).join(' '))}>
+        These are right
+      </button>
+    </section>
+  );
+}
+
+/** The offer of a reminder before workouts (16 Dec): once, after the first tick. */
+function RemindOffer(): ReactNode {
+  const [busy, setBusy] = useState(false);
+  // An iPhone not yet on the Home Screen (phase 2): the same card, with the steps in place of Turn on.
+  if (support() === 'install')
+    return (
+      <section className="card" aria-labelledby="td-remind">
+        <h2 className="title2" id="td-remind">
+          Want a reminder before your next workout?
+        </h2>
+        <small>On iPhone, reminders work once Slancio is on your Home Screen.</small>
+        <div className="btns">
+          <button type="button" className="btn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'iphoneSteps' })}>
+            Show me how
+          </button>
+          <button type="button" className="btn tonal" onClick={() => A.noRemindOffer()}>
+            No thanks
+          </button>
+        </div>
+      </section>
+    );
+  return (
+    <section className="card" aria-labelledby="td-remind">
+      <h2 className="title2" id="td-remind">
+        Want a reminder before your next workout?
+      </h2>
+      <small>“Workout at 18:00”, 15 minutes before. Change it in Reminders.</small>
+      <div className="btns">
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const r = await turnOn();
+            setBusy(false);
+            toast(
+              r === 'on'
+                ? 'Reminder on. You’ll get it 15 minutes before each workout.'
+                : r === 'blocked'
+                  ? 'Notifications are switched off for Slancio. Allow them in your settings, then try again.'
+                  : 'Couldn’t turn it on. Try again in Reminders.',
+            );
+          }}
+        >
+          Turn on
+        </button>
+        <button type="button" className="btn tonal" disabled={busy} onClick={() => A.noRemindOffer()}>
+          No thanks
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /**
  * The notices of the day (combined review, 14 Dec): the end-date question, a goal finished, moving meal blocks, the
  * week's review and Advent, stacked into one slim row (the first, and how many more) so the schedule starts on the first
@@ -290,7 +375,6 @@ function Notices(): ReactNode {
     st = goalsState(t),
     c = cfg(),
     rv = review(t, new Date().getHours()),
-    advent = adventLine(new Date()),
     list: { k: string; line: string; card: ReactNode }[] = [];
   if (!st.readOnly && oldPlanNote(st.goals, t, 'today'))
     list.push({ k: 'plan', line: 'A question about your plan’s end date', card: <OldPlanNote where="today" /> });
@@ -309,7 +393,10 @@ function Notices(): ReactNode {
       line: `${rv.title === 'Last week' ? 'Last week’s' : 'Your week’s'} review is ready`,
       card: <WeekReview />,
     });
-  if (advent) list.push({ k: 'advent', line: advent, card: <AdventCard /> });
+  // The Advent door's notice is in the bell now, on every tab (owner, 16 Dec).
+  // First run phase 2: a plan made before the set-up flow, with the old starting point still in it.
+  if (showCheck().length) list.push({ k: 'check', line: 'Check what was filled in for you', card: <CheckCard /> });
+  if (showRemindOffer()) list.push({ k: 'remind', line: 'A reminder before your workouts?', card: <RemindOffer /> });
   const first = list[0],
     open = isOpen('td-notices', false),
     shownKeys = list.map((x) => x.k).join(' ');
@@ -350,58 +437,31 @@ function Notices(): ReactNode {
   );
 }
 
-const SETUP_LINE: Record<string, string> = {
-  exercise: 'Pick a programme and your days',
-  study: 'Hours a week and your exam date',
-  diet: 'Your diet and a protein target',
-  planner: 'Work, waking and when you train',
-};
-/** A first run's one card: the areas chosen, each to set up (combined review, 14 Dec). */
+/** A first run's one card (first-run review, 14 Dec): a greeting, one main button for the first area still to set up,
+ *  the others as rows, and Later. Someone switching an area on later gets the same card, without the greeting. */
 function SetupCard(): ReactNode {
-  const on = SETUP_AREAS.filter((a) => areaOn(a)),
-    name = displayName();
+  const todo = SETUP_AREAS.filter((a) => areaOn(a) && needsSetup(a)),
+    [first, ...rest] = todo,
+    name = displayName(),
+    fresh = !hasAnyData();
+  if (!first) return null;
   return (
     <section className="card hero firstrun" aria-labelledby="su-h">
-      {/* Welcome only on a first run; someone switching an area on later just has it to set up (review r1). */}
-      <p className="over hl">{hasAnyData() ? 'New in your plan' : name ? `Welcome, ${name}` : 'Welcome'}</p>
       <h2 id="su-h" className="daytitle">
-        Set up your plan
+        {fresh ? (name ? `Hi ${name}. Let’s fill in your day.` : 'Let’s fill in your day.') : 'New in your plan'}
       </h2>
-      <div className="supbar" aria-hidden="true">
-        {on.map((a) => (
-          <i key={a} className={needsSetup(a) ? '' : 'on'} />
-        ))}
-      </div>
-      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-      <ul className="rows group" role="list">
-        {on.map((a) => {
-          const done = !needsSetup(a);
-          return (
-            <li key={a} className={`row${done ? ' done' : ''}`}>
-              <button
-                type="button"
-                className="rowbtn"
-                data-opener={`setup-${a}`}
-                onClick={() =>
-                  a === 'planner'
-                    ? openWeekPage('planweek')
-                    : go(a === 'exercise' ? 'gym' : a === 'study' ? 'study' : 'food')
-                }
-              >
-                <TickBox on={done} />
-                <span className="lbl">
-                  <span className="what">
-                    {a === 'planner' ? 'Your week' : AREA_NAME[a]}
-                    {/* Its state in words, after the name it shows (review r1 M5). */}
-                    <span className="sr">{done ? ', set up' : ', not set up yet'}</span>
-                  </span>
-                  <small>{SETUP_LINE[a]}</small>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <button type="button" className="btn" data-opener={`setup-${first}`} onClick={() => A.goSetUp(first)}>
+        Set up {setupName(first)}
+      </button>
+      {rest.length ? (
+        <div className="group">
+          {rest.map((a) => (
+            <RowBtn key={a} title={setupName(a)} chevron opener={`setup-${a}`} onClick={() => A.goSetUp(a)} />
+          ))}
+        </div>
+      ) : null}
+      {/* The score from day one (first-run review). */}
+      <p className="m0 small">A good week is 75% of what you plan.</p>
       <button
         type="button"
         className="textbtn self-start"
@@ -411,7 +471,7 @@ function SetupCard(): ReactNode {
           requestAnimationFrame(() => document.getElementById('yd-h')?.focus());
         }}
       >
-        Hide
+        Later
       </button>
     </section>
   );
@@ -453,6 +513,7 @@ function DayView(): ReactNode {
           now={isToday && !rec.off ? now : null}
           next={subjectKey(subj)}
           readOnly={frozen}
+          plan
         />
       </section>
       {frozen ? null : <Habits d={d} rec={rec} items={habits} />}

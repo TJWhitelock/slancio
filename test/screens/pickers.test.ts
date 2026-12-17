@@ -1,9 +1,17 @@
-// Phase 11b: the date picker works in UK style (Monday first) and limits dates sensibly. Redesign C: times use the
-// phone's own time box (it hands back "HH:MM", which the app prints in 24-hour form); dates keep the calendar.
+// Phase 11b: the date picker works in UK style (Monday first) and limits dates sensibly. Times (owner, 16 Dec) are two
+// wheels in a sheet, handing back "HH:MM" in 24-hour form; dates keep the calendar.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dateLimits, fieldDate, monthGrid, monthTitle, spokenDate, validTime } from '../../src/app/lib/pickers.ts';
+import {
+  dateLimits,
+  fieldDate,
+  monthGrid,
+  monthTitle,
+  spokenDate,
+  startTime,
+  validTime,
+} from '../../src/app/lib/pickers.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -53,11 +61,20 @@ function tsx(dir: string): string[] {
   });
 }
 
-describe("the phone's time box, our calendar", () => {
-  it("uses the phone's time box only in the time field, and never the phone's date box", () => {
+describe('our time wheels, our calendar', () => {
+  it('a time not set yet opens on now, to the nearest 5 minutes, wrapping at midnight', () => {
+    const at = (h: number, m: number) => new Date(2026, 11, 16, h, m);
+    expect([startTime(at(7, 2)), startTime(at(7, 3)), startTime(at(23, 58)), startTime(at(0, 0))]).toEqual([
+      '07:00',
+      '07:05',
+      '00:00',
+      '00:00',
+    ]);
+  });
+  it("never uses the phone's own time or date box (owner, 16 Dec: times are two wheels in a sheet)", () => {
     const app = new URL('../../src/app', import.meta.url).pathname;
     const time = tsx(app).filter((f) => /type="time"|type=\{?'time'/.test(readFileSync(f, 'utf8')));
-    expect(time.map((f) => f.slice(app.length + 1))).toEqual(['components/pickers.tsx']);
+    expect(time).toEqual([]);
     const date = tsx(app).filter((f) => /type="date"|type=\{?'date'/.test(readFileSync(f, 'utf8')));
     expect(date).toEqual([]);
   });

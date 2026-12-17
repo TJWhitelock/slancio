@@ -175,8 +175,12 @@ const pastOf = (c: Cfg, fmt: number) =>
 
 describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
-    // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times).
-    expect(saveFmt({ fmt: FMT })).toBe(8);
+    // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
+    // run's follow-ups format 9 (the set-up dated).
+    expect(saveFmt({ fmt: FMT })).toBe(16);
+    expect(saveFmt({ fmt: 11 })).toBe(11);
+    expect(saveFmt({ fmt: 10 })).toBe(10);
+    expect(saveFmt({ fmt: 9 })).toBe(9);
     expect(saveFmt({ fmt: 4 })).toBe(4);
     expect(saveFmt({ fmt: 7 })).toBe(7);
     expect(saveFmt({ fmt: 8 })).toBe(8);
@@ -205,6 +209,11 @@ describe('format numbers (carry.ts)', () => {
       'name',
       'setup',
       'work',
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'units',
       'history',
       'look',
       'meal.allergens',
@@ -212,6 +221,9 @@ describe('format numbers (carry.ts)', () => {
       'exercise.rest',
       'block.p',
       'setup.food',
+      'setup.past',
+      'setup.flow',
+      'habit.when',
     ]);
     expect(unknownTo('cfg', 4)).toEqual([
       'studyPlans',
@@ -221,16 +233,86 @@ describe('format numbers (carry.ts)', () => {
       'name',
       'setup',
       'work',
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'units',
       'meal.has',
       'block.p',
       'setup.food',
+      'setup.past',
+      'setup.flow',
+      'habit.when',
     ]);
-    expect(unknownTo('cfg', 5)).toEqual(['diet', 'mealTimes', 'name', 'setup', 'work', 'meal.has', 'setup.food']);
+    expect(unknownTo('cfg', 5)).toEqual([
+      'diet',
+      'mealTimes',
+      'name',
+      'setup',
+      'work',
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'units',
+      'meal.has',
+      'setup.food',
+      'setup.past',
+      'setup.flow',
+      'habit.when',
+    ]);
     // Phase L2: a save from the L4–L6 build can't know the name or the set-up state.
-    expect(unknownTo('cfg', 6)).toEqual(['name', 'setup', 'work', 'setup.food']);
+    expect(unknownTo('cfg', 6)).toEqual([
+      'name',
+      'setup',
+      'work',
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'units',
+      'setup.food',
+      'setup.past',
+      'setup.flow',
+      'habit.when',
+    ]);
     // Phase L3: one from the L2 build can't know the work hours, or set-up's food (screens r1 S2).
-    expect(unknownTo('cfg', 7)).toEqual(['work', 'setup.food']);
-    expect(unknownTo('cfg', 8)).toEqual([]);
+    expect(unknownTo('cfg', 7)).toEqual([
+      'work',
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'units',
+      'setup.food',
+      'setup.past',
+      'setup.flow',
+      'habit.when',
+    ]);
+    // The first run's follow-ups: one from the L3 build doesn't date the set-up.
+    expect(unknownTo('cfg', 8)).toEqual([
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'units',
+      'setup.past',
+      'setup.flow',
+      'habit.when',
+    ]);
+    // The last name (15 Dec): its own format, as a format 9 build may be on staging.
+    expect(unknownTo('cfg', 9)).toEqual(['lastName', 'tint', 'sex', 'festive', 'units', 'setup.flow', 'habit.when']);
+    // Format 11: your own colour (15 Dec).
+    expect(unknownTo('cfg', 10)).toEqual(['tint', 'sex', 'festive', 'units', 'setup.flow', 'habit.when']);
+    // Format 12: sex, from About you (15 Dec).
+    expect(unknownTo('cfg', 11)).toEqual(['sex', 'festive', 'units', 'setup.flow', 'habit.when']);
+    expect(unknownTo('cfg', 12)).toEqual(['festive', 'units', 'setup.flow', 'habit.when']);
+    expect(unknownTo('cfg', 13)).toEqual(['units', 'setup.flow', 'habit.when']);
+    expect(unknownTo('cfg', 14)).toEqual(['units', 'habit.when']);
+    // Format 16: Settings → Units (16 Dec).
+    expect(unknownTo('cfg', 15)).toEqual(['units']);
+    expect(unknownTo('cfg', 16)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -260,7 +342,19 @@ describe('format numbers (carry.ts)', () => {
     expect(unknownTo('body', 0)).toEqual([]);
     // Phase L3: a format 7 save can't know the work hours, so the Worker reads the stored copy for it.
     expect(needsStored('cfg', 7)).toBe(true);
-    expect(needsStored('cfg', 8)).toBe(false);
+    // The follow-ups: nor does a format 8 save date the set-up; a plan saved now needs nothing stored.
+    expect(needsStored('cfg', 8)).toBe(true);
+    // Nor a format 9 save the last name (15 Dec); a plan saved now needs nothing stored.
+    expect(needsStored('cfg', 9)).toBe(true);
+    // Nor a format 10 save your own colour (15 Dec).
+    expect(needsStored('cfg', 10)).toBe(true);
+    // Nor a format 11 save sex (15 Dec).
+    expect(needsStored('cfg', 11)).toBe(true);
+    // Nor a format 14 save when a habit is due (16 Dec).
+    expect(needsStored('cfg', 14)).toBe(true);
+    // Nor a format 15 save the units (16 Dec).
+    expect(needsStored('cfg', 15)).toBe(true);
+    expect(needsStored('cfg', 16)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;
@@ -368,9 +462,9 @@ describe('a month: what the production app drops from a day comes back (int r1 #
 });
 
 describe('the plan’s items: what the production app drops from them comes back (int r1 #1)', () => {
-  it('a meal option’s allergens and what it has, an exercise’s own rest, a study block’s plan, the festive look', () => {
+  it('a meal option’s allergens and what it has, an exercise’s own rest, a study block’s plan, the look', () => {
     const c = cleanCfg(defaultCfg());
-    c.settings.look = 'festiveDark';
+    c.settings.look = 'ocean';
     const [opt] = c.meals.lunch;
     if (!opt) throw new Error('no meal option');
     Object.assign(opt, { allergens: ['nuts'], none: undefined, has: ['dairy'] });
@@ -382,7 +476,7 @@ describe('the plan’s items: what the production app drops from them comes back
     const stored = cleanCfg(c),
       old = production(stored);
     const back = cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 0)));
-    expect(back.settings.look).toBe('festiveDark');
+    expect(back.settings.look).toBe('ocean');
     expect(back.meals.lunch[0]).toMatchObject({ allergens: ['nuts'], has: ['dairy'] });
     expect(wk ? back.workouts[wk]?.items[0]?.rest : 0).toBe(90);
     expect(back.schedule[1]?.[0]?.p).toBe('sp');
@@ -466,7 +560,7 @@ describe('the Worker: one protection for every older app', () => {
       ...account(),
       settings: {
         ...account().settings,
-        look: 'festive',
+        look: 'sage',
         mealPrefs: { ...account().settings.mealPrefs, ideas: { v: 1, pins: [] } },
       },
     });
@@ -498,7 +592,7 @@ describe('the Worker: one protection for every older app', () => {
     expect(after.settings.diet).toBe('any');
     expect(after.settings.mealTimes).toEqual(before.settings.mealTimes);
     expect(after.settings.mealPrefs.ideas).toEqual(before.settings.mealPrefs.ideas);
-    expect(after.settings.look).toBe('festive');
+    expect(after.settings.look).toBe('sage');
   });
 
   it.each([

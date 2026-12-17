@@ -14,7 +14,7 @@ async function open(browser: Browser, baseURL: string, reduced = false): Promise
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -80,9 +80,10 @@ test('from the exercise editor, the demo goes back to the editor, and is hidden 
   const page = await open(browser, baseURL);
   await page.getByRole('button', { name: 'Minimise workout' }).click();
   await openSettings(page);
-  // Phase L2: Workouts is under Exercise → Weight training.
-  await page.getByRole('button', { name: /^Weight training/ }).click();
-  await page.getByRole('button', { name: /^Workouts/ }).click();
+  // Since 14 Dec: Settings → Exercise → Your programme, then a workout.
+  await page.getByRole('button', { name: /^Exercise/ }).click();
+  await page.getByRole('button', { name: /^Your programme/ }).click();
+  await page.locator('#app section[aria-labelledby="pg-wk"]').getByRole('button').first().click();
   await page.locator('.rows button').first().click();
   const sheet = page.locator('#sheet');
   await expect(sheet.getByRole('heading', { name: 'Edit exercise' })).toBeVisible();

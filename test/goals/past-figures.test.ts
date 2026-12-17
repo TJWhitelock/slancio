@@ -59,6 +59,8 @@ import {
   NUM_SETTINGS,
 } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { dismissKey } from '../../src/app/lib/changes/goals.ts';
+import { CHECK_KEY } from '../../src/app/lib/checkthese.ts';
 import { fromBlocks, readWork, withOnce, type WorkHours } from '../../src/shared/model/work.ts';
 
 const SPAN = Number(process.env.SPAN ?? 70); // days of history
@@ -84,7 +86,6 @@ const V: Record<
   | 'Trends'
   | 'Train'
   | 'TopBar'
-  | 'LogbookView'
   | 'YouTab'
   | 'PlanWeekPage'
   | 'ExerciseDayPage'
@@ -115,8 +116,6 @@ beforeAll(async () => {
   await load('Food.tsx', 'DietDayPage');
   // The top bar of each tab (its name and shortcuts; the one line it had went with the owner's navigation, 11 Dec).
   await load('components/TopBar.tsx', 'TopBar');
-  // Phase J's Logbook: good weeks, the 14-day line, the study shelf and every stamp (J-int r1b #1).
-  await load('Logbook.tsx', 'LogbookView');
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T20:30:00`));
 });
@@ -355,6 +354,9 @@ function useHistory(h: { edits: [number, Edit][]; days: Record<string, Day>; exa
     c = withHistory(c, next, addD(MON, i));
   }
   setCfg(c);
+  // Today's one-off check of a plan's old defaults (first run phase 2) is about the plan now, not a figure of a day:
+  // answered, so a later change can't add or take it away.
+  dismissKey(CHECK_KEY, 'test');
 }
 /** Every dated part of the plan changed at once: each number target (to none, or from none), each area tracked and
  *  row shown switched over, the other weigh-in days, each habit renamed (and ticked or counted the other way), and
@@ -563,7 +565,10 @@ function screens(): Record<string, string> {
   // today is checked against every day and week gone by: each day's stamps, each week good or not, and the line's
   // points. The page keeps its good weeks for one version of the store: a new version, as every change makes.
   emit();
-  out.Logbook = html(V.LogbookView);
+  // You's History (the Logbook view went on 14 Dec; its parts are still checked below).
+  setUi({ tab: 'you', you: 'activity' });
+  out.History = html(V.YouTab);
+  setUi({ tab: 'today', you: 'progress' });
   const src = appSource(TODAY),
     gw = goodWeeks(src);
   for (const s of stamps(src, gw.weeks)) out[`${s.d} Stamps`] = `${out[`${s.d} Stamps`] ?? ''}${s.id} ${s.label}|`;
@@ -878,9 +883,7 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
     };
     const was = head();
     // Since 14 Dec the weekly score decides (habits ticked alone don't make a good week); the line is the same either way.
-    expect(was).toMatch(
-      />(\d+ good weeks?( · \d+ in a row)?|\d+% this week · a good week is 75%|Your first good week is on its way)</,
-    );
+    expect(was).toMatch(/>(\d+ good weeks?|\d+% this week · a good week is 75%|Your first good week is on its way)</);
     setCfg(compact(0));
     expect(dated.isFrozen(addD(MON, 7))).toBe(true);
     expect(head()).toBe(was);

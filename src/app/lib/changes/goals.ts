@@ -215,6 +215,17 @@ export function dismissCard(card: C.Card): Outcome {
   return done;
 }
 
+/** First run phase 2: "These are right" on Today's check of a plan's old defaults, kept with the coach's dismissed
+ *  cards (so every phone of the account hides it, and older apps keep it). */
+export function dismissKey(key: string, sig: string): Outcome {
+  const cs = storedCoach();
+  if (cs.readOnly) return refuse(COACH_READ_ONLY);
+  const next = clone(cfg());
+  next.coach = C.saveCoach({ ...cs.store, dismissed: { ...cs.store.dismissed, [key]: sig } });
+  putPlan(next);
+  return done;
+}
+
 /* ---------- the personal trainer ---------- */
 /**
  * Uses a split from the personal trainer or the split picker (Phase L4: the prebuilt splits of splits.ts, written into
@@ -230,7 +241,14 @@ export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today()
   compactIfDue(t);
   const r = chooseSplit(
     cfg(),
-    { id, aim: a.aim, level: a.level, place: a.place, ...(weekdays ? { weekdays: [...weekdays] } : {}) },
+    {
+      id,
+      aim: a.aim,
+      level: a.level,
+      place: a.place,
+      glutes: a.glutes === true,
+      ...(weekdays ? { weekdays: [...weekdays] } : {}),
+    },
     t,
   );
   if (!r.ok) return refuse(r.problem);

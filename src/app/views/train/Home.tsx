@@ -2,10 +2,11 @@
 // programme (its row opens the personal trainer), the lifts' progress (from the Progress tab), the workouts in the
 // plan, and the rules for every session. A finished workout shows its summary (Done.tsx); a workout under way opens full
 // screen (Workout.tsx). The tab shows today only (App.tsx); a workout starts, or changes to another, only on today.
+import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
 import { addD, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
-import { CLASS_ID, meta, RULES0 } from '../../../shared/model/defaults.ts';
+import { CLASS_ID, RULES0 } from '../../../shared/model/defaults.ts';
 import type { GymLog } from '../../../shared/model/types.ts';
 import {
   activeGym,
@@ -19,24 +20,23 @@ import {
   isWorkout,
   setsDone,
   suggestion,
-  target,
 } from '../../lib/plan.ts';
 import { goals, phaseOn } from '../../lib/coaching.ts';
-import { range, sessionTotals, warmText } from '../../lib/train.ts';
+import { sessionTotals } from '../../lib/train.ts';
 import { isFrozen, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
 import { longDate } from '../../lib/pickers.ts';
-import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../../lib/ui.ts';
+import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
-import { Minus, Plus } from '../../components/icons.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
-import { habitDone } from '../../lib/habits.ts';
+import { habitDone, habitOwed } from '../../lib/habits.ts';
 import { CardioTicks } from './Cardio.tsx';
 import { programmeValue } from './Split.tsx';
 import { Done } from './Done.tsx';
+import { WorkoutRows, workoutDays } from './History.tsx';
 import { LiftsSection } from '../Progress.tsx';
 import { CoachCards, FinishCard, OldPlanNote } from '../../components/Coach.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
@@ -66,15 +66,6 @@ function PhaseTip({ d }: { d: string }): ReactNode {
   );
 }
 
-/** "2 of 3 lifts this week · 0 of 1 classes". */
-function weekLine(d: string): string {
-  const st = weekStats(d);
-  // Classes as that week planned them (I-int r3), not as the plan is now.
-  return `${st.lifts} of ${st.liftTarget} lifts this week${
-    weekPlan(d).settings.pilates > 0 ? ` · ${st.classes} of ${st.classTarget} ${classesNoun()}` : ''
-  }`;
-}
-
 /** The day's card when no workout is under way: the one up next, with Start on today and only "planned" elsewhere. */
 function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
   const on = d === today(),
@@ -92,7 +83,6 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
         <h2 id="next-h" className="exn">
           No workout this day
         </h2>
-        <p className="hsub num">{weekLine(d)}</p>
       </section>
     );
   // A day gone by with nothing chosen (the class not gone to, say): nothing was logged, so no workout is suggested for
@@ -104,7 +94,6 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
         <h2 id="next-h" className="exn">
           No workout this day
         </h2>
-        <p className="hsub num">{weekLine(d)}</p>
         <PlanButtons d={d} />
       </section>
     );
@@ -132,7 +121,6 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
       </h2>
       {sub ? <p className="hsub">{sub}</p> : null}
       {sg.warn ? <p className="hsub">{sg.warn}</p> : null}
-      <p className="hsub num">{weekLine(d)}</p>
       {on ? (
         // One main button (Phase L1); choosing another, not training, moving it and the week are behind "···".
         <HeroActions menuLabel="More for this workout" onMenu={() => openSheet({ k: 'trainMenu' })}>
@@ -191,9 +179,7 @@ function UnderWayCard({ d, g }: { d: string; g: GymLog }): ReactNode {
       <h2 id="next-h" className="exn">
         {cfg().workouts[g.choice]?.name ?? 'Workout'}
       </h2>
-      <p className="hsub num">
-        {on ? `${sets} of ${planned} sets` : `${sets} ${sets === 1 ? 'set' : 'sets'} logged`} · {weekLine(d)}
-      </p>
+      <p className="hsub num">{on ? `${sets} of ${planned} sets` : `${sets} ${sets === 1 ? 'set' : 'sets'} logged`}</p>
       <button type="button" className="btn" onClick={() => A.resumeWorkout(d)}>
         {on ? 'Resume workout' : 'Open workout'}
       </button>
@@ -212,7 +198,6 @@ function PlannedCard({ d, g }: { d: string; g: GymLog }): ReactNode {
       <h2 id="next-h" className="exn">
         {cfg().workouts[g.choice]?.name ?? 'Workout'}
       </h2>
-      <p className="hsub num">{weekLine(d)}</p>
       <p className="m0">You can start it on the day.</p>
       <div className="btns">
         <button type="button" className="btn tonal sm" onClick={() => A.train('')}>
@@ -260,110 +245,33 @@ function ClassCard({ d, g }: { d: string; g: GymLog }): ReactNode {
   );
 }
 
-/** The workouts in the plan, each with its exercises (and their rest, form cue and warm-up) and a way to edit them. */
-function Plans({ openKey }: { openKey: string }): ReactNode {
-  const W = cfg().workouts,
-    d = ui.date;
-  return (
-    <>
-      <h2 className="sect" id="lifts-h">
-        Your lift days
-      </h2>
-      {cfg()
-        .order.filter((k) => W[k])
-        .map((k) => {
-          const w = W[k];
-          if (!w) return null;
-          return (
-            <Acc
-              key={k}
-              h={3}
-              k={`pl-${k}`}
-              def={k === openKey}
-              title={
-                <>
-                  {w.name}
-                  {w.mins ? <span className="wmins"> about {w.mins} min</span> : null}
-                </>
-              }
-            >
-              <ul className="rows">
-                {exFor(k, d).map((e, i) => {
-                  const tg = target(e, d),
-                    kk = `px-${k}-${e.id}`,
-                    o = isOpen(kk),
-                    warm = warmText(e, tg.w);
-                  return (
-                    <li key={e.id} className="row exrow">
-                      <button type="button" className="rowbtn" onClick={() => toggleOpen(kk, o)} aria-expanded={o}>
-                        <span className="time idx" aria-hidden="true">
-                          {i + 1}
-                        </span>
-                        <span className="lbl">
-                          <b>{e.n}</b>
-                          <span className="num muted">
-                            {e.sets} × {range(e)}
-                            {/* A timed hold says its time only (combined review, 14 Dec). */}
-                            {tg.w != null && e.u !== 'sec' ? ` · ${tg.w} kg` : ''}
-                          </span>
-                          {o ? (
-                            <>
-                              <small>
-                                Rest {meta(e).rest}. {meta(e).cue}
-                              </small>
-                              {warm ? <small className="num">{warm}</small> : null}
-                            </>
-                          ) : null}
-                        </span>
-                        <span className="chev" aria-hidden="true">
-                          {o ? <Minus /> : <Plus />}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="btns">
-                <button
-                  type="button"
-                  className="btn tonal sm"
-                  // One per workout: the key keeps focus on this one when Workouts closes.
-                  data-opener={`edit-exercises-${k}`}
-                  onClick={() => {
-                    setUi({ editingWorkout: k });
-                    go('more', 'workouts');
-                  }}
-                >
-                  Edit exercises
-                </button>
-              </div>
-            </Acc>
-          );
-        })}
-    </>
-  );
-}
-
-/** Your plan (Phase L4, the design's rows): the split or programme (its picker); Cardio plan and History are the top
- *  bar's (13 Dec). About the plan as it is now, so only with today on show (as the lifts; the tab is always on
- *  today, but the past-figures test draws other days). */
+/** The tab's last row (combined review, 14 Dec, the shared order): Your programme, the one way to the plan's settings.
+ *  About the plan as it is now, so only with today on show (the past-figures test draws other days). */
 function YourPlan(): ReactNode {
   if (ui.date !== today()) return null;
   return (
-    <section className="sgroup" aria-labelledby="yp-h">
-      <h2 className="sect" id="yp-h">
-        Your plan
+    <div className="list group">
+      <RowBtn
+        title="Your programme"
+        value={<span className="clip">{programmeValue()}</span>}
+        chevron
+        opener="page-programme"
+        onClick={() => go('more', 'programme')}
+      />
+    </div>
+  );
+}
+
+/** Recent (the shared order): the last three workouts finished, each opening its day. Today only, as the lifts. */
+function Recent(): ReactNode {
+  const days = workoutDays().slice(0, 3);
+  if (ui.date !== today() || !days.length) return null;
+  return (
+    <section className="sgroup" aria-labelledby="rc-h">
+      <h2 className="sect" id="rc-h">
+        Recent
       </h2>
-      <div className="list group">
-        <RowBtn
-          title="Programme"
-          value={<span className="clip">{programmeValue()}</span>}
-          chevron
-          opener="page-split"
-          onClick={() => go('more', 'split')}
-        />
-        {/* Cardio plan and History are the top bar's (13 Dec: the one way in); Programme has no shortcut, so its row stays. */}
-      </div>
+      <WorkoutRows days={days} />
     </section>
   );
 }
@@ -383,7 +291,16 @@ function ThisWeek({ d }: { d: string }): ReactNode {
     steps = soFar.filter((x) => {
       const h = stepsOn(x);
       return !!h && habitDone(h, readDay(x));
-    }).length;
+    }).length,
+    // Habits (16 Dec): days the steps habit was due (every day unless it has chosen days); a times-a-week one counts
+    // of its times. Done on a day it wasn't due still counts as done (review).
+    owedDays = soFar.filter((x) => {
+      const h = stepsOn(x);
+      return !!h && habitOwed(h, x);
+    }).length,
+    sw = stepsOn(d)?.when,
+    stepsOf = sw && 'times' in sw ? sw.times : Math.max(owedDays, steps),
+    stepsUnit = sw && 'times' in sw ? 'this week' : stepsOf === 1 ? 'day' : 'days';
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
   return (
     <section className="sgroup" aria-labelledby="tw-h">
@@ -433,7 +350,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
               <span className="what">Steps</span>
               <small className="num">{`${s.steps.toLocaleString('en-GB')} a day`}</small>
             </span>
-            <span className="val num">{`${steps} of ${soFar.length} ${soFar.length === 1 ? 'day' : 'days'}`}</span>
+            <span className="val num">{`${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}</span>
           </li>
         ) : null}
       </ul>
@@ -441,7 +358,8 @@ function ThisWeek({ d }: { d: string }): ReactNode {
   );
 }
 
-function Rules(): ReactNode {
+/** The rules for every session (on Your programme since 14 Dec). */
+export function Rules(): ReactNode {
   const r = cfg().copy.rules;
   return (
     <Acc k="rules" title="Rules for every session">
@@ -544,7 +462,6 @@ export function Train(): ReactNode {
         <p className="m0 hsub saved">Saved as it was</p>
         <SavedCard d={d} g={g} />
         <YourPlan />
-        <Rules />
       </>
     );
   if (g && workout && g.done) return <Done g={g} d={d} />;
@@ -555,12 +472,14 @@ export function Train(): ReactNode {
       <PhaseTip d={d} />
       <DayCard d={d} />
       <CardioTicks d={d} />
+      {/* The shared order (combined review, 14 Dec): do it now, this week, recent, one trend, your plan. */}
       <ThisWeek d={d} />
+      {/* Activity minutes (16 Dec): brisk walking and cardio against the weekly target. */}
+      <ActivityCard d={d} />
       <CoachCards />
+      <Recent />
+      <LiftsSection max={3} />
       <YourPlan />
-      <LiftsSection />
-      <Plans openKey={g && workout ? g.choice : suggestion(d).choice} />
-      <Rules />
     </>
   );
 }

@@ -1,12 +1,12 @@
 // Phase J on a phone: the Advent calendar opens by date (today's door, a missed one; never one still to come), each
 // door is a short game with no way to fail (Play again at once) and then its reward, an opened door stays opened after
-// a reload, "Seasonal fun" off hides Today's card, and the Logbook (from You) shows the stamps, Advent's included.
+// a reload, festive mode off hides Today's card, and the Logbook (from You) shows the stamps, Advent's included.
 // A door's game and reward have their own history entry: Back (the phone's, the chevron, "Back to the calendar") goes
 // to the doors, with the focus on the door played (J-int r1a #1, #2). The date is fixed in December, London time.
 // Made-up accounts only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toTab } from './shell.ts';
+import { backAgain, toTab } from './shell.ts';
 import { doorContent } from '../src/app/lib/seasons.ts';
 
 /** 9 December 2026, midday in London: door 9 (Hunt, a stamp) is today's; doors 1 to 8 were missed; 10 is to come. */
@@ -24,7 +24,7 @@ async function open(browser: Browser, baseURL: string, user: string, reduced = f
   const page = await ctx.newPage();
   await page.clock.setFixedTime(DEC9);
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -53,10 +53,14 @@ async function huntAll(page: Page): Promise<void> {
 }
 
 /** Today's Advent card, inside the notices row (combined review, 14 Dec): the row opened first if it is closed. */
+/** The Advent door's notice, in the bell (owner, 16 Dec: it left Today's notices for the bell, on every tab). */
 async function adventCard(page: Page, n: number) {
-  const row = page.locator('button.noticerow');
-  if ((await row.getAttribute('aria-expanded')) === 'false') await row.tap();
-  return page.locator('.noticecards').getByRole('button', { name: `Advent · door ${n} is ready` });
+  await page
+    .locator('#app .topbar')
+    .getByRole('button', { name: /^Notifications/ })
+    .tap();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
+  return page.locator('.ntlist').getByRole('button', { name: new RegExp(`^Advent · door ${n} is ready`) });
 }
 
 /** Settings, from You: the You tab, and Settings is the gear in its top bar (the owner's navigation, 11 Dec). */
@@ -94,7 +98,8 @@ test('today’s door: a game played to its end (and again), its reward, and the 
   await huntAll(page);
   await page.getByRole('button', { name: 'Open door 9' }).tap();
   await expect(page.getByText(stampOf(9))).toBeVisible();
-  await expect(page.getByText('It’s in your Logbook.')).toBeVisible();
+  // The Logbook went (14 Dec): nothing points to it.
+  await expect(page.getByText(/Logbook/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
   // Back at the doors, the focus is on the door played; its name says what is behind it.
   await expect(page.getByRole('button', { name: `Door 9, opened: ${stampOf(9)}` })).toBeFocused();
@@ -102,9 +107,11 @@ test('today’s door: a game played to its end (and again), its reward, and the 
   // Kept: after a reload the door is still opened, and Today's card has gone (today's door is open).
   await page.reload();
   await expect(page.getByRole('button', { name: 'Door 9, opened' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
-  await expect(page.locator('#tabs')).toBeVisible();
+  // Opened from the bell: Back goes to Notifications, where the notice has gone (today's door is open).
+  await page.getByRole('button', { name: 'Back to Notifications' }).tap();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
 
   // A missed door still opens: door 1 is Catch. A tap on the board moves the basket to that lane.
   await page.goto('/#today/advent');
@@ -224,12 +231,15 @@ test('Back from a game or a reward goes to the doors, with the focus on the door
   await expect(page.getByRole('heading', { name: 'Door 5 · Pairs' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Door 5, ready' })).toBeVisible();
+  // The calendar was opened from the bell: Notifications, then Today.
+  await page.goBack();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
   await page.goBack();
   await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await page.context().close();
 });
 
-test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Advent’s too', async ({
+test('Festive mode off hides the bell’s Advent notice and You’s Advent row; on again, the stamp is still behind its door', async ({
   browser,
   baseURL,
 }) => {
@@ -240,11 +250,18 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
   await page.getByRole('button', { name: 'Skip the game' }).tap();
   await expect(page.getByText(stampOf(9))).toBeVisible();
 
-  // Tomorrow's card would be back, but Seasonal fun off hides it (and the calendar).
+  // Tomorrow's card would be back, but festive mode off hides it (and the calendar). Its switch is in Appearance.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
+  // The calendar was opened from the bell: Back goes to Notifications, then to Today. Each Back after another is tapped
+  // until the app has gone (it ignores one tapped before the browser has finished the last, as a double tap).
+  await backAgain(page, 'Back to Notifications', () =>
+    expect(page).toHaveURL(/#friends\/notifications$/, { timeout: 1500 }),
+  );
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
   await toSettings(page);
-  const sw = page.getByRole('switch', { name: 'Seasonal fun' });
+  await expect(page.getByText('Seasonal fun')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Appearance/ }).tap();
+  const sw = page.getByRole('switch', { name: 'Festive mode' });
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await sw.tap();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
@@ -253,54 +270,94 @@ test('Seasonal fun off hides Today’s card; the Logbook keeps every stamp, Adve
   await toTab(page, 'Today');
   await expect(page.getByRole('tab', { name: 'Today', selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
+  await page
+    .locator('#app .topbar')
+    .getByRole('button', { name: /^Notifications/ })
+    .tap();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
+  await expect(page.getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to Today' }).tap();
 
-  // The Logbook, You's second view (the owner's navigation, 11 Dec; a page of You in Phase L1): the Advent stamp
-  // earned stays.
+  // With it off, You's Progress has no Advent row.
   await page.getByRole('button', { name: 'You', exact: true }).tap();
-  // With Seasonal fun off, You has no Advent row either.
   await expect(page.getByRole('button', { name: /^Advent calendar/ })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Logbook' }).tap();
-  await expect(page.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true');
-  const list = page.locator('ul.stamps');
-  await expect(list.getByText(stampOf(9))).toBeVisible();
-  await expect(list.getByText('9 Dec')).toBeVisible();
-  // With Seasonal fun off there is no way into the calendar from here.
-  await expect(page.getByRole('button', { name: 'Advent calendar' })).toHaveCount(0);
 
-  // Back on: Today's card for door 10. (Settings is You's gear.)
+  // Back on: You's Advent row, and the stamp earned is still behind door 9. (Settings is You's gear.)
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
-  await page.getByRole('switch', { name: 'Seasonal fun' }).tap();
+  await page.getByRole('button', { name: /^Appearance/ }).tap();
+  const on = page.getByRole('switch', { name: 'Festive mode' });
+  await expect(on).toHaveAttribute('aria-checked', 'false');
+  await on.tap();
+  // Saved before leaving (a slower phone, or the CI runner, can be a moment behind the tap).
+  await expect(on).toHaveAttribute('aria-checked', 'true');
+  // Straight to You by its address (the Back buttons are nav.spec's; on the CI runner the second Back could land
+  // before Settings had come back).
+  await page.goto('/#you');
+  await expect(page.locator('#app.v-you')).toBeVisible();
+  await page.getByRole('button', { name: /^Advent calendar/ }).tap();
+  await expect(page.getByRole('button', { name: `Door 9, opened: ${stampOf(9)}` })).toBeVisible();
   await toTab(page, 'Today');
   await expect(await adventCard(page, 10)).toBeVisible();
   await page.context().close();
 });
 
-test('door 24 unlocks the festive accent: Use it now (with Undo), then it is in Appearance', async ({
+test('door 24 is a reindeer stamp; festive mode is pine, with hats and the countdown, under the real CSP', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'adventgold@example.com');
-  // Before door 24, Appearance offers Berry and Sage only.
-  await toSettings(page);
-  await page.getByRole('button', { name: /^Appearance/ }).tap();
-  await expect(page.getByRole('radio', { name: 'Festive' })).toHaveCount(0);
+  const blocked: string[] = [];
+  page.on('console', (m) => {
+    if (/Content Security Policy|Refused to load/i.test(m.text())) blocked.push(m.text());
+  });
+  const pics = new Map<string, number>();
+  page.on('response', (r) => {
+    if (/\.svg(\?|$)/.test(r.url())) pics.set(r.url().split('/').pop() ?? '', r.status());
+  });
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible();
+  // On by default in December: the attribute, Sage's pine buttons, the page pattern and the countdown.
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'festive');
+  const accent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+  );
+  expect(accent.toLowerCase()).toBe('#2f6b4f');
+  await expect(page.getByText('16 days to Christmas')).toBeVisible();
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+  expect(bg).toMatch(/snow-light.*\.svg/);
+  // The hat on You's picture (the tab bar's).
+  const hat = await page.evaluate(
+    () => getComputedStyle(document.querySelector('#tabs .avt') as Element, '::after').backgroundImage,
+  );
+  expect(hat).toMatch(/hat.*\.svg/);
+  await expect
+    .poll(() => [...pics.entries()].filter(([n]) => /snow-light|hat/.test(n)).every(([, s]) => s === 200))
+    .toBe(true);
+  // Door 24: a stamp of its own (the festive colour went into the mode).
   await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
   await page.goto('/#today/advent');
   await page.getByRole('button', { name: 'Door 24, ready' }).tap();
   await page.getByRole('button', { name: 'Skip the game' }).tap();
-  await expect(page.getByText('Festive accent colour')).toBeVisible();
-  await page.getByRole('button', { name: 'Use it now' }).tap();
-  await expect(page.getByText('Festive accent on')).toBeVisible();
-  // Opened from an address: Back goes up to the doors, then to Today.
+  await expect(page.getByText('Reindeer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use it now' })).toHaveCount(0);
+  // Appearance: no Festive colour; the switch says until when.
   await page.getByRole('button', { name: 'Back to the calendar' }).tap();
-  await page.getByRole('button', { name: 'Back to Today' }).tap();
+  await backAgain(page, 'Back to Today', () => expect(page.locator('#tabs')).toBeVisible({ timeout: 1500 }));
+  // The app moves to the new day on a reload (the clock was moved, the page was not).
+  await page.reload();
+  await expect(page.getByText('Christmas Eve', { exact: true })).toBeVisible();
   await toSettings(page);
   await page.getByRole('button', { name: /^Appearance/ }).tap();
-  await expect(page.getByRole('radio', { name: 'Festive' })).toHaveAttribute('aria-checked', 'true');
-  // Back to Berry: Festive stays on offer.
-  await page.getByRole('radio', { name: 'Berry' }).tap();
-  await expect(page.getByRole('radio', { name: 'Festive' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('radio', { name: 'Festive' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Festive mode' })).toHaveAccessibleDescription('Until 31 Dec');
+  // 1 January: gone by itself, no switch, Berry again.
+  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-season', 'festive');
+  await expect(page.getByRole('switch', { name: 'Festive mode' })).toHaveCount(0);
+  expect(blocked).toEqual([]);
   await page.context().close();
 });
 

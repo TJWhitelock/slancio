@@ -10,7 +10,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -27,7 +27,12 @@ test('correct the time of a ticked study block', { tag: '@smoke' }, async ({ bro
   await goTab(page, 'Today');
   // Monday of this week always has a study block in the plan.
   await page.locator('.daynav .dayb').first().click();
-  const row = page.locator('li.row', { has: page.locator('.what', { hasText: /^Study$/ }) }).first();
+  let row = page.locator('li.row', { has: page.locator('.what', { hasText: /^Study$/ }) }).first();
+  // Today's study is ticked on the Study tab (option A, 16 Dec: Today is a day plan); another day's on Today.
+  if ((await row.locator('button.rowbtn[aria-pressed]').count()) === 0) {
+    await goTab(page, 'Study');
+    row = page.locator('#app li.row', { has: page.locator('.what', { hasText: /^Study$/ }) }).first();
+  }
   const tickBtn = row.locator('button.rowbtn');
   // Done rows stay where they are, so the block is in view whether or not it was already ticked.
   if ((await tickBtn.getAttribute('aria-pressed')) !== 'true') await tickBtn.click();

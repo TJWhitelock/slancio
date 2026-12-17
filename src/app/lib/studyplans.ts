@@ -263,5 +263,3 @@ export function nextExamByPlan(d: string): Record<string, ExamLine> {
   }
   return out;
 }
-/** A plan's exams as they are on `d`, in date order, with how far off each is (negative: gone by). */
-export const examsOf = (p: StudyPlan, d: string): ExamLine[] => p.exams.map((e) => line(p, e, d));

@@ -2,6 +2,7 @@
 // goal ("Block finished, nice work"), and the coach's suggestions on Train. Each only suggests: nothing changes until
 // a button is tapped, and every change has Undo. The note and the end card show on Today on one day only, then only in
 // their own tab, so they never nag.
+import { inDist } from '../lib/units.ts';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import * as A from '../lib/actions.ts';
@@ -79,8 +80,8 @@ export function FinishCard({ area, where }: { area: Area; where: Where }): React
           type="button"
           className="btn tonal sm"
           aria-label={of('Pick something new')}
-          // A new training goal comes from the trainer; a new exam from Goals.
-          onClick={() => go('more', area === 'training' ? 'trainer' : 'goals')}
+          // A new training goal comes from Change programme; a new exam from Plans and exams (14 Dec).
+          onClick={() => go('more', area === 'training' ? 'split' : 'studyset')}
         >
           Pick something new
         </button>
@@ -104,8 +105,8 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
   const h = idOf(c);
   return (
     <article className={`card coachcard k-${c.kind}`} aria-labelledby={h}>
-      <h3 id={h}>{c.title}</h3>
-      <p className="m0">{c.body}</p>
+      <h3 id={h}>{inDist(c.title)}</h3>
+      <p className="m0">{inDist(c.body)}</p>
       <div className="btns">
         {/* A note has nothing to accept: "Got it" puts it off, as "Not now" does (r1a #9), and says "OK, noted". */}
         {c.note ? (

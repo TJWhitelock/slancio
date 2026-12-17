@@ -6,7 +6,8 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { SegDiet, SegExercise } from './icons.tsx';
 import { friendsDot, newWords } from '../lib/social.ts';
-import { go, healthOn, groupOf, GROUP_TITLES, TAB_TITLES, type TabName, ui } from '../lib/ui.ts';
+import { segmentsOf } from '../lib/subtabs.ts';
+import { go, groupOf, GROUP_TITLES, TAB_TITLES, type TabName, ui } from '../lib/ui.ts';
 
 const segId = (t: TabName): string => `seg-${t}`;
 /** Health's segments' icons, above their names (as You's tabs). Today and Feed have none (the owner, 13 Dec). */
@@ -14,17 +15,6 @@ const ICON: Partial<Record<TabName, () => ReactNode>> = {
   gym: SegExercise,
   food: SegDiet,
 };
-
-/** The segments of the tab on show: Home's two, Health's with both its areas on, and none for Study or You. */
-export function segmentsOf(tab: TabName): TabName[] {
-  const g = groupOf(tab);
-  if (g === 'home') return ['today', 'feed'];
-  if (g === 'health') {
-    const on = healthOn();
-    return on.length > 1 ? on : [];
-  }
-  return [];
-}
 
 export function Segments(): ReactNode {
   const tab = ui.tab,

@@ -1,8 +1,9 @@
 // Stage 4 in the app: the bell's words, how long ago, its button, and the Friends switches as sent. Made-up people.
+import { _setSentForTest, sentWhen } from '../../src/app/lib/notify.ts';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { friendsOf } from '../../src/app/lib/notify.ts';
 import { _setSocialForTest, type BellItem, type SocialState } from '../../src/app/lib/social.ts';
 
@@ -103,18 +104,21 @@ describe('the bell', () => {
 });
 
 describe('Feed’s top bar (the owner, 13 Dec)', () => {
-  it('search, the bell and Friends, in that order, once you have a handle; only Friends before', async () => {
+  it('search (which opens Friends, 14 Dec) once you have a handle; the bell always', async () => {
     const { setUi } = await import('../../src/app/lib/ui.ts');
     setUi({ tab: 'feed', settings: false, morePage: null });
     _setSocialForTest({ ...ME, unseen: 0 });
     const labels = (h: string) => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
-    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Find people', 'Notifications', 'Friends']);
+    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Search people', 'Notifications']);
     _setSocialForTest({ ...ME, me: null });
-    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Friends']);
+    // Without a handle: the bell (on every tab since 16 Dec) and Friends; no search.
+    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Notifications', 'Friends']);
   });
 });
 
 describe('the Notifications page', () => {
+  // The bell's reminders sent (phase 2): read, and empty, unless a test says otherwise.
+  beforeEach(() => _setSentForTest([]));
   it('has its own address over Feed, and Back goes to Feed', async () => {
     const { parseHash, hashOf, hashTitle } = await import('../../src/app/lib/ui.ts');
     expect(parseHash('#friends/notifications')).toMatchObject({
@@ -146,19 +150,33 @@ describe('the Notifications page', () => {
     expect(h).toContain('aria-label="Decline Jo"');
     expect(h).not.toContain('role="dialog"');
   });
-  it('without a handle, offers one; paused, says so (not "Can’t reach your account"; review r1)', () => {
+  // 16 Dec: the bell is on every tab and holds reminders and notices too, so without a handle it just shows those.
+  it('without a handle, asks for nothing; paused, says so (not "Can’t reach your account"; review r1)', () => {
+    // November: no Advent door in the bell.
+    vi.useFakeTimers({ now: new Date('2026-11-18T12:00:00Z'), toFake: ['Date'] });
     _setSocialForTest({ ...ME, me: null });
-    expect(text(renderToStaticMarkup(createElement(NotificationsPage)))).toContain('Choose your @handle');
+    const none = text(renderToStaticMarkup(createElement(NotificationsPage)));
+    expect(none).not.toContain('Choose your @handle');
+    expect(none).toContain('Nothing new yet.');
     _setSocialForTest({ ...ME, paused: { until: NOW + 86_400_000 } });
     const h = text(renderToStaticMarkup(createElement(NotificationsPage)));
     expect(h).not.toContain('Can’t reach your account');
     expect(h).toContain('paused');
+    vi.useRealTimers();
   });
   it('says when there is nothing, and while it loads', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-18T12:00:00Z'), toFake: ['Date'] });
     _setSocialForTest({ ...ME, activity: { items: [], seen: 0 } });
     expect(text(renderToStaticMarkup(createElement(NotificationsPage)))).toContain('Nothing new yet.');
     _setSocialForTest({ ...ME });
     expect(renderToStaticMarkup(createElement(NotificationsPage))).toContain('aria-busy="true"');
+    // Reminders sent not read yet: still loading, never "Nothing new yet" first (review).
+    _setSocialForTest({ ...ME, activity: { items: [], seen: 0 } });
+    _setSentForTest(undefined);
+    const h = renderToStaticMarkup(createElement(NotificationsPage));
+    expect(h).toContain('aria-busy="true"');
+    expect(h).not.toContain('Nothing new yet.');
+    vi.useRealTimers();
   });
 });
 
@@ -168,5 +186,15 @@ describe('the Friends switches as sent', () => {
     expect(friendsOf('kxk')).toBe('k');
     expect(friendsOf('')).toBe('');
     expect(friendsOf(5)).toBe('');
+  });
+});
+
+describe('when a reminder was sent (the bell, phase 2)', () => {
+  const now = new Date(2026, 11, 16, 9, 0);
+  it('says the time today, "yesterday", or the day before that', () => {
+    expect(sentWhen(new Date(2026, 11, 16, 7, 30).getTime(), now)).toBe('at 07:30');
+    expect(sentWhen(new Date(2026, 11, 16, 0, 0).getTime(), now)).toBe('at 00:00');
+    expect(sentWhen(new Date(2026, 11, 15, 23, 59).getTime(), now)).toBe('yesterday at 23:59');
+    expect(sentWhen(new Date(2026, 11, 14, 18, 5).getTime(), now)).toBe('on Mon 14 Dec at 18:05');
   });
 });
