@@ -854,9 +854,9 @@ export const dismissCard = (k: string): void => body.dismissCard(k, today());
 /* ----- settings and editors ----- */
 /** A number target. A weekly one raised mid-week counts from next week (this week keeps the lowest it had): it says
  *  so. */
-export function setNumSetting(k: NumSetting, raw: string): void {
+export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean } = {}): void {
   // Phase L5: with several study plans, each has its own target (L5 r1 #3); with none, there is nothing to set.
-  if (!plan.setNumSetting(k, raw)) {
+  if (!plan.setNumSetting(k, raw, o)) {
     toast(
       cfg().settings.studyPlans?.length
         ? 'Each study plan has its own target: set it in Study'

@@ -15,6 +15,7 @@
 // figures never change: those are what is dated here (and frozen in the ledger). Habit names are the one exception
 // kept from Phase I: a frozen day lists its habits by the names they had (the ledger's `names`). The exam date and
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
+import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
@@ -211,7 +212,8 @@ export function dayTargets(d: string): DayTargets {
   const s = planOn(d).settings;
   return {
     protein: s.protein,
-    kcal: s.kcal,
+    // Calorie floors (17 Dec): a target under the floor (an older app, a file, a backup) is kept but not in use.
+    kcal: kcalInUse(s.kcal, s.sex),
     carbs: s.carbs,
     fat: s.fat,
     fibre: s.fibre,

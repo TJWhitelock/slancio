@@ -46,6 +46,8 @@ export function Num({
   step,
   max,
   blank,
+  invalid,
+  describedBy,
 }: {
   label: string;
   value: number;
@@ -53,6 +55,9 @@ export function Num({
   step?: string;
   max: number;
   blank?: boolean;
+  /** Whether it is refused as it stands, and the words that say why (calorie floors, 17 Dec). */
+  invalid?: boolean;
+  describedBy?: string;
 }): ReactNode {
   const shown = blank && !value ? '' : String(value);
   const [txt, setTxt] = useState(shown);
@@ -69,6 +74,8 @@ export function Num({
         step={step ?? '1'}
         min="0"
         max={max}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         value={txt}
         onChange={(e) => {
           setTxt(e.target.value);

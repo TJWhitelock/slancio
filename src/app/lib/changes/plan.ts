@@ -1,4 +1,5 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
+import { kcalCheck } from '../kcalfloor.ts';
 import type { Units } from '../../../shared/model/types.ts';
 import { cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
@@ -66,9 +67,15 @@ function viaPlans(edit: { exam?: string; examName?: string; studyMin?: number })
 }
 /** Ignores anything that is not a number of 0 or more. Returns false when the study minimum is refused because each
  *  study plan has its own target. */
-export function setNumSetting(k: NumSetting, raw: string): boolean {
+export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean } = {}): boolean {
   const v = num(raw);
   if (v == null || v < 0 || v > SETTING_MAX[k]) return true;
+  if (k === 'kcal') {
+    // Calorie floors (17 Dec): never under the floor; under the lowest suggested only once confirmed. Each screen
+    // says why before it gets here, so nothing more is said.
+    const c = kcalCheck(v, cfg().settings.sex);
+    if (c === 'stop' || (c === 'check' && !o.lowOk)) return true;
+  }
   if (k === 'studyMin') {
     const routed = viaPlans({ studyMin: v });
     if (routed !== null) return routed;
