@@ -158,7 +158,10 @@ export interface Ui {
   /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or on a post's page (#friends/post/<pid>) the
    *  post's random id; otherwise null. Only ever a value, never a key. */
   friend: string | null;
+  /** Friends' two tabs (owner, 17 Dec): Following (#friends) or Followers (#friends/followers). */
+  friendsView: FriendsView;
 }
+export type FriendsView = 'following' | 'followers';
 export const ui: Ui = {
   tab: 'today',
   settings: false,
@@ -181,6 +184,7 @@ export const ui: Ui = {
   areaRange: '3m',
   you: 'progress',
   friend: null,
+  friendsView: 'following',
 };
 
 /* ---------- open and closed sections ---------- */
@@ -374,7 +378,7 @@ export const pageName = (p: string | null | undefined): string | null => {
 
 /** What a hash asks for, or null when it names nothing (the app then stays where it is). */
 export type Route = Partial<
-  Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you' | 'friend'>
+  Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you' | 'friend' | 'friendsView'>
 >;
 /** Social's pages from their address. A handle is taken only when it is one (isHandle: the shape, not reserved), so
  *  nothing else from the address reaches the page, and it is only ever used as a value (CodeQL: remote property
@@ -387,9 +391,9 @@ function friendRoute(h: string): Route | null {
     morePage,
     friend,
   });
-  if (h === 'friends') return at('friends');
-  // Find people went (14 Dec): its search is on Friends.
-  if (h === 'friends/find') return at('friends');
+  // Following, the first tab, or Followers (owner, 17 Dec). Find people went (14 Dec): its search is on Following.
+  if (h === 'friends' || h === 'friends/find') return { ...at('friends'), friendsView: 'following' };
+  if (h === 'friends/followers') return { ...at('friends'), friendsView: 'followers' };
   if (h === 'friends/notifications') return at('notifications');
   const handle = /^friends\/p\/([a-z0-9_]{1,20})$/.exec(h)?.[1];
   if (handle !== undefined) return isHandle(handle) ? at('friend', handle) : null;
@@ -474,10 +478,11 @@ export function hashOf(
     week?: string;
     you?: YouView;
     friend?: string | null;
+    friendsView?: FriendsView;
   },
 ): string {
   if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
-  if (r.settings && r.morePage === 'friends') return '#friends';
+  if (r.settings && r.morePage === 'friends') return r.friendsView === 'followers' ? '#friends/followers' : '#friends';
   if (r.settings && r.morePage === 'notifications') return '#friends/notifications';
   if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
   if (r.settings && r.morePage === 'friendpost') return r.friend ? `#friends/post/${r.friend}` : '#friends';
@@ -498,6 +503,7 @@ export const tabHash = (tab: TabName, you: YouView = ui.you): string =>
 export function hashTitle(hash: string): string {
   const r = parseHash(hash);
   if (!r) return 'Settings';
+  if (r.settings && r.morePage === 'friends') return r.friendsView === 'followers' ? 'Followers' : 'Following';
   if (r.settings) return r.morePage ? (PAGES[r.morePage] ?? 'Settings') : 'Settings';
   if (r.workout) return 'Workout';
   return TAB_TITLES[r.tab ?? 'today'];
@@ -1014,6 +1020,18 @@ export function openFriend(handle: string): void {
   if (ui.settings && ui.morePage === 'friend') return;
   ui.friend = handle;
   openSettings('friend');
+}
+
+/** Friends on one of its tabs (owner, 17 Dec): opened afresh, or switched to in place (the address replaced, as a
+ *  tab is). */
+export function openFriends(v: FriendsView): void {
+  ui.friendsView = v;
+  if (ui.settings && ui.morePage === 'friends') {
+    replace(hashOf(ui));
+    emit();
+    return;
+  }
+  openSettings('friends');
 }
 
 /** Social, stage 3: a post's page (#friends/post/<pid>), with its kudos and comments, over Friends. */

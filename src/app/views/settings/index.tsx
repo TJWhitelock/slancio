@@ -15,6 +15,7 @@ import {
   Download,
   Dumbbell,
   LogOut,
+  People,
   Repeat,
   Shield,
   Sliders,
@@ -130,6 +131,22 @@ function Hub(): ReactNode {
       <small className="foot">Changes apply from today. Days gone by keep what they had.</small>
       <Group id="st-app" title="App">
         <PageRow k="notify" icon={<Bell />} />
+        {/* Friends settings (owner, 17 Dec: off the Following and Followers page), once there is a handle. */}
+        {social.me ? (
+          <RowBtn
+            title="Friends"
+            lead={
+              <Tile>
+                <People />
+              </Tile>
+            }
+            value={`@${social.me.handle}`}
+            chevron
+            haspopup
+            opener="st-friends"
+            onClick={() => openSheet({ k: 'socialSettings' })}
+          />
+        ) : null}
         <PageRow k="appearance" icon={<Contrast />} value={v.appearance} />
         <PageRow k="units" icon={<Sliders />} value={unitsText()} />
         <RowBtn

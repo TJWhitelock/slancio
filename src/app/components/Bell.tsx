@@ -8,7 +8,7 @@
 // kudos or a comment, the post.
 import type { ReactNode } from 'react';
 import { type BellItem, friendsDot, newWords, postWords } from '../lib/social.ts';
-import { go } from '../lib/ui.ts';
+import { go, openFriends } from '../lib/ui.ts';
 import { Bell as BellIcon, Search } from './icons.tsx';
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'} ago`;
@@ -48,7 +48,7 @@ export function FindButton(): ReactNode {
       data-opener="tb-find"
       onClick={() => {
         typeNext = true;
-        go('more', 'friends');
+        openFriends('following');
       }}
     >
       <Search />

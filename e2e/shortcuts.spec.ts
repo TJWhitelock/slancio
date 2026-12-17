@@ -101,9 +101,9 @@ test('Friends lives on Feed (layout D): its button, then the magnifying glass, o
   await expect(p.getByRole('button', { name: 'Back to Feed' })).toBeVisible();
   await p.getByRole('button', { name: 'Back to Feed' }).click();
   await expect(p).toHaveURL(/#feed$/);
-  // The follower and following counts on You still open Friends.
+  // The follower and following counts on You still open Friends, each on its own tab (17 Dec).
   await goTab(p, 'You');
   await p.locator('#app .ycount').first().click();
-  await expect(p).toHaveURL(/#friends$/);
+  await expect(p).toHaveURL(/#friends\/followers$/);
   await p.context().close();
 });

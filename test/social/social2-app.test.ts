@@ -2,6 +2,7 @@
 // positives; the study target only once hit; protein as the days hit; the heaviest set of each lift; days gone by as
 // they were, whatever changes later), what Friends and a profile show of someone's card, and "What I share". Made-up
 // names only.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -393,7 +394,7 @@ const NONE: SocialState = {
 describe('the pages', () => {
   it('Friends: each person you follow with their line, tapping opens their profile', () => {
     _setSocialForTest({ ...NONE, cards: { sam_p: CARD, kim_r: null } });
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    setUi({ tab: 'today', settings: true, morePage: 'friends', friendsView: 'following' });
     const h = html('FriendsPage'),
       t = text(h);
     expect(t).toContain('3 workouts this week · study target hit · protein target hit 4 days');
@@ -529,9 +530,11 @@ describe('the settings icon', () => {
     expect((d.match(/a2 2/g) ?? []).length).toBeGreaterThanOrEqual(16);
     expect(d).not.toContain('M12 2v3');
   });
-  it('keeps its buttons’ names: Settings on You, Friends settings on Friends', () => {
+  it('Friends has no gear (owner, 17 Dec): its settings are a row on Settings', () => {
     _setSocialForTest({ ...NONE });
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(html('FriendsPage')).toMatch(/aria-label="Friends settings"[^>]*>\s*<svg class="ic" viewBox="0 0 24 24"/);
+    expect(html('FriendsPage')).not.toContain('aria-label="Friends settings"');
+    const src = readFileSync(fileURLToPath(new URL('../../src/app/views/settings/index.tsx', import.meta.url)), 'utf8');
+    expect(src).toMatch(/title="Friends"[\s\S]{0,400}openSheet\(\{ k: 'socialSettings' \}\)/);
   });
 });

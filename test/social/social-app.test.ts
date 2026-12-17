@@ -74,20 +74,26 @@ describe('addresses', () => {
     friend,
   });
   it('opens #friends and #friends/p/<handle> over Feed (layout D, 13 Dec); #friends/find opens Friends (14 Dec)', () => {
-    expect(parseHash('#friends')).toEqual(page('friends'));
-    // Find people went (decision 6A, 14 Dec): its search is on Friends.
-    expect(parseHash('#friends/find')).toEqual(page('friends'));
+    // Following | Followers (17 Dec): #friends is Following, #friends/followers Followers.
+    expect(parseHash('#friends')).toEqual({ ...page('friends'), friendsView: 'following' });
+    expect(parseHash('#friends/followers')).toEqual({ ...page('friends'), friendsView: 'followers' });
+    // Find people went (decision 6A, 14 Dec): its search is on Following.
+    expect(parseHash('#friends/find')).toEqual({ ...page('friends'), friendsView: 'following' });
     expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
     expect(PAGES.friends).toBe('Friends');
     expect(PAGES.findpeople).toBeUndefined();
-    expect(hashTitle('#friends')).toBe('Friends');
-    expect(hashTitle('#friends/find')).toBe('Friends');
+    expect(hashTitle('#friends')).toBe('Following');
+    expect(hashTitle('#friends/followers')).toBe('Followers');
+    expect(hashTitle('#friends/find')).toBe('Following');
   });
   it('writes each back as its address', () => {
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friends' })).toBe('#friends');
+    expect(hashOf({ tab: 'feed', settings: true, morePage: 'friends', friendsView: 'followers' })).toBe(
+      '#friends/followers',
+    );
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
     // An old-style address of the page gets its own.
-    expect(parseHash('#more/friends')).toEqual(page('friends'));
+    expect(parseHash('#more/friends')).toEqual({ ...page('friends'), friendsView: 'following' });
   });
   it('takes only a real handle from the address, and names nothing otherwise', () => {
     for (const h of [
@@ -237,25 +243,33 @@ describe('handle rules (shared with the server)', () => {
 });
 
 describe('the pages', () => {
-  it('Friends: your initial, name, @handle and counts, the search box, requests, following, followers and the note', () => {
+  it('Friends: Following | Followers tabs; search and the people you follow, or requests and your followers', () => {
     _setSocialForTest(LINKED);
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    const h = html('FriendsPage'),
+    // Following (17 Dec, as Strava): the search box, then the people you follow with their count. No profile header
+    // (You has it) and no gear (Friends settings are a row on Settings).
+    setUi({ tab: 'today', settings: true, morePage: 'friends', friendsView: 'following' });
+    let h = html('FriendsPage'),
       t = text(h);
-    expect(t).toContain('Alex');
-    expect(t).toContain('@alex_k');
-    expect(t).toContain('1 following · 1 follower');
+    expect(h).toMatch(/role="tab" aria-selected="true"[^>]*>Following</);
+    expect(h).toMatch(/role="tab" aria-selected="false"[^>]*>Followers</);
     expect(h).toContain('aria-label="Search by name or @handle"');
-    expect(t).toContain('Requests');
-    expect(t).toContain('Following');
-    expect(t).toContain('Followers');
-    // The note under the lists went with the helper text (13 Dec).
+    expect(t).toContain('People you follow 1');
+    expect(t).not.toContain('Requests');
+    expect(t).not.toContain('@alex_k');
     expect(t).not.toContain('People find you');
-    const l = labels(h);
-    expect(l).toEqual(
-      expect.arrayContaining(['Friends settings', 'Decline Jo', 'Approve Jo', 'More for Sam', 'More for Kim']),
-    );
-    expect(h).toMatch(/class="av"[^>]*>A</);
+    expect(labels(h)).toEqual(expect.arrayContaining(['More for Sam']));
+    expect(labels(h)).not.toContain('Friends settings');
+    expect(labels(h)).not.toContain('More for Kim');
+    // Followers: requests first, then the people following you with their count; no search.
+    setUi({ friendsView: 'followers' });
+    h = html('FriendsPage');
+    t = text(h);
+    expect(h).toMatch(/role="tab" aria-selected="true"[^>]*>Followers</);
+    expect(t).toContain('Requests');
+    expect(t).toContain('People following you 1');
+    expect(h).not.toContain('aria-label="Search by name or @handle"');
+    expect(labels(h)).toEqual(expect.arrayContaining(['Decline Jo', 'Approve Jo', 'More for Kim']));
+    expect(labels(h)).not.toContain('More for Sam');
   });
   it('Friends with no handle yet asks for one', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
@@ -268,7 +282,7 @@ describe('the pages', () => {
   });
   it('Friends’ search: the box, no note under it (Find people’s page went, 14 Dec)', () => {
     _setSocialForTest(LINKED);
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
+    setUi({ tab: 'today', settings: true, morePage: 'friends', friendsView: 'following' });
     expect(text(html('FriendsPage'))).not.toContain('Results show');
     expect(html('FriendsPage')).toMatch(/<input[^>]*type="search"[^>]*aria-label="Search by name or @handle"/);
   });

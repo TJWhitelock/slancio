@@ -464,9 +464,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
   #tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
+  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.frtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
   /* As wide as the bar, so nothing scrolls past at its sides once stuck; the buttons stay where they were. */
-  #app > :is(.youtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
+  #app > :is(.youtabs,.frtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
   #app.v-more{columns:1;max-width:640px}
   #app.v-workout{display:flex;columns:auto;max-width:520px}
   .sheet{align-items:center}
@@ -1299,8 +1299,13 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .picrow label.btn.busy{opacity:.5;pointer-events:none}
 .av.sm{width:40px;height:40px;font-size:var(--t-head);background:var(--accent-soft);color:var(--ink)}
 .av.big{width:88px;height:88px;font-size:var(--t-display);background:var(--accent-soft);color:var(--ink)}
-.frprof{margin-top:var(--s3)}
-.frprof .lbl > span{color:var(--ink2);font-size:var(--t-sub)}
+/* Friends' Following | Followers (owner, 17 Dec, as Strava): underlined tabs as You's, words only; a heading's count at
+   its end. */
+.frtabs{display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line)}
+.frtabs button{position:relative;flex:1;min-height:var(--tap);padding:var(--s2) 0;border:0;background:none;color:var(--ink2);font:inherit;font-weight:600}
+.frtabs button.on{color:var(--ink)}
+.frtabs button.on::after{content:"";position:absolute;left:24%;right:24%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.sgroup > h2.over:has(> .cnt){display:flex;justify-content:space-between;gap:var(--s3)}
 .frfind svg.ic{width:20px;height:20px;flex:none}
 .frfind{position:relative;display:flex;align-items:center;margin-top:var(--s3)}
 .frfind svg.ic{position:absolute;left:var(--s3);color:var(--ink2);pointer-events:none}

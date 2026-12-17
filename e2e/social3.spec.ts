@@ -3,7 +3,7 @@
 // people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toWorkout } from './shell.ts';
+import { openFriendsSettings, toWorkout } from './shell.ts';
 
 async function open(
   browser: Browser,
@@ -58,7 +58,8 @@ async function chooseHandle(page: Page, handle: string): Promise<void> {
   await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
+  await expect(app(page).getByRole('tab', { name: 'Following', exact: true })).toBeVisible();
   await toPeople(page);
 }
 /** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
@@ -71,6 +72,8 @@ async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: s
     .click();
   await expect(app(a).getByRole('button', { name: `Requested. Cancel your request to ${bName}` })).toBeVisible();
   await toFriends(b);
+  // Requests are on the Followers tab (17 Dec).
+  await app(b).getByRole('tab', { name: 'Followers', exact: true }).click();
   await app(b)
     .getByRole('button', { name: `Approve ${aName}` })
     .click();
@@ -78,8 +81,7 @@ async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: s
 }
 /** Friends settings → What I share. */
 async function whatIShare(page: Page): Promise<void> {
-  await toFriends(page);
-  await app(page).getByRole('button', { name: 'Friends settings' }).click();
+  await openFriendsSettings(page);
   await sheet(page)
     .getByRole('button', { name: /^What I share/ })
     .click();
