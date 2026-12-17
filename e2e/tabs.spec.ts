@@ -455,8 +455,10 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await page.getByLabel('Age').fill('30');
       await page.getByLabel('Height (cm)').fill('170');
       await page.getByLabel('Weight (kg)').fill('70');
-      await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').last().click();
-      await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').last().click();
+      await pick('Your day, mostly', 'Physical job');
+      await pick('Exercise sessions a week', '5 or more');
+      await pick('Your aim', 'Build muscle');
+      await pick('How fast?', 'Slow');
       await pick('How often you weigh in', 'Once a week');
       await fits('Nutrition');
     },

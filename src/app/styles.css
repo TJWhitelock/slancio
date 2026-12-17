@@ -1494,6 +1494,14 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .flowstep .f{display:flex;flex-direction:column;gap:6px}
 .flowstep .flab{font-size:var(--t-sub);color:var(--ink2)}
 .calcres{margin:0;font-weight:600;color:var(--ink)}
+/* The calculator's answer (17 Dec): a white card, the calories large, then protein, then how it was worked out. */
+.calccard{background:var(--surface);border-radius:var(--r-card);padding:var(--s4);display:flex;flex-direction:column;gap:2px}
+.calccard p{margin:0}
+.calccard .muted{font-size:var(--t-sub)}
+.calccard .calcbig{font-size:var(--t5);font-weight:700;color:var(--ink)}
+.calccard .calcmid{font-size:var(--t4);font-weight:700;color:var(--ink);margin-top:var(--s2)}
+.calccard .muted:last-child{margin-top:var(--s2)}
+.calckeep{background:var(--surface);border-radius:var(--r-card);padding:var(--s2) var(--s4)}
 /* Habits (16 Dec): how a habit has gone lately. Squares are decoration (the words carry it); empty ones keep 3:1. */
 .hrec{display:flex;align-items:center;gap:var(--s2)}
 .hsq{display:inline-flex;gap:3px}

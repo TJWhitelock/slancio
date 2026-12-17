@@ -46,9 +46,27 @@ test('a new person builds a plan that runs until their exam, and can change its 
       await page.getByLabel('Age').fill('30');
       await page.getByLabel('Height (cm)').fill('165');
       await page.getByLabel('Weight (kg)').fill('62');
-      await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').last().click();
-      await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').nth(1).click();
-      await expect(page.locator('.calcres')).toContainText(/About [\d,]+ kcal/);
+      // 17 Dec: the day and sessions asked apart, a pace once an aim is chosen, and the answer explained.
+      await page
+        .getByRole('radiogroup', { name: 'Your day, mostly' })
+        .getByRole('radio', { name: 'On my feet' })
+        .click();
+      await page
+        .getByRole('radiogroup', { name: 'Exercise sessions a week' })
+        .getByRole('radio', { name: '3–4' })
+        .click();
+      await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio', { name: 'Lose fat' }).click();
+      await expect(page.getByRole('radiogroup', { name: 'How fast?' })).toBeVisible();
+      await page.getByRole('radiogroup', { name: 'How fast?' }).getByRole('radio', { name: 'Gentle' }).click();
+      const card = page.getByRole('region', { name: 'Your targets' });
+      await expect(card).toContainText(/About [\d,]+ kcal a day/);
+      await expect(card).toContainText(/Somewhere between [\d,]+ and [\d,]+/);
+      await expect(card).toContainText(/Likely about [\d.]+ kg a week down\./);
+      await expect(card).toContainText(/g per kg/);
+      // Kept unless switched off (owner, 17 Dec).
+      const keep = page.getByRole('switch', { name: /^Keep these answers/ });
+      await expect(keep).toHaveAttribute('aria-checked', 'true');
+      expect((await keep.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await page
         .getByRole('radiogroup', { name: 'How often you weigh in' })
         .getByRole('radio', { name: 'Never' })
@@ -63,6 +81,17 @@ test('a new person builds a plan that runs until their exam, and can change its 
       await pickDate(page, 'Exam date', start);
     },
   });
+  await expect(page.locator('#tabs')).toBeVisible();
+  // The answers were kept: Settings → Nutrition works the targets out again from them (17 Dec).
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Nutrition/ }).click();
+  await page.getByRole('button', { name: 'Work my targets out again' }).click();
+  const again = page.locator('#sheet');
+  await expect(again.getByRole('heading', { name: 'Work my targets out again' })).toBeVisible();
+  await expect(again.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
+  await again.getByRole('button', { name: 'Use these targets' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Targets updated' })).toBeVisible();
+  await page.goto('/#today');
   await expect(page.locator('#tabs')).toBeVisible();
   // The week grid's colours stay on the grid: Today's wake-up and work rows look as they always did.
   const marker = page.locator('li.row.info.k-note').first();

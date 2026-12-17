@@ -112,7 +112,7 @@ describe('set-up', () => {
 });
 
 describe('suggested targets', () => {
-  const base = { age: 30, height: 170, weight: 70, activity: 'light', aim: 'keep' } as const;
+  const base = { age: 30, height: 170, weight: 70, day: 'sit' as const, sessions: 1 as const, aim: 'keep' } as const;
   it('waits until a choice is made for the formula', () => {
     expect(suggestTargets({ ...base, sex: '' })).toBeNull();
   });

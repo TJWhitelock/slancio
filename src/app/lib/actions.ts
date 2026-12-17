@@ -9,6 +9,7 @@ import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/
 import type { Allergen } from '../../shared/model/prefs.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
+import type { Used } from './setup.ts';
 import { freshIdeas, setOut } from './ideas.ts';
 import * as mw from './mealweek.ts';
 import { migrateMealBlocks, setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
@@ -866,6 +867,15 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   }
   const v = cfg().settings[k];
   if (WEEKLY.has(k) && lowestThisWeek(k) < v) toast(`From next week: ${NUM_WORDS[k]?.(v) ?? v}`);
+}
+/** Settings → Nutrition → Work my targets out again (17 Dec): the calculator's targets, set together (its own answer
+ *  needs no "Use anyway?"), and its answers kept or cleared, with Undo. */
+export function setFoodTargets(v: Used): void {
+  const back = snapshot(['cfg']);
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const)
+    if (cfg().settings[k] !== v[k]) plan.setNumSetting(k, String(v[k]), { lowOk: true });
+  plan.setCalc(v.kept);
+  toast('Targets updated', guarded(back, ['cfg']));
 }
 const WEEKLY = new Set<NumSetting>(['studyMin', 'brisk', 'lifts', 'pilates']);
 const NUM_WORDS: Partial<Record<NumSetting, (n: number) => string>> = {

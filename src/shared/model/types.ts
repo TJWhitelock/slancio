@@ -122,6 +122,17 @@ export interface Units {
   d: 'km' | 'mi';
   m: 'cm' | 'in';
 }
+/** The calorie calculator's answers, as kept (17 Dec): the year of birth (not the date), height in cm, weight in kg
+ *  when worked out, the day and sessions a week, the aim and its pace. */
+export interface CalcAnswers {
+  born: number;
+  height: number;
+  weight: number;
+  day: 'sit' | 'feet' | 'manual';
+  sessions: 0 | 1 | 2 | 3;
+  aim: 'lose' | 'keep' | 'gain';
+  pace?: 'gentle' | 'standard' | 'slow' | 'faster';
+}
 export interface Settings extends Record<NumSetting, number> {
   start: string;
   exam: string;
@@ -172,6 +183,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** Sex from About you (15 Dec): used by the calorie calculator and its floors (and, planned, whether the period
    *  option is offered). Never assumed; plans from before it was asked set it in Settings. */
   sex?: 'female' | 'male' | 'unsaid';
+  /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
+   *  out again as weight changes. Private to the person: never shared, never in a notification. */
+  calc?: CalcAnswers;
   /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
   festive?: boolean;
   /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as

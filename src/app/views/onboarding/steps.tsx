@@ -2,7 +2,7 @@
 // questions are onboarding/about.tsx since 14 Dec.)
 import { useState, type ReactNode } from 'react';
 import type { SetupAnswers } from '../../lib/setup.ts';
-import { defaultAnswers } from '../../lib/setup.ts';
+import { defaultAnswers, withOwn } from '../../lib/setup.ts';
 import { toast } from '../../lib/ui.ts';
 
 import { Num, Suggest } from './fields.tsx';
@@ -77,13 +77,15 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
   // Targets that differ from the starting ones were chosen, even after hiding the numbers.
   const d0 = defaultAnswers(),
     chosen = (['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const).some((k) => a[k] !== d0[k]);
+  const mine = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', v: number): void => setA((o) => withOwn(o, k, v));
   return (
     <Part title="Food targets">
       <Suggest
         kcal={a.track.kcal}
         onUse={(v) => {
           // The calculator's own answer needs no "Use anyway?" (calorie floors, 17 Dec).
-          setA((o) => ({ ...o, ...v, kcalOk: v.kcal }));
+          const { kept, ...t } = v;
+          setA((o) => ({ ...o, ...t, kcalOk: t.kcal, calcKept: kept }));
           setUsed(true);
           toast('Targets filled in. You can still change them.');
         }}
@@ -109,7 +111,7 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
             <Num
               label="Calories a day"
               value={a.kcal}
-              onChange={(v) => set('kcal', v)}
+              onChange={(v) => mine('kcal', v)}
               max={20000}
               invalid={
                 a.kcal !== cfg().settings.kcal && a.kcal >= 100 && kcalCheck(a.kcal, cfg().settings.sex) === 'stop'
@@ -117,10 +119,10 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
               describedBy="su-kcal-floor"
             />
           ) : null}
-          <Num label="Protein a day (g)" value={a.protein} onChange={(v) => set('protein', v)} max={1000} />
-          <Num label="Carbs a day (g)" value={a.carbs} onChange={(v) => set('carbs', v)} max={2000} />
-          <Num label="Fat a day (g)" value={a.fat} onChange={(v) => set('fat', v)} max={1000} />
-          <Num label="Fibre a day (g)" value={a.fibre} onChange={(v) => set('fibre', v)} max={500} />
+          <Num label="Protein a day (g)" value={a.protein} onChange={(v) => mine('protein', v)} max={1000} />
+          <Num label="Carbs a day (g)" value={a.carbs} onChange={(v) => mine('carbs', v)} max={2000} />
+          <Num label="Fat a day (g)" value={a.fat} onChange={(v) => mine('fat', v)} max={1000} />
+          <Num label="Fibre a day (g)" value={a.fibre} onChange={(v) => mine('fibre', v)} max={500} />
         </div>
       ) : null}
       {own && a.track.kcal ? (

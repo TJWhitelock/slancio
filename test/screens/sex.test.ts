@@ -77,9 +77,17 @@ describe('the stored sex', () => {
 });
 
 describe('the calorie calculator', () => {
-  const body = { age: 30, height: 165, weight: 55, activity: 'low' as const, aim: 'lose' as const };
+  const body = {
+    age: 30,
+    height: 165,
+    weight: 55,
+    day: 'sit' as const,
+    sessions: 0 as const,
+    aim: 'lose' as const,
+    pace: 'standard' as const,
+  };
   it('never suggests losing below the default floors: 1,400 (female), 1,900 (male, and Prefer not to say)', () => {
-    const big = { ...body, height: 185, weight: 95, activity: 'moderate' as const };
+    const big = { ...body, height: 185, weight: 95, day: 'feet' as const, sessions: 2 as const };
     expect(suggestTargets({ ...big, sex: 'female' })?.kcal).toBeGreaterThanOrEqual(1400);
     expect(suggestTargets({ ...big, sex: 'male' })?.kcal).toBeGreaterThanOrEqual(1900);
     expect(suggestTargets({ ...big, sex: 'unsaid' })?.kcal).toBeGreaterThanOrEqual(1900);
@@ -102,7 +110,16 @@ describe('the calorie calculator', () => {
     expect(small?.kcal).toBeLessThan(1900);
   });
   it('keeps a deficit to 600 kcal a day at most', () => {
-    const big = suggestTargets({ sex: 'male', age: 30, height: 190, weight: 120, activity: 'high', aim: 'lose' });
+    const big = suggestTargets({
+      sex: 'male',
+      age: 30,
+      height: 190,
+      weight: 120,
+      day: 'manual' as const,
+      sessions: 3 as const,
+      aim: 'lose',
+      pace: 'standard',
+    });
     expect(big).not.toBeNull();
     expect((big?.tdee ?? 0) - (big?.kcal ?? 0)).toBeLessThanOrEqual(600);
   });

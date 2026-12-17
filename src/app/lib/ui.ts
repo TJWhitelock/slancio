@@ -31,6 +31,8 @@ export type Sheet =
         | 'mfp'
         /** Reminders on iPhone (phase 2): the three steps to put Slancio on the Home Screen. */
         | 'iphoneSteps'
+        /** Settings → Nutrition: work the food targets out again (17 Dec). */
+        | 'calc'
         | 'food'
         | 'changeSession'
         /** Workout mode's Finish with sets still to do: it asks first. */
