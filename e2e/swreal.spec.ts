@@ -45,11 +45,18 @@ test('if the service worker can’t start, Reminders says so plainly (not “thi
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const local = `http://localhost:${new URL(baseURL).port}`;
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  await ctx.addCookies([{ name: 'testuser', value: 'swblocked@example.com', url: local }]);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: 'swblocked@example.com', url: baseURL }]);
   const page = await ctx.newPage();
-  await page.goto(`${local}/`);
+  // A service worker that never starts (as when the install is refused): the browser can show notifications, but
+  // nothing is ready to receive them. (Blocking service workers in the browser removes the API on some builds, which
+  // would test the other message instead.)
+  await page.addInitScript(() => {
+    const sw = navigator.serviceWorker;
+    Object.defineProperty(sw, 'ready', { get: () => new Promise(() => {}) });
+    sw.register = () => Promise.reject(new TypeError('refused'));
+  });
+  await page.goto('/');
   const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
@@ -57,7 +64,7 @@ test('if the service worker can’t start, Reminders says so plainly (not “thi
     await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
     await page.click('text=Import and start');
   }
-  await page.goto(`${local}/#more/notify`);
+  await page.goto('/#more/notify');
   await expect(page.getByText('Couldn’t start reminders on this phone. Reload Slancio and try again.')).toBeVisible({
     timeout: 15000,
   });
