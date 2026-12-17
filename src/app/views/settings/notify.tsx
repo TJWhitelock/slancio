@@ -113,10 +113,13 @@ function QuietNote(p: { at: string; keeps: boolean; r: Reminders }): ReactNode {
  * then how many could come on a busy day and when Friends notifications keep quiet. Facts, no advice.
  */
 function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boolean) => void }): ReactNode {
+  const [kept, setKept] = useState(() => Number(lsGet(MANY_KEY) ?? '0') || 0);
   const n = busiest(p.r, planSchedule()),
+    // Above 5, the note says the count (phase 3.6), so the line doesn't say it twice.
+    many = !p.r.paused && n > MANY && n > kept,
     facts = p.r.paused
       ? 'Paused: no reminders or Friends notifications come to this phone.'
-      : [n > 0 ? `Up to ${words(n)} reminder${n === 1 ? '' : 's'} on a busy day.` : '', quietLine(p.r)]
+      : [n > 0 && !many ? `Up to ${words(n)} reminder${n === 1 ? '' : 's'} on a busy day.` : '', quietLine(p.r)]
           .filter(Boolean)
           .join(' ');
   return (
@@ -144,7 +147,15 @@ function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boole
         </li>
       </ul>
       {facts ? <p className="muted ntffacts">{facts}</p> : null}
-      {!p.r.paused ? <ManyNote n={n} /> : null}
+      {many ? (
+        <ManyNote
+          n={n}
+          onKeep={() => {
+            lsPut(MANY_KEY, String(n));
+            setKept(n);
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -154,9 +165,7 @@ export const MANY = 5;
 const MANY_KEY = 'slancio-remind-many-ok';
 /** Phase 3.6: a note above 5 a day, with Keep all (not said again until the count goes higher) or Choose (to the
  *  switches). No study sets a safe number, so nothing is capped: a reminder the person set is never dropped. */
-function ManyNote(p: { n: number }): ReactNode {
-  const [kept, setKept] = useState(() => Number(lsGet(MANY_KEY) ?? '0') || 0);
-  if (p.n <= MANY || p.n <= kept) return null;
+function ManyNote(p: { n: number; onKeep: () => void }): ReactNode {
   return (
     <section className="ntfmany" aria-labelledby="ntf-many">
       <p id="ntf-many">
@@ -164,14 +173,7 @@ function ManyNote(p: { n: number }): ReactNode {
         them all, or choose?
       </p>
       <div className="acts">
-        <button
-          type="button"
-          className="btn tonal"
-          onClick={() => {
-            lsPut(MANY_KEY, String(p.n));
-            setKept(p.n);
-          }}
-        >
+        <button type="button" className="btn tonal" onClick={p.onKeep}>
           Keep all
         </button>
         <button
