@@ -1,5 +1,5 @@
-// The first run's one screen after Welcome (14 Dec): About you (a photo if wanted; first name, last name and
-// @handle, all needed, so Friends is ready from the start) and what Slancio should plan (none ticked to start).
+// The first run's one screen after Welcome (14 Dec): About you (a photo if wanted; first name, last name, sex, month
+// and year of birth (17 Dec) and @handle, all needed, so Friends is ready from the start) and what Slancio should plan (none ticked to start).
 // lib/firstrun.ts makes the profile, then the plan.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { HANDLE_MAX, handleProblem, typedHandle } from '../../../shared/social.ts';
@@ -19,6 +19,7 @@ import { account, shownAccount, signOut, sync, whenAccountChanges } from '../../
 import { go, toast } from '../../lib/ui.ts';
 import { initialOf } from '../../lib/areas.ts';
 import { RadioGrid } from '../../components/ui.tsx';
+import { BornField } from '../../components/pickers.tsx';
 
 /** The areas, in the order the tabs are: each with its own colour and what it covers. */
 const AREAS: { k: SetupArea; name: string; line: string; cls: string }[] = [
@@ -41,6 +42,7 @@ type Draft = {
   handle: string;
   edited: boolean;
   sex: FirstRun['sex'];
+  born: string;
   areas: Record<SetupArea, boolean>;
   pic: Blob | null;
 };
@@ -83,6 +85,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     [edited, setEdited] = useState(draft?.edited ?? false),
     [check, setCheck] = useState<Check>('idle'),
     [sex, setSex] = useState<FirstRun['sex']>(draft?.sex ?? ''),
+    [born, setBorn] = useState(draft?.born ?? ''),
     [areas, setAreas] = useState(draft?.areas ?? NONE),
     [pic, setPic] = useState<Blob | null>(draft?.pic ?? null),
     [err, setErr] = useState<Problem | null>(null),
@@ -139,7 +142,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     setLast(l);
     if (!edited) setHandle(suggestHandle(f, l));
   };
-  const f = { first, last, handle: needHandle ? handle : '', sex, areas, pic };
+  const f = { first, last, handle: needHandle ? handle : '', sex, born, areas, pic };
   const problem: Problem | null =
     firstRunProblem(f, needHandle) ??
     (needHandle && check === 'taken' ? { field: 'handle', why: 'That handle is taken' } : null);
@@ -150,7 +153,9 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     requestAnimationFrame(() =>
       (p.field === 'sex'
         ? document.querySelector<HTMLElement>('#fr-sex [role="radio"][tabindex="0"]')
-        : document.getElementById(`fr-${p.field}`)
+        : p.field === 'born'
+          ? document.querySelector<HTMLElement>('#fr-born .pickbtn')
+          : document.getElementById(`fr-${p.field}`)
       )?.focus(),
     );
   };
@@ -270,6 +275,18 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
         />
         {errLine('sex')}
       </div>
+      {/* Month and year of birth (owner, 17 Dec): set once, like the name and sex. The age comes from it. */}
+      <div id="fr-born">
+        <BornField
+          label="Born"
+          value={born}
+          onChange={(v) => {
+            fix('born');
+            setBorn(v);
+          }}
+        />
+        {errLine('born')}
+      </div>
       {needHandle ? (
         <div className="f uname">
           <label htmlFor="fr-handle">Username</label>
@@ -353,7 +370,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
         className="btn text sm self-center"
         disabled={busy}
         onClick={() => {
-          draft = { first, last, handle, edited, sex, areas, pic };
+          draft = { first, last, handle, edited, sex, born, areas, pic };
           onBack();
         }}
       >

@@ -38,6 +38,9 @@ export function profileText(today: string): string {
     c.data.settings.lastName = '';
     // Sex is the person's own too (review, 15 Dec): never in a file made for someone else.
     delete c.data.settings.sex;
+    // Nor the month and year of birth, nor the calculator's answers about the body (review, 17 Dec).
+    delete c.data.settings.born;
+    delete c.data.settings.calc;
     // Nor festive mode's switch (Fable's festive review).
     delete c.data.settings.festive;
     // Nor the period switch (period review, 15 Dec).
@@ -115,6 +118,11 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
       // And their sex, or none: a file's never replaces it (review, 15 Dec).
       if (cur.settings.sex) loaded.settings.sex = cur.settings.sex;
       else delete loaded.settings.sex;
+      // And their month and year of birth (set once, 17 Dec), and the calculator's answers about their body.
+      if (cur.settings.born) loaded.settings.born = cur.settings.born;
+      else delete loaded.settings.born;
+      if (cur.settings.calc) loaded.settings.calc = clone(cur.settings.calc);
+      else delete loaded.settings.calc;
       if (cur.settings.festive !== undefined) loaded.settings.festive = cur.settings.festive;
       else delete loaded.settings.festive;
       loaded.settings.setup = cleanSetup(cur.settings.setup);

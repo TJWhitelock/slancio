@@ -6,6 +6,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { pickDate } from './pick.ts';
 import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, toTab } from './shell.ts';
+import { pickBorn } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -69,12 +70,19 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(sex.getByRole('radio')).toHaveText(['Female', 'Male']);
   await sex.getByRole('radio', { name: 'Male', exact: true }).click();
   await expect(page.getByText('Choose one')).toHaveCount(0);
+  // Month and year of birth (17 Dec): needed; a tap says so and goes to it, then two wheels and Set.
+  await create.click({ force: true });
+  await expect(page.getByText('Choose your month and year of birth')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Born Not set' })).toBeFocused();
+  await pickBorn(page, 'March', 1996);
+  await expect(page.getByText('Choose your month and year of birth')).toHaveCount(0);
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   // Back keeps what was typed.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByLabel('First name')).toHaveValue('Sam');
+  await expect(page.getByRole('button', { name: 'Born March 1996' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
   await expect(
     page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Male', exact: true }),
@@ -127,7 +135,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('button', { name: 'Peanuts' })).toHaveAttribute('aria-pressed', 'true');
   await pick('How do you log food?', 'Tick off meals');
   await pick('Daily targets', 'Work them out');
-  await page.getByLabel('Age').fill('30');
+  // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
+  await expect(page.getByLabel('Age')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
   await page.getByLabel('Height (cm)').fill('180');
   await page.getByLabel('Weight (kg)').fill('80');
   await pick('Your day, mostly', 'Sitting');
@@ -285,6 +295,23 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Your name/ })).toHaveCount(0);
   await expect(page.locator('#app')).toContainText('Your nameNot set');
+  // Born (17 Dec): an old plan has none; the calculator asks it once, and then it's kept and shown here.
+  await expect(page.locator('#app')).toContainText('BornNot set');
+  await page.getByRole('button', { name: /^Nutrition/ }).click();
+  await page.getByRole('button', { name: /^Work (my targets out again|out my targets)$/ }).click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('button', { name: 'Born Not set' })).toBeVisible();
+  await expect(sheet.getByLabel('Age')).toHaveCount(0);
+  if (await sheet.getByRole('button', { name: /^Sex/ }).count()) {
+    await sheet.getByRole('button', { name: /^Sex/ }).click();
+    await sheet.getByRole('radio', { name: 'Female', exact: true }).click();
+  }
+  await pickBorn(page, 'March', 1996);
+  await sheet.getByLabel('Height (cm)').fill('165');
+  await sheet.getByLabel('Weight (kg)').fill('62');
+  await sheet.getByRole('button', { name: 'Use these targets' }).click();
+  await page.goBack();
+  await expect(page.locator('#app')).toContainText('BornMarch 1996');
   await page.context().close();
 });
 
@@ -376,7 +403,9 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await page.getByRole('button', { name: 'None', exact: true }).click();
   await pick('How do you log food?', 'Tick off meals');
   await pick('Daily targets', 'Work them out');
-  await page.getByLabel('Age').fill('30');
+  // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
+  await expect(page.getByLabel('Age')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
   await pick('Height in', 'ft and in');
   await page.getByLabel('Feet').fill('5');
   await page.getByLabel('Inches').fill('10');

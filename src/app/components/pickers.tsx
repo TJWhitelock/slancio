@@ -6,7 +6,8 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addD, pad, pd, today } from '../../shared/model/dates.ts';
-import { fieldDate, monthGrid, monthTitle, spokenDate, startTime, validTime } from '../lib/pickers.ts';
+import { fieldDate, monthGrid, monthName, monthTitle, spokenDate, startTime, validTime } from '../lib/pickers.ts';
+import { bornText, bornYears } from '../lib/born.ts';
 import { closeSheet, openSheet } from '../lib/ui.ts';
 import { RadioGrid } from './ui.tsx';
 import { ChevronDown, ChevronLeft, ChevronRight } from './icons.tsx';
@@ -68,8 +69,11 @@ function Wheel(p: {
   page: number;
   /** The wheel a sheet's step puts the focus on when it opens. */
   first?: boolean;
+  /** How a value is shown and read out (default two digits: "07"). */
+  show?: (v: number) => string;
   onChange: (v: number) => void;
 }): ReactNode {
+  const show = p.show ?? pad;
   const list = useRef<HTMLDivElement>(null),
     i = Math.max(0, p.values.indexOf(p.value)),
     // Set while the list is being moved by code, so its own scroll events don't hand a value back mid-way.
@@ -100,7 +104,7 @@ function Wheel(p: {
       aria-valuenow={p.value}
       aria-valuemin={p.values[0]}
       aria-valuemax={p.values.at(-1)}
-      aria-valuetext={pad(p.value)}
+      aria-valuetext={show(p.value)}
       onKeyDown={(e) => {
         const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -p.page, PageDown: p.page }[e.key];
         if (step !== undefined) go(i + step);
@@ -125,8 +129,8 @@ function Wheel(p: {
         {p.values.map((v, n) => (
           // biome-ignore lint/a11y/useKeyWithClickEvents: the spin button around it takes the keys
           // biome-ignore lint/a11y/noStaticElementInteractions: a row to tap, hidden from screen readers
-          <div key={v} className={n === i ? 'on' : undefined} data-v={pad(v)} onClick={() => go(n)}>
-            {pad(v)}
+          <div key={v} className={n === i ? 'on' : undefined} data-v={show(v)} onClick={() => go(n)}>
+            {show(v)}
           </div>
         ))}
       </div>
@@ -245,6 +249,80 @@ export function TimeField(p: {
         chip={p.chip}
         onClick={() => {
           pick.current = shown || startTime();
+          if (st.inSheet) setOpen(true);
+          else openSheet({ k: 'pick', id });
+        }}
+      />
+      {st.body ? createPortal(body('step'), st.body) : null}
+      {st.trail
+        ? createPortal(
+            <button type="button" className="btn text sm hb save" onClick={set}>
+              Set
+            </button>,
+            st.trail,
+          )
+        : null}
+    </>
+  );
+}
+
+const MONTH_NOS = Array.from({ length: 12 }, (_, n) => n + 1);
+/** Month and year wheels (17 Dec: born), what they hold kept in `pick` until Set. */
+function BornPick(p: { label: string; start: string; pick: { current: string } }): ReactNode {
+  const [v, setV] = useState(p.start),
+    box = useRef<HTMLDivElement>(null),
+    [y, m] = v.split('-').map(Number) as [number, number];
+  p.pick.current = v;
+  useEffect(() => {
+    const t = requestAnimationFrame(() => {
+      if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('.wheel')?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, []);
+  const years = bornYears(today());
+  return (
+    <div ref={box} className="pick timepick bornpick">
+      <div className="wheels" role="group" aria-label={`${p.label}: choose a month and year`}>
+        <Wheel
+          label="Month"
+          first
+          values={MONTH_NOS}
+          value={m}
+          page={3}
+          show={monthName}
+          onChange={(n) => setV(`${y}-${pad(n)}`)}
+        />
+        <Wheel label="Year" values={years} value={y} page={5} show={String} onChange={(n) => setV(`${n}-${pad(m)}`)} />
+      </div>
+    </div>
+  );
+}
+/**
+ * A month and year of birth (owner, 17 Dec), "YYYY-MM": the field shows "March 1997" or "Not set"; a tap opens a
+ * month wheel and a year wheel with Set, a second step in a sheet or a sheet of its own on a page. Nothing is handed
+ * back until Set. The wheels start at January, 30 years ago, which is only where they start: nothing is set by it.
+ */
+export function BornField(p: { label: string; value: string; onChange: (v: string) => void }): ReactNode {
+  const [open, setOpen] = useState(false),
+    id = useId(),
+    start = (): string => p.value || `${Number(today().slice(0, 4)) - 30}-01`,
+    pick = useRef(start());
+  const st = useStep(open, p.label, () => setOpen(false));
+  const set = (): void => {
+    if (pick.current !== p.value) p.onChange(pick.current);
+    if (st.inSheet) setOpen(false);
+    else closeSheet();
+  };
+  const body = (key: string): ReactNode => <BornPick key={key} label={p.label} start={start()} pick={pick} />;
+  usePagePick(id, st.inSheet ? null : { title: p.label, body: body('page'), set });
+  return (
+    <>
+      <FieldButton
+        label={p.label}
+        shown={p.value ? bornText(p.value) : 'Not set'}
+        dialog={!st.inSheet}
+        onClick={() => {
+          pick.current = start();
           if (st.inSheet) setOpen(true);
           else openSheet({ k: 'pick', id });
         }}

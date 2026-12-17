@@ -1,5 +1,7 @@
 // A new person's plan built from the setup screens.
-import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, it, expect, vi } from 'vitest';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 
@@ -37,8 +39,33 @@ describe('setup for a new person', () => {
     expect(c.settings.pilates).toBe(0);
   });
   it('never carries anyone else’s personal details', () => {
-    const txt = JSON.stringify(buildPlan(defaultAnswers()));
+    // Block ids are random (x + 7 letters and digits), and one now and then spelt "sam" (main's CI, 17 Dec): left out.
+    const txt = JSON.stringify(buildPlan(defaultAnswers())).replace(/"id":"x[a-z0-9]+"/g, '"id":""');
     expect(txt).not.toMatch(/alex|sam|@/i);
+  });
+  it('a random block id that happens to spell a name doesn’t count as someone’s details', () => {
+    // Every id "xsamsams": the check is on what the plan says, not on its ids.
+    const r = vi.spyOn(Math, 'random').mockReturnValue(Number.parseInt('samsams', 36) / 36 ** 7);
+    try {
+      const plan = buildPlan(defaultAnswers());
+      expect(JSON.stringify(plan)).toMatch(/xsamsam/);
+      const txt = JSON.stringify(plan).replace(/"id":"x[a-z0-9]+"/g, '"id":""');
+      expect(txt).not.toMatch(/alex|sam|@/i);
+    } finally {
+      r.mockRestore();
+    }
+  });
+  it('the food targets card sends no one elsewhere (no GP or dietitian line, owner 17 Dec)', () => {
+    const src = readFileSync(
+      fileURLToPath(new URL('../../src/app/views/onboarding/steps.tsx', import.meta.url)),
+      'utf8',
+    );
+    // FoodPart only, up to the next function in the file.
+    const from = src.indexOf('export function FoodPart'),
+      next = src.indexOf('\nexport function', from + 1),
+      card = src.slice(from, next === -1 ? undefined : next);
+    expect(card).toContain('Starting points you can change any time, not medical advice.');
+    expect(card).not.toMatch(/\bGP\b|dietitian/);
   });
 });
 

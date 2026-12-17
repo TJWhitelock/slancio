@@ -20,6 +20,8 @@ export interface SetupAnswers {
   lastName?: string;
   /** Sex from About you (15 Dec). */
   sex?: 'female' | 'male' | 'unsaid';
+  /** Month and year of birth from About you, "YYYY-MM" (17 Dec). */
+  born?: string;
   /** What to track. An area switched off adds nothing to the plan. */
   track: Track;
   /** Phase L2: the Planner area (the week's times). Off: no waking, bedtime or work on the schedule. */
@@ -228,6 +230,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     name: cleanName(a.name),
     ...(a.lastName ? { lastName: cleanName(a.lastName) } : {}),
     ...(a.sex ? { sex: a.sex } : {}),
+    ...(a.born ? { born: a.born } : {}),
     setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
@@ -466,10 +469,11 @@ export type Used = {
   kept: CalcAnswers | null;
 };
 /** The answers to keep (17 Dec): the year of birth rather than the age, so the age stays right. */
-export function keptOf(b: BodyIn, year = Number(today().slice(0, 4))): CalcAnswers | null {
+export function keptOf(b: BodyIn, year = Number(today().slice(0, 4)), born?: string): CalcAnswers | null {
   if (b.aim !== 'keep' && !b.pace) return null;
   return {
-    born: year - b.age,
+    // From the month and year of birth when there is one (17 Dec), so the two never disagree.
+    born: born ? Number(born.slice(0, 4)) : year - b.age,
     height: b.height,
     weight: b.weight,
     day: b.day,
@@ -480,6 +484,7 @@ export function keptOf(b: BodyIn, year = Number(today().slice(0, 4))): CalcAnswe
 }
 /** Kept answers back as the calculator's, with the latest weight when there is one (17 Dec: worked out again). */
 export function bodyOf(k: CalcAnswers, sex: Sex, weight: number | null, year = Number(today().slice(0, 4))): BodyIn {
+  // The age here is from the kept year; the calculator uses the month and year of birth over it when there is one.
   return {
     sex,
     age: year - k.born,

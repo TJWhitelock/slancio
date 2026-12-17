@@ -71,6 +71,22 @@ export async function pickTime(page: Page, label: string, hhmm: string): Promise
   await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
   await expect(hours).toHaveCount(0);
 }
+/** Sets a month and year on a "Born" field (17 Dec): opens it, taps the month and the year, and taps Set. */
+export async function pickBorn(page: Page, month: string, year: number, label = 'Born'): Promise<void> {
+  await page
+    .getByRole('button', { name: new RegExp(`^${esc(label)} ([A-Z][a-z]+ \\d{4}|Not set)$`) })
+    .first()
+    .click();
+  const m = page.getByRole('spinbutton', { name: 'Month', exact: true }),
+    y = page.getByRole('spinbutton', { name: 'Year', exact: true });
+  await expect(m).toBeVisible();
+  await m.locator(`[data-v="${month}"]`).click();
+  await expect(m).toHaveAttribute('aria-valuetext', month);
+  await y.locator(`[data-v="${year}"]`).click();
+  await expect(y).toHaveAttribute('aria-valuetext', String(year));
+  await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
+  await expect(m).toHaveCount(0);
+}
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The time field with this label, by what it shows ("07:30" or "Not set"). */

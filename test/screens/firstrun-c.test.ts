@@ -12,6 +12,7 @@ const ok = (o: Partial<FirstRun> = {}): FirstRun => ({
   last: 'Kerr',
   handle: 'robin_kerr',
   sex: 'female',
+  born: '1996-03',
   areas: { ...NONE, exercise: true },
   pic: null,
   ...o,

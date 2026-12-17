@@ -37,6 +37,8 @@ import {
   suggestTargets,
 } from './setup.ts';
 import { go } from './ui.ts';
+import { ageFrom } from './born.ts';
+import { today as todayNow } from '../../shared/model/dates.ts';
 import { daysFor, type WeighFreq } from './weighins.ts';
 
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
@@ -120,6 +122,9 @@ export interface DietDraft {
   allergens: Allergen[] | null;
   food: 'meals' | 'mfp' | null;
   targets: 'calc' | 'own' | 'none' | null;
+  /** Month and year of birth (17 Dec): from About you, or asked here for a plan made before it was asked. */
+  born: string | null;
+  /** The age, from `born`. */
   age: number | null;
   /** In cm and kg, whichever units were typed (owner, 16 Dec: ft/in and st/lb too). */
   height: number | null;
@@ -187,7 +192,8 @@ export const dietDraft = (): DietDraft => ({
   allergens: null,
   food: null,
   targets: null,
-  age: null,
+  born: cfg().settings.born ?? null,
+  age: cfg().settings.born ? ageFrom(cfg().settings.born ?? '', todayNow()) : null,
   height: null,
   weight: null,
   day: null,
@@ -344,7 +350,8 @@ export function dietProblem(d: DietDraft): string | null {
     if (c === 'check' && d.kcalOk !== d.kcal) return kcalCheckText(d.kcal, sex);
   }
   if (d.targets === 'calc') {
-    if (!d.age || !d.height || !d.weight) return 'Enter your age, height and weight';
+    if (!d.age) return 'Choose your month and year of birth';
+    if (!d.height || !d.weight) return 'Enter your height and weight';
     if (d.age < 18) return 'The calculator is for adults. Enter your own numbers or choose No targets';
     if (d.age > 100) return 'Check your age';
     if (!d.day) return 'Choose what your day is mostly';
@@ -382,21 +389,27 @@ function saveDiet(d: DietDraft): Outcome {
     ...(r ? { kcalOk: r.kcal } : d.kcalOk === undefined ? {} : { kcalOk: d.kcalOk }),
   });
   if (!o.ok) return o;
+  // Born (17 Dec): asked here only for a plan made before About you asked; set once.
+  if (d.targets === 'calc' && d.born) plan.setBorn(d.born);
   // The calculator's answers (17 Dec): kept unless "Keep these answers" was switched off; own numbers or none keep
   // nothing, and clear what an earlier calculation kept.
   const sex = cfg().settings.sex;
   if (r && d.keep !== false && sex && d.age && d.height && d.weight && d.day && d.sessions != null && d.aim)
     plan.setCalc(
-      keptOf({
-        sex,
-        age: d.age,
-        height: d.height,
-        weight: d.weight,
-        day: d.day,
-        sessions: d.sessions,
-        aim: d.aim,
-        pace: d.pace ?? null,
-      }),
+      keptOf(
+        {
+          sex,
+          age: d.age,
+          height: d.height,
+          weight: d.weight,
+          day: d.day,
+          sessions: d.sessions,
+          aim: d.aim,
+          pace: d.pace ?? null,
+        },
+        undefined,
+        cfg().settings.born ?? d.born ?? undefined,
+      ),
     );
   else plan.setCalc(null);
   // The allergies, as Meal preferences keeps them: suggestions never offer what has them.

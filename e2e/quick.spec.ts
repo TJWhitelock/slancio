@@ -66,7 +66,7 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   // Who can see what, and the admin access, are in "How your data is handled" (first-run review, 14 Dec).
   await page.getByRole('button', { name: 'How your data is handled' }).click();
-  await expect(page.getByText(/admin access/)).toBeVisible();
+  await expect(page.locator('#sheet').getByText(/admin access/)).toBeVisible();
   await expect(page.getByText(/find you on Friends by your name, @handle and photo/)).toBeVisible();
   await ctx.close();
 });
