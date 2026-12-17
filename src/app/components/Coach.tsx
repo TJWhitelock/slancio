@@ -45,7 +45,8 @@ export function OldPlanNote({ where }: { where: 'today' | 'train' }): ReactNode 
   );
 }
 
-/** The end of a dated goal: "Block finished, nice work" ("Exam done, nice work"), with what next. On today only. */
+/** The end of a dated goal: "Block finished, nice work" (an exam: "How did it go?", after its quiet days), with what
+ *  next. On today only. */
 export function FinishCard({ area, where }: { area: Area; where: Where }): ReactNode {
   const t = today(),
     st = goalsState(t),
@@ -66,34 +67,61 @@ export function FinishCard({ area, where }: { area: Area; where: Where }): React
       <h2 id={h} className="exn">
         {fc.title}
       </h2>
-      <p className="hsub">Run it again, pick something new, or carry on with no end date.</p>
-      <div className="btns fill">
-        <button
-          type="button"
-          className="btn sm"
-          aria-label={of('Run again')}
-          onClick={() => A.finishGoal(area, 'again')}
-        >
-          Run again
-        </button>
-        <button
-          type="button"
-          className="btn tonal sm"
-          aria-label={of('Pick something new')}
-          // A new training goal comes from Change programme; a new exam from Plans and exams (14 Dec).
-          onClick={() => go('more', area === 'training' ? 'split' : 'studyset')}
-        >
-          Pick something new
-        </button>
-        <button
-          type="button"
-          className="btn tonal sm"
-          aria-label={of('Carry on')}
-          onClick={() => A.finishGoal(area, 'ongoing')}
-        >
-          Carry on
-        </button>
-      </div>
+      {area === 'study' ? (
+        // Ranked list 11 (17 Dec): neutral, after the quiet days, each answer with the same weight; no praise.
+        <>
+          <p className="hsub">Plan a resit, or carry on with no end date.</p>
+          <div className="btns fill">
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={of('Plan a resit')}
+              onClick={() => go('more', 'studyset')}
+            >
+              Plan a resit
+            </button>
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={of('Carry on')}
+              onClick={() => A.finishGoal(area, 'ongoing')}
+            >
+              Carry on
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="hsub">Run it again, pick something new, or carry on with no end date.</p>
+          <div className="btns fill">
+            <button
+              type="button"
+              className="btn sm"
+              aria-label={of('Run again')}
+              onClick={() => A.finishGoal(area, 'again')}
+            >
+              Run again
+            </button>
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={of('Pick something new')}
+              // A new training goal comes from Change programme; a new exam from Plans and exams (14 Dec).
+              onClick={() => go('more', area === 'training' ? 'split' : 'studyset')}
+            >
+              Pick something new
+            </button>
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={of('Carry on')}
+              onClick={() => A.finishGoal(area, 'ongoing')}
+            >
+              Carry on
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

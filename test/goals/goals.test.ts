@@ -22,6 +22,7 @@ import { addD, dow, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg, shapeFor } from '../../src/shared/model/defaults.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import {
+  EXAM_QUIET_DAYS,
   FINISH_OFFER_DAYS,
   cleanGoals,
   defaultGoals,
@@ -477,10 +478,18 @@ describe('the finished card: once on Today, then in Train or Study, for a fortni
     // Only in the area's own tab.
     expect(finishCard(seen.goals, 'training', addD(after, 1), 'study')).toBeNull();
   });
-  it('a study goal says "Exam done, nice work", in Study', () => {
-    expect(finishCard(g, 'study', after, 'study')?.title).toBe('Exam done, nice work');
-    expect(finishCard(g, 'study', after, 'train')).toBeNull();
-    expect(endState(g.study, after, 'study')).toMatchObject({ state: 'finished', title: 'Exam done, nice work' });
+  it('a study goal waits out the quiet days, then asks "How did it go?" in Study, with no praise (ranked list 11)', () => {
+    const end = g.study.kind === 'dated' ? g.study.end : '';
+    for (let i = 1; i <= EXAM_QUIET_DAYS; i++) expect(finishCard(g, 'study', addD(end, i), 'study'), `${i}`).toBeNull();
+    const day4 = addD(end, EXAM_QUIET_DAYS + 1);
+    expect(finishCard(g, 'study', day4, 'study')).toMatchObject({
+      title: 'How did it go?',
+      choices: ['new', 'ongoing'],
+    });
+    expect(finishCard(g, 'study', day4, 'train')).toBeNull();
+    expect(finishCard(g, 'study', addD(end, EXAM_QUIET_DAYS + FINISH_OFFER_DAYS), 'study')).not.toBeNull();
+    expect(finishCard(g, 'study', addD(end, EXAM_QUIET_DAYS + FINISH_OFFER_DAYS + 1), 'study')).toBeNull();
+    expect(endState(g.study, day4, 'study')).toMatchObject({ state: 'finished', title: 'How did it go?' });
   });
   it('"Not now" is carrying on ongoing: the card is gone everywhere', () => {
     const card = finishCard(g, 'training', after, 'train');

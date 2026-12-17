@@ -15,6 +15,7 @@
 // figures never change: those are what is dated here (and frozen in the ledger). Habit names are the one exception
 // kept from Phase I: a frozen day lists its habits by the names they had (the ledger's `names`). The exam date and
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
+import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
@@ -296,10 +297,16 @@ export const EXAM_DAY_FROM = '2026-12-18';
 /** Which of a day's planned study blocks are left off it as the exam day of their plan (the block's own plan, else the
  *  day's first, as studyview.ts studyItems reads it), from EXAM_DAY_FROM; null when none can be. One already ticked
  *  that day stays, as it was done. */
+/** Day `d` is an exam's day or one of its quiet days after (EXAM_QUIET_DAYS). */
+const examQuiet = (exam: string, d: string): boolean => {
+  const n = diffD(d, exam);
+  return n >= 0 && n <= EXAM_QUIET_DAYS;
+};
 function examDayFilter(d: string, c: Cfg, rec: Day): ((b: Block) => boolean) | null {
   if (d < EXAM_DAY_FROM) return null;
   const plans = studyPlansOf(c.settings),
-    on = new Set(plans.filter((p) => p.exams.some((e) => e.date === d)).map((p) => p.id)),
+    // The exam day and its quiet days after (ranked list 11, 17 Dec).
+    on = new Set(plans.filter((p) => p.exams.some((e) => examQuiet(e.date, d))).map((p) => p.id)),
     first = plans[0]?.id;
   if (!on.size) return null;
   return (b) => b.kind === 'study' && !rec.t?.[b.id] && on.has((plans.some((p) => p.id === b.p) ? b.p : first) ?? '');

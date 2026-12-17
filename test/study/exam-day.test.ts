@@ -78,7 +78,9 @@ describe('an exam day', () => {
         c.schedule[w] = [{ id: `s${w}`, s: '19:00', e: '20:00', label: 'Study', kind: 'study' }];
     });
     expect(studyIds(EXAM)).toEqual([]);
-    expect(studyIds(addD(EXAM, 1))).toHaveLength(1);
+    // Its quiet days after (ranked list 11), then back.
+    expect(studyIds(addD(EXAM, 3))).toEqual([]);
+    expect(studyIds(addD(EXAM, 4))).toHaveLength(1);
   });
   it('study added to the day by hand (or moved there) still shows', () => {
     useExamPlan(
@@ -94,5 +96,15 @@ describe('an exam day', () => {
     useExamPlan({ maths: [EXAM], law: [addD(EXAM, 1)] });
     expect(examsToday(EXAM).map((x) => x.label)).toEqual(['Maths']);
     expect(examsToday(addD(EXAM, -1))).toEqual([]);
+  });
+});
+
+describe('the quiet days after an exam (ranked list 11, 17 Dec)', () => {
+  it('leave the plan’s study off for 3 days after, then it’s back; Study says until when', () => {
+    useExamPlan({ maths: [EXAM] });
+    for (let i = 1; i <= 3; i++) expect(studyIds(addD(EXAM, i)), `${i}`).toHaveLength(1);
+    expect(studyIds(addD(EXAM, 4))).toHaveLength(2);
+    expect(examsToday(addD(EXAM, 2))).toEqual([{ id: 'm:me0', label: 'Maths', after: 2 }]);
+    expect(examsToday(addD(EXAM, 4))).toEqual([]);
   });
 });

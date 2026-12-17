@@ -107,6 +107,9 @@ const refuse = (reason: Reason, problem: string): Refused => ({ ok: false, reaso
 
 /** Days after the end for which the "Block finished" card is offered. After that the goal is simply ongoing. */
 export const FINISH_OFFER_DAYS = 14;
+/** The quiet days after an exam (ranked list 11, 17 Dec, the study research): no prompts, no study proposed for its
+ *  plan (dated.ts), and the exam's card waits until the day after them. */
+export const EXAM_QUIET_DAYS = 3;
 /** The longest dated goal, in weeks. */
 export const MAX_WEEKS = 104;
 
@@ -339,20 +342,23 @@ export type EndState =
       /** Show the card: for FINISH_OFFER_DAYS after the end. */
       offer: boolean;
     };
-/** Where a goal is. Once a dated goal ends it is finished: "Block finished, nice work" ("Exam done, nice work" for
- *  study), with run again, pick new or carry on ongoing. Nothing chosen means ongoing (see effective()); the card is
- *  offered for a fortnight. */
+/** Where a goal is. Once a dated goal ends it is finished: "Block finished, nice work", with run again, pick new or
+ *  carry on ongoing; for study (ranked list 11, 17 Dec) a neutral "How did it go?" with plan a resit or carry on,
+ *  offered only after the quiet days. Nothing chosen means ongoing (see effective()); the card is offered for a
+ *  fortnight. */
 export function endState(g: Goal, today: string, area: Area = 'training'): EndState {
   if (g.kind !== 'dated') return { state: 'ongoing' };
   if (today < g.start) return { state: 'upcoming', starts: g.start };
   if (today <= g.end) return { state: 'running', daysLeft: diffD(g.end, today) };
+  const days = diffD(today, g.end),
+    study = area === 'study';
   return {
     state: 'finished',
     ended: g.end,
-    title: area === 'study' ? 'Exam done, nice work' : 'Block finished, nice work',
-    choices: ['again', 'new', 'ongoing'],
+    title: study ? 'How did it go?' : 'Block finished, nice work',
+    choices: study ? ['new', 'ongoing'] : ['again', 'new', 'ongoing'],
     default: 'ongoing',
-    offer: diffD(today, g.end) <= FINISH_OFFER_DAYS,
+    offer: study ? days > EXAM_QUIET_DAYS && days <= EXAM_QUIET_DAYS + FINISH_OFFER_DAYS : days <= FINISH_OFFER_DAYS,
   };
 }
 
