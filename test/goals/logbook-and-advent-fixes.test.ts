@@ -222,7 +222,9 @@ describe('two devices’ rewards combined (J-int r1b #3)', () => {
 
 /* ----- the smaller fixes ----- */
 type Screen = FunctionComponent;
-const V: Record<'AdventCard' | 'AdventPage' | 'YouTab', Screen> = {} as never;
+const V: Record<'AdventPage' | 'YouTab', Screen> = {} as never;
+/** The bell's Advent notice (16 Dec: it left Today), '' when there is none. */
+let notice: () => string = () => '';
 beforeAll(async () => {
   // Loaded by path: the test type-check has no JSX, and these are only rendered.
   const load = async (file: string) =>
@@ -232,7 +234,8 @@ beforeAll(async () => {
     >;
   const advent = await load('Advent.tsx'),
     you = await load('You.tsx');
-  V.AdventCard = advent.AdventCard as Screen;
+  const adventNotice = advent.adventNotice as unknown as (now: Date) => string | null;
+  notice = () => adventNotice(new Date()) ?? '';
   V.AdventPage = advent.AdventPage as Screen;
   V.YouTab = you.YouTab as Screen;
 });
@@ -252,32 +255,32 @@ describe('an Advent door has its own address (J-int r1a #1)', () => {
   });
 });
 
-describe('Today’s Advent row (the owner’s decision for 26 to 31 December)', () => {
+describe('the Advent notice in the bell (the owner’s decision for 26 to 31 December)', () => {
   it('to the 25th: today’s door while it is shut; 26 to 31: doors still to open; none from 1 January', () => {
     useDocs();
     _setConfirmedForTest(true);
     at('2026-12-09T12:00:00Z');
-    expect(html(V.AdventCard)).toContain('Advent · door 9 is ready');
+    expect(notice()).toContain('Advent · door 9 is ready');
     openAdventDoor(new Date('2026-12-09T12:00:00Z'), 9);
-    expect(html(V.AdventCard)).toBe('');
+    expect(notice()).toBe('');
     at('2026-12-26T12:00:00Z');
-    expect(html(V.AdventCard)).toContain('24 Advent doors still to open');
+    expect(notice()).toContain('24 Advent doors still to open');
     const late = new Date('2026-12-26T12:00:00Z');
     for (let n = 1; n <= 25; n++) if (n !== 3) openAdventDoor(late, n);
-    expect(html(V.AdventCard)).toContain('1 Advent door still to open');
+    expect(notice()).toContain('1 Advent door still to open');
     at('2026-12-31T23:00:00Z');
-    expect(html(V.AdventCard)).toContain('1 Advent door still to open');
+    expect(notice()).toContain('1 Advent door still to open');
     openAdventDoor(new Date('2026-12-31T23:00:00Z'), 3);
-    expect(html(V.AdventCard)).toBe('');
+    expect(notice()).toBe('');
     // A new year: nothing, opened or not.
     useDocs();
     at('2027-01-01T12:00:00Z');
-    expect(html(V.AdventCard)).toBe('');
+    expect(notice()).toBe('');
     // Festive mode off: nothing after Christmas either.
     at('2026-12-27T12:00:00Z');
-    expect(html(V.AdventCard)).toContain('Advent doors still to open');
+    expect(notice()).toContain('Advent doors still to open');
     cfg().settings.festive = false;
-    expect(html(V.AdventCard)).toBe('');
+    expect(notice()).toBe('');
   });
 });
 
