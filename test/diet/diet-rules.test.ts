@@ -695,7 +695,8 @@ describe('protein guidance only proposes', () => {
       'none',
       'none',
     ]);
-    expect(PROTEIN_HIGH_LINE).toMatch(/GP or a registered dietitian/);
+    // No referral line (owner, 17 Dec).
+    expect(PROTEIN_HIGH_LINE).not.toMatch(/GP|dietitian|pharmacist/);
   });
   it('never changes the target by itself', () => {
     useDocs();

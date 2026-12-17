@@ -16,7 +16,7 @@ import { runUndo, setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { fitsDiet } from '../../src/shared/model/diet.ts';
 import { targetsOn } from '../../src/shared/model/history.ts';
-import { OILY_FISH_LINE, PROTEIN_HIGH_LINE, SUPPLEMENT_LINE } from '../../src/shared/model/nutrition.ts';
+import { OILY_FISH_LINE, PROTEIN_HIGH_LINE } from '../../src/shared/model/nutrition.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -344,17 +344,17 @@ describe('the protein suggestion', () => {
 });
 
 describe('the nutrients note', () => {
-  it('names the nutrients for the diet, one short line each, with the supplement and fish lines where they apply', () => {
+  it('names the nutrients for the diet, one short line each, with the fish line where it applies; no GP or pharmacist line', () => {
     A.setDietType('vegan');
     let t = text(html('DietType'));
     expect(t).toContain('B12');
     expect(t).toContain('Fortified foods; a supplement may be needed.');
-    expect(t).toContain(SUPPLEMENT_LINE);
+    expect(t).not.toMatch(/GP|pharmacist|dietitian/);
     expect(t).not.toContain(OILY_FISH_LINE);
     A.setDietType('any');
     t = text(html('DietType'));
     expect(t).toContain('Two portions of fish a week, one of them oily.');
     expect(t).toContain(OILY_FISH_LINE);
-    expect(t).not.toContain(SUPPLEMENT_LINE);
+    expect(t).not.toMatch(/GP|pharmacist|dietitian/);
   });
 });
