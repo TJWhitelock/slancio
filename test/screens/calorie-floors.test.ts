@@ -138,10 +138,27 @@ describe('a target under the floor already in the plan (an older app, a file, a 
 });
 
 describe('the calculator', () => {
-  it('never answers under the floor, whatever the person: a small 70-year-old woman holding steady gets 1,200', () => {
-    const r = suggestTargets({ sex: 'female', age: 70, height: 150, weight: 45, activity: 'low', aim: 'keep' });
+  it('never answers under the floor, whatever the person: a very small 90-year-old woman holding steady gets 1,200', () => {
+    const r = suggestTargets({
+      sex: 'female',
+      age: 90,
+      height: 130,
+      weight: 35,
+      day: 'sit' as const,
+      sessions: 0 as const,
+      aim: 'keep',
+    });
     expect(r?.kcal).toBe(1200);
-    const u = suggestTargets({ sex: 'unsaid', age: 70, height: 150, weight: 45, activity: 'low', aim: 'lose' });
+    const u = suggestTargets({
+      sex: 'unsaid',
+      age: 70,
+      height: 150,
+      weight: 45,
+      day: 'sit' as const,
+      sessions: 0 as const,
+      aim: 'lose',
+      pace: 'standard',
+    });
     expect(u?.kcal).toBeGreaterThanOrEqual(1500);
     // Its answer goes through set-up without "Use anyway?".
     const d = {
@@ -150,10 +167,11 @@ describe('the calculator', () => {
       allergens: [],
       food: 'meals' as const,
       targets: 'calc' as const,
-      age: 70,
-      height: 150,
-      weight: 45,
-      activity: 'low' as const,
+      age: 90,
+      height: 130,
+      weight: 35,
+      day: 'sit' as const,
+      sessions: 0 as const,
       aim: 'keep' as const,
       weigh: 'never' as const,
     };

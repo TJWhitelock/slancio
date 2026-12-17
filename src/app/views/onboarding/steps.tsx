@@ -83,7 +83,8 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
         kcal={a.track.kcal}
         onUse={(v) => {
           // The calculator's own answer needs no "Use anyway?" (calorie floors, 17 Dec).
-          setA((o) => ({ ...o, ...v, kcalOk: v.kcal }));
+          const { kept, ...t } = v;
+          setA((o) => ({ ...o, ...t, kcalOk: t.kcal, calcKept: kept }));
           setUsed(true);
           toast('Targets filled in. You can still change them.');
         }}

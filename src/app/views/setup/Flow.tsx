@@ -15,7 +15,8 @@ import * as F from '../../lib/flow.ts';
 import { GluteSwitch, SplitPicker } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
-import { ACTIVITY, AIM, type Activity, type Aim } from '../../lib/setup.ts';
+import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
+import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { RadioGrid, Input } from '../../components/ui.tsx';
 import { DateField, TimeField } from '../../components/pickers.tsx';
@@ -354,25 +355,41 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
         <>
           <Num label="Age" value={d.age ?? 0} blank onChange={(v) => set({ ...d, age: Math.round(v) })} max={120} />
           <BodyUnits d={d} set={set} />
+          {/* Activity in two parts (17 Dec): the research's activity levels, not the old multipliers. */}
           <Seg
-            label="How active is a typical week?"
+            label="Your day, mostly"
             wrap
-            items={(Object.keys(ACTIVITY) as Activity[]).map((v) => ({ v, l: ACTIVITY[v].l }))}
-            value={d.activity}
-            onPick={(v) => set({ ...d, activity: v })}
+            items={(Object.keys(DAY) as DayKind[]).map((v) => ({ v, l: DAY[v].l }))}
+            value={d.day}
+            onPick={(v) => set({ ...d, day: v })}
+          />
+          <Seg
+            label="Exercise sessions a week"
+            wrap
+            items={SESSIONS.map((x) => ({ v: x.v as Sessions, l: x.l }))}
+            value={d.sessions}
+            onPick={(v) => set({ ...d, sessions: v })}
           />
           <Seg
             label="Your aim"
             wrap
             items={(Object.keys(AIM) as Aim[]).map((v) => ({ v, l: AIM[v].l }))}
             value={d.aim}
-            onPick={(v) => set({ ...d, aim: v })}
+            onPick={(v) => set({ ...d, aim: v, pace: null })}
           />
-          {r ? (
-            <p className="calcres num" role="status">
-              About {r.kcal.toLocaleString('en-GB')} kcal · {r.protein} g protein
-            </p>
+          {paceItems(d.aim).length ? (
+            <Seg
+              label="How fast?"
+              wrap
+              items={paceItems(d.aim)}
+              value={d.pace ?? null}
+              onPick={(v) => set({ ...d, pace: v })}
+            />
           ) : null}
+          {r && d.aim ? (
+            <CalcResult r={r} b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }} kcal />
+          ) : null}
+          <KeepSwitch on={d.keep !== false} flip={() => set({ ...d, keep: d.keep === false })} />
         </>
       ) : null}
       {/* Weigh-ins (16 Dec): how often, nothing picked; once a week asks for the day, Saturday first. */}

@@ -2,7 +2,23 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
-import { ACTIVITY, AIM, suggestTargets, type Activity, type Aim, type BodyIn } from '../../lib/setup.ts';
+import {
+  AIM,
+  type Aim,
+  type BodyIn,
+  bodyOf,
+  DAY,
+  type DayKind,
+  keptOf,
+  type Pace,
+  SESSIONS,
+  type Sessions,
+  suggestTargets,
+  type Used,
+} from '../../lib/setup.ts';
+import { weightNow } from '../../lib/eat.ts';
+import { liftsNow } from '../../lib/flow.ts';
+import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { ChoiceField } from '../../components/pickers.tsx';
 import { InfoButton } from '../../components/sheets/about.tsx';
 
@@ -87,45 +103,53 @@ export function Num({
   );
 }
 
-/** What the calculator does, for its info button: the formula (with the figures, once it has them), and that nothing
- *  typed into it is kept. */
+/** What the calculator does, for its info button: the method (with the figures, once it has them). */
 function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): string[] {
   return [
     'Fill in age, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
     kcal
-      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, multiplied for your activity${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. To lose fat, they stay within 600 kcal of that, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
+      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. To lose fat, they stay within 600 kcal of that, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
       : '',
-    'Protein is about 1.6 g per kg of body weight, a common target when lifting weights.',
-    'These numbers are used only for this sum and are not saved. It is an estimate, not medical advice.',
+    'Protein is set by your aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65, of a healthy weight for your height when that is lower.',
   ].filter(Boolean);
 }
 
-/** Optional: work out starting food targets from height, weight, age and activity. Nothing typed here is saved. */
+/**
+ * Work out food targets from a few details (17 Dec: your day and sessions apart, a pace, the answer explained). Starts
+ * from the answers kept last time, with the latest weight, when there are some.
+ */
 export function Suggest({
   onUse,
   kcal = true,
 }: {
-  onUse: (v: { kcal: number; protein: number; carbs: number; fat: number; fibre: number }) => void;
+  onUse: (v: Used) => void;
   /** Calories shown: off for protein only, when the sum still runs but only its grams are shown. */
   kcal?: boolean;
 }): ReactNode {
   // Sex is asked once, in About you (15 Dec): known, it isn't asked again here.
-  const known = cfg().settings.sex;
-  const [b, setB] = useState<BodyIn>({
-    sex: known ?? '',
-    age: 0,
-    height: 0,
-    weight: 0,
-    activity: 'light',
-    aim: 'keep',
-  });
+  const s = cfg().settings,
+    known = s.sex;
+  const [b, setB] = useState<BodyIn>(() =>
+    s.calc
+      ? { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() }
+      : { sex: known ?? '', age: 0, height: 0, weight: 0, day: 'sit', sessions: 0, aim: 'keep', lifts: liftsNow() },
+  );
+  const [keep, setKeep] = useState(true);
   const r = suggestTargets(b);
-  const sel = <K extends 'sex' | 'activity' | 'aim'>(k: K, label: string, opts: [BodyIn[K], string][]) => (
+  const choice = <T extends string | number>(
+    label: string,
+    value: T | null,
+    items: { v: T; l: string }[],
+    on: (v: T) => void,
+  ) => (
     <ChoiceField
       label={label}
-      value={String(b[k])}
-      items={opts.map(([v, l]) => ({ v: String(v), l }))}
-      onChange={(v) => setB({ ...b, [k]: v as BodyIn[K] })}
+      value={String(value ?? '')}
+      items={items.map((x) => ({ v: String(x.v), l: x.l }))}
+      onChange={(v) => {
+        const hit = items.find((x) => String(x.v) === v);
+        if (hit) on(hit.v);
+      }}
     />
   );
   return (
@@ -137,10 +161,15 @@ export function Suggest({
       <div className="grid2">
         {known
           ? null
-          : sel('sex', 'Sex', [
-              ['female', 'Female'],
-              ['male', 'Male'],
-            ])}
+          : choice(
+              'Sex',
+              b.sex || null,
+              [
+                { v: 'female', l: 'Female' },
+                { v: 'male', l: 'Male' },
+              ],
+              (v) => setB({ ...b, sex: v as BodyIn['sex'] }),
+            )}
         <Num blank label="Age" value={b.age} onChange={(v) => setB({ ...b, age: v })} max={120} />
         <Num blank label="Height (cm)" value={b.height} onChange={(v) => setB({ ...b, height: v })} max={250} />
         <Num
@@ -152,23 +181,45 @@ export function Suggest({
           max={400}
         />
       </div>
-      {sel(
-        'activity',
-        'A typical week',
-        (Object.keys(ACTIVITY) as Activity[]).map((k) => [k, ACTIVITY[k].l]),
+      {choice(
+        'Your day, mostly',
+        b.day,
+        (Object.keys(DAY) as DayKind[]).map((v) => ({ v, l: DAY[v].l })),
+        (v) => setB({ ...b, day: v }),
       )}
-      {sel(
-        'aim',
+      {choice(
+        'Exercise sessions a week',
+        b.sessions,
+        SESSIONS.map((x) => ({ v: x.v as Sessions, l: x.l })),
+        (v) => setB({ ...b, sessions: v }),
+      )}
+      {choice(
         'Your aim',
-        (Object.keys(AIM) as Aim[]).map((k) => [k, AIM[k].l]),
+        b.aim,
+        (Object.keys(AIM) as Aim[]).map((v) => ({ v, l: AIM[v].l })),
+        (v) => setB({ ...b, aim: v, pace: null }),
       )}
+      {paceItems(b.aim).length
+        ? choice('How fast?', b.pace ?? null, paceItems(b.aim), (v) => setB({ ...b, pace: v as Pace }))
+        : null}
       {r ? (
         <>
-          <p className="num">
-            Suggested: {kcal ? <b>{r.kcal} kcal, </b> : null}
-            <b>{r.protein} g protein</b>, {r.carbs} g carbs, {r.fat} g fat, {r.fibre} g fibre a day.
-          </p>
-          <button type="button" className="btn sm self-start" onClick={() => onUse(r)}>
+          <CalcResult r={r} b={b} kcal={kcal} />
+          <KeepSwitch on={keep} flip={() => setKeep(!keep)} />
+          <button
+            type="button"
+            className="btn sm self-start"
+            onClick={() =>
+              onUse({
+                kcal: r.kcal,
+                protein: r.protein,
+                carbs: r.carbs,
+                fat: r.fat,
+                fibre: r.fibre,
+                kept: keep ? keptOf(b) : null,
+              })
+            }
+          >
             Use these targets
           </button>
         </>

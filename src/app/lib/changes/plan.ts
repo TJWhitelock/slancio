@@ -1,6 +1,6 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { kcalCheck } from '../kcalfloor.ts';
-import type { Units } from '../../../shared/model/types.ts';
+import type { CalcAnswers, Units } from '../../../shared/model/types.ts';
 import { cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
 
@@ -86,6 +86,14 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   });
   save('cfg');
   return true;
+}
+/** The calorie calculator's answers (17 Dec): kept while "Keep these answers" is on, taken out when it is off. */
+export function setCalc(c: CalcAnswers | null): void {
+  const s = cfg().settings;
+  if (JSON.stringify(s.calc ?? null) === JSON.stringify(c)) return;
+  if (c) s.calc = c;
+  else delete s.calc;
+  save('cfg');
 }
 /** The exam date can be cleared; the plan start date cannot. The exam date is dated, as in saveExam (K-int r2 #6):
  *  from today, so days gone by keep the exam they had. */

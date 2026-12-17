@@ -10,7 +10,7 @@ import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
 import { planVersion, type SplitChoice } from '../../shared/model/exercise.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
-import type { Block, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
+import type { Block, CalcAnswers, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
 import { cleanDiet, type Diet } from '../../shared/model/diet.ts';
 
 export interface SetupAnswers {
@@ -54,6 +54,8 @@ export interface SetupAnswers {
   kcal: number;
   /** Calories under the lowest suggested, confirmed with "Use 1,300" (17 Dec): that number only. */
   kcalOk?: number;
+  /** The calculator's answers to keep, from "Use these targets" (17 Dec): null keeps none; absent: not worked out. */
+  calcKept?: CalcAnswers | null;
   protein: number;
   carbs: number;
   fat: number;
@@ -288,74 +290,206 @@ export function setupGoals(a: SetupAnswers, t = today()): Goals {
 }
 
 /* ---------- suggested food targets ---------- */
+// The calorie calculator (owner, 17 Dec: the nutrition research's method, recommended option). Resting energy by
+// Mifflin-St Jeor; activity as a physical activity level (PAL) from the person's day and their exercise sessions, asked
+// apart (SACN 2011's values in place of the popular 1.2–1.725 multipliers, of unverified origin); a pace once an aim is
+// chosen; the answer as a range with its method; protein by aim and body. Floors: never under resting energy, to lose
+// never more than 600 under maintenance nor under 1,400 / 1,900 (unless maintenance is lower), and never under the hard
+// floor of 1,200 / 1,500 (kcalfloor.ts).
+
 /** For the calorie formula only: '' until chosen; 'unsaid' uses the middle of the two formulas. */
 export type Sex = 'female' | 'male' | 'unsaid' | '';
-export type Activity = 'low' | 'light' | 'moderate' | 'high';
+/** Your day, mostly. */
+export type DayKind = 'sit' | 'feet' | 'manual';
+/** Exercise sessions a week: none, 1–2, 3–4, 5 or more. */
+export type Sessions = 0 | 1 | 2 | 3;
 export type Aim = 'lose' | 'keep' | 'gain';
+/** How fast: gentle or standard to lose; slow or faster to build. Holding steady has none. */
+export type Pace = 'gentle' | 'standard' | 'slow' | 'faster';
 export interface BodyIn {
   sex: Sex;
   age: number;
   height: number;
   weight: number;
-  activity: Activity;
+  day: DayKind;
+  sessions: Sessions;
   aim: Aim;
+  /** Needed to lose or build; ignored when holding steady. */
+  pace?: Pace | null;
+  /** Lifts weights (protein 1.6, or 1.8 while losing). */
+  lifts?: boolean;
 }
 export interface Suggested {
   bmr: number;
   tdee: number;
   kcal: number;
+  /** The answer as a range, ±5%, to the nearest 50. */
+  low: number;
+  high: number;
   protein: number;
+  /** Protein's grams per kg, and the weight they're of (the weight at BMI 25 from BMI 30). */
+  perKg: number;
+  refKg: number;
+  /** About how many kg a week this changes weight by: negative to lose, 0 holding steady. */
+  weekKg: number;
   carbs: number;
   fat: number;
   fibre: number;
 }
 
-/** Common multipliers for how active a typical week is, applied to resting energy. */
-export const ACTIVITY: Record<Activity, { x: number; l: string }> = {
-  low: { x: 1.2, l: 'Mostly sitting, little exercise' },
-  light: { x: 1.375, l: 'Some walking, exercise one to three days' },
-  moderate: { x: 1.55, l: 'On your feet a lot, or exercise three to five days' },
-  high: { x: 1.725, l: 'Physical job, or hard exercise most days' },
+/** Your day: the base activity level (SACN quartiles 1.49 / 1.63 / 1.78, rounded to the research's design bands). */
+export const DAY: Record<DayKind, { pal: number; l: string }> = {
+  sit: { pal: 1.45, l: 'Sitting' },
+  feet: { pal: 1.6, l: 'On my feet' },
+  manual: { pal: 1.8, l: 'Physical job' },
 };
-export const AIM: Record<Aim, { x: number; l: string }> = {
-  lose: { x: 0.85, l: 'Lose fat slowly' },
-  keep: { x: 1, l: 'Stay about the same' },
-  gain: { x: 1.1, l: 'Build muscle, gain slowly' },
+/** Exercise sessions a week: what they add (SACN: 30 min five days +0.15, an hour of sport five times +0.3). */
+export const SESSIONS: { v: Sessions; add: number; l: string }[] = [
+  { v: 0, add: 0, l: 'None' },
+  { v: 1, add: 0.05, l: '1–2' },
+  { v: 2, add: 0.15, l: '3–4' },
+  { v: 3, add: 0.3, l: '5 or more' },
+];
+export const AIM: Record<Aim, { l: string }> = {
+  lose: { l: 'Lose fat' },
+  keep: { l: 'Hold steady' },
+  gain: { l: 'Build muscle' },
 };
+/** Each pace: the change to maintenance, and its words. */
+export const PACE: Record<Pace, { x: number; l: string }> = {
+  gentle: { x: 0.9, l: 'Gentle' },
+  standard: { x: 0.82, l: 'Standard' },
+  slow: { x: 1.05, l: 'Slow' },
+  faster: { x: 1.1, l: 'Faster' },
+};
+/** The paces offered for an aim. */
+export const pacesFor = (aim: Aim | null): Pace[] =>
+  aim === 'lose' ? ['gentle', 'standard'] : aim === 'gain' ? ['slow', 'faster'] : [];
+/** The activity level for a day and sessions, at most 2.2 (research: values above are hard to sustain). */
+export const palOf = (day: DayKind, sessions: Sessions): number =>
+  Math.min(2.2, DAY[day].pal + (SESSIONS.find((x) => x.v === sessions)?.add ?? 0));
+
+/** Protein's grams per kg (research 2.17.3): 1.0 generally, 1.4 losing without lifting, 1.6 lifting, 1.8 lifting while
+ *  losing; at least 1.2 from 65. */
+export function proteinPerKg(aim: Aim, lifts: boolean, age: number): number {
+  const g = lifts ? (aim === 'lose' ? 1.8 : 1.6) : aim === 'lose' ? 1.4 : 1.0;
+  return age >= 65 ? Math.max(1.2, g) : g;
+}
+/** The weight protein is worked from: the weight at BMI 25 from BMI 30, else the weight itself. */
+export function proteinKg(weight: number, height: number): number {
+  const m = height / 100,
+    bmi = weight / (m * m);
+  return bmi >= 30 ? Math.round(25 * m * m * 10) / 10 : weight;
+}
 
 /**
- * Starting targets from the Mifflin-St Jeor estimate of resting energy, times activity, adjusted for the aim.
- * Calories never go below the resting estimate; to lose, never more than 600 under maintenance nor under 1,400
- * (women) / 1,900 (men, and Prefer not to say), unless maintenance itself is lower. Protein is about 1.6 g per kg, fat about 30% of calories,
- * carbs the rest, fibre 30 g (the UK guideline for adults). Returns null if the numbers are out of range.
+ * Starting targets, or null if a number is out of range or a pace is missing. Fat is about 30% of calories, carbs the
+ * rest, fibre 30 g (the UK guideline for adults).
  */
 export function suggestTargets(b: BodyIn): Suggested | null {
   if (
     !b.sex ||
-    !(b.age >= 18 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 35 && b.weight <= 300)
+    !(b.age >= 18 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 35 && b.weight <= 300) ||
+    (b.aim !== 'keep' && !(b.pace && pacesFor(b.aim).includes(b.pace)))
   )
     return null;
   // Mifflin–St Jeor adds 5 for men and takes 161 for women; "Prefer not to say" uses the middle of the two.
   const bmr = 10 * b.weight + 6.25 * b.height - 5 * b.age + (b.sex === 'male' ? 5 : b.sex === 'female' ? -161 : -78);
-  const tdee = bmr * ACTIVITY[b.activity].x;
+  const tdee = bmr * palOf(b.day, b.sessions);
   const r50 = (n: number) => Math.round(n / 50) * 50,
-    r5 = (n: number) => Math.round(n / 5) * 5;
-  // Never below resting energy. Losing: never more than 600 kcal under maintenance, nor under the default floor
-  // (nutrition reference, agreed rules: 1,400 for women, 1,900 for men and "Prefer not to say"; design choices built
-  // on the NHS 12-week plan), which itself never goes above maintenance (review, 15 Dec: a floor is no surplus).
-  const up50 = (n: number) => Math.ceil(n / 50) * 50;
-  const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee));
-  // Never under the hard floor either (calorie floors, 17 Dec: 1,200 women, 1,500 men and "Prefer not to say"), so
-  // the calculator's own answer is never one Slancio refuses.
-  const stop = kcalFloor(b.sex).stop,
+    r5 = (n: number) => Math.round(n / 5) * 5,
+    up50 = (n: number) => Math.ceil(n / 50) * 50;
+  // Losing: never more than 600 under maintenance, nor under 1,400 / 1,900, which itself never goes above maintenance
+  // (review, 15 Dec: a floor is no surplus). Never under resting energy, nor under the hard floor (17 Dec).
+  const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee)),
+    stop = kcalFloor(b.sex).stop,
+    x = b.aim === 'keep' || !b.pace ? 1 : PACE[b.pace].x,
     kcal =
       b.aim === 'lose'
-        ? Math.max(r50(tdee * AIM.lose.x), up50(bmr), up50(tdee - 600), floor, stop)
-        : Math.max(r50(tdee * AIM[b.aim].x), up50(bmr), stop);
-  const protein = r5(b.weight * 1.6),
+        ? Math.max(r50(tdee * x), up50(bmr), up50(tdee - 600), floor, stop)
+        : Math.max(r50(tdee * x), up50(bmr), stop);
+  const refKg = proteinKg(b.weight, b.height),
+    perKg = proteinPerKg(b.aim, !!b.lifts, b.age),
+    protein = r5(refKg * perKg),
     fat = r5((kcal * 0.3) / 9);
   const carbs = Math.max(0, r5((kcal - protein * 4 - fat * 9) / 4));
-  return { bmr: Math.round(bmr), tdee: Math.round(tdee), kcal, protein, carbs, fat, fibre: 30 };
+  // The likely pace: about 7,700 kcal a kg (research 1.11), to one decimal; holding steady is 0.
+  const weekKg = b.aim === 'keep' ? 0 : Math.round((((kcal - tdee) * 7) / 7700) * 10) / 10;
+  return {
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    kcal,
+    low: Math.max(stop, r50(kcal * 0.95)),
+    high: r50(kcal * 1.05),
+    protein,
+    perKg,
+    refKg,
+    weekKg,
+    carbs,
+    fat,
+    fibre: 30,
+  };
+}
+/** Why protein is what it is, in a few words. */
+export function proteinWhy(r: Suggested, b: Pick<BodyIn, 'aim' | 'lifts' | 'age' | 'weight'>): string {
+  const per = `${r.perKg} g per kg`,
+    of = r.refKg !== b.weight ? ` of ${r.refKg} kg, a healthy weight for your height` : '';
+  const why = b.lifts
+    ? b.aim === 'lose'
+      ? 'because you lift while losing fat'
+      : 'because you lift'
+    : b.aim === 'lose'
+      ? 'to keep muscle while losing fat'
+      : b.age >= 65
+        ? 'as you’re 65 or over'
+        : 'a general amount';
+  return `${per}${of}, ${why}`;
+}
+/** The likely change a week, in words. */
+export function paceWords(weekKg: number): string {
+  if (weekKg === 0) return 'Your weight should stay about the same.';
+  const kg = Math.max(0.1, Math.abs(weekKg));
+  return `Likely about ${kg.toLocaleString('en-GB')} kg a week ${weekKg < 0 ? 'down' : 'up'}.`;
+}
+
+/** What the calculator's "Use these targets" hands back: the targets, and the answers to keep (null: keep none). */
+export type Used = {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fibre: number;
+  kept: CalcAnswers | null;
+};
+/** The answers to keep (17 Dec): the year of birth rather than the age, so the age stays right. */
+export function keptOf(b: BodyIn, year = Number(today().slice(0, 4))): CalcAnswers | null {
+  if (b.aim !== 'keep' && !b.pace) return null;
+  return {
+    born: year - b.age,
+    height: b.height,
+    weight: b.weight,
+    day: b.day,
+    sessions: b.sessions,
+    aim: b.aim,
+    ...(b.aim !== 'keep' && b.pace ? { pace: b.pace } : {}),
+  };
+}
+/** Kept answers back as the calculator's, with the latest weight when there is one (17 Dec: worked out again). */
+export function bodyOf(k: CalcAnswers, sex: Sex, weight: number | null, year = Number(today().slice(0, 4))): BodyIn {
+  return {
+    sex,
+    age: year - k.born,
+    height: k.height,
+    weight: weight ?? k.weight,
+    day: k.day,
+    sessions: k.sessions,
+    aim: k.aim,
+    pace: k.pace ?? null,
+  };
+}
+/** Exercise sessions a week from workouts and cardio a week, to start the question from (17 Dec). */
+export function sessionsOf(n: number): Sessions {
+  return n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : 3;
 }
 
 /* ---------- Phase L2: the Planner's set-up ---------- */

@@ -319,7 +319,7 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   await page.getByLabel('Age').fill('30');
   await page.getByLabel('Height (cm)').fill('165');
   await page.getByLabel('Weight (kg)').fill('62');
-  await expect(page.getByText(/^Suggested: /)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/\d+ g protein/);
   await expect(page.locator('#app')).not.toContainText('kcal');
   await expect(page.locator('#app')).not.toContainText('resting estimate');
   // Weigh-ins get their own part, and steps (Exercise's) aren't asked.

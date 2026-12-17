@@ -130,11 +130,13 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await page.getByLabel('Age').fill('30');
   await page.getByLabel('Height (cm)').fill('180');
   await page.getByLabel('Weight (kg)').fill('80');
-  await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').nth(1).click();
+  await pick('Your day, mostly', 'Sitting');
+  await pick('Exercise sessions a week', '1–2');
   await next.click({ force: true });
   await expect(page.getByRole('alert')).toHaveText('Choose your aim');
-  await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').nth(1).click();
-  await expect(page.locator('.calcres')).toContainText(/About [\d,]+ kcal · \d+ g protein/);
+  await pick('Your aim', 'Hold steady');
+  await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
+  await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/\d+ g protein/);
   // Weigh-ins (16 Dec): how often, nothing picked; once a week asks the day, Saturday first.
   await next.click({ force: true });
   await expect(page.getByRole('alert')).toHaveText('Choose how often you weigh in');
@@ -381,9 +383,10 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await pick('Weight in', 'st and lb');
   await page.getByLabel('Stone').fill('12');
   await page.getByLabel('Pounds').fill('8');
-  await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').first().click();
-  await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').nth(1).click();
-  await expect(page.locator('.calcres')).toContainText(/About [\d,]+ kcal · 130 g protein/);
+  await pick('Your day, mostly', 'Sitting');
+  await pick('Exercise sessions a week', 'None');
+  await pick('Your aim', 'Hold steady');
+  await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
   await pick('How often you weigh in', 'Every day');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Study: hours and minutes.

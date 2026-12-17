@@ -38,7 +38,7 @@ import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { HabitSheet } from './habit.tsx';
 import { PickSheet } from '../pickers.tsx';
-import { CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
+import { CalcSheet, CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
 import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, StudyPlanSheet } from './study.tsx';
 import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet, PinSheet } from './plan.tsx';
 import { SplitSheet } from './trainer.tsx';
@@ -85,6 +85,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <SubjectSheet />;
     case 'calendar':
       return <CalendarSheet />;
+    case 'calc':
+      return <CalcSheet />;
     case 'copyDays':
       return <CopyDaysSheet weekday={sh.weekday} />;
     case 'addWorkoutDay':

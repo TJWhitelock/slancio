@@ -231,6 +231,8 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
   if (a.track.food !== 'off' && a.track.food !== cfg().settings.track.food) plan.setTrack({ food: a.track.food });
   if (a.track.kcal !== cfg().settings.track.kcal) plan.setTrack({ kcal: a.track.kcal });
   for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const) num(k, a[k], { lowOk: a.kcalOk === a.kcal });
+  // The calculator's answers (17 Dec): kept, or cleared, when the targets came from it.
+  if (a.calcKept !== undefined) plan.setCalc(a.calcKept);
   if (cfg().settings.track.weight) plan.setWeighDays(a.weighDays);
   // The ideas follow a new diet or suggestions switched on; left as they were, today's ideas stay as they are.
   if (ideas) freshIdeas();
