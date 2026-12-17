@@ -20,6 +20,16 @@ self.addEventListener('activate', (e) => {
 });
 
 const okToKeep = (r: Response): boolean => r.ok && r.type === 'basic' && !r.redirected;
+/** A saved app file must be the file, never the page: a file gone after a deploy comes back as the app's page with a
+ *  200 (the single-page fallback), and keeping that would serve the page for it for good (review, 17 Dec). */
+const isFile = (r: Response): boolean => !(r.headers.get('Content-Type') ?? '').startsWith('text/html');
+/** The icons and the manifest keep their names from one version to the next. */
+const PLAIN_FILE = /^\/(icon\.svg|apple-touch-icon\.png|icon-\d+\.png|manifest\.webmanifest)$/;
+async function keep(req: Request, r: Response): Promise<void> {
+  if (!okToKeep(r) || !isFile(r)) return;
+  const c = await caches.open(CACHE);
+  await c.put(req, r.clone());
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request,
@@ -48,21 +58,31 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  // App files have a fingerprint in their name, so a saved copy is always correct.
-  if (
-    url.pathname.startsWith('/assets/') ||
-    /^\/(icon\.svg|apple-touch-icon\.png|icon-\d+\.png|manifest\.webmanifest)$/.test(url.pathname)
-  ) {
+  // App files have a fingerprint in their name, so a saved copy is always correct: saved first.
+  if (url.pathname.startsWith('/assets/')) {
     e.respondWith(
       (async () => {
         const hit = await caches.match(req);
         if (hit) return hit;
         const r = await fetch(req);
-        if (okToKeep(r)) {
-          const c = await caches.open(CACHE);
-          await c.put(req, r.clone());
-        }
+        await keep(req, r);
         return r;
+      })(),
+    );
+    return;
+  }
+  // Icons and the manifest keep their names, so the network first (a new icon reaches the phone), the saved copy
+  // offline (review, 17 Dec).
+  if (PLAIN_FILE.test(url.pathname)) {
+    e.respondWith(
+      (async () => {
+        try {
+          const r = await fetch(req);
+          await keep(req, r);
+          return r;
+        } catch {
+          return (await caches.match(req)) ?? Response.error();
+        }
       })(),
     );
   }

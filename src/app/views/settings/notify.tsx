@@ -31,6 +31,7 @@ import { NavBar } from '../../components/NavBar.tsx';
 
 const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   unsupported: 'This browser can’t show reminders. Try Slancio in Chrome, Edge, Firefox or Safari.',
+  nosw: 'Couldn’t start reminders on this phone. Reload Slancio and try again.',
   install: 'On iPhone and iPad, reminders work once Slancio is on your Home Screen.',
   'off-site': 'Reminders are not set up on this Slancio yet. The person who runs it can switch them on.',
   blocked:
