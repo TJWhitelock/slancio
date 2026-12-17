@@ -1,28 +1,19 @@
-// The Advent calendar (Phase J), kept thin until Phase L's "You" page: Today's small seasonal card, and the calendar
-// page (doors, then a short game, then what is behind the door). Doors open by date only, never by how the plan is
-// going; a missed door stays openable to the end of December, and an opened one can be played again. Nothing nags:
-// the card shows only while today's door is still shut (and from 26 to 31 December only while doors are left to open),
-// and it shows while festive mode is on (Settings › Appearance, December only).
+// The Advent calendar (Phase J): the bell's notice (16 Dec: it left Today), and the calendar page (doors, then a short
+// game, then what is behind the door). Doors open by date only, never by how the plan is going; a missed door stays
+// openable to the end of December, and an opened one can be played again. Nothing nags: the notice shows only while
+// today's door is still shut (and from 26 to 31 December only while doors are left to open), and only while festive
+// mode is on (Settings › Appearance, December only).
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Game, GAME_NAMES, howTo } from '../components/Games.tsx';
 import { NavBar } from '../components/NavBar.tsx';
-import { RowBtn } from '../components/ui.tsx';
 import * as A from '../lib/actions.ts';
 import { openAdventDoor, openedDoors, seasonalOn } from '../lib/rewards.ts';
 import { adventDoors, adventYear, type Door, doorContent, londonDate, type Reward, seasonOn } from '../lib/seasons.ts';
-import { back, dropDoor, go, showDoor, ui } from '../lib/ui.ts';
-import { today } from '../../shared/model/dates.ts';
+import { back, dropDoor, showDoor, ui } from '../lib/ui.ts';
 
 /** Today's door (1 to 25) in December, by the London date. */
 export const doorToday = (now: Date): number => Number(londonDate(now).slice(8, 10));
 
-/** On Today, while it is Advent: one row that opens the calendar, and only while today's door is still shut. From 26
- *  to 31 December, a quiet row while doors are left to open (the owner's decision, J-int r1b #6); none from 1 January. */
-/** The Advent row's words now, or null when there's nothing to open (also Today's notice line, 14 Dec). */
-export function adventLine(now: Date): string | null {
-  if (ui.date !== today()) return null;
-  return adventNotice(now);
-}
 /** The bell's notice from Slancio (phase 2, 16 Dec): the Advent door's words today, whatever day Today shows. Goes once
  *  the door is opened, and at the end of the day. */
 export function adventNotice(now: Date): string | null {
@@ -36,26 +27,6 @@ export function adventNotice(now: Date): string | null {
   const left = (adventDoors(now, doors) ?? []).filter((d) => d.state === 'open').length;
   return left ? `${left} Advent ${left === 1 ? 'door' : 'doors'} still to open` : null;
 }
-export function AdventCard(): ReactNode {
-  const title = adventLine(new Date());
-  if (!title) return null;
-  return (
-    <div className="group seasonal">
-      <RowBtn
-        title={title}
-        lead={
-          <span className="emo" aria-hidden="true">
-            🎄
-          </span>
-        }
-        chevron
-        opener="page-advent"
-        onClick={() => go('more', 'advent')}
-      />
-    </div>
-  );
-}
-
 const DOOR_WORDS = { locked: 'opens on', open: 'ready', opened: 'opened' } as const;
 /** What an opened door has behind it, for its name on a screen reader ("Door 1, opened: Bird stamp"). */
 function behind(r: Reward): string {
