@@ -93,6 +93,11 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await expect(page.getByRole('button', { name: 'Add an exam to Spanish' })).toBeFocused();
   // Practice Exam, weekly, edited: 6 hours a week from today.
   await page.getByRole('button', { name: /^Practice Exam, Weekly · 5 h, edit plan$/ }).tap();
+  // Ranked list 5 (17 Dec): a heavy week says so, with ways to bring it down; it never stops the save.
+  await sheet(page).getByLabel('Hours a week').fill('21');
+  await expect(
+    sheet(page).getByText(/ of study a week\. More weeks, fewer topics or a later sitting would bring it down\.$/),
+  ).toBeVisible();
   await sheet(page).getByLabel('Hours a week').fill('6');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();
   await expect(page.getByRole('button', { name: /^Practice Exam, Weekly · 6 h, edit plan$/ })).toBeVisible();
