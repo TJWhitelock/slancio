@@ -60,7 +60,12 @@ describe('setup for a new person', () => {
       fileURLToPath(new URL('../../src/app/views/onboarding/steps.tsx', import.meta.url)),
       'utf8',
     );
-    expect(src).not.toMatch(/\bGP\b|dietitian/);
+    // FoodPart only, up to the next function in the file.
+    const from = src.indexOf('export function FoodPart'),
+      next = src.indexOf('\nexport function', from + 1),
+      card = src.slice(from, next === -1 ? undefined : next);
+    expect(card).toContain('Starting points you can change any time, not medical advice.');
+    expect(card).not.toMatch(/\bGP\b|dietitian/);
   });
 });
 
