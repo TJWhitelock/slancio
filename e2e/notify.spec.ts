@@ -515,3 +515,31 @@ test('before study: at the start, then also 10 minutes before; sent and kept', a
   await expect(page.getByRole('switch', { name: 'Also 10 minutes before' })).toHaveCount(0);
   await page.context().close();
 });
+
+// Phase 3.6 (16 Dec): above 5 on a busy day, a note once: Keep all (not said again until it goes higher) or Choose.
+test('more than five a day: a note to keep them all or choose; nothing is capped', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifymany@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const note = page.getByText(/^That makes up to \w+ reminders on a busy day\./);
+  for (const n of ['Morning reminder', 'Breakfast reminder', 'Lunch reminder', 'Snack reminder']) {
+    await page.getByRole('switch', { name: n }).click();
+    await expect(page.getByRole('switch', { name: n })).toHaveAttribute('aria-checked', 'true');
+  }
+  await expect(note).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Dinner reminder' }).click();
+  await page.getByRole('switch', { name: 'Before a workout' }).click();
+  await expect(note).toBeVisible();
+  await page.getByRole('button', { name: 'Choose' }).click();
+  await expect(page.getByRole('heading', { name: 'Your plan' })).toBeFocused();
+  await page.getByRole('button', { name: 'Keep all' }).click();
+  await expect(note).toHaveCount(0);
+  // Every switch still on: nothing turned off for them.
+  await expect(page.getByRole('switch', { name: 'Dinner reminder' })).toHaveAttribute('aria-checked', 'true');
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Dinner reminder' })).toHaveAttribute('aria-checked', 'true');
+  await expect(note).toHaveCount(0);
+  await page.context().close();
+});

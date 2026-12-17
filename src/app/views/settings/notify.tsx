@@ -21,6 +21,7 @@ import {
   watchReminders,
 } from '../../lib/notify.ts';
 import { openSheet, toast } from '../../lib/ui.ts';
+import { lsGet, lsPut } from '../../lib/storage.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
 import { busiest, eveningStart, hhmm, insideQuiet, planSchedule, quietNight } from '../../lib/remind.ts';
@@ -143,7 +144,49 @@ function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boole
         </li>
       </ul>
       {facts ? <p className="muted ntffacts">{facts}</p> : null}
+      {!p.r.paused ? <ManyNote n={n} /> : null}
     </>
+  );
+}
+
+/** Above this many on a busy day, the page says so once (phase 3.6): no cap, nothing turned off for them. */
+export const MANY = 5;
+const MANY_KEY = 'slancio-remind-many-ok';
+/** Phase 3.6: a note above 5 a day, with Keep all (not said again until the count goes higher) or Choose (to the
+ *  switches). No study sets a safe number, so nothing is capped: a reminder the person set is never dropped. */
+function ManyNote(p: { n: number }): ReactNode {
+  const [kept, setKept] = useState(() => Number(lsGet(MANY_KEY) ?? '0') || 0);
+  if (p.n <= MANY || p.n <= kept) return null;
+  return (
+    <section className="ntfmany" aria-labelledby="ntf-many">
+      <p id="ntf-many">
+        That makes up to {words(p.n)} reminders on a busy day. The more there are, the easier they are to tune out. Keep
+        them all, or choose?
+      </p>
+      <div className="acts">
+        <button
+          type="button"
+          className="btn tonal"
+          onClick={() => {
+            lsPut(MANY_KEY, String(p.n));
+            setKept(p.n);
+          }}
+        >
+          Keep all
+        </button>
+        <button
+          type="button"
+          className="btn tonal"
+          onClick={() => {
+            const h = document.getElementById('ntf-plan');
+            h?.scrollIntoView({ block: 'start' });
+            h?.focus();
+          }}
+        >
+          Choose
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -241,7 +284,7 @@ export function Notify(): ReactNode {
             {anyOn(ready) ? (
               <PauseAndCount r={ready} busy={busy} onPause={(p) => void save({ ...ready, paused: p })} />
             ) : null}
-            <h2 className="over" id="ntf-plan">
+            <h2 className="over" id="ntf-plan" tabIndex={-1}>
               Your plan
             </h2>
             <ul className="rows" aria-labelledby="ntf-plan">

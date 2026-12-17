@@ -1,6 +1,6 @@
 // Reminders: where pushes may go, when they are due, that they are signed and encrypted correctly, and that each
 // person can only see and change their own phones.
-import { NOTES } from '../../src/shared/notes.ts';
+import { mergedNote, NOTES } from '../../src/shared/notes.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
@@ -964,6 +964,49 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await phone({ morning: null, work: null, study: null })).status).toBe(400);
     expect((await phone({ morning: null, work: null })).status).toBe(400);
     expect((await put([['2026-12-10', 'y']], 3000)).status).toBe(400);
+  });
+  // Phase 3.5 (16 Dec): reminders due in the same run make one push; nothing is moved earlier or later.
+  it('two due at once make one notification listing both; each is claimed and listed in the bell', async () => {
+    await phone({ morning: null, work: 15, meals: { dinner: '17:45' } });
+    await put([['2026-12-08T18:00', 'w']]);
+    const before = sent.length;
+    expect((await run('2026-12-08T17:45:00Z')).sent).toBe(1);
+    expect(sent.length - before).toBe(1);
+    const last = sent.at(-1);
+    expect(JSON.parse(await decrypt(last?.body ?? new Uint8Array()))).toEqual({
+      k: '+',
+      x: [{ k: 'w', a: '18:00' }, { k: 'd' }],
+    });
+    // Woken for, as the workout one alone would be; kept only as long as the shorter may wait.
+    expect(last?.headers.get('Urgency')).toBe('high');
+    expect(Number(last?.headers.get('TTL'))).toBeLessThanOrEqual(15 * 60);
+    expect(
+      (sqlite.prepare("SELECT k FROM sent WHERE user = 'alex@example.com' ORDER BY k").all() as { k: string }[]).map(
+        (r) => r.k,
+      ),
+    ).toEqual(['d', 'w']);
+    // Both claimed: the next minute sends neither again.
+    expect((await run('2026-12-08T17:46:00Z')).sent).toBe(0);
+    // Words: "Workout at 18:00 · Dinner", no body; unknown kinds and Friends left out.
+    expect(mergedNote([{ k: 'w', a: '18:00' }, { k: 'd' }])).toEqual({ title: 'Workout at 18:00 · Dinner', body: '' });
+    expect(mergedNote([{ k: 'zz' }, { k: 'fk' }])).toBeNull();
+    expect(mergedNote('x')).toBeNull();
+  });
+  it('a failed merged push gives each back by its own rule; one alone is sent as before', async () => {
+    await phone({ morning: null, work: 15, meals: { dinner: '17:45' } });
+    await put([['2026-12-08T18:00', 'w']]);
+    reply = 500;
+    expect((await run('2026-12-08T17:45:00Z')).failed).toBe(1);
+    reply = 201;
+    expect((await run('2026-12-08T17:46:00Z')).sent).toBe(1);
+    expect(JSON.parse(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).k).toBe('+');
+    // A refusal: the workout keeps its claim, the meal is given back and goes alone next minute.
+    await put([['2026-12-09T18:00', 'w']], 2000);
+    reply = 400;
+    expect((await run('2026-12-09T17:45:00Z')).failed).toBe(1);
+    reply = 201;
+    expect((await run('2026-12-09T17:46:00Z')).sent).toBe(1);
+    expect(JSON.parse(await decrypt(sent.at(-1)?.body ?? new Uint8Array()))).toEqual({ k: 'd' });
   });
   it('an older app (no quiet marks) keeps its evening reminder at any time, as always', async () => {
     await phone({ evening: '22:30', work: null });
