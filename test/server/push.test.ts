@@ -1,6 +1,6 @@
 // Reminders: where pushes may go, when they are due, that they are signed and encrypted correctly, and that each
 // person can only see and change their own phones.
-import { mergedNote, NOTES } from '../../src/shared/notes.ts';
+import { discreetNote, mergedNote, NOTES } from '../../src/shared/notes.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
@@ -328,6 +328,7 @@ describe('the reminders API', () => {
       work: null,
       paused: false,
       weigh: false,
+      discreet: false,
       study: null,
     });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
@@ -344,6 +345,7 @@ describe('the reminders API', () => {
       work: null,
       paused: false,
       weigh: false,
+      discreet: false,
       study: null,
     });
     // Its own person can.
@@ -387,6 +389,7 @@ describe('the reminders API', () => {
       work: null,
       paused: false,
       weigh: false,
+      discreet: false,
       study: null,
     });
     // An older app's save (no meals) keeps working, and clears them.
@@ -399,6 +402,7 @@ describe('the reminders API', () => {
       work: null,
       paused: false,
       weigh: false,
+      discreet: false,
       study: null,
     });
   });
@@ -1037,6 +1041,54 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await run('2026-12-10T07:30:00Z')).gone).toBe(1);
     reply = 201;
     expect(sqlite.prepare('SELECT * FROM push').all()).toEqual([]);
+  });
+  // Phase 4.2 (17 Dec): Discreet on the lock screen. The push carries a flag; the phone shows "Slancio" and a time.
+  it('discreet: every push from this phone carries the flag; kept when an older app leaves it out', async () => {
+    const body = async () => JSON.parse(await decrypt(sent.at(-1)?.body ?? new Uint8Array()));
+    await phone({ morning: '07:30', work: 15, meals: { dinner: '17:45' }, friends: 'k', discreet: true });
+    await put([['2026-12-08T18:00', 'w']]);
+    expect((await run('2026-12-08T07:31:00Z')).sent).toBe(1);
+    expect(await body()).toEqual({ k: 'm', d: 1 });
+    expect((await run('2026-12-08T17:45:00Z')).sent).toBe(1);
+    expect(await body()).toMatchObject({ k: '+', d: 1 });
+    expect(
+      await sendFriendPush(
+        { ...env, DB: db },
+        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        Date.parse('2026-12-08T12:00:00Z'),
+      ),
+    ).toBe(1);
+    expect(await body()).toEqual({ k: 'fk', p: 'p1', d: 1 });
+    // The words on the phone: "Slancio", and a time at most.
+    expect(discreetNote('w', '18:00')).toEqual({ title: 'Slancio', body: 'Reminder at 18:00' });
+    expect(discreetNote('l', undefined)).toEqual({ title: 'Slancio', body: 'Reminder' });
+    expect(discreetNote('+', undefined)).toEqual({ title: 'Slancio', body: 'Reminders' });
+    expect(discreetNote('fk', undefined)).toEqual({ title: 'Slancio', body: '' });
+    // Every kind there is, and anything unknown: no word says what it is for.
+    for (const k of [...Object.keys(NOTES), 'w', 'y', 'mg', '+', 'zz']) {
+      const n = discreetNote(k, '18:00');
+      expect(n.title, k).toBe('Slancio');
+      expect(['', 'Reminder at 18:00', 'Reminders'], k).toContain(n.body);
+    }
+    // A workout alone carries its time with the flag; so does the test from Reminders.
+    await put([['2026-12-09T20:00', 'w']], 1500);
+    expect((await run('2026-12-09T19:45:00Z')).sent).toBe(1);
+    expect(await body()).toEqual({ k: 'w', a: '20:00', d: 1 });
+    expect(
+      (await call('/api/push/test', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).status,
+    ).toBe(200);
+    expect(await body()).toEqual({ k: 't', d: 1 });
+    // An older app's save keeps it; false turns it off; anything else is refused.
+    await phone({ morning: '07:30', work: 15 });
+    expect(
+      JSON.parse(
+        (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
+      ),
+    ).toMatchObject({ discreet: true });
+    await phone({ morning: '07:30', work: 15, discreet: false });
+    expect((await run('2026-12-09T07:31:00Z')).sent).toBe(1);
+    expect(await body()).toEqual({ k: 'm' });
+    expect((await phone({ morning: '07:30', discreet: 'yes' })).status).toBe(400);
   });
   it('an older app (no quiet marks) keeps its evening reminder at any time, as always', async () => {
     await phone({ evening: '22:30', work: null });

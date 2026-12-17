@@ -112,7 +112,12 @@ function QuietNote(p: { at: string; keeps: boolean; r: Reminders }): ReactNode {
  * Phase 2 (16 Dec): "Pause all" first, as easy to reach as switching on (one tap, this phone only, Friends included),
  * then how many could come on a busy day and when Friends notifications keep quiet. Facts, no advice.
  */
-function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boolean) => void }): ReactNode {
+function PauseAndCount(p: {
+  r: Reminders;
+  busy: boolean;
+  onPause: (paused: boolean) => void;
+  onDiscreet: (discreet: boolean) => void;
+}): ReactNode {
   const [kept, setKept] = useState(() => Number(lsGet(REMIND_MANY) ?? '0') || 0);
   const n = busiest(p.r, planSchedule()),
     // Above 5, the note says the count (phase 3.6), so the line doesn't say it twice.
@@ -143,6 +148,25 @@ function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boole
               </small>
             </span>
             <span className={`switch${p.r.paused ? ' on' : ''}`} aria-hidden="true" />
+          </button>
+        </li>
+        <li className="row ntf">
+          {/* Phase 4.2: the lock screen isn't private. */}
+          <button
+            type="button"
+            className="rowbtn"
+            role="switch"
+            aria-checked={p.r.discreet}
+            aria-labelledby="ntf-discreet"
+            aria-describedby="ntf-discreet-d"
+            aria-busy={p.busy}
+            onClick={() => p.onDiscreet(!p.r.discreet)}
+          >
+            <span className="lbl">
+              <b id="ntf-discreet">Discreet on the lock screen</b>
+              <small id="ntf-discreet-d">“Slancio · Reminder at 18:00”</small>
+            </span>
+            <span className={`switch${p.r.discreet ? ' on' : ''}`} aria-hidden="true" />
           </button>
         </li>
       </ul>
@@ -283,7 +307,12 @@ export function Notify(): ReactNode {
         {ready ? (
           <div className={checking ? 'checking' : undefined} inert={checking}>
             {anyOn(ready) ? (
-              <PauseAndCount r={ready} busy={busy} onPause={(p) => void save({ ...ready, paused: p })} />
+              <PauseAndCount
+                r={ready}
+                busy={busy}
+                onPause={(p) => void save({ ...ready, paused: p })}
+                onDiscreet={(d) => void save({ ...ready, discreet: d })}
+              />
             ) : null}
             <h2 className="over" id="ntf-plan" tabIndex={-1}>
               Your plan

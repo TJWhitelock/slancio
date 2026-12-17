@@ -1,7 +1,7 @@
 // Reminder notifications on this phone: one in the morning, one in the evening, and one for each meal chosen, sent by
 // the server at the times chosen. Each phone is set up on its own, and the notification says nothing from the plan
 // (a meal's says only which meal it is).
-import { lsDel, lsGet, lsPut, readJson, REMIND, REMIND_SENT } from './storage.ts';
+import { DISCREET, lsDel, lsGet, lsPut, readJson, REMIND, REMIND_SENT } from './storage.ts';
 import { account, booted } from './sync.ts';
 import { subscribe } from './events.ts';
 import { planSchedule } from './remind.ts';
@@ -20,6 +20,8 @@ export type Reminders = {
   paused: boolean;
   /** Phase 3.3: the morning reminder says so on a weigh-in day. */
   weigh: boolean;
+  /** Phase 4.2: notifications on this phone say only "Slancio" and a time. */
+  discreet: boolean;
   /** Phase 3.2: before study blocks: 0 at the start, 10 also 10 minutes before; null off. */
   study: StudyLead | null;
 };
@@ -64,6 +66,7 @@ export const NONE: Reminders = {
   work: null,
   paused: false,
   weigh: false,
+  discreet: false,
   study: null,
 };
 export type ReminderState =
@@ -167,7 +170,7 @@ export async function loadReminders(): Promise<ReminderState> {
   const r = await registration();
   if (!r) return { k: 'nosw' };
   const sub = await r.pushManager.getSubscription();
-  if (!sub || !sameKey(sub, k)) return { k: 'ready', ...NONE };
+  if (!sub || !sameKey(sub, k)) return { k: 'ready', ...offHere() };
   try {
     const res = await call('POST', '/api/push/get', { endpoint: sub.endpoint });
     if (!res.ok) return { k: 'error' };
@@ -181,6 +184,7 @@ export async function loadReminders(): Promise<ReminderState> {
       work: leadOf(v.work),
       paused: v.paused === true,
       weigh: v.weigh === true,
+      discreet: v.discreet === true,
       study: studyOf(v.study),
     };
   } catch {
@@ -188,6 +192,8 @@ export async function loadReminders(): Promise<ReminderState> {
   }
 }
 
+/** Nothing on, with this phone's Discreet choice kept (phase 4.2 review): it outlives every reminder being off. */
+const offHere = (): Reminders => ({ ...NONE, discreet: lsGet(DISCREET) === '1' });
 /** Sends this phone's subscription and times to the server, and remembers what was sent. */
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   const keys = sub.toJSON().keys ?? {},
@@ -203,6 +209,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     work: want.work,
     paused: want.paused,
     weigh: want.weigh,
+    discreet: want.discreet,
     study: want.study,
   });
   const kept = {
@@ -213,10 +220,12 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     work: want.work,
     paused: want.paused,
     weigh: want.weigh,
+    discreet: want.discreet,
     study: want.study,
   };
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
   if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept }));
+  if (r.ok) lsPut(DISCREET, want.discreet ? '1' : '');
   if (r.ok && (want.work || want.evening || want.study !== null)) {
     // Kept up to date from now on, in this visit too (review).
     watchSchedule();
@@ -247,7 +256,7 @@ export async function saveReminders(want: Reminders): Promise<SaveResult> {
         await sub.unsubscribe();
       }
       lsDel(SAVED);
-      return { k: 'ready', ...NONE };
+      return { k: 'ready', ...offHere() };
     }
     // Made with keys this site no longer uses: the push services would refuse it, so start again.
     if (sub && !sameKey(sub, k)) {
@@ -344,6 +353,7 @@ export async function refreshReminders(): Promise<void> {
     work: leadOf(was.work),
     paused: was.paused === true,
     weigh: was.weigh === true,
+    discreet: was.discreet === true,
     study: studyOf(was.study),
   };
   if (!anyOn(want)) return;
@@ -440,7 +450,7 @@ export function watchSchedule(): void {
 /** What this phone last saved (for a tap that must ask for permission at once, before any network call). */
 export function savedReminders(): Reminders {
   const was = readJson(SAVED);
-  if (was.account !== account) return NONE;
+  if (was.account !== account) return offHere();
   return {
     morning: typeof was.morning === 'string' ? was.morning : null,
     evening: typeof was.evening === 'string' ? was.evening : null,
@@ -449,6 +459,7 @@ export function savedReminders(): Reminders {
     work: leadOf(was.work),
     paused: was.paused === true,
     weigh: was.weigh === true,
+    discreet: was.discreet === true,
     study: studyOf(was.study),
   };
 }
