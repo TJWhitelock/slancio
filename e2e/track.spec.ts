@@ -170,7 +170,8 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await page.getByLabel('What are you studying for?').fill('Course A');
   await page.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Weekly' }).click();
   await page.getByLabel('Hours a week').fill('10');
-  await page.getByRole('button', { name: 'See my plan' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await page.getByRole('button', { name: 'Go to Today' }).click();
   expect(await tabNames(page)).toEqual(['Today', 'Study', 'You']);
   // Habits and weigh-ins off too (Settings: they are not areas of their own).

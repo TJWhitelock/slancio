@@ -1441,6 +1441,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .exday li i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink-3);flex:none}
 .exday li i.on{background:var(--c);border-color:var(--c)}
 .wtrust{font-size:var(--t-cap);color:var(--ink2);text-align:center;margin:0}
+/* Set-up's habits step (17 Dec): each habit picked, with its optional goal and when. */
+.habitpick{display:flex;flex-direction:column;gap:var(--s2);background:var(--fill);border-radius:var(--r-card);padding:var(--s3) var(--s4)}
 /* Welcome, revamped (owner, 17 Dec): the whole screen, the areas in their tab colours, Get started at the foot. */
 .welcome3{display:flex;flex-direction:column;gap:var(--s5);min-height:calc(100dvh - 24px - env(safe-area-inset-top));padding:var(--s3) var(--s5) 0;box-sizing:border-box;max-width:560px;margin:0 auto}
 .welcome3 .whead{display:flex;flex-direction:column;gap:var(--s2)}

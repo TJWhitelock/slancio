@@ -105,6 +105,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
     'Experience',
     'What you want from training',
     'Track a daily step goal?',
+    'Add cardio to your plan?',
   ])
     await expect(page.getByRole('radiogroup', { name: g }).getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(next).toHaveAttribute('aria-disabled', 'true');
@@ -121,6 +122,15 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await yours.getByRole('radio', { name: /Suggested/ }).click();
   await pick('Track a daily step goal?', 'Yes');
   await pick('Steps a day', '10,000');
+  // Cardio (owner, 17 Dec): nothing chosen until chosen; Yes asks which and how many.
+  await pick('Add cardio to your plan?', 'Yes');
+  const kinds = page.getByRole('group', { name: 'Which? (pick any)' });
+  await expect(kinds.getByRole('button')).toHaveText(['Run', 'Cycle', 'Swim', 'Row', 'Classes']);
+  await next.click({ force: true });
+  await expect(page.getByRole('alert')).toHaveText('Choose at least one kind of cardio');
+  await kinds.getByRole('button', { name: 'Run' }).click();
+  await kinds.getByRole('button', { name: 'Classes' }).click();
+  await pick('Cardio sessions a week', '2');
   await next.click();
 
   // Nutrition: the diet (Everything first), allergies, how food is logged and the targets, worked out from About you.
@@ -186,6 +196,17 @@ test('first run for a new person: About you and the areas, then each tab’s own
   for (const d of ['Mon', 'Tue', 'Thu', 'Sat']) await gym.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   await pickTime(page, 'Gym time', '18:00');
   await pick('Session length', '60 min');
+  await next.click();
+
+  // Habits (owner, 17 Dec): a short step for everyone, nothing picked or pre-filled. Steps is already on from
+  // Exercise, so it isn't offered again; Walk, Phone on charge and Your own aren't offered at all.
+  await expect(step).toHaveText('Habits');
+  const habits = page.getByRole('group', { name: 'Habits' });
+  await expect(habits.getByRole('button')).toHaveText(['Water', 'Stretch', 'Read', 'Meditate']);
+  for (const b of await habits.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
+  await habits.getByRole('button', { name: 'Stretch' }).click();
+  await expect(page.getByLabel('When will you do it? (optional)')).toHaveValue('');
+  await page.getByLabel('When will you do it? (optional)').fill('After brushing teeth');
   await page.getByRole('button', { name: 'See my plan' }).click();
 
   // The last look: the week, and a row per area that opens it again.
@@ -427,7 +448,8 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await pick('Target', 'Weekly');
   await page.getByLabel('Hours a week').fill('4');
   await page.getByLabel('Minutes a week').fill('30');
-  await page.getByRole('button', { name: 'See my plan' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Study/ })).toContainText('Course A · 4 h 30 a week');
   await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText('Push, pull, legs 3');
   await page.context().close();

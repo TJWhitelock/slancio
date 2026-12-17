@@ -299,10 +299,16 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
         .getByRole('radiogroup', { name: group })
         .getByRole('radio', { name, exact: typeof name === 'string' })
         .click();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     await expect(h).toBeVisible();
     const t = (await h.textContent()) ?? '';
     if (t === 'Your plan') break;
+    // Habits (17 Dec): the step before the last look; none picked here.
+    if (t === 'Habits') {
+      await page.getByRole('button', { name: 'Not now', exact: true }).click();
+      await expect(h).not.toHaveText(t);
+      continue;
+    }
     const mine = own[t === 'Your week' ? 'week' : t.toLowerCase()];
     if (mine) await mine();
     else if (t === 'Exercise') {
@@ -336,7 +342,7 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
         await pick('Session length', '60 min');
       }
     }
-    await page.getByRole('button', { name: /^(Next|See my plan)$/ }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(h).not.toHaveText(t);
   }
   await page.getByRole('button', { name: 'Go to Today' }).click();

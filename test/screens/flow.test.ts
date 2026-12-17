@@ -14,6 +14,7 @@ import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 
 const ALL = { exercise: true, study: true, diet: true, planner: true };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -460,5 +461,61 @@ describe('units (owner, 16 Dec)', () => {
     expect(F.fromStone(12, 8)).toBe(79.8);
     expect(F.fromFeet(null, null)).toBeNull();
     expect(F.fromStone(0, 0)).toBeNull();
+  });
+});
+
+describe('cardio and habits in set-up (owner, 17 Dec)', () => {
+  const ex = { lifts: 3, place: 'gym' as const, level: 'some' as const, aim: 'general' as const };
+  it('cardio: nothing unless chosen; Yes needs the kinds and the sessions, then saves just those', async () => {
+    await fresh({ exercise: true, diet: false, study: false, planner: false });
+    const d = { ...F.exDraft(), ...ex };
+    d.split = F.suggested(d);
+    expect(d.cardio).toBeNull();
+    expect(F.exProblem({ ...d, cardio: 'yes' })).toBe('Choose at least one kind of cardio');
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['run', 'class'] })).toBe('Choose cardio sessions a week');
+    expect(F.saveArea('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'class'], cardioPer: 2 })).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ acts: ['run', 'class'], perWeek: 2 });
+  });
+  it('cardio: Not now (or unanswered) leaves no cardio plan', async () => {
+    await fresh({ exercise: true, diet: false, study: false, planner: false });
+    const d = { ...F.exDraft(), ...ex };
+    d.split = F.suggested(d);
+    expect(F.saveArea('exercise', { ...d, cardio: 'no' })).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
+  });
+  it('habits: a step for everyone before the last look, nothing picked, nothing pre-filled', async () => {
+    await fresh({ exercise: true, diet: false, study: false, planner: false });
+    const d = { ...F.exDraft(), ...ex, steps: 'yes' as const, stepGoal: 7500 };
+    d.split = F.suggested(d);
+    F.flowView();
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(F.flowView()).toBe('habits');
+    // Steps is already on from Exercise, so it isn't offered again; Walk, Phone on charge and Your own are gone.
+    expect(F.habitsOffered()).toEqual(['Water', 'Stretch', 'Read', 'Meditate']);
+    expect(
+      F.saveHabits([
+        { name: 'Water', goal: null, when: '' },
+        { name: 'Stretch', goal: null, when: 'After brushing teeth' },
+      ]),
+    ).toBeNull();
+    const added = cfg().habits.filter((h) => h.k !== 'steps');
+    expect(added.map((h) => [h.label, h.sub, h.t ?? 'tick', h.goal ?? null])).toEqual([
+      ['Water', '', 'tick', null],
+      ['Stretch', 'After brushing teeth', 'tick', null],
+    ]);
+    expect(F.flowView()).toBe('last');
+  });
+  it('habits: Steps offered without a step goal, a count only when a goal is typed; Not now adds nothing', async () => {
+    await fresh({ exercise: false, diet: false, study: false, planner: true });
+    F.flowView();
+    expect(F.habitsOffered()).toEqual(['Steps', 'Water', 'Stretch', 'Read', 'Meditate']);
+    expect(F.saveHabits([{ name: 'Steps', goal: 8500, when: '' }])).toBeNull();
+    expect(cfg().habits.at(-1)).toMatchObject({ label: 'Steps', t: 'count', goal: 8500 });
+    F._resetFlowForTest();
+    await fresh({ exercise: false, diet: false, study: false, planner: true });
+    F.flowView();
+    const n = cfg().habits.length;
+    F.skipHabits();
+    expect(cfg().habits).toHaveLength(n);
   });
 });
