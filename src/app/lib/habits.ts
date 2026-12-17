@@ -64,10 +64,12 @@ export function habitRecent(
   }
   return { done: marks.filter(Boolean).length, of: marks.length, marks };
 }
-/** A habit's longer history (ranked list 16, 17 Dec): the last 4 weeks to `d` and every day since it began (the first
- *  day `asOn` has it, from `from`). Plain counts that can't break: no runs, no records, no gaps. `four` is left out while
- *  the habit is a week old or less (it would say what the week says), `since` while it is 4 weeks old or less. For a
- *  times-a-week habit, `of` is its times in each of the 4 weeks; a week counts at most its times. */
+/** A habit's longer history (ranked list 16, 17 Dec): the last 4 weeks to `d` and every day it was done since it began
+ *  (the first day `asOn` has it, from `from`). Plain counts that can't break: no runs, no records, no gaps. `four` is left
+ *  out while the habit is a week old or less (it would say what the week says), `since` while it is 4 weeks old or less.
+ *  The 4 weeks are whole weeks, this one so far included, so a times-a-week habit counts at most its times in each week,
+ *  of its times in each week it existed (review: never more done than "of"). Each day is judged by the habit as that day
+ *  had it. */
 export function habitLonger(
   h: Habit,
   d: string,
@@ -82,12 +84,12 @@ export function habitLonger(
     }
   if (!first) return {};
   const age = diffD(d, first) + 1,
-    times = h.when && 'times' in h.when ? h.when.times : 0,
-    start4 = addD(d, -27);
+    start4 = addD(wkStart(d), -21);
   let all = 0,
     done4 = 0,
     of4 = 0,
     wk = '',
+    cap = 0,
     inWk = 0;
   for (let x = first; x <= d; x = addD(x, 1)) {
     const then = asOn(x);
@@ -95,12 +97,16 @@ export function habitLonger(
     const done = habitDone(then, readDay(x));
     if (done) all++;
     if (x < start4) continue;
-    if (times) {
+    const w = then.when;
+    if (w && 'times' in w) {
+      // A new week (or the habit's first day in it): its times are owed once.
       if (wkStart(x) !== wk) {
         wk = wkStart(x);
+        cap = w.times;
         inWk = 0;
+        of4 += cap;
       }
-      if (done && inWk < times) {
+      if (done && inWk < cap) {
         inWk++;
         done4++;
       }
@@ -109,17 +115,20 @@ export function habitLonger(
       if (done) done4++;
     }
   }
-  if (times) of4 = times * 4;
   return {
     ...(age > 7 ? { four: { done: done4, of: of4 } } : {}),
     ...(age > 28 ? { since: { done: all, first } } : {}),
   };
 }
-/** The words for habitLonger, joined to recentText's: " · 19 of 28 in 4 weeks · 64 since 2 Nov". */
-export function longerText(r: ReturnType<typeof habitLonger>): string {
+/** The words for habitLonger, after recentText's: " · 19 of 28 in 4 weeks · 64 times since 2 Nov" (with the year
+ *  once it is more than a year back). */
+export function longerText(r: ReturnType<typeof habitLonger>, d: string): string {
+  const f = r.since?.first ?? '';
   return (
     (r.four ? ` · ${r.four.done} of ${r.four.of} in 4 weeks` : '') +
-    (r.since ? ` · ${r.since.done} since ${fmtS(r.since.first)}` : '')
+    (r.since
+      ? ` · ${r.since.done} ${r.since.done === 1 ? 'time' : 'times'} since ${fmtS(f)}${diffD(d, f) > 365 ? ` ${f.slice(0, 4)}` : ''}`
+      : '')
   );
 }
 /** The words for habitRecent: "5 of 7 days" or "2 of 3 this week". */

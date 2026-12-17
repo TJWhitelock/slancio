@@ -93,7 +93,9 @@ function Recent({ h }: { h: Habit }): ReactNode {
   const d = today(),
     start = cfg().settings.start,
     asOn = (x: string): Habit | undefined => (x < start ? undefined : planOn(x).habits.find((y) => y.k === h.k)),
-    r = habitRecent(h, d, asOn);
+    r = habitRecent(h, d, asOn),
+    // Every day since it began is read on each render: a few ms for a year (review), and a memo would miss new ticks.
+    longer = longerText(habitLonger(h, d, start, asOn), d);
   if (!r.of) return null;
   return (
     <small className="hrec">
@@ -102,8 +104,10 @@ function Recent({ h }: { h: Habit }): ReactNode {
           <i key={i} className={on ? 'on' : ''} />
         ))}
       </span>
-      {recentText(h, d, r)}
-      {longerText(habitLonger(h, d, start, asOn))}
+      <span className="hrtx">
+        {recentText(h, d, r)}
+        {longer}
+      </span>
     </small>
   );
 }
