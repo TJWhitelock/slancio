@@ -528,18 +528,19 @@ test('opening the page shows the saved switches straight away, while it checks',
   await reminders(page);
   await page.getByRole('switch', { name: 'Today’s plan' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
-  // The check held back for 2 seconds.
+  // The check held back until released: the page reads this phone's reminders from the server (POST /api/push/get).
   let release: () => void = () => {};
   const held = new Promise<void>((ok) => {
     release = ok;
   });
-  await page.route('**/api/push', async (r) => {
-    if (r.request().method() !== 'GET') return r.continue();
+  await page.route('**/api/push/get', async (r) => {
     await held;
     return r.continue();
   });
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  // Still checking: the rows are inert while the check is held.
+  await expect(page.locator('.ntfpage[aria-busy="true"]')).toHaveCount(1);
   await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toHaveAttribute(
     'aria-checked',
     'true',

@@ -320,7 +320,7 @@ function RemindOffer(): ReactNode {
         <h2 className="title2" id="td-remind">
           Want a reminder before your next workout?
         </h2>
-        <small>On iPhone, reminders work once Slancio is on your Home Screen.</small>
+        <small>On iPhone, notifications work once Slancio is on your Home Screen.</small>
         <div className="btns">
           <button type="button" className="btn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'iphoneSteps' })}>
             Show me how

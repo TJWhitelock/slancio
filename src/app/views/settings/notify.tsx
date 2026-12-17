@@ -85,7 +85,7 @@ const checked = (): Promise<ReminderState> => {
 /**
  * One reminder (owner, 17 Dec): its name, its time when it is on, and its switch, on one line. The switch's tap area
  * covers the whole row; the time sits above it, so a tap on the time opens the wheels. `name` is read out where the
- * short words on screen need their section ("Morning" → "Morning reminder").
+ * short words on screen need their section ("Lunch" → "Lunch reminder").
  */
 function Row(p: {
   id: string;

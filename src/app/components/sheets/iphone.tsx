@@ -75,7 +75,7 @@ export function IphoneStepsSheet(): ReactNode {
   if (!s) return null;
   const last = i === STEPS.length - 1;
   return (
-    <SheetPage title="Get reminders on iPhone" done>
+    <SheetPage title="Get notifications on iPhone" done>
       <div className="isteps">
         <p className="over" aria-live="polite">
           Step {i + 1} of {STEPS.length}: {s.title}
