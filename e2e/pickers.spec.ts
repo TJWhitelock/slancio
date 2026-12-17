@@ -4,7 +4,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { addToToday, openSettings, toTab } from './shell.ts';
-import { pickDate, pickTime, spoken } from './pick.ts';
+import { pickDate, pickTime, spoken, timeField } from './pick.ts';
 
 const USER = 'pick@example.com';
 
@@ -13,7 +13,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -38,7 +38,7 @@ const isoIn = (page: Page, days: number): Promise<string> =>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, days);
 
-test('a time is the phone’s own time box: typed or turned, by keyboard too, and cleared', async ({
+test('a time is two wheels: tapped or turned by keyboard, read out, cancelled and cleared', async ({
   browser,
   baseURL,
 }) => {
@@ -46,19 +46,30 @@ test('a time is the phone’s own time box: typed or turned, by keyboard too, an
   const page = await open(browser, baseURL);
   await toTab(page, 'Today');
   await addToToday(page);
-  const field = page.getByLabel('Start', { exact: true });
-  await expect(field).toHaveAttribute('type', 'time');
-  await expect(field).toHaveValue('');
+  await expect(timeField(page, 'Start', 'Not set')).toBeVisible();
   await pickTime(page, 'Start', '18:30');
-  await expect(field).toHaveValue('18:30');
-  // The keyboard works it too: up and down change the part in focus (here the hour).
-  await field.focus();
+  await expect(timeField(page, 'Start', '18:30')).toBeVisible();
+  // The keyboard: each wheel is a spin button, read out as its value. Up and Down by one, Home and End to the ends.
+  await timeField(page, 'Start', '18:30').click();
+  const hours = page.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = page.getByRole('spinbutton', { name: 'Minutes', exact: true });
+  await expect(hours).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(field).toHaveValue('19:30');
-  // An optional time can be cleared with its own button, which says what it clears.
-  await page.getByRole('button', { name: 'Clear Start' }).click();
-  await expect(field).toHaveValue('');
-  await expect(page.getByRole('button', { name: 'Clear Start' })).toHaveCount(0);
+  await expect(hours).toHaveAttribute('aria-valuetext', '17');
+  await page.keyboard.press('End');
+  await expect(hours).toHaveAttribute('aria-valuetext', '23');
+  await minutes.focus();
+  await page.keyboard.press('Home');
+  await expect(minutes).toHaveAttribute('aria-valuetext', '00');
+  // 44px rows, and the wheels fit a 320px screen.
+  const row = await minutes.locator('[data-v="05"]').boundingBox();
+  expect(row?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
+  await expect(timeField(page, 'Start', '23:00')).toBeVisible();
+  // An optional time is cleared from its picker.
+  await timeField(page, 'Start', '23:00').click();
+  await page.locator('#sheet').getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(timeField(page, 'Start', 'Not set')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Add to your day' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.context().close();
@@ -68,11 +79,13 @@ test('a date is picked from a Monday-first calendar, by tapping and by keyboard'
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // The exam is on Study's Plans and exams (Targets and dates went on 14 Dec).
+  await page.getByRole('button', { name: /^Study/ }).click();
   // The exam is edited in its sheet; its date opens there as a second step.
   await page
     .locator('#app')
-    .getByRole('button', { name: /^Exam,/ })
+    .getByRole('button', { name: /^(Exam |Add an exam)/ })
+    .first()
     .click();
   const field = page.locator('#sheet').getByRole('button', { name: /^Exam date\b/ });
   const target = await isoIn(page, 40);
@@ -131,15 +144,18 @@ test('a date is picked from a Monday-first calendar, by tapping and by keyboard'
 test('single choices are one segmented control, read out as a group of options', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  // Diet's macro choice (Phase L1: Progress's Week and Trends switch went, as each is a page of You now).
+  // The food by week's macro choice, on Trends since 14 Dec (it was on Nutrition). Something logged first, so Trends
+  // has charts.
   await toTab(page, 'Nutrition');
+  await page.getByRole('button', { name: '+20 g protein' }).click();
+  await page.goto('/#you/trends');
   const show = page.getByRole('radiogroup', { name: 'Macro' });
   const first = show.getByRole('radio').first(),
     mid = show.getByRole('radio').nth(1),
     last = show.getByRole('radio').last();
-  // Four: protein has its own chart on Diet, "Protein this week" (L1 r1a #8).
-  await expect(show.getByRole('radio')).toHaveCount(4);
-  await expect(show.getByRole('radio', { name: 'Protein' })).toHaveCount(0);
+  // Five on Trends: protein is among them there (Nutrition's own week of dots is on its tab).
+  await expect(show.getByRole('radio')).toHaveCount(5);
+  await expect(show.getByRole('radio', { name: 'Protein' })).toHaveCount(1);
   await expect(first).toHaveAttribute('aria-checked', 'true');
   await expect(last).toHaveAttribute('aria-checked', 'false');
   // The choice is set apart by its weight as well as its thumb (the thumb alone is under 3:1 on the track).

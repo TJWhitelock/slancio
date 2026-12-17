@@ -11,7 +11,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -70,11 +70,8 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   const wake = tl.locator('li.row', { hasText: 'Wake up' });
   await expect(wake.locator('.tick')).toHaveCount(0);
   await expect(wake.locator('button[aria-pressed]')).toHaveCount(0);
-  // No "···" on a note: the whole row opens its menu.
-  await expect(wake.locator('button.dots')).toHaveCount(0);
-  await wake.locator('button.rowbtn').click();
-  await expect(page.locator('#sheet').getByRole('heading', { name: 'Wake up' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Today is a day plan (option A, 16 Dec): a note is read, not opened (it is changed in Your week).
+  await expect(wake.locator('button')).toHaveCount(0);
   // Ticking a row adds one to the day's count (there is no second count in a sticky bar any more). Read from the week
   // strip, which says it for the chosen day: on day one the hero's ring counts the getting-started steps (L1 r1a #9).
   const count = async () =>
@@ -124,14 +121,14 @@ test('the tabs are Home, Health, Study and You (13 Dec), with the initial as You
   await expect(me).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
   expect(page.url()).toMatch(/#you$/);
-  // Settings is the gear, with a way back to You; Done gives the focus back to the gear.
+  // Settings is the gear, with a way back to You, which gives the focus back to the gear (no Done since 15 Dec).
   await page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await expect(page.locator('#tabs')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
   await page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
   // Each tab opens its screen, and old links still work: Home now opens Today.
   await goTab(page, 'Exercise');

@@ -2,7 +2,7 @@
 // Every function takes the day it changes ("YYYY-MM-DD") and saves it.
 import { fmtD, mins, uid } from '../../../shared/model/dates.ts';
 import type { Block, Kind, Off } from '../../../shared/model/types.ts';
-import { cfg, editDay, readDay, saveDay } from '../docs.ts';
+import { cfg, editDay, frozenDay, readDay, saveDay } from '../docs.ts';
 import { blockMinutes } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { templateOn } from '../history.ts';
@@ -155,8 +155,14 @@ export function setOff(day: string, v: Off | ''): void {
   saveDay(day);
 }
 export function togglePeriod(day: string): void {
+  setPeriod(day, !readDay(day).period);
+}
+/** Marks or unmarks a period day (a day saved as it was is left alone). */
+export function setPeriod(day: string, on: boolean): void {
+  if (frozenDay(day) || !!readDay(day).period === on) return;
   const r = editDay(day);
-  r.period = !r.period;
+  if (on) r.period = true;
+  else delete r.period;
   saveDay(day);
 }
 /** Returns whether the habit is now ticked. */

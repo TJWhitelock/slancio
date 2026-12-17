@@ -128,7 +128,7 @@ describe('what is offered', () => {
   });
   it('says plainly when a choice has a catch', () => {
     expect(notes({ id: 'fb2', lifts: 2 }, 'muscle', 45, 'gym')).toEqual([
-      'Progress is slower on two days than on three or four, but still worthwhile and within NHS guidance.',
+      'Two days meets the NHS strength guidance.',
       'Sixty-minute sessions suit this best, if you can.',
     ]);
     expect(notes({ id: 'ul4', lifts: 4 }, 'muscle', 30, 'home').join(' ')).toMatch(/Thirty-minute.*pull-up bar/);

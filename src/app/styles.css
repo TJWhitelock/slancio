@@ -69,9 +69,6 @@ html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,cal
 .iconbtn svg.ic{width:24px;height:24px}
 #app.v-more{padding-top:0}
 /* Set-up: one mark per step. */
-.stepbar{display:grid;gap:4px}
-.stepbar span{height:5px;border-radius:var(--rf);background:var(--line)}
-.stepbar span.now{background:var(--accent)}
 
 /* Page gutter 20; related surfaces 12 apart. */
 #app{max-width:520px;margin:0 auto;padding:calc(var(--s5) + env(safe-area-inset-top)) var(--s5) 150px;display:flex;flex-direction:column;gap:var(--s3);min-width:0}
@@ -94,6 +91,8 @@ ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 /* Every control answers a press the same way: its ground goes to --fill-2 in 120ms, with no scale. */
 :is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip,.seg button,.stp button,.cald button){transition:background-color var(--d1) var(--ease-out)}
 :is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip:not(.on),.stp button,.cald button:not(.on)):active{background:var(--fill-2)}
+/* A row to read, not press (Settings' name and sex, 16 Dec): laid out as a row button, with no press. */
+.rowb.info:active{background:none}
 /* Button: filled (the one main action on a screen), tonal (on the fill) or text (accent words). 44px (Phase L1: was
    50), as small ones are.
    A destructive action is a text button in --bad. */
@@ -138,13 +137,19 @@ input[type=number],input[type=text],input[type=time],textarea{background:var(--f
 input[type=time]{display:block;-webkit-appearance:none;appearance:none;text-align:left}
 .row input[type=number]{min-height:var(--tap)}
 label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);font-weight:400;color:var(--ink2);flex:1;min-width:0}
-.timein{position:relative;display:flex;align-items:center}
-.timein input{flex:1}
+/* Times (owner, 16 Dec): two wheels in a sheet, hours and minutes. The middle row is the choice, on a band. */
+.timepick{display:flex;flex-direction:column;align-items:center;gap:var(--s3);padding:var(--s3) 0}
+.wheels{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;max-width:320px}
+.wheels::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;margin-top:-22px;background:var(--fill);border-radius:var(--r-ctl);pointer-events:none}
+.wheel{position:relative;flex:1;max-width:120px;border-radius:var(--r-ctl)}
+.wheel:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wlist{overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;box-sizing:border-box;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wlist::-webkit-scrollbar{display:none}
+.wlist div{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font-size:22px;color:var(--ink2);font-variant-numeric:tabular-nums;cursor:pointer;user-select:none}
+.wlist div.on{color:var(--ink);font-weight:700;font-size:26px}
+.wsep{position:relative;font-size:26px;font-weight:700}
+@media (prefers-reduced-motion:reduce){.wlist{scroll-behavior:auto}}
 /* An optional time's clear button sits inside the box, at its end. */
-.timein.clr input{padding-right:44px}
-.timein.clr input::-webkit-calendar-picker-indicator{margin-right:0}
-.timein .iconbtn{position:absolute;right:3px;top:50%;margin-top:-22px;color:var(--ink2)}
-.timein .iconbtn svg.ic{width:18px;height:18px}
 .pickbtn{display:flex;justify-content:space-between;align-items:center;gap:var(--s1);width:100%;min-height:var(--tap);padding:var(--s3) var(--s2) var(--s3) var(--s3);background:var(--fill);border:0;border-radius:var(--r-ctl);color:var(--ink);font-size:max(var(--t3),16px);font-weight:400;text-align:left}
 .pickbtn.unset{color:var(--ink2)}
 .pickbtn .num{min-width:0;overflow-wrap:anywhere}
@@ -297,7 +302,12 @@ html.locked{overflow:hidden}
 #toast.out{animation:toastout var(--d1) var(--ease-in-out) forwards;pointer-events:none}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 @keyframes toastout{to{opacity:0;transform:translate(-50%,8px)}}
-#toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px}
+#toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px;white-space:nowrap}
+/* A message with Undo and a next step (follow-ups, 14 Dec): as wide as it needs (up to 92%), the buttons wrapping under
+   the words on a narrow phone rather than each word on a line. */
+#toast:has(button+button){width:max-content;flex-wrap:wrap;row-gap:0}
+#toast:has(button+button) span{flex:1 1 auto}
+#toast:has(button+button) button:last-child{margin-left:auto}
 
 /* ---------- Moving between screens ---------- */
 /* A page pushed on slides in from 24px to the right as it fades in, and back the other way when you go back; a tab
@@ -415,8 +425,6 @@ html{-webkit-tap-highlight-color:transparent}
 .chart text.tiptext{fill:var(--bg);font-size:12px;font-weight:600}
 .chart .hit{cursor:pointer}
 .onboard{padding-top:calc(24px + env(safe-area-inset-top))}
-.welcome{align-items:flex-start}
-.welcome h1{font-size:var(--t6)}
 input[type=file]{font-size:var(--t2);max-width:100%}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--rf);padding:9px 14px;margin-right:10px;cursor:pointer}
 
@@ -426,6 +434,12 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
 .row.info .dot::before{content:"";width:8px;height:8px;border-radius:var(--rf);background:var(--ink2);opacity:.5}
 .row.k-free .dot::before{background:transparent;border:2px solid var(--ink2)}
 .row.info .what{color:var(--ink2)}
+/* Today as a day plan (option A, 16 Dec): rows that open their tab. The area's dot in the tick column, "Logged" or
+   "Done" once done there, and the title dimmed then, as done rows are. */
+.row.plan{min-height:48px}
+.row.plan .dot{flex:none;width:24px;display:grid;place-items:center}
+.row.plan .dot::before{content:"";width:10px;height:10px;border-radius:var(--rf);background:var(--c,var(--ink2))}
+.okmark{flex:none;font-size:var(--t-cap);font-weight:600;color:var(--good);background:var(--good-soft);border-radius:var(--rf);padding:3px 9px}
 .row label.lbl{cursor:default}
 .eyebrow,h2.eyebrow{display:block;margin:0;font-family:var(--body);font-size:var(--t-over);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .sect{font-size:var(--t4);margin:var(--sp1) 0 calc(-1 * var(--sp1))}
@@ -450,9 +464,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
   #tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
+  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.frtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
   /* As wide as the bar, so nothing scrolls past at its sides once stuck; the buttons stay where they were. */
-  #app > :is(.youtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
+  #app > :is(.youtabs,.frtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
   #app.v-more{columns:1;max-width:640px}
   #app.v-workout{display:flex;columns:auto;max-width:520px}
   .sheet{align-items:center}
@@ -646,12 +660,6 @@ body:has(.fab):has(#wip) #toast{bottom:calc(190px + env(safe-area-inset-bottom))
 .demo .floor{stroke:var(--line);stroke-width:1.5}
 .points{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
 
-.preview3{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:var(--s3)}
-.preview3 li{display:flex;gap:12px;align-items:center}
-.preview3 .ic{flex:none;width:40px;height:40px;border-radius:8px;background:var(--accent-soft);display:grid;place-items:center}
-.preview3 .ic svg{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.preview3 .lbl{display:flex;flex-direction:column}
-.welcome .center{text-align:center}
 .self-center{align-self:center}
 
 @media (prefers-reduced-motion:reduce){.miniring .val{transition:none}}
@@ -753,6 +761,7 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
   .weekgrid{border-spacing:2px}
   .weekgrid thead .full{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .weekgrid thead .short{display:inline}
+  .wlegend{display:block}
 }
 .weekgrid th[scope=row]{padding:0}
 .weekgrid th[scope=row] button{width:100%;min-width:var(--tap);min-height:var(--tap);border:0;background:transparent;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:var(--r1);padding:2px 0}
@@ -804,9 +813,18 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .wgrid-key li{display:flex;align-items:center;gap:6px}
 .wgrid-key i{width:12px;height:12px;border-radius:3px;display:inline-block}
 
-/* Reminders: the time goes under its switch, full width. */
-.row.ntf{flex-direction:column;align-items:stretch;gap:8px}
-.row.ntf .rowbtn{width:100%}
+/* Reminders (owner, 17 Dec): Settings' grouped lists; each reminder on one line: its name, its time, its switch. The
+   switch's tap area covers the row; the time sits above it, so a tap on the time opens the wheels. */
+.ntfpage{display:flex;flex-direction:column}
+.ntfpage > .sgroup:first-child{margin-top:0}
+.ntfrow .ntfsw{flex:none;display:grid;place-items:center;min-height:var(--tap);padding:0;border:0;background:transparent;color:inherit;cursor:pointer}
+.ntfrow .ntfsw::after{content:"";position:absolute;inset:0}
+.ntfrow .ntfsw:focus-visible{outline-offset:2px;border-radius:var(--rf)}
+.ntfrow > .chip{position:relative;z-index:1;min-height:var(--tap)}
+.ntfrow.master .what{font-weight:600}
+.ntfrow.sub{--inset:var(--s4)}
+.ntfrow.sub .lbl{padding-left:var(--s4);color:var(--ink2);font-size:var(--t-sub)}
+.ntftest{align-self:center;margin-top:var(--s6)}
 
 /* ---------- Today (design review mockup 1) ---------- */
 /* The week strip: seven days across the width, a letter over the date. The chosen day is an ink circle; today's date is
@@ -873,7 +891,7 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
 .herobar{display:block;position:relative;height:3px;margin:var(--s2) 0 var(--s1);border-radius:2px;background:var(--fill);overflow:hidden}
 .herobar::after{content:"";position:absolute;top:0;bottom:0;left:0;width:var(--p);border-radius:2px;background:var(--c)}
 /* Fields inside a callout (set-up's target calculator) sit on the surface, so they still show as boxes. */
-.callout :is(input,textarea,.pickbtn,.timein){background:var(--surface)}
+.callout :is(input,textarea,.pickbtn){background:var(--surface)}
 /* A tonal button on a callout is the callout's own fill: lift it onto the surface, as fields are (K-int r1a #8). */
 .callout .btn.tonal:not(:active){background:var(--surface)}
 .fieldstack{display:flex;flex-direction:column;gap:var(--s3)}
@@ -1038,6 +1056,8 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .door:active{background:var(--fill-2)}
 .door.today{box-shadow:inset 0 0 0 2px var(--accent)}
 .door.opened{background:var(--accent-soft)}
+.door .dnum{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.door .dnum small{font-size:var(--t-cap);font-weight:400}
 /* Locked doors are see-through with a hairline, in both themes, so they never look raised or ready to tap (J-int r1a #3) */
 .door.locked{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);cursor:default}
 .advent .secth{padding:0}
@@ -1062,9 +1082,6 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .card.reward{align-items:center;text-align:center;padding:var(--s6) var(--s5)}
 .card.reward .rwemo{font-size:calc(3rem*var(--fs));line-height:1}
 .card.reward .rwtitle{margin:0;font-family:var(--display);font-size:var(--t-title2);line-height:1.25;font-weight:600;text-wrap:balance}
-.lbhero{gap:var(--s1)}
-.momentum{display:block;width:100%;height:48px}
-.momentum polyline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .shelf{display:flex;align-items:flex-end;gap:4px;height:56px;padding:0 var(--s1);border-bottom:2px solid var(--line)}
 .shelf .book{width:14px;border-radius:3px 3px 0 0;background:var(--study)}
 .shelf .book.part{opacity:.5}
@@ -1232,7 +1249,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .adot.k-cardio{background:var(--move)}
 .youpanel{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
 .youheat .secth{padding:0}
-.youheat .secth small{font-size:var(--t-cap)}
+.heatkey{display:inline-flex;align-items:center;gap:3px;font-size:var(--t-cap);color:var(--ink2)}
+.heatkey .hd{width:10px;height:10px;border-radius:2px}
+.heatkey .hd.l0{margin-left:3px}
+.heatkey .hd.l3{margin-right:3px}
 .heat{display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,18px);gap:4px;justify-content:space-between}
 .hd{aspect-ratio:1;border-radius:4px;background:var(--fill)}
 .hd.none{background:transparent;box-shadow:inset 0 0 0 1px var(--fill)}
@@ -1287,10 +1307,14 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .picrow label.btn.busy{opacity:.5;pointer-events:none}
 .av.sm{width:40px;height:40px;font-size:var(--t-head);background:var(--accent-soft);color:var(--ink)}
 .av.big{width:88px;height:88px;font-size:var(--t-display);background:var(--accent-soft);color:var(--ink)}
-.frprof{margin-top:var(--s3)}
-.frprof .lbl > span{color:var(--ink2);font-size:var(--t-sub)}
-.frsearch{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--tap);margin-top:var(--s4);padding:0 var(--s3);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink2);font-size:max(var(--t3),16px);text-align:left}
-.frsearch svg.ic,.frfind svg.ic{width:20px;height:20px;flex:none}
+/* Friends' Following | Followers (owner, 17 Dec, as Strava): underlined tabs as You's, words only; a heading's count at
+   its end. */
+.frtabs{display:flex;margin:0 calc(-1 * var(--s5));border-bottom:1px solid var(--line)}
+.frtabs button{position:relative;flex:1;min-height:var(--tap);padding:var(--s2) 0;border:0;background:none;color:var(--ink2);font:inherit;font-weight:600}
+.frtabs button.on{color:var(--ink)}
+.frtabs button.on::after{content:"";position:absolute;left:24%;right:24%;bottom:-1px;height:3px;border-radius:2px;background:var(--accent)}
+.sgroup > h2.over:has(> .cnt){display:flex;justify-content:space-between;gap:var(--s3)}
+.frfind svg.ic{width:20px;height:20px;flex:none}
 .frfind{position:relative;display:flex;align-items:center;margin-top:var(--s3)}
 .frfind svg.ic{position:absolute;left:var(--s3);color:var(--ink2);pointer-events:none}
 .frfind input[type=search]{-webkit-appearance:none;appearance:none;background:var(--fill);border:0;border-radius:var(--r-ctl);padding:var(--s3) var(--s3) var(--s3) calc(var(--s3) + 28px);min-width:0;width:100%;min-height:var(--tap);font-size:max(var(--t3),16px);color:var(--ink)}
@@ -1342,22 +1366,170 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .noticerow .more{flex:none;color:var(--ink2)}
 .noticerow .act{flex:none;color:var(--accent);font-weight:600}
 .noticecards{display:flex;flex-direction:column;gap:var(--s3)}
-.row.info.anchor{min-height:var(--tap)}
+.row.info.anchor{min-height:48px}
 .row.info.anchor .rowbtn{padding-block:var(--s1)}
 .row.info.anchor .what{font-size:var(--t-sub)}
 .row.info.anchor small{font-size:var(--t-cap)}
 .firstrun{display:flex;flex-direction:column;gap:var(--s3)}
-.firstrun .over,.firstrun .daytitle{margin:0}
-.supbar{display:flex;gap:var(--s1)}
-.supbar i{flex:1;height:5px;border-radius:var(--rf);background:var(--fill-2)}
-.supbar i.on{background:var(--good)}
-.row.placeholder .what{color:var(--ink2)}
+.firstrun .daytitle{margin:0}
 .wscore{margin:0;font-size:var(--t-head);font-weight:600;color:var(--ink)}
 /* Reminders while checking (combined review, 14 Dec): shown at once, greyed, nothing to tap yet. */
-.checking :is(ul,h2){opacity:.45}
+.checking :is(ul,h2,.group){opacity:.45}
 /* Privacy's summary (combined review, 14 Dec): five rows, what then the answer. */
 .privsum{margin:0;display:flex;flex-direction:column}
 .privsum > div{display:grid;gap:2px;padding:var(--s3) 0;border-top:1px solid var(--line)}
 .privsum > div:first-child{border-top:0;padding-top:0}
 .privsum dt{font-weight:600;font-size:var(--t-sub)}
 .privsum dd{margin:0;color:var(--ink2);font-size:var(--t-sub)}
+/* Nutrition (combined review, 14 Dec): a dot a day for the protein target, and the Body card. */
+.pdots{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:0}
+.pdots li{display:flex;flex-direction:column;align-items:center;gap:6px}
+.pdots .dot{width:22px;height:22px;border-radius:var(--rf);border:2px solid var(--line);background:transparent}
+.pdots li.ok .dot{background:var(--eat);border-color:var(--eat)}
+.pdots li.today:not(.ok) .dot{border-color:var(--eat)}
+.pdots li.future .dot{border-style:dashed}
+.pdots .pd{font-size:var(--t-cap);color:var(--ink2)}
+.bodycard{display:flex;align-items:center;gap:var(--s3)}
+.bodycard .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.bodycard .what{font-size:var(--t-head);font-weight:600}
+.bodycard small{color:var(--ink2)}
+.bodycard .spark{flex:none;width:72px;height:24px}
+.bodycard .spark polyline{stroke:var(--eat)}
+/* Study's week (combined review, 14 Dec): a bar a day. */
+.sweek{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.sweek li{display:flex;flex-direction:column;align-items:center;gap:4px}
+.sweek .plot{height:64px;display:flex;align-items:flex-end;justify-content:center;width:100%}
+.sweek b{display:block;width:60%;max-width:26px;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--study)}
+.sweek li.future b{background:var(--line)}
+.sweek .pd{font-size:var(--t-cap);color:var(--ink2)}
+.sweek li.today .pd{color:var(--ink);font-weight:600}
+.topbar .iconbtn.tbtext{width:auto;grid-auto-flow:column;gap:6px;padding:0 var(--s3);font-size:var(--t-sub);font-weight:600;color:var(--accent)}
+.wlegend{display:none;margin:var(--s2) 0 0;font-size:var(--t-cap);color:var(--ink2);text-align:center}
+.yact h2 .ytot{text-transform:none;letter-spacing:0;font-weight:400}
+.postfigs{display:flex;gap:var(--s4);margin:var(--s2) 0 0}
+.postfigs div{display:flex;flex-direction:column-reverse}
+.postfigs dt,.postfigs dd{margin:0}
+.postfigs dd{margin:0;font-size:var(--t-title2);font-weight:700}
+.postfigs dt{font-size:var(--t-cap);color:var(--ink2)}
+.postbest{margin:var(--s2) 0 0;font-size:var(--t-sub)}
+.postlast{margin:var(--s2) 0 0;font-size:var(--t-sub);color:var(--ink2);overflow-wrap:anywhere}
+.postlast b{color:var(--ink)}
+.frwhat{margin:var(--s2) 0;padding-left:1.2em;color:var(--ink2)}
+.frwhat li+li{margin-top:var(--s1)}
+/* A narrow phone: Log time is its clock only, so the tab's name keeps its room (the name stays its label). */
+@media (max-width:360px){.topbar .iconbtn.tbtext{width:44px;padding:0}.topbar .iconbtn.tbtext span{display:none}}
+/* First run (14 Dec): Welcome and About you. */
+.welcome2{padding:0;overflow:hidden;gap:0}
+.welcome2 .whead{background:linear-gradient(160deg,#7e1743 0%,var(--accent) 55%,var(--train) 125%);color:#fff;padding:var(--s5) var(--s5) 64px;display:flex;flex-direction:column;gap:var(--s2)}
+.welcome2 .whead .logo{width:40px;height:40px}
+.welcome2 .whead h1{font-size:var(--t6);line-height:1.15;margin:var(--s2) 0 0;color:#fff}
+.welcome2 .whead p{margin:0;opacity:.92}
+.welcome2 .wbody{padding:0 var(--s5) var(--s5);display:flex;flex-direction:column;gap:var(--s3)}
+.exday{position:relative;margin:-48px var(--s4) 0;background:var(--surface);border-radius:var(--r2);box-shadow:var(--e2);padding:var(--s3) var(--s4);color:var(--ink)}
+.exday .exhead{display:flex;align-items:center;gap:var(--s3)}
+.exday .exhead .miniring{width:48px;height:48px;flex:none}
+.exday .exhead b{display:block;font-size:var(--t-head)}
+.exday .exhead small{color:var(--ink2)}
+.exday .extag{position:absolute;top:var(--s2);right:var(--s3);font-size:var(--t-over);font-weight:700;color:var(--ink2);background:var(--fill);border-radius:var(--r-full);padding:2px 8px}
+.exday ul{list-style:none;margin:var(--s2) 0 0;padding:0}
+.exday li{display:flex;align-items:center;gap:var(--s2);padding:6px 0;border-top:1px solid var(--line);font-size:var(--t-sub)}
+.exday li .tm{width:3em;color:var(--ink2);font-size:var(--t-cap)}
+.exday li i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink-3);flex:none}
+.exday li i.on{background:var(--c);border-color:var(--c)}
+.wtrust{font-size:var(--t-cap);color:var(--ink2);text-align:center;margin:0}
+.about h2{font-size:var(--t-head);margin:var(--s2) 0 0}
+.aboutpic{display:flex;align-items:center;gap:var(--s3)}
+.aboutpic .av{position:relative;overflow:hidden}
+.aboutpic .av canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.aboutpic label input{position:absolute;width:1px;height:1px;opacity:0}
+.aboutpic label{display:inline-flex;align-items:center;cursor:pointer}
+.about .names{display:flex;flex-wrap:wrap;gap:var(--s3)}
+.about .names .f{flex:1 1 9em;min-width:0}
+.about .uname small.ok{color:var(--good)}
+.about small.err{color:var(--bad)}
+.areapick{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s2)}
+.areapick button{width:100%;min-height:var(--tap);display:flex;align-items:center;gap:var(--s3);text-align:left;border:2px solid var(--line);border-radius:var(--r2);background:var(--surface);color:var(--ink);padding:var(--s3)}
+.areapick button.on{border-color:var(--c)}
+.areapick .lbl{flex:1;display:flex;flex-direction:column}
+.areapick .lbl small{color:var(--ink2)}
+.areapick .box{width:24px;height:24px;border-radius:6px;border:2px solid var(--ink-3);flex:none;display:grid;place-items:center}
+.areapick button.on .box{background:var(--c);border-color:var(--c)}
+.areapick button.on .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.about .btn[aria-disabled="true"]{opacity:.55}
+.signedin{display:flex;flex-direction:column;align-items:center;gap:0;color:var(--ink2)}
+.timeline .setupline{color:var(--ink2);font-size:var(--t-sub);padding-top:var(--s2);padding-bottom:var(--s2)}
+.aboutpic label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+/* Settings → Appearance → Colour (15 Dec): swatches over names, four to a row; the chosen one ringed, not colour alone. */
+.swgrid{display:grid;gap:var(--s2)}
+.swgrid button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:76px;min-width:0;padding:var(--s2) 0;border:0;border-radius:var(--r-ctl);background:none;color:var(--ink);font:inherit;font-size:var(--t-cap)}
+.swgrid .swatch{width:36px;height:36px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swgrid button.on .swatch{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
+.swgrid button.on{font-weight:600}
+.swgrid button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Body log → Period (15 Dec): the two weeks to the chosen day, each a 44px toggle with its weekday letter. */
+.pdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.pdays button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:48px;border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+.pdays button small{font-size:var(--t-over);color:var(--ink2)}
+.pdays button.on{background:var(--accent);color:var(--accent-ink)}
+.pdays button.on small{color:inherit}
+.pdays button.on b{text-decoration:underline;text-underline-offset:3px}
+/* Weight chart legend: the hatching of the period-day bands. */
+.legend{display:flex;align-items:center;gap:6px;color:var(--ink2)}
+.legend .hatch{display:inline-block;width:14px;height:10px;border-radius:2px;background:repeating-linear-gradient(45deg,var(--ink-3) 0 2px,transparent 2px 5px);opacity:.6}
+.legend .hatch{opacity:1;background:repeating-linear-gradient(45deg,var(--ink-3) 0 1.5px,transparent 1.5px 4.2px)}
+.pdays button.still{opacity:.55;cursor:default}
+
+/* First run's set-up flow (15 Dec): Back beside the heading, a progress bar with no numbers, the calculator's result. */
+.flowtop{display:flex;align-items:center;gap:var(--s2);margin-left:calc(-1 * var(--s2))}
+.flowtop h1{margin:0}
+.flowtop:not(:has(.iconbtn)){margin-left:0}
+.flowbar{display:flex;gap:6px}
+.flowbar i{flex:1;height:4px;border-radius:4px;background:var(--fill)}
+.flowbar i.on{background:var(--accent)}
+.flowstep .f{display:flex;flex-direction:column;gap:6px}
+.flowstep .flab{font-size:var(--t-sub);color:var(--ink2)}
+.calcres{margin:0;font-weight:600;color:var(--ink)}
+/* Habits (16 Dec): how a habit has gone lately. Squares are decoration (the words carry it); empty ones keep 3:1. */
+.hrec{display:flex;align-items:center;gap:var(--s2)}
+.hsq{display:inline-flex;gap:3px}
+.hsq i{width:10px;height:10px;border-radius:3px;border:1.5px solid var(--ink2);box-sizing:border-box}
+.hsq i.on{background:var(--accent);border-color:var(--accent)}
+.chips.days{gap:var(--s1)}
+.chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
+/* Your workouts in set-up (16 Dec): a short list, the suggestion open as a card. */
+.spsets{margin:0;padding:var(--s2) var(--s3);background:var(--fill);border-radius:var(--r-ctl);font-weight:600}
+.spick{display:flex;flex-direction:column;gap:var(--s2)}
+.sprow{border:1.5px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:var(--s2) var(--s3)}
+.sprow.on{border-color:var(--accent);border-width:2px}
+.sphead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.spradio{flex:1 1 12em;display:flex;align-items:center;gap:var(--s3);min-height:var(--tap);padding:var(--s1) 0;background:none;border:0;color:var(--ink);text-align:left;font:inherit}
+.spradio .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink2)}
+.spradio[aria-checked="true"] .dot{border:7px solid var(--accent)}
+.spradio .lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.spradio .what{font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.spradio small{color:var(--ink2)}
+.spabout{flex:none;min-height:var(--tap);margin-left:auto}
+.spfacts{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s1) 0 var(--s2)}
+.spwhy{margin:0;color:var(--accent);font-weight:700}
+.spchips{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
+.spchips li{background:var(--fill);border-radius:var(--r-full);padding:4px 10px;font-size:var(--t2);font-weight:600}
+.wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:var(--t-cap);color:var(--ink2);text-align:center}
+.wkstrip i{display:block;height:26px;line-height:26px;margin-top:2px;border-radius:7px;background:var(--fill);font-style:normal;font-weight:700}
+.wkstrip i.on{background:var(--accent);color:var(--accent-ink)}
+.spwork{margin:0;padding:var(--s2) var(--s3);list-style:none;background:var(--fill);border-radius:var(--r-ctl);font-size:var(--t2);display:flex;flex-direction:column;gap:var(--s1)}
+/* Activity minutes (16 Dec) */
+.actcard{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
+.actcard .big{font-size:1.5rem;font-weight:700}
+/* Weigh-in day (16 Dec): seven 44px letters, wrapping onto a second row on the narrowest screens */
+.seg.days7{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+.seg.days7.thumb::before{display:none}
+.seg.days7 button.on{background:var(--surface)}
+/* Reminders on iPhone (phase 2, 16 Dec): three drawn steps. The drawings are decoration; the words carry the step. */
+.isteps{display:flex;flex-direction:column;gap:var(--s3)}
+.isteps .btns{justify-content:flex-end}
+.ipic{width:100%;max-width:340px;height:auto;align-self:center}
+.ip-bg{fill:#1c1b1f}.ip-menu{fill:#3a3840}.ip-bar{fill:#2c2a30}.ip-hl{fill:none;stroke:#f2b705;stroke-width:3}
+.ip-ring{fill:none;stroke:#f2b705;stroke-width:3}.ip-t{fill:#eee;font-size:14px;font-family:system-ui,sans-serif}
+.ip-s{fill:#eee;font-size:11px;font-family:system-ui,sans-serif}.ip-app{fill:#55525a}.ip-slancio{fill:var(--accent)}
+.ip-on{fill:#34c759}.ip-knob{fill:#fff}
+.ntnote{margin:var(--s2) 0;font-size:var(--t-sub);color:var(--ink2)}

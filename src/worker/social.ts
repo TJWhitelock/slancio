@@ -7,7 +7,9 @@
 //                                  followers, blocked, and the counts
 //   PUT  /api/social/me           { handle, name }  choose or change your handle and name (anyone can find you by
 //                                  either: there is no switch for it since 13 Dec; `findable` from an older app is ignored)
-//   GET  /api/social/search?q=    up to 20 people you may find, by handle or name (two characters at least)
+//   GET  /api/social/search?q=    up to 20 people you may find: by any part of a handle (two characters at least), or
+//                                  by the start of a name or of a word in it (three at least; 14 Dec)
+//   GET  /api/social/handle?h=    { free }  whether a handle can be taken, without taking it (set-up, 14 Dec)
 //   GET  /api/social/p/:handle    one person's name and handle, and where you stand with them; once you follow them
 //                                  (approved), their card for this week (null: nothing shared this week)
 //   GET  /api/social/share        { share }  what you share (null until you have saved "What I share")
@@ -248,6 +250,24 @@ async function setMe(request: Request, db: Db, url: URL, user: string): Promise<
   return ok({ me: withPic({ handle: now.handle, name: now.name }, now.pic) });
 }
 
+/** A name is found from its start or the start of a word in it, from this many letters (14 Dec): any part of a name
+ *  from two letters would let anyone list everyone's names in a few searches. Handles match anywhere, as before. */
+const NAME_MIN = 3;
+/** GET /api/social/handle?h=. Whether `h` can be yours: nobody else has it and it isn't held for someone else. A
+ *  look-up, so on search's budget; it needs no profile (set-up asks before there is one) and claims nothing. */
+async function handleFree(db: Db, url: URL, user: string): Promise<ApiResult> {
+  if (overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
+  const h = url.searchParams.get('h');
+  if (!isHandle(h)) return refuse(400, 'bad handle', 'bad handle');
+  const holder = await db.prepare('SELECT user FROM profiles WHERE handle = ?').bind(h).first<{ user: string }>();
+  if (holder) return ok({ free: holder.user === user });
+  const held = await db
+    .prepare('SELECT 1 AS y FROM held_handles WHERE handle = ? AND owner <> ? AND at > ?')
+    .bind(h, await handleOwner(user), Date.now() - HOLD_MS)
+    .first();
+  return ok({ free: !held });
+}
+
 /** GET /api/social/search?q=. Anyone shown (everyone can be found), not you, and with no block either way. */
 async function search(db: Db, url: URL, user: string): Promise<ApiResult> {
   if (overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
@@ -261,12 +281,13 @@ async function search(db: Db, url: URL, user: string): Promise<ApiResult> {
          ${PIC('p.user')}
        FROM profiles p
        WHERE p.${SHOWN} AND p.user <> ? AND ${unblocked('p.user')}
-         AND (instr(p.handle, ?) > 0 OR instr(p.fold, ?) > 0)
+         AND (instr(p.handle, ?) > 0
+           OR (length(?) >= ${NAME_MIN} AND (instr(p.fold, ?) = 1 OR instr(p.fold, ' ' || ?) > 0 OR instr(p.fold, '-' || ?) > 0)))
        ORDER BY CASE WHEN p.handle = ? THEN 0 WHEN instr(p.handle, ?) = 1 OR instr(p.fold, ?) = 1 THEN 1 ELSE 2 END,
          p.handle
        LIMIT ${SEARCH_CAP}`,
     )
-    .bind(user, user, user, user, q, q, q, q, q)
+    .bind(user, user, user, user, q, q, q, q, q, q, q, q)
     .all<Person & { status: string | null }>();
   return ok({
     results: results.map((r) => withPic({ handle: r.handle, name: r.name, state: stateOf(r.status) }, r.pic)),
@@ -527,6 +548,7 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     (sub === '' && method === 'GET') ||
     (sub === '/me' && method === 'PUT') ||
     (sub === '/search' && method === 'GET') ||
+    (sub === '/handle' && method === 'GET') ||
     (p !== undefined && method === 'GET') ||
     (sub === '/share' && (method === 'GET' || method === 'PUT')) ||
     (sub === '/card' && method === 'PUT') ||
@@ -544,6 +566,7 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
   if (sub === '') return mine(db, user);
   if (sub === '/me') return setMe(request, db, url, user);
   if (sub === '/search') return search(db, url, user);
+  if (sub === '/handle') return handleFree(db, url, user);
   if (sub === '/share') return method === 'GET' ? getShare(db, user) : putShare(request, db, url, user);
   if (sub === '/card') return putCard(request, db, url, user);
   if (sub === '/cards') return followingCards(db, user);

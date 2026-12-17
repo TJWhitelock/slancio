@@ -17,18 +17,20 @@ export type Tab = 'today' | 'feed' | 'study' | 'gym' | 'food' | 'you' | 'more';
 /** One of the tabs: what is on screen, or under the layer. */
 export type TabName = Exclude<Tab, 'more'>;
 /** The two views of the You tab (option C): its Progress and its Logbook. */
-export type YouView = 'progress' | 'activity' | 'logbook';
+export type YouView = 'progress' | 'activity';
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
   | {
       /** 'add' is Today's add button: the ways of adding to the day on screen. */
       k:
         | 'add'
-        /** Today's "This day" (combined review, 14 Dec): the day off, editing the weekday and the period switch. */
+        /** Today's "This day" (combined review, 14 Dec): the day off and editing the weekday. */
         | 'day'
         | 'dayOff'
         | 'logStudy'
         | 'mfp'
+        /** Reminders on iPhone (phase 2): the three steps to put Slancio on the Home Screen. */
+        | 'iphoneSteps'
         | 'food'
         | 'changeSession'
         /** Workout mode's Finish with sets still to do: it asks first. */
@@ -113,7 +115,7 @@ export type Sheet =
   | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean }
   | { k: 'postMenu'; pid: string };
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
-export type SettingKey = NumSetting | 'className' | 'goal' | 'name';
+export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
 export const sheetKey = (s: Sheet): string => JSON.stringify(s.k === 'backup' ? { k: s.k } : s);
 export interface Ui {
@@ -123,6 +125,8 @@ export interface Ui {
   settings: boolean;
   date: string;
   open: Record<string, boolean>;
+  /** Meal ideas' view (combined review, 14 Dec): the week of ideas or the ready-made weeks. */
+  ideasView: 'week' | 'ready';
   range: Range;
   macro: MacKey;
   sheet: Sheet | null;
@@ -149,15 +153,21 @@ export interface Ui {
   you: YouView;
   /** You's Activity: how many times "Show earlier" was pressed in this visit (8 more weeks each). */
   youMore?: number;
+  /** History's filter (combined review, 14 Dec): everything, or workouts, study or cardio only. */
+  historyKind?: 'all' | 'gym' | 'study' | 'cardio';
   /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or on a post's page (#friends/post/<pid>) the
    *  post's random id; otherwise null. Only ever a value, never a key. */
   friend: string | null;
+  /** Friends' two tabs (owner, 17 Dec): Following (#friends) or Followers (#friends/followers). */
+  friendsView: FriendsView;
 }
+export type FriendsView = 'following' | 'followers';
 export const ui: Ui = {
   tab: 'today',
   settings: false,
   date: today(),
   open: {},
+  ideasView: 'week',
   range: '1m',
   macro: 'p',
   sheet: null,
@@ -174,6 +184,7 @@ export const ui: Ui = {
   areaRange: '3m',
   you: 'progress',
   friend: null,
+  friendsView: 'following',
 };
 
 /* ---------- open and closed sections ---------- */
@@ -204,23 +215,28 @@ export const isOpen = (key: string, def = false): boolean => (ui.open[key] === u
 /** Pages, by their key: Settings pages (#more/habits), and the pages that live in a tab (TAB_PAGES). */
 export const PAGES: Record<string, string> = {
   track: 'What you track',
+  // 16 Dec: how often you weigh in, and measurements on that day.
+  weighins: 'Weigh-ins',
   schedule: 'Your week',
   weekday: 'Edit a day',
   mealprefs: 'Meal preferences',
   workouts: 'Workouts',
-  programme: 'Pick a programme',
-  trainer: 'Personal trainer',
-  goals: 'Goals',
+  // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
+  // a page of it. Exercise's and Nutrition's settings have one page each.
+  programme: 'Your programme',
+  programmes: 'Ready-made programmes',
+  exercise: 'Exercise',
+  nutrition: 'Nutrition',
   meals: 'Meals',
   mealplan: 'Meal ideas',
   shopping: 'Shopping list',
-  targets: 'Targets and dates',
   habits: 'Habits',
   notify: 'Reminders',
-  data: 'Backup and export',
+  data: 'Backup, export and delete',
   privacy: 'Privacy',
   guide: 'The plan in one page',
   appearance: 'Appearance',
+  units: 'Units',
   body: 'Body log',
   advent: 'Advent calendar',
   // Phase L1: You's pages, which took over from the Progress tab, and Plan week on Today. (You itself and its Logbook
@@ -232,21 +248,19 @@ export const PAGES: Record<string, string> = {
   exday: 'Exercise',
   dietday: 'Nutrition',
   // Phase L2: the Settings groups' own pages.
-  weights: 'Weight training',
   cardio: 'Cardio and classes',
   studyset: 'Plans and exams',
   diettype: 'Diet',
   // Phase L3: the Planner's work hours.
   work: 'Work',
   // Phase L4: the split picker, "Your own" split, the cardio plan and its fixed sessions, and the workouts done.
-  split: 'Your split',
+  split: 'Change programme',
   own: 'Your own split',
   cardioplan: 'Cardio plan',
   cardiofixed: 'Fixed sessions',
-  exhistory: 'History',
+  exhistory: 'Past workouts',
   // Social, stage 1: Friends (from You's top bar since 13 Dec), finding people, and someone's profile (FRIEND_PAGES).
   friends: 'Friends',
-  findpeople: 'Find people',
   // Feed's notifications (the owner, 13 Dec: a page, as Strava's, in place of stage 4's small box).
   notifications: 'Notifications',
   friend: 'Profile',
@@ -254,12 +268,14 @@ export const PAGES: Record<string, string> = {
 };
 /**
  * Social's pages, over Home's Feed (layout D, 13 Dec; they were over You) with addresses of their own: #friends,
- * #friends/find, #friends/notifications, #friends/p/<handle> and #friends/post/<pid>. Back from Friends, Find people
- * or Notifications goes to Feed (both of the last open from Feed's top bar, 13 Dec); from a profile, to Friends.
+ * #friends/notifications, #friends/p/<handle> and #friends/post/<pid> (#friends/find, Find people's, opens Friends
+ * since 14 Dec). Back from Friends or Notifications goes to Feed (both open from Feed's top bar); from a profile, to
+ * Friends.
  */
-const FRIEND_PAGES: readonly string[] = ['friends', 'findpeople', 'notifications', 'friend', 'friendpost'];
-/** The Friends pages that open from Feed's top bar, and so go back to Feed. */
-const FROM_FEED: readonly string[] = ['friends', 'findpeople', 'notifications'];
+const FRIEND_PAGES: readonly string[] = ['friends', 'notifications', 'friend', 'friendpost'];
+/** The Friends pages that open from Feed's top bar (Notifications: from every tab's bell since 16 Dec; opened from a
+ *  link or a reload, these go up to Feed). In the app, Back goes to wherever they were opened from. */
+const FROM_FEED: readonly string[] = ['friends', 'notifications'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
@@ -268,7 +284,8 @@ const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PA
  */
 export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   programme: { tab: 'gym', slug: 'programme' },
-  trainer: { tab: 'gym', slug: 'trainer' },
+  programmes: { tab: 'gym', slug: 'programmes' },
+  workouts: { tab: 'gym', slug: 'workouts' },
   split: { tab: 'gym', slug: 'split' },
   own: { tab: 'gym', slug: 'own' },
   cardioplan: { tab: 'gym', slug: 'cardio' },
@@ -310,6 +327,12 @@ const ALIASES: Record<string, string> = {
   // Phase L5: the study plans and their exams have one page.
   plans: 'studyset',
   exams: 'studyset',
+  // Combined review, 14 Dec: one home each. The trainer is Change programme; Weight training is Your programme;
+  // Targets and dates and Goals are on each area's page (Settings' hub, which lists them).
+  trainer: 'split',
+  weights: 'programme',
+  // Find people's search is on Friends (decision 6A, 14 Dec).
+  findpeople: 'friends',
 };
 /** Each tab's name as a segment (Today and Feed are Home's; Exercise and Nutrition, Diet's new name, are Health's). */
 export const TAB_TITLES: Record<TabName, string> = {
@@ -355,7 +378,7 @@ export const pageName = (p: string | null | undefined): string | null => {
 
 /** What a hash asks for, or null when it names nothing (the app then stays where it is). */
 export type Route = Partial<
-  Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you' | 'friend'>
+  Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you' | 'friend' | 'friendsView'>
 >;
 /** Social's pages from their address. A handle is taken only when it is one (isHandle: the shape, not reserved), so
  *  nothing else from the address reaches the page, and it is only ever used as a value (CodeQL: remote property
@@ -368,8 +391,9 @@ function friendRoute(h: string): Route | null {
     morePage,
     friend,
   });
-  if (h === 'friends') return at('friends');
-  if (h === 'friends/find') return at('findpeople');
+  // Following, the first tab, or Followers (owner, 17 Dec). Find people went (14 Dec): its search is on Following.
+  if (h === 'friends' || h === 'friends/find') return { ...at('friends'), friendsView: 'following' };
+  if (h === 'friends/followers') return { ...at('friends'), friendsView: 'followers' };
   if (h === 'friends/notifications') return at('notifications');
   const handle = /^friends\/p\/([a-z0-9_]{1,20})$/.exec(h)?.[1];
   if (handle !== undefined) return isHandle(handle) ? at('friend', handle) : null;
@@ -391,9 +415,11 @@ export function parseHash(hash: string): Route | null {
   // The You tab, on Progress or the Logbook; and You's pages (Phase L1). The Progress tab went: its address opens You,
   // its week and trends their pages. #more/you and #more/logbook were You and the Logbook as Settings pages.
   if (h === 'you' || h === 'progress' || h === 'more/you') return youTab('progress');
-  if (h === 'more/logbook') return youTab('logbook');
+  if (h === 'more/logbook') return youTab('progress');
   const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
-  if (you === 'logbook' || you === 'activity') return youTab(you);
+  // History (#you/history, 14 Dec) is the old Activity; the Logbook went, so its address opens Progress.
+  if (you === 'history' || you === 'activity') return youTab('activity');
+  if (you === 'logbook') return youTab('progress');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
   const tab = tabNamed(h);
   if (tab === 'you') return youTab('progress');
@@ -419,8 +445,8 @@ export function parseHash(hash: string): Route | null {
     if (bare) return { tab: bare, settings: false, morePage: null, workout: false, date: today() };
     const p = n === 'friend' || n === 'friendpost' ? null : n,
       home = p ? TAB_PAGES[p] : undefined;
-    if (p === 'friends' || p === 'findpeople' || p === 'notifications')
-      return friendRoute(p === 'friends' ? 'friends' : p === 'findpeople' ? 'friends/find' : 'friends/notifications');
+    if (p === 'friends' || p === 'notifications')
+      return friendRoute(p === 'notifications' ? 'friends/notifications' : 'friends');
     // An old Settings address of a page that now lives in a tab opens it there.
     return home ? { tab: home.tab, settings: true, morePage: p } : { settings: true, morePage: p };
   }
@@ -432,8 +458,14 @@ export function parseHash(hash: string): Route | null {
   }
   // A tab's own page: #exercise/programme, #diet/ideas, #diet/shopping (or under an old name of the tab, #gym/programme).
   const m = /^([a-z]+)\/([a-z]+)$/.exec(h),
-    of = m ? tabNamed(m[1] ?? '') : null;
-  const k = m ? Object.keys(TAB_PAGES).find((x) => TAB_PAGES[x]?.tab === of && TAB_PAGES[x]?.slug === m[2]) : undefined;
+    of = m ? tabNamed(m[1] ?? '') : null,
+    // An old slug of a page that went (#exercise/trainer is Change programme since 14 Dec).
+    slug = m
+      ? TAB_PAGES[ALIASES[m[2] ?? ''] ?? '']?.tab === of
+        ? TAB_PAGES[ALIASES[m[2] ?? ''] ?? '']?.slug
+        : m[2]
+      : '';
+  const k = m ? Object.keys(TAB_PAGES).find((x) => TAB_PAGES[x]?.tab === of && TAB_PAGES[x]?.slug === slug) : undefined;
   const home = k ? TAB_PAGES[k] : undefined;
   return k && home ? { tab: home.tab, settings: true, morePage: k } : null;
 }
@@ -446,11 +478,11 @@ export function hashOf(
     week?: string;
     you?: YouView;
     friend?: string | null;
+    friendsView?: FriendsView;
   },
 ): string {
   if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
-  if (r.settings && r.morePage === 'friends') return '#friends';
-  if (r.settings && r.morePage === 'findpeople') return '#friends/find';
+  if (r.settings && r.morePage === 'friends') return r.friendsView === 'followers' ? '#friends/followers' : '#friends';
   if (r.settings && r.morePage === 'notifications') return '#friends/notifications';
   if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
   if (r.settings && r.morePage === 'friendpost') return r.friend ? `#friends/post/${r.friend}` : '#friends';
@@ -466,11 +498,12 @@ export function hashOf(
 }
 /** A tab's address: You's names its view when it is Activity or the Logbook. */
 export const tabHash = (tab: TabName, you: YouView = ui.you): string =>
-  tab === 'you' && you !== 'progress' ? `#you/${you}` : `#${TAB_SLUGS[tab] ?? tab}`;
+  tab === 'you' && you === 'activity' ? '#you/history' : `#${TAB_SLUGS[tab] ?? tab}`;
 /** A short name for where a hash goes, for "Back to …". */
 export function hashTitle(hash: string): string {
   const r = parseHash(hash);
   if (!r) return 'Settings';
+  if (r.settings && r.morePage === 'friends') return r.friendsView === 'followers' ? 'Followers' : 'Following';
   if (r.settings) return r.morePage ? (PAGES[r.morePage] ?? 'Settings') : 'Settings';
   if (r.workout) return 'Workout';
   return TAB_TITLES[r.tab ?? 'today'];
@@ -685,7 +718,7 @@ export function closeStep(): void {
 export function go(tab: Tab, sub: string | null = null): void {
   if (tab === 'more' && (sub === 'you' || sub === 'logbook')) {
     // You and its Logbook were pages of the layer (Phase L1); they are the You tab now.
-    ui.you = sub === 'logbook' ? 'logbook' : 'progress';
+    ui.you = 'progress';
     tab = 'you';
   }
   if (tab === 'more') {
@@ -830,7 +863,7 @@ function shutSettings(): void {
     if (e.sd) goBack(e.sd);
   });
 }
-/** Done or Escape: back to the tab under Settings. */
+/** Escape: back to the tab under Settings. */
 export function closeSettings(): void {
   if (!ui.settings) return;
   // Opened from workout mode (Edit exercises): back to the workout.
@@ -841,7 +874,8 @@ export function closeSettings(): void {
     emit();
     return;
   }
-  go(ui.tab);
+  // The hub is You's (its back button says "You"), even opened from a link with another tab underneath (15 Dec).
+  go(ui.morePage ? ui.tab : 'you');
 }
 /** The back chevron on a page: back where it came from, or up to its parent when it was opened from a link. */
 let upAt = 0;
@@ -988,6 +1022,18 @@ export function openFriend(handle: string): void {
   openSettings('friend');
 }
 
+/** Friends on one of its tabs (owner, 17 Dec): opened afresh, or switched to in place (the address replaced, as a
+ *  tab is). */
+export function openFriends(v: FriendsView): void {
+  ui.friendsView = v;
+  if (ui.settings && ui.morePage === 'friends') {
+    replace(hashOf(ui));
+    emit();
+    return;
+  }
+  openSettings('friends');
+}
+
 /** Social, stage 3: a post's page (#friends/post/<pid>), with its kudos and comments, over Friends. */
 export function openPost(pid: string): void {
   if (!/^[0-9a-f]{16}$/.test(pid)) return;
@@ -1004,7 +1050,11 @@ export function backTitle(): string {
   if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
   if (ui.settings && isFriendPage(ui.morePage))
-    return FROM_FEED.includes(ui.morePage ?? '') ? TAB_TITLES.feed : 'Friends';
+    return FROM_FEED.includes(ui.morePage ?? '')
+      ? TAB_TITLES.feed
+      : ui.friendsView === 'followers'
+        ? 'Followers'
+        : 'Following';
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
   if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return TAB_TITLES.you;
@@ -1070,10 +1120,28 @@ export function onPop(): void {
   else if (e.step && !stepBack) goBack(1);
   emit();
 }
+/**
+ * A new visit (owner, 16 Dec): a new tab, a typed or autocompleted address or a bookmark opens on Today, even when the
+ * address names another tab (the browser offers the one visited most, such as #study). A reload, Back or Forward, and
+ * any address deeper than a tab (a page, a day, a friend, the workout) stay where they are.
+ */
+export function newVisitHash(hash: string, navType: string | undefined, appEntry: boolean): string | null {
+  if (navType !== 'navigate' || appEntry) return null;
+  const r = parseHash(hash);
+  if (!r || r.settings || r.workout || r.date || r.morePage || !r.tab || r.tab === 'today') return null;
+  return tabHash('today');
+}
 /** On start-up: follow the address, and pick up where the history says the app was. */
 export function startHistory(): void {
   const h = H();
   if (!h) return;
+  try {
+    const nav = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type,
+      to = newVisitHash(location.hash, nav, h.state != null);
+    if (to) h.replaceState(h.state, '', to);
+  } catch {
+    /* ignore */
+  }
   const e = entry();
   // Settings reloaded: Done goes back to the tab it was opened over.
   const under = e.sd && e.under ? parseHash(e.under) : null;
@@ -1118,6 +1186,9 @@ export const closeSheet = (): void => {
 export let toastMsg = '';
 /** When set, the message carries an Undo button that runs this. It may return a message saying why it did nothing. */
 export let toastUndo: (() => string | undefined) | null = null;
+/** When set, the message carries a second button that closes it and does this: the next thing to do (follow-ups,
+ *  14 Dec: "Set up Nutrition" after Exercise's set-up). */
+export let toastAct: { label: string; run: () => void } | null = null;
 let toastT: ReturnType<typeof setTimeout> | undefined,
   // Each message goes after TOAST_MAX at the latest, held or not, so nothing can keep one up for good.
   toastCap: ReturnType<typeof setTimeout> | undefined,
@@ -1133,20 +1204,27 @@ const hideToast = (): void => {
   clearTimeout(toastCap);
   toastMsg = '';
   toastUndo = null;
+  toastAct = null;
   toastLeft = 0;
   // A hold belongs to the message it was for; it never carries over to the next one.
   heldBy = { pointer: false, focus: false };
   emit();
 };
 /** A short message at the bottom. `ms` keeps a longer message up for longer (it defaults to 4 s, 7 s with Undo);
- *  no message stays past TOAST_MAX. */
-export function toast(m: string, undo?: () => string | undefined, ms?: number): void {
+ *  no message stays past TOAST_MAX. `act`: a second button, after Undo (toastAct). */
+export function toast(
+  m: string,
+  undo?: () => string | undefined,
+  ms?: number,
+  act?: { label: string; run: () => void },
+): void {
   // Nothing to say (e.g. an answer for the last person on this phone): no toast.
   if (!m) return;
   toastMsg = m;
   toastUndo = undo ?? null;
-  // Without an Undo there is nothing left to hold the focus, so a focus hold ends with the old message.
-  if (!undo) heldBy = { ...heldBy, focus: false };
+  toastAct = act ?? null;
+  // Without a button there is nothing left to hold the focus, so a focus hold ends with the old message.
+  if (!undo && !act) heldBy = { ...heldBy, focus: false };
   emit();
   clearTimeout(toastT);
   clearTimeout(toastCap);
@@ -1179,9 +1257,16 @@ export function holdToast(on: boolean, by: 'pointer' | 'focus'): void {
 export function closeToast(): void {
   hideToast();
 }
+/** The message's second button: closes it, then does its thing. */
+export function runToastAct(): void {
+  const a = toastAct;
+  hideToast();
+  a?.run();
+}
 export function runUndo(): void {
   const u = toastUndo;
   toastUndo = null;
+  toastAct = null;
   // The Undo button goes, and with it its focus, which leaves without a blur: that hold ends here. A mouse pointer
   // still over the message keeps holding the next one.
   heldBy = { ...heldBy, focus: false };

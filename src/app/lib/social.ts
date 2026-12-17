@@ -6,6 +6,7 @@ import {
   type Card,
   COMMENT_MAX,
   checkComment,
+  isHandle,
   looksLikeEmail,
   parseCard,
   parseShare,
@@ -89,11 +90,23 @@ export interface FeedPost extends Person {
   /** w: a workout finished; t: the week's study target hit; x: an exam sat or a plan finished. */
   kind: 'w' | 't' | 'x';
   d: string;
-  data: { name?: string; mins?: number; hit?: string[]; plan?: string; exam?: string; end?: boolean };
+  data: {
+    name?: string;
+    mins?: number;
+    sets?: number;
+    bests?: number;
+    best?: { name: string; w: number; r: number };
+    hit?: string[];
+    plan?: string;
+    exam?: string;
+    end?: boolean;
+  };
   kudos: number;
   given: boolean;
   comments: number;
   own: boolean;
+  /** The latest comment the viewer may see (combined review, 14 Dec). */
+  latest?: { name: string; text: string };
 }
 export interface PostComment extends Person {
   cid: string;
@@ -108,9 +121,26 @@ export interface PostPage {
   comments: PostComment[];
 }
 /** A post's headline and the line under it, in the app's words. */
+/** A workout post's numbers worth kudos (combined review, 14 Dec): sets, time and new bests, those it has; and its best
+ *  set ("Hip thrust 45 kg × 8"). */
+export function postFigures(p: FeedPost): { figs: { v: string; l: string }[]; best: string } {
+  const d = p.data;
+  if (p.kind !== 'w') return { figs: [], best: '' };
+  const best = d.best ? `${d.best.name} ${d.best.w} kg × ${d.best.r}` : '';
+  // A class (or a post from an older app) has no sets: its length stays the line under the title.
+  if (!d.sets && !d.bests) return { figs: [], best };
+  const figs = [
+    ...(d.sets ? [{ v: String(d.sets), l: d.sets === 1 ? 'set' : 'sets' }] : []),
+    ...(d.mins ? [{ v: String(d.mins), l: 'min' }] : []),
+    ...(d.bests ? [{ v: String(d.bests), l: d.bests === 1 ? 'new best' : 'new bests' }] : []),
+  ];
+  return { figs, best };
+}
 export function postWords(p: FeedPost): { title: string; sub: string } {
   const d = p.data;
-  if (p.kind === 'w') return { title: `Finished ${d.name ?? 'a workout'}`, sub: d.mins ? `${d.mins} min` : '' };
+  // With the numbers on the post (combined review, 14 Dec), the length is one of them, not the line under the title.
+  if (p.kind === 'w')
+    return { title: `Finished ${d.name ?? 'a workout'}`, sub: d.mins && !d.sets && !d.bests ? `${d.mins} min` : '' };
   if (p.kind === 't') return { title: 'Hit this week’s study target', sub: (d.hit ?? []).join(', ') };
   return d.end
     ? { title: `Finished ${d.plan ?? 'a plan'}`, sub: 'Plan finished' }
@@ -320,6 +350,14 @@ export async function saveProfile(handle: string, name: string): Promise<true | 
   return true;
 }
 
+/** Whether a handle is free to take (set-up, 14 Dec), without taking it: true or false, or null when it couldn't be
+ *  checked (no connection, too many tries, anything else). Only asked for a handle of the right shape. */
+export async function handleFree(h: string): Promise<boolean | null> {
+  if (!isHandle(h)) return null;
+  const a = await ask('GET', `/api/social/handle?h=${encodeURIComponent(h)}`);
+  return a?.status === 200 && typeof a.json.free === 'boolean' ? a.json.free : null;
+}
+
 /** Up to 20 people matching `q` (two characters at least), or why not. A search the server would refuse, an email
  *  address above all, is never sent. */
 export async function findPeople(q: string): Promise<Found[] | string> {
@@ -473,7 +511,20 @@ function postOf(v: unknown): FeedPost | null {
   const hit = names(d.hit);
   if (hit?.length) data.hit = hit;
   if (d.end === true) data.end = true;
+  // The numbers worth kudos and the best set (combined review, 14 Dec), each in range.
+  const whole = (v: unknown, hi: number): v is number =>
+    Number.isSafeInteger(v) && (v as number) >= 1 && (v as number) <= hi;
+  if (whole(d.sets, 500)) data.sets = d.sets;
+  if (whole(d.bests, 10)) data.bests = d.bests;
+  const b = (d.best && typeof d.best === 'object' ? d.best : null) as Record<string, unknown> | null,
+    bn = b ? textOr(b.name, 40) : null;
+  if (b && bn && typeof b.w === 'number' && Number.isFinite(b.w) && b.w > 0 && b.w <= 1000 && whole(b.r, 100))
+    data.best = { name: bn, w: b.w, r: b.r };
+  const l = (x.latest && typeof x.latest === 'object' ? x.latest : null) as Record<string, unknown> | null,
+    ln = l ? textOr(l.name, 40) : null,
+    lt = l ? textOr(l.text, 280) : null;
   return {
+    ...(ln && lt ? { latest: { name: ln, text: lt } } : {}),
     ...person,
     pid: x.pid,
     kind: x.kind,

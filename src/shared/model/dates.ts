@@ -36,7 +36,6 @@ export const mins = (s?: string, e?: string): number => {
   const [bh = 0, bm = 0] = e.split(':').map(Number);
   return Math.max(0, bh * 60 + bm - ah * 60 - am);
 };
-export const hrs = (m: number): string => String(Math.round(m / 6) / 10);
 /** Minutes as people say them: "45 min", "1 h", "1 h 15 min". */
 export function hm(m: number): string {
   const t = Math.round(m),

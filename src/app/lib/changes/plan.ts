@@ -1,4 +1,8 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
+import type { Units } from '../../../shared/model/types.ts';
+import { cleanUnits } from '../../../shared/model/validate.ts';
+import { METRIC } from '../units.ts';
+
 import { addD, num, today, uid } from '../../../shared/model/dates.ts';
 import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
@@ -6,6 +10,7 @@ import type {
   Exercise,
   Habit,
   HabitType,
+  HabitWhen,
   Look,
   NumSetting,
   SetupArea,
@@ -17,6 +22,7 @@ import {
   cleanName,
   cleanSetup,
   cleanText,
+  cleanWhen,
   MAX_HABIT_GOAL,
   SETTING_MAX,
   SETUP_AREAS,
@@ -31,6 +37,7 @@ import { historyOf } from '../../../shared/model/history.ts';
 import { dropSplit } from '../../../shared/model/exerciseplan.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
 import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
+import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
 import { ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { cleanHas, type FoodTag } from '../../../shared/model/diet.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
@@ -123,11 +130,26 @@ export function setPlanWeeks(n: number): void {
   save('cfg');
 }
 /** Settings → Appearance: the palette and whether it follows the phone, saved together (see lookFor). */
-export function setAppearance(a: { look: Look; matchPhone: boolean }): void {
+/** The theme and colour. `tint` (15 Dec) is a preset or your own hue; none for Berry and Sage, which `look`
+ *  holds. With a tint, `look` is Berry's (or Night), so an older app shows Berry. */
+export function setAppearance(a: { look: Look; matchPhone: boolean; tint?: Tint }): void {
   const s = cfg().settings;
   if (!Object.hasOwn(LOOKS, a.look)) return;
+  const tint = cleanTint(a.tint);
+  if (s.look === a.look && s.matchPhone === (a.matchPhone === true) && s.tint === tint) return;
   s.look = a.look;
   s.matchPhone = a.matchPhone === true;
+  if (tint) s.tint = tint;
+  else delete s.tint;
+  save('cfg');
+}
+/** Settings → Units (16 Dec): how the app shows and asks weights, heights, distances and measurements. Not dated: data
+ *  stays in kg, cm and km, so this only changes how it reads. */
+export function setUnits(u: Units): void {
+  const s = cfg().settings,
+    v = cleanUnits(u);
+  if (!v || JSON.stringify(s.units ?? METRIC) === JSON.stringify(v)) return;
+  s.units = v;
   save('cfg');
 }
 export function setTaper(on: boolean): void {
@@ -146,14 +168,15 @@ export function setTrack(p: Partial<Track>): void {
     for (const k of ['train', 'study', 'habits', 'weight', 'body', 'kcal'] as const)
       if (typeof p[k] === 'boolean') t[k] = p[k];
     if (p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
+    // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has); dated
+    // with the switch, so the days it was set up keep their counts (follow-ups, 14 Dec).
+    for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
   });
   // Food logged again: what Diet was switched off from has done its job.
   if ((p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
     const { food: _, ...rest } = cleanSetup(cfg().settings.setup);
     cfg().settings.setup = rest;
   }
-  // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has).
-  for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
   save('cfg');
 }
 /** How food was logged before Diet was last switched off (L2 r1 #4): ticking meals or MyFitnessPal, from the plan's
@@ -183,8 +206,8 @@ export function dietOff(): void {
   if (f === 'meals' || f === 'mfp') cfg().settings.setup = { ...cleanSetup(cfg().settings.setup), food: f };
   setTrack({ food: 'off' });
 }
-/** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). Not dated: it changes no
- *  figure. The caller saves. */
+/** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). The set-up is dated (a day
+ *  doesn't count an area still to set up, dated.ts waitingOn), so the caller runs this inside dated() and saves. */
 function toSetUp(a: SetupArea): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
@@ -195,16 +218,34 @@ export function setPlanner(on: boolean): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
   if (st.planner === on) return;
-  s.setup = { ...st, planner: on };
-  if (on) toSetUp('planner');
+  dated(() => {
+    s.setup = { ...st, planner: on };
+    if (on) toSetUp('planner');
+  });
   save('cfg');
 }
-/** Phase L2: an area's set-up is done: its card goes, and so does its line on Today. */
+/** Phase L2: an area's set-up is done: its card goes, and so does its line on Today. Dated (follow-ups, 14 Dec): from
+ *  today the day counts the area's rows; the days before keep the figure they had. */
 export function setUpDone(a: SetupArea): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
   if (!st.todo.includes(a)) return;
-  s.setup = { ...st, todo: st.todo.filter((x) => x !== a) };
+  dated(() => {
+    s.setup = { ...st, todo: st.todo.filter((x) => x !== a) };
+  });
+  save('cfg');
+}
+/** First run (15 Dec): the set-up flow is over. */
+export function endFlow(): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (!st.flow) return;
+  const { flow: _, ...rest } = st;
+  // Through dated(), as every set-up change is (while the flag is still on, dated() records no history: a first run's
+  // answers count from the plan's start).
+  dated(() => {
+    s.setup = rest;
+  });
   save('cfg');
 }
 /** Phase L2: hides Today's "Finish setting up" lines (the set-up cards stay on their tabs). */
@@ -213,12 +254,29 @@ export function hideSetupNudge(): void {
   s.setup = { ...cleanSetup(s.setup), nudge: false };
   save('cfg');
 }
-/** Phase L2: the name shown on You ('' for none). */
-export function setName(raw: string): void {
+/** Phase L2: the name shown on You ('' for none), first and last (15 Dec). */
+export function setName(first: string, last = ''): void {
   const s = cfg().settings,
-    v = cleanName(raw);
-  if ((s.name ?? '') === v) return;
-  s.name = v;
+    f = cleanName(first),
+    l = cleanName(last);
+  if ((s.name ?? '') === f && (s.lastName ?? '') === l) return;
+  s.name = f;
+  // Only when it changed: an older copy waiting for the account's last name keeps waiting for it (review nit 9).
+  if ((s.lastName ?? '') !== l) s.lastName = l;
+  save('cfg');
+}
+/** Festive mode's switch (15 Dec): not dated, as it changes no figure. */
+export function setFestive(on: boolean): void {
+  const s = cfg().settings;
+  if (s.festive === on) return;
+  s.festive = on;
+  save('cfg');
+}
+/** Sex (15 Dec), set or changed in Settings: one of the three answers. */
+export function setSex(v: 'female' | 'male' | 'unsaid'): void {
+  const s = cfg().settings;
+  if ((v !== 'female' && v !== 'male' && v !== 'unsaid') || s.sex === v) return;
+  s.sex = v;
   save('cfg');
 }
 /** Phase L2: the weigh-in days, from today (Today's weigh-in row shows only with some). */
@@ -363,17 +421,22 @@ export interface HabitForm {
   sub: string;
   t: HabitType;
   goal: number | null;
+  /** Every day when left out (15 Dec). */
+  when?: HabitWhen;
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
   const label = cleanText(f.label, 60).trim(),
     sub = cleanText(f.sub, 160).trim();
   if (!label) return 'Give the habit a name';
-  if (f.t === 'tick') return { k: '', label, sub };
+  if (f.when && 'days' in f.when && !f.when.days.length) return 'Choose at least one day';
+  const when = cleanWhen(f.when),
+    w = when ? { when } : {};
+  if (f.t === 'tick') return { k: '', label, sub, ...w };
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
-  return { k: '', label, sub, t: f.t, goal };
+  return { k: '', label, sub, t: f.t, goal, ...w };
 }
 /** Adds a habit (up to 12), switched on for Today. */
 export function addHabit(f: HabitForm): Outcome {

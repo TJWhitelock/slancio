@@ -3,7 +3,17 @@
 // in the placeholders.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureBackup, fixtureProfile } from './fixture.ts';
-import { lastWeek, openSettings, openYou, toTab, toTrends, toWeekReview, goTab } from './shell.ts';
+import {
+  lastWeek,
+  openSettings,
+  openYou,
+  toTab,
+  toTrends,
+  toWeekReview,
+  goTab,
+  setupFlow,
+  closeSettings,
+} from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -12,7 +22,7 @@ async function open(browser: Browser, baseURL: string, user: string, data: boole
   // The phone's clock, fixed at `at` (the made-up data then ends the day before it).
   if (at) await page.clock.setFixedTime(at);
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     const t = await page.evaluate(() => {
@@ -65,12 +75,12 @@ test('Study and Diet each lead with one hero and number tiles; Trends has none',
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
   await expect(eat.getByRole('button', { name: 'Add food' })).toBeFocused();
 
-  // Phase L1: the food by week moved to Diet from Progress. The macro is a segmented control, not chips (one choice).
-  // Four choices: protein has its own chart above, "Protein this week" (L1 r1a #8).
-  await expect(page.getByRole('radiogroup', { name: 'Macro' }).getByRole('radio')).toHaveCount(4);
-  await expect(page.locator('#app .macbox .chips')).toHaveCount(0);
-  // Progress's other charts are Trends, a page of You, with no hero of its own.
+  // The food by week left Nutrition for Trends (14 Dec), a page of You with no hero of its own. The macro is a
+  // segmented control, not chips; five choices there, protein among them.
+  await expect(page.getByRole('radiogroup', { name: 'Macro' })).toHaveCount(0);
   await toTrends(page);
+  await expect(page.getByRole('radiogroup', { name: 'Macro' }).getByRole('radio')).toHaveCount(5);
+  await expect(page.locator('#app .macbox .chips')).toHaveCount(0);
   await expect(hero).toHaveCount(0);
   await expect(page.locator('#app dl.figs dt').first()).toBeVisible();
   await page.context().close();
@@ -162,15 +172,18 @@ test('made-up examples in the placeholders', async ({ browser, baseURL }) => {
     'e.g. Spanish',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // Subjects are on Study's Plans and exams (14 Dec).
+  await page.goto('/#more/studyset');
   await page.getByRole('button', { name: 'Add a subject' }).click();
   await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
     'placeholder',
     'e.g. Subject A',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: /^Exam/ }).click();
+  await page
+    .getByRole('button', { name: /^(Exam |Add an exam)/ })
+    .first()
+    .click();
   await expect(page.locator('#sheet').getByRole('textbox', { name: 'Exam name' })).toHaveAttribute(
     'placeholder',
     'e.g. Part A',
@@ -280,9 +293,8 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'gfixmfp@example.com', false);
   await toTab(page, 'Nutrition');
-  // A unit after a target has its space: "/ 200 g" (r1b #8).
-  await page.getByRole('button', { name: 'Show carbs, fat and fibre' }).click();
-  await expect(page.locator('#app dl.figs').first()).toContainText(/\/ \d+ g/);
+  // A unit after a target has its space: "of 2000 kcal" (r1b #8; the macro tiles went on 14 Dec).
+  await expect(page.locator('.eathero .hsub')).toContainText(/of \d+ kcal/);
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await page.getByLabel('MyFitnessPal totals').check();
@@ -357,22 +369,22 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
     await page.evaluate(() => document.documentElement.style.setProperty('--fs', '1.35'));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   };
-  // The tabs, and (Phase L1) You and its pages, which took over from Progress, and Plan week. You's Logbook too (the
-  // owner's navigation, 11 Dec).
+  // The tabs, and (Phase L1) You and its pages, which took over from Progress, and Plan week. You's History too (it
+  // took the Logbook's place, 14 Dec).
   for (const [tab, view] of [
     ['Today', ''],
     ['Study', ''],
     ['Exercise', ''],
     ['Nutrition', ''],
     ['You', ''],
-    ['You', 'Logbook'],
+    ['You', 'History'],
     ['You', 'Week review'],
     ['You', 'Trends'],
     ['Today', 'Plan week'],
   ] as const) {
     if (tab === 'You') {
       await openYou(page);
-      if (view === 'Logbook') await page.getByRole('tab', { name: 'Logbook' }).click();
+      if (view === 'History') await page.getByRole('tab', { name: 'History' }).click();
       else if (view)
         await page
           .locator('#app')
@@ -397,14 +409,13 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
   await page.context().close();
 });
 
-test('at 320px with large text, the first run and every area’s set-up fit', async ({ browser, baseURL }) => {
+test('at 320px with large text, the first run, its set-up flow and a set-up card fit', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 700 } });
   await ctx.addCookies([{ name: 'testuser', value: 'narrowsetup@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Build my plan' }).click();
-  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await page.getByRole('button', { name: 'Get started' }).click();
   const fits = async (where: string): Promise<void> => {
     // A page slides in from the side: measure once it has arrived.
     await page.waitForFunction(() =>
@@ -414,26 +425,75 @@ test('at 320px with large text, the first run and every area’s set-up fit', as
     expect(await overflow(page), where).toEqual([]);
     expect(await brokenWords(page, WORDS), where).toEqual([]);
   };
-  // The first run's two steps (Phase L2)...
-  for (let i = 0; i < 2; i++) {
-    await fits((await page.getByRole('heading', { level: 1 }).innerText()).trim());
-    if (!(await next.count())) break;
-    await next.click();
-  }
+  // The first run's one screen (14 Dec), filled in...
+  await page.getByLabel('First name').fill('Alexandria');
+  await page.getByLabel('Last name').fill('Montgomery-Smith');
+  await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await fits('About you');
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  // ...and each area's own set-up card.
-  for (const t of ['Exercise', 'Study', 'Nutrition']) {
-    await goTab(page, t);
-    await expect(page.getByRole('region', { name: `Set up ${t}` })).toBeVisible();
-    await fits(t);
-  }
-  await goTab(page, 'Today');
-  await page
-    .getByRole('region', { name: 'Set up your plan' })
-    .getByRole('button', { name: /^Your week/ })
-    .click();
-  await expect(page.getByRole('region', { name: 'Set up Planner' })).toBeVisible();
-  await fits('Planner');
+  // ...each screen of the set-up flow (15 Dec), with every part it can show open...
+  const pick = (g: string, n: string) =>
+    page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n, exact: true }).click();
+  await setupFlow(page, {
+    exercise: async () => {
+      await pick('Workouts a week', '3');
+      await pick('Where do you train?', 'Both');
+      await pick('Experience', 'Some');
+      await pick('What you want from training', 'General fitness');
+      await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
+      await pick('Track a daily step goal?', 'Yes');
+      await pick('Steps a day', '10,000');
+      await fits('Exercise');
+    },
+    nutrition: async () => {
+      await pick('What do you eat?', 'Pescatarian');
+      await page.getByRole('button', { name: 'None', exact: true }).click();
+      await pick('How do you log food?', 'MyFitnessPal');
+      await pick('Daily targets', 'Work them out');
+      await page.getByLabel('Age').fill('30');
+      await page.getByLabel('Height (cm)').fill('170');
+      await page.getByLabel('Weight (kg)').fill('70');
+      await page.getByRole('radiogroup', { name: 'How active is a typical week?' }).getByRole('radio').last().click();
+      await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio').last().click();
+      await pick('How often you weigh in', 'Once a week');
+      await fits('Nutrition');
+    },
+    study: async () => {
+      await page.getByLabel('What are you studying for?').fill('Professional Certificate');
+      await pick('Target', 'Daily');
+      await page.getByLabel('Minutes a study day').fill('45');
+      await page.getByRole('group', { name: 'Days you study' }).getByRole('button', { name: /^Mon/ }).click();
+      await fits('Study');
+    },
+    week: async () => {
+      await pick('Wake up', '07:00');
+      await pick('Go to bed', '23:00');
+      await pick('Do you work set hours?', 'Yes');
+      await page
+        .getByRole('group', { name: 'Days you could go to the gym' })
+        .getByRole('button', { name: /^Mon/ })
+        .click();
+      await pick('Gym time', '18:00');
+      await pick('Session length', '60 min');
+      await fits('Your week');
+      await pick('Do you work set hours?', 'No');
+    },
+  });
+  // ...and a set-up card, for an area switched off and on again later.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  const study = page.getByRole('switch', { name: /^Study/ });
+  await study.click();
+  await expect(study).toHaveAttribute('aria-checked', 'false');
+  await study.click();
+  await expect(study).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await closeSettings(page);
+  await goTab(page, 'Study');
+  await expect(page.getByRole('region', { name: 'Set up Study' })).toBeVisible();
+  await fits('Study card');
   await ctx.close();
 });
 
@@ -456,8 +516,7 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   await expect(sheet.getByRole('radio', { name: 'Subject A' })).toBeVisible();
   // The same person on another phone removes both subjects, so Study's subject field goes.
   const other = await open(browser, baseURL, 'pickgone@example.com', true);
-  await openSettings(other);
-  await other.getByRole('button', { name: /^Targets and dates/ }).click();
+  await other.goto('/#more/studyset');
   for (const s of ['Subject A', 'Subject B']) await other.getByRole('button', { name: `Remove ${s}` }).click();
   await expect(other.getByText('None yet.', { exact: false })).toBeVisible();
   await expect

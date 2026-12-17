@@ -9,14 +9,24 @@ import { lastWeek, goTab, here, dayOff } from './shell.ts';
 function day(plus: number, h: number, m = 0): Date {
   return lastWeek(plus, h, m);
 }
-async function open(browser: Browser, baseURL: string, user: string, at: Date): Promise<Page> {
+/** A habit timed in minutes (16 Dec: brisk minutes left Today's habits, so the tests of a minutes box use this). */
+const withRead = (c: Parameters<NonNullable<Parameters<typeof fixtureProfile>[1]>>[0]): void => {
+  c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
+};
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  at: Date,
+  tweak?: Parameters<typeof fixtureProfile>[1],
+): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
-  await page.getByText('Import a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
+  await page.getByText('I was sent a profile file').click();
+  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12), tweak));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
@@ -235,7 +245,7 @@ test('a workout starts only on today: another day shows it as planned or as logg
   if (!baseURL) throw new Error('no baseURL');
   // Monday evening: start Monday's workout from Today and log a set.
   const page = await open(browser, baseURL, 'gymdays@example.com', day(0, 18, 10));
-  await page.locator('ul.timeline li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
+  await page.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
   await page.locator('.todayhero').getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app.v-workout')).toBeVisible();
   const set1 = page.getByRole('button', { name: 'Set 1 done' }).first();
@@ -326,7 +336,7 @@ test('other days read kindly: the weekday, what was ticked off, or what is plann
     c.schedule[k] = [{ id: `w${k}`, s: '07:00', e: '', label: 'Wake up', kind: 'note' }];
   c.settings.track.food = 'off';
   c.settings.track.weight = false;
-  await page.getByText('Import a profile file').click();
+  await page.getByText('I was sent a profile file').click();
   await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
@@ -353,9 +363,9 @@ test('row details: a habit ring goes to its box, the time column grows with the 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'rowdetails@example.com', day(2, 9));
+  const page = await open(browser, baseURL, 'rowdetails@example.com', day(2, 9), withRead);
   // Tapping the ring beside a minutes box goes to the box (it is not an inert tick).
-  const brisk = page.locator('ul.rows.habits li.row', { hasText: 'Brisk walking' });
+  const brisk = page.locator('ul.rows.habits li.row', { hasText: 'Read' });
   await brisk.locator('.tickl').click();
   await expect(brisk.getByRole('spinbutton')).toBeFocused();
   // In the schedule, a row's ring stops at its "···" rather than running under it.

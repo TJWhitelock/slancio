@@ -23,6 +23,14 @@
 // - 8 (Phase L3): the work hours (dated), how food was tracked before Diet was switched off (set-up's `food`), and on
 //   a day: a workout's real start and finish, when a cardio session was done, and things planned at another time that
 //   day only.
+// - 9 (the first run's follow-ups): the set-up dated in the plan's history (a day doesn't count an area still to set up,
+//   and keeps that figure once it is; dated.ts waitingOn). An older app keeps the set-up but drops those entries.
+// - 10: the last name (Settings → Your name, 15 Dec). Its own format, as a format 9 build may already be on staging.
+// - 11: your own colour (Settings → Appearance, 15 Dec): `tint`, with `look` kept as the nearest palette.
+// - 12: sex, from About you (15 Dec).
+// - 13: festive mode's switch (15 Dec).
+// - 14: the first run's set-up flow under way (set-up's `flow`, 15 Dec).
+// - 15: when a habit is due (a habit's `when`: chosen days or times a week, 16 Dec).
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -50,17 +58,25 @@ import { addD } from './dates.ts';
 import { type DatedCfg, MAX_HISTORY_BYTES, stable, versionOn, withHistory } from './history.ts';
 import { plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
-import { cleanCfg, cleanDoc } from './validate.ts';
+import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 8;
+export const FMT = 16;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
   FMT_L5 = 5,
   FMT_L6 = 6,
   FMT_L2 = 7,
-  FMT_L3 = 8;
+  FMT_L3 = 8,
+  FMT_FU = 9,
+  FMT_LN = 10,
+  FMT_TINT = 11,
+  FMT_SEX = 12,
+  FMT_FESTIVE = 13,
+  FMT_FLOW = 14,
+  FMT_WHEN = 15,
+  FMT_UNITS = 16;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -100,14 +116,22 @@ export const OWNED: readonly Owned[] = [
   set('diet', FMT_L6, { dated: true }),
   set('mealTimes', FMT_L6),
   set('name', FMT_L2),
-  set('setup', FMT_L2),
+  // Dated since format 9 (the follow-ups): `setup.past` carries its history entries to a save from 7 or 8.
+  set('setup', FMT_L2, { dated: true }),
   set('work', FMT_L3, { dated: true }),
+  set('lastName', FMT_LN),
+  set('tint', FMT_TINT),
+  set('sex', FMT_SEX),
+  set('festive', FMT_FESTIVE),
+  // Settings → Units (16 Dec): an older app keeps them when it saves.
+  set('units', FMT_UNITS),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
  *  name), what it has (L6), an exercise's own rest (same id, L4), a study block's plan (same id and kind, L5), how food
- *  was tracked before Diet was switched off (set-up's `food`, L3; the format-7 app keeps set-up without it). And the
- *  plan's history itself, which a save below format 1 doesn't have (basePlan). */
+ *  was tracked before Diet was switched off (set-up's `food`, L3; the format-7 app keeps set-up without it), the
+ *  set-up's entries in the plan's history (`setup.past`, format 9: added where the save has none, as the app that sent
+ *  it never dated the set-up). And the plan's history itself, which a save below format 1 doesn't have (basePlan). */
 export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'history', since: FMT_I },
   { k: 'look', since: FMT_I },
@@ -116,6 +140,9 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'exercise.rest', since: FMT_L4 },
   { k: 'block.p', since: FMT_L5 },
   { k: 'setup.food', since: FMT_L3 },
+  { k: 'setup.past', since: FMT_FU },
+  { k: 'setup.flow', since: FMT_FLOW },
+  { k: 'habit.when', since: FMT_WHEN },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -244,11 +271,15 @@ function carryPlan(
     delete out.history;
     return out;
   }
+  // The set-up's history entries (format 9): put in where the save's history has none for that day; the save's own
+  // (made on this version, perhaps offline) are kept. Below format 7 the set-up itself is carried (in `now`), and its
+  // entries with it.
   const dated = [...now.filter((k) => owned(k)?.dated), ...past];
+  if (keys.includes('setup.past') && !dated.includes('setup')) dated.push('setup');
   if (dated.length) {
     const fake: Record<string, string> = {};
     for (const k of past) fake[k] = changed[k] as string;
-    const h = carryHistory(incoming.history, stored, dated, now, fake);
+    const h = carryHistory(out.history, stored, dated, now, fake);
     // Over the history's budget (null): none here, so the caller starts from the stored one, the past kept whole.
     if (h === null) delete out.history;
     else if (h !== undefined) out.history = h;
@@ -259,9 +290,6 @@ function carryPlan(
 /** The items' owned parts (OWNED_ITEMS), put back where the same item comes back without them. */
 function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly string[]): void {
   const st = isObj(stored.settings) ? stored.settings : {};
-  // The production app reads a festive look as the default (berry): the look unlocked stays.
-  if (keys.includes('look') && (st.look === 'festive' || st.look === 'festiveDark') && out.settings.look === 'berry')
-    out.settings.look = st.look;
   const meal = ['meal.allergens', 'meal.has'].filter((k) => keys.includes(k)),
     fields = (k: string): string[] => (k === 'meal.allergens' ? ['allergens', 'none'] : ['has']);
   if (meal.length && isObj(out.meals) && isObj(stored.meals)) {
@@ -275,6 +303,35 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
         const add = meal.flatMap(fields).filter((f) => !Object.hasOwn(m, f) && Object.hasOwn(o, f) && small(o[f]));
         return add.length ? { ...m, ...Object.fromEntries(add.map((f) => [f, copy(o[f])])) } : m;
       });
+    }
+  }
+  // A habit's when (format 15): the same habit (same key) saved again without it keeps it, in the live list and in
+  // each dated change's copy (the same change by date), so days before a change keep the rule they had (review).
+  if (keys.includes('habit.when')) {
+    const keepWhen = (list: unknown, was: unknown): unknown =>
+      Array.isArray(list) && Array.isArray(was)
+        ? list.map((h) => {
+            const o = was.find((x) => isObj(x) && isObj(h) && x.k === h.k);
+            return isObj(h) && isObj(o) && !Object.hasOwn(h, 'when') && isObj(o.when) && small(o.when)
+              ? { ...h, when: copy(o.when) }
+              : h;
+          })
+        : list;
+    if (Array.isArray(out.habits)) out.habits = keepWhen(out.habits, stored.habits);
+    const inH = out.history,
+      stH = stored.history;
+    if (isObj(inH) && Array.isArray(inH.changes) && isObj(stH) && Array.isArray(stH.changes)) {
+      const was = stH.changes as unknown[];
+      out.history = {
+        ...inH,
+        changes: inH.changes.map((c) => {
+          if (!isObj(c) || !isObj(c.before) || !Array.isArray(c.before.habits)) return c;
+          const o = was.find((x) => isObj(x) && x.on === c.on && isObj(x.before) && Array.isArray(x.before.habits));
+          return isObj(o) && isObj(o.before)
+            ? { ...c, before: { ...c.before, habits: keepWhen(c.before.habits, o.before.habits) } }
+            : c;
+        }),
+      };
     }
   }
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
@@ -299,6 +356,9 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
     if (!Object.hasOwn(out.settings.setup, 'food') && typeof food === 'string')
       out.settings.setup = { ...out.settings.setup, food };
   }
+  // The first run's set-up flow under way: set-up saved again without it (format 13 and below clean it away).
+  if (keys.includes('setup.flow') && isObj(out.settings.setup) && isObj(st.setup) && st.setup.flow === true)
+    if (!Object.hasOwn(out.settings.setup, 'flow')) out.settings.setup = { ...out.settings.setup, flow: true };
   if (keys.includes('block.p') && isObj(out.schedule) && isObj(stored.schedule)) {
     const sc = (out.schedule = { ...out.schedule });
     for (const [w, list] of Object.entries(sc)) {
@@ -544,9 +604,23 @@ export function carrySave(name: DocName, incoming: unknown, stored: unknown, fmt
   const keys = unknownTo(name, fmt),
     data = cleanDoc(name, { t: 1, data: carryForward(name, incoming, stored, keys) }).data;
   if (name !== 'cfg' || !isObj(stored)) return data;
-  let c = basePlan(data as Cfg, cleanCfg(stored), today);
+  const st = cleanCfg(stored);
+  let c = basePlan(data as Cfg, st, today);
   if (keys.includes('studyPlans')) c = settleStudy(c, today);
+  if (keys.includes('setup.past')) c = settleSetup(c, st, today);
   return c;
+}
+
+/**
+ * After an older app's save (below format 9, which never dated the set-up): an area it set up or switched on again
+ * (the set-up's areas still to set up, or Planner, unlike the stored copy's) is dated as a change made `today`, so the
+ * days gone by keep the set-up the account had (review S1). The plan given when nothing differs.
+ */
+export function settleSetup(c: Cfg, stored: Cfg, today: string): Cfg {
+  const was = cleanSetup(stored.settings.setup),
+    now = cleanSetup(c.settings.setup);
+  if (stable(was.todo) === stable(now.todo) && was.planner === now.planner) return c;
+  return withHistory({ ...copy(c), settings: { ...c.settings, setup: was } }, copy(c), today);
 }
 
 /**

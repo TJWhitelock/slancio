@@ -3,16 +3,11 @@
 import type { ReactNode } from 'react';
 import type { NumSetting } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
-import { examOn, examTitleOn } from '../../lib/dated.ts';
-import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
-import { fieldDate } from '../../lib/pickers.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
-import { NUMS, planValue } from '../../components/sheets/settings.tsx';
-import { NavBar } from '../../components/NavBar.tsx';
+import { NUMS } from '../../components/sheets/settings.tsx';
 import { Plus } from '../../components/icons.tsx';
-import { Group } from './parts.tsx';
 
 /** A row showing one number setting, which opens its one-value sheet. */
 export function NumRow({ k }: { k: NumSetting }): ReactNode {
@@ -41,23 +36,6 @@ export function ClassNameRow(): ReactNode {
     />
   );
 }
-/** The exam's name and date, which opens the exam sheet (Phase L5: the study plans' exam sheet, on this exam). */
-export function ExamRow(): ReactNode {
-  // Phase L5/L2: the exam that matters today across the study plans, by its own name (the old fields are mirrors).
-  const t = today(),
-    exam = examOn(t).exam,
-    name = examTitleOn(t);
-  return (
-    <RowBtn
-      title="Exam"
-      value={exam ? `${name ? `${name} · ` : ''}${fieldDate(exam)}` : 'None'}
-      chevron
-      haspopup
-      opener="set-exam"
-      onClick={() => openSheet({ k: 'exam' })}
-    />
-  );
-}
 /** Easing training before the exam: a switch in place, while there is an exam and training is on. */
 export function TaperSwitch(): ReactNode {
   const s = cfg().settings;
@@ -82,53 +60,6 @@ export function TaperSwitch(): ReactNode {
       <span className={`switch${s.taper ? ' on' : ''}`} aria-hidden="true" />
     </button>
   ) : null;
-}
-
-export function Targets(): ReactNode {
-  const c = cfg(),
-    s = c.settings;
-  const n = (k: NumSetting) => <NumRow key={k} k={k} />;
-  return (
-    <>
-      <NavBar title="Targets and dates" />
-      <Group id="tg-food" title="Food">
-        {s.track.kcal ? n('kcal') : null}
-        {n('protein')}
-        {n('carbs')}
-        {n('fat')}
-        {n('fibre')}
-      </Group>
-      <Group id="tg-week" title="Week">
-        {/* Each study plan's target is on Plans and exams (Study's top bar, and Settings > Study), 13 Dec. */}
-        {n('lifts')}
-        {n('pilates')}
-        <ClassNameRow />
-        {n('brisk')}
-        {n('steps')}
-      </Group>
-      {s.track.study ? <Subjects list={s.subjects} /> : null}
-      <Group id="tg-dates" title="Dates and goal">
-        <RowBtn
-          title="Plan"
-          value={planValue()}
-          chevron
-          haspopup
-          opener="set-plan"
-          onClick={() => openSheet({ k: 'plan' })}
-        />
-        <ExamRow />
-        <TaperSwitch />
-        <RowBtn
-          title="Your goal"
-          value={s.goal ? <span className="clip">{s.goal}</span> : 'Not set'}
-          chevron
-          haspopup
-          opener="set-goal"
-          onClick={() => openSheet({ k: 'setting', key: 'goal' })}
-        />
-      </Group>
-    </>
-  );
 }
 
 /** The study subjects: tag study sessions with one, and see hours by subject on the Study tab. */

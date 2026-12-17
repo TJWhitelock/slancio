@@ -46,7 +46,13 @@ export function postsFrom(c: Card, today: string): Made[] {
       key: `w|${l.d}|${l.name}`,
       kind: 'w',
       d: l.d,
-      data: { name: l.name, ...(l.mins ? { mins: l.mins } : {}) },
+      data: {
+        name: l.name,
+        ...(l.mins ? { mins: l.mins } : {}),
+        ...(l.sets ? { sets: l.sets } : {}),
+        ...(l.bests ? { bests: l.bests } : {}),
+        ...(l.best ? { best: l.best } : {}),
+      },
     });
   }
   if (c.target)
@@ -105,6 +111,10 @@ const PART = (who: string) => `(${who} = po.owner OR EXISTS (SELECT 1 FROM follo
 const CLEAR = (who: string) =>
   `NOT EXISTS (SELECT 1 FROM blocks b2 WHERE (b2.blocker = ?1 AND b2.blocked = ${who}) OR (b2.blocker = ${who} AND b2.blocked = ?1))`;
 const COLS = `po.pid, po.owner, po.kind, po.d, po.data, po.created, p.handle, p.name, s.names AS names_on,
+  s.tops AS tops_on,
+  (SELECT json_object('name', pc.name, 'text', c.text) FROM comments c JOIN profiles pc ON pc.user = c.author
+    WHERE c.pid = po.pid AND ${PART('c.author')} AND ${CLEAR('c.author')}
+    ORDER BY c.created DESC, c.rowid DESC LIMIT 1) AS latest,
   (SELECT v FROM pics WHERE pics.user = po.owner) AS pic,
   (SELECT COUNT(*) FROM kudos k WHERE k.pid = po.pid AND ${PART('k.giver')} AND ${CLEAR('k.giver')}) AS kudos,
   EXISTS (SELECT 1 FROM kudos k WHERE k.pid = po.pid AND k.giver = ?1) AS given,
@@ -119,6 +129,8 @@ type Row = {
   handle: string;
   name: string;
   names_on: number;
+  tops_on: number;
+  latest: string | null;
   pic: number | null;
   kudos: number;
   given: number;
@@ -135,6 +147,14 @@ function shown(r: Row, viewer: string) {
     /* nothing to show */
   }
   if (r.kind === 't') data = r.names_on === 1 && Array.isArray(data.hit) && data.hit.length ? { hit: data.hit } : {};
+  // A workout's best set shows only while "Heaviest lifts" is on (combined review, 14 Dec).
+  if (r.kind === 'w' && r.tops_on !== 1) delete data.best;
+  let latest: { name: string; text: string } | null = null;
+  try {
+    latest = r.latest ? (JSON.parse(r.latest) as { name: string; text: string }) : null;
+  } catch {
+    /* none */
+  }
   return {
     pid: r.pid,
     handle: r.handle,
@@ -147,6 +167,7 @@ function shown(r: Row, viewer: string) {
     given: r.given === 1,
     comments: r.comments,
     own: r.owner === viewer,
+    ...(latest ? { latest: { name: latest.name, text: latest.text } } : {}),
   };
 }
 /** The post `pid` if `viewer` may see it (the gate), else null. */

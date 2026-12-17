@@ -4,7 +4,7 @@
 // sees nothing. Then the pages at 320px in dark with 44px targets and nothing wider than the screen. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { toWorkout } from './shell.ts';
+import { openFriendsSettings, toWorkout } from './shell.ts';
 
 async function open(
   browser: Browser,
@@ -20,7 +20,7 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  const welcome = page.getByText('Import a profile');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -41,17 +41,17 @@ async function toFriends(page: Page): Promise<void> {
   // Layout D (13 Dec): Friends is Home's Feed's top-bar button.
   await page.goto('/#feed');
   await bar(page)
-    .getByRole('button', { name: /^Friends/ })
+    .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its tabs), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('button', { name: 'Search by name or @handle' });
+  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
   await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
 /** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await expect(app(page).getByRole('button', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(page).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
 }
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await toFriends(page);
@@ -59,19 +59,22 @@ async function chooseHandle(page: Page, handle: string): Promise<void> {
   await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
+  await expect(app(page).getByRole('tab', { name: 'Following', exact: true })).toBeVisible();
   await toPeople(page);
 }
 /** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
 async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: string): Promise<void> {
   await toFriends(a);
-  await app(a).getByRole('button', { name: 'Search by name or @handle' }).click();
+  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
   await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).fill(bHandle);
   await app(a)
     .getByRole('button', { name: `Request to follow ${bName}` })
     .click();
   await expect(app(a).getByRole('button', { name: `Requested. Cancel your request to ${bName}` })).toBeVisible();
   await toFriends(b);
+  // Requests are on the Followers tab (17 Dec).
+  await app(b).getByRole('tab', { name: 'Followers', exact: true }).click();
   await app(b)
     .getByRole('button', { name: `Approve ${aName}` })
     .click();
@@ -79,8 +82,7 @@ async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: s
 }
 /** Friends settings → What I share. */
 async function whatIShare(page: Page): Promise<void> {
-  await toFriends(page);
-  await app(page).getByRole('button', { name: 'Friends settings' }).click();
+  await openFriendsSettings(page);
   await sheet(page)
     .getByRole('button', { name: /^What I share/ })
     .click();

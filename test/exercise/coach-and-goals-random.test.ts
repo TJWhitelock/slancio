@@ -344,7 +344,7 @@ describe('the trainer’s words', () => {
                 r = T.recommend(a);
               const texts = [r.reason];
               for (const cd of r.cards) {
-                texts.push(...cd.notes, cd.suits, cd.ifMissed, cd.perMuscle, T.choose(a, cd.id).note ?? '');
+                texts.push(...cd.notes, cd.suits, cd.ifSkip, cd.perMuscle, T.choose(a, cd.id).note ?? '');
               }
               for (const t of texts) {
                 expect(t).not.toMatch(/[‘’“”]/);

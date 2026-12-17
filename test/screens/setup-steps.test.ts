@@ -128,9 +128,23 @@ describe('the stored name and set-up state', () => {
     const old = JSON.parse(JSON.stringify(s)) as { settings: Record<string, unknown> };
     delete old.settings.name;
     delete old.settings.setup;
-    // Phase L3 (format 8) adds the work hours and set-up's food (screens r1), which a format 6 save can't know either.
-    expect(unknownTo('cfg', 6)).toEqual(['name', 'setup', 'work', 'setup.food']);
-    expect(FMT).toBe(8);
+    // Phase L3 (format 8) adds the work hours and set-up's food (screens r1), and the follow-ups (format 9) the set-up's
+    // history entries, which a format 6 save can't know either.
+    expect(unknownTo('cfg', 6)).toEqual([
+      'name',
+      'setup',
+      'work',
+      'lastName',
+      'tint',
+      'sex',
+      'festive',
+      'units',
+      'setup.food',
+      'setup.past',
+      'setup.flow',
+      'habit.when',
+    ]);
+    expect(FMT).toBe(16);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);
@@ -155,7 +169,7 @@ describe('first run: a name and the areas', () => {
   it('stores the name and every area chosen as still to set up', () => {
     const c = buildPlan({ ...defaultAnswers(), name: ' Sam ' });
     expect(c.settings.name).toBe('Sam');
-    expect(c.settings.setup).toEqual(ALL);
+    expect(c.settings.setup).toEqual({ ...ALL, flow: true });
     expect(cleanCfg(c)).toEqual(c);
   });
   it('leaves areas not chosen off, and with no Planner puts no waking, work or bedtime on the schedule', () => {
@@ -163,7 +177,7 @@ describe('first run: a name and the areas', () => {
     a.track = { ...a.track, study: false, food: 'off' };
     expect(chosenAreas(a)).toEqual(['exercise']);
     const c = buildPlan(a);
-    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true });
+    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true, flow: true });
     expect(c.settings.track).toMatchObject({ train: true, study: false, food: 'off' });
     const labels = Object.values(c.schedule).flatMap((d) => d.map((b) => b.label));
     for (const x of ['Wake up', 'Work', 'Go to bed']) expect(labels, x).not.toContain(x);
@@ -274,9 +288,9 @@ describe('each area’s set-up, in place on its tab', () => {
     fresh();
     const exam = addD(WED, 60);
     setUpStudy({ ...defaultAnswers(), planName: 'Course A', exam, examName: 'Practice Exam' }, WED);
-    // Phase L5: the old row stays on Targets and dates (Plans and exams lists each plan's exams instead).
-    setUi({ settings: true, morePage: 'targets' });
-    expect(html('More')).toMatch(/aria-label="Exam, Practice Exam · [^"]+"/);
+    // Plans and exams lists each plan's exams (Targets and dates went on 14 Dec).
+    setUi({ settings: true, morePage: 'studyset' });
+    expect(html('More')).toContain('Practice Exam');
     // The sheet shows the exam's own name; saved as shown, only the date moves.
     A.saveExam('Practice Exam', addD(exam, 7), 'Practice Exam');
     expect(studyPlans()[0]).toMatchObject({
@@ -353,11 +367,19 @@ describe('each area’s set-up, in place on its tab', () => {
 /* Done with the answers as the card starts must leave the plan, and its dated history, exactly as they were. */
 describe('Done with nothing changed keeps the plan as it is', () => {
   /** Everything stored (the plan with its dated history, the ideas, the days) but the set-up list, which Done is
-   *  meant to change. */
+   *  meant to change, and its entry in the dated history (follow-ups, 14 Dec: the set-up is dated). */
   const plain = (): string => {
     const all = JSON.parse(JSON.stringify(allDocs())) as Record<string, { data: unknown }>,
-      c = all.cfg?.data as Cfg;
+      c = all.cfg?.data as Cfg & { history?: { changes: { before: { settings?: Record<string, unknown> } }[] } };
     delete c.settings.setup;
+    if (c.history) {
+      for (const ch of c.history.changes) {
+        delete ch.before.settings?.setup;
+        if (ch.before.settings && !Object.keys(ch.before.settings).length) delete ch.before.settings;
+      }
+      c.history.changes = c.history.changes.filter((ch) => Object.keys(ch.before).length);
+      if (!c.history.changes.length && !('ledger' in c.history)) delete c.history;
+    }
     return JSON.stringify([Object.entries(all).map(([k, v]) => [k, v.data]), localStorage.getItem(IDEAS)]);
   };
   // The meal ideas chosen for the week live on the phone: Done must keep them (a shuffle included).
@@ -518,7 +540,11 @@ describe('areas switched off and on again', () => {
     expect(html('Today')).not.toContain('Go to bed');
     // Kept as they were, and back once Planner is on again.
     expect(JSON.stringify(cfg().schedule)).toBe(kept);
+    // Back on, it is to set up again (its card starts from these times): until then nothing made up shows from today
+    // (first-run review, 14 Dec); once done, they are back.
     plan.setPlanner(true);
+    for (const x of planner) expect(labels(WED), x).not.toContain(x);
+    plan.setUpDone('planner');
     for (const x of planner) expect(labels(WED), x).toContain(x);
     expect(html('Today')).toContain('Go to bed');
   });
@@ -562,20 +588,20 @@ describe('areas switched off and on again', () => {
 });
 
 describe('Today’s set-up card (combined review, 14 Dec)', () => {
-  it('lists each area still to set up and hides for good', () => {
+  it('offers the first area to set up, the others as rows, and Later hides it for good', () => {
     fresh();
     const h = html('Today');
-    expect(h).toContain('Set up your plan');
-    for (const x of ['Exercise', 'Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
+    expect(h).toMatch(/>Set up Exercise</);
+    for (const x of ['Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
     A.hideSetupNudge();
-    expect(html('Today')).not.toContain('Set up your plan');
+    expect(html('Today')).not.toContain('Set up Exercise');
     // The cards stay on their tabs.
     expect(needsSetup('diet')).toBe(true);
   });
 });
 
-describe('Settings: grouped by area, each row with its value', () => {
-  it('has Exercise, Study, Diet, Planner, then the plan, the app and your data', () => {
+describe('Settings: one row per area, each opening one page with all its settings (combined review, 14 Dec)', () => {
+  it('has a row per area that is on, with its value, then the app and your data', () => {
     useDocs({}, (c) => {
       c.settings.className = 'Spin';
       c.settings.pilates = 1;
@@ -583,26 +609,29 @@ describe('Settings: grouped by area, each row with its value', () => {
     setUi({ settings: true, morePage: null });
     const h = html('More');
     const heads = [...h.matchAll(/<h2 class="over" id="st-[a-z]+">([^<]+)<\/h2>/g)].map((m) => m[1]);
-    expect(heads).toEqual(['Exercise', 'Study', 'Nutrition', 'Planner', 'Your plan', 'App', 'Your data']);
+    expect(heads).toEqual(['Your plan', 'App', 'Your data']);
     for (const [row, value] of [
-      ['Weight training', '3 days'],
-      ['Cardio and classes', 'Spin, 1 a week'],
-      ['Steps', '8,000'],
-      ['Plans and exams', '1 plan'],
-      ['Diet', 'Vegetarian'],
-      // Phase L3: the work hours' page, its pattern in a few words.
-      ['Work', '5 days a week'],
+      ['Exercise', '[^<]* · Spin, 1 a week'],
+      ['Nutrition', 'Vegetarian · \\d+ g protein'],
+      ['Study', '1 plan'],
+      ['Your week', '[^<]+'],
+      ['Habits', '\\d+ habits?'],
       ['What you track', '4 of 4 areas'],
       ['Appearance', 'Berry · Auto'],
       ['Your name', 'Not set'],
     ])
       expect(h, row).toMatch(new RegExp(`>${row}</span></span><span class="val num">${value}<`));
-    expect(h).toMatch(/role="switch" aria-checked="true"[^>]*>.*?Meal suggestions/);
-    for (const x of ['Reminders', 'Add to Calendar', 'Seasonal fun', 'Backup and export', 'Privacy', 'Sign out'])
+    for (const x of ['Reminders', 'Add to Calendar', 'Backup, export and delete', 'Privacy', 'Sign out'])
       expect(h, x).toContain(`>${x}<`);
-    expect(h).toContain('>Delete all my data<');
+    // Seasonal fun is no longer a switch (festive mode, 15 Dec).
+    expect(h).not.toContain('Seasonal fun');
+    // One home each: Delete all my data only in Backup, export and delete; no Targets and dates or Goals rows.
+    for (const x of ['Delete all my data', 'Targets and dates', 'Goals', 'Weight training'])
+      expect(h, x).not.toContain(`>${x}<`);
+    setUi({ settings: true, morePage: 'data' });
+    expect(html('More')).toContain('>Delete all my data<');
   });
-  it('shows a group only while its area is on', () => {
+  it('shows an area’s row only while it is on', () => {
     useDocs({}, (c) => {
       c.settings.track.train = false;
       c.settings.track.study = false;
@@ -610,34 +639,51 @@ describe('Settings: grouped by area, each row with its value', () => {
     });
     setUi({ settings: true, morePage: null });
     const h = html('More');
-    for (const x of ['Exercise', 'Study', 'Diet']) expect(h, x).not.toContain(`>${x}</h2>`);
-    expect(h).toContain('>Planner</h2>');
+    for (const x of ['Exercise', 'Study', 'Nutrition']) expect(h, x).not.toContain(`>${x}</span>`);
+    expect(h).toContain('>Your week</span>');
     expect(h).toMatch(/>What you track<\/span><\/span><span class="val num">1 of 4 areas</);
   });
-  it('has a page for each group row, and keeps every page there was', () => {
-    for (const [k, t] of [
-      ['weights', 'Weight training'],
-      ['cardio', 'Cardio and classes'],
-      ['studyset', 'Plans and exams'],
-      ['diettype', 'Diet'],
-    ] as const) {
-      expect(PAGES[k]).toBe(t);
-      expect(parseHash(`#more/${k}`)).toEqual({ settings: true, morePage: k });
+  it('each area’s page holds its settings, the old pages’ values included', () => {
+    useDocs();
+    const page = (k: string): string => {
       setUi({ settings: true, morePage: k });
-      expect(html('More'), k).toContain(`<h1 tabindex="-1">${t}</h1>`);
-    }
-    setUi({ settings: true, morePage: 'weights' });
-    const w = html('More');
-    for (const x of ['Programme', 'Workouts', 'Lifts a week', 'Goal', 'Personal trainer'])
-      expect(w, x).toContain(`>${x}<`);
-    setUi({ settings: true, morePage: 'studyset' });
-    const st = html('More');
-    // Phase L5: each plan with its exams, and Add a plan, in place of the Study minimum and the single exam.
-    for (const x of ['Add an exam', 'Add a plan', 'Goal', 'Study subjects']) expect(st, x).toContain(`>${x}<`);
-    expect(st).not.toContain('Study minimum');
-    // The old addresses still open their pages.
-    for (const k of ['track', 'schedule', 'workouts', 'meals', 'mealprefs', 'targets', 'goals', 'habits', 'look'])
-      expect(parseHash(`#more/${k}`)?.morePage, k).toBe(k === 'look' ? 'habits' : k);
+      return html('More');
+    };
+    const ex = page('exercise');
+    for (const x of ['Your programme', 'Cardio and classes', 'Activity minutes a week'])
+      expect(ex, x).toContain(`>${x}<`);
+    // Steps live on Habits; brisk minutes are in Exercise, and on Habits only while Exercise is off, so they can
+    // still be reached (programme review H2; 15 Dec decisions).
+    const hb = page('habits');
+    expect(hb).toContain('>Steps<');
+    expect(hb).not.toContain('Activity minutes a week');
+    const nu = page('nutrition');
+    for (const x of ['Diet', 'Meals', 'Protein a day']) expect(nu, x).toContain(`>${x}<`);
+    // Meal suggestions and preferences are on Diet's page only (one home each).
+    expect(nu).not.toContain('Meal suggestions');
+    expect(page('diettype')).toContain('Meal suggestions');
+    const pg = page('programme');
+    for (const x of ['Change programme', 'Workouts', 'Rules for every session', 'How long it runs'])
+      expect(pg, x).toContain(`>${x}<`);
+    const st = page('studyset');
+    for (const x of ['Add an exam', 'Add a plan', 'How long study runs', 'Study subjects'])
+      expect(st, x).toContain(`>${x}<`);
+    expect(page('schedule')).toContain('>Work<');
+    // An old trainer address opens Change programme, from any of the tab's names (programme review M5).
+    for (const h of ['#exercise/trainer', '#gym/trainer', '#train/trainer'])
+      expect(parseHash(h)?.morePage, h).toBe('split');
+    const tr = page('track');
+    for (const x of ['Plan', 'Your goal']) expect(tr, x).toContain(`>${x}<`);
+  });
+  it('the old addresses still open a page: their own, or where their settings went', () => {
+    for (const k of ['track', 'schedule', 'workouts', 'meals', 'mealprefs', 'habits'])
+      expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();
+    expect(parseHash('#more/look')?.morePage).toBe('habits');
+    expect(parseHash('#more/trainer')?.morePage).toBe('split');
+    expect(parseHash('#more/weights')?.morePage).toBe('programme');
+    expect(PAGES.split).toBe('Change programme');
+    expect(PAGES.targets).toBeUndefined();
+    expect(PAGES.goals).toBeUndefined();
   });
   it('changes the diet type from its page, from today', () => {
     A.setDietType('pescatarian');

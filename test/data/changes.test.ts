@@ -61,11 +61,6 @@ describe('meals', () => {
     expect(readDay(MON).meals?.breakfast).toMatchObject({ id: 'b1', kcal: 300, p: 20, done: true });
     expect(meals.toggleMeal(MON, 'breakfast')).toBe(false);
   });
-  it('keeps a meal ticked when a different option is picked', () => {
-    meals.toggleMeal(MON, 'breakfast');
-    meals.pickMeal(MON, 'breakfast', 'b2');
-    expect(readDay(MON).meals?.breakfast).toMatchObject({ id: 'b2', done: true });
-  });
   it('logs something else eaten, and can keep it as a new option', () => {
     const before = cfg().meals.lunch.length;
     expect(

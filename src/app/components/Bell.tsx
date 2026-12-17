@@ -1,12 +1,14 @@
-// Feed's notifications (stage 4; a page of their own since the owner's note, 13 Dec, like Strava's): the bell on Feed's
-// top bar opens Notifications, a full page over Feed (#friends/notifications; the page is in views/Friends.tsx). Newest first: follow requests waiting
+// The bell (stage 4; a page of its own since 13 Dec, like Strava's; on every tab since 16 Dec): it opens Notifications,
+// a full page over the tab it was opened from (#friends/notifications; the page is in views/Friends.tsx). One list,
+// newest first: notices from Slancio (the Advent door), reminders already sent (2 days, kind and time only), and
+// Friends: follow requests waiting
 // (Approve or Decline there), kudos and comments on your posts from the last 2 weeks (at most 30), each with the
 // person's face, a bold title, a line and how long ago. What came since the page was last opened is shaded, and
 // opening it marks everything seen (the dot on the bell, Feed and Home goes). A tap on a request opens Friends; on
 // kudos or a comment, the post.
 import type { ReactNode } from 'react';
 import { type BellItem, friendsDot, newWords, postWords } from '../lib/social.ts';
-import { go } from '../lib/ui.ts';
+import { go, openFriends } from '../lib/ui.ts';
 import { Bell as BellIcon, Search } from './icons.tsx';
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'} ago`;
@@ -29,24 +31,24 @@ export function bellWords(x: BellItem): { what: string; sub: string } {
   return { what: 'New comment', sub: x.text ? `${x.name}${on}: “${x.text}”` : `${x.name} commented${on}` };
 }
 
-/** Set by Feed's search button: Find people opens with the keyboard up, ready to type (the owner, 13 Dec). */
+/** Set by Feed's search button: Friends opens with its search box focused, the keyboard up (13 Dec; 14 Dec). */
 let typeNext = false;
 export function takeTypeNext(): boolean {
   const t = typeNext;
   typeNext = false;
   return t;
 }
-/** The magnifying glass on Feed's top bar: Find people, ready to type. */
+/** The magnifying glass on Feed's top bar: Friends, with its search ready to type (decision 6A, 14 Dec). */
 export function FindButton(): ReactNode {
   return (
     <button
       type="button"
       className="iconbtn"
-      aria-label="Find people"
+      aria-label="Search people"
       data-opener="tb-find"
       onClick={() => {
         typeNext = true;
-        go('more', 'findpeople');
+        openFriends('following');
       }}
     >
       <Search />
@@ -54,7 +56,9 @@ export function FindButton(): ReactNode {
   );
 }
 
-/** The bell on Feed's top bar: to Notifications, with a dot (and its words) while something is new. */
+/** The bell on every tab's top bar: to Notifications, with a dot (and its words) only while something a person did is
+ *  new (a request, kudos, a comment). Reminders already came as notifications, and a dot for the Advent door would be
+ *  the kind of pull the research says to avoid (phase 2 plan, owner's choice 16 Dec). */
 export function Bell(): ReactNode {
   const dot = friendsDot();
   return (

@@ -2,7 +2,7 @@
 // chevron, the page's title in the middle, and room for one action at the end. It stays at the top as the page
 // scrolls, so the way back is always in reach.
 import type { ReactNode } from 'react';
-import { back, backTitle, closeSettings } from '../lib/ui.ts';
+import { back, backTitle } from '../lib/ui.ts';
 import { ChevronLeft } from './icons.tsx';
 
 export function NavBar({
@@ -36,18 +36,8 @@ export function NavBar({
   );
 }
 
-/** The top of Settings itself (opened from You, Phase L1): back to You, the title, and Done at the end, which closes
- *  the whole layer. */
+/** The top of Settings itself (opened from You's gear): back to You and the title. Done went (owner, 15 Dec): it did
+ *  what "‹ You" does. Escape still closes the layer. */
 export function SettingsBar(): ReactNode {
-  return (
-    <NavBar
-      title="Settings"
-      backText
-      trailing={
-        <button type="button" className="textbtn" onClick={closeSettings}>
-          Done
-        </button>
-      }
-    />
-  );
+  return <NavBar title="Settings" backText />;
 }

@@ -125,7 +125,8 @@ function PomSwitch(): ReactNode {
       onClick={() => A.setStudyPom(!on)}
     >
       <span className="lbl">
-        <span id="pom-t">25/5 breaks</span>
+        {/* Spelled out (combined review, 14 Dec): "25/5" meant nothing to a new person. */}
+        <span id="pom-t">Breaks: 25 min study, 5 min rest</span>
       </span>
       <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
     </button>

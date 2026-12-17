@@ -5,16 +5,35 @@
 // meals: an object of meal (breakfast, lunch, snack, dinner) → "HH:MM"; left out by older apps, which means none.
 // friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); left out means off. A
 // phone may have only these on, with no reminder times.
+// work (16 Dec): minutes of warning before a workout (15, 30 or 60); left out by older apps, which means off.
+// paused (phase 2, 16 Dec): true sends this phone nothing at all, the test included, until false. Left out (older
+// apps): kept as it was.
+// discreet (phase 4.2) went on 17 Dec: an older app may still send it, and it is ignored.
+// study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off. Left out: kept.
+// weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day. Left out: kept.
+//   PUT    /api/push/schedule { stamp, items: [[at, k], …] }        the person's plan schedule, replaced whole
+// items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
+// day) or 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders). stamp: when the phone worked it out (ms); an
+// older one than the stored one is refused (409), so a phone that was behind can't replace a newer schedule. Every
+// signed-in copy of the app sends it (a tick on a laptop counts); it is kept only while the person has a phone with
+// reminders, and otherwise answered 200 and dropped.
+//   GET    /api/push/sent  the bell's reminders sent in the last 2 days → { items: [{ k, a, at, title }] } (phase 2)
 //   DELETE /api/push       { endpoint }
-//   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone
+//   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone (409 if off)
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
+import { NOTES, PLAIN, studyNote, workoutNote } from '../shared/notes.ts';
 import {
+  AT_DAY,
+  AT_WORK,
   ensurePushTable,
+  forgetScheduleIfNoPhones,
+  isLead,
   isB64u,
   isFriends,
   isPhoneKey,
   isPushEndpoint,
+  isStudy,
   cleanMeals,
   readMap,
   isTz,
@@ -28,6 +47,76 @@ import {
 /** How many phones one person can have reminders on. */
 export const MAX_PHONES = 10;
 const MAX_BODY = 2048;
+/** The plan schedule: 14 days of workouts and days with something left. */
+export const MAX_SCHEDULE = 200;
+const MAX_SCHEDULE_BODY = 8192;
+/** How far ahead of the server's clock a phone's stamp may be. */
+const STAMP_AHEAD_MS = 10 * 60_000;
+
+/** PUT /api/push/schedule: the person's schedule, replaced in one batch. */
+async function putSchedule(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
+  if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
+  const b = await readBody(request, MAX_SCHEDULE_BODY);
+  if (b.tooBig) return refuse(413, 'too large', 'too large');
+  const v = b.value;
+  // A stamp from a phone whose clock is far ahead would lock out every other phone: refused (review).
+  if (
+    !isObj(v) ||
+    !Number.isSafeInteger(v.stamp) ||
+    (v.stamp as number) <= 0 ||
+    (v.stamp as number) > Date.now() + STAMP_AHEAD_MS ||
+    !Array.isArray(v.items)
+  )
+    return refuse(400, 'bad schedule', 'bad schedule');
+  const items = v.items as unknown[];
+  if (
+    items.length > MAX_SCHEDULE ||
+    !items.every(
+      (x) =>
+        Array.isArray(x) &&
+        x.length === 2 &&
+        (((x[1] === 'w' || x[1] === 'y' || x[1] === 'q' || x[1] === 'u') &&
+          typeof x[0] === 'string' &&
+          AT_WORK.test(x[0])) ||
+          ((x[1] === 'x' || x[1] === 'o' || x[1] === 'g') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
+    )
+  )
+    return refuse(400, 'bad schedule', 'bad schedule');
+  await ensurePushTable(db);
+  // No phone with reminders: nothing to send it for, so nothing is kept, and anything left from a phone that has
+  // gone is forgotten too (F3, 16 Dec).
+  if (!(await db.prepare('SELECT 1 AS n FROM push WHERE user = ? LIMIT 1').bind(user).first())) {
+    await forgetScheduleIfNoPhones(db, user);
+    return { res: json(200, { ok: true }) };
+  }
+  const was = await db.prepare('SELECT stamp FROM remind_stamp WHERE user = ?').bind(user).first<{ stamp: number }>();
+  if (was && was.stamp > (v.stamp as number)) return refuse(409, 'older schedule', 'schedule older');
+  const seen = new Set<string>(),
+    rows = (items as [string, string][]).filter(([at, k]) => !seen.has(`${at}|${k}`) && seen.add(`${at}|${k}`));
+  // Replaced only if no newer schedule landed since the check above (two devices at once: review). The batch runs as
+  // one transaction, in order, so the stamp is read before it is raised below.
+  const newer = 'EXISTS (SELECT 1 FROM remind_stamp WHERE user = ? AND stamp > ?)';
+  await db.batch([
+    db.prepare(`DELETE FROM remind WHERE user = ? AND NOT ${newer}`).bind(user, user, v.stamp),
+    ...rows.map(([at, k]) =>
+      db
+        .prepare(`INSERT OR IGNORE INTO remind (user, at, k) SELECT ?, ?, ? WHERE NOT ${newer}`)
+        .bind(user, at, k, user, v.stamp),
+    ),
+    // Never lowered, even by two uploads at once; `t` is when the server took it (the evening reminder trusts a
+    // schedule only while it is recent: push.ts).
+    db
+      .prepare(
+        `INSERT INTO remind_stamp (user, stamp, t) VALUES (?, ?, ?)
+         ON CONFLICT(user) DO UPDATE SET stamp = MAX(remind_stamp.stamp, excluded.stamp), t = excluded.t`,
+      )
+      .bind(user, v.stamp, Date.now()),
+  ]);
+  return { res: json(200, { ok: true }) };
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const timeOrNull = (v: unknown): v is string | null => v === null || (typeof v === 'string' && TIME.test(v));
@@ -60,6 +149,24 @@ export async function handlePush(
     if (!(await vapidReady(env))) return { res: json(404, { error: 'not set up' }) };
     return { res: json(200, { key: env.VAPID_PUBLIC }) };
   }
+  if (path === '/api/push/schedule' && method === 'PUT') return putSchedule(request, db, url, user);
+  // The bell (phase 2, 16 Dec): this person's reminders sent in the last 2 days, newest first. Kind and time only.
+  if (path === '/api/push/sent' && method === 'GET') {
+    if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+    await ensurePushTable(db);
+    // Older ones are erased every 15 minutes (purgeRemind), so what is here is the last 2 days.
+    const { results } = await db
+      .prepare('SELECT k, a, at FROM sent WHERE user = ? ORDER BY at DESC, k LIMIT 50')
+      .bind(user)
+      .all<{ k: string; a: string | null; at: number }>();
+    // Each with the words its notification had (src/shared/notes.ts), so the app never imports the service worker's
+    // words (the worker is a classic script and must not share a chunk with the app).
+    const items = results.map((x) => ({
+      ...x,
+      title: x.k === 'w' ? workoutNote(x.a).title : x.k === 'y' ? studyNote(x.a).title : (NOTES[x.k] ?? PLAIN).title,
+    }));
+    return { res: json(200, { items }) };
+  }
   const known =
     (path === '/api/push' && (method === 'PUT' || method === 'DELETE')) ||
     ((path === '/api/push/get' || path === '/api/push/test') && method === 'POST');
@@ -83,6 +190,10 @@ export async function handlePush(
               evening: row.evening,
               meals: cleanMeals(readMap(row.meals)) ?? {},
               friends: isFriends(row.friends) ? row.friends : '',
+              work: isLead(Number(row.work)) ? Number(row.work) : null,
+              paused: row.paused === '1',
+              weigh: row.weigh === '1',
+              study: isStudy(row.study) ? Number(row.study) : null,
             }
           : { sub: null },
       ),
@@ -92,9 +203,12 @@ export async function handlePush(
     if (overLimit(user, 'test')) return refuse(429, 'too many requests', 'rate limit');
     const row = await mine(db, user, endpoint);
     if (!row) return refuse(404, 'no reminders on this phone', 'push test unknown');
+    // Reminders switched off on this phone (17 Dec): nothing comes, the test included.
+    if (row.paused === '1') return refuse(409, 'reminders are off on this phone', 'push test paused');
     const status = await sendPush(row, 't', env);
     if (status === 404 || status === 410) {
       await db.prepare('DELETE FROM push WHERE endpoint = ? AND user = ?').bind(endpoint, user).run();
+      await forgetScheduleIfNoPhones(db, user);
       return refuse(410, 'subscription expired', 'push gone');
     }
     if (status < 200 || status >= 300) return refuse(502, 'push service refused', `push failed ${status}`);
@@ -103,22 +217,36 @@ export async function handlePush(
   if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
   if (method === 'DELETE') {
     await db.prepare('DELETE FROM push WHERE endpoint = ? AND user = ?').bind(endpoint, user).run();
+    await forgetScheduleIfNoPhones(db, user);
     return { res: json(200, { ok: true }) };
   }
   // PUT: switch reminders on (or change their times) for this phone.
   const keys = v.keys,
     meals = cleanMeals(v.meals),
-    friends = v.friends === undefined ? '' : v.friends;
+    friends = v.friends === undefined ? '' : v.friends,
+    work = v.work === undefined ? null : v.work,
+    paused = v.paused,
+    weigh = v.weigh,
+    study = v.study;
   if (
+    (paused !== undefined && typeof paused !== 'boolean') ||
+    (weigh !== undefined && typeof weigh !== 'boolean') ||
+    (study !== undefined && study !== null && study !== 0 && study !== 10) ||
     !meals ||
     !isFriends(friends) ||
+    (work !== null && !isLead(work)) ||
     !isObj(keys) ||
     !(await isPhoneKey(keys.p256dh)) ||
     !isB64u(keys.auth, 16) ||
     !isTz(v.tz) ||
     !timeOrNull(v.morning) ||
     !timeOrNull(v.evening) ||
-    (v.morning === null && v.evening === null && Object.keys(meals).length === 0 && friends === '')
+    (v.morning === null &&
+      v.evening === null &&
+      Object.keys(meals).length === 0 &&
+      friends === '' &&
+      work === null &&
+      (study === undefined || study === null))
   )
     return refuse(400, 'bad subscription', 'bad push body');
   const existing = await db
@@ -133,11 +261,17 @@ export async function handlePush(
   // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
   await db
     .prepare(
-      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, t)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused, weigh, study)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
          morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, friends = excluded.friends,
+         work = excluded.work,
+         paused = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.paused ELSE excluded.paused END,
+         weigh = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.weigh ELSE excluded.weigh END,
+         study = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.study ELSE excluded.study END,
+         y_sent = CASE WHEN push.user = excluded.user THEN push.y_sent ELSE NULL END,
+         w_sent = CASE WHEN push.user = excluded.user THEN push.w_sent ELSE NULL END,
          t = excluded.t,
          friends_sent = CASE WHEN push.user = excluded.user THEN push.friends_sent ELSE NULL END,
          meals_sent = CASE WHEN push.user = excluded.user THEN push.meals_sent ELSE NULL END,
@@ -155,7 +289,15 @@ export async function handlePush(
       v.evening,
       JSON.stringify(meals),
       friends,
+      work === null ? null : String(work),
       Date.now(),
+      paused === true ? '1' : null,
+      weigh === true ? '1' : null,
+      study === 0 || study === 10 ? String(study) : null,
+      // Left out (an older app): keep what this phone had.
+      paused === undefined ? 1 : 0,
+      weigh === undefined ? 1 : 0,
+      study === undefined ? 1 : 0,
     )
     .run();
   return { res: json(200, { ok: true }) };

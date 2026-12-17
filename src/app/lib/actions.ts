@@ -1,6 +1,8 @@
 // What a tap does: each action makes a change (in changes/) to the day on screen, then handles the screen:
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
+import { fmtDist, fmtWeight, unitsNow } from './units.ts';
+import type { Units } from '../../shared/model/types.ts';
 import type { MealPrefs, Rotation } from '../../shared/model/rotations.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
@@ -19,7 +21,7 @@ import { words } from './words.ts';
 import { isFrozen } from './dated.ts';
 import * as wp from './weekplan.ts';
 import type { BlockInput } from './weekplan.ts';
-import { appearanceOf, CLASS_ID, lookFor, SLOTN } from '../../shared/model/defaults.ts';
+import { CLASS_ID, SLOTN } from '../../shared/model/defaults.ts';
 import type {
   Cfg,
   DocName,
@@ -32,6 +34,7 @@ import type {
   SetupArea,
   Slot,
 } from '../../shared/model/types.ts';
+import type { Tint } from '../../shared/model/tint.ts';
 import { clockOf, resetClock, setClock, startClock, stopClock, unstopClock } from './clock.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
@@ -47,18 +50,34 @@ import * as exCh from './changes/exercise.ts';
 import * as own from './ownedit.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
-import { AREA_NAME } from './areas.ts';
+import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
+import { OFFER_KEY } from './remindoffer.ts';
+import { CHECK_KEY } from './checkthese.ts';
+import { cleanSetup } from '../../shared/model/validate.ts';
 import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet, FoodTag } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
 import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
-import { cfg, docNames, fingerprint, hasPlan, monthDoc, readDay, resetPlan as resetPlanDoc, snapshot } from './docs.ts';
+import {
+  allDays,
+  cfg,
+  docNames,
+  fingerprint,
+  frozenDay,
+  hasPlan,
+  monthDoc,
+  readDay,
+  setPeriodMark,
+  resetPlan as resetPlanDoc,
+  snapshot,
+} from './docs.ts';
 import { activeGym, cap, classLabel, exDone, exFor, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
 import type { Choice, Length, Place } from '../../shared/model/programmes.ts';
 import { running, runs } from './study.ts';
+import { hasAnyData } from './progress.ts';
 import {
   buzz,
   clearFail,
@@ -69,6 +88,7 @@ import {
   markFinished,
   openSheet,
   openDay,
+  openWeekPage,
   openWorkout,
   setUi,
   startRest,
@@ -342,10 +362,34 @@ export function setOff(v: Off | ''): void {
 export const togglePeriod = (): void => {
   if (!frozen()) day.togglePeriod(date());
 };
+/** Period tracking (15 Dec): one day of Body log's strip. */
+export const togglePeriodOn = (d: string): void => day.togglePeriod(d);
+/** "Period started" on a day: marks it, and gives back its Undo. Null on a day saved as it was (it can't change). */
+export function periodStarted(d: string): (() => string | undefined) | null {
+  if (frozenDay(d)) return null;
+  const was = !!readDay(d).period;
+  day.setPeriod(d, true);
+  return () => {
+    if (!was) day.setPeriod(d, false);
+    return undefined;
+  };
+}
+/** "Remove period days": every marked day, older days saved as they were included (period review, 15 Dec), with an
+ *  Undo that puts them back. */
+export function removePeriodDays(): () => string | undefined {
+  const gone = allDays().filter((d) => readDay(d).period === true);
+  for (const d of gone) setPeriodMark(d, false);
+  return () => {
+    for (const d of gone) setPeriodMark(d, true);
+    return undefined;
+  };
+}
+/** Whether any day is marked (for "Remove period days" in Settings, even with the switch off). */
+export const anyPeriodDays = (): boolean => allDays().some((d) => readDay(d).period === true);
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };
-// A box saves on leaving, which can come after the day on screen has changed (a swipe while typing), so the boxes
+// A box saves on leaving, which can come after the day on screen has changed (the week arrow while typing), so the boxes
 // pass the day they were drawn for (`d`), and the value never lands on another day.
 export const setBrisk = (v: number | null, d = date()): void => day.setBrisk(d, v);
 export const setHabitNum = (k: string, v: number | null, d = date()): void => day.setHabitNum(d, k, v);
@@ -360,17 +404,21 @@ export function logWeight(raw: string, d = date()): void {
   }
   const v = num(raw);
   if (v == null || !(v > 20 && v < 300)) {
-    fail(WEIGHT_RANGE, 'weighlog');
+    fail(weightRange(), 'weighlog');
     return;
   }
   clearFail();
   day.setWeight(d, v);
 }
 /** Saves the weigh-in sheet for day `d`: a weight between 20 and 300 kg, or says what's wrong and keeps it open. */
-const WEIGHT_RANGE = 'Enter your weight in kg: more than 20 and less than 300.';
+// In the person's units (Settings → Units, 16 Dec).
+const weightRange = (): string => {
+  const w = (kg: number): string => (unitsNow().w === 'kg' ? `${kg} kg` : fmtWeight(kg));
+  return `Enter your weight: more than ${w(20)} and less than ${w(300)}.`;
+};
 export function saveWeighIn(d: string, v: number | null): void {
   if (v == null || !(v > 20 && v < 300)) {
-    fail(WEIGHT_RANGE);
+    fail(weightRange());
     return;
   }
   day.setWeight(d, v);
@@ -843,17 +891,9 @@ export function saveExam(name: string, date: string, shown?: string): void {
   if (cfg().settings.exam !== was) goalsCh.followExam();
 }
 export const savePlan = (start: string, weeks: number): void => plan.savePlan(start, weeks);
-export const setAppearance = (a: { look: Look; matchPhone: boolean }): void => plan.setAppearance(a);
+export const setUnits = (u: Units): void => plan.setUnits(u);
+export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
-/** Phase J: door 24's "Use it now": the festive accent, in the theme already chosen, with Undo. */
-export function pickFestive(): void {
-  const s = cfg().settings;
-  undoable(['cfg'], 'Festive accent on', () =>
-    plan.setAppearance(lookFor(appearanceOf(s.look, s.matchPhone).theme, 'festive')),
-  );
-}
-/** Phase J: Settings' "Seasonal fun" switch (Today's seasonal card and the Advent calendar). */
-export const toggleSeasonal = (): void => plan.toggleShow('seasonal');
 export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
 
 /* ----- Phase L2: the short set-up and each area's own ----- */
@@ -868,18 +908,32 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     return false;
   }
   clearFail();
-  const undo = guarded(back, ['cfg']);
-  toast(`${AREA_NAME[area]} is set up`, () => {
-    const m = undo();
-    // The card comes back: the focus goes to its heading, not to the page (L2 r1 #3).
-    if (m === undefined) focusWhenDrawn(`#su-${area}`);
-    return m;
-  });
+  const undo = guarded(back, ['cfg']),
+    // The next area still to set up, as Today's card lists them (follow-ups, 14 Dec): offered on the message, so it is
+    // one tap away; you stay on the tab just set up. After the last one of a first run (nothing logged yet), all is
+    // set up; an area switched on again later just says so (review N2).
+    next = SETUP_AREAS.find((x) => needsSetup(x));
+  toast(
+    next || hasAnyData() ? `${AREA_NAME[area]} is set up` : 'All set up',
+    () => {
+      const m = undo();
+      // The card comes back: the focus goes to its heading, not to the page (L2 r1 #3).
+      if (m === undefined) focusWhenDrawn(`#su-${area}`);
+      return m;
+    },
+    undefined,
+    next ? { label: `Set up ${setupName(next)}`, run: () => goSetUp(next) } : undefined,
+  );
   return true;
 }
+/** Opens where an area is set up: its tab, or Plan week for Your week. */
+export const goSetUp = (area: SetupArea): void =>
+  area === 'planner' ? openWeekPage('planweek') : go(area === 'exercise' ? 'gym' : area === 'study' ? 'study' : 'food');
 /** Settings → What you track: an area on or off (the three tabs through what is tracked, Planner through its own
  *  switch). */
 export function setArea(a: SetupArea, v: boolean): void {
+  // A first run's flag left over with nothing left to set up (review): an area switched on now gets its card.
+  if (v && cleanSetup(cfg().settings.setup).flow && !SETUP_AREAS.some((x) => needsSetup(x))) plan.endFlow();
   if (a === 'exercise') plan.setTrack({ train: v });
   else if (a === 'study') plan.setTrack({ study: v });
   // Diet on again logs food as it did before (MyFitnessPal stays MyFitnessPal).
@@ -895,7 +949,9 @@ export function hideSetupNudge(): void {
   undoable(['cfg'], 'Hidden. The set-up stays on each tab', plan.hideSetupNudge);
 }
 /** The name shown on You. */
-export const setName = (raw: string): void => plan.setName(raw);
+export const setName = (first: string, last = ''): void => plan.setName(first, last);
+export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
+export const setFestive = (on: boolean): void => plan.setFestive(on);
 /** Settings → Diet: the diet type, from today, with Undo. The ideas follow it. */
 export function setDietType(d: Diet): void {
   const r = setDiet(cfg(), d, today());
@@ -1257,7 +1313,7 @@ export function logCardio(
     return false;
   }
   if ((o.mins != null && !(o.mins >= 1 && o.mins <= 1440)) || (o.km != null && !(o.km > 0 && o.km <= 500))) {
-    fail('Enter minutes from 1 to 1440 and km up to 500.');
+    fail(`Enter minutes from 1 to 1440 and a distance up to ${fmtDist(500)}.`);
     return false;
   }
   if (o.at && !cleanTime(o.at)) {
@@ -1273,3 +1329,17 @@ export function logCardio(
   if (r.ok && !was) buzz(TICK_BUZZ);
   return finish(r, was ? 'Saved' : 'Ticked off');
 }
+
+/** The reminder offer's "No thanks" (16 Dec): hidden for good, on every phone, with Undo. */
+export function noRemindOffer(): void {
+  undoable(['cfg'], 'Hidden', () => {
+    goalsCh.dismissKey(OFFER_KEY, 'no');
+  });
+}
+/** First run phase 2: Today's check of a plan's old defaults, "These are right" (with Undo). */
+export function checkedDefaults(sig: string): void {
+  undoable(['cfg'], 'Hidden', () => {
+    goalsCh.dismissKey(CHECK_KEY, sig);
+  });
+}
+export const setWeighDays = (days: number[]): void => plan.setWeighDays(days);

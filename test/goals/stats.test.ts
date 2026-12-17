@@ -81,10 +81,14 @@ describe('Today reminders', () => {
     expect(reminders('2026-11-18', true).map((r) => r.k)).toEqual(['start', 'meas', 'photo']);
     expect(reminders('2026-11-18', false).map((r) => r.k)).toEqual(['meas', 'photo']);
   });
-  it(`asks for measurements again ${MEASURE_EVERY} days after the last ones`, () => {
-    useDocs({}, bodyOn, log([{ d: MON, waist: 70, hips: 95 }], [MON]));
-    expect(reminders('2026-11-29', false).map((r) => r.k)).toEqual([]);
-    expect(reminders('2026-11-30', false)).toEqual([{ k: 'meas', first: false }]);
+  it(`asks for measurements again ${MEASURE_EVERY} days after the last ones, on a weigh-in day (16 Dec)`, () => {
+    useDocs({}, bodyOn, log([{ d: MON, waist: 70, hips: 95 }], ['2026-12-01']));
+    expect(reminders('2026-12-13', false).map((r) => r.k)).toEqual([]);
+    // 28 days on is a Monday, one of the plan's weigh-in days (Mon, Wed, Fri).
+    expect(reminders('2026-12-14', false)).toEqual([{ k: 'meas', first: false }]);
+    // Tuesday isn't a weigh-in day: it waits for Wednesday.
+    expect(reminders('2026-12-15', false)).toEqual([]);
+    expect(reminders('2026-12-16', false)).toEqual([{ k: 'meas', first: false }]);
   });
   it("shows the plan's check-in cards for their weeks until dismissed", () => {
     const card = { k: 'wk4', from: 4, to: 5, title: 'Check in', text: '', list: [], go: '' as const };

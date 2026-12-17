@@ -2,14 +2,22 @@
 // each study plan's card with its progress in its own unit, its exams and what isn't planned yet, today's study with a
 // way to log time, hours by week (all plans or one, over a range) and hours by subject. Study tracks time, not content.
 import { useEffect, useState, type ReactNode } from 'react';
-import { addD, hm, today } from '../../shared/model/dates.ts';
+import { addD, dayFull, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { MAX_PLANS } from '../../shared/model/studyplans.ts';
-import { bySubject } from '../lib/study.ts';
+import { bySubject, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
 import { shortHm } from '../lib/words.ts';
-import { readDay } from '../lib/docs.ts';
+import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
-import { hoursByWeek, planCards, shadeClass, studyItems, type StudyItem, targetText } from '../lib/studyview.ts';
+import {
+  hoursByWeek,
+  paceText,
+  planCards,
+  shadeClass,
+  studyItems,
+  type StudyItem,
+  targetText,
+} from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
 import { weekStats } from '../lib/dated.ts';
@@ -28,8 +36,8 @@ const RANGES: { v: Range; l: string }[] = [
   { v: 'all', l: 'All' },
 ];
 
-/** A study row of today: the plan's name in its shade, and what was studied or is planned. Ticking and the "···" act as
- *  on Today (the day on show is today: see Study). */
+/** A study row of today: the plan's name in its shade, and what was studied or is planned. Ticked here, with its "···"
+ *  menu (Today's day plan opens this tab for today's study: option A, 16 Dec). */
 function StudyRow({ it }: { it: StudyItem }): ReactNode {
   const x = it.x,
     area = it.plan ? shadeClass(it.plan) : 'study';
@@ -117,7 +125,9 @@ function Plans(): ReactNode {
                 {c.exams.map((e) => (
                   <li key={e.id}>
                     <b>{e.label}</b>
-                    <small className="num">{e.text}</small>
+                    <small className="num">
+                      {[e.text, paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
+                    </small>
                   </li>
                 ))}
               </ul>
@@ -190,6 +200,80 @@ function HoursByWeek(): ReactNode {
   );
 }
 
+/** This week by day (combined review, 14 Dec): a bar a day, and how much a day the rest of the week needs. */
+function ThisWeek(): ReactNode {
+  const t = today(),
+    ws = wkStart(t),
+    st = weekStats(t),
+    target = Math.round(st.studyTarget * 60),
+    days = Array.from({ length: 7 }, (_, i) => addD(ws, i)),
+    left = days.filter((d) => d >= t && !readDay(d).off).length,
+    need = target > st.study && left > 0 ? Math.ceil((target - st.study) / left / 5) * 5 : 0,
+    top = Math.max(1, ...days.map((d) => studyOn(d)), target / 7);
+  if (target <= 0) return null;
+  return (
+    <section className="tsec" aria-labelledby="sw-h">
+      <div className="secth">
+        <h2 id="sw-h">This week</h2>
+        <span className="cnt num">
+          {hm(st.study)} of {hm(target)}
+        </span>
+      </div>
+      <div className="surf">
+        <p className="pwline num">
+          {st.study >= target ? 'Done for the week' : need ? `Need ${hm(need)} a day to get there` : 'No days left'}
+        </p>
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ol className="sweek" role="list">
+          {days.map((d) => {
+            const m = studyOn(d);
+            return (
+              <li key={d} className={d === t ? 'today' : d > t ? 'future' : ''}>
+                <span className="plot" aria-hidden="true">
+                  <b style={{ height: `${Math.round((m / top) * 64)}px` }} />
+                </span>
+                <span className="pd" aria-hidden="true">
+                  {dayName(dow(d)).slice(0, 1)}
+                </span>
+                <span className="sr">
+                  {dayFull(dow(d))}: {m ? hm(m) : d > t ? 'still to come' : 'none'}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+/** The last three days with study (combined review, 14 Dec), newest first: the day and how long. */
+function Recent(): ReactNode {
+  const days = allDays()
+    .filter((d) => d <= today() && studyOn(d) > 0)
+    .slice(-3)
+    .reverse();
+  if (!days.length) return null;
+  return (
+    <section className="tsec" aria-labelledby="sr-h">
+      <div className="secth">
+        <h2 id="sr-h">Recent</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {days.map((d) => (
+          <li key={d} className="row">
+            <span className="lbl">
+              <span className="what">{fmtD(d)}</span>
+            </span>
+            <span className="val num">{hm(studyOn(d))}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function Study(): ReactNode {
   const t = today(),
     rec = readDay(t),
@@ -226,6 +310,8 @@ export function Study(): ReactNode {
           )}
         </ul>
       </section>
+      <ThisWeek />
+      <Recent />
       <HoursByWeek />
       {subs.some((x) => x.sub) ? (
         <section className="tsec" aria-labelledby="sj-h">

@@ -53,7 +53,7 @@ const WIN: Record<string, (x: Target) => string> = {
   class: (x) => `${cap(words(x.done))} of ${words(x.of)} ${x.of === 1 ? classNoun() : classesNoun()} done.`,
   study: (x) => `${hm(x.done)} of study banked.`,
   protein: (x) => `Protein on target on ${words(x.done)} ${x.done === 1 ? 'day' : 'days'}.`,
-  brisk: (x) => `${x.done} brisk minutes.`,
+  brisk: (x) => `${x.done} activity minutes.`,
 };
 const TIP: Record<string, string> = {
   lifts: 'Pick the days for next week’s workouts now, so they have a slot.',
@@ -62,6 +62,12 @@ const TIP: Record<string, string> = {
   protein: 'Add a protein snack you like to your plan, for the days that fall short.',
   brisk: 'A 20-minute walk after lunch on two days covers most of it.',
 };
+/** Next week's advice for a week (combined review, 14 Dec): the tip for its weakest target that fell short, or null. */
+export function nextWeekTip(d: string): string | null {
+  const sc = weekScore(d);
+  const worst = sc ? [...sc.parts].sort((a, b) => ratio(a) - ratio(b)).find((x) => ratio(x) < 1) : null;
+  return worst ? (TIP[worst.k] ?? null) : null;
+}
 /**
  * The week's review, shown on Today from Sunday at 5pm to the end of Monday, until it's marked read: the week's score,
  * one win (the best-kept target) and one tip (for the weakest, if any fell short). Null at other times, for a week

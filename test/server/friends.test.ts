@@ -205,6 +205,10 @@ describe('the friend switches on a phone', () => {
 });
 
 describe('what is sent, and to whom', () => {
+  // Friends notifications are quiet from 22:00 to 07:00 (16 Dec): these run at midday, whatever the real clock says.
+  beforeEach(async () => {
+    await at('2026-12-14T12:00:00Z');
+  });
   it('a follow request: "fr" to the person asked, on each phone with requests on, and nothing else in it', async () => {
     await four();
     await phone(SAM, 'r', 1);
@@ -324,6 +328,10 @@ describe('the bell', () => {
 });
 
 describe('review r1', () => {
+  // Friends notifications are quiet from 22:00 to 07:00 (16 Dec): these run at midday, whatever the real clock says.
+  beforeEach(async () => {
+    await at('2026-12-14T12:00:00Z');
+  });
   const bell = async (who: Who) => j(await api(who, '/api/social/activity'));
   it('something that came after the bell was loaded stays new, and the mark never goes back', async () => {
     await at('2026-12-14T09:00:00Z');

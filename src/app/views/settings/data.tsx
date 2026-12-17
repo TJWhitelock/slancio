@@ -22,7 +22,7 @@ const SHEETS: { k: A.CsvKind; l: string }[] = [
 export function Data(): ReactNode {
   return (
     <>
-      <NavBar title="Backup and export" />
+      <NavBar title="Backup, export and delete" />
       <section className="group acctnote" aria-label="Your account">
         <SyncNote />
         {account ? <small>Signed in as {shownAccount()}</small> : null}

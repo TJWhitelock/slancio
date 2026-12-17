@@ -19,7 +19,7 @@ async function open(browser: Browser, baseURL: string, user: string, at?: [numbe
   // 12:00 reading block, gym at 18:00 and study at 19:30.
   if (at) await page.clock.setFixedTime(monday(at[0], at[1]));
   await page.goto('/');
-  const welcome = page.getByText('Import a profile file');
+  const welcome = page.getByText('I was sent a profile file');
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
@@ -58,7 +58,8 @@ test('late in the day, the top card says what is still open, one thing at a time
   await hadIdea(page); // past day one
   // An exam date, so the top card has its fullest set of lines.
   await openSettings(page);
-  await page.getByRole('button', { name: /^Targets and dates/ }).click();
+  // The exam is on Study's Plans and exams (Targets and dates went on 14 Dec).
+  await page.getByRole('button', { name: /^Study/ }).click();
   const exam = new Date(monday(12, 0).getTime() + 40 * 864e5);
   await setExamDate(
     page,

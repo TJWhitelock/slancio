@@ -1,0 +1,452 @@
+// First run phase 1 (owner's decisions, 15 Dec 16:29; Fable's first-run review): straight after About you, one set-up
+// flow through the areas chosen, in the order Exercise → Nutrition → Study → Your week, then a last look at the week.
+// There is no Later. Every question starts unanswered (a draft held here, never written to the plan) and Next says
+// what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
+// area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
+// up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
+import { unitsNow } from './units.ts';
+import type { Allergen } from '../../shared/model/meals.ts';
+import type { Diet } from '../../shared/model/prefs.ts';
+import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
+import { SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
+import type { SetupArea } from '../../shared/model/types.ts';
+import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
+import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
+import * as exCh from './changes/exercise.ts';
+import * as A from './actions.ts';
+import { areaOn, needsSetup, setupOf } from './areas.ts';
+import * as plan from './changes/plan.ts';
+import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpStudy } from './changes/setup.ts';
+import { commit } from './changes/dated.ts';
+import type { Outcome } from './changes/outcome.ts';
+import { cfg, snapshot } from './docs.ts';
+import { emit } from './events.ts';
+import { freshIdeas } from './ideas.ts';
+import { IDEAS_READ_ONLY, loadIdeaPrefs, saveIdeaPrefs } from './mealweek.ts';
+import { type Activity, type Aim, type Suggested, suggestTargets } from './setup.ts';
+import { go } from './ui.ts';
+import { daysFor, type WeighFreq } from './weighins.ts';
+
+/** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
+ *  the areas before it chose. */
+export const FLOW: readonly SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
+/** The areas chosen, in the flow's order. */
+export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a));
+/** A new plan still being set up by its first run: an area chosen and not set up yet. An area switched on later is
+ *  set up with its card instead (`flow` is only set by a first run). */
+export const inFlow = (): boolean => !!setupOf().flow && FLOW.some((a) => needsSetup(a));
+/** Every area set up (or dropped): the flow is over, and the plan stops being a first run's. */
+function settle(): void {
+  if (setupOf().flow && !FLOW.some((a) => needsSetup(a))) {
+    plan.endFlow();
+    if (started) last = true;
+  }
+}
+/** The first area still to set up, or null. */
+export const flowAt = (): SetupArea | null => FLOW.find((a) => needsSetup(a)) ?? null;
+
+/* ---------- where the flow is ---------- */
+// An area opened again from Back or from the last look, and whether the last look is showing. In memory only: after a
+// reload the flow carries on at the first area still to set up, or Today once all are.
+let editing: SetupArea | null = null,
+  last = false,
+  started = false;
+/** What the flow shows now: an area, the last look, or nothing (Today). */
+export function flowView(): SetupArea | 'last' | null {
+  if (editing && areaOn(editing)) return editing;
+  if (inFlow()) {
+    started = true;
+    return flowAt();
+  }
+  return last ? 'last' : null;
+}
+/** The area before the one shown, for Back (never About you: the Friends profile is already saved). */
+export function backFrom(area: SetupArea): SetupArea | null {
+  const all = flowAreas(),
+    i = all.indexOf(area),
+    prev = i > 0 ? (all[i - 1] ?? null) : null;
+  // Only to an area answered since the app opened: its answers are still here to change (review: after a reload, an
+  // empty form for an area already saved would have to be answered again).
+  return prev && drafts[prev] ? prev : null;
+}
+export function openArea(area: SetupArea): void {
+  editing = area;
+  emit();
+}
+/** The last look's "Go to Today". */
+export function finishFlow(): void {
+  editing = null;
+  last = false;
+  started = false;
+  go('today');
+  emit();
+}
+export function _resetFlowForTest(): void {
+  editing = null;
+  last = false;
+  started = false;
+  drafts = {};
+}
+
+/* ---------- drafts: the answers so far, kept while the app is open ---------- */
+export type Place = 'gym' | 'home' | 'both';
+export interface ExDraft {
+  lifts: number | null;
+  place: Place | null;
+  level: Answers['level'] | null;
+  /** What the person wants from lifting (16 Dec: asked in set-up, as Train asks it): it sets reps and weekly sets. */
+  aim?: Answers['aim'] | null;
+  /** "Extra glute work" (16 Dec): off unless switched on. */
+  glutes?: boolean;
+  split: SplitKey | 'own' | null;
+  steps: 'yes' | 'no' | null;
+  stepGoal: number | null;
+}
+export interface DietDraft {
+  diet: Diet | null;
+  /** null: not answered; []: None. */
+  allergens: Allergen[] | null;
+  food: 'meals' | 'mfp' | null;
+  targets: 'calc' | 'own' | 'none' | null;
+  age: number | null;
+  /** In cm and kg, whichever units were typed (owner, 16 Dec: ft/in and st/lb too). */
+  height: number | null;
+  weight: number | null;
+  hUnit?: 'cm' | 'ft';
+  wUnit?: 'kg' | 'st';
+  /** The imperial boxes as typed (so a box never changes under the person while they type). */
+  ft?: number | null;
+  inch?: number | null;
+  st?: number | null;
+  lb?: number | null;
+  activity: Activity | null;
+  aim: Aim | null;
+  kcal: number | null;
+  protein: number | null;
+  /** Weigh-ins (16 Dec): how often, asked with nothing picked, and the day for once a week. */
+  weigh?: Exclude<WeighFreq, 'custom'> | null;
+  weighDays?: number[];
+}
+export interface StudyDraft {
+  name: string;
+  target: 'daily' | 'weekly' | null;
+  hours: number | null;
+  mins: number | null;
+  days: number[];
+  examName: string;
+  exam: string;
+}
+export interface WeekDraft {
+  wake: string;
+  bed: string;
+  works: boolean | null;
+  work: WorkHours;
+  gymDays: number[];
+  gymTime: string;
+  gymMins: number | null;
+}
+export const exDraft = (): ExDraft => ({
+  lifts: null,
+  place: null,
+  level: null,
+  aim: null,
+  split: null,
+  steps: null,
+  stepGoal: null,
+});
+/** Feet and inches, or stone and pounds, as cm and kg (null until something is typed). */
+export function fromFeet(ft: number | null | undefined, inch: number | null | undefined): number | null {
+  const v = (ft ?? 0) * 30.48 + (inch ?? 0) * 2.54;
+  return v > 0 ? Math.round(v * 10) / 10 : null;
+}
+export function fromStone(st: number | null | undefined, lb: number | null | undefined): number | null {
+  const v = ((st ?? 0) * 14 + (lb ?? 0)) * 0.45359237;
+  return v > 0 ? Math.round(v * 10) / 10 : null;
+}
+export const dietDraft = (): DietDraft => ({
+  diet: null,
+  allergens: null,
+  food: null,
+  targets: null,
+  age: null,
+  height: null,
+  weight: null,
+  activity: null,
+  aim: null,
+  kcal: null,
+  protein: null,
+});
+export const studyDraft = (): StudyDraft => ({
+  name: '',
+  target: null,
+  hours: null,
+  mins: null,
+  days: [],
+  examName: '',
+  exam: '',
+});
+export const weekDraft = (): WeekDraft => ({
+  wake: '',
+  bed: '',
+  works: null,
+  work: fromBlocks({}),
+  gymDays: [],
+  gymTime: '',
+  gymMins: null,
+});
+interface Drafts {
+  exercise?: ExDraft;
+  diet?: DietDraft;
+  study?: StudyDraft;
+  planner?: WeekDraft;
+}
+let drafts: Drafts = {};
+export const draftOf = <K extends SetupArea>(k: K): NonNullable<Drafts[K]> =>
+  (drafts[k] ??
+    (k === 'exercise'
+      ? exDraft()
+      : k === 'diet'
+        ? dietDraft()
+        : k === 'study'
+          ? studyDraft()
+          : weekDraft())) as NonNullable<Drafts[K]>;
+export function keepDraft<K extends SetupArea>(k: K, d: NonNullable<Drafts[K]>): void {
+  drafts = { ...drafts, [k]: d };
+}
+
+/* ---------- Exercise ---------- */
+/** The trainer's answers for the step so far (the split cards are built from them). */
+export const trainerOf = (d: ExDraft): Answers =>
+  cleanAnswers({
+    ...(cfg().trainer ?? {}),
+    days: d.lifts ?? 3,
+    level: d.level ?? 'some',
+    ...(d.aim ? { aim: d.aim } : {}),
+    glutes: d.glutes === true,
+    // "Both" trains with the gym's equipment (the home versions are a swap away on each exercise).
+    place: d.place === 'home' ? 'home' : 'gym',
+  });
+/** The split suggested for the answers so far (null until workouts, place and experience are answered, or for one
+ *  workout a week, which has no ready-made split). */
+export function suggested(d: ExDraft): SplitKey | null {
+  return splitChoices(d)[0] ?? null;
+}
+/** Every ready-made split for the workouts asked for, the suggestion first (owner, 16 Dec: at 3 a week he wanted Push,
+ *  pull, legs as well as Full body 3); none a new lifter shouldn't start with, besides the suggestion itself. */
+export function splitChoices(d: ExDraft): SplitKey[] {
+  if (!d.lifts || !d.place || !d.level || d.lifts < 1 || d.lifts > 6) return [];
+  const all = splitsForDays(d.lifts, d.level);
+  return all.filter((k, i) => i === 0 || !(d.level === 'new' && SPLITS[k].notNew));
+}
+export function exProblem(d: ExDraft): string | null {
+  if (!d.lifts) return 'Choose how many workouts a week';
+  if (!d.place) return 'Choose where you train';
+  if (!d.level) return 'Choose your experience';
+  if (!d.aim) return 'Choose what you want from training';
+  if (!d.split || (d.split !== 'own' && !splitChoices(d).includes(d.split))) return 'Choose a split or build your own';
+  if (d.steps === 'yes' && !d.stepGoal) return 'Choose a daily step goal';
+  return null;
+}
+/** The ready-made split "I'll build my own" starts from (owner, 15 Dec: start from the suggestion): the suggested one
+ *  (Full body 1 for one workout a week, 16 Dec). */
+const ownBase = (d: ExDraft): SplitKey => suggested(d) ?? 'fb3';
+/** As many days as workouts asked for (review, 15 Dec): cut, or made up by repeating the split's days in turn ("Full
+ *  body 3" alternates two sessions over three days, so a third day is "Full body A (2)"), each with a key of its own. */
+export function ownDays(days: readonly OwnDay[], n: number): OwnDay[] {
+  if (!days.length) return [];
+  return Array.from({ length: n }, (_, i) => {
+    const d = days[i % days.length] as OwnDay,
+      round = Math.floor(i / days.length);
+    return {
+      ...d,
+      key: `own${i + 1}`,
+      name: round ? `${d.name} (${round + 1})` : d.name,
+      items: d.items.map((x) => ({ ...x })),
+    };
+  });
+}
+function saveExercise(d: ExDraft): Outcome {
+  const base = answersNow(),
+    tr = trainerOf(d),
+    split = d.split === 'own' ? ownBase(d) : d.split;
+  const o = setUpExercise({
+    ...base,
+    lifts: d.lifts ?? 0,
+    trainer: tr,
+    split,
+    steps: d.steps === 'yes' ? (d.stepGoal ?? 0) : 0,
+    className: '',
+    classes: 0,
+  });
+  if (!o.ok || d.split !== 'own' || !split) return o;
+  // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
+  // Exercise (the own-split editor always starts from a ready-made split).
+  const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place, glutes: tr.glutes === true });
+  return exCh.chooseSplit({ id: 'own', own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) } });
+}
+
+/* ---------- Nutrition ---------- */
+/** The calculator's result for the answers so far, from the sex given in About you; null until it can work it out. */
+export function calcResult(d: DietDraft): Suggested | null {
+  const sex = cfg().settings.sex;
+  if (!sex || !d.age || !d.height || !d.weight || !d.activity || !d.aim) return null;
+  return suggestTargets({ sex, age: d.age, height: d.height, weight: d.weight, activity: d.activity, aim: d.aim });
+}
+export function dietProblem(d: DietDraft): string | null {
+  if (!d.diet) return 'Choose what you eat';
+  if (!d.allergens) return 'Choose your allergies, or None';
+  // Never skipped quietly: suggestions would offer what someone is allergic to.
+  if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) return IDEAS_READ_ONLY;
+  if (!d.food) return 'Choose how you log food';
+  if (!d.targets) return 'Choose your daily targets';
+  if (d.targets === 'own' && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
+    return 'Enter your calories and protein';
+  if (d.targets === 'calc') {
+    if (!d.age || !d.height || !d.weight) return 'Enter your age, height and weight';
+    if (d.age < 18) return 'The calculator is for adults. Enter your own numbers or choose No targets';
+    if (d.age > 100) return 'Check your age';
+    if (!d.activity) return 'Choose how active you are';
+    if (!d.aim) return 'Choose your aim';
+    if (!calcResult(d)) return 'Check your height and weight';
+  }
+  if (!d.weigh) return 'Choose how often you weigh in';
+  return null;
+}
+function saveDiet(d: DietDraft): Outcome {
+  const base = answersNow(),
+    r = d.targets === 'calc' ? calcResult(d) : null,
+    t =
+      d.targets === 'own'
+        ? { kcal: d.kcal ?? 0, protein: d.protein ?? 0, carbs: 0, fat: 0, fibre: 0 }
+        : r
+          ? { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, fibre: r.fibre }
+          : { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 };
+  // Weigh-ins on a chosen day (16 Dec): weight tracking on for every day or once a week; never leaves no weigh-in days.
+  if (d.weigh && d.weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
+  // Settings → Units (16 Dec), filled in from the units picked for height and weight here.
+  if (d.targets === 'calc' && (d.hUnit || d.wUnit)) {
+    const u = unitsNow();
+    plan.setUnits({ ...u, ...(d.hUnit ? { h: d.hUnit } : {}), ...(d.wUnit ? { w: d.wUnit } : {}) });
+  }
+  const o = setUpDiet({
+    ...base,
+    ...t,
+    weighDays: d.weigh ? (d.weighDays ?? daysFor(d.weigh)) : base.weighDays,
+    ...(d.diet ? { diet: d.diet } : {}),
+    track: { ...base.track, food: d.food ?? 'meals', kcal: d.targets !== 'none' },
+  });
+  if (!o.ok) return o;
+  // The allergies, as Meal preferences keeps them: suggestions never offer what has them.
+  const { prefs, readOnly } = loadIdeaPrefs(cfg()),
+    al = [...(d.allergens ?? [])];
+  if (!readOnly && JSON.stringify(prefs.allergens) !== JSON.stringify(al)) {
+    commit(saveIdeaPrefs(cfg(), { ...prefs, allergens: al }));
+    freshIdeas();
+  }
+  return o;
+}
+
+/* ---------- Study ---------- */
+export function studyProblem(d: StudyDraft): string | null {
+  if (!d.name.trim()) return 'Enter what you are studying for';
+  if (!d.target) return 'Choose a daily or weekly target';
+  if (d.target === 'weekly' && !(d.hours && d.hours > 0)) return 'Enter your study time a week';
+  if (d.target === 'daily') {
+    if (!(d.mins && d.mins > 0)) return 'Enter your study time a day';
+    if (!d.days.length) return 'Choose the days you study';
+  }
+  return null;
+}
+function saveStudy(d: StudyDraft): Outcome {
+  const base = answersNow();
+  return setUpStudy({
+    ...base,
+    planName: d.name,
+    studyTarget: d.target ?? 'weekly',
+    studyHours: d.hours ?? 0,
+    dailyMins: d.mins ?? 0,
+    studyDays: d.days,
+    exam: d.exam,
+    examName: d.exam ? d.examName : '',
+    moreExams: [],
+  });
+}
+
+/* ---------- Your week ---------- */
+export function weekProblem(d: WeekDraft, gym: boolean): string | null {
+  if (!d.wake) return 'Choose when you wake up';
+  if (!d.bed) return 'Choose when you go to bed';
+  if (d.works === null) return 'Choose whether you work set hours';
+  if (d.works) {
+    const w = cleanWork(d.work);
+    if (!w || (w.mode === 'same' && !w.week.some(Boolean))) return 'Add your work hours';
+    const p = workProblem(w);
+    if (p) return p;
+  }
+  if (gym) {
+    if (!d.gymDays.length) return 'Choose the days you could go to the gym';
+    if (!d.gymTime) return 'Choose your gym times';
+    if (!d.gymMins) return 'Choose how long a session is';
+  }
+  return null;
+}
+function saveWeek(d: WeekDraft): Outcome {
+  return setUpPlanner({
+    wake: d.wake,
+    bed: d.bed,
+    workDays: [],
+    workStart: '',
+    workEnd: '',
+    gymDays: d.gymDays,
+    gymWeekday: d.gymTime,
+    gymWeekend: d.gymTime,
+    gymMins: d.gymMins ?? 0,
+    work: d.works ? d.work : fromBlocks({}),
+  });
+}
+
+/* ---------- Next and Don't plan ---------- */
+type AnyDraft = ExDraft | DietDraft | StudyDraft | WeekDraft;
+/** What is missing from an area's answers, or null when Next can save them. */
+export function problemOf(area: SetupArea, d: AnyDraft): string | null {
+  if (area === 'exercise') return exProblem(d as ExDraft);
+  if (area === 'diet') return dietProblem(d as DietDraft);
+  if (area === 'study') return studyProblem(d as StudyDraft);
+  return weekProblem(d as WeekDraft, areaOn('exercise'));
+}
+/** Next: saves an area's answers (all of it, or none if a part is refused) and moves on. Returns what is missing or
+ *  why it couldn't be saved, or null. */
+export function saveArea(area: SetupArea, d: AnyDraft): string | null {
+  const bad = problemOf(area, d);
+  if (bad) return bad;
+  const back = snapshot(['cfg']),
+    o =
+      area === 'exercise'
+        ? saveExercise(d as ExDraft)
+        : area === 'diet'
+          ? saveDiet(d as DietDraft)
+          : area === 'study'
+            ? saveStudy(d as StudyDraft)
+            : saveWeek(d as WeekDraft);
+  if (!o.ok) {
+    back();
+    return o.problem;
+  }
+  keepDraft(area, d as never);
+  if (editing === area) editing = null;
+  // The last area saved: the last look, before Today.
+  settle();
+  if (started && !inFlow()) last = true;
+  emit();
+  return null;
+}
+/** More than one area is left: one can be dropped (at least one stays). */
+export const canDrop = (): boolean => flowAreas().length > 1;
+/** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. */
+export function dropArea(area: SetupArea): void {
+  if (!canDrop()) return;
+  A.setArea(area, false);
+  if (editing === area) editing = null;
+  settle();
+  emit();
+}

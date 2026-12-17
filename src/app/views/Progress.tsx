@@ -1,12 +1,14 @@
 import { type ReactNode, useState } from 'react';
-import { addD, fmtD, fmtS, hm, num, stlb, today } from '../../shared/model/dates.ts';
+import type { Pt } from '../lib/stats.ts';
+import { cmFrom, fmtLen, fmtWeight, kgText, lenAxis, unitsNow, weightAxis } from '../lib/units.ts';
+import { addD, diffD, DN, fmtD, fmtS, hm, num, pd, stlb, today } from '../../shared/model/dates.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
 import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
-import { body, cfg, readDay } from '../lib/docs.ts';
+import { body, cfg, frozenDay, readDay } from '../lib/docs.ts';
 import { savedWeeks } from '../lib/rewards.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
-import { hasAnyData, liftTrends, rolling7, sinceFirst, summary } from '../lib/progress.ts';
+import { hasAnyData, liftTrends, rolling7, sinceFirst, summary, weeklyTrend } from '../lib/progress.ts';
 import {
   briskByWeek,
   change,
@@ -27,6 +29,8 @@ import { BarChart, GHOST_WEEKS, Ghost, LineChart, NumberTiles, type NumTile } fr
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 import { InfoButton } from '../components/sheets/about.tsx';
+import { cycleNow, lastCycleWeight, periodOn } from '../lib/period.ts';
+import { toast } from '../lib/ui.ts';
 
 // Phase L1: Progress is no longer a tab. Its parts moved: the week view to You's Week review (Week.tsx), the lifts to
 // Exercise (LiftsSection), the food by week to Diet (MacroSection), and the rest to Trends (#you/trends), opened from
@@ -52,8 +56,8 @@ const RANGES: { v: Range; l: string }[] = [
   { v: 'all', l: 'All' },
 ];
 
-/** A tiny trend line for one lift (no axes; the numbers beside it carry the meaning). */
-function Spark({ pts }: { pts: number[] }): ReactNode {
+/** A tiny trend line for one lift (no axes; the numbers beside it carry the meaning). Also Nutrition's Body card. */
+export function Spark({ pts }: { pts: number[] }): ReactNode {
   if (pts.length < 2) return <span className="spark" aria-hidden="true" />;
   const lo = Math.min(...pts),
     hi = Math.max(...pts),
@@ -101,7 +105,13 @@ function FirstWeek(): ReactNode {
             }
           >
             {tr.weight ? (
-              <LineChart label="Example" series={[{ pts: GHOST_WEIGHT }]} unit=" kg" fmtX={() => ''} minSpan={2} />
+              <LineChart
+                label="Example"
+                series={[{ pts: GHOST_WEIGHT }]}
+                unit={weightAxis('kg').unit}
+                fmtX={() => ''}
+                minSpan={2}
+              />
             ) : (
               <BarChart label="Example" items={GHOST_WEEKS} unit="" />
             )}
@@ -157,9 +167,15 @@ const RANGE_CNT: Record<Range, string> = { '1m': 'Last month', '3m': 'Last 3 mon
 function aboutTrends(tr: Shown): string[] {
   return [
     'Targets count only the days you’ve been on the plan.',
-    tr.weight ? 'Weight trend: dots are weigh-ins; the line is the seven-day average, which is what counts.' : '',
-    tr.body ? 'Waist and hips: the change since your first measurement, in cm.' : '',
-    tr.habits ? 'Brisk minutes: the dashed line is your weekly target, for a healthy heart.' : '',
+    tr.weight
+      ? `Weight trend: dots are weigh-ins; the line is the seven-day average${weeklyTrend(today()) ? ', or with weigh-ins about once a week the average of your last 4' : ''}, which is what counts.`
+      : '',
+    tr.body
+      ? `Waist and hips: the change since your first measurement, in ${unitsNow().m === 'in' ? 'inches' : 'cm'}.`
+      : '',
+    tr.habits
+      ? 'Activity minutes (brisk walking and cardio): the dashed line is your weekly target, for a healthy heart.'
+      : '',
   ].filter(Boolean);
 }
 
@@ -175,6 +191,12 @@ function Stats(): ReactNode {
     tg = targets(from, t);
   const { dots: wd } = weightSeries(from, t),
     r7 = rolling7(from, t),
+    // Period days on the weight chart (15 Dec): only with period tracking on.
+    // Each day as its switch was then, so a later change never redraws the past.
+    per = Array.from({ length: diffD(t, from) + 1 }, (_, i) => i).filter(
+      (i) => readDay(addD(from, i)).period === true && periodOn(addD(from, i)),
+    ),
+    lcw = periodOn(t) ? lastCycleWeight(t) : null,
     sf = sinceFirst(from, t),
     lifts = liftTrends(from, t),
     // Each week's score (the owner, 14 Dec), in place of days on plan: the weeks with something to aim at.
@@ -227,10 +249,18 @@ function Stats(): ReactNode {
             area: 'eat',
           },
         ]),
-    ...(on.habits ? [tile('brisk', 'Brisk minutes', String(tot.brisk), tot.brisk, tg.brisk, 'move')] : []),
+    ...(on.habits || on.train
+      ? [tile('brisk', 'Activity minutes', String(tot.brisk), tot.brisk, tg.brisk, 'move')]
+      : []),
     { k: 'ticks', l: 'Ticked off', v: String(tot.ticks), area: 'plan' },
   ];
-  const wch = r7.length > 1 ? change(r7[0]?.y, r7[r7.length - 1]?.y, ' kg') : null;
+  // In the person's units (Settings → Units, 16 Dec): the chart in kg, stone or pounds, a change in kg or pounds.
+  const wax = weightAxis(),
+    cax = weightAxis(unitsNow().w === 'st' ? 'lb' : unitsNow().w),
+    lax = lenAxis(),
+    wch = r7.length > 1 ? change(cax.of(r7[0]?.y ?? 0), cax.of(r7[r7.length - 1]?.y ?? 0), cax.unit) : null,
+    inW = (pts: Pt[]): Pt[] => pts.map((p) => ({ ...p, y: wax.of(p.y) })),
+    inL = (pts: Pt[]): Pt[] => pts.map((p) => ({ ...p, y: lax.of(p.y) }));
   return (
     <>
       {s.goal ? (
@@ -255,13 +285,23 @@ function Stats(): ReactNode {
       {on.weight ? (
         <Sec id="wt-h" title="Weight trend" cnt={wch} action={<LogBody />}>
           {r7.length ? (
-            <LineChart
-              label="Weight trend"
-              series={[{ pts: wd, dots: true }, { pts: r7 }]}
-              unit=" kg"
-              fmtX={fx}
-              minSpan={4}
-            />
+            <>
+              <LineChart
+                label="Weight trend"
+                series={[{ pts: inW(wd), dots: true }, { pts: inW(r7) }]}
+                unit={wax.unit}
+                fmtX={fx}
+                minSpan={4}
+                marks={per}
+                markName="period day"
+              />
+              {per.length ? (
+                <small className="legend">
+                  <span className="hatch" aria-hidden="true" /> Period days
+                </small>
+              ) : null}
+              {lcw ? <small className="num">Same cycle day last cycle: {fmtWeight(lcw.was)}</small> : null}
+            </>
           ) : (
             <Empty>Weigh-ins in this period show here.</Empty>
           )}
@@ -274,10 +314,10 @@ function Stats(): ReactNode {
               <LineChart
                 label="Waist and hips, change since week 1"
                 series={[
-                  { name: 'Waist', pts: sf.waist, color: 'var(--plan)' },
-                  { name: 'Hips', pts: sf.hips, color: 'var(--move)', dash: true },
+                  { name: 'Waist', pts: inL(sf.waist), color: 'var(--plan)' },
+                  { name: 'Hips', pts: inL(sf.hips), color: 'var(--move)', dash: true },
                 ]}
-                unit=" cm"
+                unit={lax.unit}
                 fmtX={fx}
                 minSpan={2}
               />
@@ -314,9 +354,9 @@ function Stats(): ReactNode {
                   return (
                     <tr key={k}>
                       <td>{k === 'waist' ? 'Waist' : 'Hips'}</td>
-                      <td className="r">{a}</td>
-                      <td className="r">{b}</td>
-                      <td className="r">{(ch > 0 ? '+' : '') + ch} cm</td>
+                      <td className="r">{lax.of(a)}</td>
+                      <td className="r">{lax.of(b)}</td>
+                      <td className="r">{(ch > 0 ? '+' : ch < 0 ? '−' : '') + fmtLen(Math.abs(ch))}</td>
                     </tr>
                   );
                 })}
@@ -345,17 +385,85 @@ function Stats(): ReactNode {
       {/* An area whose tab is hidden (switched off) keeps its chart here while it has data (the owner's rule, I-int r4;
           L1 r1b #2): the lifts and the food by week live on their tabs otherwise. */}
       {!tr.train && on.train ? <LiftsSection trends /> : null}
-      {tr.food === 'off' && on.food ? <MacroSection trends /> : null}
+      {/* The food by week is here since 14 Dec (Nutrition keeps today and this week). */}
+      {on.food ? <MacroSection trends /> : null}
       {on.habits ? (
-        <Sec id="bb-h" title="Brisk minutes by week">
+        <Sec id="bb-h" title="Activity minutes by week">
           {bb.some((x) => x.v > 0) ? (
-            <BarChart label="Brisk minutes by week" items={bb} unit=" min" target={s.brisk} />
+            <BarChart label="Activity minutes by week" items={bb} unit=" min" target={s.brisk} />
           ) : (
-            <Empty>Brisk minutes in this period show here.</Empty>
+            <Empty>Activity minutes in this period show here.</Empty>
           )}
         </Sec>
       ) : null}
     </>
+  );
+}
+
+/** Period tracking's one home (15 Dec, Fable's first version): "Period started" for the day chosen above, the two
+ *  weeks up to it to tap, and the cycle day from your own dates. Nothing on Today, no reminders, no advice. */
+function PeriodCard({ d }: { d: string }): ReactNode {
+  const rec = readDay(d),
+    c = cycleNow(d),
+    days = Array.from({ length: 14 }, (_, i) => addD(d, i - 13));
+  return (
+    <section className="tsec" aria-labelledby="per-h">
+      <div className="secth">
+        <h2 id="per-h">Period</h2>
+      </div>
+      <div className="surf">
+        {c?.day ? (
+          <p className="m0">
+            <b>Day {c.day}</b>
+            {c.length ? <small> · {c.length} days between your last two starts</small> : null}
+          </p>
+        ) : null}
+        {rec.period || frozenDay(d) ? null : (
+          <button
+            type="button"
+            className="btn tonal"
+            onClick={() => {
+              const undo = A.periodStarted(d);
+              if (undo) toast(`Period started on ${fmtD(d)}`, undo);
+            }}
+          >
+            Period started
+          </button>
+        )}
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ul className="pdays" role="list" aria-label="Period days, the two weeks to the day chosen">
+          {days.map((x) => {
+            const on = !!readDay(x).period,
+              // A day saved as it was can't change (period review): shown, but not a button that does nothing.
+              still = frozenDay(x);
+            return (
+              <li key={x}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={still ? `${fmtD(x)}, saved as it was` : fmtD(x)}
+                  aria-disabled={still || undefined}
+                  className={`${on ? 'on' : ''}${still ? ' still' : ''}`.trim()}
+                  onClick={() => {
+                    if (!still) A.togglePeriodOn(x);
+                  }}
+                >
+                  <small aria-hidden="true">{DN[pd(x).getDay()]?.[0]}</small>
+                  <b aria-hidden="true">{pd(x).getDate()}</b>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <button
+          type="button"
+          className="btn text sm self-start"
+          onClick={() => toast('Period days removed', A.removePeriodDays())}
+        >
+          Remove period days
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -367,34 +475,57 @@ export function BodyLog(): ReactNode {
     b = body(),
     wa = weeklyAvg('0000', '9999').slice(-6).reverse();
   const [waist, setWaist] = useState(''),
-    [hips, setHips] = useState('');
+    [hips, setHips] = useState(''),
+    wu = unitsNow().w,
+    mu = unitsNow().m;
   const blank = { f: '', h: '', b: '', v: '', n: '' };
   const [bl, setBl] = useState(blank);
   return (
     <>
       <NavBar title="Body log" />
       <DayStrip />
+      {periodOn() ? <PeriodCard d={d} /> : null}
       {tr.weight ? (
         <section className="tsec">
           <div className="secth">
             <h2>Weight</h2>
           </div>
           <div className="surf">
-            {/* biome-ignore lint/a11y/noLabelWithoutControl: NumField renders the input inside this label */}
-            <label className="f">
-              Weight on {fmtD(d)} (kg)
-              <SaveOnLeave
-                hideLabel
-                type="number"
-                key={`wb${d}`}
-                value={rec.w}
-                onCommit={(v) => A.logWeight(String(v ?? ''), d)}
-                label={`Weight on ${fmtD(d)} in kg`}
-                step="0.1"
-              />
-            </label>
+            {/* In the person's units (Settings → Units, 16 Dec): kg or pounds in the box; stone and pounds in the
+                weigh-in sheet, which has a box for each. */}
+            {wu === 'st' ? (
+              <div className="row">
+                <span className="lbl">
+                  <span className="what">Weight on {fmtD(d)}</span>
+                </span>
+                <span className="val num">{rec.w ? fmtWeight(rec.w) : 'Not logged'}</span>
+                <button
+                  type="button"
+                  className="btn tonal sm"
+                  aria-haspopup="dialog"
+                  aria-label={`${rec.w ? 'Change' : 'Log'} the weight on ${fmtD(d)}`}
+                  onClick={() => openSheet({ k: 'weigh', d })}
+                >
+                  {rec.w ? 'Change' : 'Weigh in'}
+                </button>
+              </div>
+            ) : (
+              // biome-ignore lint/a11y/noLabelWithoutControl: NumField renders the input inside this label
+              <label className="f">
+                Weight on {fmtD(d)} ({wu})
+                <SaveOnLeave
+                  hideLabel
+                  type="number"
+                  key={`wb${d}${wu}`}
+                  value={rec.w == null ? undefined : wu === 'lb' ? weightAxis('lb').of(rec.w) : rec.w}
+                  onCommit={(v) => A.logWeight(kgText(v, wu), d)}
+                  label={`Weight on ${fmtD(d)} in ${wu}`}
+                  step="0.1"
+                />
+              </label>
+            )}
             <FormError at="weighlog" />
-            {rec.w ? (
+            {rec.w && wu === 'kg' ? (
               <small className="num">
                 {rec.w} kg is {stlb(rec.w)}
               </small>
@@ -412,7 +543,7 @@ export function BodyLog(): ReactNode {
                   {wa.map((x) => (
                     <tr key={x.d}>
                       <td>{fmtS(x.d)}</td>
-                      <td className="r">{x.v.toFixed(1)} kg</td>
+                      <td className="r">{fmtWeight(x.v)}</td>
                       <td className="r">{x.n}</td>
                     </tr>
                   ))}
@@ -431,15 +562,15 @@ export function BodyLog(): ReactNode {
           </div>
           <div className="surf">
             <div className="grid2">
-              <Input type="number" label="Waist (cm)" value={waist} onChange={setWaist} step="0.5" />
-              <Input type="number" label="Hips (cm)" value={hips} onChange={setHips} step="0.5" />
+              <Input type="number" label={`Waist (${mu})`} value={waist} onChange={setWaist} step="0.5" />
+              <Input type="number" label={`Hips (${mu})`} value={hips} onChange={setHips} step="0.5" />
             </div>
             <FormError at="meas" />
             <button
               type="button"
               className="btn tonal"
               onClick={() => {
-                if (A.addMeasure(num(waist), num(hips))) {
+                if (A.addMeasure(cmFrom(mu, num(waist)), cmFrom(mu, num(hips)))) {
                   setWaist('');
                   setHips('');
                 }
@@ -466,8 +597,8 @@ export function BodyLog(): ReactNode {
                     .map((x) => (
                       <tr key={x.d}>
                         <td>{fmtS(x.d)}</td>
-                        <td className="r">{x.waist ?? '–'}</td>
-                        <td className="r">{x.hips ?? '–'}</td>
+                        <td className="r">{x.waist != null ? fmtLen(x.waist) : '–'}</td>
+                        <td className="r">{x.hips != null ? fmtLen(x.hips) : '–'}</td>
                         <td className="r">
                           <button
                             type="button"
@@ -619,7 +750,7 @@ export function Trends(): ReactNode {
 /** Exercise's progress (Phase L1, from Progress's Trends): each lift's best set over its range (a month, three, all),
  *  with its line and the change since its first session. On Trends (`trends`) when Exercise's tab is hidden, over
  *  Trends' own range. */
-export function LiftsSection({ trends = false }: { trends?: boolean }): ReactNode {
+export function LiftsSection({ trends = false, max = 6 }: { trends?: boolean; max?: number }): ReactNode {
   const t = today(),
     range = trends ? ui.range : ui.areaRange;
   // About today, so only with today on show (the tab is always on today; the past-figures test draws other days).
@@ -634,7 +765,7 @@ export function LiftsSection({ trends = false }: { trends?: boolean }): ReactNod
         <>
           {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
           <ul className="lifts" role="list">
-            {(showAll ? lifts : lifts.slice(0, 6)).map((l) => (
+            {(showAll ? lifts : lifts.slice(0, max)).map((l) => (
               <li key={l.id}>
                 <span className="ln">{l.name}</span>
                 <Spark pts={l.pts} />
@@ -655,7 +786,7 @@ export function LiftsSection({ trends = false }: { trends?: boolean }): ReactNod
               </li>
             ))}
           </ul>
-          {lifts.length > 6 ? (
+          {lifts.length > max ? (
             <RowLink expanded={showAll} onClick={() => toggleOpen('pg-lifts', showAll)}>
               {showAll ? 'Show fewer' : `See all ${lifts.length} exercises`}
             </RowLink>

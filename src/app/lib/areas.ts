@@ -15,6 +15,8 @@ export const AREA_NAME: Record<SetupArea, string> = {
   diet: 'Nutrition',
   planner: 'Planner',
 };
+/** An area as its "Set up …" button names it: Planner is "Your week" (first-run review, 14 Dec). */
+export const setupName = (area: SetupArea): string => (area === 'planner' ? 'Your week' : AREA_NAME[area]);
 /** The area a tab belongs to (Today belongs to none). */
 export const areaOfTab = (tab: TabName): SetupArea | null =>
   tab === 'gym' ? 'exercise' : tab === 'study' ? 'study' : tab === 'food' ? 'diet' : null;
@@ -35,8 +37,15 @@ export const needsSetup = (area: SetupArea, c: Cfg = cfg()): boolean =>
 /** The areas Today nudges about: on, not set up yet, and the nudge not hidden. */
 export const toFinish = (c: Cfg = cfg()): SetupArea[] =>
   setupOf(c).nudge ? SETUP_AREAS.filter((a) => needsSetup(a, c)) : [];
-/** The name the person gave, or '' (You then shows the account). */
+/** The first name the person gave, or '' (You then shows the account): what Today's greeting says. */
 export const displayName = (c: Cfg = cfg()): string => cleanName(c.settings.name);
+/** The first and last name as given on About you (15 Dec), or the first alone, or ''. A plan made before the last
+ *  name was kept (no `lastName` at all) takes it from the Friends name when that is "{first} {last}" (`profile`). */
+export function fullName(c: Cfg = cfg(), profile?: string): string {
+  const first = cleanName(c.settings.name);
+  if (c.settings.lastName === undefined && first && profile?.startsWith(`${first} `)) return cleanName(profile);
+  return [first, cleanName(c.settings.lastName)].filter(Boolean).join(' ');
+}
 /** The letter on the button that opens You: the name's first, else the account's (Phase L2), or '' for an icon. */
 export function initialOf(name: string, account: string): string {
   const ch = [...(name || account)][0] ?? '';

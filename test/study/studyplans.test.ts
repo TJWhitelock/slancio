@@ -19,7 +19,6 @@ import {
   pomMinutes,
   logStart,
   placeSession,
-  sessionText,
   studiedText,
   windowFor,
   type Window,
@@ -500,9 +499,6 @@ describe('logging study: blocks are windows, sessions keep their real times', ()
       done: true,
       p: 'pe',
     });
-    expect(sessionText(x?.label ?? '', x?.s ?? '', x?.e ?? '', x?.mins ?? 0)).toBe(
-      'Practice Exam · 21:10–21:55 · 45 min',
-    );
     expect(P.studyByPlan(MON)).toEqual({ pe: 45 });
     // It shows on the day's timeline at its time.
     expect(studyOn(MON)).toBe(45);

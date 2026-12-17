@@ -125,7 +125,7 @@ describe('choosing a split', () => {
   });
   it('never saves over an exercise plan from a newer version of the app', () => {
     const c = base();
-    c.exercise = { v: 2, future: true };
+    c.exercise = { v: 3, future: true };
     expect(chooseSplit(c, { id: 'fb2' }, D(9))).toMatchObject({
       ok: false,
       problem: expect.stringMatching(/newer version/),
@@ -238,8 +238,8 @@ describe('validation', () => {
     expect(cleanCfg({ ...c, exercise: 'nope' }).exercise).toBeUndefined();
   });
   it('keeps another version as it is (never downgraded), unless it is far too big to be one', () => {
-    expect(cleanCfg({ ...base(), exercise: { v: 2, x: [1] } }).exercise).toEqual({ v: 2, x: [1] });
-    expect(cleanCfg({ ...base(), exercise: { v: 2, x: 'y'.repeat(70_000) } }).exercise).toBeUndefined();
+    expect(cleanCfg({ ...base(), exercise: { v: 3, x: [1] } }).exercise).toEqual({ v: 3, x: [1] });
+    expect(cleanCfg({ ...base(), exercise: { v: 3, x: 'y'.repeat(70_000) } }).exercise).toBeUndefined();
   });
   it('a split choice needs a known split and a Monday', () => {
     const p = cleanExercise({ v: 1, split: { id: 'ul4', from: D(2), weekdays: [1, 1, 9] } }) as ExercisePlan;
@@ -303,9 +303,9 @@ describe('sync', () => {
   });
   it('another version on the other device is kept as it is', () => {
     const theirs = base();
-    theirs.exercise = { v: 2, future: true };
+    theirs.exercise = { v: 3, future: true };
     const mine = ok(saveCardio(base(), TENK(), D(1)));
-    expect(mergePlan(mine, theirs, D(9)).exercise).toEqual({ v: 2, future: true });
+    expect(mergePlan(mine, theirs, D(9)).exercise).toEqual({ v: 3, future: true });
   });
 });
 

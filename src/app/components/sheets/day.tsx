@@ -1,5 +1,7 @@
 // Sheets for the day on screen: a day off, a schedule row's menu, a schedule block or an extra, and adding things.
 // Moving a workout or study is in plan.tsx.
+import { unitsNow } from '../../lib/units.ts';
+import { WeightInput } from '../UnitInputs.tsx';
 import { useState, type ReactNode } from 'react';
 import { addD, dayFull, dow, fmtD, hm, num, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID, KINDS, OFFS } from '../../../shared/model/defaults.ts';
@@ -9,10 +11,10 @@ import { templateOn } from '../../lib/history.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
-import { isFrozen, planOn, trackingOn } from '../../lib/dated.ts';
+import { isFrozen, trackingOn } from '../../lib/dated.ts';
 import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
-import { ChoiceField, TimeField } from '../pickers.tsx';
+import { ChoiceField, TimeField, TimeWheelsField } from '../pickers.tsx';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone, KindSelect } from './parts.tsx';
 
@@ -69,15 +71,13 @@ export function AddSheet(): ReactNode {
 
 /**
  * "This day" (combined review, 14 Dec), from Today's top bar: what was under the habits (editing this weekday for every
- * week, the day off, and the period switch when it is on), so the day's screen is the day only.
+ * week and the day off; period days moved to Body log, 15 Dec), so the day's screen is the day only.
  */
 export function DaySheet(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
     // A day saved as it was (review r1 M2): only the weekday to edit, as its day off and period can't change.
-    saved = isFrozen(d),
-    // The rows the day showed (I-int r3): a period switch turned off later stays on the days that had it.
-    sh = planOn(d).settings.show;
+    saved = isFrozen(d);
   return (
     <SheetPage title={fmtD(d)} done>
       {saved ? <p className="m0 hsub">Saved as it was</p> : null}
@@ -105,14 +105,6 @@ export function DaySheet(): ReactNode {
             haspopup
             onClick={() => openSheet({ k: 'dayOff' })}
           />
-        )}
-        {saved || sh.period === false ? null : (
-          <button type="button" className="row rowb" role="switch" aria-checked={!!rec.period} onClick={A.togglePeriod}>
-            <span className="lbl">
-              <span className="what">On my period</span>
-            </span>
-            <span className={`switch${rec.period ? ' on' : ''}`} aria-hidden="true" />
-          </button>
         )}
       </div>
     </SheetPage>
@@ -512,25 +504,28 @@ export function BodySheet(): ReactNode {
 /** The morning weigh-in for day `d`: one box, started from that day's weight or the last one logged, with steps of
  *  0.1 kg. Used from Today and Progress. */
 export function WeighSheet({ d }: { d: string }): ReactNode {
-  const cur = readDay(d).w;
-  const [v, setV] = useState(() => {
-    const start = cur ?? lastWeight(d);
-    return start != null ? String(start) : '';
-  });
-  const x = num(v);
+  const cur = readDay(d).w,
+    u = unitsNow().w;
+  // Held in kg; the boxes are in the person's units (Settings → Units, 16 Dec).
+  const [kg, setKg] = useState<number | null>(() => cur ?? lastWeight(d) ?? null);
+  const stepBy = u === 'kg' ? 0.1 : 0.5 / 2.20462262,
+    stepWord = u === 'kg' ? '0.1 kg' : '½ lb';
   const step = (n: number): void => {
-    if (x != null) setV((Math.round((x + n) * 10) / 10).toFixed(1));
+    if (kg != null) setKg(Math.round((kg + n) * 100) / 100);
   };
   return (
-    <SheetPage title="Morning weigh-in" save={{ l: 'Save', on: () => A.saveWeighIn(d, x) }}>
+    <SheetPage
+      title="Morning weigh-in"
+      save={{ l: 'Save', on: () => A.saveWeighIn(d, kg == null ? null : Math.round(kg * 10) / 10) }}
+    >
       <small>{fmtD(d)}</small>
-      <Input label="Weight in kg" type="number" step="0.1" mode="decimal" value={v} onChange={setV} />
+      <WeightInput kg={kg} onChange={setKg} label="Weight" />
       <div className="btns fill">
-        <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(-0.1)}>
-          −0.1 kg
+        <button type="button" className="btn tonal" disabled={kg == null} onClick={() => step(-stepBy)}>
+          −{stepWord}
         </button>
-        <button type="button" className="btn tonal" disabled={x == null} onClick={() => step(0.1)}>
-          +0.1 kg
+        <button type="button" className="btn tonal" disabled={kg == null} onClick={() => step(stepBy)}>
+          +{stepWord}
         </button>
       </div>
       {cur != null ? (
@@ -548,7 +543,7 @@ function WhenBody({ what, at }: { what: When; at: string }): ReactNode {
   const [v, setV] = useState(at);
   return (
     <>
-      <TimeField label="Time" value={v} onChange={setV} />
+      <TimeWheelsField label="Time" value={v} onChange={setV} />
       <small>Its row moves to this time. Nothing else changes.</small>
       <button
         type="button"

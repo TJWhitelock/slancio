@@ -123,12 +123,18 @@ export function LineChart({
   fmtX,
   label,
   minSpan = 0,
+  marks = [],
+  markName = '',
 }: {
   series: Series[];
   unit: string;
   fmtX: (x: number) => string;
   label: string;
   minSpan?: number;
+  /** Days to mark behind the lines (period days, 15 Dec): hatched bands, not colour alone, and named in the hidden
+   *  table as `markName`. */
+  marks?: number[];
+  markName?: string;
 }): ReactNode {
   const [tip, setTip] = useState<Tip | null>(null);
   const pts = series.flatMap((s) => s.pts);
@@ -184,13 +190,49 @@ export function LineChart({
   });
   // Screen readers get the summary series (the 7-day average, say) rather than every single dot, when there is one.
   const told = series.some((s) => !s.dots) ? series.filter((s) => !s.dots) : series;
+  const marked = new Set(marks);
   const rows = told.flatMap((s) =>
-    s.pts.map((p): [string, string] => [fmtX(p.x) + (s.name ? ` ${s.name}` : ''), `${p.y}${unit}`]),
+    s.pts.map((p): [string, string] => [
+      fmtX(p.x) + (s.name ? ` ${s.name}` : '') + (marked.has(p.x) && markName ? `, ${markName}` : ''),
+      `${p.y}${unit}`,
+    ]),
   );
+  // Runs of marked days as bands, each at least 6 units wide so a day or two still shows.
+  const runs: [number, number][] = [];
+  for (const x of [...marked].filter((m) => m >= x0 && m <= x1).sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1];
+    if (last && x === last[1] + 1) last[1] = x;
+    else runs.push([x, x]);
+  }
   return (
     <Frame sc={sc} xl={xl} tip={tip} label={label} rows={rows}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: tapping the empty chart closes the pop-up; screen readers get the same values from the hidden table in Frame */}
       <rect x="0" y="0" width={VW} height={VH} fill="transparent" className="dismiss" onClick={() => setTip(null)} />
+      {runs.length ? (
+        <>
+          <defs>
+            <pattern id="markhatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="var(--ink-3)" strokeWidth="1.5" />
+            </pattern>
+          </defs>
+          {runs.map(([a, b]) => {
+            const l = xAt(a),
+              r = xAt(b),
+              w = Math.max(6, r - l);
+            return (
+              <rect
+                key={a}
+                className="markband"
+                x={(l + r) / 2 - w / 2}
+                y={PT}
+                width={w}
+                height={VH - PT - PB}
+                fill="url(#markhatch)"
+              />
+            );
+          })}
+        </>
+      ) : null}
       {series.map((s, si) =>
         s.dots ? (
           <g key={si}>

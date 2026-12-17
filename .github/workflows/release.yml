@@ -1,4 +1,5 @@
-# Release: build once, record how it was built (signed provenance), check that record, and hand that exact
+# Release: build the package, run every test on this commit (each browser-test part checked to have tested the
+# very files packaged), then record how it was built (signed provenance), check that record, and hand that exact
 # package to Octopus Deploy. Octopus deploys it to staging, then to production when you promote it.
 # Runs after every push to main, or by hand.
 #
@@ -18,14 +19,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    name: Build, test and attest
+    name: Build and test
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
-      id-token: write
-      attestations: write
-      artifact-metadata: write
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +58,6 @@ jobs:
             npm run lint
             npm run build
             npm test
-            npx playwright test
             npx wrangler deploy --dry-run --outdir dist-worker
             sha256sum dist-worker/index.js
             # Everything the deploy needs, and nothing else: the built site and Worker, the config with
@@ -67,6 +65,90 @@ jobs:
             # locked package list (deploy/), and the script Octopus runs.
             tar -czf slancio-build.tgz dist dist-worker wrangler.jsonc package.json deploy/package.json deploy/package-lock.json deploy/.npmrc \
               scripts/deploy-config.ts scripts/octopus-deploy.sh
+      # Not attested yet: only once every part of the browser test has passed on this commit (attest, below).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slancio-build-candidate
+          path: slancio-build.tgz
+          # A re-run of attest after a day needs a fresh run of the whole workflow.
+          retention-days: 1
+
+  # The whole browser test, on this same commit, split into four parts on four machines at once (every test still
+  # runs, each part with its own server and database). Nothing is attested, or reaches Octopus, unless every part
+  # passed (attest).
+  e2e:
+    name: Browser test (part ${{ matrix.part }} of 4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the Dev Container tool (locked versions, no install scripts)
+        run: scripts/install-devcontainer-cli.sh
+      - name: Check the dev-base image is a signed build from its own workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh attestation verify "oci://$(sed -n 's/^FROM //p' .devcontainer/Dockerfile)"
+          --repo TJWhitelock/dev-base --signer-workflow TJWhitelock/dev-base/.github/workflows/build-image.yml
+          --source-ref refs/heads/main --deny-self-hosted-runners
+      - name: Build the Dev Container and run this part of the browser test inside it
+        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
+        with:
+          push: never
+          runCmd: |
+            set -euo pipefail
+            npm run build
+            # A fingerprint of every built file, so attest can check this part tested exactly the packaged files.
+            (cd dist && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > dist.sha256 && test -s dist.sha256
+            npx playwright test --shard=${{ matrix.part }}/4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-sha256-part-${{ matrix.part }}
+          path: dist.sha256
+          retention-days: 1
+
+  # Signs the package's provenance only when it was built AND every part of the browser test passed on this commit,
+  # and only after checking each part tested exactly the files that were packaged (the same fingerprint). So an
+  # attested package is always a tested one.
+  attest:
+    name: Attest the tested package
+    needs: [build, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: slancio-build-candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-sha256-part-*
+          path: parts
+      - name: Check every part of the browser test ran on the files that were packaged
+        run: |
+          set -euo pipefail
+          # The fingerprint of the site as it is inside the package itself.
+          mkdir packaged && tar -xzf slancio-build.tgz -C packaged dist
+          (cd packaged/dist && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > dist.sha256 && test -s dist.sha256
+          test "$(find parts -name dist.sha256 | wc -l)" -eq 4
+          for f in parts/*/dist.sha256; do cmp dist.sha256 "$f"; done
+          echo "All four parts tested the packaged files."
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: slancio-build.tgz
@@ -78,7 +160,8 @@ jobs:
 
   publish:
     name: Hand the release to Octopus
-    needs: build
+    # Only the package attested above: built, and tested by every part of the browser test, on this commit.
+    needs: attest
     # Skipped until Octopus is set up and the OCTOPUS_READY repository variable is set to true.
     # Until then every push to main is still built, tested and attested; it just isn't handed on.
     if: vars.OCTOPUS_READY == 'true'

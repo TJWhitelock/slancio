@@ -4,6 +4,7 @@
 // sessions a week, fixed sessions, the legs rules). Sessions are ticked off on Exercise and the day pages (CardioTicks),
 // with an optional time or distance: runs live in Strava, so nothing is timed here. Every change applies from today,
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
+import { fmtDist, inDist } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
 import { dayFull, DN, dow, hm, today } from '../../../shared/model/dates.ts';
 import {
@@ -58,7 +59,7 @@ export const perWeekLabel = (p: CardioPlan): string => {
 /** A session's name with its distance when it has one: "10 km long run", "Intervals", "Spin class". */
 export function sessionTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km'>): string {
   const n = sessionName(s);
-  return s.km && s.act !== 'class' ? `${s.km} km ${lower(n)}` : n;
+  return s.km && s.act !== 'class' ? `${fmtDist(s.km)} ${lower(n)}` : n;
 }
 /** "3 runs a week, plus spin": the plan in one line (fixed classes said apart). */
 export function planTitle(p: CardioPlan): string {
@@ -76,14 +77,14 @@ export function fixedText(p: CardioPlan): string {
   const order = (d: number): number => (d + 6) % 7;
   return [...p.fixed]
     .sort((a, b) => order(a.day) - order(b.day))
-    .map((s) => `${DN[s.day]} ${s.km && s.act !== 'class' ? `${s.km} km` : lower(sessionName(s))}`)
+    .map((s) => `${DN[s.day]} ${s.km && s.act !== 'class' ? fmtDist(s.km) : lower(sessionName(s))}`)
     .join(', ');
 }
 
 /** A planned session's second line: what to do, then fixed or suggested, the big-jump and same-day notes. */
 function sessionSub(s: Planned, done: boolean): string {
   return [
-    s.desc,
+    inDist(s.desc),
     s.fixed ? 'your fixed day' : 'suggested',
     s.easier ? 'easier week' : '',
     done ? 'done' : '',
@@ -171,7 +172,7 @@ export function CardioPlanPage(): ReactNode {
   const cal = plan ? cardioCalendar(plan) : null,
     week = cardioWeekOf(t),
     cards = cardioCardsNow(t),
-    km = Math.round(week?.totals.km ?? 0),
+    km = week?.totals.km ?? 0,
     mins = week?.totals.mins ?? 0;
   const save = (next: CardioPlan, msg: string): void => {
     A.saveCardioPlan(next, msg);
@@ -187,7 +188,7 @@ export function CardioPlanPage(): ReactNode {
         <p className="hsub">
           {`${cal?.cadence ?? p.cadence} weeks building, then 1 easier week, and repeat.`}
           {week?.easier ? ' This is an easier week.' : ''}
-          {km ? ` About ${km} km this week.` : mins ? ` About ${hm(mins)} this week.` : ''}
+          {km >= 0.5 ? ` About ${fmtDist(km)} this week.` : mins ? ` About ${hm(mins)} this week.` : ''}
         </p>
       </section>
       <section className="sgroup" aria-labelledby="cp-week">
@@ -330,7 +331,7 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
   const logText = (id: string): string => {
     const l = logs.find((x) => x.id === id);
     return l
-      ? [l.mins ? `${l.mins} min` : '', l.km ? `${l.km} km` : '', l.at ? `at ${l.at}` : ''].filter(Boolean).join(', ')
+      ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ? `at ${l.at}` : ''].filter(Boolean).join(', ')
       : '';
   };
   return (
@@ -349,7 +350,7 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
               <span className="lbl">
                 <span className="what">{name}</span>
                 <small>
-                  {[s.desc, got, on ? 'done' : later ? 'planned' : 'not ticked'].filter(Boolean).join(' · ')}
+                  {[inDist(s.desc), got, on ? 'done' : later ? 'planned' : 'not ticked'].filter(Boolean).join(' · ')}
                 </small>
               </span>
             </li>
@@ -358,7 +359,7 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
               key={`${s.date}:${s.id}`}
               on={on}
               label={name}
-              sub={[s.desc, got].filter(Boolean).join(' · ')}
+              sub={[inDist(s.desc), got].filter(Boolean).join(' · ')}
               onTap={() => A.toggleCardio(d, { id: s.id, act: s.act, type: s.type })}
               onMenu={() => openSheet({ k: 'cardioLog', d, id: s.id })}
               menuLabel={`Time and distance: ${name}`}

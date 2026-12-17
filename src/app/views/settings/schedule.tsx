@@ -10,6 +10,7 @@ import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { weekRows } from '../../lib/weekplan.ts';
 import { words } from '../../lib/words.ts';
 import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { workValue } from './work.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { ChevronRight, Copy, Dumbbell, Plus } from '../../components/icons.tsx';
 import { isWorkBlock, readWork } from '../../../shared/model/work.ts';
@@ -52,6 +53,10 @@ export function Schedule(): ReactNode {
     <>
       <NavBar title="Your week" />
       {train ? <p className="m0 hsub">{checkLine(check)}</p> : null}
+      {/* One "Your week" page (combined review, 14 Dec): work hours, then each day's wake, bed, gym and class. */}
+      <div className="list group">
+        <RowBtn title="Work" value={workValue()} chevron opener="page-work" onClick={() => go('more', 'work')} />
+      </div>
       <section className="sgroup" aria-labelledby="wk-h">
         <h2 className="over" id="wk-h">
           Every week

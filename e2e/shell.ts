@@ -50,13 +50,22 @@ export async function weighToday(page: Page): Promise<void> {
     .locator('#sheet')
     .getByRole('button', { name: /^Weigh-in/ })
     .click();
-  await expect(page.locator('#sheet').getByLabel('Weight in kg')).toBeVisible();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Morning weigh-in' })).toBeVisible();
 }
 /** Opens Settings: the You tab, then the gear in its top bar (You's Settings row in Phase L1). */
 export async function openSettings(page: Page): Promise<void> {
   await openYou(page);
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Settings' })).toBeVisible();
+}
+/** Friends settings (owner, 17 Dec): a row on Settings, no longer a gear on Friends. */
+export async function openFriendsSettings(page: Page): Promise<void> {
+  await openSettings(page);
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Friends\b/ })
+    .click();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Friends settings' })).toBeVisible();
 }
 /** Trends (the charts that were Progress's), a page of You since Phase L1. */
 export async function toTrends(page: Page): Promise<void> {
@@ -75,6 +84,9 @@ export async function toWeekReview(page: Page): Promise<void> {
     .getByRole('button', { name: /^Week review/ })
     .click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Week review' })).toBeVisible();
+  // On a Monday or Tuesday the row opens last week (combined review, 14 Dec): this helper is for this week's.
+  const back = page.getByRole('button', { name: 'Back to this week' });
+  if (await back.isVisible()) await back.click();
 }
 /** Goes to a tab from wherever the app is: Settings, which covers the tab bar, is closed first. */
 export async function toTab(page: Page, name: string): Promise<void> {
@@ -237,14 +249,118 @@ export function lastWeek(plus: number, h = 12, m = 0): Date {
 }
 
 /**
- * Logs a meal on Today the way a person does now (Phase I: a meal row is an idea, never ticked by a tap): its row opens
- * the meal's sheet, and "I had the idea" logs it. `slot` is the meal's name ("Breakfast").
+ * Logs a meal the way a person does now: Today is a day plan (option A, 16 Dec), so the meal's row there opens Diet;
+ * the meal's row on Diet opens its sheet (Phase I: a meal row is an idea, never ticked by a tap), and "I had the idea"
+ * logs it. Back on Today after. `slot` is the meal's name ("Breakfast").
  */
 export async function hadIdea(page: Page, slot = 'Breakfast'): Promise<void> {
-  await page.locator('ul.timeline li.row.meal', { hasText: slot }).locator('button.rowbtn').click();
+  await page.locator('ul.timeline li.row.plan', { hasText: slot }).locator('button.rowbtn').click();
+  await expect(here(page)).toHaveText(/Nutrition|Health/);
+  await page.locator('#app li.row.meal', { hasText: slot }).locator('button.rowbtn').first().click();
   await page
     .locator('#sheet')
     .getByRole('button', { name: /^I had the idea/ })
     .click();
   await expect(page.locator('#sheet')).toBeHidden();
+  await goTab(page, 'Today');
+}
+
+/** The first run (14 Dec): Get started, About you (names and a username), the areas (all four unless given), and
+ *  Create my plan, landing on Today. */
+export async function firstRun(
+  page: Page,
+  o: { first?: string; last?: string; handle?: string; areas?: string[]; flow?: 'finish' | 'stay' } = {},
+): Promise<void> {
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByLabel('First name').fill(o.first ?? 'Robin');
+  await page.getByLabel('Last name').fill(o.last ?? 'Kerr');
+  await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  const h = page.locator('#fr-handle');
+  if (await h.isVisible()) await h.fill(o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
+  for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await page.getByRole('button', { name: 'Create my plan' }).click();
+  if (o.flow === 'stay') return;
+  await setupFlow(page);
+  await expect(page.locator('#tabs')).toBeVisible();
+}
+
+/** First run phase 1 (15 Dec): answers each set-up screen as a plan from before had it (3 workouts of your own, no
+ *  diet restriction, 2,000 kcal and 100 g protein, 5 h of study a week, up at 07:00 and to bed at 22:30, the gym on
+ *  Mondays, Wednesdays, Fridays and Saturdays at 18:00 for an hour), then Go to Today. `own` answers a screen another way
+ *  (exercise, nutrition, study or week). */
+export async function setupFlow(page: Page, own: Record<string, () => Promise<void>> = {}): Promise<void> {
+  const h = page.locator('#fl-h'),
+    pick = (group: string, name: string | RegExp) =>
+      page
+        .getByRole('radiogroup', { name: group })
+        .getByRole('radio', { name, exact: typeof name === 'string' })
+        .click();
+  for (let i = 0; i < 5; i++) {
+    await expect(h).toBeVisible();
+    const t = (await h.textContent()) ?? '';
+    if (t === 'Your plan') break;
+    const mine = own[t === 'Your week' ? 'week' : t.toLowerCase()];
+    if (mine) await mine();
+    else if (t === 'Exercise') {
+      await pick('Workouts a week', '3');
+      await pick('Where do you train?', 'Gym');
+      await pick('Experience', 'Some');
+      await pick('What you want from training', 'General fitness');
+      await pick('Your workouts', /^I’ll build my own/);
+      await pick('Track a daily step goal?', 'Not now');
+    } else if (t === 'Nutrition') {
+      await pick('What do you eat?', 'Everything');
+      await page.getByRole('button', { name: 'None', exact: true }).click();
+      await pick('How do you log food?', 'Tick off meals');
+      await pick('Daily targets', 'I know my numbers');
+      await page.getByLabel('Calories').fill('2000');
+      await page.getByLabel('Protein (g)').fill('100');
+      await pick('How often you weigh in', 'Never');
+    } else if (t === 'Study') {
+      await page.getByLabel('What are you studying for?').fill('Study');
+      await pick('Target', 'Weekly');
+      await page.getByLabel('Hours a week').fill('5');
+    } else if (t === 'Your week') {
+      await pick('Wake up', '07:00');
+      await pick('Go to bed', '22:30');
+      await pick('Do you work set hours?', 'No');
+      const gym = page.getByRole('group', { name: 'Days you could go to the gym' });
+      if (await gym.isVisible()) {
+        for (const d of ['Mon', 'Wed', 'Fri', 'Sat'])
+          await gym.getByRole('button', { name: new RegExp(`^${d}`) }).click();
+        await pick('Gym time', '18:00');
+        await pick('Session length', '60 min');
+      }
+    }
+    await page.getByRole('button', { name: /^(Next|See my plan)$/ }).click();
+    await expect(h).not.toHaveText(t);
+  }
+  await page.getByRole('button', { name: 'Go to Today' }).click();
+}
+
+/** Switches areas on in Settings → What you track (each then has its set-up card), and goes back to Today. */
+export async function switchOn(page: Page, areas: string[]): Promise<void> {
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  for (const a of areas) {
+    const sw = page.getByRole('switch', { name: new RegExp(`^${a}`) });
+    if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click();
+    await expect(sw).toHaveAttribute('aria-checked', 'true');
+  }
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await closeSettings(page);
+  await toTab(page, 'Today');
+}
+
+/** Taps a Back that comes straight after another Back, again until `arrived` passes. The app ignores a Back tapped
+ *  before the browser has finished the last one (a double tap), and on CI's Chrome that lasts past the address change
+ *  (PR 77: the page stayed on Notifications). Each page's Back has its own name, so a tap that did work is never
+ *  repeated on the next page: there the button isn't found, and only `arrived` is tried again. */
+export async function backAgain(page: Page, name: string, arrived: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    const b = page.getByRole('button', { name, exact: true });
+    if (await b.isVisible()) await b.click({ timeout: 2000 });
+    await arrived();
+  }).toPass({ timeout: 15000, intervals: [300, 600, 1000] });
 }
