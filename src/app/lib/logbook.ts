@@ -432,13 +432,14 @@ export function surprise(src: LogSource, d: string): Surprise | null {
 
 /* ---------- fresh starts ---------- */
 
-/** Days with nothing done before "Welcome back" shows. */
-export const GAP_DAYS = 3;
+/** Days with nothing done before "Welcome back" shows: 7, one number app-wide (ranked list 15, 17 Dec, the habits and
+ *  study research: a few days off is ordinary, and the gap itself is never named). */
+export const GAP_DAYS = 7;
 export interface FreshStart {
   kind: 'back' | 'phase' | 'month' | 'week';
   text: string;
 }
-/** A gentle label for the top of Today: "Welcome back" after 3 or more days with nothing done, or a fresh page on a new
+/** A gentle label for the top of Today: "Welcome back" after GAP_DAYS (7) or more days with nothing done, or a fresh page on a new
  *  plan phase, the 1st of a month or a Monday (in that order). Null on other days; before anything was ever done, only
  *  a new phase is named. */
 export function freshStart(src: LogSource): FreshStart | null {
