@@ -80,6 +80,11 @@ export interface SetupAnswers {
   clean?: true;
 }
 
+/** A number typed in "Set my own numbers": the calculator's kept answers no longer match, so they go (review, 17 Dec). */
+export function withOwn(o: SetupAnswers, k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', v: number): SetupAnswers {
+  return { ...o, [k]: v, calcKept: null };
+}
+
 export function defaultAnswers(): SetupAnswers {
   return {
     name: '',
@@ -404,10 +409,9 @@ export function suggestTargets(b: BodyIn): Suggested | null {
   const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee)),
     stop = kcalFloor(b.sex).stop,
     x = b.aim === 'keep' || !b.pace ? 1 : PACE[b.pace].x,
-    kcal =
-      b.aim === 'lose'
-        ? Math.max(r50(tdee * x), up50(bmr), up50(tdee - 600), floor, stop)
-        : Math.max(r50(tdee * x), up50(bmr), stop);
+    // The lowest the calculator allows; the range shown never goes under it either (review, 17 Dec).
+    least = b.aim === 'lose' ? Math.max(up50(bmr), up50(tdee - 600), floor, stop) : Math.max(up50(bmr), stop),
+    kcal = Math.max(r50(tdee * x), least);
   const refKg = proteinKg(b.weight, b.height),
     perKg = proteinPerKg(b.aim, !!b.lifts, b.age),
     protein = r5(refKg * perKg),
@@ -419,7 +423,7 @@ export function suggestTargets(b: BodyIn): Suggested | null {
     bmr: Math.round(bmr),
     tdee: Math.round(tdee),
     kcal,
-    low: Math.max(stop, r50(kcal * 0.95)),
+    low: Math.max(least, r50(kcal * 0.95)),
     high: r50(kcal * 1.05),
     protein,
     perKg,

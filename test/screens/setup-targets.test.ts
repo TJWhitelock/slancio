@@ -13,6 +13,12 @@ import {
   suggestTargets,
 } from '../../src/app/lib/setup.ts';
 import { cleanCalc } from '../../src/shared/model/validate.ts';
+import * as A from '../../src/app/lib/actions.ts';
+import { setUpDiet } from '../../src/app/lib/changes/setup.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { defaultAnswers, withOwn } from '../../src/app/lib/setup.ts';
+import { useDocs } from '../fixtures.ts';
 
 const jo = { sex: 'female' as const, age: 28, height: 165, weight: 60, day: 'sit' as const, sessions: 1 as const };
 
@@ -73,6 +79,32 @@ describe('suggested food targets', () => {
     });
     expect(r && r.kcal >= r.bmr).toBe(true);
   });
+  it('the range never shows a figure under the lowest the calculator allows (review, 17 Dec)', () => {
+    const small = {
+      sex: 'female' as const,
+      age: 60,
+      height: 150,
+      weight: 45,
+      day: 'sit' as const,
+      sessions: 0 as const,
+    };
+    for (const b of [
+      { ...small, aim: 'lose' as const, pace: 'standard' as const },
+      { ...small, aim: 'lose' as const, pace: 'gentle' as const },
+      { ...jo, aim: 'lose' as const, pace: 'standard' as const },
+      { ...small, aim: 'keep' as const },
+    ]) {
+      const r = suggestTargets(b);
+      if (!r) throw new Error('none');
+      expect(r.low).toBeGreaterThanOrEqual(r.bmr);
+      expect(r.low).toBeLessThanOrEqual(r.kcal);
+      if (b.aim === 'lose') {
+        expect(r.low).toBeGreaterThanOrEqual(Math.min(1400, r.tdee));
+        expect(r.low).toBeGreaterThanOrEqual(r.tdee - 600);
+      }
+      expect(r.low).toBeGreaterThanOrEqual(1200);
+    }
+  });
   it('refuses numbers that make no sense, and adults only', () => {
     expect(
       suggestTargets({ sex: 'male', age: 15, height: 170, weight: 60, day: 'sit', sessions: 0, aim: 'keep' }),
@@ -97,11 +129,7 @@ describe('suggested food targets', () => {
   });
 });
 
-describe('set-up keeps the answers (on unless switched off), and Settings works them out again', async () => {
-  const F = await import('../../src/app/lib/flow.ts');
-  const A = await import('../../src/app/lib/actions.ts');
-  const { cfg } = await import('../../src/app/lib/docs.ts');
-  const { useDocs } = await import('../fixtures.ts');
+describe('set-up keeps the answers (on unless switched off), and Settings works them out again', () => {
   const draft = (keep?: boolean) => ({
     ...F.dietDraft(),
     diet: 'any' as const,
@@ -146,6 +174,23 @@ describe('set-up keeps the answers (on unless switched off), and Settings works 
     expect(cfg().settings.calc).toBeUndefined();
     const k = { born: 1996, height: 170, weight: 70, day: 'sit' as const, sessions: 0 as const, aim: 'keep' as const };
     A.setFoodTargets({ kcal: 2000, protein: 70, carbs: 250, fat: 65, fibre: 30, kept: k });
+    expect(cfg().settings.calc).toEqual(k);
+  });
+  it('own numbers typed after the calculator let its kept answers go; not touching them keeps them', () => {
+    useDocs({}, (c) => {
+      c.settings.sex = 'female';
+      c.settings.calc = { born: 1996, height: 170, weight: 70, day: 'sit', sessions: 0, aim: 'keep' };
+    });
+    const k = { born: 1996, height: 170, weight: 70, day: 'feet' as const, sessions: 1 as const, aim: 'keep' as const };
+    const a = { ...defaultAnswers(), kcal: 2100, kcalOk: 2100, calcKept: k };
+    expect(withOwn(a, 'protein', 120)).toMatchObject({ protein: 120, calcKept: null, kcal: 2100 });
+    setUpDiet(withOwn(a, 'protein', 120));
+    expect(cfg().settings.calc).toBeUndefined();
+    useDocs({}, (c) => {
+      c.settings.sex = 'female';
+      c.settings.calc = k;
+    });
+    setUpDiet({ ...defaultAnswers(), kcal: 2100, kcalOk: 2100 });
     expect(cfg().settings.calc).toEqual(k);
   });
 });

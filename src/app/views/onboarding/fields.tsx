@@ -129,11 +129,22 @@ export function Suggest({
   // Sex is asked once, in About you (15 Dec): known, it isn't asked again here.
   const s = cfg().settings,
     known = s.sex;
-  const [b, setB] = useState<BodyIn>(() =>
-    s.calc
-      ? { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() }
-      : { sex: known ?? '', age: 0, height: 0, weight: 0, day: 'sit', sessions: 0, aim: 'keep', lifts: liftsNow() },
-  );
+  const [b, setB] = useState<BodyIn>(() => {
+    if (!s.calc)
+      return {
+        sex: known ?? '',
+        age: 0,
+        height: 0,
+        weight: 0,
+        day: 'sit',
+        sessions: 0,
+        aim: 'keep',
+        lifts: liftsNow(),
+      };
+    const k = { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() };
+    // A kept pace no longer offered (e.g. "Faster" once experienced) is asked again (review, 17 Dec).
+    return k.pace && !paceItems(k.aim).some((p) => p.v === k.pace) ? { ...k, pace: null } : k;
+  });
   const [keep, setKeep] = useState(true);
   const r = suggestTargets(b);
   const choice = <T extends string | number>(

@@ -1,6 +1,6 @@
 // The calorie calculator's answer and its "Keep these answers" switch (owner, 17 Dec), shared by set-up's "Work them
 // out", the per-area set-up card and Settings → Nutrition → Work my targets out again.
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { answers } from '../lib/coaching.ts';
 import {
   type Aim,
@@ -21,9 +21,13 @@ export function CalcResult(p: {
   b: Pick<BodyIn, 'aim' | 'lifts' | 'age' | 'weight'>;
   kcal: boolean;
 }): ReactNode {
+  const id = useId();
+  // Named by its own heading; changes are read out as the answers change (review, 17 Dec).
   return (
-    <section className="calccard" aria-label="Your targets">
-      <p className="muted">Your targets</p>
+    <section className="calccard" aria-labelledby={id} aria-live="polite">
+      <p className="muted" id={id}>
+        Your targets
+      </p>
       {p.kcal ? (
         <>
           <p className="calcbig num">About {kc(p.r.kcal)} kcal a day</p>
