@@ -45,7 +45,8 @@ test('if the service worker can’t start, Reminders says so plainly (not “thi
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  // Notifications allowed (CI's browser refuses them by default, which would show the "switched off" message first).
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['notifications'] });
   await ctx.addCookies([{ name: 'testuser', value: 'swblocked@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   // A service worker that never starts (as when the install is refused): the browser can show notifications, but
