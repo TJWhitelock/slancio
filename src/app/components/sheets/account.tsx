@@ -177,7 +177,7 @@ export function RestoreKeptSheet(): ReactNode {
   return (
     <SheetPage title="Restore your old data">
       <small>Your data comes back as it was when you deleted it, on every device you use.</small>
-      <small>Reminders don't come back: switch them on again in Settings › Reminders.</small>
+      <small>Notifications don't come back: switch them on again in Settings › Notification settings.</small>
       {anythingSince() ? (
         <small>
           <b>What you've set up since will be replaced.</b> It's kept for 7 days, so you can undo this the same way.

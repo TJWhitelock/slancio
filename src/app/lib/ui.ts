@@ -233,7 +233,7 @@ export const PAGES: Record<string, string> = {
   mealplan: 'Meal ideas',
   shopping: 'Shopping list',
   habits: 'Habits',
-  notify: 'Reminders',
+  notify: 'Notification settings',
   data: 'Backup, export and delete',
   privacy: 'Privacy',
   guide: 'The plan in one page',
@@ -275,7 +275,7 @@ export const PAGES: Record<string, string> = {
  * Friends.
  */
 const FRIEND_PAGES: readonly string[] = ['friends', 'notifications', 'friend', 'friendpost'];
-/** The Friends pages that open from Feed's top bar (Notifications: from every tab's bell since 16 Dec; opened from a
+/** The Friends pages that open from Feed's top bar (Notifications: from the bell, on Home only since 17 Dec; opened from a
  *  link or a reload, these go up to Feed). In the app, Back goes to wherever they were opened from. */
 const FROM_FEED: readonly string[] = ['friends', 'notifications'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);

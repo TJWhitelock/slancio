@@ -97,7 +97,7 @@ async function restore(page: Page, replaces: boolean): Promise<void> {
   await expect(sheet(page).getByText("What you've set up since will be replaced.")).toHaveCount(replaces ? 1 : 0);
   // Reminders aren't kept with the data, so they don't come back (review r1).
   await expect(
-    sheet(page).getByText("Reminders don't come back: switch them on again in Settings › Reminders."),
+    sheet(page).getByText("Notifications don't come back: switch them on again in Settings › Notification settings."),
   ).toBeVisible();
   await Promise.all([page.waitForEvent('load'), sheet(page).getByRole('button', { name: 'Restore' }).click()]);
   await expect(page.locator('#tabs')).toBeVisible();

@@ -53,7 +53,7 @@ export function Privacy(): ReactNode {
           and exercise sessions, and your aim and pace, so your targets can be worked out again. Turn “Keep these
           answers” off and they’re not kept.
         </small>
-        <h2>Reminders, if you switch them on</h2>
+        <h2>Notifications, if you switch them on</h2>
         <small>
           For each phone: the reminder times, whether they are switched off, whether the morning one mentions weigh-in
           day, the phone's time zone, the dates reminders were last sent, and the address and encryption keys its push

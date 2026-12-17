@@ -111,8 +111,8 @@ describe('Feed’s top bar (the owner, 13 Dec)', () => {
     const labels = (h: string) => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
     expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Search people', 'Notifications']);
     _setSocialForTest({ ...ME, me: null });
-    // Without a handle: the bell (on every tab since 16 Dec) and Friends; no search.
-    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Notifications', 'Friends']);
+    // Without a handle: Friends, then the bell (last, on Home only, 17 Dec); no search.
+    expect(labels(renderToStaticMarkup(createElement(TopBar)))).toEqual(['Friends', 'Notifications']);
   });
 });
 

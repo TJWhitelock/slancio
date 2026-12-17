@@ -58,16 +58,16 @@ describe('no blank pages', () => {
     expect(src('views/settings/index.tsx')).toContain('cfg().copy.guide.length ? <Guide /> : <Hub />');
     expect(src('views/settings/index.tsx')).toContain('c.copy.guide.length ? <PageRow k="guide"');
   });
-  it('Reminders shows its main switch at once, greyed and inert, while it checks', () => {
+  it('Notification settings shows its main switch at once, inert (not greyed), while it checks', () => {
     fresh();
     const h = html('Notify');
-    // The status outside the greyed rows, so a screen reader hears it (polish review M1).
+    // The status outside the inert rows, so a screen reader hears it (polish review M1).
     expect(h).toMatch(
-      /<p class="muted" role="status">Checking this phone…<\/p><div class="ntfpage checking" aria-busy="true" inert=""/,
+      /<p class="sr" role="status">Checking this phone…<\/p><div class="ntfpage" aria-busy="true" inert=""/,
     );
-    expect(text(h)).toContain('Reminders on this phone');
+    expect(text(h)).toContain('Notifications on this phone');
   });
-  it('Reminders gives up checking after a while instead of spinning for ever', () => {
+  it('Notification settings gives up checking after a while instead of spinning for ever', () => {
     expect(src('views/settings/notify.tsx')).toMatch(/CHECK_MS = 10_000/);
   });
 });

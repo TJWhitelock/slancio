@@ -40,7 +40,7 @@ test('the real service worker installs under the real security policy, with no T
   await ctx.close();
 });
 
-test('if the service worker can’t start, Reminders says so plainly (not “this browser can’t”)', async ({
+test('if the service worker can’t start, Notification settings says so plainly (not “this browser can’t”)', async ({
   browser,
   baseURL,
 }) => {
@@ -68,9 +68,11 @@ test('if the service worker can’t start, Reminders says so plainly (not “thi
     await page.click('text=Import and start');
   }
   await page.goto('/#more/notify');
-  await expect(page.getByText('Couldn’t start reminders on this phone. Reload Slancio and try again.')).toBeVisible({
-    timeout: 15000,
-  });
-  await expect(page.getByText(/This browser can’t show reminders/)).toHaveCount(0);
+  await expect(page.getByText('Couldn’t start notifications on this phone. Reload Slancio and try again.')).toBeVisible(
+    {
+      timeout: 15000,
+    },
+  );
+  await expect(page.getByText(/This browser can’t show notifications/)).toHaveCount(0);
   await ctx.close();
 });

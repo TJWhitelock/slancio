@@ -18,7 +18,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
 }
 const bell = (p: Page) => p.locator('#app .topbar').getByRole('button', { name: /^Notifications/ });
 
-test('the bell is on every tab; it lists reminders sent with their words, and Back goes to the tab it came from', async ({
+test('the bell is on Home only, the last button; it lists reminders sent with their words, and Back goes to the tab it came from', async ({
   browser,
   baseURL,
 }) => {
@@ -26,11 +26,17 @@ test('the bell is on every tab; it lists reminders sent with their words, and Ba
   // November: no Advent door.
   const at = new Date('2026-11-18T18:10:00');
   const page = await open(browser, baseURL, 'bellall@example.com', at);
-  for (const tab of ['Today', 'Feed', 'Exercise', 'Study', 'Nutrition', 'You']) {
+  for (const tab of ['Today', 'Feed']) {
     await goTab(page, tab);
     await expect(bell(page), tab).toBeVisible();
     const b = await bell(page).boundingBox();
     expect([Math.round(b?.width ?? 0), Math.round(b?.height ?? 0)], tab).toEqual([44, 44]);
+    // The right-most button on the bar (owner, 17 Dec).
+    await expect(page.locator('#app .topbar button').last(), tab).toHaveAttribute('data-opener', 'tb-bell');
+  }
+  for (const tab of ['Exercise', 'Study', 'Nutrition', 'You']) {
+    await goTab(page, tab);
+    await expect(bell(page), tab).toHaveCount(0);
   }
   // No dot without anything from a person.
   await expect(page.locator('#app .topbar .tbdot')).toHaveCount(0);
@@ -46,7 +52,8 @@ test('the bell is on every tab; it lists reminders sent with their words, and Ba
       },
     }),
   );
-  await goTab(page, 'Study');
+  // The bell is on Home only (17 Dec): from Feed.
+  await goTab(page, 'Feed');
   await bell(page).click();
   await expect(page.locator('#app .navbar h1')).toHaveText('Notifications');
   const rows = page.locator('.ntlist li.sent');
@@ -60,8 +67,8 @@ test('the bell is on every tab; it lists reminders sent with their words, and Ba
   await expect(page.locator('.ntlist li.new')).toHaveCount(0);
   // No Friends handle: no "choose a handle" here; the bell is still useful.
   await expect(page.getByText(/Choose your handle/)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to Study' }).click();
-  await expect(page.locator('#tabs button.t-study')).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Back to Feed' }).click();
+  await expect(page.getByRole('tab', { name: 'Feed', selected: true })).toBeVisible();
   await page.context().close();
 });
 
