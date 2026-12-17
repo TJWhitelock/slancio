@@ -2,7 +2,7 @@
 // opening the one page with all its settings (combined review, 14 Dec), then the app, your data, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
 // lib/ui.ts. Pick a programme, meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
 import { SEX_NAMES } from '../../components/sheets/settings.tsx';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { RowBtn } from '../../components/ui.tsx';
 import { SettingsBar } from '../../components/NavBar.tsx';
 import { KeptCard } from '../../components/KeptCard.tsx';
@@ -15,6 +15,7 @@ import {
   Download,
   Dumbbell,
   LogOut,
+  People,
   Repeat,
   Shield,
   Sliders,
@@ -23,7 +24,7 @@ import {
 } from '../../components/icons.tsx';
 
 import { cfg } from '../../lib/docs.ts';
-import { social } from '../../lib/social.ts';
+import { loadSocialSoon, social } from '../../lib/social.ts';
 import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 
 import { WorkPage, workValue } from './work.tsx';
@@ -111,6 +112,8 @@ function values(): Record<string, string> {
 function Hub(): ReactNode {
   const v = values(),
     c = cfg();
+  // The Friends row needs Friends' state, which may not have loaded yet when Settings is opened first (review).
+  useEffect(() => loadSocialSoon(), []);
   return (
     <>
       <SettingsBar />
@@ -130,6 +133,22 @@ function Hub(): ReactNode {
       <small className="foot">Changes apply from today. Days gone by keep what they had.</small>
       <Group id="st-app" title="App">
         <PageRow k="notify" icon={<Bell />} />
+        {/* Friends settings (owner, 17 Dec: off the Following and Followers page), once there is a handle. */}
+        {social.loaded && social.me && !social.paused ? (
+          <RowBtn
+            title="Friends"
+            lead={
+              <Tile>
+                <People />
+              </Tile>
+            }
+            value={`@${social.me.handle}`}
+            chevron
+            haspopup
+            opener="st-friends"
+            onClick={() => openSheet({ k: 'socialSettings' })}
+          />
+        ) : null}
         <PageRow k="appearance" icon={<Contrast />} value={v.appearance} />
         <PageRow k="units" icon={<Sliders />} value={unitsText()} />
         <RowBtn

@@ -3,6 +3,7 @@
 import { deflateSync } from 'node:zlib';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { openFriendsSettings, openYou } from './shell.ts';
 
 /** Signs in as `user` (letters only, @example.com) on a phone with the test plan, its Slancio name set to `name`. */
 async function open(
@@ -48,7 +49,8 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
+  await expect(app(page).getByRole('tab', { name: 'Following', exact: true })).toBeVisible();
 }
 /** Feed, then Friends from its top bar (loading the lists afresh, as opening it does). */
 async function toFriends(page: Page): Promise<void> {
@@ -115,7 +117,7 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   await chooseHandle(a, 'pic_alex', 'Alex');
   await chooseHandle(b, 'pic_sam', 'Sam');
   // Friends settings: choose a photo.
-  await app(a).getByRole('button', { name: 'Friends settings' }).click();
+  await openFriendsSettings(a);
   await expect(sheet(a).getByRole('heading', { name: 'Profile picture' })).toBeVisible();
   const sent = a.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/social/pic');
   await sheet(a).getByLabel('Choose a photo').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: photo() });
@@ -129,7 +131,8 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   expect(img.length).toBeLessThan(24_000);
   await expect(sheet(a).getByRole('button', { name: 'Remove' })).toBeVisible();
   await sheet(a).getByRole('button', { name: 'Done' }).click();
-  // On Alex's own Friends page, and for Sam in search (not following).
+  // On Alex's own You page (Friends has no profile header since 17 Dec), and for Sam in search (not following).
+  await openYou(a);
   await expect(app(a).locator('.youprof .av img')).toHaveJSProperty('complete', true);
   expect(
     await app(a)
@@ -141,7 +144,7 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   await expect(row.locator('.av img')).toBeVisible();
   expect(await row.locator('.av img').evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBe(192);
   // Removed: the letter again.
-  await app(a).getByRole('button', { name: 'Friends settings' }).click();
+  await openFriendsSettings(a);
   await sheet(a).getByRole('button', { name: 'Remove' }).click();
   await expect(toast(a)).toContainText('Profile picture removed');
   await expect(sheet(a).getByLabel('Choose a photo')).toBeAttached();
@@ -154,6 +157,7 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   await expect(sheet(a).getByLabel('Choose a photo')).toBeFocused();
   await expect(pick).toHaveCSS('outline-style', 'solid');
   await sheet(a).getByRole('button', { name: 'Done' }).click();
+  await openYou(a);
   await expect(app(a).locator('.youprof .av img')).toHaveCount(0);
   await expect(app(a).locator('.youprof .av')).toHaveText('A');
   await a.context().close();

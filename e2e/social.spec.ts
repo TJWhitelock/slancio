@@ -5,6 +5,7 @@
 // Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
+import { openFriendsSettings } from './shell.ts';
 
 /** Signs in as `user` (letters only, @example.com) on a phone with the test plan, its Slancio name set to `name`. */
 async function open(
@@ -50,11 +51,20 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
   await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(app(page).getByText(`@${handle}`, { exact: true })).toBeVisible();
+  // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
+  await expect(app(page).getByRole('tab', { name: 'Following', exact: true })).toBeVisible();
   await toPeople(page);
 }
 /** Feed, then Friends from its top bar (loading the lists afresh, as opening it does): Friends before a handle, the
  *  magnifying glass after (decision 6A, 14 Dec). */
+/** The heading of the tab that is open, with its count (owner, 17 Dec: Following | Followers, as Strava). */
+const following = (p: Page, n: number) => app(p).getByRole('heading', { name: `People you follow ${n}`, exact: true });
+const followers = (p: Page, n: number) =>
+  app(p).getByRole('heading', { name: `People following you ${n}`, exact: true });
+const toFollowers = async (p: Page): Promise<void> => {
+  await app(p).getByRole('tab', { name: 'Followers' }).click();
+  await expect(app(p).getByRole('tab', { name: 'Followers' })).toHaveAttribute('aria-selected', 'true');
+};
 async function toFriends(page: Page): Promise<void> {
   await page.goto('/#feed');
   await bar(page)
@@ -92,7 +102,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(bar(a).getByRole('button', { name: 'Friends', exact: true })).toBeVisible();
   await expect(bar(a).locator('.tbdot')).toHaveCount(0);
   await chooseHandle(a, 'sa_alex', 'Alex');
-  await expect(app(a).getByText('0 following · 0 followers')).toBeVisible();
+  await expect(following(a, 0)).toBeVisible();
   // No note under the lists (13 Dec: helper text that says the obvious went).
   await expect(app(a).getByText('People find you', { exact: false })).toHaveCount(0);
   await chooseHandle(b, 'sa_sam', 'Sam');
@@ -133,7 +143,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(app(a).getByText('Once Sam approves you, you’ll see what they share.')).toBeVisible();
   await expect(app(a).getByRole('button', { name: 'Requested. Cancel your request to Sam' })).toBeVisible();
   // Back: Friends (where the search is), Feed.
-  await app(a).getByRole('button', { name: 'Back to Friends' }).click();
+  await app(a).getByRole('button', { name: 'Back to Following' }).click();
   await expect(a).toHaveURL(/#friends$/);
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(a).toHaveURL(/#feed$/);
@@ -154,10 +164,13 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(friends).toBeVisible();
   await expect(friends.locator('.tbdot')).toHaveCount(0);
   await friends.click();
+  // Requests are on the Followers tab (17 Dec).
+  await expect(app(b).getByRole('heading', { name: 'Requests' })).toHaveCount(0);
+  await toFollowers(b);
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toBeVisible();
   await app(b).getByRole('button', { name: 'Approve Alex' }).click();
   await expect(toast(b)).toContainText('Alex now follows you');
-  await expect(app(b).getByText('0 following · 1 follower')).toBeVisible();
+  await expect(followers(b, 1)).toBeVisible();
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toHaveCount(0);
   await app(b).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(bar(b).getByRole('button', { name: 'Search people' })).toBeVisible();
@@ -166,16 +179,17 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
 
   // Alex follows Sam now; then unfollows from the ··· menu.
   await toFriends(a);
-  await expect(app(a).getByText('1 following · 0 followers')).toBeVisible();
+  await expect(following(a, 1)).toBeVisible();
   await app(a).getByRole('button', { name: 'More for Sam' }).click();
   await sheet(a).getByRole('button', { name: 'Unfollow' }).click();
   await expect(toast(a)).toContainText('You no longer follow Sam');
-  await expect(app(a).getByText('0 following · 0 followers')).toBeVisible();
+  await expect(following(a, 0)).toBeVisible();
   await expect(app(a).getByText('You don’t follow anyone yet.', { exact: false })).toBeVisible();
   // No email address anywhere on either screen.
   for (const p of [a, b]) {
     await toFriends(p);
-    await expect(app(p).getByText('@sa_', { exact: false }).first()).toBeVisible();
+    expect(await app(p).innerText()).not.toContain('example.com');
+    await toFollowers(p);
     expect(await app(p).innerText()).not.toContain('example.com');
   }
 });
@@ -194,8 +208,9 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
     await d.getByRole('button', { name: 'Request to follow Kim' }).click();
     await expect(d.getByRole('button', { name: 'Requested. Cancel your request to Kim' })).toBeVisible();
     await toFriends(c);
+    await toFollowers(c);
     await app(c).getByRole('button', { name: 'Approve Jo' }).click();
-    await expect(app(c).getByText('0 following · 1 follower')).toBeVisible();
+    await expect(followers(c, 1)).toBeVisible();
   };
   await askKim();
   // Remove and Block name the follow the list showed, not just the handle (a handle can change hands).
@@ -207,9 +222,9 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
     .click();
   expect((await removing).postDataJSON()).toEqual({ handle: 'sc_jo', since: expect.any(Number) });
   await expect(toast(c)).toContainText('Jo no longer follows you');
-  await expect(app(c).getByText('0 following · 0 followers')).toBeVisible();
+  await expect(followers(c, 0)).toBeVisible();
   await toFriends(d);
-  await expect(app(d).getByText('0 following · 0 followers')).toBeVisible();
+  await expect(following(d, 0)).toBeVisible();
 
   await askKim();
   await app(c).getByRole('button', { name: 'More for Jo' }).click();
@@ -219,17 +234,16 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
     .click();
   expect((await blocking).postDataJSON()).toEqual({ handle: 'sc_jo', since: expect.any(Number) });
   await expect(toast(c)).toContainText('Blocked Jo');
-  await expect(app(c).getByText('0 following · 0 followers')).toBeVisible();
+  await expect(followers(c, 0)).toBeVisible();
   // Jo isn't told: Kim simply can't be found any more.
   await toFriends(d);
-  await expect(app(d).getByText('0 following · 0 followers')).toBeVisible();
+  await expect(following(d, 0)).toBeVisible();
   await search(d, 'sc_k');
   await expect(app(d).getByText('No one found. Check the spelling', { exact: false })).toBeVisible();
   await search(c, 'sc_j');
   await expect(app(c).getByText('No one found. Check the spelling', { exact: false })).toBeVisible();
   // Kim unblocks from Friends settings; they can find each other again.
-  await toFriends(c);
-  await app(c).getByRole('button', { name: 'Friends settings' }).click();
+  await openFriendsSettings(c);
   await expect(sheet(c).getByRole('heading', { name: 'Blocked' })).toBeVisible();
   await sheet(c).getByRole('button', { name: 'Unblock Jo' }).click();
   await expect(toast(c)).toContainText('Unblocked Jo');
@@ -247,7 +261,7 @@ test('everyone can be found: What I share has no search switch, and a new person
   const f = await open(browser, baseURL, 'socialf@example.com', 'Sam');
   await chooseHandle(e, 'se_alex', 'Alex');
   await chooseHandle(f, 'se_sam', 'Sam');
-  await app(f).getByRole('button', { name: 'Friends settings' }).click();
+  await openFriendsSettings(f);
   await sheet(f)
     .getByRole('button', { name: /^What I share/ })
     .click();
@@ -259,7 +273,7 @@ test('everyone can be found: What I share has no search switch, and a new person
   await search(e, 'se_sa');
   await expect(app(e).getByRole('button', { name: 'Request to follow Sam' })).toBeVisible();
   // The handle can be changed from Friends settings.
-  await app(f).getByRole('button', { name: 'Friends settings' }).click();
+  await openFriendsSettings(f);
   await sheet(f)
     .getByRole('button', { name: /^Handle and name/ })
     .click();

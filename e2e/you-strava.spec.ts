@@ -64,9 +64,39 @@ test('the header, the two tabs by keyboard and address, and History opening the 
   await p.goto('/#you');
   await expect(app(p).getByText('Robin', { exact: true })).toBeVisible();
   await expect(app(p).getByText(/^@yo_robin · \d+ workouts?$/)).toBeVisible();
-  // The counts open Friends.
+  // The counts open Friends on their own tab (17 Dec, as Strava): the title says which, the tab under it is chosen,
+  // the heading has the count, and there is no gear. Arrow keys move between the tabs; a reload keeps the tab.
   await app(p).getByRole('button', { name: '0 followers' }).click();
+  await expect(p).toHaveURL(/#friends\/followers$/);
+  const ftab = (n: string) => app(p).getByRole('tab', { name: n, exact: true });
+  await expect(app(p).getByRole('heading', { level: 1, name: 'Followers' })).toBeVisible();
+  await expect(ftab('Followers')).toHaveAttribute('aria-selected', 'true');
+  await expect(app(p).getByRole('heading', { name: 'People following you 0', exact: true })).toBeVisible();
+  await expect(app(p).getByRole('button', { name: 'Friends settings' })).toHaveCount(0);
+  expect((await ftab('Followers').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await p.reload();
+  await expect(ftab('Followers')).toHaveAttribute('aria-selected', 'true');
+  await ftab('Followers').focus();
+  await p.keyboard.press('ArrowLeft');
+  await expect(ftab('Following')).toHaveAttribute('aria-selected', 'true');
+  await expect(ftab('Following')).toBeFocused();
   await expect(p).toHaveURL(/#friends$/);
+  await expect(app(p).getByRole('heading', { level: 1, name: 'Following' })).toBeVisible();
+  await expect(app(p).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(p).getByRole('heading', { name: 'People you follow 0', exact: true })).toBeVisible();
+  // Back goes to You, not through the tabs.
+  await p.goBack();
+  await expect(p).toHaveURL(/#you$/);
+  await app(p).getByRole('button', { name: '0 following' }).click();
+  await expect(p).toHaveURL(/#friends$/);
+  // Friends settings are a row on Settings now.
+  await p.goto('/#you');
+  await app(p).getByRole('button', { name: 'Settings', exact: true }).click();
+  await app(p)
+    .getByRole('button', { name: /^Friends\b/ })
+    .click();
+  await expect(p.locator('#sheet').getByRole('heading', { name: 'Friends settings' })).toBeVisible();
+  await p.keyboard.press('Escape');
 
   await p.goto('/#you');
   const tab = (n: string) => app(p).getByRole('tab', { name: n });

@@ -58,6 +58,15 @@ export async function openSettings(page: Page): Promise<void> {
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Settings' })).toBeVisible();
 }
+/** Friends settings (owner, 17 Dec): a row on Settings, no longer a gear on Friends. */
+export async function openFriendsSettings(page: Page): Promise<void> {
+  await openSettings(page);
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Friends\b/ })
+    .click();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Friends settings' })).toBeVisible();
+}
 /** Trends (the charts that were Progress's), a page of You since Phase L1. */
 export async function toTrends(page: Page): Promise<void> {
   await openYou(page);
