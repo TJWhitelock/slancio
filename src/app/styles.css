@@ -966,9 +966,10 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
 .timeline > .row.next{margin:0 calc(-1 * var(--s4));padding-left:var(--s4);padding-right:var(--s4);background:var(--accent-soft);--inset:calc(2.75rem*var(--fs) + 48px + var(--s4))}
 /* Now: a 2px accent line across the list, with the time on a flag at its start. It takes no room of its own. */
 .nowline{position:relative;height:0}
-.nowline .nl{position:absolute;left:0;right:calc(-1 * var(--s4));top:-9px;height:18px;z-index:1;pointer-events:none}
+/* The whole width of the day's card, edge to edge (owner, 17 Dec); the time flag stays where the times are. */
+.nowline .nl{position:absolute;left:calc(-1 * var(--s4));right:calc(-1 * var(--s4));top:-9px;height:18px;z-index:1;pointer-events:none}
 .nowline .nl::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:var(--accent)}
-.nowline .nl b{position:relative;display:inline-block;padding:0 6px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:var(--t-over);line-height:18px;font-weight:700}
+.nowline .nl b{position:relative;display:inline-block;margin-left:var(--s4);padding:0 6px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:var(--t-over);line-height:18px;font-weight:700}
 /* The add button: round, ink, floating above the tab bar at the right (and above the rest timer when it shows). */
 .fab{position:fixed;z-index:6;right:max(var(--s5),calc(50% - 260px + var(--s5)));bottom:calc(49px + env(safe-area-inset-bottom) + var(--s4));width:56px;height:56px;border:0;padding:0;border-radius:var(--r-full);background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:var(--e2);transition:filter var(--d1) var(--ease-out)}
 .fab:active{filter:brightness(.85)}
