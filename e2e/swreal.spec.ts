@@ -66,9 +66,25 @@ test('if the service worker can’t start, Reminders says so plainly (not “thi
     await page.click('text=Import and start');
   }
   await page.goto('/#more/notify');
-  await expect(page.getByText('Couldn’t start reminders on this phone. Reload Slancio and try again.')).toBeVisible({
-    timeout: 15000,
-  });
+  const msg = page.getByText('Couldn’t start reminders on this phone. Reload Slancio and try again.');
+  try {
+    await expect(msg).toBeVisible({ timeout: 15000 });
+  } catch (e) {
+    // TEMPORARY (PR 80 CI): what the page says instead.
+    console.log(
+      'SWDIAG',
+      await page.locator('#app').innerText(),
+      await page
+        .evaluate(() => ({
+          sw: 'serviceWorker' in navigator,
+          pm: 'PushManager' in window,
+          n: 'Notification' in window ? Notification.permission : 'none',
+          secure: window.isSecureContext,
+        }))
+        .then(JSON.stringify),
+    );
+    throw e;
+  }
   await expect(page.getByText(/This browser can’t show reminders/)).toHaveCount(0);
   await ctx.close();
 });
