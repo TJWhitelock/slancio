@@ -4,9 +4,8 @@
 // Pickers on a set-up card still open in sheets. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { pickDate } from './pick.ts';
+import { pickBorn, pickDate, pickTime } from './pick.ts';
 import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, toTab } from './shell.ts';
-import { pickBorn } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -175,12 +174,17 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByLabel('What are you studying for?')).toHaveValue('Course A');
   await next.click();
   await expect(step).toHaveText('Your week');
-  await pick('Wake up', '06:30');
-  await pick('Go to bed', '23:00');
+  // The time picker, nothing preset (owner, 17 Dec): no chips of set times and no "Other".
+  for (const t of ['Wake up', 'Go to bed', 'Gym time']) {
+    await expect(page.getByRole('radiogroup', { name: t }), t).toHaveCount(0);
+    await expect(page.getByRole('button', { name: `${t} Not set` }), t).toBeVisible();
+  }
+  await pickTime(page, 'Wake up', '06:30');
+  await pickTime(page, 'Go to bed', '23:00');
   await pick('Do you work set hours?', 'No');
   const gym = page.getByRole('group', { name: 'Days you could go to the gym' });
   for (const d of ['Mon', 'Tue', 'Thu', 'Sat']) await gym.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-  await pick('Gym time', '18:00');
+  await pickTime(page, 'Gym time', '18:00');
   await pick('Session length', '60 min');
   await page.getByRole('button', { name: 'See my plan' }).click();
 

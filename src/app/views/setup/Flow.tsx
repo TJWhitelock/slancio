@@ -62,36 +62,6 @@ function Seg<T extends string | number>(p: {
     </div>
   );
 }
-/** Times as chips, with Other for any time (a time box). */
-function TimeChips(p: {
-  label: string;
-  times: readonly string[];
-  value: string;
-  onPick: (v: string) => void;
-}): ReactNode {
-  const [other, setOther] = useState(!!p.value && !p.times.includes(p.value));
-  return (
-    <div className="f">
-      <span className="flab" aria-hidden="true">
-        {p.label}
-      </span>
-      <RadioGrid
-        label={p.label}
-        wrap
-        items={[...p.times.map((t) => ({ v: t, l: t })), { v: 'other', l: 'Other' }]}
-        value={other ? 'other' : p.value || null}
-        onPick={(v) => {
-          if (v === 'other') setOther(true);
-          else {
-            setOther(false);
-            p.onPick(v);
-          }
-        }}
-      />
-      {other ? <TimeField label={`${p.label}: other time`} value={p.value} onChange={p.onPick} /> : null}
-    </div>
-  );
-}
 
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
   const choices = F.splitChoices(d),
@@ -470,18 +440,11 @@ function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void })
   const gym = cfg().settings.track.train;
   return (
     <>
-      <TimeChips
-        label="Wake up"
-        times={['06:00', '06:30', '07:00', '07:30', '08:00']}
-        value={d.wake}
-        onPick={(v) => set({ ...d, wake: v })}
-      />
-      <TimeChips
-        label="Go to bed"
-        times={['22:00', '22:30', '23:00', '23:30', '00:00']}
-        value={d.bed}
-        onPick={(v) => set({ ...d, bed: v })}
-      />
+      {/* The time picker used everywhere, nothing preset (owner, 17 Dec: in place of chips and Other). */}
+      <div className="grid2">
+        <TimeField label="Wake up" value={d.wake} onChange={(v) => set({ ...d, wake: v })} />
+        <TimeField label="Go to bed" value={d.bed} onChange={(v) => set({ ...d, bed: v })} />
+      </div>
       <Seg
         label="Do you work set hours?"
         items={[
@@ -499,12 +462,7 @@ function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void })
             value={d.gymDays}
             onChange={(v) => set({ ...d, gymDays: v })}
           />
-          <TimeChips
-            label="Gym time"
-            times={['07:00', '12:30', '17:30', '18:00', '19:00']}
-            value={d.gymTime}
-            onPick={(v) => set({ ...d, gymTime: v })}
-          />
+          <TimeField label="Gym time" value={d.gymTime} onChange={(v) => set({ ...d, gymTime: v })} />
           <Seg
             label="Session length"
             items={[45, 60, 75, 90].map((v) => ({ v, l: `${v} min` }))}

@@ -1,6 +1,6 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
-import { pickBorn } from './pick.ts';
+import { pickBorn, pickTime } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
  *  waits for the tab bar. */
@@ -325,14 +325,14 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
       await pick('Target', 'Weekly');
       await page.getByLabel('Hours a week').fill('5');
     } else if (t === 'Your week') {
-      await pick('Wake up', '07:00');
-      await pick('Go to bed', '22:30');
+      await pickTime(page, 'Wake up', '07:00');
+      await pickTime(page, 'Go to bed', '22:30');
       await pick('Do you work set hours?', 'No');
       const gym = page.getByRole('group', { name: 'Days you could go to the gym' });
       if (await gym.isVisible()) {
         for (const d of ['Mon', 'Wed', 'Fri', 'Sat'])
           await gym.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-        await pick('Gym time', '18:00');
+        await pickTime(page, 'Gym time', '18:00');
         await pick('Session length', '60 min');
       }
     }
