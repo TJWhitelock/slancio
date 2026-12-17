@@ -1008,6 +1008,36 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await run('2026-12-09T17:46:00Z')).sent).toBe(1);
     expect(JSON.parse(await decrypt(sent.at(-1)?.body ?? new Uint8Array()))).toEqual({ k: 'd' });
   });
+  it('review: one already claimed goes alone; study, a morning and a meal merge; a gone phone gives nothing back', async () => {
+    const body = async () => JSON.parse(await decrypt(sent.at(-1)?.body ?? new Uint8Array()));
+    // The workout already sent by another run: the dinner goes alone, as it always did.
+    await phone({ morning: null, work: 15, meals: { dinner: '17:45' } });
+    await put([['2026-12-08T18:00', 'w']]);
+    sqlite.exec("UPDATE push SET w_sent = '2026-12-08T18:00'");
+    expect((await run('2026-12-08T17:45:00Z')).sent).toBe(1);
+    expect(await body()).toEqual({ k: 'd' });
+    // Three at once: a study block's start, the morning on a weigh-in day, and breakfast.
+    await phone({ morning: '07:30', work: null, meals: { breakfast: '07:30' }, study: 0, weigh: true });
+    await put(
+      [
+        ['2026-12-09T07:30', 'y'],
+        ['2026-12-09', 'g'],
+      ],
+      2000,
+    );
+    expect((await run('2026-12-09T07:30:00Z')).sent).toBe(1);
+    const b = await body();
+    expect(b).toEqual({ k: '+', x: [{ k: 'y', a: '07:30' }, { k: 'mg' }, { k: 'b' }] });
+    expect(mergedNote(b.x)?.title).toBe('Study at 07:30 · Weigh-in today · Breakfast');
+    // The morning and breakfast at the same time, no weigh-in: "Good morning · Breakfast" (nothing moved).
+    expect(mergedNote([{ k: 'm' }, { k: 'b' }])?.title).toBe('Good morning · Breakfast');
+    // Gone (410): the phone is forgotten, nothing is given back or listed.
+    await phone({ morning: '07:30', work: null, meals: { breakfast: '07:30' } });
+    reply = 410;
+    expect((await run('2026-12-10T07:30:00Z')).gone).toBe(1);
+    reply = 201;
+    expect(sqlite.prepare('SELECT * FROM push').all()).toEqual([]);
+  });
   it('an older app (no quiet marks) keeps its evening reminder at any time, as always', async () => {
     await phone({ evening: '22:30', work: null });
     expect((await run('2026-12-08T22:31:00Z')).sent).toBe(1);
