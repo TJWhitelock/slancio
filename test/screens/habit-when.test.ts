@@ -127,7 +127,10 @@ describe('when a habit shows, and how it counts', () => {
 
 // Loaded by path: the test type-check has no JSX, and these are only rendered.
 type Screen = FunctionComponent<Record<string, unknown>>;
-let HabitSheet: Screen, HabitRow: Screen, Look: Screen, HABIT_STARTS: { l: string }[];
+let HabitSheet: Screen,
+  HabitRow: Screen,
+  Look: Screen,
+  HABIT_STARTS: { l: string; t: string; help?: string; goal?: number }[];
 beforeAll(async () => {
   const load = async (file: string) =>
     (await import(/* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url)))) as Record<
@@ -136,7 +139,7 @@ beforeAll(async () => {
     >;
   const sheet = await load('components/sheets/habit.tsx');
   HabitSheet = sheet.HabitSheet as Screen;
-  HABIT_STARTS = sheet.HABIT_STARTS as { l: string }[];
+  HABIT_STARTS = sheet.HABIT_STARTS as typeof HABIT_STARTS;
   HabitRow = (await load('views/today/Habits.tsx')).HabitRow as Screen;
   Look = (await load('views/settings/look.tsx')).Look as Screen;
 });
@@ -167,6 +170,13 @@ describe('on screen', () => {
     expect(p).toMatch(/class="hsq" aria-hidden="true"/);
     expect(p).not.toContain('Weigh-in');
     expect(p).not.toContain('Brisk minutes');
+  });
+  it('ready-made starts arrive with no number (ranked list 8, 17 Dec): Steps and Water counted, the rest ticks', () => {
+    for (const x of HABIT_STARTS) expect(x.goal, x.l).toBeUndefined();
+    expect(HABIT_STARTS.filter((x) => x.t === 'count').map((x) => x.l)).toEqual(['Steps', 'Water']);
+    expect(HABIT_STARTS.filter((x) => x.t === 'mins')).toEqual([]);
+    expect(HABIT_STARTS.find((x) => x.l === 'Steps')?.help).toBe('Your usual day plus 500 to 1,000 is a good start.');
+    expect(renderToStaticMarkup(createElement(HabitSheet, { k: null }))).not.toMatch(/value="(8|20|8000)"/);
   });
   it('the sheet: ready-made starts only when adding, and When with its choices', () => {
     const add = renderToStaticMarkup(createElement(HabitSheet, { k: null }));
