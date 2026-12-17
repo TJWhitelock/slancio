@@ -204,19 +204,18 @@ describe('more cases', () => {
     });
     expect(sessionMinutes()).toBe(60);
   });
-  it("an eased week's extra study is all due by the exam", () => {
+  it('an eased week from 21 Dec 2026 adds no study, before or after the exam (ranked list 1, 17 Dec)', () => {
     setup({}, (c) => {
       c.settings.exam = '2026-12-31'; // so the whole eased week is before the exam
     });
     const m = monthStudy('2026-12-31'),
       jan = monthStudy('2027-01-31');
-    // December: two eased weeks get an hour each on top of 5 h a week, all of it by the exam on Thursday 31st; none
-    // of it lands on the days after the exam (Friday 1 Jan onwards).
+    // December's two eased weeks (from 21 Dec, dated.ts FREED_STUDY_UNTIL) keep 5 h a week, as do the days after.
     cfg().settings.taper = false;
-    expect(m.target - monthStudy('2026-12-31').target).toBe(120);
+    expect(m.target - monthStudy('2026-12-31').target).toBe(0);
     expect(jan.target - monthStudy('2027-01-31').target).toBe(0);
     cfg().settings.taper = true;
-    expect(weekStats('2026-12-23').studyTarget).toBe(6);
+    expect(weekStats('2026-12-23').studyTarget).toBe(5);
   });
   it('an exam before the plan, or in its first week, eases no week of the plan', () => {
     setup({}, (c) => {

@@ -45,6 +45,8 @@ import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
 import * as goalsCh from './changes/goals.ts';
+import type { TaperOffer } from './taperoffer.ts';
+import { storedCoach } from './coaching.ts';
 import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
@@ -1344,6 +1346,19 @@ export function logCardio(
 export function noRemindOffer(): void {
   undoable(['cfg'], 'Hidden', () => {
     goalsCh.dismissKey(OFFER_KEY, 'no');
+  });
+}
+/** The exam taper's question on Study (ranked list 1, 17 Dec): Ease or Keep as it is, from today, kept for that exam on
+ *  every phone, with Undo. */
+export function answerTaper(o: TaperOffer, ease: boolean): void {
+  // Kept with the coach's store: one saved by a newer app can't be changed here, so nothing changes at all (review).
+  if (storedCoach().readOnly) {
+    toast(goalsCh.COACH_READ_ONLY);
+    return;
+  }
+  undoable(['cfg'], ease ? 'Training eases for the last 2 weeks' : 'Training stays as it is', () => {
+    if (o.on !== ease) plan.setTaper(ease);
+    goalsCh.dismissKey(o.key, o.date);
   });
 }
 /** First run phase 2: Today's check of a plan's old defaults, "These are right" (with Undo). */

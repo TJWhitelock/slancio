@@ -398,7 +398,7 @@ describe('exams across plans', () => {
     expect(examFortnight(D(59))).toBe(0);
     expect(examFortnight(D(60))).toBeNull();
     expect(examFortnight(D(81))).toBe(13);
-    // The study time freed in an eased week goes to the plan whose exam it is, none to the other.
+    // From the week of 21 Dec 2026 an eased week adds no study to any plan (ranked list 1, 17 Dec).
     setPlans([
       ...TWO().slice(1),
       plan({ id: 'pe', name: 'Practice Exam', week: 300, exams: [{ id: 'a', name: 'Part A', date: D(59) }] }),
@@ -407,8 +407,7 @@ describe('exams across plans', () => {
     cfg().settings.taper = false;
     const plain = P.planWeekTargets(D(56));
     expect(plain).toEqual({ sp: 210, pe: 300 });
-    expect(eased.sp).toBe(210);
-    expect(eased.pe).toBeGreaterThan(300);
+    expect(eased).toEqual(plain);
     cfg().settings.taper = true;
     expect((eased.pe ?? 0) + (eased.sp ?? 0)).toBe(weekStats(D(56)).studyTarget * 60);
   });

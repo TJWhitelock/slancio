@@ -56,7 +56,8 @@ export function TaperSwitch(): ReactNode {
           Ease training before the exam
         </span>
         <small id="taper-d">
-          The last two weeks: a session fewer a week, a set fewer of each, the same weights, and the time goes to study
+          The last two weeks: a session fewer a week and a set fewer of each, the same weights. Nothing extra goes to
+          study
         </small>
       </span>
       <span className={`switch${s.taper ? ' on' : ''}`} aria-hidden="true" />
