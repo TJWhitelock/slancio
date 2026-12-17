@@ -43,8 +43,12 @@ export const workoutNote = (at: unknown): Note => {
 export function reminderNote(k: unknown, a: unknown): Note | null {
   if (k === 'w') return workoutNote(a);
   if (k === 'y') return studyNote(a);
-  return typeof k === 'string' && Object.hasOwn(NOTES, k) && !k.startsWith('f') ? (NOTES[k] ?? null) : null;
+  // With others, the weigh-in morning keeps its point ("Weigh-in today · Breakfast"): titles only are shown.
+  if (k === 'mg') return { title: 'Weigh-in today', body: '' };
+  return typeof k === 'string' && Object.hasOwn(NOTES, k) && !FRIEND_KINDS.has(k) ? (NOTES[k] ?? null) : null;
 }
+/** Friends notifications are never merged with reminders. */
+const FRIEND_KINDS: ReadonlySet<string> = new Set(['fr', 'fk', 'fc']);
 /** Two or more reminders due at once (phase 3.5), as one notification: their titles joined ("Workout at 18:00 ·
  *  Dinner"), no body. Null if none of them can be read. */
 export function mergedNote(x: unknown): Note | null {

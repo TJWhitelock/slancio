@@ -701,8 +701,9 @@ export async function runReminders(
     }
     if (items.length)
       jobs.push(async () => {
+        // A claim that fails (a database error) counts as not claimed; the others still go (review).
         const mine: Due[] = [];
-        for (const it of items) if (await it.claim()) mine.push(it);
+        for (const it of items) if (await it.claim().catch(() => false)) mine.push(it);
         const [one] = mine;
         if (!one) return;
         // One reminder: as it always was. Two or more: one push listing them, kept only as long as the shortest may.
@@ -723,7 +724,8 @@ export async function runReminders(
         } else {
           n.failed++;
           codes[status] = (codes[status] ?? 0) + 1;
-          for (const i of mine) await i.giveBack(status);
+          // Each given back on its own, so one failing doesn't keep the others claimed (review).
+          await Promise.allSettled(mine.map((i) => i.giveBack(status)));
         }
       });
   }

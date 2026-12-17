@@ -21,7 +21,7 @@ import {
   watchReminders,
 } from '../../lib/notify.ts';
 import { openSheet, toast } from '../../lib/ui.ts';
-import { lsGet, lsPut } from '../../lib/storage.ts';
+import { lsGet, lsPut, REMIND_MANY } from '../../lib/storage.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
 import { busiest, eveningStart, hhmm, insideQuiet, planSchedule, quietNight } from '../../lib/remind.ts';
@@ -113,7 +113,7 @@ function QuietNote(p: { at: string; keeps: boolean; r: Reminders }): ReactNode {
  * then how many could come on a busy day and when Friends notifications keep quiet. Facts, no advice.
  */
 function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boolean) => void }): ReactNode {
-  const [kept, setKept] = useState(() => Number(lsGet(MANY_KEY) ?? '0') || 0);
+  const [kept, setKept] = useState(() => Number(lsGet(REMIND_MANY) ?? '0') || 0);
   const n = busiest(p.r, planSchedule()),
     // Above 5, the note says the count (phase 3.6), so the line doesn't say it twice.
     many = !p.r.paused && n > MANY && n > kept,
@@ -151,7 +151,7 @@ function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boole
         <ManyNote
           n={n}
           onKeep={() => {
-            lsPut(MANY_KEY, String(n));
+            lsPut(REMIND_MANY, String(n));
             setKept(n);
           }}
         />
@@ -162,7 +162,6 @@ function PauseAndCount(p: { r: Reminders; busy: boolean; onPause: (paused: boole
 
 /** Above this many on a busy day, the page says so once (phase 3.6): no cap, nothing turned off for them. */
 export const MANY = 5;
-const MANY_KEY = 'slancio-remind-many-ok';
 /** Phase 3.6: a note above 5 a day, with Keep all (not said again until the count goes higher) or Choose (to the
  *  switches). No study sets a safe number, so nothing is capped: a reminder the person set is never dropped. */
 function ManyNote(p: { n: number; onKeep: () => void }): ReactNode {
