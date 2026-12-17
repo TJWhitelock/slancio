@@ -8,7 +8,7 @@ import { BriskRows } from './areas.tsx';
 import * as A from '../../lib/actions.ts';
 import { EditRow, RowBtn, TickRow } from '../../components/ui.tsx';
 import { stepsValue } from './groups.tsx';
-import { goalText, habitRecent, recentText, whenText } from '../../lib/habits.ts';
+import { goalText, habitLonger, habitRecent, longerText, recentText, whenText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { planOn, shownHabit } from '../../lib/dated.ts';
@@ -92,7 +92,8 @@ export function Look(): ReactNode {
 function Recent({ h }: { h: Habit }): ReactNode {
   const d = today(),
     start = cfg().settings.start,
-    r = habitRecent(h, d, (x) => (x < start ? undefined : planOn(x).habits.find((y) => y.k === h.k)));
+    asOn = (x: string): Habit | undefined => (x < start ? undefined : planOn(x).habits.find((y) => y.k === h.k)),
+    r = habitRecent(h, d, asOn);
   if (!r.of) return null;
   return (
     <small className="hrec">
@@ -102,6 +103,7 @@ function Recent({ h }: { h: Habit }): ReactNode {
         ))}
       </span>
       {recentText(h, d, r)}
+      {longerText(habitLonger(h, d, start, asOn))}
     </small>
   );
 }

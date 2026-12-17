@@ -1,5 +1,5 @@
 // Habits: whether one is done on a day, when one is due, and how to describe its goal. Pure reads.
-import { addD, dow, wkStart } from '../../shared/model/dates.ts';
+import { addD, diffD, dow, fmtS, wkStart } from '../../shared/model/dates.ts';
 import type { Day, Habit } from '../../shared/model/types.ts';
 import { readDay } from './docs.ts';
 
@@ -63,6 +63,64 @@ export function habitRecent(
     if (then && habitOwed(then, x)) marks.push(habitDone(then, readDay(x)));
   }
   return { done: marks.filter(Boolean).length, of: marks.length, marks };
+}
+/** A habit's longer history (ranked list 16, 17 Dec): the last 4 weeks to `d` and every day since it began (the first
+ *  day `asOn` has it, from `from`). Plain counts that can't break: no runs, no records, no gaps. `four` is left out while
+ *  the habit is a week old or less (it would say what the week says), `since` while it is 4 weeks old or less. For a
+ *  times-a-week habit, `of` is its times in each of the 4 weeks; a week counts at most its times. */
+export function habitLonger(
+  h: Habit,
+  d: string,
+  from: string,
+  asOn: (x: string) => Habit | undefined = () => h,
+): { four?: { done: number; of: number }; since?: { done: number; first: string } } {
+  let first = '';
+  for (let x = from; x <= d; x = addD(x, 1))
+    if (asOn(x)) {
+      first = x;
+      break;
+    }
+  if (!first) return {};
+  const age = diffD(d, first) + 1,
+    times = h.when && 'times' in h.when ? h.when.times : 0,
+    start4 = addD(d, -27);
+  let all = 0,
+    done4 = 0,
+    of4 = 0,
+    wk = '',
+    inWk = 0;
+  for (let x = first; x <= d; x = addD(x, 1)) {
+    const then = asOn(x);
+    if (!then) continue;
+    const done = habitDone(then, readDay(x));
+    if (done) all++;
+    if (x < start4) continue;
+    if (times) {
+      if (wkStart(x) !== wk) {
+        wk = wkStart(x);
+        inWk = 0;
+      }
+      if (done && inWk < times) {
+        inWk++;
+        done4++;
+      }
+    } else if (habitOwed(then, x)) {
+      of4++;
+      if (done) done4++;
+    }
+  }
+  if (times) of4 = times * 4;
+  return {
+    ...(age > 7 ? { four: { done: done4, of: of4 } } : {}),
+    ...(age > 28 ? { since: { done: all, first } } : {}),
+  };
+}
+/** The words for habitLonger, joined to recentText's: " · 19 of 28 in 4 weeks · 64 since 2 Nov". */
+export function longerText(r: ReturnType<typeof habitLonger>): string {
+  return (
+    (r.four ? ` · ${r.four.done} of ${r.four.of} in 4 weeks` : '') +
+    (r.since ? ` · ${r.since.done} since ${fmtS(r.since.first)}` : '')
+  );
 }
 /** The words for habitRecent: "5 of 7 days" or "2 of 3 this week". */
 export function recentText(h: Habit, d: string, r = habitRecent(h, d)): string {

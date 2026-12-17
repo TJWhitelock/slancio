@@ -9,7 +9,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { dayCounts, timeline } from '../../src/app/lib/dated.ts';
 import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
-import { habitDue, habitWeek, habitRecent } from '../../src/app/lib/habits.ts';
+import { habitDue, habitLonger, habitRecent, habitWeek, longerText } from '../../src/app/lib/habits.ts';
 import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg, cleanHabits } from '../../src/shared/model/validate.ts';
 import type { Cfg, Habit } from '../../src/shared/model/types.ts';
@@ -196,5 +196,34 @@ describe('on screen', () => {
     const none = with1([]),
       water = with1([{ k: 'water', label: 'Water', sub: '', t: 'count', goal: 8 }]);
     expect(water.map((x, i) => x.total - (none[i]?.total ?? 0))).toEqual([1, 1, 1, 1, 1, 1]);
+  });
+});
+
+describe('longer history (ranked list 16)', () => {
+  const START = addD(MON, -35);
+  it('says nothing more while the habit is a week old', () => {
+    const asOn = (x: string): Habit | undefined => (x >= addD(MON, 2) ? STRETCH : undefined);
+    expect(habitLonger(STRETCH, addD(MON, 6), START, asOn)).toEqual({});
+  });
+  it('counts the last 4 weeks of due days, and every tick since it began after 4 weeks', () => {
+    const EVERY: Habit = { k: 'walk', label: 'Walk', sub: '' },
+      d = addD(MON, 6);
+    for (const i of [0, 1, 2, 10, 20, 30, 40]) tick(addD(d, -i), 'walk');
+    // Begun 40 days back: 28 due days in the 4 weeks, five of them done (30 and 40 are older).
+    const r = habitLonger(EVERY, d, START, (x) => (x >= addD(d, -40) ? EVERY : undefined));
+    expect(r.four).toEqual({ done: 5, of: 28 });
+    expect(r.since).toEqual({ done: 7, first: addD(d, -40) });
+    expect(longerText(r)).toMatch(/^ · 5 of 28 in 4 weeks · 7 since \d+ \w{3}$/);
+  });
+  it('a times-a-week habit counts at most its times in each week, of its times × 4', () => {
+    const d = addD(MON, 6);
+    for (const i of [0, 1, 2, 3, 4]) tick(addD(MON, i), 'read');
+    const r = habitLonger(READ, d, START, (x) => (x >= addD(d, -20) ? READ : undefined));
+    expect(r.four).toEqual({ done: 3, of: 12 });
+    expect(r.since).toBeUndefined();
+  });
+  it('never says a run, a record or a gap', () => {
+    const r = { four: { done: 0, of: 28 }, since: { done: 0, first: MON } };
+    expect(longerText(r)).not.toMatch(/streak|row|best|record|missed|gap/i);
   });
 });
