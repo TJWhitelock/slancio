@@ -69,6 +69,7 @@ export const NONE: Reminders = {
 export type ReminderState =
   | { k: 'loading' }
   | { k: 'unsupported' } // this browser can't show web notifications
+  | { k: 'nosw' } // the service worker couldn't be installed or didn't start on this phone
   | { k: 'install' } // iPhone or iPad: only works from the Home Screen
   | { k: 'off-site' } // this Slancio has no reminder keys
   | { k: 'blocked' } // notifications are switched off for this site
@@ -164,7 +165,7 @@ export async function loadReminders(): Promise<ReminderState> {
   if (k === 'error') return { k: 'error' };
   if (Notification.permission === 'denied') return { k: 'blocked' };
   const r = await registration();
-  if (!r) return { k: 'unsupported' };
+  if (!r) return { k: 'nosw' };
   const sub = await r.pushManager.getSubscription();
   if (!sub || !sameKey(sub, k)) return { k: 'ready', ...NONE };
   try {
@@ -237,7 +238,7 @@ export async function saveReminders(want: Reminders): Promise<SaveResult> {
   if (k === null) return { k: 'off-site' };
   if (k === 'error') return { k: 'not-saved' };
   const r = await registration();
-  if (!r) return { k: 'unsupported' };
+  if (!r) return { k: 'nosw' };
   try {
     let sub = await r.pushManager.getSubscription();
     if (!on) {

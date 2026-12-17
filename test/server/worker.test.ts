@@ -27,6 +27,9 @@ describe('sign-in', () => {
     expect(csp).toContain("style-src 'self'");
     expect(csp).toContain("connect-src 'self'");
     expect(csp).toContain("require-trusted-types-for 'script'");
+    // One named policy only, the one that approves the service worker's address (17 Dec): no wildcard, no
+    // duplicates, no default policy.
+    expect(csp).toMatch(/(^|; )trusted-types slancio-sw(;|$)/);
     expect(csp).not.toContain('unsafe');
     expect(r.headers.get('x-frame-options')).toBe('DENY');
     expect(r.headers.get('cache-control')).toBe('no-store');
