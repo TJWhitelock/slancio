@@ -16,6 +16,7 @@ import {
   classNoun,
   examFortnight,
   exFor,
+  freedGym,
   freedStudy,
   isWorkout,
   setsDone,
@@ -51,8 +52,8 @@ function PhaseTip({ d }: { d: string }): ReactNode {
     return (
       <p className="callout">
         <b>{ex === 0 ? 'Exam day. ' : `Exam in ${ex} ${ex === 1 ? 'day' : 'days'}. `}</b>
-        {freedStudy(d) > 0
-          ? 'One session fewer this week and one set fewer of each, at the same weights. The time goes to study.'
+        {freedGym(d) > 0
+          ? `One session fewer this week and one set fewer of each, at the same weights${freedStudy(d) > 0 ? '. The time goes to study.' : ', to keep you fresh for the exam.'}`
           : 'One set fewer of each, at the same weights, to keep you fresh for the exam.'}
       </p>
     );
@@ -109,7 +110,7 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
     // Phase L4: the split's easier week (dated: as that week's Monday planned it).
     easierWeekOn(d) ? 'Easier week: fewer sets, same weights' : '',
     ph.light ? `${ph.name}: one fewer set of everything this week` : tipShown ? '' : ph.name,
-    freedStudy(d) > 0 ? 'Exam fortnight: a session fewer this week' : '',
+    freedGym(d) > 0 ? 'Exam fortnight: a session fewer this week' : '',
   ]
     .filter(Boolean)
     .join(' · ');

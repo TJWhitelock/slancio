@@ -150,7 +150,8 @@ export interface Settings extends Record<NumSetting, number> {
   prog: string;
   progLen: 30 | 45 | 60;
   progPlace: 'gym' | 'home';
-  /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights, more study. */
+  /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights. Weeks before
+   *  21 Dec 2026 also added the freed time to study (dated.ts FREED_STUDY_UNTIL); since then it's an offer (taperoffer.ts). */
   taper: boolean;
   show: Record<string, boolean>;
   track: Track;
