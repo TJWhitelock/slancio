@@ -114,19 +114,32 @@ describe('a busy day', () => {
       ['2026-12-08', 'o'],
     ];
     // 7 Dec: morning + 2 meals + evening + 2 workouts = 6; 8 Dec, a day off: nothing.
-    expect(busiest({ ...on, paused: false }, s, D)).toBe(6);
-    expect(busiest({ ...on, work: null, evening: null, paused: false }, s, D)).toBe(3);
+    expect(busiest({ ...on, paused: false, weigh: false, study: null }, s, D)).toBe(6);
+    expect(busiest({ ...on, work: null, evening: null, paused: false, weigh: false, study: null }, s, D)).toBe(3);
   });
   it('is 0 with nothing on, or with only Friends on', () => {
-    expect(busiest({ morning: null, evening: null, meals: {}, friends: 'rk', work: null, paused: false }, [], D)).toBe(
-      0,
-    );
-  });
-  it('a day off is quiet: no morning or meals (and no evening: nothing is left)', () => {
-    expect(busiest({ ...on, paused: false }, [[D, 'o']], D)).toBe(3);
     expect(
       busiest(
-        { ...on, paused: false },
+        {
+          morning: null,
+          evening: null,
+          meals: {},
+          friends: 'rk',
+          work: null,
+          paused: false,
+          weigh: false,
+          study: null,
+        },
+        [],
+        D,
+      ),
+    ).toBe(0);
+  });
+  it('a day off is quiet: no morning or meals (and no evening: nothing is left)', () => {
+    expect(busiest({ ...on, paused: false, weigh: false, study: null }, [[D, 'o']], D)).toBe(3);
+    expect(
+      busiest(
+        { ...on, paused: false, weigh: false, study: null },
         [
           [D, 'o'],
           ['2026-12-08', 'o'],
@@ -205,5 +218,75 @@ describe('quiet hours', () => {
     expect(eveningStart(TUE)).toBe('22:00');
     useDocs({}, plannerOff);
     expect(eveningStart(TUE)).toBe('21:00');
+  });
+});
+
+// Phase 3.3 (16 Dec): a weigh-in day not yet weighed is sent as 'g', so the morning reminder can say so.
+describe('weigh-in days', () => {
+  it('the plan’s weigh-in days (Mon, Wed, Fri), not once weighed, not on a day off, not with weight off', () => {
+    useDocs();
+    const g = (s = planSchedule(MON)) => s.filter(([, k]) => k === 'g').map(([at]) => at);
+    expect(g().slice(0, 3)).toEqual([MON, addD(MON, 2), addD(MON, 4)]);
+    useDocs({ [MON]: { w: 61 } as never, [addD(MON, 2)]: { off: 'Holiday' } });
+    expect(g()).not.toContain(MON);
+    expect(g()).not.toContain(addD(MON, 2));
+    expect(g()).toContain(addD(MON, 4));
+    useDocs({}, (c) => {
+      c.settings.track = { ...c.settings.track, weight: false };
+    });
+    expect(g()).toEqual([]);
+  });
+});
+
+// Phase 3.2 (16 Dec): study blocks with a time, not done, as 'y'; 3 a day at most.
+describe('study blocks', () => {
+  const y = () =>
+    planSchedule(MON)
+      .filter(([, k]) => k === 'y')
+      .map(([at]) => at);
+  it('each study block with a time, not done yet; 3 a day at most; counted on a busy day', () => {
+    useDocs();
+    expect(y()).toContain(`${MON}T19:30`);
+    useDocs({ [MON]: { t: { s: true } } as never });
+    expect(y()).not.toContain(`${MON}T19:30`);
+    useDocs({}, (c) => {
+      c.schedule[1] = ['08:00', '10:00', '12:00', '14:00'].map((t, i) => ({
+        id: `s${i}`,
+        s: t,
+        e: '',
+        label: 'Study',
+        kind: 'study',
+      }));
+    });
+    expect(y().filter((at) => at.startsWith(MON))).toEqual([`${MON}T08:00`, `${MON}T10:00`, `${MON}T12:00`]);
+    // The first one ticked: the fourth doesn't take its place (3 blocks a day, not 3 still to do).
+    useDocs({ [MON]: { t: { s0: true } } as never }, (c) => {
+      c.schedule[1] = ['08:00', '10:00', '12:00', '14:00'].map((t, i) => ({
+        id: `s${i}`,
+        s: t,
+        e: '',
+        label: 'Study',
+        kind: 'study',
+      }));
+    });
+    expect(y().filter((at) => at.startsWith(MON))).toEqual([`${MON}T10:00`, `${MON}T12:00`]);
+    // Study not tracked: none.
+    useDocs({}, (c) => {
+      c.settings.track = { ...c.settings.track, study: false };
+    });
+    expect(y()).toEqual([]);
+    useDocs({}, (c) => {
+      c.schedule[1] = ['08:00', '10:00', '12:00', '14:00'].map((t, i) => ({
+        id: `s${i}`,
+        s: t,
+        e: '',
+        label: 'Study',
+        kind: 'study',
+      }));
+    });
+    const r = { morning: null, evening: null, meals: {}, friends: '', work: null, paused: false, weigh: false };
+    expect(busiest({ ...r, study: 0 }, planSchedule(MON), MON, 1)).toBe(3);
+    expect(busiest({ ...r, study: 10 }, planSchedule(MON), MON, 1)).toBe(6);
+    expect(busiest({ ...r, study: null }, planSchedule(MON), MON, 1)).toBe(0);
   });
 });

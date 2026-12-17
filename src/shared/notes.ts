@@ -12,6 +12,8 @@ export interface Note {
 /** By the push's kind. */
 export const NOTES: Readonly<Record<string, Note>> = {
   m: { title: 'Good morning', body: 'Your plan for today is ready.' },
+  // Phase 3.3: the morning reminder on a weigh-in day, if this phone asked for it. Never a weight or a trend.
+  mg: { title: 'Good morning', body: 'Weigh-in today.' },
   e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
   t: { title: 'Reminders are working', body: 'This is how Slancio will remind you.' },
   // Meals: only which meal it is.
@@ -27,6 +29,11 @@ export const NOTES: Readonly<Record<string, Note>> = {
 };
 /** If the message can't be read (browsers need something shown for every push). */
 export const PLAIN: Note = { title: 'Slancio', body: 'Time to look at your plan.' };
+/** Before a study block (phase 3.2): "Study at 19:00", no body; "Study soon" without a time that reads as one. */
+export const studyNote = (at: unknown): Note => {
+  const a = typeof at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(at) ? at : null;
+  return { title: a ? `Study at ${a}` : 'Study soon', body: '' };
+};
 /** Before a workout: "Workout at 18:00", no body (Fable's review); "Workout soon" without a time that reads as one. */
 export const workoutNote = (at: unknown): Note => {
   const a = typeof at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(at) ? at : null;

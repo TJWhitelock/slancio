@@ -311,10 +311,11 @@ test('before a workout: on, a lead time, kept on the server, and the plan’s wo
   // The schedule: kinds and times only, never a workout's name.
   await expect.poll(() => schedule.length).toBeGreaterThan(0);
   const sent = JSON.parse(schedule.at(-1) ?? '{}') as { stamp: number; items: [string, string][] };
-  // Workouts and quiet hours (phase 3.4) as date and time; days with something left as a date.
+  // Workouts, study blocks and quiet hours (phase 3.4) as date and time; days with something left, and weigh-in days, as a date.
   expect(
     sent.items.every(
-      ([at, k]) => (['w', 'q', 'u'].includes(k) && /T\d\d:\d\d$/.test(at)) || (k === 'x' && at.length === 10),
+      ([at, k]) =>
+        (['w', 'y', 'q', 'u'].includes(k) && /T\d\d:\d\d$/.test(at)) || (['x', 'g'].includes(k) && at.length === 10),
     ),
   ).toBe(true);
   expect(sent.items.some(([, k]) => k === 'q')).toBe(true);
@@ -362,7 +363,7 @@ test('a browser with no reminders on still sends the schedule when the app opens
   await expect(page.locator('#tabs')).toBeVisible();
   await expect.poll(() => schedule.length, { timeout: 15000 }).toBeGreaterThan(0);
   const items = JSON.parse(schedule[0] ?? '{}').items as [string, string][];
-  expect(items.every(([, k]) => ['w', 'x', 'o', 'q', 'u'].includes(k))).toBe(true);
+  expect(items.every(([, k]) => ['w', 'x', 'o', 'y', 'g', 'q', 'u'].includes(k))).toBe(true);
   await page.context().close();
 });
 
@@ -462,5 +463,55 @@ test('quiet hours: the page says when, and under a time inside them whether it s
   await expect(page.locator('.ntffacts')).toContainText(
     'Quiet tonight from 21:30 to 07:00, an hour before bed until you wake: no Friends notifications or evening check-in.',
   );
+  await page.context().close();
+});
+
+// Phase 3.3 (16 Dec): under Morning, a switch to say when it's weigh-in day. Off unless asked; kept on the server.
+test('weigh-in day in the morning reminder: off until asked, sent and kept', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifyweigh@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const weigh = page.getByRole('switch', { name: 'Say when it’s weigh-in day' });
+  await expect(weigh).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  await expect(weigh).toHaveAttribute('aria-checked', 'false');
+  const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await weigh.click();
+  expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ weigh: true, morning: '07:30' });
+  await expect(weigh).toHaveAttribute('aria-checked', 'true');
+  expect((await weigh.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Say when it’s weigh-in day' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.context().close();
+});
+
+// Phase 3.2 (16 Dec): before study blocks, at the start; 10 minutes before as well only if asked. Kept on the server.
+test('before study: at the start, then also 10 minutes before; sent and kept', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifystudy@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const study = page.getByRole('switch', { name: 'Before study' }),
+    ten = page.getByRole('switch', { name: 'Also 10 minutes before' });
+  await expect(ten).toHaveCount(0);
+  let put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await study.click();
+  expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ study: 0 });
+  await expect(ten).toHaveAttribute('aria-checked', 'false');
+  put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await ten.click();
+  expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ study: 10 });
+  for (const s of [study, ten]) expect((await s.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Also 10 minutes before' })).toHaveAttribute('aria-checked', 'true');
+  // Off: both go.
+  await page.getByRole('switch', { name: 'Before study' }).click();
+  await expect(page.getByRole('switch', { name: 'Also 10 minutes before' })).toHaveCount(0);
   await page.context().close();
 });

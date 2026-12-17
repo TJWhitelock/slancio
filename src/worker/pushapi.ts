@@ -7,6 +7,8 @@
 // phone may have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); left out by older apps, which means off.
 // paused (phase 2, 16 Dec): true sends this phone nothing at all until false. Left out (older apps): kept as it was.
+// study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off. Left out: kept.
+// weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day. Left out: kept.
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …] }        the person's plan schedule, replaced whole
 // items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
 // day) or 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders). stamp: when the phone worked it out (ms); an
@@ -18,7 +20,7 @@
 //   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
-import { NOTES, PLAIN, workoutNote } from '../shared/notes.ts';
+import { NOTES, PLAIN, studyNote, workoutNote } from '../shared/notes.ts';
 import {
   AT_DAY,
   AT_WORK,
@@ -29,6 +31,7 @@ import {
   isFriends,
   isPhoneKey,
   isPushEndpoint,
+  isStudy,
   cleanMeals,
   readMap,
   isTz,
@@ -73,8 +76,10 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
       (x) =>
         Array.isArray(x) &&
         x.length === 2 &&
-        (((x[1] === 'w' || x[1] === 'q' || x[1] === 'u') && typeof x[0] === 'string' && AT_WORK.test(x[0])) ||
-          ((x[1] === 'x' || x[1] === 'o') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
+        (((x[1] === 'w' || x[1] === 'y' || x[1] === 'q' || x[1] === 'u') &&
+          typeof x[0] === 'string' &&
+          AT_WORK.test(x[0])) ||
+          ((x[1] === 'x' || x[1] === 'o' || x[1] === 'g') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
     )
   )
     return refuse(400, 'bad schedule', 'bad schedule');
@@ -156,7 +161,7 @@ export async function handlePush(
     // words (the worker is a classic script and must not share a chunk with the app).
     const items = results.map((x) => ({
       ...x,
-      title: x.k === 'w' ? workoutNote(x.a).title : (NOTES[x.k] ?? PLAIN).title,
+      title: x.k === 'w' ? workoutNote(x.a).title : x.k === 'y' ? studyNote(x.a).title : (NOTES[x.k] ?? PLAIN).title,
     }));
     return { res: json(200, { items }) };
   }
@@ -185,6 +190,8 @@ export async function handlePush(
               friends: isFriends(row.friends) ? row.friends : '',
               work: isLead(Number(row.work)) ? Number(row.work) : null,
               paused: row.paused === '1',
+              weigh: row.weigh === '1',
+              study: isStudy(row.study) ? Number(row.study) : null,
             }
           : { sub: null },
       ),
@@ -214,9 +221,13 @@ export async function handlePush(
     meals = cleanMeals(v.meals),
     friends = v.friends === undefined ? '' : v.friends,
     work = v.work === undefined ? null : v.work,
-    paused = v.paused;
+    paused = v.paused,
+    weigh = v.weigh,
+    study = v.study;
   if (
     (paused !== undefined && typeof paused !== 'boolean') ||
+    (weigh !== undefined && typeof weigh !== 'boolean') ||
+    (study !== undefined && study !== null && study !== 0 && study !== 10) ||
     !meals ||
     !isFriends(friends) ||
     (work !== null && !isLead(work)) ||
@@ -226,7 +237,12 @@ export async function handlePush(
     !isTz(v.tz) ||
     !timeOrNull(v.morning) ||
     !timeOrNull(v.evening) ||
-    (v.morning === null && v.evening === null && Object.keys(meals).length === 0 && friends === '' && work === null)
+    (v.morning === null &&
+      v.evening === null &&
+      Object.keys(meals).length === 0 &&
+      friends === '' &&
+      work === null &&
+      (study === undefined || study === null))
   )
     return refuse(400, 'bad subscription', 'bad push body');
   const existing = await db
@@ -241,13 +257,16 @@ export async function handlePush(
   // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
   await db
     .prepare(
-      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused, weigh, study)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
          morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, friends = excluded.friends,
          work = excluded.work,
          paused = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.paused ELSE excluded.paused END,
+         weigh = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.weigh ELSE excluded.weigh END,
+         study = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.study ELSE excluded.study END,
+         y_sent = CASE WHEN push.user = excluded.user THEN push.y_sent ELSE NULL END,
          w_sent = CASE WHEN push.user = excluded.user THEN push.w_sent ELSE NULL END,
          t = excluded.t,
          friends_sent = CASE WHEN push.user = excluded.user THEN push.friends_sent ELSE NULL END,
@@ -269,8 +288,12 @@ export async function handlePush(
       work === null ? null : String(work),
       Date.now(),
       paused === true ? '1' : null,
+      weigh === true ? '1' : null,
+      study === 0 || study === 10 ? String(study) : null,
       // Left out (an older app): keep what this phone had.
       paused === undefined ? 1 : 0,
+      weigh === undefined ? 1 : 0,
+      study === undefined ? 1 : 0,
     )
     .run();
   return { res: json(200, { ok: true }) };

@@ -22,6 +22,7 @@ import {
 } from '../../lib/notify.ts';
 import { openSheet, toast } from '../../lib/ui.ts';
 import { today } from '../../../shared/model/dates.ts';
+import { trackingOn } from '../../lib/dated.ts';
 import { busiest, eveningStart, hhmm, insideQuiet, planSchedule, quietNight } from '../../lib/remind.ts';
 import { words } from '../../lib/words.ts';
 import { RadioGrid } from '../../components/ui.tsx';
@@ -270,6 +271,43 @@ export function Notify(): ReactNode {
                   />
                 ) : null}
               </li>
+              {trackingOn(today()).study || ready.study !== null ? (
+                // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked.
+                <li className="row ntf">
+                  <button
+                    type="button"
+                    className="rowbtn"
+                    role="switch"
+                    aria-checked={ready.study !== null}
+                    aria-labelledby="ntf-study"
+                    aria-describedby="ntf-study-d"
+                    aria-busy={busy}
+                    onClick={() => void save({ ...ready, study: ready.study === null ? 0 : null })}
+                  >
+                    <span className="lbl">
+                      <b id="ntf-study">Before study</b>
+                      <small id="ntf-study-d">“Study at 19:00” · At the start of up to 3 blocks a day</small>
+                    </span>
+                    <span className={`switch${ready.study !== null ? ' on' : ''}`} aria-hidden="true" />
+                  </button>
+                  {ready.study !== null ? (
+                    <button
+                      type="button"
+                      className="rowbtn ntfsub"
+                      role="switch"
+                      aria-checked={ready.study === 10}
+                      aria-labelledby="ntf-study10"
+                      aria-busy={busy}
+                      onClick={() => void save({ ...ready, study: ready.study === 10 ? 0 : 10 })}
+                    >
+                      <span className="lbl">
+                        <b id="ntf-study10">Also 10 minutes before</b>
+                      </span>
+                      <span className={`switch${ready.study === 10 ? ' on' : ''}`} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </li>
+              ) : null}
             </ul>
             <h2 className="over" id="ntf-day">
               Your day
@@ -311,6 +349,25 @@ export function Notify(): ReactNode {
                       />
                     ) : null}
                     {at ? <QuietNote at={at} keeps={r.k === 'evening'} r={ready} /> : null}
+                    {r.k === 'morning' && at && (trackingOn(today()).weight || ready.weigh) ? (
+                      // Phase 3.3: one ping, not two. Off unless asked: nothing about weight on the lock screen.
+                      <button
+                        type="button"
+                        className="rowbtn ntfsub"
+                        role="switch"
+                        aria-checked={ready.weigh}
+                        aria-labelledby="ntf-weigh"
+                        aria-describedby="ntf-weigh-d"
+                        aria-busy={busy}
+                        onClick={() => void save({ ...ready, weigh: !ready.weigh })}
+                      >
+                        <span className="lbl">
+                          <b id="ntf-weigh">Say when it’s weigh-in day</b>
+                          <small id="ntf-weigh-d">“Good morning. Weigh-in today.”</small>
+                        </span>
+                        <span className={`switch${ready.weigh ? ' on' : ''}`} aria-hidden="true" />
+                      </button>
+                    ) : null}
                   </li>
                 );
               })}

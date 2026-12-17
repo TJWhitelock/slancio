@@ -25,7 +25,10 @@ CREATE TABLE IF NOT EXISTS push (
   friends_sent TEXT, -- when each kind was last sent to this phone (JSON: kind -> ms), at most one per 15 minutes
   work     TEXT, -- minutes of warning before a workout (15, 30 or 60); none: off
   w_sent   TEXT, -- the start ("YYYY-MM-DDTHH:MM") of the last workout reminded of
-  paused   TEXT -- "Pause all" on this phone: "1" sends it nothing until switched back on; NULL: as set
+  paused   TEXT, -- "Pause all" on this phone: "1" sends it nothing until switched back on; NULL: as set
+  weigh    TEXT, -- "1": the morning reminder says "Weigh-in today." on a weigh-in day (phase 3.3)
+  study    TEXT, -- "0": a study block's start; "10": also 10 minutes before (phase 3.2); NULL: off
+  y_sent   TEXT -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 
