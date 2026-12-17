@@ -1,7 +1,7 @@
 // Reminder notifications on this phone: one in the morning, one in the evening, and one for each meal chosen, sent by
 // the server at the times chosen. Each phone is set up on its own, and the notification says nothing from the plan
 // (a meal's says only which meal it is).
-import { DISCREET, lsDel, lsGet, lsPut, readJson, REMIND, REMIND_SENT } from './storage.ts';
+import { DISCREET, lsDel, lsGet, lsPut, readJson, REMIND, REMIND_MANY, REMIND_SENT } from './storage.ts';
 import { account, booted } from './sync.ts';
 import { subscribe } from './events.ts';
 import { planSchedule } from './remind.ts';
@@ -15,13 +15,11 @@ export type Reminders = {
   friends: string;
   /** Before a workout (16 Dec): minutes of warning, 15, 30 or 60; null: off. */
   work: Lead | null;
-  /** "Pause all" on this phone (phase 2, 16 Dec): nothing is sent here, Friends included, until it is switched off.
-   *  The switches keep their settings meanwhile. */
+  /** "Reminders on this phone" switched off (17 Dec; "Pause all" before): nothing is sent here, Friends and the test
+   *  included, until it is switched on. The switches keep their settings meanwhile. */
   paused: boolean;
   /** Phase 3.3: the morning reminder says so on a weigh-in day. */
   weigh: boolean;
-  /** Phase 4.2: notifications on this phone say only "Slancio" and a time. */
-  discreet: boolean;
   /** Phase 3.2: before study blocks: 0 at the start, 10 also 10 minutes before; null off. */
   study: StudyLead | null;
 };
@@ -66,7 +64,6 @@ export const NONE: Reminders = {
   work: null,
   paused: false,
   weigh: false,
-  discreet: false,
   study: null,
 };
 export type ReminderState =
@@ -161,6 +158,9 @@ async function siteKey(): Promise<string | null | 'error'> {
 
 /** Where reminders stand on this phone. */
 export async function loadReminders(): Promise<ReminderState> {
+  // Discreet and the busy-day note went (17 Dec): what this phone kept for them goes too.
+  lsDel(DISCREET);
+  lsDel(REMIND_MANY);
   const s = support();
   if (s !== 'ok') return { k: s };
   const k = await siteKey();
@@ -184,7 +184,6 @@ export async function loadReminders(): Promise<ReminderState> {
       work: leadOf(v.work),
       paused: v.paused === true,
       weigh: v.weigh === true,
-      discreet: v.discreet === true,
       study: studyOf(v.study),
     };
   } catch {
@@ -192,8 +191,8 @@ export async function loadReminders(): Promise<ReminderState> {
   }
 }
 
-/** Nothing on, with this phone's Discreet choice kept (phase 4.2 review): it outlives every reminder being off. */
-const offHere = (): Reminders => ({ ...NONE, discreet: lsGet(DISCREET) === '1' });
+/** Nothing on. */
+const offHere = (): Reminders => ({ ...NONE });
 /** Sends this phone's subscription and times to the server, and remembers what was sent. */
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   const keys = sub.toJSON().keys ?? {},
@@ -209,7 +208,6 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     work: want.work,
     paused: want.paused,
     weigh: want.weigh,
-    discreet: want.discreet,
     study: want.study,
   });
   const kept = {
@@ -220,12 +218,10 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     work: want.work,
     paused: want.paused,
     weigh: want.weigh,
-    discreet: want.discreet,
     study: want.study,
   };
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
   if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept }));
-  if (r.ok) lsPut(DISCREET, want.discreet ? '1' : '');
   if (r.ok && (want.work || want.evening || want.study !== null)) {
     // Kept up to date from now on, in this visit too (review).
     watchSchedule();
@@ -353,7 +349,6 @@ export async function refreshReminders(): Promise<void> {
     work: leadOf(was.work),
     paused: was.paused === true,
     weigh: was.weigh === true,
-    discreet: was.discreet === true,
     study: studyOf(was.study),
   };
   if (!anyOn(want)) return;
@@ -459,7 +454,6 @@ export function savedReminders(): Reminders {
     work: leadOf(was.work),
     paused: was.paused === true,
     weigh: was.weigh === true,
-    discreet: was.discreet === true,
     study: studyOf(was.study),
   };
 }

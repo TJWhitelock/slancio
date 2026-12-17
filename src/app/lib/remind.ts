@@ -16,7 +16,6 @@ import { planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
-import type { Reminders } from './notify.ts';
 import { wakeBed } from './setup.ts';
 
 export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u'];
@@ -70,12 +69,6 @@ export function quietNight(d: string): { from: string; until: string; planner: b
   return from < until ? { from, until, planner: true } : fixed;
 }
 
-/** Whether a clock time falls inside a night's quiet hours (the Reminders page says so under the time). */
-export function insideQuiet(t: string, q: { from: string; until: string }): boolean {
-  if (!TIME.test(t)) return false;
-  const d = q.from.slice(0, 10);
-  return [`${d}T${t}`, `${addD(d, 1)}T${t}`].some((at) => at >= q.from && at < q.until);
-}
 /** "21:30" from "2026-11-16T21:30". */
 export const hhmm = (at: string): string => at.slice(11, 16);
 /** The evening check-in's starting time when first switched on: 90 minutes before bed (half an hour before quiet
@@ -116,24 +109,4 @@ export function planSchedule(from: string = today()): Entry[] {
     }
   }
   return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-}
-
-/** Phase 2 (16 Dec): the most reminders this phone could get on one day of the next `days`, from its switches and the
- *  plan's schedule: the morning and each meal (not on a day off, as the server sends them), the evening (only on a day
- *  with something left) and each workout. Friends notifications aren't counted: they come when people do things. */
-export function busiest(r: Reminders, sched: readonly Entry[], from: string = today(), days = DAYS_AHEAD): number {
-  let most = 0;
-  const meals = Object.keys(r.meals).length;
-  for (let i = 0; i < days; i++) {
-    const d = addD(from, i),
-      off = sched.some(([at, k]) => k === 'o' && at === d),
-      left = sched.some(([at, k]) => k === 'x' && at === d),
-      works = r.work ? sched.filter(([at, k]) => k === 'w' && at.startsWith(`${d}T`)).length : 0,
-      studies =
-        r.study === null
-          ? 0
-          : sched.filter(([at, k]) => k === 'y' && at.startsWith(`${d}T`)).length * (r.study ? 2 : 1);
-    most = Math.max(most, (off ? 0 : (r.morning ? 1 : 0) + meals) + (r.evening && left ? 1 : 0) + works + studies);
-  }
-  return most;
 }
