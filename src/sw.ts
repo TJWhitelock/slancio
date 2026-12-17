@@ -1,7 +1,7 @@
 // Offline helper. It keeps a copy of the app's own files so Slancio opens with no signal.
 // It never stores anyone's data: requests to /api/ always go straight to the server.
 /// <reference lib="webworker" />
-import { type Note, NOTES, PLAIN, studyNote, workoutNote } from './shared/notes.ts';
+import { discreetNote, mergedNote, type Note, NOTES, PLAIN, studyNote, workoutNote } from './shared/notes.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -103,10 +103,14 @@ self.addEventListener('push', (e) => {
     kind = 'plain',
     url = '/';
   try {
-    const m = e.data?.json() as { k?: unknown; p?: unknown; a?: unknown } | undefined,
+    const m = e.data?.json() as { k?: unknown; p?: unknown; a?: unknown; x?: unknown; d?: unknown } | undefined,
       v = m?.k;
-    // Before a workout (16 Dec): "Workout at 18:00".
-    if (v === 'w') {
+    // Two or more due at once (phase 3.5): one notification, "Workout at 18:00 · Dinner".
+    const both = v === '+' ? mergedNote(m?.x) : null;
+    if (both) {
+      n = both;
+      kind = '+';
+    } else if (v === 'w') {
       n = workoutNote(m?.a);
       kind = 'w';
     } else if (v === 'y') {
@@ -118,6 +122,8 @@ self.addEventListener('push', (e) => {
       kind = v;
       url = whereTo(v, m?.p);
     }
+    // Discreet (phase 4.2): known or not, the lock screen shows "Slancio" and at most a time.
+    if (m?.d === 1) n = discreetNote(v, m?.a);
   } catch {
     /* browsers require something to be shown for every push, so the plain note above is used */
   }

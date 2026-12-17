@@ -114,8 +114,10 @@ describe('a busy day', () => {
       ['2026-12-08', 'o'],
     ];
     // 7 Dec: morning + 2 meals + evening + 2 workouts = 6; 8 Dec, a day off: nothing.
-    expect(busiest({ ...on, paused: false, weigh: false, study: null }, s, D)).toBe(6);
-    expect(busiest({ ...on, work: null, evening: null, paused: false, weigh: false, study: null }, s, D)).toBe(3);
+    expect(busiest({ ...on, paused: false, weigh: false, discreet: false, study: null }, s, D)).toBe(6);
+    expect(
+      busiest({ ...on, work: null, evening: null, paused: false, weigh: false, discreet: false, study: null }, s, D),
+    ).toBe(3);
   });
   it('is 0 with nothing on, or with only Friends on', () => {
     expect(
@@ -128,6 +130,7 @@ describe('a busy day', () => {
           work: null,
           paused: false,
           weigh: false,
+          discreet: false,
           study: null,
         },
         [],
@@ -136,10 +139,10 @@ describe('a busy day', () => {
     ).toBe(0);
   });
   it('a day off is quiet: no morning or meals (and no evening: nothing is left)', () => {
-    expect(busiest({ ...on, paused: false, weigh: false, study: null }, [[D, 'o']], D)).toBe(3);
+    expect(busiest({ ...on, paused: false, weigh: false, discreet: false, study: null }, [[D, 'o']], D)).toBe(3);
     expect(
       busiest(
-        { ...on, paused: false, weigh: false, study: null },
+        { ...on, paused: false, weigh: false, discreet: false, study: null },
         [
           [D, 'o'],
           ['2026-12-08', 'o'],
@@ -284,7 +287,16 @@ describe('study blocks', () => {
         kind: 'study',
       }));
     });
-    const r = { morning: null, evening: null, meals: {}, friends: '', work: null, paused: false, weigh: false };
+    const r = {
+      morning: null,
+      evening: null,
+      meals: {},
+      friends: '',
+      work: null,
+      paused: false,
+      weigh: false,
+      discreet: false,
+    };
     expect(busiest({ ...r, study: 0 }, planSchedule(MON), MON, 1)).toBe(3);
     expect(busiest({ ...r, study: 10 }, planSchedule(MON), MON, 1)).toBe(6);
     expect(busiest({ ...r, study: null }, planSchedule(MON), MON, 1)).toBe(0);

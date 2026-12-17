@@ -7,6 +7,7 @@
 // phone may have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); left out by older apps, which means off.
 // paused (phase 2, 16 Dec): true sends this phone nothing at all until false. Left out (older apps): kept as it was.
+// discreet (phase 4.2): true makes every notification on this phone say only "Slancio" and a time. Left out: kept.
 // study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off. Left out: kept.
 // weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day. Left out: kept.
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …] }        the person's plan schedule, replaced whole
@@ -191,6 +192,7 @@ export async function handlePush(
               work: isLead(Number(row.work)) ? Number(row.work) : null,
               paused: row.paused === '1',
               weigh: row.weigh === '1',
+              discreet: row.discreet === '1',
               study: isStudy(row.study) ? Number(row.study) : null,
             }
           : { sub: null },
@@ -223,10 +225,12 @@ export async function handlePush(
     work = v.work === undefined ? null : v.work,
     paused = v.paused,
     weigh = v.weigh,
+    discreet = v.discreet,
     study = v.study;
   if (
     (paused !== undefined && typeof paused !== 'boolean') ||
     (weigh !== undefined && typeof weigh !== 'boolean') ||
+    (discreet !== undefined && typeof discreet !== 'boolean') ||
     (study !== undefined && study !== null && study !== 0 && study !== 10) ||
     !meals ||
     !isFriends(friends) ||
@@ -257,8 +261,8 @@ export async function handlePush(
   // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
   await db
     .prepare(
-      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused, weigh, study)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused, weigh, study, discreet)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
          morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, friends = excluded.friends,
@@ -266,6 +270,7 @@ export async function handlePush(
          paused = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.paused ELSE excluded.paused END,
          weigh = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.weigh ELSE excluded.weigh END,
          study = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.study ELSE excluded.study END,
+         discreet = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.discreet ELSE excluded.discreet END,
          y_sent = CASE WHEN push.user = excluded.user THEN push.y_sent ELSE NULL END,
          w_sent = CASE WHEN push.user = excluded.user THEN push.w_sent ELSE NULL END,
          t = excluded.t,
@@ -290,10 +295,12 @@ export async function handlePush(
       paused === true ? '1' : null,
       weigh === true ? '1' : null,
       study === 0 || study === 10 ? String(study) : null,
+      discreet === true ? '1' : null,
       // Left out (an older app): keep what this phone had.
       paused === undefined ? 1 : 0,
       weigh === undefined ? 1 : 0,
       study === undefined ? 1 : 0,
+      discreet === undefined ? 1 : 0,
     )
     .run();
   return { res: json(200, { ok: true }) };

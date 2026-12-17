@@ -515,3 +515,64 @@ test('before study: at the start, then also 10 minutes before; sent and kept', a
   await expect(page.getByRole('switch', { name: 'Also 10 minutes before' })).toHaveCount(0);
   await page.context().close();
 });
+
+// Phase 3.6 (16 Dec): above 5 on a busy day, a note once: Keep all (not said again until it goes higher) or Choose.
+test('more than five a day: a note to keep them all or choose; nothing is capped', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifymany@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const note = page.getByText(/^That makes up to \w+ reminders on a busy day\./);
+  for (const n of ['Morning reminder', 'Breakfast reminder', 'Lunch reminder', 'Snack reminder']) {
+    await page.getByRole('switch', { name: n }).click();
+    await expect(page.getByRole('switch', { name: n })).toHaveAttribute('aria-checked', 'true');
+  }
+  await expect(note).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Dinner reminder' }).click();
+  await page.getByRole('switch', { name: 'Before a workout' }).click();
+  await expect(note).toBeVisible();
+  await page.getByRole('button', { name: 'Choose' }).click();
+  await expect(page.getByRole('heading', { name: 'Your plan' })).toBeFocused();
+  await page.getByRole('button', { name: 'Keep all' }).click();
+  await expect(note).toHaveCount(0);
+  // Every switch still on: nothing turned off for them.
+  await expect(page.getByRole('switch', { name: 'Dinner reminder' })).toHaveAttribute('aria-checked', 'true');
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Dinner reminder' })).toHaveAttribute('aria-checked', 'true');
+  await expect(note).toHaveCount(0);
+  await page.context().close();
+});
+
+// Phase 4.2 (17 Dec): Discreet on the lock screen, per phone: "Slancio" and at most a time. Sent and kept.
+test('discreet on the lock screen: shown once something is on, sent and kept', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifydiscreet@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const discreet = page.getByRole('switch', { name: 'Discreet on the lock screen' });
+  await expect(discreet).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  await expect(discreet).toHaveAttribute('aria-checked', 'false');
+  const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await discreet.click();
+  expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ discreet: true, morning: '07:30' });
+  expect((await discreet.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Discreet on the lock screen' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  // Everything off forgets the phone, but not the choice: switched on again, it's still discreet (review).
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Reminders are off on this phone.' })).toBeVisible();
+  const again = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await page.getByRole('switch', { name: 'Morning reminder' }).click();
+  expect(JSON.parse((await again).postData() ?? '{}')).toMatchObject({ discreet: true });
+  await expect(page.getByRole('switch', { name: 'Discreet on the lock screen' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.context().close();
+});
