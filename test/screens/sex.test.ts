@@ -85,11 +85,17 @@ describe('the calorie calculator', () => {
     expect(suggestTargets({ ...big, sex: 'unsaid' })?.kcal).toBeGreaterThanOrEqual(1900);
   });
   it('never turns a floor into a surplus: losing or keeping is never above maintenance (review, 15 Dec)', () => {
+    // Unless maintenance is under the hard floor (calorie floors, 17 Dec): then the answer is the floor, never a
+    // target Slancio would refuse.
+    const stop = { female: 1200, male: 1500, unsaid: 1500 };
     for (const sex of ['female', 'male', 'unsaid'] as const)
       for (const aim of ['lose', 'keep'] as const) {
         const r = suggestTargets({ ...body, height: 150, weight: 45, sex, aim });
         expect(r, `${sex} ${aim}`).not.toBeNull();
-        expect(r?.kcal ?? 0, `${sex} ${aim}`).toBeLessThanOrEqual(Math.ceil((r?.tdee ?? 0) / 50) * 50);
+        expect(r?.kcal ?? 0, `${sex} ${aim}`).toBeLessThanOrEqual(
+          Math.max(Math.ceil((r?.tdee ?? 0) / 50) * 50, stop[sex]),
+        );
+        expect(r?.kcal ?? 0, `${sex} ${aim}`).toBeGreaterThanOrEqual(stop[sex]);
       }
     // A small man losing: maintenance (about 1,500) is under the 1,900 floor, so the floor stops at maintenance.
     const small = suggestTargets({ ...body, height: 150, weight: 45, sex: 'male' });

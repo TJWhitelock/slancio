@@ -1,5 +1,6 @@
 // Builds a new person's plan from the answers in the setup screens.
 // Workouts and meal ideas start from the general starter plan, and everything can be edited later.
+import { kcalFloor } from './kcalfloor.ts';
 import { addD, diffD, earlier, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
 import type { WorkHours } from '../../shared/model/work.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
@@ -51,6 +52,8 @@ export interface SetupAnswers {
   studyDays: number[];
   studyTime: string;
   kcal: number;
+  /** Calories under the lowest suggested, confirmed with "Use 1,300" (17 Dec): that number only. */
+  kcalOk?: number;
   protein: number;
   carbs: number;
   fat: number;
@@ -342,10 +345,13 @@ export function suggestTargets(b: BodyIn): Suggested | null {
   // on the NHS 12-week plan), which itself never goes above maintenance (review, 15 Dec: a floor is no surplus).
   const up50 = (n: number) => Math.ceil(n / 50) * 50;
   const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee));
-  const kcal =
-    b.aim === 'lose'
-      ? Math.max(r50(tdee * AIM.lose.x), up50(bmr), up50(tdee - 600), floor)
-      : Math.max(r50(tdee * AIM[b.aim].x), up50(bmr));
+  // Never under the hard floor either (calorie floors, 17 Dec: 1,200 women, 1,500 men and "Prefer not to say"), so
+  // the calculator's own answer is never one Slancio refuses.
+  const stop = kcalFloor(b.sex).stop,
+    kcal =
+      b.aim === 'lose'
+        ? Math.max(r50(tdee * AIM.lose.x), up50(bmr), up50(tdee - 600), floor, stop)
+        : Math.max(r50(tdee * AIM[b.aim].x), up50(bmr), stop);
   const protein = r5(b.weight * 1.6),
     fat = r5((kcal * 0.3) / 9);
   const carbs = Math.max(0, r5((kcal - protein * 4 - fat * 9) / 4));
