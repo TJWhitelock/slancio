@@ -60,7 +60,7 @@ describe('the top of Today', () => {
   });
   it('has "This day" beside Plan week: day off, editing the weekday and the period switch live there', () => {
     useSettled();
-    expect(labels(html('TopBar'))).toEqual(['Notifications', 'This day', 'Plan week']);
+    expect(labels(html('TopBar'))).toEqual(['This day', 'Plan week', 'Notifications']);
     const h = html('Today');
     expect(h).not.toContain('Edit Mondays');
     expect(text(h)).not.toMatch(/Day off No/);

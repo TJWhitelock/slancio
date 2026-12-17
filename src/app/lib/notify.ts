@@ -324,7 +324,7 @@ export async function testReminder(): Promise<boolean> {
   }
 }
 
-/** The Reminders page, if it is open: told when the app has sent the reminders again by itself (below), so a page
+/** Notification settings, if it is open: told when the app has sent the reminders again by itself (below), so a page
  *  opened before that (straight after a reload) shows them as they now are. */
 const watchers = new Set<() => void>();
 export function watchReminders(f: () => void): () => void {

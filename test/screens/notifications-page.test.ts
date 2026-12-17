@@ -1,0 +1,93 @@
+// Notification settings (owner, 17 Dec): the page renamed from Reminders, rows that say what they are, study's timing
+// as a chip, the saved state shown while it checks (no grey flash), and the bell on Home only, at the end of the bar.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PAGES, setUi, type TabName } from '../../src/app/lib/ui.ts';
+import { useDocs } from '../fixtures.ts';
+
+type Screen = FunctionComponent<Record<string, unknown>>;
+const V: Record<string, Screen> = {};
+async function load(file: string, name: string): Promise<void> {
+  const m = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url))
+  )) as Record<string, Screen>;
+  V[name] = m[name] as Screen;
+}
+const html = (name: string): string => renderToStaticMarkup(createElement(V[name] as Screen));
+const text = (h: string): string =>
+  h
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const src = (f: string): string => readFileSync(fileURLToPath(new URL(`../../src/app/${f}`, import.meta.url)), 'utf8');
+/** The top bar's buttons, in order, by what they open. */
+const openers = (h: string): string[] => [...h.matchAll(/data-opener="([^"]+)"/g)].map((m) => m[1] ?? '');
+
+beforeAll(async () => {
+  await load('components/TopBar.tsx', 'TopBar');
+  await load('views/settings/notify.tsx', 'Notify');
+});
+beforeEach(() => {
+  useDocs();
+});
+
+describe('the bell: on Home only (Today and Feed), the last button on the bar', () => {
+  it('Today and Feed end with the bell', () => {
+    for (const tab of ['today', 'feed'] as const) {
+      setUi({ tab });
+      const o = openers(html('TopBar'));
+      expect(o.at(-1), tab).toBe('tb-bell');
+      expect(
+        o.filter((x) => x === 'tb-bell'),
+        tab,
+      ).toHaveLength(1);
+    }
+  });
+  it('the other tabs have no bell', () => {
+    for (const tab of ['gym', 'study', 'food', 'you'] as TabName[]) {
+      setUi({ tab });
+      expect(openers(html('TopBar')), tab).not.toContain('tb-bell');
+    }
+  });
+});
+
+describe('Notification settings', () => {
+  it('is named apart from the bell’s Notifications page', () => {
+    expect(PAGES.notify).toBe('Notification settings');
+    expect(PAGES.notifications).toBe('Notifications');
+  });
+  it('while it checks: the main switch as this phone last saved it, not greyed, the check said only to a screen reader', () => {
+    const h = html('Notify');
+    expect(text(h)).toContain('Notifications on this phone');
+    expect(h).not.toMatch(/class="ntfpage checking"/);
+    expect(h).toMatch(/<p class="sr" role="status">Checking this phone…<\/p>/);
+    // What it shows while checking is what this phone saved (lib/notify.ts), not "all off".
+    expect(src('views/settings/notify.tsx')).toMatch(/checking \? \{ k: 'ready' as const, \.\.\.savedReminders\(\) \}/);
+  });
+  it('rows that say what they are: no "Morning", "Evening" or "Before study"; study’s timing is a chip', () => {
+    const s = src('views/settings/notify.tsx');
+    for (const w of [
+      'Today’s plan',
+      'Anything left to tick',
+      'Before each workout',
+      'Each study block',
+      'At the start',
+    ])
+      expect(s, w).toContain(w);
+    for (const w of ['label="Morning"', 'label="Evening"', 'Before study', 'Also 10 minutes before'])
+      expect(s, w).not.toContain(w);
+  });
+  it('no "Reminders" left as a page name anywhere a person reads it', () => {
+    for (const f of [
+      'views/Today.tsx',
+      'components/sheets/iphone.tsx',
+      'components/sheets/account.tsx',
+      'views/settings/privacy.tsx',
+      'views/settings/notify.tsx',
+    ])
+      expect(src(f), f).not.toMatch(/in Reminders|› Reminders|and Reminders|>Reminders|'Reminders /);
+  });
+});
