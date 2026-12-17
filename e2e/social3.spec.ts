@@ -118,6 +118,8 @@ async function samWorkedOut(
   await chooseHandle(b, `sa_${tag}`);
   await follow(a, b, `sa_${tag}`, 'Sam', 'Alex');
   await whatIShare(b);
+  // Every switch starts off (ranked list 12, 17 Dec): finished workouts on, for the feed.
+  await sheet(b).getByRole('switch', { name: 'Finished workouts' }).click();
   await sheet(b).getByRole('button', { name: 'Save' }).click();
   await expect(toast(b)).toContainText('Saved');
   await finishAWorkout(b);

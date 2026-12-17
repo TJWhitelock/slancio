@@ -104,8 +104,9 @@ export type ShareKey = (typeof SHARE_KEYS)[number];
 export type Share = Record<ShareKey, boolean>;
 /** Nothing is shared until the person has saved "What I share". */
 export const SHARE_OFF: Share = { workouts: false, tops: false, target: false, names: false, protein: false };
-/** What the page shows the first time it opens (the approved design), until saved. */
-export const SHARE_DEFAULTS: Share = { workouts: true, tops: false, target: true, names: false, protein: false };
+/** What the page shows the first time it opens, until saved: every switch off (ranked list 12, 17 Dec, the study and
+ *  habits research: sharing is chosen, never pre-ticked). */
+export const SHARE_DEFAULTS: Share = { ...SHARE_OFF };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 /** Only the keys given (each optional unless listed in `need`), so nothing else ever rides along. */
