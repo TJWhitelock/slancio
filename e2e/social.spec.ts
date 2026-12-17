@@ -121,6 +121,10 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await search(a, '@SA_S');
   const ask = app(a).getByRole('button', { name: 'Request to follow Sam' });
   await expect(ask).toBeVisible();
+  // What was found sits clear of the box (owner, 17 Dec: they touched).
+  const boxAt = await app(a).locator('.frfind').boundingBox(),
+    foundAt = await app(a).locator('.frresults').boundingBox();
+  expect((foundAt?.y ?? 0) - ((boxAt?.y ?? 0) + (boxAt?.height ?? 0))).toBeGreaterThanOrEqual(8);
   expect(searched.length).toBeGreaterThan(0);
   for (const u of searched) expect(u).not.toMatch(/%40|@/);
   await expect(app(a).getByText('@sa_sam')).toBeVisible();

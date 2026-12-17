@@ -1321,6 +1321,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .sgroup > h2.over:has(> .cnt){display:flex;justify-content:space-between;gap:var(--s3)}
 .frfind svg.ic{width:20px;height:20px;flex:none}
 .frfind{position:relative;display:flex;align-items:center;margin-top:var(--s3)}
+/* What the search found sits clear of the box (owner, 17 Dec: they touched). */
+.frfind ~ :is(.frresults,.err){margin-top:var(--s3)}
 .frfind svg.ic{position:absolute;left:var(--s3);color:var(--ink2);pointer-events:none}
 .frfind input[type=search]{-webkit-appearance:none;appearance:none;background:var(--fill);border:0;border-radius:var(--r-ctl);padding:var(--s3) var(--s3) var(--s3) calc(var(--s3) + 28px);min-width:0;width:100%;min-height:var(--tap);font-size:max(var(--t3),16px);color:var(--ink)}
 .frrow .lbl{min-width:0}
