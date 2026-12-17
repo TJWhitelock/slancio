@@ -350,7 +350,8 @@ describe('the reminders API', () => {
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
     expect(JSON.parse((await get(alex)).text)).toEqual({ sub: null });
   });
-  // Phase 2 (16 Dec, owner): "Pause all" on this phone. Kept on the server; an older app that leaves it out keeps it.
+  // Phase 2 (16 Dec, owner): "Pause all", now the main switch (17 Dec). Kept on the server; an older app that leaves it
+  // out keeps it.
   it('pauses a phone and reads it back; a save without "paused" keeps it; anything but true or false is refused', async () => {
     const get = async () =>
       JSON.parse(

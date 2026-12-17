@@ -517,9 +517,14 @@ export async function ensurePushTable(db: Db): Promise<void> {
     'y_sent',
   ])
     if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
-  // Discreet went (17 Dec): its column goes, and what it held with it.
+  // Discreet went (17 Dec): its column goes, and what it held with it. Two new instances at once may both try; the
+  // second finds it gone, which is fine. (Roll forward only: the previous version still writes this column.)
   if (results.some((c) => c.name === 'discreet'))
-    await db.prepare('ALTER TABLE push DROP COLUMN discreet').bind().run();
+    await db
+      .prepare('ALTER TABLE push DROP COLUMN discreet')
+      .bind()
+      .run()
+      .catch(() => undefined);
   // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
   await db
     .prepare(

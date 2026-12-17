@@ -196,9 +196,9 @@ export function Notify(): ReactNode {
   };
   // The main switch (17 Dec). With something chosen, off keeps the choices and sends nothing (the server's "paused");
   // with nothing chosen yet, on asks the phone for permission at once (from the tap) and shows the sections.
-  const flipMain = async (r: Reminders, on: boolean): Promise<void> => {
-    if (anyOn(r)) return save({ ...r, paused: on });
-    if (on) return setOpen(false);
+  const flipMain = async (r: Reminders, isOn: boolean): Promise<void> => {
+    if (anyOn(r)) return save({ ...r, paused: isOn });
+    if (isOn) return setOpen(false);
     if (Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
       if (p === 'denied') return setSt({ k: 'blocked' });
