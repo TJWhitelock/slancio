@@ -12,10 +12,12 @@ FROM ghcr.io/tjwhitelock/dev-base:1@sha256:c6583f56c7c784086d43d84a1c5a735c9140f
 # it runs as the "vscode" user with no-new-privileges (devcontainer.json and dev-base).
 USER root
 
-# gitleaks, checked against its published SHA-256 before it is installed. Same version as CI (a test checks).
+# gitleaks, checked against its published SHA-256 before it is installed. Same version as CI (a test checks). The
+# download is retried up to three times, 15 seconds apart: a 504 from GitHub's download servers once failed a CI run
+# (17 Dec). The checksum still decides what is installed.
 ARG GITLEAKS_VERSION=8.30.1
 ARG GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-RUN curl -fsSL -o /tmp/gitleaks.tgz \
+RUN curl -fsSL --retry 3 --retry-delay 15 --retry-all-errors -o /tmp/gitleaks.tgz \
       "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
  && echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tgz" | sha256sum -c - \
  && tar -xzf /tmp/gitleaks.tgz -C /usr/local/bin gitleaks \
