@@ -1428,12 +1428,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* A narrow phone: Log time is its clock only, so the tab's name keeps its room (the name stays its label). */
 @media (max-width:360px){.topbar .iconbtn.tbtext{width:44px;padding:0}.topbar .iconbtn.tbtext span{display:none}}
 /* First run (14 Dec): Welcome and About you. */
-.welcome2{padding:0;overflow:hidden;gap:0}
-.welcome2 .whead{background:linear-gradient(160deg,#7e1743 0%,var(--accent) 55%,var(--train) 125%);color:#fff;padding:var(--s5) var(--s5) 64px;display:flex;flex-direction:column;gap:var(--s2)}
-.welcome2 .whead .logo{width:40px;height:40px}
-.welcome2 .whead h1{font-size:var(--t6);line-height:1.15;margin:var(--s2) 0 0;color:#fff}
-.welcome2 .whead p{margin:0;opacity:.92}
-.welcome2 .wbody{padding:0 var(--s5) var(--s5);display:flex;flex-direction:column;gap:var(--s3)}
 .exday{position:relative;margin:-48px var(--s4) 0;background:var(--surface);border-radius:var(--r2);box-shadow:var(--e2);padding:var(--s3) var(--s4);color:var(--ink)}
 .exday .exhead{display:flex;align-items:center;gap:var(--s3)}
 .exday .exhead .miniring{width:48px;height:48px;flex:none}
@@ -1462,7 +1456,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .welcome3 .exday{margin:0;box-shadow:none;background:var(--surface)}
 .welcome3 .exday .exhead{justify-content:space-between}
 .welcome3 .exday .extag{position:static}
-.wfoot{margin-top:auto;position:sticky;bottom:0;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4) 0 calc(var(--s5) + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) var(--s4))}
+.wfoot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4) 0 calc(var(--s5) + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) var(--s4))}
 .wfoot .wtrust .textbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:inherit;font-weight:400;color:var(--ink2);text-decoration:underline}
 .about h2{font-size:var(--t-head);margin:var(--s2) 0 0}
 .aboutpic{display:flex;align-items:center;gap:var(--s3)}

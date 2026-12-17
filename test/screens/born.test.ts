@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { ageFrom, bornText, bornYears } from '../../src/app/lib/born.ts';
 import { setBorn } from '../../src/app/lib/changes/plan.ts';
+import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
+import { keptOf } from '../../src/app/lib/setup.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -39,11 +41,11 @@ describe('the age from a month and year of birth', () => {
     const y = bornYears('2026-12-17');
     expect([y[0], y.at(-1), y.length]).toEqual([1926, 2013, 88]);
   });
-  it('keeps "YYYY-MM" from 1900 to this month, and nothing else', () => {
+  it('keeps "YYYY-MM" from 1900 to the end of next year (a clock behind never drops it), and nothing else', () => {
     const now = new Date('2026-12-17T12:00:00Z');
     expect(cleanBorn('1996-03', now)).toBe('1996-03');
-    expect(cleanBorn('2026-12', now)).toBe('2026-12');
-    for (const bad of ['2027-01', '1899-12', '1996-13', '1996-3', '1996-03-01', 1996, null])
+    expect(cleanBorn('2027-12', now)).toBe('2027-12');
+    for (const bad of ['2028-01', '1899-12', '1996-13', '1996-3', '1996-03-01', 1996, null])
       expect(cleanBorn(bad, now), String(bad)).toBeNull();
   });
 });
@@ -108,5 +110,37 @@ describe('the calculator', () => {
     expect(F.dietProblem(born)).toBeNull();
     expect(F.saveArea('diet', born)).toBeNull();
     expect(cfg().settings.born).toBe('1996-03');
+  });
+});
+
+describe('privacy and the kept answers', () => {
+  it('a profile file made for someone else carries no birth date, and loading one never replaces yours', () => {
+    useDocs({}, (c) => {
+      c.settings.born = '1996-03';
+      c.settings.calc = { born: 1996, height: 165, weight: 62, day: 'sit', sessions: 1, aim: 'keep' };
+    });
+    const file = profileText('2026-12-17');
+    expect(file).not.toContain('1996-03');
+    expect(JSON.parse(file).docs.cfg.data.settings.calc).toBeUndefined();
+    useDocs({}, (c) => {
+      c.settings.born = '1988-11';
+    });
+    const other = JSON.parse(file);
+    other.docs.cfg.data.settings.born = '2001-01';
+    expect(restoreFrom(JSON.stringify(other), '2026-12-17').ok).toBe(true);
+    expect(cfg().settings.born).toBe('1988-11');
+  });
+  it('the kept year comes from the month and year of birth, never one out', () => {
+    const b = {
+      sex: 'female' as const,
+      age: 29,
+      height: 165,
+      weight: 62,
+      day: 'sit' as const,
+      sessions: 1 as const,
+      aim: 'keep' as const,
+    };
+    // Born March 1997, in January 2027: 29, and the year kept is 1997 (not 2027 - 29 = 1998).
+    expect(keptOf(b, 2027, '1997-03')?.born).toBe(1997);
   });
 });

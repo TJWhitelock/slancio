@@ -150,8 +150,10 @@ export function Suggest({
   const [keep, setKeep] = useState(true),
     // Born from About you (17 Dec); asked here only for a plan made before it was asked, and then kept, once.
     [born, setBorn] = useState(s.born ?? '');
-  const body: BodyIn = born ? { ...b, age: ageFrom(born, today()) } : b;
-  const r = suggestTargets(body);
+  const body: BodyIn = born ? { ...b, age: ageFrom(born, today()) } : { ...b, age: 0 };
+  // Nothing worked out until Born is known (17 Dec: never from a kept year alone); adults only, said plainly.
+  const young = !!born && body.age < 18,
+    r = born && !young ? suggestTargets(body) : null;
   const choice = <T extends string | number>(
     label: string,
     value: T | null,
@@ -218,6 +220,7 @@ export function Suggest({
       {paceItems(b.aim).length
         ? choice('How fast?', b.pace ?? null, paceItems(b.aim), (v) => setB({ ...b, pace: v as Pace }))
         : null}
+      {young ? <p className="m0">The calculator is for adults. Enter your own numbers instead.</p> : null}
       {r ? (
         <>
           <CalcResult r={r} b={body} kcal={kcal} />
@@ -233,7 +236,7 @@ export function Suggest({
                 carbs: r.carbs,
                 fat: r.fat,
                 fibre: r.fibre,
-                kept: keep ? keptOf(body) : null,
+                kept: keep ? keptOf(body, undefined, born) : null,
               });
             }}
           >

@@ -469,10 +469,11 @@ export type Used = {
   kept: CalcAnswers | null;
 };
 /** The answers to keep (17 Dec): the year of birth rather than the age, so the age stays right. */
-export function keptOf(b: BodyIn, year = Number(today().slice(0, 4))): CalcAnswers | null {
+export function keptOf(b: BodyIn, year = Number(today().slice(0, 4)), born?: string): CalcAnswers | null {
   if (b.aim !== 'keep' && !b.pace) return null;
   return {
-    born: year - b.age,
+    // From the month and year of birth when there is one (17 Dec), so the two never disagree.
+    born: born ? Number(born.slice(0, 4)) : year - b.age,
     height: b.height,
     weight: b.weight,
     day: b.day,
@@ -483,6 +484,7 @@ export function keptOf(b: BodyIn, year = Number(today().slice(0, 4))): CalcAnswe
 }
 /** Kept answers back as the calculator's, with the latest weight when there is one (17 Dec: worked out again). */
 export function bodyOf(k: CalcAnswers, sex: Sex, weight: number | null, year = Number(today().slice(0, 4))): BodyIn {
+  // The age here is from the kept year; the calculator uses the month and year of birth over it when there is one.
   return {
     sex,
     age: year - k.born,

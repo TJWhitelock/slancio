@@ -356,8 +356,8 @@ test('at 320px: the sheets and the card fit, targets are 44px, and the focus and
   await fits();
   const c = card(page);
   await expect(c).toBeVisible();
-  // On set-up's card it takes the card's width, like the rest of set-up (not squeezed to a narrow column).
-  const inner = await page.locator('.welcome2 .wbody').evaluate((el) => {
+  // On Welcome it takes the foot's full width, like the buttons (not squeezed to a narrow column).
+  const inner = await page.locator('.welcome3 .wfoot').evaluate((el) => {
     const cs = getComputedStyle(el);
     return el.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight);
   });

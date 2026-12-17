@@ -396,16 +396,20 @@ function saveDiet(d: DietDraft): Outcome {
   const sex = cfg().settings.sex;
   if (r && d.keep !== false && sex && d.age && d.height && d.weight && d.day && d.sessions != null && d.aim)
     plan.setCalc(
-      keptOf({
-        sex,
-        age: d.age,
-        height: d.height,
-        weight: d.weight,
-        day: d.day,
-        sessions: d.sessions,
-        aim: d.aim,
-        pace: d.pace ?? null,
-      }),
+      keptOf(
+        {
+          sex,
+          age: d.age,
+          height: d.height,
+          weight: d.weight,
+          day: d.day,
+          sessions: d.sessions,
+          aim: d.aim,
+          pace: d.pace ?? null,
+        },
+        undefined,
+        cfg().settings.born ?? d.born ?? undefined,
+      ),
     );
   else plan.setCalc(null);
   // The allergies, as Meal preferences keeps them: suggestions never offer what has them.

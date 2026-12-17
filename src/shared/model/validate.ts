@@ -146,11 +146,11 @@ function graphemes(s: string): string[] {
   return Array.from(s);
 }
 /** The calorie calculator's kept answers (17 Dec), or null when anything is missing or out of range. */
-/** A month and year of birth, "YYYY-MM", from 1900 up to this month; anything else is null. */
+/** A month and year of birth, "YYYY-MM", from 1900 to the end of next year (a phone's clock may be behind, and a value
+ *  set once is never dropped for that); anything else is null. The wheels offer 13 to 100 years ago. */
 export function cleanBorn(v: unknown, now = new Date()): string | null {
   if (typeof v !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) return null;
-  const top = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-  return v >= '1900-01' && v <= top ? v : null;
+  return v >= '1900-01' && v <= `${now.getUTCFullYear() + 1}-12` ? v : null;
 }
 export function cleanCalc(v: unknown): CalcAnswers | null {
   if (!v || typeof v !== 'object') return null;
