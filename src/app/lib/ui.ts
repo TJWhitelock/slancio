@@ -1050,7 +1050,11 @@ export function backTitle(): string {
   if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
   if (ui.settings && isFriendPage(ui.morePage))
-    return FROM_FEED.includes(ui.morePage ?? '') ? TAB_TITLES.feed : 'Friends';
+    return FROM_FEED.includes(ui.morePage ?? '')
+      ? TAB_TITLES.feed
+      : ui.friendsView === 'followers'
+        ? 'Followers'
+        : 'Following';
   const home = ui.morePage ? TAB_PAGES[ui.morePage] : undefined;
   if (home) return TAB_TITLES[home.tab];
   if (ui.settings && (isYouPage(ui.morePage) || !ui.morePage)) return TAB_TITLES.you;

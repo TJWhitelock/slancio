@@ -2,7 +2,6 @@
 // positives; the study target only once hit; protein as the days hit; the heaviest set of each lift; days gone by as
 // they were, whatever changes later), what Friends and a profile show of someone's card, and "What I share". Made-up
 // names only.
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -53,6 +52,7 @@ beforeAll(async () => {
   await load('components/icons.tsx', 'Gear');
   await load('views/Friends.tsx', 'FriendsPage');
   await load('views/Friends.tsx', 'FriendPage');
+  await load('views/settings/index.tsx', 'More');
   await load('components/sheets/social.tsx', 'ShareSheet');
   await load('components/sheets/social.tsx', 'SocialSettingsSheet');
 });
@@ -530,11 +530,19 @@ describe('the settings icon', () => {
     expect((d.match(/a2 2/g) ?? []).length).toBeGreaterThanOrEqual(16);
     expect(d).not.toContain('M12 2v3');
   });
-  it('Friends has no gear (owner, 17 Dec): its settings are a row on Settings', () => {
+  it('Friends has no gear (owner, 17 Dec): its settings are a row on Settings, once there is a handle', () => {
     _setSocialForTest({ ...NONE });
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
     expect(html('FriendsPage')).not.toContain('aria-label="Friends settings"');
-    const src = readFileSync(fileURLToPath(new URL('../../src/app/views/settings/index.tsx', import.meta.url)), 'utf8');
-    expect(src).toMatch(/title="Friends"[\s\S]{0,400}openSheet\(\{ k: 'socialSettings' \}\)/);
+    // Settings: a Friends row with the handle, opening Friends settings.
+    setUi({ tab: 'you', settings: true, morePage: null });
+    expect(text(html('More'))).toMatch(/Friends @alex_k/);
+    // None before Friends has loaded, without a handle, or while Friends is paused.
+    _setSocialForTest({ ...NONE, loaded: false });
+    expect(text(html('More'))).not.toMatch(/Friends @/);
+    _setSocialForTest({ ...NONE, me: null });
+    expect(text(html('More'))).not.toMatch(/Friends @/);
+    _setSocialForTest({ ...NONE, paused: { until: Date.now() + 86_400_000 } });
+    expect(text(html('More'))).not.toMatch(/Friends @/);
   });
 });

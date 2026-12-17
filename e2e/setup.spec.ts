@@ -189,8 +189,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Today: nothing left to set up; the first name's initial on the You tab.
   await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
   await expect(page.locator('#tabs .avt')).toHaveText('S');
-  // Friends is ready: the profile was made with the full name and the username.
+  // Friends is ready: the profile was made with the full name and the username (shown on You since 17 Dec), and
+  // Friends opens on its tabs, not the handle sheet.
   await page.goto('/#friends');
+  await expect(page.locator('#app').getByRole('tab', { name: 'Following', exact: true })).toBeVisible();
+  await page.goto('/#you');
   await expect(page.locator('#app')).toContainText('Sam Kerr');
   await expect(page.locator('#app')).toContainText('@sam_kerr');
   // Phase L5: the exam counts down on the plan's card.

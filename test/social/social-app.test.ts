@@ -145,11 +145,14 @@ describe('the way back', () => {
       vi.setSystemTime(Date.now() + 1000);
     }
   });
-  it('from a profile opened from a link goes to Friends', () => {
-    setUi({ tab: 'you', settings: true, morePage: 'friend', friend: 'sam_p' });
-    expect(backTitle()).toBe('Friends');
+  it('from a profile opened from a link goes to Friends, on the tab it was last on (17 Dec)', () => {
+    setUi({ tab: 'you', settings: true, morePage: 'friend', friend: 'sam_p', friendsView: 'following' });
+    expect(backTitle()).toBe('Following');
+    setUi({ friendsView: 'followers' });
+    expect(backTitle()).toBe('Followers');
     back();
-    expect([ui.settings, ui.morePage, ui.friend]).toEqual([true, 'friends', null]);
+    expect([ui.settings, ui.morePage, ui.friend, ui.friendsView]).toEqual([true, 'friends', null, 'followers']);
+    setUi({ friendsView: 'following' });
   });
 });
 
