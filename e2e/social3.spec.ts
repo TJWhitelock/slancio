@@ -216,6 +216,7 @@ test('deleting your own post: “···” on it, Delete post, gone for you and 
   await toFeed(b);
   // An empty feed shows nothing at all (owner, 17 Dec: no placeholder words).
   await expect(app(b).getByText('Loading…')).toHaveCount(0);
+  await expect(app(b).getByText('Can’t reach your account')).toHaveCount(0);
   await expect(app(b).getByRole('article')).toHaveCount(0);
   await expect(app(b).getByText(/Workouts, study targets and exams/)).toHaveCount(0);
   // (Opened afresh: Feed looks again at most every few seconds, so a reload stands for coming back later.)
@@ -238,6 +239,7 @@ test('Home is Today | Feed: arrow keys move between them, and Friends is Feed’
     todayTab = app(a).getByRole('tab', { name: 'Today' });
   await expect(feed).toHaveAttribute('aria-selected', 'true');
   await expect(app(a).getByText('Loading…')).toHaveCount(0);
+  await expect(app(a).getByText('Can’t reach your account')).toHaveCount(0);
   await expect(app(a).getByText(/Workouts, study targets and exams/)).toHaveCount(0);
   await feed.focus();
   await a.keyboard.press('ArrowLeft');
