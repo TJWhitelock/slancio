@@ -59,11 +59,3 @@ export function mergedNote(x: unknown): Note | null {
     .filter((v): v is Note => v !== null);
   return notes.length ? { title: notes.map((v) => v.title).join(' · '), body: '' } : null;
 }
-/** Discreet (phase 4.2): "Slancio", and only a time where the reminder has one ("Reminder at 18:00"). Friends say
- *  nothing more than "Slancio". Nothing about what the reminder is for, or about anyone. */
-export function discreetNote(k: unknown, a: unknown): Note {
-  if (typeof k === 'string' && FRIEND_KINDS.has(k)) return { title: 'Slancio', body: '' };
-  if (k === '+') return { title: 'Slancio', body: 'Reminders' };
-  const at = typeof a === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a) ? a : null;
-  return { title: 'Slancio', body: at ? `Reminder at ${at}` : 'Reminder' };
-}

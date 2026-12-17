@@ -813,10 +813,18 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .wgrid-key li{display:flex;align-items:center;gap:6px}
 .wgrid-key i{width:12px;height:12px;border-radius:3px;display:inline-block}
 
-/* Reminders: the time goes under its switch, full width. */
-.row.ntf{flex-direction:column;align-items:stretch;gap:8px}
-.row.ntf .rowbtn{width:100%}
-.row.ntf .ntfsub{margin-top:var(--s2)}
+/* Reminders (owner, 17 Dec): Settings' grouped lists; each reminder on one line: its name, its time, its switch. The
+   switch's tap area covers the row; the time sits above it, so a tap on the time opens the wheels. */
+.ntfpage{display:flex;flex-direction:column}
+.ntfpage > .sgroup:first-child{margin-top:0}
+.ntfrow .ntfsw{flex:none;display:grid;place-items:center;min-height:var(--tap);padding:0;border:0;background:transparent;color:inherit;cursor:pointer}
+.ntfrow .ntfsw::after{content:"";position:absolute;inset:0}
+.ntfrow .ntfsw:focus-visible{outline-offset:2px;border-radius:var(--rf)}
+.ntfrow > .chip{position:relative;z-index:1;min-height:var(--tap)}
+.ntfrow.master .what{font-weight:600}
+.ntfrow.sub{--inset:var(--s4)}
+.ntfrow.sub .lbl{padding-left:var(--s4);color:var(--ink2);font-size:var(--t-sub)}
+.ntftest{align-self:center;margin-top:var(--s6)}
 
 /* ---------- Today (design review mockup 1) ---------- */
 /* The week strip: seven days across the width, a letter over the date. The chosen day is an ink circle; today's date is
@@ -1366,7 +1374,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .firstrun .daytitle{margin:0}
 .wscore{margin:0;font-size:var(--t-head);font-weight:600;color:var(--ink)}
 /* Reminders while checking (combined review, 14 Dec): shown at once, greyed, nothing to tap yet. */
-.checking :is(ul,h2){opacity:.45}
+.checking :is(ul,h2,.group){opacity:.45}
 /* Privacy's summary (combined review, 14 Dec): five rows, what then the answer. */
 .privsum{margin:0;display:flex;flex-direction:column}
 .privsum > div{display:grid;gap:2px;padding:var(--s3) 0;border-top:1px solid var(--line)}
@@ -1488,8 +1496,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .hsq i.on{background:var(--accent);border-color:var(--accent)}
 .chips.days{gap:var(--s1)}
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
-/* Reminders (16 Dec): the lead-time choice sits under its switch, clear of the next heading. */
-.ntf > .seg{margin:var(--s2) 0 var(--s3)}
 /* Your workouts in set-up (16 Dec): a short list, the suggestion open as a card. */
 .spsets{margin:0;padding:var(--s2) var(--s3);background:var(--fill);border-radius:var(--r-ctl);font-weight:600}
 .spick{display:flex;flex-direction:column;gap:var(--s2)}
@@ -1518,12 +1524,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .seg.days7{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
 .seg.days7.thumb::before{display:none}
 .seg.days7 button.on{background:var(--surface)}
-/* Reminders (phase 2, 16 Dec): the facts under Pause all, and the line at the foot. */
-.ntffacts{margin:var(--s2) 0 var(--s3);font-size:var(--t-sub)}
-.ntffoot{margin:var(--s4) 0 var(--s3);font-size:var(--t-cap)}
-.ntfmany{margin:0 0 var(--s3);font-size:var(--t-sub)}
-.ntfmany .acts{display:flex;gap:var(--s2);margin-top:var(--s2)}
-.ntfquiet{margin:var(--s1) 0 var(--s2);font-size:var(--t-cap)}
 /* Reminders on iPhone (phase 2, 16 Dec): three drawn steps. The drawings are decoration; the words carry the step. */
 .isteps{display:flex;flex-direction:column;gap:var(--s3)}
 .isteps .btns{justify-content:flex-end}
