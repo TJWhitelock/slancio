@@ -208,6 +208,8 @@ export function TimeField(p: {
   onChange: (v: string) => void;
   optional?: boolean;
   lazy?: boolean;
+  /** Drawn as a chip on a row ("07:30 ⌄"), with no label above it: Reminders (17 Dec). */
+  chip?: boolean;
 }): ReactNode {
   const shown = validTime(p.value) ? p.value : '',
     [open, setOpen] = useState(false),
@@ -240,6 +242,7 @@ export function TimeField(p: {
         label={p.label}
         shown={shown || 'Not set'}
         dialog={!st.inSheet}
+        chip={p.chip}
         onClick={() => {
           pick.current = shown || startTime();
           if (st.inSheet) setOpen(true);

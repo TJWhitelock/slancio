@@ -19,10 +19,9 @@ export const CLOCK = `${LS}clock`;
 export const REMIND = `${LS}reminders`;
 /** The plan schedule this phone last sent for reminders (16 Dec), so it is sent again only when it changes. */
 export const REMIND_SENT = `${LS}remindsent`;
-/** The busy-day count this phone said "Keep all" to (phase 3.6), so the note shows again only if it goes higher. */
+/** Retired on 17 Dec (the busy-day note and Discreet went): no longer written, cleared when Reminders opens, and kept
+ *  here so an older copy's value is never taken for a document. */
 export const REMIND_MANY = `${LS}remindmany`;
-/** Discreet on the lock screen (phase 4.2), kept on this phone even while every reminder is off, so switching one
- *  back on never shows the words again unasked (review). */
 export const DISCREET = `${LS}discreet`;
 /** What has been ticked off on this week's shopping list (shopping.tsx). Not a document and never synced. */
 export const SHOP = `${LS}shop`;

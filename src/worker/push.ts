@@ -193,8 +193,6 @@ export interface Sub {
   paused?: string | null;
   /** Phase 3.3: '1' when this phone's morning reminder says so on a weigh-in day. */
   weigh?: string | null;
-  /** Phase 4.2: '1' when this phone's notifications say only "Slancio" (and a time): the lock screen isn't private. */
-  discreet?: string | null;
   /** Phase 3.2: before study blocks: '0' at the start, '10' also 10 minutes before; null off. */
   study?: string | null;
   /** The last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start), so each goes once. */
@@ -415,7 +413,7 @@ export async function encrypt(
 
 /** Sends one reminder to one phone. Returns the push service's status (0 if it couldn't be reached). */
 export async function sendPush(
-  s: Pick<Sub, 'endpoint' | 'p256dh' | 'auth'> & Partial<Pick<Sub, 'discreet'>>,
+  s: Pick<Sub, 'endpoint' | 'p256dh' | 'auth'>,
   kind: Kind,
   env: PushEnv,
   fetchFn: typeof fetch = fetch,
@@ -426,15 +424,13 @@ export async function sendPush(
 ): Promise<number> {
   if (!isPushEndpoint(s.endpoint)) return 0;
   try {
-    const base = pid
-        ? { k: kind, p: pid }
-        : opts?.x
-          ? { k: kind, x: opts.x }
-          : opts?.a
-            ? { k: kind, a: opts.a }
-            : { k: kind },
-      // Discreet (phase 4.2): the phone shows "Slancio" and at most a time, whatever the kind.
-      msg = s.discreet === '1' ? { ...base, d: 1 } : base;
+    const msg = pid
+      ? { k: kind, p: pid }
+      : opts?.x
+        ? { k: kind, x: opts.x }
+        : opts?.a
+          ? { k: kind, a: opts.a }
+          : { k: kind };
     const body = await encrypt(utf8(JSON.stringify(msg)), s.p256dh, s.auth);
     const r = await fetchFn(s.endpoint, {
       method: 'POST',
@@ -519,9 +515,11 @@ export async function ensurePushTable(db: Db): Promise<void> {
     'weigh',
     'study',
     'y_sent',
-    'discreet',
   ])
     if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
+  // Discreet went (17 Dec): its column goes, and what it held with it.
+  if (results.some((c) => c.name === 'discreet'))
+    await db.prepare('ALTER TABLE push DROP COLUMN discreet').bind().run();
   // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
   await db
     .prepare(

@@ -1,12 +1,14 @@
-// Settings: reminder notifications on this phone: before a workout (from the plan, 16 Dec), in the morning, the
-// evening (only on days with something left) and at meals chosen.
+// Settings: reminder notifications on this phone (reworked 17 Dec): one main switch, then one section per tab (Today,
+// Feed, Exercise, Nutrition, Study) styled as Settings, each reminder on one line with its time. The evening one comes
+// only on days with something left; study at the start of up to 3 blocks a day.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { TimeField } from '../../components/pickers.tsx';
+import { ChoiceField, TimeField } from '../../components/pickers.tsx';
 import {
   anyOn,
   EVENING,
   type FriendSwitch,
   friendsOf,
+  type Lead,
   LEADS,
   loadReminders,
   MEAL_AT,
@@ -21,14 +23,11 @@ import {
   watchReminders,
 } from '../../lib/notify.ts';
 import { openSheet, toast } from '../../lib/ui.ts';
-import { lsGet, lsPut, REMIND_MANY } from '../../lib/storage.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
-import { busiest, eveningStart, hhmm, insideQuiet, planSchedule, quietNight } from '../../lib/remind.ts';
-import { words } from '../../lib/words.ts';
-import { RadioGrid } from '../../components/ui.tsx';
-
+import { eveningStart } from '../../lib/remind.ts';
 import { NavBar } from '../../components/NavBar.tsx';
+import { Group } from './parts.tsx';
 
 const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   unsupported: 'This browser can’t show reminders. Try Slancio in Chrome, Edge, Firefox or Safari.',
@@ -40,16 +39,17 @@ const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   error: 'Couldn’t reach Slancio to check your reminders. Check your signal and try again.',
 };
 
-const ROWS: { k: 'morning' | 'evening'; t: string; d: string; at: string; when?: string }[] = [
-  { k: 'morning', t: 'Morning', d: 'Your plan for today is ready', at: MORNING },
-  { k: 'evening', t: 'Evening', d: 'A minute to tick off today?', at: EVENING, when: 'Only if something is left' },
+/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
+const FRIENDS: { k: FriendSwitch; t: string }[] = [
+  { k: 'r', t: 'Follow requests' },
+  { k: 'k', t: 'Kudos on your posts' },
+  { k: 'c', t: 'Comments on your posts' },
 ];
-/** Meal reminders: the notification says only which meal it is. */
-const MEALS: { k: MealSlot; t: string; d: string }[] = [
-  { k: 'breakfast', t: 'Breakfast', d: 'Time for breakfast.' },
-  { k: 'lunch', t: 'Lunch', d: 'Time for lunch.' },
-  { k: 'snack', t: 'Snack', d: 'Time for a snack.' },
-  { k: 'dinner', t: 'Dinner', d: 'Time for dinner.' },
+const MEALS: { k: MealSlot; t: string }[] = [
+  { k: 'breakfast', t: 'Breakfast' },
+  { k: 'lunch', t: 'Lunch' },
+  { k: 'snack', t: 'Snack' },
+  { k: 'dinner', t: 'Dinner' },
 ];
 /** The meals with `slot` set to `at`, or taken out (null). */
 const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders => {
@@ -58,17 +58,12 @@ const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders =>
   else delete meals[slot];
   return { ...r, meals };
 };
-/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
-const FRIENDS: { k: FriendSwitch; t: string; d: string }[] = [
-  { k: 'r', t: 'Follow requests', d: 'New follow request' },
-  { k: 'k', t: 'Kudos on your posts', d: 'New kudos' },
-  { k: 'c', t: 'Comments on your posts', d: 'New comment' },
-];
 /** The switches with `k` on or off, in their order. */
 const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
   ...r,
   friends: friendsOf(on ? r.friends + k : r.friends.replace(k, '')),
 });
+const LEAD_ITEMS = LEADS.map((v) => ({ v: String(v) as `${Lead}`, l: `${v} min` }));
 
 /** How long the check may take before the page says it couldn't (combined review, 14 Dec: never stuck on checking). */
 const CHECK_MS = 10_000;
@@ -82,142 +77,50 @@ const checked = (): Promise<ReminderState> => {
   ]).finally(() => clearTimeout(timer));
 };
 
-/** Tonight's quiet hours, said only when something keeps them (phase 3.4): Friends notifications and the evening
- *  check-in. From the Planner (an hour before bed until waking) or 22:00 to 07:00. */
-function quietLine(r: Reminders): string {
-  const what = [r.friends ? 'Friends notifications' : '', r.evening ? 'evening check-in' : ''].filter(Boolean);
-  if (!what.length) return '';
-  const q = quietNight(today()),
-    when = `${hhmm(q.from)} to ${hhmm(q.until)}`;
-  return q.planner
-    ? `Quiet tonight from ${when}, an hour before bed until you wake: no ${what.join(' or ')}.`
-    : `Quiet from ${when}: no ${what.join(' or ')}.`;
-}
-/** Under a chosen time inside tonight's quiet hours: whether it still comes (phase 3.4). Only while something keeps
- *  quiet hours (Friends or the evening check-in), as the line at the top. */
-function QuietNote(p: { at: string; keeps: boolean; r: Reminders }): ReactNode {
-  const q = quietNight(today());
-  if (!quietLine(p.r) || !insideQuiet(p.at, q)) return null;
-  const when = `${hhmm(q.from)} to ${hhmm(q.until)}`;
-  return (
-    <p className="muted ntfquiet">
-      {p.keeps
-        ? `Inside tonight’s quiet hours (${when}), so it won’t come.`
-        : `Inside tonight’s quiet hours (${when}). It still comes.`}
-    </p>
-  );
-}
-
 /**
- * Phase 2 (16 Dec): "Pause all" first, as easy to reach as switching on (one tap, this phone only, Friends included),
- * then how many could come on a busy day and when Friends notifications keep quiet. Facts, no advice.
+ * One reminder (owner, 17 Dec): its name, its time when it is on, and its switch, on one line. The switch's tap area
+ * covers the whole row; the time sits above it, so a tap on the time opens the wheels. `name` is read out where the
+ * short words on screen need their section ("Morning" → "Morning reminder").
  */
-function PauseAndCount(p: {
-  r: Reminders;
+function Row(p: {
+  id: string;
+  label: string;
+  name?: string;
+  on: boolean;
   busy: boolean;
-  onPause: (paused: boolean) => void;
-  onDiscreet: (discreet: boolean) => void;
+  sub?: boolean;
+  master?: boolean;
+  flip: () => void;
+  children?: ReactNode;
 }): ReactNode {
-  const [kept, setKept] = useState(() => Number(lsGet(REMIND_MANY) ?? '0') || 0);
-  const n = busiest(p.r, planSchedule()),
-    // Above 5, the note says the count (phase 3.6), so the line doesn't say it twice.
-    many = !p.r.paused && n > MANY && n > kept,
-    facts = p.r.paused
-      ? 'Paused: no reminders or Friends notifications come to this phone.'
-      : [n > 0 && !many ? `Up to ${words(n)} reminder${n === 1 ? '' : 's'} on a busy day.` : '', quietLine(p.r)]
-          .filter(Boolean)
-          .join(' ');
   return (
-    <>
-      <ul className="rows" aria-label="Pause">
-        <li className="row ntf">
-          <button
-            type="button"
-            className="rowbtn"
-            role="switch"
-            aria-checked={p.r.paused}
-            aria-labelledby="ntf-pause"
-            aria-describedby="ntf-pause-d"
-            aria-busy={p.busy}
-            onClick={() => p.onPause(!p.r.paused)}
-          >
-            <span className="lbl">
-              <b id="ntf-pause">Pause all on this phone</b>
-              <small id="ntf-pause-d">
-                {p.r.paused ? 'Nothing is sent until you turn this off' : 'Your settings below stay as they are'}
-              </small>
-            </span>
-            <span className={`switch${p.r.paused ? ' on' : ''}`} aria-hidden="true" />
-          </button>
-        </li>
-        <li className="row ntf">
-          {/* Phase 4.2: the lock screen isn't private. */}
-          <button
-            type="button"
-            className="rowbtn"
-            role="switch"
-            aria-checked={p.r.discreet}
-            aria-labelledby="ntf-discreet"
-            aria-describedby="ntf-discreet-d"
-            aria-busy={p.busy}
-            onClick={() => p.onDiscreet(!p.r.discreet)}
-          >
-            <span className="lbl">
-              <b id="ntf-discreet">Discreet on the lock screen</b>
-              <small id="ntf-discreet-d">“Slancio · Reminder at 18:00”</small>
-            </span>
-            <span className={`switch${p.r.discreet ? ' on' : ''}`} aria-hidden="true" />
-          </button>
-        </li>
-      </ul>
-      {facts ? <p className="muted ntffacts">{facts}</p> : null}
-      {many ? (
-        <ManyNote
-          n={n}
-          onKeep={() => {
-            lsPut(REMIND_MANY, String(n));
-            setKept(n);
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-/** Above this many on a busy day, the page says so once (phase 3.6): no cap, nothing turned off for them. */
-export const MANY = 5;
-/** Phase 3.6: a note above 5 a day, with Keep all (not said again until the count goes higher) or Choose (to the
- *  switches). No study sets a safe number, so nothing is capped: a reminder the person set is never dropped. */
-function ManyNote(p: { n: number; onKeep: () => void }): ReactNode {
-  return (
-    <section className="ntfmany" aria-labelledby="ntf-many">
-      <p id="ntf-many">
-        That makes up to {words(p.n)} reminders on a busy day. The more there are, the easier they are to tune out. Keep
-        them all, or choose?
-      </p>
-      <div className="acts">
-        <button type="button" className="btn tonal" onClick={p.onKeep}>
-          Keep all
-        </button>
-        <button
-          type="button"
-          className="btn tonal"
-          onClick={() => {
-            const h = document.getElementById('ntf-plan');
-            h?.scrollIntoView({ block: 'start' });
-            h?.focus();
-          }}
-        >
-          Choose
-        </button>
-      </div>
-    </section>
+    <div className={`row ntfrow${p.sub ? ' sub' : ''}${p.master ? ' master' : ''}`}>
+      <span className="lbl">
+        <span className="what" id={p.id}>
+          {p.label}
+        </span>
+      </span>
+      {p.children}
+      <button
+        type="button"
+        className="ntfsw"
+        role="switch"
+        aria-checked={p.on}
+        {...(p.name ? { 'aria-label': p.name } : { 'aria-labelledby': p.id })}
+        aria-busy={p.busy}
+        onClick={p.flip}
+      >
+        <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
 export function Notify(): ReactNode {
   const [st, setSt] = useState<ReminderState>({ k: 'loading' }),
     [busy, setBusy] = useState(false),
+    // The main switch turned on with nothing chosen yet: the sections show, and nothing is saved until one is chosen.
+    [open, setOpen] = useState(false),
     // Only the latest check or save may set the page (polish review M2): an older check finishing late (or its time
     // limit) never overwrites a newer state.
     seq = useRef(0);
@@ -245,8 +148,10 @@ export function Notify(): ReactNode {
     want = useRef<Reminders | null>(null),
     running = useRef(false);
   const save = async (next: Reminders) => {
-    // Whether this phone was paused before this change, to say what Pause all just did.
-    const wasPaused = st.k === 'ready' && st.paused;
+    // Whether this phone was off before this change, to say what the main switch just did.
+    const wasOff = st.k === 'ready' && st.paused;
+    // Switched on, the sections stay while the last reminder is switched off too (nothing chosen is still "on").
+    if (!next.paused) setOpen(true);
     seq.current++;
     if (st.k === 'ready' && !running.current) last.current = st;
     want.current = next;
@@ -279,283 +184,237 @@ export function Notify(): ReactNode {
     if (r.k === 'ready') {
       last.current = r;
       toast(
-        !anyOn(r)
-          ? 'Reminders are off on this phone.'
-          : r.paused !== wasPaused
-            ? r.paused
-              ? 'Paused on this phone.'
-              : 'Reminders are back on.'
-            : r.paused
-              ? 'Saved. Still paused on this phone.'
-              : 'Reminders saved.',
+        r.paused !== wasOff
+          ? r.paused
+            ? 'Reminders are off on this phone.'
+            : 'Reminders are on.'
+          : !anyOn(r)
+            ? 'Nothing chosen yet.'
+            : 'Reminders saved.',
       );
     }
   };
+  // The main switch (17 Dec). With something chosen, off keeps the choices and sends nothing (the server's "paused");
+  // with nothing chosen yet, on asks the phone for permission at once (from the tap) and shows the sections.
+  const flipMain = async (r: Reminders, on: boolean): Promise<void> => {
+    if (anyOn(r)) return save({ ...r, paused: on });
+    if (on) return setOpen(false);
+    if (Notification.permission !== 'granted') {
+      const p = await Notification.requestPermission();
+      if (p === 'denied') return setSt({ k: 'blocked' });
+      if (p !== 'granted') {
+        toast('Notifications weren’t allowed, so reminders are still off.');
+        return;
+      }
+    }
+    setOpen(true);
+  };
   // While checking, the reminders show at once, greyed and inert, so the page shows what it holds (combined review).
   const checking = st.k === 'loading',
-    ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...NONE } : null;
+    ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...NONE } : null,
+    mainOn = ready ? (anyOn(ready) ? !ready.paused : open) : false,
+    t = today(),
+    track = trackingOn(t);
   return (
     <>
       <NavBar title="Reminders" />
-      <section className="card" aria-busy={checking}>
-        {/* Said outside the greyed rows, so a screen reader hears it (polish review M1). */}
-        {checking ? (
-          <p className="muted" role="status">
-            Checking this phone…
-          </p>
-        ) : null}
-        {ready ? (
-          <div className={checking ? 'checking' : undefined} inert={checking}>
-            {anyOn(ready) ? (
-              <PauseAndCount
-                r={ready}
-                busy={busy}
-                onPause={(p) => void save({ ...ready, paused: p })}
-                onDiscreet={(d) => void save({ ...ready, discreet: d })}
-              />
-            ) : null}
-            <h2 className="over" id="ntf-plan" tabIndex={-1}>
-              Your plan
-            </h2>
-            <ul className="rows" aria-labelledby="ntf-plan">
-              <li className="row ntf">
-                <button
-                  type="button"
-                  className="rowbtn"
-                  role="switch"
-                  aria-checked={!!ready.work}
-                  aria-labelledby="ntf-work"
-                  aria-describedby="ntf-work-d"
-                  aria-busy={busy}
-                  onClick={() => void save({ ...ready, work: ready.work ? null : 15 })}
+      {/* Said outside the greyed rows, so a screen reader hears it (polish review M1). */}
+      {checking ? (
+        <p className="muted" role="status">
+          Checking this phone…
+        </p>
+      ) : null}
+      {ready ? (
+        <div className={`ntfpage${checking ? ' checking' : ''}`} aria-busy={checking} inert={checking}>
+          <Group id="ntf-main">
+            <Row
+              id="ntf-on"
+              label="Reminders on this phone"
+              master
+              on={mainOn}
+              busy={busy}
+              flip={() => void flipMain(ready, mainOn)}
+            />
+          </Group>
+          {mainOn ? (
+            <>
+              <Group id="ntf-today" title="Today">
+                <Row
+                  id="ntf-morning"
+                  label="Morning"
+                  name="Morning reminder"
+                  on={!!ready.morning}
+                  busy={busy}
+                  flip={() => void save({ ...ready, morning: ready.morning ? null : MORNING })}
                 >
-                  <span className="lbl">
-                    <b id="ntf-work">Before a workout</b>
-                    <small id="ntf-work-d">“Workout at 18:00”</small>
-                  </span>
-                  <span className={`switch${ready.work ? ' on' : ''}`} aria-hidden="true" />
-                </button>
-                {ready.work ? (
-                  <RadioGrid
-                    label="How long before"
-                    className="seg tap"
-                    items={LEADS.map((v) => ({ v, l: `${v} min` }))}
-                    value={ready.work}
-                    onPick={(v) => void save({ ...ready, work: v })}
+                  {ready.morning ? (
+                    <TimeField
+                      lazy
+                      chip
+                      label="Morning reminder time"
+                      value={ready.morning}
+                      onChange={(v) => void save({ ...ready, morning: v })}
+                    />
+                  ) : null}
+                </Row>
+                {ready.morning && (track.weight || ready.weigh) ? (
+                  // Phase 3.3: one ping, not two. Off unless asked: nothing about weight on the lock screen.
+                  <Row
+                    id="ntf-weigh"
+                    label="Say when it’s weigh-in day"
+                    sub
+                    on={ready.weigh}
+                    busy={busy}
+                    flip={() => void save({ ...ready, weigh: !ready.weigh })}
                   />
                 ) : null}
-              </li>
-              {trackingOn(today()).study || ready.study !== null ? (
-                // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked.
-                <li className="row ntf">
-                  <button
-                    type="button"
-                    className="rowbtn"
-                    role="switch"
-                    aria-checked={ready.study !== null}
-                    aria-labelledby="ntf-study"
-                    aria-describedby="ntf-study-d"
-                    aria-busy={busy}
-                    onClick={() => void save({ ...ready, study: ready.study === null ? 0 : null })}
-                  >
-                    <span className="lbl">
-                      <b id="ntf-study">Before study</b>
-                      <small id="ntf-study-d">“Study at 19:00” · At the start of up to 3 blocks a day</small>
-                    </span>
-                    <span className={`switch${ready.study !== null ? ' on' : ''}`} aria-hidden="true" />
-                  </button>
-                  {ready.study !== null ? (
-                    <button
-                      type="button"
-                      className="rowbtn ntfsub"
-                      role="switch"
-                      aria-checked={ready.study === 10}
-                      aria-labelledby="ntf-study10"
-                      aria-busy={busy}
-                      onClick={() => void save({ ...ready, study: ready.study === 10 ? 0 : 10 })}
-                    >
-                      <span className="lbl">
-                        <b id="ntf-study10">Also 10 minutes before</b>
-                      </span>
-                      <span className={`switch${ready.study === 10 ? ' on' : ''}`} aria-hidden="true" />
-                    </button>
+                <Row
+                  id="ntf-evening"
+                  label="Evening"
+                  name="Evening reminder"
+                  on={!!ready.evening}
+                  busy={busy}
+                  flip={() => void save({ ...ready, evening: ready.evening ? null : eveningStart(t, EVENING) })}
+                >
+                  {ready.evening ? (
+                    <TimeField
+                      lazy
+                      chip
+                      label="Evening reminder time"
+                      value={ready.evening}
+                      onChange={(v) => void save({ ...ready, evening: v })}
+                    />
                   ) : null}
-                </li>
+                </Row>
+              </Group>
+              <Group id="ntf-feed" title="Feed">
+                {FRIENDS.map((f) => {
+                  const on = ready.friends.includes(f.k);
+                  return (
+                    <Row
+                      key={f.k}
+                      id={`ntf-f${f.k}`}
+                      label={f.t}
+                      on={on}
+                      busy={busy}
+                      flip={() => void save(withFriend(ready, f.k, !on))}
+                    />
+                  );
+                })}
+              </Group>
+              <Group id="ntf-exercise" title="Exercise">
+                <Row
+                  id="ntf-work"
+                  label="Before a workout"
+                  on={!!ready.work}
+                  busy={busy}
+                  flip={() => void save({ ...ready, work: ready.work ? null : 15 })}
+                >
+                  {ready.work ? (
+                    <ChoiceField
+                      chip
+                      label="How long before"
+                      value={String(ready.work) as `${Lead}`}
+                      items={LEAD_ITEMS}
+                      onChange={(v) => void save({ ...ready, work: Number(v) as Lead })}
+                    />
+                  ) : null}
+                </Row>
+              </Group>
+              <Group id="ntf-nutrition" title="Nutrition">
+                {MEALS.map((m) => {
+                  const at = ready.meals[m.k];
+                  return (
+                    <Row
+                      key={m.k}
+                      id={`ntf-${m.k}`}
+                      label={m.t}
+                      name={`${m.t} reminder`}
+                      on={!!at}
+                      busy={busy}
+                      flip={() => void save(withMeal(ready, m.k, at ? null : MEAL_AT[m.k]))}
+                    >
+                      {at ? (
+                        <TimeField
+                          lazy
+                          chip
+                          label={`${m.t} reminder time`}
+                          value={at}
+                          onChange={(v) => void save(withMeal(ready, m.k, v))}
+                        />
+                      ) : null}
+                    </Row>
+                  );
+                })}
+              </Group>
+              {track.study || ready.study !== null ? (
+                // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked.
+                <Group id="ntf-study" title="Study">
+                  <Row
+                    id="ntf-studyon"
+                    label="Before study"
+                    on={ready.study !== null}
+                    busy={busy}
+                    flip={() => void save({ ...ready, study: ready.study === null ? 0 : null })}
+                  />
+                  {ready.study !== null ? (
+                    <Row
+                      id="ntf-study10"
+                      label="Also 10 minutes before"
+                      sub
+                      on={ready.study === 10}
+                      busy={busy}
+                      flip={() => void save({ ...ready, study: ready.study === 10 ? 0 : 10 })}
+                    />
+                  ) : null}
+                </Group>
               ) : null}
-            </ul>
-            <h2 className="over" id="ntf-day">
-              Your day
-            </h2>
-            <ul className="rows" aria-labelledby="ntf-day">
-              {ROWS.map((r) => {
-                const at = ready[r.k];
-                return (
-                  <li className="row ntf" key={r.k}>
-                    <button
-                      type="button"
-                      className="rowbtn"
-                      role="switch"
-                      aria-checked={!!at}
-                      aria-labelledby={`ntf-${r.k}`}
-                      aria-describedby={`ntf-${r.k}-d`}
-                      aria-busy={busy}
-                      onClick={() =>
-                        void save({
-                          ...ready,
-                          [r.k]: at ? null : r.k === 'evening' ? eveningStart(today(), r.at) : r.at,
-                        })
-                      }
-                    >
-                      <span className="lbl">
-                        <b id={`ntf-${r.k}`}>{r.t} reminder</b>
-                        <small id={`ntf-${r.k}-d`}>
-                          “{r.d}”{r.when ? ` ${r.when}.` : ''}
-                        </small>
-                      </span>
-                      <span className={`switch${at ? ' on' : ''}`} aria-hidden="true" />
-                    </button>
-                    {at ? (
-                      <TimeField
-                        lazy
-                        label={`${r.t} reminder time`}
-                        value={at}
-                        onChange={(v) => void save({ ...ready, [r.k]: v })}
-                      />
-                    ) : null}
-                    {at ? <QuietNote at={at} keeps={r.k === 'evening'} r={ready} /> : null}
-                    {r.k === 'morning' && at && (trackingOn(today()).weight || ready.weigh) ? (
-                      // Phase 3.3: one ping, not two. Off unless asked: nothing about weight on the lock screen.
-                      <button
-                        type="button"
-                        className="rowbtn ntfsub"
-                        role="switch"
-                        aria-checked={ready.weigh}
-                        aria-labelledby="ntf-weigh"
-                        aria-describedby="ntf-weigh-d"
-                        aria-busy={busy}
-                        onClick={() => void save({ ...ready, weigh: !ready.weigh })}
-                      >
-                        <span className="lbl">
-                          <b id="ntf-weigh">Say when it’s weigh-in day</b>
-                          <small id="ntf-weigh-d">“Good morning. Weigh-in today.”</small>
-                        </span>
-                        <span className={`switch${ready.weigh ? ' on' : ''}`} aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-            <h2 className="over" id="ntf-meals">
-              Meal reminders
-            </h2>
-            <ul className="rows" aria-labelledby="ntf-meals">
-              {MEALS.map((r) => {
-                const at = ready.meals[r.k];
-                return (
-                  <li className="row ntf" key={r.k}>
-                    <button
-                      type="button"
-                      className="rowbtn"
-                      role="switch"
-                      aria-checked={!!at}
-                      aria-labelledby={`ntf-${r.k}`}
-                      aria-describedby={`ntf-${r.k}-d`}
-                      aria-busy={busy}
-                      onClick={() => void save(withMeal(ready, r.k, at ? null : MEAL_AT[r.k]))}
-                    >
-                      <span className="lbl">
-                        <b id={`ntf-${r.k}`}>{r.t} reminder</b>
-                        <small id={`ntf-${r.k}-d`}>“{r.d}”</small>
-                      </span>
-                      <span className={`switch${at ? ' on' : ''}`} aria-hidden="true" />
-                    </button>
-                    {at ? (
-                      <TimeField
-                        lazy
-                        label={`${r.t} reminder time`}
-                        value={at}
-                        onChange={(v) => void save(withMeal(ready, r.k, v))}
-                      />
-                    ) : null}
-                    {at ? <QuietNote at={at} keeps={false} r={ready} /> : null}
-                  </li>
-                );
-              })}
-            </ul>
-            <h2 className="over" id="ntf-friends">
-              Friends
-            </h2>
-            <ul className="rows" aria-labelledby="ntf-friends">
-              {FRIENDS.map((r) => {
-                const on = ready.friends.includes(r.k);
-                return (
-                  <li className="row ntf" key={r.k}>
-                    <button
-                      type="button"
-                      className="rowbtn"
-                      role="switch"
-                      aria-checked={on}
-                      aria-labelledby={`ntf-f${r.k}`}
-                      aria-describedby={`ntf-f${r.k}-d`}
-                      aria-busy={busy}
-                      onClick={() => void save(withFriend(ready, r.k, !on))}
-                    >
-                      <span className="lbl">
-                        <b id={`ntf-f${r.k}`}>{r.t}</b>
-                        <small id={`ntf-f${r.k}-d`}>“{r.d}”</small>
-                      </span>
-                      <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {anyOn(ready) ? <p className="muted ntffoot">Reminders can arrive late, or not at all.</p> : null}
-            {anyOn(ready) ? (
-              <button
-                type="button"
-                className="btn tonal"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  const ok = await testReminder();
-                  setBusy(false);
-                  toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
-                }}
-              >
-                Send a test
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <>
-            <p role="status">{WHY[st.k as keyof typeof WHY]}</p>
-            {st.k === 'install' ? (
-              <button
-                type="button"
-                className="btn"
-                aria-haspopup="dialog"
-                onClick={() => openSheet({ k: 'iphoneSteps' })}
-              >
-                Show me how
-              </button>
-            ) : null}
-            {st.k === 'error' ? (
-              <button
-                type="button"
-                className="btn tonal"
-                onClick={() => {
-                  setSt({ k: 'loading' });
-                  check();
-                }}
-              >
-                Try again
-              </button>
-            ) : null}
-          </>
-        )}
-      </section>
+              {anyOn(ready) ? (
+                // Only while testing (owner, 17 Dec): it goes once testing is finished.
+                <button
+                  type="button"
+                  className="btn tonal ntftest"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    const ok = await testReminder();
+                    setBusy(false);
+                    toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
+                  }}
+                >
+                  Send a test
+                </button>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      ) : (
+        <section className="card">
+          <p role="status">{WHY[st.k as keyof typeof WHY]}</p>
+          {st.k === 'install' ? (
+            <button
+              type="button"
+              className="btn"
+              aria-haspopup="dialog"
+              onClick={() => openSheet({ k: 'iphoneSteps' })}
+            >
+              Show me how
+            </button>
+          ) : null}
+          {st.k === 'error' ? (
+            <button
+              type="button"
+              className="btn tonal"
+              onClick={() => {
+                setSt({ k: 'loading' });
+                check();
+              }}
+            >
+              Try again
+            </button>
+          ) : null}
+        </section>
+      )}
     </>
   );
 }

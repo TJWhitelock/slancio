@@ -58,7 +58,7 @@ export async function setExamDate(page: Page, iso: string): Promise<void> {
 export async function pickTime(page: Page, label: string, hhmm: string): Promise<void> {
   const [h, m] = hhmm.split(':') as [string, string];
   await page
-    .getByRole('button', { name: new RegExp(`^${esc(label)} (\\d\\d:\\d\\d|Not set)$`) })
+    .getByRole('button', { name: new RegExp(`^${esc(label)}:? (\\d\\d:\\d\\d|Not set)$`) })
     .first()
     .click();
   const hours = page.getByRole('spinbutton', { name: 'Hours', exact: true }),
@@ -75,5 +75,6 @@ const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The time field with this label, by what it shows ("07:30" or "Not set"). */
 export function timeField(page: Page | Locator, label: string, shown: string): Locator {
-  return page.getByRole('button', { name: `${label} ${shown}`, exact: true });
+  // A field reads "label shown"; a chip on a row (Reminders, 17 Dec) "label: shown".
+  return page.getByRole('button', { name: new RegExp(`^${esc(label)}:? ${esc(shown)}$`) });
 }
