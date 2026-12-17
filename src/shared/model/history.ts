@@ -94,8 +94,8 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  * - `days`: [scheduleDone, scheduleTotal, trainDone, trainTotal, mealsDone, mealsTotal, habitsDone, habitsTotal,
  *   mark, studyDue, studyPlanned, habit]: the counts dayCounts gave, the day's mark (onPlan: 0 not on plan, 1 on plan, 2
  *   nothing planned; plus 3 when before the plan's start), its study due in hours, the study minutes its schedule held
- *   (Today's study figure, I-int r3 #1) and whether a habit of its plan was done (1 or 0, for Today's streak). A day
- *   with nothing (all 0, mark 2) is left out.
+ *   (Today's study figure, I-int r3 #1) and whether a habit of its plan was done (1 or 0, for whether the day was
+ *   active). A day with nothing (all 0, mark 2) is left out.
  * - `targets`: the day's targets and areas tracked, [protein, kcal, carbs, fat, fibre, areas, brisk (weekly minutes),
  *   brisk shown (1 or 0)], kept as runs: each applies from its date to the next one's.
  * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study

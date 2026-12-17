@@ -150,7 +150,7 @@ function judged(): Record<string, string> {
     // Today's study figure and Eat's hero (I-int r3 #1, #2), and the habits' names on the day's rows.
     put(`${d} studyPlanned`, dated.studyPlanned(d));
     put(`${d} dayTargets`, dated.dayTargets(d));
-    // A habit done, for Today's streak.
+    // A habit done, for whether the day was active.
     put(`${d} anyHabit`, dated.anyHabit(readDay(d), d));
     put(
       `${d} habitLabel`,

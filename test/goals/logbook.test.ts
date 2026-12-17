@@ -201,10 +201,10 @@ describe('good weeks', () => {
     expect(weekResult(s, '2026-11-09')).toMatchObject({ good: false, paused: true });
     const g = goodWeeks(s);
     expect(g.total).toBe(2);
-    // The week of 23 Nov is over and was not good, so the run ended there.
-    expect(g.inRow).toBeNull();
+    // No run is kept (study audit, 17 Dec): the total is all there is.
+    expect(g).not.toHaveProperty('inRow');
     const t = fake(days, { today: '2026-11-22' });
-    expect(goodWeeks(t)).toMatchObject({ total: 2, inRow: 2 });
+    expect(goodWeeks(t)).toMatchObject({ total: 2 });
   });
   it('a week with fewer planned days needs all of them, up to 4', () => {
     const s = fake(run(W1, [ON, ON, ON, { plan: null }, { plan: null }, { plan: null }, { plan: null }]), {
@@ -223,15 +223,9 @@ describe('good weeks', () => {
     const w = weekResult(fake(days, { today: '2026-12-03' }), '2026-11-30');
     expect(w).toMatchObject({ good: true, earned: '2026-12-03' });
   });
-  it('an unfinished week never breaks the run', () => {
+  it('an unfinished week takes nothing away', () => {
     const days = { ...run('2026-11-16', [ON, ON, ON, ON]), ...run('2026-11-23', [ON, ON, ON, ON]) };
-    const g = goodWeeks(fake(days, { today: '2026-12-01' }));
-    expect(g).toMatchObject({ total: 2, inRow: 2 });
-  });
-  it('"in a row" is only given from 2', () => {
-    const g = goodWeeks(fake(run('2026-11-23', [ON, ON, ON, ON]), { today: '2026-12-01' }));
-    expect(g.total).toBe(1);
-    expect(g.inRow).toBeNull();
+    expect(goodWeeks(fake(days, { today: '2026-12-01' })).total).toBe(2);
   });
   it('the total never drops: weeks banked earlier still count after a day is un-ticked', () => {
     const before = goodWeeks(fake(run(W1, [ON, ON, ON, ON]), { today: '2026-11-20' }));
@@ -246,7 +240,6 @@ describe('good weeks', () => {
     const t = Date.now();
     const g = goodWeeks(fake(days, { start: '2026-01-05', today: '2026-12-29' }));
     expect(g.total).toBe(51);
-    expect(g.inRow).toBe(51);
     expect(Date.now() - t).toBeLessThan(500);
   });
 });
@@ -489,9 +482,13 @@ describe('Sunday surprise', () => {
     const a = surprise(s, '2026-11-30');
     for (let i = 1; i < 7; i++) expect(surprise(s, addD('2026-11-30', i))).toEqual(a);
   });
-  it('picks a record when there is one: the best study week yet', () => {
+  it('never names a best study week (study audit, 17 Dec): a record sets up the next week to fall short', () => {
     const s = fake(heavy(), { today: '2026-12-06' });
-    expect(surprise(s, '2026-12-06')).toEqual({ kind: 'studyBest', text: 'Your best study week yet: 2 h' });
+    expect(
+      surpriseTexts(s, '2026-12-06')
+        .map((x) => x.text)
+        .join(' '),
+    ).not.toMatch(/best study week/i);
   });
   it('compares the kg lifted with something familiar', () => {
     const s = fake(heavy(), { today: '2026-12-06' });

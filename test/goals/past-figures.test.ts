@@ -883,9 +883,7 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
     };
     const was = head();
     // Since 14 Dec the weekly score decides (habits ticked alone don't make a good week); the line is the same either way.
-    expect(was).toMatch(
-      />(\d+ good weeks?( · \d+ in a row)?|\d+% this week · a good week is 75%|Your first good week is on its way)</,
-    );
+    expect(was).toMatch(/>(\d+ good weeks?|\d+% this week · a good week is 75%|Your first good week is on its way)</);
     setCfg(compact(0));
     expect(dated.isFrozen(addD(MON, 7))).toBe(true);
     expect(head()).toBe(was);

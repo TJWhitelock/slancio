@@ -4,7 +4,6 @@
 // (Phase I, the dated plan history): they are in dated.ts and exported from here, so every screen uses them.
 export { blocksFor, dayCounts, freedStudy, liftPlan, nowItem, onPlan, sessionMinutes, weekOnPlan, weekStats };
 import {
-  anyHabit,
   blocksFor,
   dayCounts,
   freedStudy,
@@ -501,47 +500,6 @@ export function activeParts(t: Track = tracking()): PartKey[] {
 }
 
 export type WeekDayState = 'on' | 'missed' | 'today' | 'future' | 'before';
-/** Whether anything was done on a day, counting only the areas that are tracked (in MyFitnessPal mode, the totals). */
-function anyActivity(d: string): boolean {
-  const r = readDay(d),
-    t = trackingOn(d);
-  return !!(
-    Object.values(r.t ?? {}).some((x) => !hiddenKind(x.k, t)) ||
-    (t.food === 'meals' && r.meals && SLOTS.some((s) => r.meals?.[s]?.done)) ||
-    (t.food === 'mfp' && totalsIn(r.mfp)) ||
-    (t.train && r.gym?.done) ||
-    (t.habits && anyHabit(r, d)) ||
-    (r.extra ?? []).some((e) => e.done && !hiddenKind(e.kind, t))
-  );
-}
-/** Days in a row with something done. Days off are skipped, and each week (Monday to Sunday) forgives one missed day,
- *  so a single rest day never resets it. */
-export function streak(): number {
-  let n = 0,
-    d = today();
-  if (!anyActivity(d) && !readDay(d).off) d = addD(d, -1);
-  const rested = new Set<string>();
-  let lastRested = false;
-  for (let i = 0; i < 400; i++) {
-    if (readDay(d).off) {
-      d = addD(d, -1);
-      continue;
-    }
-    if (!anyActivity(d)) {
-      // One rest day a week, and never two in a row (a missed Sunday and Monday are in different weeks).
-      const wk = wkStart(d);
-      if (rested.has(wk) || lastRested) break;
-      rested.add(wk);
-      lastRested = true;
-      d = addD(d, -1);
-      continue;
-    }
-    lastRested = false;
-    n++;
-    d = addD(d, -1);
-  }
-  return n;
-}
 
 export function weeklyAvg(from: string, to: string): { d: string; v: number; n: number }[] {
   const m: Record<string, number[]> = {};
