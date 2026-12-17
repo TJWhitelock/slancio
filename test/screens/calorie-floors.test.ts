@@ -106,16 +106,17 @@ describe('Settings → Calories a day', () => {
     plan.setNumSetting('protein', '20');
     expect(cfg().settings.protein).toBe(20);
   });
-  it('the sheet opened on the target the plan already has: not asked about or refused again (typing: e2e)', () => {
-    for (const kcal of [1000, 1300, 1800]) {
+  it.each([1000, 1300, 1800])(
+    'the sheet opened on the %i kcal the plan already has: not asked about or refused again (typing: e2e)',
+    (kcal) => {
       as('female', kcal);
       const h = html('SettingSheet', { k: 'kcal' });
       expect(text(h)).not.toMatch(/won’t set|lowest Slancio suggests/);
       expect(h).not.toMatch(/aria-invalid="true"/);
       // The live region is there, empty, ready for what is typed.
       expect(h).toMatch(/<p id="set-kcal-floor" role="status" class="sr"><\/p>/);
-    }
-  });
+    },
+  );
 });
 
 describe('a target under the floor already in the plan (an older app, a file, a backup)', () => {
