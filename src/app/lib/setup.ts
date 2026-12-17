@@ -51,6 +51,8 @@ export interface SetupAnswers {
   studyDays: number[];
   studyTime: string;
   kcal: number;
+  /** Calories under the lowest suggested, confirmed with "Use 1,300" (17 Dec): that number only. */
+  kcalOk?: number;
   protein: number;
   carbs: number;
   fat: number;

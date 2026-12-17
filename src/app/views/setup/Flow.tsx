@@ -21,6 +21,7 @@ import { RadioGrid, Input } from '../../components/ui.tsx';
 import { DateField, TimeField } from '../../components/pickers.tsx';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
+import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { Part } from '../onboarding/steps.tsx';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
@@ -342,6 +343,9 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
             max={1000}
           />
         </div>
+      ) : null}
+      {d.targets === 'own' && d.kcal ? (
+        <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="fl-kcal-floor" />
       ) : null}
       {d.targets === 'calc' ? (
         <>

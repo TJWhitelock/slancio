@@ -1,5 +1,6 @@
 // Settings → Targets and dates: grouped rows showing each value; tapping one edits just that value in a sheet
 // (sheets/settings.tsx). The exam's taper is a switch in place.
+import { kcalCheck, kcalNotInUseText } from '../../lib/kcalfloor.ts';
 import type { ReactNode } from 'react';
 import type { NumSetting } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -15,7 +16,8 @@ export function NumRow({ k }: { k: NumSetting }): ReactNode {
   return (
     <RowBtn
       title={NUMS[k].t()}
-      value={NUMS[k].v(s[k])}
+      // Calorie floors (17 Dec): a target under the floor is kept but not in use, and the row says so.
+      value={k === 'kcal' && kcalCheck(s.kcal, s.sex) === 'stop' ? kcalNotInUseText(s.sex) : NUMS[k].v(s[k])}
       chevron
       haspopup
       opener={`set-${k}`}

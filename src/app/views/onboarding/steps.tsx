@@ -6,6 +6,8 @@ import { defaultAnswers } from '../../lib/setup.ts';
 import { toast } from '../../lib/ui.ts';
 
 import { Num, Suggest } from './fields.tsx';
+import { KcalAsk } from '../../components/KcalAsk.tsx';
+import { cfg } from '../../lib/docs.ts';
 import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
@@ -109,6 +111,15 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
           <Num label="Fat a day (g)" value={a.fat} onChange={(v) => set('fat', v)} max={1000} />
           <Num label="Fibre a day (g)" value={a.fibre} onChange={(v) => set('fibre', v)} max={500} />
         </div>
+      ) : null}
+      {own && a.track.kcal ? (
+        <KcalAsk
+          kcal={a.kcal}
+          ok={a.kcalOk}
+          onOk={(n) => set('kcalOk', n)}
+          id="su-kcal-floor"
+          kept={cfg().settings.kcal}
+        />
       ) : null}
       <small>
         Starting points you can change any time, not medical advice. With a health condition, check your targets with

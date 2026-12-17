@@ -4,6 +4,7 @@
 // what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
+import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { unitsNow } from './units.ts';
 import type { Allergen } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
@@ -122,6 +123,8 @@ export interface DietDraft {
   activity: Activity | null;
   aim: Aim | null;
   kcal: number | null;
+  /** The calories asked about under the lowest suggested and confirmed with "Use 1,300" (17 Dec): that number only. */
+  kcalOk?: number;
   protein: number | null;
   /** Weigh-ins (16 Dec): how often, asked with nothing picked, and the day for once a week. */
   weigh?: Exclude<WeighFreq, 'custom'> | null;
@@ -301,6 +304,13 @@ export function dietProblem(d: DietDraft): string | null {
   if (!d.targets) return 'Choose your daily targets';
   if (d.targets === 'own' && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
     return 'Enter your calories and protein';
+  if (d.targets === 'own' && d.kcal) {
+    // Calorie floors (17 Dec): refused under the floor; under the lowest suggested, asked once for that number.
+    const sex = cfg().settings.sex,
+      c = kcalCheck(d.kcal, sex);
+    if (c === 'stop') return kcalStopText(sex);
+    if (c === 'check' && d.kcalOk !== d.kcal) return kcalCheckText(d.kcal, sex);
+  }
   if (d.targets === 'calc') {
     if (!d.age || !d.height || !d.weight) return 'Enter your age, height and weight';
     if (d.age < 18) return 'The calculator is for adults. Enter your own numbers or choose No targets';
@@ -334,6 +344,8 @@ function saveDiet(d: DietDraft): Outcome {
     weighDays: d.weigh ? (d.weighDays ?? daysFor(d.weigh)) : base.weighDays,
     ...(d.diet ? { diet: d.diet } : {}),
     track: { ...base.track, food: d.food ?? 'meals', kcal: d.targets !== 'none' },
+    // The calculator's own answer needs no "Use anyway?"; own numbers only as confirmed (17 Dec).
+    ...(r ? { kcalOk: r.kcal } : d.kcalOk === undefined ? {} : { kcalOk: d.kcalOk }),
   });
   if (!o.ok) return o;
   // The allergies, as Meal preferences keeps them: suggestions never offer what has them.

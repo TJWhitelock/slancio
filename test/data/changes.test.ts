@@ -172,8 +172,9 @@ describe('the plan', () => {
     plan.setNumSetting('kcal', '-5');
     plan.setNumSetting('protein', 'abc');
     expect(cfg().settings).toMatchObject({ kcal: 2000, protein: 100 });
-    plan.setNumSetting('kcal', '1850');
-    expect(cfg().settings.kcal).toBe(1850);
+    // 1,850 would now be asked about first for a plan that doesn't say its sex (calorie floors, 17 Dec).
+    plan.setNumSetting('kcal', '2150');
+    expect(cfg().settings.kcal).toBe(2150);
   });
   it('saves the exam and the plan dates once, and not at all when nothing changed (F review r1a #7)', () => {
     // With the clock at 0, each save moves the plan's stamp on by exactly one, so the stamp counts the saves.

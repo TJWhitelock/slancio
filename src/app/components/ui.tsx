@@ -552,6 +552,10 @@ export function Input(p: {
   max?: number;
   /** What the browser may fill in (Phase L2: the name). */
   autoComplete?: string;
+  /** The box's id, whether it is refused as it stands, and the words that say why (calorie floors, 17 Dec). */
+  id?: string;
+  invalid?: boolean;
+  describedBy?: string;
 }): ReactNode {
   const isNum = p.type === 'number';
   return (
@@ -564,6 +568,9 @@ export function Input(p: {
         maxLength={isNum ? undefined : (p.max ?? 120)}
         placeholder={p.placeholder}
         autoComplete={p.autoComplete}
+        id={p.id}
+        aria-invalid={p.invalid || undefined}
+        aria-describedby={p.describedBy}
         value={p.value}
         onChange={(e) => p.onChange(e.target.value)}
       />

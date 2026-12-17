@@ -2,6 +2,7 @@
 // answers start from what the plan has (setup.ts answersFor), so finishing with nothing changed changes nothing. Each
 // part goes through the change it would go through in Settings, so it is dated from today like any other change; the
 // caller (actions.ts) takes one Undo for the whole set-up.
+import { kcalCheck, kcalCheckText, kcalStopText } from '../kcalfloor.ts';
 import { defaultCardio } from '../../../shared/model/cardio.ts';
 import { today as todayNow, wkStart } from '../../../shared/model/dates.ts';
 import { weeksOf } from '../../../shared/model/goals.ts';
@@ -83,8 +84,8 @@ export function answersNow(t = todayNow()): SetupAnswers {
 }
 
 /** A number setting, only when it differs (so a set-up left as it was records no change). */
-function num(k: NumSetting, v: number): void {
-  if (Number.isFinite(v) && cfg().settings[k] !== v) plan.setNumSetting(k, String(v));
+function num(k: NumSetting, v: number, o: { lowOk?: boolean } = {}): void {
+  if (Number.isFinite(v) && cfg().settings[k] !== v) plan.setNumSetting(k, String(v), o);
 }
 
 /** The weeks training runs for now (0: ongoing). */
@@ -207,6 +208,14 @@ export function setUpStudy(a: SetupAnswers, t = todayNow()): Outcome {
 
 /** Diet: the diet type, meal suggestions, how food is logged, the day's targets and the weigh-in days. */
 export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
+  // Calorie floors (17 Dec): a new target is refused under the floor, and under the lowest suggested is asked about
+  // first. Checked before anything is saved; a plan already under the floor and left as it is goes through.
+  if (Number.isFinite(a.kcal) && a.kcal !== cfg().settings.kcal) {
+    const sex = cfg().settings.sex,
+      c = kcalCheck(a.kcal, sex);
+    if (c === 'stop') return refuse(kcalStopText(sex));
+    if (c === 'check' && a.kcalOk !== a.kcal) return refuse(kcalCheckText(a.kcal, sex));
+  }
   const was = answersNow(t);
   let ideas = false;
   if (a.diet && a.diet !== was.diet) {
@@ -221,7 +230,7 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
   }
   if (a.track.food !== 'off' && a.track.food !== cfg().settings.track.food) plan.setTrack({ food: a.track.food });
   if (a.track.kcal !== cfg().settings.track.kcal) plan.setTrack({ kcal: a.track.kcal });
-  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const) num(k, a[k]);
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const) num(k, a[k], { lowOk: a.kcalOk === a.kcal });
   if (cfg().settings.track.weight) plan.setWeighDays(a.weighDays);
   // The ideas follow a new diet or suggestions switched on; left as they were, today's ideas stay as they are.
   if (ideas) freshIdeas();

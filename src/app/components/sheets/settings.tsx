@@ -9,6 +9,7 @@ import { SETTING_MAX } from '../../../shared/model/validate.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { FIRST_MAX, LAST_MAX } from '../../lib/firstrun.ts';
+import { kcalCheck, kcalCheckText, kcalStopText, kcalUseText } from '../../lib/kcalfloor.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
 import { renameAll } from '../../lib/rename.ts';
@@ -41,12 +42,16 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
   const s = cfg().settings,
     [v, setV] = useState(String(s[k] ?? ''));
   if (isNum(k)) {
-    const m = NUMS[k];
+    const m = NUMS[k],
+      // Calories (17 Dec): refused under the floor, Save off; under the lowest suggested, asked in place of Save.
+      n = num(v),
+      floor = k === 'kcal' && n != null ? kcalCheck(n, s.sex) : 'ok';
     return (
       <SheetPage
         title={m.t()}
         save={{
           l: 'Save',
+          off: floor !== 'ok',
           on: () => {
             const n = num(v);
             // The same range the plan keeps (validate.ts), said before saving rather than cut down after.
@@ -64,7 +69,52 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
           },
         }}
       >
-        <Input type="number" label={m.f || m.t()} value={v} onChange={setV} step={m.step} />
+        <Input
+          type="number"
+          label={m.f || m.t()}
+          value={v}
+          onChange={setV}
+          step={m.step}
+          id={`set-${k}-box`}
+          invalid={floor === 'stop'}
+          describedBy={floor === 'ok' ? undefined : 'set-kcal-floor'}
+        />
+        {floor === 'stop' ? (
+          <p className="err" id="set-kcal-floor" role="status">
+            {kcalStopText(s.sex)}
+          </p>
+        ) : floor === 'check' && n != null ? (
+          <div className="kcalask">
+            <p id="set-kcal-floor" role="status">
+              {kcalCheckText(n, s.sex)}
+            </p>
+            <div className="acts">
+              <button
+                type="button"
+                className="btn tonal"
+                onClick={() => {
+                  const box = document.getElementById(`set-${k}-box`);
+                  if (box instanceof HTMLInputElement) {
+                    box.focus();
+                    box.select();
+                  }
+                }}
+              >
+                Change it
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  A.setNumSetting('kcal', v, { lowOk: true });
+                  closeSheet();
+                }}
+              >
+                {kcalUseText(n)}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {k === 'kcal' && cfg().copy.kcalNote ? <small>{cfg().copy.kcalNote}</small> : null}
       </SheetPage>
     );
