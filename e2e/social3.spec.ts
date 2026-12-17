@@ -196,8 +196,12 @@ test('deleting your own post: “···” on it, Delete post, gone for you and 
   }).toPass({ timeout: 30000 });
   // Only your own posts have the “···”.
   await expect(app(a).getByRole('button', { name: 'Options for your post' })).toHaveCount(0);
-  // From the post's own page: deleted, and back to the feed (review r1: it stayed on the page).
-  await toFeed(b);
+  // From the post's own page: deleted, and back to the feed (review r1: it stayed on the page). Opened again until the
+  // post is there, as for Alex above: a feed loaded a moment before the post was made doesn't have it yet.
+  await expect(async () => {
+    await toFeed(b);
+    await expect(app(b).getByRole('article', { name: /^You: Finished / })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
   await app(b)
     .getByRole('article', { name: /^You: Finished / })
     .getByRole('button', { name: /^Comment, / })
