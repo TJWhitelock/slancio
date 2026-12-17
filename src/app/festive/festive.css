@@ -11,3 +11,5 @@
 [data-season="festive"] :is(.av,.avt){overflow:visible}
 [data-season="festive"] :is(.av:not(.big),.avt)::after{content:"";position:absolute;left:-14%;top:-24%;width:62%;aspect-ratio:5/4;background:url(./hat.svg) no-repeat center/contain;transform:rotate(-20deg);pointer-events:none}
 [data-season="festive"] #tabs .avt::after{left:-18%;top:-34%;width:70%;transform:none}
+/* The hat rises above its picture: the first row of a list leaves it room inside the card (owner, 17 Dec). */
+[data-season="festive"] .group > .row:first-child:has(.av:not(.big)){padding-top:var(--s3)}
