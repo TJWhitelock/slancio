@@ -45,14 +45,16 @@ test('if the service worker can’t start, Reminders says so plainly (not “thi
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  // Notifications allowed (CI's browser refuses them by default, which would show the "switched off" message first).
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['notifications'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: 'swblocked@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   // A service worker that never starts (as when the install is refused): the browser can show notifications, but
   // nothing is ready to receive them. (Blocking service workers in the browser removes the API on some builds, which
   // would test the other message instead.)
+  // Notifications allowed: CI's browser refuses them whatever the context grants, which shows the "switched off"
+  // message first.
   await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
     const sw = navigator.serviceWorker;
     Object.defineProperty(sw, 'ready', { get: () => new Promise(() => {}) });
     sw.register = () => Promise.reject(new TypeError('refused'));
@@ -66,25 +68,9 @@ test('if the service worker can’t start, Reminders says so plainly (not “thi
     await page.click('text=Import and start');
   }
   await page.goto('/#more/notify');
-  const msg = page.getByText('Couldn’t start reminders on this phone. Reload Slancio and try again.');
-  try {
-    await expect(msg).toBeVisible({ timeout: 15000 });
-  } catch (e) {
-    // TEMPORARY (PR 80 CI): what the page says instead.
-    console.log(
-      'SWDIAG',
-      await page.locator('#app').innerText(),
-      await page
-        .evaluate(() => ({
-          sw: 'serviceWorker' in navigator,
-          pm: 'PushManager' in window,
-          n: 'Notification' in window ? Notification.permission : 'none',
-          secure: window.isSecureContext,
-        }))
-        .then(JSON.stringify),
-    );
-    throw e;
-  }
+  await expect(page.getByText('Couldn’t start reminders on this phone. Reload Slancio and try again.')).toBeVisible({
+    timeout: 15000,
+  });
   await expect(page.getByText(/This browser can’t show reminders/)).toHaveCount(0);
   await ctx.close();
 });
