@@ -5,7 +5,7 @@ import { fmtWeight } from '../../lib/units.ts';
 import { type ReactNode, useState } from 'react';
 import { DIET_NAME, DIETS, dietNow, nutrientsFor, proteinGuide, suggestionsOn } from '../../lib/diet.ts';
 import { weightNow } from '../../lib/eat.ts';
-import { PROTEIN_HIGH_LINE, SUPPLEMENT_LINE } from '../../../shared/model/nutrition.ts';
+import { PROTEIN_HIGH_LINE } from '../../../shared/model/nutrition.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { go } from '../../lib/ui.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -90,10 +90,9 @@ export function ProteinCard(): ReactNode {
 }
 
 /** The nutrients worth watching on the diet now (Phase L6, research §4.3): one short line each, not a lesson, with the
- *  supplement line where one mentions a supplement and the oily fish line where fish is eaten. */
+ *  oily fish line where fish is eaten. No GP or pharmacist line (owner, 17 Dec). */
 export function Nutrients(): ReactNode {
-  const n = nutrientsFor(dietNow(cfg())),
-    supp = n.list.some((x) => /supplement/i.test(x.line));
+  const n = nutrientsFor(dietNow(cfg()));
   return (
     <section className="sgroup" aria-labelledby="dn-h">
       <h2 className="over" id="dn-h">
@@ -110,7 +109,6 @@ export function Nutrients(): ReactNode {
           </li>
         ))}
       </ul>
-      {supp ? <small className="foot">{SUPPLEMENT_LINE}</small> : null}
       {n.fishLine ? <small className="foot">{n.fishLine}</small> : null}
     </section>
   );

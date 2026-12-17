@@ -38,8 +38,7 @@ export function SplitPage(): ReactNode {
       <NavBar title="Change programme" />
       {readOnly ? <p className="callout">{EXERCISE_READ_ONLY}</p> : null}
       <small>
-        General guidance for healthy adults, not personal medical advice. If you are pregnant, have a health condition,
-        an injury or pain, check with your GP or a physiotherapist first. Stop and swap any exercise that hurts.
+        General guidance for healthy adults, not personal medical advice. Stop and swap any exercise that hurts.
       </small>
       {readOnly ? null : (
         <section className="card">

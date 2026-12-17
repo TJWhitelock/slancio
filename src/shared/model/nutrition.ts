@@ -203,9 +203,8 @@ export const planKind = (train: boolean, lifts: number, cardioSessions = 0): Pla
   !train ? 'none' : lifts > 0 ? 'gym' : cardioSessions > 0 ? 'cardio' : 'none';
 
 /* ----- copy (§6): short lines, no lessons ----- */
-export const PROTEIN_HIGH_LINE =
-  "Higher targets aren't right for everyone. If you have a health condition, check with your GP or a registered dietitian.";
-export const SUPPLEMENT_LINE = 'Check with your GP or pharmacist before starting a supplement.';
+// No referral lines (owner, 16–17 Dec): no GP, dietitian or pharmacist line, and no supplement line.
+export const PROTEIN_HIGH_LINE = "Higher targets aren't right for everyone.";
 /** For Anything and Pescatarian, beside the fish line (§4.3). */
 export const OILY_FISH_LINE =
   'Pregnant, breastfeeding or might become pregnant? No more than two portions of oily fish a week.';

@@ -134,10 +134,7 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
           kept={cfg().settings.kcal}
         />
       ) : null}
-      <small>
-        Starting points you can change any time, not medical advice. With a health condition, check your targets with
-        your GP or a dietitian.
-      </small>
+      <small>Starting points you can change any time, not medical advice.</small>
     </Part>
   );
 }
