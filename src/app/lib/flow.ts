@@ -17,6 +17,7 @@ import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
+import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpStudy } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
 import type { Outcome } from './changes/outcome.ts';
@@ -24,7 +25,17 @@ import { cfg, snapshot } from './docs.ts';
 import { emit } from './events.ts';
 import { freshIdeas } from './ideas.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, saveIdeaPrefs } from './mealweek.ts';
-import { type Activity, type Aim, type Suggested, suggestTargets } from './setup.ts';
+import {
+  type Aim,
+  type DayKind,
+  keptOf,
+  type Pace,
+  pacesFor,
+  type Sessions,
+  sessionsOf,
+  type Suggested,
+  suggestTargets,
+} from './setup.ts';
 import { go } from './ui.ts';
 import { daysFor, type WeighFreq } from './weighins.ts';
 
@@ -120,8 +131,13 @@ export interface DietDraft {
   inch?: number | null;
   st?: number | null;
   lb?: number | null;
-  activity: Activity | null;
+  /** Your day and your exercise sessions, asked apart (17 Dec), and a pace once the aim is chosen. */
+  day: DayKind | null;
+  sessions: Sessions | null;
   aim: Aim | null;
+  pace?: Pace | null;
+  /** "Keep these answers" (owner, 17 Dec: on unless switched off). */
+  keep?: boolean;
   kcal: number | null;
   /** The calories asked about under the lowest suggested and confirmed with "Use 1,300" (17 Dec): that number only. */
   kcalOk?: number;
@@ -174,7 +190,9 @@ export const dietDraft = (): DietDraft => ({
   age: null,
   height: null,
   weight: null,
-  activity: null,
+  day: null,
+  // Started from the workouts and cardio a week Exercise's set-up gave (17 Dec); asked when unknown.
+  sessions: areaOn('exercise') && cfg().settings.lifts > 0 ? sessionsOf(cfg().settings.lifts + cardioNow()) : null,
   aim: null,
   kcal: null,
   protein: null,
@@ -290,10 +308,24 @@ function saveExercise(d: ExDraft): Outcome {
 
 /* ---------- Nutrition ---------- */
 /** The calculator's result for the answers so far, from the sex given in About you; null until it can work it out. */
+/** Cardio sessions a week in the exercise plan, if any. */
+const cardioNow = (): number => exerciseOf(cfg()).plan?.cardio?.perWeek ?? 0;
+/** Whether the person lifts weights, for protein: workouts a week in the plan (Exercise is set up first). */
+export const liftsNow = (): boolean => areaOn('exercise') && cfg().settings.lifts > 0;
 export function calcResult(d: DietDraft): Suggested | null {
   const sex = cfg().settings.sex;
-  if (!sex || !d.age || !d.height || !d.weight || !d.activity || !d.aim) return null;
-  return suggestTargets({ sex, age: d.age, height: d.height, weight: d.weight, activity: d.activity, aim: d.aim });
+  if (!sex || !d.age || !d.height || !d.weight || !d.day || d.sessions == null || !d.aim) return null;
+  return suggestTargets({
+    sex,
+    age: d.age,
+    height: d.height,
+    weight: d.weight,
+    day: d.day,
+    sessions: d.sessions,
+    aim: d.aim,
+    pace: d.pace ?? null,
+    lifts: liftsNow(),
+  });
 }
 export function dietProblem(d: DietDraft): string | null {
   if (!d.diet) return 'Choose what you eat';
@@ -315,8 +347,10 @@ export function dietProblem(d: DietDraft): string | null {
     if (!d.age || !d.height || !d.weight) return 'Enter your age, height and weight';
     if (d.age < 18) return 'The calculator is for adults. Enter your own numbers or choose No targets';
     if (d.age > 100) return 'Check your age';
-    if (!d.activity) return 'Choose how active you are';
+    if (!d.day) return 'Choose what your day is mostly';
+    if (d.sessions == null) return 'Choose your exercise sessions a week';
     if (!d.aim) return 'Choose your aim';
+    if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length) return 'Choose how fast';
     if (!calcResult(d)) return 'Check your height and weight';
   }
   if (!d.weigh) return 'Choose how often you weigh in';
@@ -348,6 +382,23 @@ function saveDiet(d: DietDraft): Outcome {
     ...(r ? { kcalOk: r.kcal } : d.kcalOk === undefined ? {} : { kcalOk: d.kcalOk }),
   });
   if (!o.ok) return o;
+  // The calculator's answers (17 Dec): kept unless "Keep these answers" was switched off; own numbers or none keep
+  // nothing, and clear what an earlier calculation kept.
+  const sex = cfg().settings.sex;
+  if (r && d.keep !== false && sex && d.age && d.height && d.weight && d.day && d.sessions != null && d.aim)
+    plan.setCalc(
+      keptOf({
+        sex,
+        age: d.age,
+        height: d.height,
+        weight: d.weight,
+        day: d.day,
+        sessions: d.sessions,
+        aim: d.aim,
+        pace: d.pace ?? null,
+      }),
+    );
+  else plan.setCalc(null);
   // The allergies, as Meal preferences keeps them: suggestions never offer what has them.
   const { prefs, readOnly } = loadIdeaPrefs(cfg()),
     al = [...(d.allergens ?? [])];

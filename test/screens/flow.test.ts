@@ -218,12 +218,21 @@ describe('Nutrition', () => {
       age: 30,
       height: 170,
       weight: 70,
-      activity: 'light' as const,
+      day: 'sit' as const,
+      sessions: 1 as const,
       aim: null,
       weigh: 'daily' as const,
     };
     expect(F.dietProblem(d)).toBe('Choose your aim');
-    const r = suggestTargets({ sex: 'female', age: 30, height: 170, weight: 70, activity: 'light', aim: 'keep' });
+    const r = suggestTargets({
+      sex: 'female',
+      age: 30,
+      height: 170,
+      weight: 70,
+      day: 'sit' as const,
+      sessions: 1 as const,
+      aim: 'keep',
+    });
     expect(F.calcResult({ ...d, aim: 'keep' })).toEqual(r);
     expect(F.saveArea('diet', { ...d, aim: 'keep' })).toBeNull();
     expect([cfg().settings.kcal, cfg().settings.protein, cfg().settings.track.kcal]).toEqual([
@@ -242,7 +251,8 @@ describe('Nutrition', () => {
       age: 16,
       height: 170,
       weight: 60,
-      activity: 'light' as const,
+      day: 'sit' as const,
+      sessions: 1 as const,
       aim: 'keep' as const,
     };
     expect(F.dietProblem(d)).toBe('The calculator is for adults. Enter your own numbers or choose No targets');
@@ -357,7 +367,8 @@ describe('review fixes (15 Dec)', () => {
       age: 110,
       height: 170,
       weight: 70,
-      activity: 'light' as const,
+      day: 'sit' as const,
+      sessions: 1 as const,
       aim: 'keep' as const,
     };
     expect(F.dietProblem(d)).toBe('Check your age');

@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
-import { go, PAGES } from '../../lib/ui.ts';
+import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
@@ -75,6 +75,14 @@ export function NutritionSettings(): ReactNode {
         <NumRow k="carbs" />
         <NumRow k="fat" />
         <NumRow k="fibre" />
+        {/* The calculator (17 Dec): again from the answers kept, or afresh. */}
+        <RowBtn
+          title={s.calc ? 'Work my targets out again' : 'Work out my targets'}
+          chevron
+          haspopup
+          opener="set-calc"
+          onClick={() => openSheet({ k: 'calc' })}
+        />
       </Group>
     </>
   );

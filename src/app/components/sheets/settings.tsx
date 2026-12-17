@@ -16,6 +16,7 @@ import { renameAll } from '../../lib/rename.ts';
 import { closeSheet, fail, go, type SettingKey, toast } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
 import { Input, RadioGrid } from '../ui.tsx';
+import { Suggest } from '../../views/onboarding/fields.tsx';
 import { SheetPage } from './frame.tsx';
 
 /** Each number's name (the row's title and the sheet's), the box's label, and how its value reads in the row. */
@@ -281,3 +282,20 @@ export const planValue = (): string => {
   const s = cfg().settings;
   return `From ${fieldDate(s.start)}`;
 };
+
+/** Settings → Nutrition → Work my targets out again (17 Dec): the calculator, from the answers kept and the latest
+ *  weight; "Use these targets" sets them (and keeps or clears the answers) at once. */
+export function CalcSheet(): ReactNode {
+  const s = cfg().settings;
+  return (
+    <SheetPage title={s.calc ? 'Work my targets out again' : 'Work out my targets'} cancel>
+      <Suggest
+        kcal={s.track.kcal}
+        onUse={(v) => {
+          A.setFoodTargets(v);
+          closeSheet();
+        }}
+      />
+    </SheetPage>
+  );
+}

@@ -19,6 +19,7 @@ import { cleanStoredPlans } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import {
+  type CalcAnswers,
   NUM_SETTINGS,
   type Look,
   type AnyStored,
@@ -143,6 +144,36 @@ function graphemes(s: string): string[] {
   if (typeof Seg === 'function')
     return Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment);
   return Array.from(s);
+}
+/** The calorie calculator's kept answers (17 Dec), or null when anything is missing or out of range. */
+export function cleanCalc(v: unknown): CalcAnswers | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>,
+    year = new Date().getUTCFullYear();
+  const n = (x: unknown, lo: number, hi: number): number | null =>
+    typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : null;
+  const born = n(o.born, year - 100, year - 18),
+    height = n(o.height, 120, 230),
+    weight = n(o.weight, 35, 300);
+  const day = o.day === 'sit' || o.day === 'feet' || o.day === 'manual' ? o.day : null,
+    sessions = o.sessions === 0 || o.sessions === 1 || o.sessions === 2 || o.sessions === 3 ? o.sessions : null,
+    aim = o.aim === 'lose' || o.aim === 'keep' || o.aim === 'gain' ? o.aim : null,
+    pace =
+      (aim === 'lose' && (o.pace === 'gentle' || o.pace === 'standard')) ||
+      (aim === 'gain' && (o.pace === 'slow' || o.pace === 'faster'))
+        ? (o.pace as CalcAnswers['pace'])
+        : undefined;
+  if (born == null || height == null || weight == null || !day || sessions == null || !aim) return null;
+  if (aim !== 'keep' && !pace) return null;
+  return {
+    born: Math.round(born),
+    height: Math.round(height * 10) / 10,
+    weight: Math.round(weight * 10) / 10,
+    day,
+    sessions,
+    aim,
+    ...(pace ? { pace } : {}),
+  };
 }
 /** At most `n` UTF-16 units of `s`, cut only between characters as a person sees them. */
 function cutAt(s: string, n: number): string {
@@ -300,6 +331,10 @@ export function cleanCfg(raw: unknown): Cfg {
   if (tint && (st.look === 'berry' || st.look === 'night')) st.tint = tint;
   // Sex (15 Dec): one of the three answers, or nothing.
   if (s.sex === 'female' || s.sex === 'male' || s.sex === 'unsaid') st.sex = s.sex;
+  // The calculator's answers (17 Dec): kept whole and in range, or not at all.
+  const calc = cleanCalc(s.calc);
+  if (calc) st.calc = calc;
+  else delete st.calc;
   // Festive mode (15 Dec): on or off, or nothing (the default).
   if (typeof s.festive === 'boolean') st.festive = s.festive;
   st.setup = cleanSetup(s.setup);

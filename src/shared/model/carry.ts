@@ -31,6 +31,8 @@
 // - 13: festive mode's switch (15 Dec).
 // - 14: the first run's set-up flow under way (set-up's `flow`, 15 Dec).
 // - 15: when a habit is due (a habit's `when`: chosen days or times a week, 16 Dec).
+// - 16: units (Settings → Units, 16 Dec).
+// - 17: the calorie calculator's kept answers (`calc`, 17 Dec).
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -61,7 +63,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 16;
+export const FMT = 17;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -76,7 +78,8 @@ export const FMT_I = 1,
   FMT_FESTIVE = 13,
   FMT_FLOW = 14,
   FMT_WHEN = 15,
-  FMT_UNITS = 16;
+  FMT_UNITS = 16,
+  FMT_CALC = 17;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -125,6 +128,8 @@ export const OWNED: readonly Owned[] = [
   set('festive', FMT_FESTIVE),
   // Settings → Units (16 Dec): an older app keeps them when it saves.
   set('units', FMT_UNITS),
+  // The calorie calculator's kept answers (17 Dec): an older app keeps them when it saves.
+  set('calc', FMT_CALC),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
