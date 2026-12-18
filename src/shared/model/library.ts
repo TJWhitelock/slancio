@@ -5,6 +5,8 @@
 
 export type Level = 'new' | 'some' | 'experienced';
 export type Place = 'gym' | 'home';
+/** Minutes a session, when asked. */
+export type Length = 30 | 45 | 60;
 /** Free weights (barbells, dumbbells, kettlebells), a machine or cable, or the body alone. */
 export type Kit = 'free' | 'machine' | 'body';
 /** The movement an exercise trains. A swap stays within one. */

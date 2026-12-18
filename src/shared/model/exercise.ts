@@ -7,7 +7,7 @@ import { type Cadence, DEFAULT_CADENCE, easierSets, isCadence, blockWeek } from 
 import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
-import type { Level, Place } from './programmes.ts';
+import type { Level, Place } from './library.ts';
 import { type Aim, type SplitKey, SPLIT_KEYS, V2_SPLITS } from './splits.ts';
 
 export interface SplitChoice {

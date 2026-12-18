@@ -84,18 +84,6 @@ describe('the split picker', () => {
     expect(toastMsg).toBe('Pick 6 different days.');
     expect(exercisePlan().plan?.split?.id).toBe('ppl3');
   });
-  it('Pick a programme drops the split from today, and Undo brings it back', () => {
-    _setConfirmedForTest(true);
-    useDocs();
-    expect(A.applySplit(cleanAnswers({ days: 4 }), 'ul4', 0)).toBe(true);
-    expect(exercisePlan().plan?.split?.id).toBe('ul4');
-    expect(A.applyProgramme({ id: 'fb2', lifts: 2 }, 45, 'gym')).toBe(true);
-    expect(exercisePlan().plan?.split).toBeUndefined();
-    expect(cfg().settings.prog).toBe('fb2');
-    runUndo();
-    expect(exercisePlan().plan?.split?.id).toBe('ul4');
-    expect(cfg().settings.prog).toBe('');
-  });
 });
 
 describe('“Your own” split', () => {

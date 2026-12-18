@@ -1,6 +1,6 @@
 // Phase K, the split recommender: answers in, a recommended split with a one-sentence reason, and every split card.
 // Since Phase L4 the splits are the prebuilt ones of splits.ts (2 to 6 days, PPL 3 and 6 and a five-day mix
-// included), so every card is ready to use; the coach's days card keeps Phase K's programme rule (programmeFor).
+// included), so every card is ready to use.
 // Made-up answers only.
 import { EXERCISES } from '../../src/shared/model/library.ts';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,6 @@ import {
   alternatives,
   choose,
   cleanAnswers,
-  programmeFor,
   recommend,
   type Answers,
   type SplitId,
@@ -234,20 +233,6 @@ describe('choosing a split', () => {
           expect(n).not.toMatch(/\b(program|wrong|bad|fail|lazy|should have)\b/i);
           expect(n === '' || /^[A-Z]/.test(n)).toBe(true);
         }
-  });
-});
-
-describe('the coach’s programme rule (Phase K, kept for the days card)', () => {
-  it('two days Full Body 2, three or new Full Body 3, else Upper/Lower 4, with walking or cardio days', () => {
-    expect(programmeFor(A({ days: 2 })).template).toEqual({ id: 'fb2', lifts: 2 });
-    expect(programmeFor(A({ days: 6, level: 'new' })).template).toEqual({ id: 'fb3', lifts: 3, cardio: 3 });
-    expect(programmeFor(A({ days: 5 }))).toMatchObject({
-      template: { id: 'ul4', lifts: 4, cardio: 1 },
-      name: 'Upper/Lower 4',
-      reason:
-        'With five days a week and some experience, Upper/Lower 4 works each muscle twice a week in focused sessions, ' +
-        'and the other day suits walking or cardio.',
-    });
   });
 });
 

@@ -1,11 +1,9 @@
 // Phase K, the trainer's split chooser; since Phase L4 its splits are the prebuilt ones in splits.ts (2 to 6 days,
 // Push, pull, legs 3 and 6 and a five-day mix included), not the programme templates. Answers in (days, experience,
 // aim, gym or home, things to avoid); out comes a recommended split with a one-sentence reason, and every split as a
-// card. Deterministic: the same answers always give the same result (splits.ts splitForDays). The coach's "days
-// changed" card is about Pick a programme's programmes, so the old programme rule is kept for it (programmeFor).
+// card. Deterministic: the same answers always give the same result (splits.ts splitForDays).
 // General guidance for healthy adults, not personal advice.
-import { EXERCISES, type Ex, GYM_ONLY, LIBRARY_IDS, libEx, type Level, type Place } from './library.ts';
-import type { Choice, Length } from './programmes.ts';
+import { EXERCISES, type Ex, GYM_ONLY, LIBRARY_IDS, type Length, libEx, type Level, type Place } from './library.ts';
 import {
   type BuildOpts,
   buildSplit,
@@ -339,35 +337,6 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
     out.push(`${name} usually suits people with some experience; three full-body days are plenty to start with.`);
   if (!out.length) out.push(`${name} works with your ${numWord(a.days)} days too.`);
   return { card: c, recommended: false, note: out.join(' ') };
-}
-
-/* ---------- the programmes, for the coach's "days changed" card ---------- */
-/** Pick a programme's programmes that match a split of Phase K's chooser, by programme id. The coach's days card
- *  suggests the version of one of these for a new number of days; it is about programmes, not the prebuilt splits. */
-export const PROGRAMME_SPLITS: Readonly<Record<string, string>> = {
-  fb2: 'Full Body 2',
-  fb3: 'Full Body 3',
-  ul4: 'Upper/Lower 4',
-};
-/** Phase K's rule for programmes: two days Full Body 2, three (or new to lifting) Full Body 3, else Upper/Lower 4,
- *  with the days it doesn't use for walking or cardio. The programme to build, its name and the reason. */
-export function programmeFor(answers: Answers): { template: Choice; name: string; reason: string } {
-  const a = cleanAnswers(answers),
-    id = a.days <= 2 ? 'fb2' : a.days === 3 || a.level === 'new' ? 'fb3' : 'ul4',
-    lifts = id === 'fb2' ? 2 : id === 'fb3' ? 3 : 4,
-    extra = Math.max(0, a.days - lifts),
-    name = PROGRAMME_SPLITS[id] ?? id,
-    days = numWord(a.days),
-    lead = `With ${days} days a week and ${LEVEL_WORDS[a.level]}`,
-    reason =
-      id === 'fb2'
-        ? `With ${days} days a week, ${name} works every muscle twice a week and meets the NHS strength guidance.`
-        : id === 'fb3'
-          ? a.level === 'new' && extra
-            ? `You're new to lifting, so ${name} is plenty to start with on ${days} days a week${restOf(extra)}.`
-            : `With ${days} days a week, ${name} works each muscle two or three times a week, and a skipped day costs little.`
-          : `${lead}, ${name} works each muscle twice a week in focused sessions${restOf(extra)}.`;
-  return { template: extra ? { id, lifts, cardio: extra } : { id, lifts }, name, reason };
 }
 
 /** The builder's options from the answers. */

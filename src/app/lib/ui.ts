@@ -287,7 +287,6 @@ const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PA
  */
 export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   programme: { tab: 'gym', slug: 'programme' },
-  programmes: { tab: 'gym', slug: 'programmes' },
   workouts: { tab: 'gym', slug: 'workouts' },
   split: { tab: 'gym', slug: 'split' },
   own: { tab: 'gym', slug: 'own' },

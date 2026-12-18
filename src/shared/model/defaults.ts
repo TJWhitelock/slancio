@@ -240,8 +240,6 @@ export function defaultCfg(): Cfg {
       look: 'berry',
       matchPhone: true,
       taper: true,
-      prog: '',
-      progLen: 45,
       progPlace: 'gym',
       show: { steps: true, brisk: true, weigh: true, period: false },
       track: { train: true, study: true, habits: true, food: 'meals', weight: true, body: false, kcal: true },

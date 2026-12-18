@@ -3,7 +3,7 @@
 // lift keeps its history and the swaps keep working. Drag and drop and the move up and down buttons (the keyboard and
 // screen-reader way) call the same functions here. Pure: each change hands back a new split or a refusal saying why,
 // and never changes what it was given.
-import { EXERCISES, type Level, type Place } from './programmes.ts';
+import { EXERCISES, type Level, type Place } from './library.ts';
 import {
   atPlace,
   type Aim,

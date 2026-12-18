@@ -28,7 +28,7 @@ import {
   setNumbers,
   toWorkouts,
 } from '../../src/shared/model/ownsplit.ts';
-import { EXERCISES, GYM_ONLY } from '../../src/shared/model/programmes.ts';
+import { EXERCISES, GYM_ONLY } from '../../src/shared/model/library.ts';
 import { SPLIT_KEYS, buildSplit } from '../../src/shared/model/splits.ts';
 
 const own = (): OwnSplit => fromSplit('ul4');

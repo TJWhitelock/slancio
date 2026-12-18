@@ -6,7 +6,6 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise } from '../../src/shared/model/exercise.ts';
 import { easierOn, legsDays } from '../../src/shared/model/exerciseplan.ts';
-import { PROGRAMMES } from '../../src/shared/model/programmes.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON } from '../fixtures.ts';
@@ -43,12 +42,4 @@ describe('plans from before 16 Dec are unchanged', () => {
           for (let w = 0; w < 16; w++) easier.push(easierOn(c, addD(MON, w * 7 + 2)));
           expect(easier).toEqual(was?.easier);
         });
-  it('every programme id is kept on the settings, as before', () => {
-    expect(Object.keys(PROGRAMMES)).toEqual(Object.keys(BASE.programmes));
-    for (const id of Object.keys(PROGRAMMES)) {
-      const c = defaultCfg();
-      c.settings.prog = id;
-      expect(cleanCfg(JSON.parse(JSON.stringify(c))).settings.prog).toBe(id);
-    }
-  });
 });

@@ -4,7 +4,7 @@
 // (notes/research/phaseL-research.md §1) gives the numbers; the split structures themselves are a common approach
 // (coaching convention), not a research finding. Pure: nothing here reads the store or changes what it is given.
 // General guidance for healthy adults, not personal advice.
-import { EXERCISES, type Level, type Place } from './programmes.ts';
+import { EXERCISES, type Level, type Place } from './library.ts';
 import type { Exercise, Workout } from './types.ts';
 
 /* ---------- muscles ---------- */

@@ -31,7 +31,6 @@ import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 import { WorkPage, workValue } from './work.tsx';
 import { Schedule, Weekday } from './schedule.tsx';
 import { MealPrefs } from './mealprefs.tsx';
-import { Programme } from './programme.tsx';
 import { ProgrammePage } from '../train/Programme.tsx';
 import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
@@ -205,8 +204,6 @@ export function More(): ReactNode {
       return <Workouts />;
     case 'programme':
       return <ProgrammePage />;
-    case 'programmes':
-      return <Programme />;
     case 'exercise':
       return <ExerciseSettings />;
     case 'nutrition':

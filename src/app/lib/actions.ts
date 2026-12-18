@@ -81,7 +81,6 @@ import {
 } from './docs.ts';
 import { activeGym, cap, classLabel, exDone, exFor, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
-import type { Choice, Length, Place } from '../../shared/model/programmes.ts';
 import { running, runs } from './study.ts';
 import { hasAnyData } from './progress.ts';
 import {
@@ -191,18 +190,6 @@ export function removeGymExtra(id: string): void {
   removeExtra(id);
 }
 export const setTaper = (on: boolean): void => plan.setTaper(on);
-/** Sets up a programme's workouts, with Undo (which puts the old workouts back). */
-export function applyProgramme(c: Choice, length: Length, place: Place): boolean {
-  const back = snapshot(['cfg']),
-    o = plan.applyProgramme(c, length, place);
-  if (!o.ok) {
-    fail(o.problem);
-    return false;
-  }
-  toast('Programme set up. Your past workouts are kept.', guarded(back, ['cfg']));
-  go('gym');
-  return true;
-}
 /** Plans a week as normal, busy or away, with Undo. */
 export function planWeek(ws: string, how: plan.WeekPlan): void {
   // Undo puts back the plan and each of the seven days on its own, so another phone's changes to other days in those

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { blockWeek, easierSets } from '../../src/shared/model/cadence.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { meta, restSeconds } from '../../src/shared/model/defaults.ts';
-import { EXERCISES, GYM_ONLY } from '../../src/shared/model/programmes.ts';
+import { EXERCISES, GYM_ONLY } from '../../src/shared/model/library.ts';
 import {
   type Aim,
   MAJOR,

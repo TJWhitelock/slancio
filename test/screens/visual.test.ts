@@ -610,7 +610,6 @@ describe('redesign F: Settings and where features live', () => {
       'views/settings/meals.tsx',
       'views/settings/workouts.tsx',
       'views/settings/mealplan.tsx',
-      'views/settings/programme.tsx',
       'views/settings/targets.tsx',
       'components/PlanLength.tsx',
     ]) {

@@ -9,7 +9,7 @@ import { go, openSheet } from '../../lib/ui.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { Choices } from './parts.tsx';
 import { SplitFacts } from '../setup/SplitPicker.tsx';
-import type { Level, Place } from '../../../shared/model/programmes.ts';
+import type { Level, Place } from '../../../shared/model/library.ts';
 import {
   cleanAnswers,
   numWord,
@@ -53,10 +53,10 @@ export function startAnswers(): Answers {
     answers() ??
     cleanAnswers({
       days: s.lifts,
-      length: s.prog ? s.progLen : 45,
+      length: 45,
       level: 'some',
       aim: 'general',
-      place: s.prog ? s.progPlace : 'gym',
+      place: s.progPlace,
       avoid: [],
     })
   );

@@ -62,7 +62,6 @@ describe('choosing a split', () => {
     expect(c.order).toEqual(['upa', 'lowa', 'upb', 'lowb']);
     expect(c.workouts.upa?.items[0]).toMatchObject({ id: 'bench', lo: 3, hi: 6, rest: 180 });
     expect(c.settings.lifts).toBe(4);
-    expect(c.settings.prog).toBe('');
     expect(exerciseOf(c).plan?.split).toEqual({
       id: 'ul4',
       aim: 'strength',
