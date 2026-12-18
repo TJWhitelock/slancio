@@ -185,7 +185,7 @@ export function SplitPicker(p: {
                     type="button"
                     className="iconbtn spmore"
                     aria-expanded={isOpen}
-                    aria-controls={`spfacts-${id}`}
+                    aria-controls={isOpen ? `spfacts-${id}` : undefined}
                     aria-label={`${isOpen ? 'Hide' : 'Show'} details, ${c.name}`}
                     onClick={() => setOpen(isOpen ? null : { for: p.options.join(), id })}
                   >

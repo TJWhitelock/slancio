@@ -640,3 +640,71 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     expect(F.flowView()).toBe('last');
   });
 });
+
+describe('passing back through an area changes nothing (review, 18 Dec)', () => {
+  beforeEach(() => fresh());
+  it('Exercise: your own split and its workouts are kept; only what changed is saved', () => {
+    const d = {
+      ...F.exDraft(),
+      gym: true,
+      lifts: 3,
+      place: 'gym' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+      split: 'own' as const,
+    };
+    expect(F.saveArea('exercise', d)).toBeNull();
+    // The person edits a workout after set-up.
+    const k = Object.keys(cfg().workouts)[0] ?? '';
+    (cfg().workouts[k] as { name: string }).name = 'My own A';
+    const before = JSON.stringify(cfg().workouts);
+    F._resetFlowForTest();
+    const back = F.draftOf('exercise');
+    expect(back).toMatchObject({ gym: true, lifts: 3, split: 'own' });
+    expect(F.saveArea('exercise', back)).toBeNull();
+    expect(JSON.stringify(cfg().workouts)).toBe(before);
+    // Cardio added on the way through: saved, the workouts still as they were.
+    expect(
+      F.saveArea('exercise', { ...back, cardio: 'yes', cardioActs: ['run'], cardioPer: 2, cardioMins: 30 }),
+    ).toBeNull();
+    expect(JSON.stringify(cfg().workouts)).toBe(before);
+    expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ perWeek: 2, easyMins: 30 });
+  });
+  it('Study: an unchanged plan keeps its own minutes each day; one taken off goes, even the first; a cleared exam goes', () => {
+    const subjects: F.SubjectDraft[] = [
+      { ...F.subjectDraft(), name: 'A', target: 'daily', mins: 60, preset: 'custom', days: [1, 2], exam: '2027-03-01' },
+      { ...F.subjectDraft(), name: 'B', target: 'weekly', mins: 180 },
+    ];
+    expect(F.saveArea('study', { subjects, gone: [] })).toBeNull();
+    // Monday 60, Tuesday 30 (as Settings can make it).
+    const a = studyPlans()[0];
+    if (!a) throw new Error('no plan');
+    a.days = [0, 60, 30, 0, 0, 0, 0];
+    F._resetFlowForTest();
+    let back = F.draftOf('study');
+    expect(F.saveArea('study', back)).toBeNull();
+    expect(studyPlans()[0]?.days).toEqual([0, 60, 30, 0, 0, 0, 0]);
+    // The exam date cleared on A: that exam goes.
+    F._resetFlowForTest();
+    back = F.draftOf('study');
+    const [sa, sb] = back.subjects as [F.SubjectDraft, F.SubjectDraft];
+    expect(F.saveArea('study', { subjects: [{ ...sa, exam: '' }, sb], gone: [] })).toBeNull();
+    expect(studyPlans()[0]?.exams.filter((e) => e.date >= '2026-12-01')).toEqual([]);
+    // A, the first plan, taken off: only B is left, with its own id.
+    F._resetFlowForTest();
+    back = F.draftOf('study');
+    const b = back.subjects[1] as F.SubjectDraft;
+    expect(F.saveArea('study', { subjects: [b], gone: [sa.id ?? ''] })).toBeNull();
+    expect(studyPlans().map((p) => p.name)).toEqual(['B']);
+    // A new subject never takes over a plan that is someone else's.
+    F._resetFlowForTest();
+    back = F.draftOf('study');
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...F.subjectDraft(), name: 'C', target: 'weekly', mins: 60 }, ...back.subjects],
+        gone: [],
+      }),
+    ).toBeNull();
+    expect(studyPlans().map((p) => p.name)).toEqual(['B', 'C']);
+  });
+});

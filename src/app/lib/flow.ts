@@ -27,7 +27,7 @@ import {
   setUpSubjects,
 } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
-import type { Outcome } from './changes/outcome.ts';
+import { done, type Outcome } from './changes/outcome.ts';
 import { cfg, snapshot } from './docs.ts';
 import { emit } from './events.ts';
 import { freshIdeas } from './ideas.ts';
@@ -120,6 +120,7 @@ export function _resetFlowForTest(): void {
   started = false;
   habitsAsk = false;
   drafts = {};
+  snaps = {};
 }
 
 /* ---------- habits, the step before the last look (owner, 17 Dec) ---------- */
@@ -175,6 +176,8 @@ export function saveHabits(picks: HabitPick[]): string | null {
     if (p.name === 'Water' && !(p.amount >= 1 && p.amount <= 30)) return 'Water: set the glasses a day';
   }
   for (const p of picks) {
+    // Already added (a retry after a later pick failed): not added twice.
+    if (p.name !== 'Steps' && cfg().habits.some((h) => h.label === p.name)) continue;
     if (p.name === 'Steps') {
       const e = setStepGoal(p.amount);
       if (e) return `Steps: ${e}`;
@@ -352,6 +355,14 @@ interface Drafts {
   planner?: WeekDraft;
 }
 let drafts: Drafts = {};
+/** An area opened from what is saved (Back, the last look, after a reload): its answers as they came back, so Next
+ *  changes only what the person changed (review, 18 Dec: passing back through an area must change nothing). */
+let snaps: Partial<Record<SetupArea, AnyDraft>> = {};
+const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** The parts of an Exercise draft that build the workouts. */
+const gymPart = (d: ExDraft) => [d.gym === true, d.lifts, d.place, d.level, d.aim, d.split];
+/** The parts of a Nutrition draft that set the targets. */
+const targetPart = (d: DietDraft) => [d.targets, d.kcal, d.protein];
 /**
  * An area already saved, as a draft (owner, 18 Dec: Back from any step, after a reload too, and the last look's rows,
  * open with the answers it was saved with rather than an empty form). What the plan can't say back exactly (the
@@ -365,7 +376,7 @@ function savedDraft(k: SetupArea): AnyDraft {
     const ex = exerciseOf(c).plan,
       tr = c.trainer ? cleanAnswers(c.trainer) : null,
       cardio = ex?.cardio,
-      gym = s.lifts > 0 && !!ex?.split;
+      gym = s.lifts > 0;
     return {
       ...exDraft(),
       ...(gym
@@ -394,7 +405,7 @@ function savedDraft(k: SetupArea): AnyDraft {
       ...dietDraft(),
       diet: a.diet ?? 'any',
       allergens: [...loadIdeaPrefs(c).prefs.allergens],
-      food: s.track.food === 'mfp' ? 'mfp' : 'meals',
+      food: s.track.food === 'mfp' ? 'mfp' : s.track.food === 'meals' ? 'meals' : null,
       targets: s.kcal > 0 || s.protein > 0 ? 'own' : 'none',
       kcal: s.kcal || null,
       protein: s.protein || null,
@@ -436,7 +447,7 @@ function savedDraft(k: SetupArea): AnyDraft {
 export const draftOf = <K extends SetupArea>(k: K): NonNullable<Drafts[K]> =>
   (drafts[k] ??
     (!needsSetup(k)
-      ? savedDraft(k)
+      ? (snaps[k] = savedDraft(k))
       : k === 'exercise'
         ? exDraft()
         : k === 'diet'
@@ -510,18 +521,24 @@ function saveExercise(d: ExDraft): Outcome {
   const base = answersNow(),
     tr = trainerOf(d),
     gym = d.gym === true,
-    split = !gym ? null : d.split === 'own' ? ownBase(d) : d.split;
-  const o = setUpExercise({
-    ...base,
-    lifts: gym ? (d.lifts ?? 0) : 0,
-    ...(gym ? { trainer: tr } : {}),
-    split,
-    // Steps are picked in Habits now (owner, 18 Dec), which comes after every area: the first save leaves them off
-    // until then (the defaults have them on); Exercise opened again from the last look leaves them as they are.
-    steps: needsSetup('exercise') ? 0 : base.steps,
-    className: '',
-    classes: 0,
-  });
+    split = !gym ? null : d.split === 'own' ? ownBase(d) : d.split,
+    snap = snaps.exercise as ExDraft | undefined,
+    // The workouts as saved are kept when the gym answers are as they came back (review: a rebuild would drop the
+    // person's swaps and their own split).
+    keepGym = !!snap && alike(gymPart(snap), gymPart(d));
+  const o = keepGym
+    ? done
+    : setUpExercise({
+        ...base,
+        lifts: gym ? (d.lifts ?? 0) : 0,
+        ...(gym ? { trainer: tr } : {}),
+        split,
+        // Steps are picked in Habits now (owner, 18 Dec), which comes after every area: the first save leaves them off
+        // until then (the defaults have them on); Exercise opened again from the last look leaves them as they are.
+        steps: needsSetup('exercise') ? 0 : base.steps,
+        className: '',
+        classes: 0,
+      });
   if (!o.ok) return o;
   // Cardio (17 Dec): the activities and sessions a week chosen, the rest from the cardio plan's starting lengths (set
   // on Exercise › Cardio plan); "Not now" leaves no cardio plan.
@@ -548,7 +565,7 @@ function saveExercise(d: ExDraft): Outcome {
         ? exCh.saveCardio(null, t)
         : null;
   if (c && !c.ok) return c;
-  if (!gym || d.split !== 'own' || !split) return o;
+  if (keepGym || !gym || d.split !== 'own' || !split) return o;
   // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
   // Exercise (the own-split editor always starts from a ready-made split).
   const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place });
@@ -654,7 +671,7 @@ function saveDiet(d: DietDraft): Outcome {
         cfg().settings.born ?? d.born ?? undefined,
       ),
     );
-  else plan.setCalc(null);
+  else if (!snaps.diet || !alike(targetPart(snaps.diet as DietDraft), targetPart(d))) plan.setCalc(null);
   // The allergies, as Meal preferences keeps them: suggestions never offer what has them.
   const { prefs, readOnly } = loadIdeaPrefs(cfg()),
     al = [...(d.allergens ?? [])];
@@ -684,9 +701,12 @@ export function studyProblem(d: StudyDraft): string | null {
   return null;
 }
 function saveStudy(d: StudyDraft): Outcome {
+  const was = (snaps.study as StudyDraft | undefined)?.subjects ?? [];
   const o = setUpSubjects(
     d.subjects.map((x) => ({
       ...(x.id ? { id: x.id } : {}),
+      // Passed through as it came back: left exactly as it is (review: a plan's own minutes each day are kept).
+      ...(x.id && was.some((y) => y.id === x.id && alike(y, x)) ? { same: true } : {}),
       name: x.name,
       target: x.target ?? 'weekly',
       mins: x.mins,
@@ -754,6 +774,15 @@ export function problemOf(area: SetupArea, d: AnyDraft): string | null {
 export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   const bad = problemOf(area, d);
   if (bad) return bad;
+  // Opened from what is saved and nothing changed: nothing is saved (no rebuild, no history entry).
+  const snap = snaps[area];
+  if (snap && alike(snap, d)) {
+    if (editing === area) editing = null;
+    settle();
+    if (started && !inFlow()) last = true;
+    emit();
+    return null;
+  }
   const back = snapshot(['cfg']),
     o =
       area === 'exercise'

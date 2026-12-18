@@ -15,7 +15,7 @@ import { Acc, RadioGrid } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { RowBtn } from '../components/ui.tsx';
-import { type MacroBy, macroBy, setMacroBy } from '../lib/macroby.ts';
+import { type MacroBy, macroBy, macroPref, setMacroBy } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 
@@ -232,7 +232,9 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     tr = trackingOn(d),
     kcalOn = tr.kcal,
     macros = tr.food === 'mfp',
-    by = macroBy(d);
+    by = macroBy(d),
+    // The switch shows this phone's choice; a day with its totals entered counts them whatever it says.
+    pref = macroPref();
   return (
     <>
       <EatHero d={d} />
@@ -244,14 +246,14 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
         {/* Track macros (owner, 18 Dec): the day's total or meal by meal, switched on any day. */}
-        {macros && !frozen ? (
+        {macros && !frozen && d >= today() ? (
           <RadioGrid
             label="How you log today"
             items={[
               { v: 'day', l: 'Daily total' },
               { v: 'meal', l: 'Per meal' },
             ]}
-            value={by}
+            value={pref}
             onPick={(v: MacroBy) => setMacroBy(v)}
             className="seg tap macroby"
           />
@@ -285,7 +287,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
             ))}
           </ul>
         )}
-        {ft.mfp && by === 'meal' ? (
+        {ft.mfp && macros && pref === 'meal' ? (
           <small className="foot">
             This day’s totals are entered, so they count. Clear them to count meal by meal.
           </small>

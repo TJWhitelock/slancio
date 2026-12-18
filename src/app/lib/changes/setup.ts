@@ -148,6 +148,9 @@ export interface SubjectAnswers {
   days: number[];
   /** YYYY-MM-DD, or ''. */
   exam: string;
+  /** As it came back from the plan, unchanged: the plan is left exactly as it is (its own minutes each day, its other
+   *  exams, a pause). */
+  same?: boolean;
 }
 /**
  * Set-up's subjects (owner, 18 Dec: several study plans in set-up, "1 hour a day on DevOps and 3 hours a week on AWS").
@@ -161,14 +164,16 @@ export function setUpSubjects(
   t = todayNow(),
 ): Outcome & { ids?: string[] } {
   const ids: string[] = [];
-  for (const id of gone) {
-    if (id !== studyPlans()[0]?.id && studyPlans().some((p) => p.id === id)) {
-      const o = studyCh.removePlan(id, t);
-      if (!o.ok) return o;
-    }
-  }
   let followed = false;
+  // The plan every plan starts with is taken by the first subject only on a first set-up (no subject is a plan yet,
+  // and none was taken off), never by a new subject once others are plans (review, 18 Dec).
+  const takeFirst = !subs.some((x) => x.id) && !gone.length;
   for (const [i, x] of subs.entries()) {
+    const kept = x.id ? studyPlans().find((p) => p.id === x.id) : undefined;
+    if (kept && x.same) {
+      ids.push(kept.id);
+      continue;
+    }
     const name = cleanName(x.name) || 'Study',
       mins = Math.max(0, Math.round(x.mins)),
       daily = x.target === 'daily',
@@ -179,7 +184,7 @@ export function setUpSubjects(
         target: daily ? 'daily' : 'weekly',
         ...(daily ? { days } : { week: week ?? 0 }),
       },
-      had = (x.id && studyPlans().find((p) => p.id === x.id)) || (i === 0 ? studyPlans()[0] : undefined);
+      had = kept || (i === 0 && takeFirst ? studyPlans()[0] : undefined);
     let id = had?.id;
     if (had) {
       const same =
@@ -198,17 +203,26 @@ export function setUpSubjects(
     if (!id) return refuse('That plan has gone');
     const m = studyCh.setStudyMonth(id, x.target === 'monthly' ? mins : null, t);
     if (!m.ok) return m;
-    if (x.exam) {
-      const p = studyPlans().find((y) => y.id === id),
-        first = p?.exams.find((e) => e.date >= t);
-      if (!first || first.date !== x.exam) {
-        const o = studyCh.saveExam(id, first?.name ?? '', x.exam, first?.id, t);
-        if (!o.ok) return o;
-        followed = true;
-      }
+    const p = studyPlans().find((y) => y.id === id),
+      first = p?.exams.find((e) => e.date >= t);
+    if (x.exam && (!first || first.date !== x.exam)) {
+      const o = studyCh.saveExam(id, first?.name ?? '', x.exam, first?.id, t);
+      if (!o.ok) return o;
+      followed = true;
+    } else if (!x.exam && first) {
+      // The exam date cleared: that exam goes (its past and other exams stay).
+      const o = studyCh.removeExam(id, first.id, t);
+      if (!o.ok) return o;
+      followed = true;
     }
     ids.push(id);
   }
+  // Subjects taken off go, once the ones kept are saved, so at least one plan is always left.
+  for (const id of gone)
+    if (!ids.includes(id) && studyPlans().some((p) => p.id === id) && studyPlans().length > 1) {
+      const o = studyCh.removePlan(id, t);
+      if (!o.ok) return o;
+    }
   // The study goal follows the exams, as when an exam changes in Settings (only when one changed).
   if (followed) goalsCh.followExam(t);
   plan.setUpDone('study');

@@ -114,6 +114,7 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
           mins={durOf(sub)}
           maxH={3}
           start={10}
+          optional
           onChange={(m) => setSub(durWords(m))}
         />
       ) : t === 'mins' ? (

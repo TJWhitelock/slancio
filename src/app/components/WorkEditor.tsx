@@ -233,7 +233,9 @@ function commonShift(week: WorkWeek): Shift {
   const on = week.filter((x): x is Shift => !!x),
     n = new Map<string, number>();
   for (const x of on) n.set(shiftText(x), (n.get(shiftText(x)) ?? 0) + 1);
-  const top = [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // The most days; a tie goes to the hours of the earliest day of the week (Monday first), so it never jumps.
+  const first = (t: string): number => WEEK.findIndex((d) => week[d] && shiftText(week[d] as Shift) === t);
+  const top = [...n.entries()].sort((a, b) => b[1] - a[1] || first(a[0]) - first(b[0]))[0]?.[0];
   return on.find((x) => shiftText(x) === top) ?? { ...DAY };
 }
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

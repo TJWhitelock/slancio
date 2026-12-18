@@ -561,7 +561,8 @@ function SubjectEditor(p: {
           { v: 'monthly', l: 'Month' },
         ]}
         value={x.target}
-        onPick={(v: 'daily' | 'weekly' | 'monthly') => put({ ...x, target: v })}
+        // A new target asks the time again: "1 h a day" must not become "1 h a month" unseen (review).
+        onPick={(v: 'daily' | 'weekly' | 'monthly') => put({ ...x, target: v, mins: v === x.target ? x.mins : 0 })}
       />
       {x.target ? (
         <DurationField

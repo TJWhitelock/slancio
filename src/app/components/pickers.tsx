@@ -331,6 +331,8 @@ export function DurationField(p: {
   maxH: number;
   /** Where the wheels start when nothing is set yet. */
   start?: number;
+  /** It can be cleared again (handed back as 0). */
+  optional?: boolean;
   onChange: (mins: number) => void;
 }): ReactNode {
   const [open, setOpen] = useState(false),
@@ -344,8 +346,23 @@ export function DurationField(p: {
     if (st.inSheet) setOpen(false);
     else closeSheet();
   };
+  const clear =
+    p.optional && p.mins > 0
+      ? (): void => {
+          p.onChange(0);
+          if (st.inSheet) setOpen(false);
+          else closeSheet();
+        }
+      : undefined;
   const body = (key: string): ReactNode => (
-    <DurationPick key={key} label={p.label} start={first} maxH={p.maxH} pick={pick} />
+    <>
+      <DurationPick key={key} label={p.label} start={first} maxH={p.maxH} pick={pick} />
+      {clear ? (
+        <button type="button" className="btn text" onClick={clear}>
+          Clear
+        </button>
+      ) : null}
+    </>
   );
   usePagePick(id, st.inSheet ? null : { title: p.label, body: body('page'), set });
   return (
