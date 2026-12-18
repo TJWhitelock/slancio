@@ -37,6 +37,8 @@ test('Create my plan opens the set-up flow at the top, however far down the butt
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
   await atTop(page);
   await expect(page.locator('#fl-h')).toBeFocused();
+  // Gym chosen, so the screen is long enough to scroll.
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
   await scrolledDown(page);
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');

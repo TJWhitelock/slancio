@@ -9,6 +9,7 @@
 // - 'q' and 'u' "YYYY-MM-DDTHH:MM": each night's quiet hours, from and until (phase 3.4, 16 Dec): an hour before the
 //   Planner's "Go to bed" until its "Wake up" the next day, or 22:00 to 07:00 without them. No Friends notifications
 //   or evening check-in then; a time the person chose (a workout, the morning, a meal) still comes.
+// - 'h' "YYYY-MM-DD|key,key": the habits still owed and unticked that day (18 Dec), by their random keys.
 // Nothing else: no names, no meals, no weights.
 import { addD, dow, today } from '../../shared/model/dates.ts';
 import { areaOn } from './areas.ts';
@@ -18,7 +19,7 @@ import { habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
 import { wakeBed } from './setup.ts';
 
-export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u'];
+export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u' | 'h'];
 /** How far ahead the schedule goes (Fable's review): two weeks, so a phone left closed for days still gets them. */
 export const DAYS_AHEAD = 14;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -104,6 +105,15 @@ export function planSchedule(from: string = today()): Entry[] {
     const items = timeline(d);
     if (items.some((x) => open(x, d))) out.push([d, 'x']);
     if (items.some((x) => x.k === 'habit' && x.key === 'weigh' && !x.done)) out.push([d, 'g']);
+    // Habits still owed and unticked that day (owner, 18 Dec: "remind me if not done by"): their keys only, never names;
+    // each phone sends a habit's reminder at its own time only while it is in this list.
+    const owed = items
+      .filter((x): x is Extract<Item, { k: 'habit' }> => x.k === 'habit' && x.key !== 'weigh' && x.key !== 'brisk')
+      .filter((x) => open(x, d))
+      .map((x) => x.key)
+      .filter((k) => /^[A-Za-z0-9_-]{1,40}$/.test(k))
+      .slice(0, 12);
+    if (owed.length) out.push([`${d}|${owed.join(',')}`, 'h']);
     for (const x of items) if (workout(x) && 'done' in x && !x.done && TIME.test(x.t)) out.push([`${d}T${x.t}`, 'w']);
     // The day's first 3 study blocks by time (ticking one doesn't bring a fourth in), only while study is tracked.
     if (trackingOn(d).study) {

@@ -6,6 +6,8 @@ import type { HabitType, HabitWhen } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { Input, RadioGrid } from '../ui.tsx';
+import { DurationField } from '../pickers.tsx';
+import { durOf, durWords } from '../../lib/durwords.ts';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
 
@@ -97,15 +99,6 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
         </div>
       )}
       <Input label="Name" value={label} onChange={setLabel} max={60} />
-      {/* Ranked list 9 (17 Dec): the habit's moment, optional, shown under its name (the habits research: an event or a
-          clock time, both fine; nothing pre-filled). */}
-      <Input
-        label="When will you do it? (optional)"
-        value={sub}
-        onChange={setSub}
-        max={160}
-        placeholder="e.g. after brushing teeth, or 7:30"
-      />
       <div className="q">
         <span className="ql" aria-hidden="true">
           How you log it
@@ -113,15 +106,27 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
         <RadioGrid items={TYPES} value={t} onPick={setT} label="How you log it" />
         <small>{HELP[t]}</small>
       </div>
-      {t !== 'tick' ? (
-        <Input
-          type="number"
-          label={t === 'mins' ? 'Goal a day (minutes)' : 'Goal a day'}
-          value={goal}
-          onChange={setGoal}
-          mode="numeric"
+      {/* No time of day (owner, 18 Dec). A tick can say how long, in words under its name ("10 min"), picked on the
+          wheels; minutes are a goal on the same wheels. */}
+      {t === 'tick' ? (
+        <DurationField
+          label="How long (optional)"
+          mins={durOf(sub)}
+          maxH={3}
+          start={10}
+          optional
+          onChange={(m) => setSub(durWords(m))}
+        />
+      ) : t === 'mins' ? (
+        <DurationField
+          label="Goal a day"
+          mins={num(goal) ?? 0}
+          maxH={24}
+          start={20}
+          onChange={(m) => setGoal(String(m))}
         />
       ) : null}
+      {t === 'count' ? <Input type="number" label="Goal a day" value={goal} onChange={setGoal} mode="numeric" /> : null}
       {t === 'count' && startHelp ? <small>{startHelp}</small> : null}
       <div className="q">
         <span className="ql" aria-hidden="true">

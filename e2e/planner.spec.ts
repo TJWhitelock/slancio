@@ -4,7 +4,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
 import { finishWorkout, hadIdea, openSettings, toTab, toWorkout } from './shell.ts';
-import { pickTime } from './pick.ts';
+import { pickChoice, pickTime } from './pick.ts';
 
 /** Monday of this week at a time: the test plan has work 09:00–17:30, the gym at 18:00 and study at 19:30. */
 function monday(h: number, m: number): Date {
@@ -42,7 +42,7 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   await openSettings(page);
   await app.getByRole('button', { name: /^Your week/ }).tap();
   await app.getByRole('button', { name: 'Work, 5 days a week' }).tap();
-  await app.getByRole('radio', { name: /^Repeating rota/ }).tap();
+  await pickChoice(page, 'Pattern', 'Repeating rota');
   await app.getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Days on and off' }).tap();
   const next = app.locator('.worknext li');
   await expect(next).toHaveCount(14);

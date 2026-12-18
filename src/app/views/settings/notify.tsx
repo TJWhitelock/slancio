@@ -1,6 +1,7 @@
 // Settings › Notification settings (renamed from Reminders, owner, 17 Dec): one main switch, then one section per tab
 // (Today, Feed, Exercise, Nutrition, Study) styled as Settings, each on one line saying what it is, with its time. "Anything
 // left to tick" comes only on days with something left; study follows the plan, at the start of up to 3 blocks a day.
+import { cfg } from '../../lib/docs.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ChoiceField, TimeField } from '../../components/pickers.tsx';
 import {
@@ -58,6 +59,15 @@ const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders =>
   else delete meals[slot];
   return { ...r, meals };
 };
+/** A habit's reminder at `at`, or off (null). */
+const withHabit = (r: Reminders, k: string, at: string | null): Reminders => {
+  const habits = { ...r.habits };
+  if (at) habits[k] = at;
+  else delete habits[k];
+  return { ...r, habits };
+};
+/** When a habit's reminder starts, once switched on. */
+const HABIT_AT = '20:00';
 /** The switches with `k` on or off, in their order. */
 const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
   ...r,
@@ -407,6 +417,40 @@ export function Notify(): ReactNode {
                   ];
                 })}
               </Group>
+              {/* Habits (owner, 18 Dec): each its own "if not done by" time, off until switched on. The notification
+                  says only "Habits", and comes only while that habit is still to tick that day. */}
+              {track.habits && cfg().habits.length ? (
+                <Group id="ntf-habits" title="Habits">
+                  {cfg().habits.map((h) => {
+                    const at = ready.habits[h.k];
+                    return [
+                      <Row
+                        key={h.k}
+                        id={`ntf-h-${h.k}`}
+                        label={h.label}
+                        name={`${h.label}: remind me if not done`}
+                        on={!!at}
+                        busy={busy}
+                        flip={() => void save(withHabit(ready, h.k, at ? null : HABIT_AT))}
+                      >
+                        {at ? (
+                          <TimeField
+                            lazy
+                            chip
+                            label={`${h.label}, if not done by`}
+                            value={at}
+                            onChange={(v) => void save(withHabit(ready, h.k, v))}
+                          />
+                        ) : null}
+                      </Row>,
+                      at && quietOn(at) ? <QuietNote key={`${h.k}-q`} still /> : null,
+                    ];
+                  })}
+                  <div className="row plain ntfnote">
+                    <small>If one isn’t ticked by its time. The notification says only “Habits”.</small>
+                  </div>
+                </Group>
+              ) : null}
               {track.study || ready.study !== null ? (
                 // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked. One row with a chip
                 // (owner, 17 Dec): it follows the plan, so there is no clock time to pick.

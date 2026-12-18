@@ -11,10 +11,11 @@ import { go, openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
-import { Acc } from '../components/ui.tsx';
+import { Acc, RadioGrid } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { RowBtn } from '../components/ui.tsx';
+import { type MacroBy, macroBy, macroPref, setMacroBy } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 
@@ -148,7 +149,8 @@ function EatHero({ d }: { d: string }): ReactNode {
     ft = foodTotals(d),
     isToday = d === today(),
     kcalOn = s.track.kcal,
-    mfpMode = s.track.food === 'mfp',
+    // Track macros (18 Dec): the day's total, or meal by meal (Add food then, as when ticking meals).
+    mfpMode = s.track.food === 'mfp' && macroBy(d) === 'day',
     p = Math.round(ft.p),
     f = s.protein > 0 ? Math.min(1, p / s.protein) : 0,
     // MyFitnessPal totals can leave out protein or calories: say so, rather than show them as 0.
@@ -168,7 +170,7 @@ function EatHero({ d }: { d: string }): ReactNode {
   const sub = [
     kcalOn ? (noK ? 'Calories not entered' : `${Math.round(ft.kcal)}${s.kcal > 0 ? ` of ${s.kcal}` : ''} kcal`) : '',
     macs,
-    ft.mfp ? 'From MyFitnessPal' : '',
+    ft.mfp ? 'The day’s totals' : '',
     !ft.mfp && unknown && kcalOn ? `Calories not known for ${words(unknown)} ${unknown === 1 ? 'meal' : 'meals'}` : '',
     !ft.mfp && (unknown ? noMacros : ft.est) ? 'An estimate: a meal has no macros' : '',
   ].filter(Boolean);
@@ -192,7 +194,7 @@ function EatHero({ d }: { d: string }): ReactNode {
       </div>
       {isFrozen(d) ? null : mfpMode || ft.mfp ? (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'mfp' })}>
-          {ft.mfp ? 'Update MyFitnessPal totals' : 'Enter MyFitnessPal totals'}
+          {ft.mfp ? 'Change today’s totals' : 'Enter today’s totals'}
         </button>
       ) : (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'food' })}>
@@ -228,7 +230,11 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     isToday = d === today(),
     // What the day tracked, not the plan as it is now (I-int r3).
     tr = trackingOn(d),
-    kcalOn = tr.kcal;
+    kcalOn = tr.kcal,
+    macros = tr.food === 'mfp',
+    by = macroBy(d),
+    // The switch shows the choice from today on (dated); a day with its totals entered counts them whatever it says.
+    pref = macroPref();
   return (
     <>
       <EatHero d={d} />
@@ -239,14 +245,52 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-        <ul className="rows group meals" role="list">
-          {SLOTS.map((sl) => (
-            <MealRow key={sl} slot={sl} d={d} ideas={ideas} readOnly={frozen} />
-          ))}
-        </ul>
-        {ft.mfp ? (
-          <small className="foot">Your MyFitnessPal totals count today; meals logged here are your own record.</small>
+        {/* Track macros (owner, 18 Dec): the day's total or meal by meal, switched on any day. */}
+        {macros && !frozen && isToday ? (
+          <RadioGrid
+            label="How you log today"
+            items={[
+              { v: 'day', l: 'Daily total' },
+              { v: 'meal', l: 'Per meal' },
+            ]}
+            value={pref}
+            onPick={(v: MacroBy) => setMacroBy(v)}
+            className="seg tap macroby"
+          />
+        ) : null}
+        {macros && by === 'day' && !frozen ? (
+          <div className="list group">
+            <button type="button" className="row rowb" aria-haspopup="dialog" onClick={() => openSheet({ k: 'mfp' })}>
+              <span className="lbl">
+                <span className="what">{isToday ? 'Today’s totals' : 'The day’s totals'}</span>
+                <small className="num">
+                  {rec.mfp
+                    ? [
+                        rec.mfp.kcal != null && kcalOn ? `${rec.mfp.kcal} kcal` : '',
+                        rec.mfp.p != null ? `${rec.mfp.p} g protein` : '',
+                        rec.mfp.c != null ? `carbs ${rec.mfp.c} g` : '',
+                        rec.mfp.f != null ? `fat ${rec.mfp.f} g` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'Calories, protein, carbs and fat'}
+                </small>
+              </span>
+              <span className="val">{rec.mfp ? 'Change' : 'Add'}</span>
+            </button>
+          </div>
+        ) : (
+          // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+          <ul className="rows group meals" role="list">
+            {SLOTS.map((sl) => (
+              <MealRow key={sl} slot={sl} d={d} ideas={ideas} readOnly={frozen} />
+            ))}
+          </ul>
+        )}
+        {ft.mfp && macros && pref === 'meal' ? (
+          <small className="foot">
+            This day’s totals are entered, so they count. Clear them to count meal by meal.
+          </small>
         ) : null}
       </section>
       {/* Meal ideas and the shopping list are the top bar's (13 Dec: the one way in, no copy here). */}
@@ -281,7 +325,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           </ul>
         ) : null}
         {ft.mfp ? (
-          <small className="foot">Your MyFitnessPal totals count for this day, so food added here isn't counted.</small>
+          <small className="foot">This day’s totals count, so food added here isn’t counted.</small>
         ) : frozen ? null : (
           <>
             <QuickAdd d={d} />

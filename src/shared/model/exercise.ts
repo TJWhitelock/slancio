@@ -22,8 +22,6 @@ export interface SplitChoice {
   from: string;
   /** Build weeks before each easier week (3 + 1 by default). */
   cadence: Cadence;
-  /** "Extra glute work" (16 Dec). Plans with it are version 2: an older app would drop it on saving. */
-  glutes?: true;
 }
 export interface ExercisePlan {
   /** 1, or 2 when the split is one added later (V2_SPLITS): an older app then keeps it read-only. */
@@ -60,7 +58,6 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
     weekdays,
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,
-    ...(r.glutes === true ? { glutes: true as const } : {}),
   };
 }
 /** The store from anywhere, made safe, part by part (a bad part is dropped). Another version comes back untouched,
@@ -84,10 +81,10 @@ export function cleanExercise(raw: unknown): ExercisePlan | Unknown | undefined 
   out.v = planVersion(out);
   return out;
 }
-/** The version a plan is saved as: 2 when its split is one an older app doesn't know, or it has Extra glute work (which
- *  an older app would drop), else 1 (Fable's review). */
+/** The version a plan is saved as: 2 when its split is one an older app doesn't know, else 1 (Fable's review). Extra
+ *  glute work (once a reason for 2) was removed on 18 Dec: a stored flag is dropped on reading. */
 export const planVersion = (p: Pick<ExercisePlan, 'split' | 'own'>): 1 | 2 =>
-  (p.split && (p.split.glutes || (p.split.id !== 'own' && V2_SPLITS.includes(p.split.id)))) ||
+  (p.split && p.split.id !== 'own' && V2_SPLITS.includes(p.split.id)) ||
   // "Your own" built from one of them: an older app would turn its base into Full body 3 (review r1 #2).
   (p.own && V2_SPLITS.includes(p.own.base))
     ? 2

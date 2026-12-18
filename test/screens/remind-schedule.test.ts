@@ -57,6 +57,19 @@ describe('the schedule', () => {
     expect(x).toContainEqual([MON, 'x']);
     expect(x).not.toContainEqual([addD(MON, 1), 'x']);
   });
+  it('habits still owed and unticked, by key and day, never by name (18 Dec)', () => {
+    useDocs({ [MON]: { hab: { read: true } } as never }, habitsOnly());
+    const h = planSchedule(MON).filter(([, k]) => k === 'h');
+    // Ticked on Monday: not owed then; owed every other day.
+    expect(h.some(([at]) => at.startsWith(`${MON}|`))).toBe(false);
+    expect(h).toContainEqual([`${addD(MON, 1)}|read`, 'h']);
+    expect(JSON.stringify(h)).not.toMatch(/Read/);
+    // A times-a-week habit not owed on a day isn't sent for it.
+    useDocs({}, habitsOnly({ days: [1] }));
+    const d = planSchedule(MON).filter(([, k]) => k === 'h');
+    expect(d).toContainEqual([`${MON}|read`, 'h']);
+    expect(d.some(([at]) => at.startsWith(`${addD(MON, 1)}|`))).toBe(false);
+  });
   it('a day off is sent as "o", so the morning and meal reminders keep quiet that day (F5)', () => {
     useDocs({ [addD(MON, 2)]: { off: 'Holiday' } });
     const s = planSchedule(MON);

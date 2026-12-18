@@ -478,6 +478,8 @@ export interface DayCounts {
   habits: Count;
   done: number;
   total: number;
+  /** Macros tracked meal by meal that day (18 Dec): the meals are counted, not the day's totals. */
+  byMeal?: boolean;
 }
 
 /** The day ring's four parts. They add up to the day's totals: Plan is the schedule without the workout, and Move is

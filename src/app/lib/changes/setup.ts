@@ -19,6 +19,7 @@ import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
 import { workNow } from '../workplan.ts';
 import { studyPlans } from '../studyplans.ts';
+import { monthShare } from '../../../shared/model/studyplans.ts';
 import { commit, dated } from './dated.ts';
 import * as goalsCh from './goals.ts';
 import * as exCh from './exercise.ts';
@@ -123,6 +124,109 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   if (!o.ok) return o;
   plan.setUpDone('exercise');
   return done;
+}
+
+/** A daily step goal from set-up's Habits (owner, 18 Dec: steps moved there from Exercise): the goal, and the steps row
+ *  shown. */
+export function setStepGoal(n: number): Outcome {
+  const v = Math.round(n);
+  if (!(v >= 500 && v <= 30000)) return { ok: false, problem: 'Set a step goal between 500 and 30,000' };
+  num('steps', v);
+  if (cfg().settings.show.steps === false) plan.toggleShow('steps');
+  return done;
+}
+
+/** One subject from set-up's Study (owner, 18 Dec): a plan with a daily, weekly or monthly target and an optional exam. */
+export interface SubjectAnswers {
+  /** The plan it is, once there is one. */
+  id?: string;
+  name: string;
+  target: 'daily' | 'weekly' | 'monthly';
+  /** Minutes: on each study day (daily), a week or a month. */
+  mins: number;
+  /** Daily: the study days (0 Sunday). */
+  days: number[];
+  /** YYYY-MM-DD, or ''. */
+  exam: string;
+  /** As it came back from the plan, unchanged: the plan is left exactly as it is (its own minutes each day, its other
+   *  exams, a pause). */
+  same?: boolean;
+}
+/**
+ * Set-up's subjects (owner, 18 Dec: several study plans in set-up, "1 hour a day on DevOps and 3 hours a week on AWS").
+ * The first is the plan every plan starts with; the rest are added, or changed when set up already. A subject taken
+ * off again goes (`gone`: plans this flow added). A monthly target is kept as its weekly share with the month beside it.
+ * Returns the plan ids in order, or the problem.
+ */
+export function setUpSubjects(
+  subs: readonly SubjectAnswers[],
+  gone: readonly string[],
+  t = todayNow(),
+): Outcome & { ids?: string[] } {
+  const ids: string[] = [];
+  let followed = false;
+  // The plan every plan starts with is taken by the first subject only on a first set-up (no subject is a plan yet,
+  // and none was taken off), never by a new subject once others are plans (review, 18 Dec).
+  const takeFirst = !subs.some((x) => x.id) && !gone.length;
+  for (const [i, x] of subs.entries()) {
+    const kept = x.id ? studyPlans().find((p) => p.id === x.id) : undefined;
+    if (kept && x.same) {
+      ids.push(kept.id);
+      continue;
+    }
+    const name = cleanName(x.name) || 'Study',
+      mins = Math.max(0, Math.round(x.mins)),
+      daily = x.target === 'daily',
+      week = x.target === 'monthly' ? monthShare(mins) : x.target === 'weekly' ? mins : undefined,
+      days = Array.from({ length: 7 }, (_, d) => (x.days.includes(d) ? mins : 0)),
+      form: studyCh.PlanForm = {
+        name,
+        target: daily ? 'daily' : 'weekly',
+        ...(daily ? { days } : { week: week ?? 0 }),
+      },
+      had = kept || (i === 0 && takeFirst ? studyPlans()[0] : undefined);
+    let id = had?.id;
+    if (had) {
+      const same =
+        had.name === name &&
+        had.target === form.target &&
+        (daily ? JSON.stringify(days) === JSON.stringify(had.days) : week === had.week);
+      if (!same) {
+        const o = studyCh.editPlan(had.id, form, t);
+        if (!o.ok) return o;
+      }
+    } else {
+      const o = studyCh.addPlan(form, t);
+      if (!o.ok) return o;
+      id = o.id;
+    }
+    if (!id) return refuse('That plan has gone');
+    const m = studyCh.setStudyMonth(id, x.target === 'monthly' ? mins : null, t);
+    if (!m.ok) return m;
+    const p = studyPlans().find((y) => y.id === id),
+      first = p?.exams.find((e) => e.date >= t);
+    if (x.exam && (!first || first.date !== x.exam)) {
+      const o = studyCh.saveExam(id, first?.name ?? '', x.exam, first?.id, t);
+      if (!o.ok) return o;
+      followed = true;
+    } else if (!x.exam && first) {
+      // The exam date cleared: that exam goes (its past and other exams stay).
+      const o = studyCh.removeExam(id, first.id, t);
+      if (!o.ok) return o;
+      followed = true;
+    }
+    ids.push(id);
+  }
+  // Subjects taken off go, once the ones kept are saved, so at least one plan is always left.
+  for (const id of gone)
+    if (!ids.includes(id) && studyPlans().some((p) => p.id === id) && studyPlans().length > 1) {
+      const o = studyCh.removePlan(id, t);
+      if (!o.ok) return o;
+    }
+  // The study goal follows the exams, as when an exam changes in Settings (only when one changed).
+  if (followed) goalsCh.followExam(t);
+  plan.setUpDone('study');
+  return { ...done, ids };
 }
 
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */

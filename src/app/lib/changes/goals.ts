@@ -247,7 +247,6 @@ export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today()
       aim: a.aim,
       level: a.level,
       place: a.place,
-      glutes: a.glutes === true,
       ...(weekdays ? { weekdays: [...weekdays] } : {}),
     },
     t,

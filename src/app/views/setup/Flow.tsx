@@ -2,7 +2,7 @@
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
 import { loadNotes } from '../../lib/loadnotes.ts';
 import { unitsNow } from '../../lib/units.ts';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
@@ -14,14 +14,28 @@ import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
 import * as F from '../../lib/flow.ts';
-import { GluteSwitch, SplitPicker } from './SplitPicker.tsx';
+import { ChosenSplit, SplitPicker } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
+import { targetText } from '../../lib/studyview.ts';
 import { RadioGrid, Input } from '../../components/ui.tsx';
-import { BornField, DateField, TimeField } from '../../components/pickers.tsx';
+import {
+  BornField,
+  ChoiceField,
+  DateField,
+  DurationField,
+  durText,
+  TickListField,
+  TimeField,
+  usePageSheet,
+} from '../../components/pickers.tsx';
+import { closeSheet, openSheet } from '../../lib/ui.ts';
+import { Minus, Plus } from '../../components/icons.tsx';
+import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
+import { DN } from '../../../shared/model/dates.ts';
 import { ageFrom } from '../../lib/born.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
@@ -42,10 +56,16 @@ const dietLabel = (d: Diet): string => (d === 'any' ? 'Everything' : DIET_NAME[d
 /** Questions that belong together as one surface split by hairlines, as in Settings, with an optional overline
  *  (owner, 17 Dec: the recommended mockup, "setup-grouped-rows"). A picker is a row, its answer on the right; chips and
  *  segmented choices sit full width inside the group. */
-function Grp({ title, children }: { title?: string; children: ReactNode }): ReactNode {
+function Grp({ title, area, children }: { title?: string; area?: 'gym' | 'move'; children: ReactNode }): ReactNode {
   return (
     <div className="fsec">
-      {title ? <h2 className="over">{title}</h2> : null}
+      {/* Gym and Cardio carry the Exercise tab's colours (owner, 18 Dec): lifts and cardio told apart the same way. */}
+      {title ? (
+        <h2 className={`over${area ? ` secdot a-${area}` : ''}`}>
+          {area ? <span className="sdot" aria-hidden="true" /> : null}
+          {title}
+        </h2>
+      ) : null}
       <div className="group fgroup">{children}</div>
     </div>
   );
@@ -83,156 +103,146 @@ const CARDIO_ACTS: { v: Activity; l: string }[] = [
   { v: 'row', l: 'Row' },
 ];
 
+/** A list of numbers as a picker's choices ("3"). */
+const nums = (xs: readonly number[], l: (n: number) => string = String): { v: string; l: string }[] =>
+  xs.map((n) => ({ v: String(n), l: l(n) }));
+
+/**
+ * Exercise (owner, 18 Dec: the recommended mockup, option A): "What do you want to plan?" first, then Gym and Cardio
+ * as two sections marked with the Exercise tab's colours, each answer a row that opens its list. Once a split is
+ * picked it shows as one card with Change. Steps are asked in Habits; Extra glute work is gone.
+ */
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
   const choices = F.splitChoices(d),
-    // The switch's fact is for the split chosen, or the one "I'll build my own" starts from.
-    gluteFor = d.split && d.split !== 'own' ? d.split : choices[0];
+    // The list shows until a split is tapped, then folds to it; Change opens it again.
+    [listOpen, setListOpen] = useState(!d.split),
+    // A new choice of workouts, place or experience can rule the split out: the list opens again.
+    reset = (p: Partial<F.ExDraft>): F.ExDraft => ({ ...d, ...p, split: d.split === 'own' ? 'own' : null }),
+    gymOn = d.gym === true,
+    cardioOn = d.cardio === 'yes';
   return (
     <>
-      <Grp title="Training">
-        <Seg
-          label="Workouts a week"
-          items={[1, 2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }))}
-          value={d.lifts}
-          onPick={(v) => set({ ...d, lifts: v, split: d.split === 'own' ? 'own' : null })}
-        />
-        <Seg
-          label="Where do you train?"
-          items={[
-            { v: 'gym', l: 'Gym' },
-            { v: 'home', l: 'Home' },
-            { v: 'both', l: 'Both' },
-          ]}
-          value={d.place}
-          onPick={(v: F.Place) => set({ ...d, place: v, split: d.split === 'own' ? 'own' : null })}
-        />
-        <Seg
-          label="Experience"
-          items={[
-            { v: 'new', l: 'New' },
-            { v: 'some', l: 'Some' },
-            { v: 'experienced', l: 'Lots' },
-          ]}
-          value={d.level}
-          onPick={(v: NonNullable<F.ExDraft['level']>) =>
-            set({ ...d, level: v, split: d.split === 'own' ? 'own' : null })
-          }
-        />
-        <Seg
-          label="What you want from training"
-          wrap
-          items={[
-            { v: 'strength', l: 'Get stronger' },
-            { v: 'muscle', l: 'Build muscle' },
-            { v: 'general', l: 'General fitness' },
-          ]}
-          value={d.aim ?? null}
-          onPick={(v: NonNullable<F.ExDraft['aim']>) => set({ ...d, aim: v })}
-        />
+      <Grp>
+        <div className="f">
+          <span className="flab" id="fl-ex-what">
+            What do you want to plan?
+          </span>
+          <div className="chips" role="group" aria-labelledby="fl-ex-what">
+            {(
+              [
+                ['gym', 'Gym', gymOn],
+                ['cardio', 'Cardio', cardioOn],
+              ] as const
+            ).map(([k, l, on]) => (
+              <button
+                key={k}
+                type="button"
+                className={`chip${on ? ' on' : ''}`}
+                aria-pressed={on}
+                onClick={() => set(k === 'gym' ? { ...d, gym: !on } : { ...d, cardio: on ? 'no' : 'yes' })}
+              >
+                {on ? <span aria-hidden="true">✓ </span> : null}
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
       </Grp>
-      {d.lifts && d.place && d.level && d.aim ? (
-        <>
-          <SplitPicker a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
-          {gluteFor ? (
-            <div className="list group">
-              <GluteSwitch a={F.trainerOf(d)} id={gluteFor} flip={() => set({ ...d, glutes: !d.glutes })} />
-            </div>
-          ) : null}
-        </>
-      ) : null}
-      <Grp title="Steps">
-        <Seg
-          label="Track a daily step goal?"
-          items={[
-            { v: 'yes', l: 'Yes' },
-            { v: 'no', l: 'Not now' },
-          ]}
-          value={d.steps}
-          onPick={(v: 'yes' | 'no') => set({ ...d, steps: v })}
-        />
-        {d.steps === 'yes' ? (
-          <Seg
-            label="Steps a day"
-            wrap
-            // Never above 10,000 (ranked list 8, 17 Dec: 12,500 goes, the exercise reference's ceiling).
-            items={[5000, 7500, 10000].map((v) => ({ v, l: v.toLocaleString('en-GB') }))}
-            value={d.stepGoal}
-            onPick={(v) => set({ ...d, stepGoal: v })}
+      {gymOn ? (
+        <Grp title="Gym" area="gym">
+          <ChoiceField
+            label="Workouts a week"
+            items={nums([1, 2, 3, 4, 5, 6])}
+            value={d.lifts ? String(d.lifts) : ''}
+            onChange={(v) => set(reset({ lifts: Number(v) }))}
           />
-        ) : null}
-      </Grp>
-      {/* Cardio (owner, 17 Dec): nothing chosen until chosen; "Not now" adds nothing. */}
-      <Grp title="Cardio">
-        <Seg
-          label="Add cardio to your plan?"
-          items={[
-            { v: 'no', l: 'Not now' },
-            { v: 'yes', l: 'Yes' },
-          ]}
-          value={d.cardio ?? null}
-          onPick={(v: 'yes' | 'no') => set({ ...d, cardio: v })}
-        />
-        {d.cardio === 'yes' ? (
-          <>
-            <div className="f">
-              <span className="flab" id="fl-cardio-acts">
-                Which? (pick any)
-              </span>
-              <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
-                {CARDIO_ACTS.map((x) => {
-                  const on = !!d.cardioActs?.includes(x.v);
-                  return (
-                    <button
-                      key={x.v}
-                      type="button"
-                      className={`chip${on ? ' on' : ''}`}
-                      aria-pressed={on}
-                      onClick={() =>
-                        set({
-                          ...d,
-                          cardioActs: on
-                            ? (d.cardioActs ?? []).filter((a) => a !== x.v)
-                            : [...(d.cardioActs ?? []), x.v],
-                        })
-                      }
-                    >
-                      {x.l}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <Seg
-              label="Cardio sessions a week"
-              items={[1, 2, 3, 4, 5].map((v) => ({ v, l: String(v) }))}
-              value={d.cardioPer ?? null}
-              onPick={(v) => set({ ...d, cardioPer: v })}
-            />
-          </>
-        ) : null}
-      </Grp>
-      {d.cardio === 'yes' ? (
-        <small className="fnote">Session lengths, fixed days and classes are in Exercise › Cardio plan.</small>
+          <ChoiceField
+            label="Where"
+            items={[
+              { v: 'gym', l: 'Gym' },
+              { v: 'home', l: 'Home' },
+              { v: 'both', l: 'Both' },
+            ]}
+            value={d.place ?? ''}
+            onChange={(v) => set(reset({ place: v as F.Place }))}
+          />
+          <ChoiceField
+            label="Experience"
+            items={[
+              { v: 'new', l: 'New' },
+              { v: 'some', l: 'Some' },
+              { v: 'experienced', l: 'Lots' },
+            ]}
+            value={d.level ?? ''}
+            onChange={(v) => set(reset({ level: v as NonNullable<F.ExDraft['level']> }))}
+          />
+          <ChoiceField
+            label="Aim"
+            items={[
+              { v: 'strength', l: 'Get stronger' },
+              { v: 'muscle', l: 'Build muscle' },
+              { v: 'general', l: 'General fitness' },
+            ]}
+            value={d.aim ?? ''}
+            onChange={(v) => set({ ...d, aim: v as NonNullable<F.ExDraft['aim']> })}
+          />
+        </Grp>
       ) : null}
-    </>
-  );
-}
-
-/** A time as hours and minutes (owner, 16 Dec: study was minutes only). Two boxes, read as "Hours a week" and
- *  "Minutes a week"; the value is in minutes. */
-function Duration(p: { label: string; mins: number; maxH: number; onChange: (mins: number) => void }): ReactNode {
-  const [h, setH] = useState(() => Math.floor(p.mins / 60)),
-    [m, setM] = useState(() => p.mins % 60),
-    put = (hh: number, mm: number): void => {
-      setH(hh);
-      setM(mm);
-      // Never more than the hours allowed in all (review: 24 h and 59 min went over a day).
-      p.onChange(Math.min(p.maxH * 60, Math.max(0, Math.round(hh * 60 + mm))));
-    };
-  return (
-    <>
-      <Num label={`Hours ${p.label}`} value={h} blank onChange={(v) => put(Math.floor(v), m)} max={p.maxH} />
-      <Num label={`Minutes ${p.label}`} value={m} blank onChange={(v) => put(h, Math.round(v))} max={59} />
+      {gymOn && d.lifts && d.place && d.level && d.aim ? (
+        d.split && !listOpen ? (
+          <ChosenSplit a={F.trainerOf(d)} id={d.split} first={choices[0]} onChange={() => setListOpen(true)} />
+        ) : (
+          <SplitPicker
+            a={F.trainerOf(d)}
+            options={choices}
+            value={d.split}
+            onPick={(v) => set({ ...d, split: v })}
+            onChosen={() => setListOpen(false)}
+          />
+        )
+      ) : null}
+      {cardioOn ? (
+        <Grp title="Cardio" area="move">
+          <div className="f">
+            <span className="flab" id="fl-cardio-acts">
+              Which? (pick any)
+            </span>
+            <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
+              {CARDIO_ACTS.map((x) => {
+                const on = !!d.cardioActs?.includes(x.v);
+                return (
+                  <button
+                    key={x.v}
+                    type="button"
+                    className={`chip${on ? ' on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() =>
+                      set({
+                        ...d,
+                        cardioActs: on ? (d.cardioActs ?? []).filter((a) => a !== x.v) : [...(d.cardioActs ?? []), x.v],
+                      })
+                    }
+                  >
+                    {x.l}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <ChoiceField
+            label="Sessions a week"
+            items={nums([1, 2, 3, 4, 5])}
+            value={d.cardioPer ? String(d.cardioPer) : ''}
+            onChange={(v) => set({ ...d, cardioPer: Number(v) })}
+          />
+          <ChoiceField
+            label="Session length"
+            items={nums(F.CARDIO_MINS, (n) => `${n} min`)}
+            value={d.cardioMins ? String(d.cardioMins) : ''}
+            onChange={(v) => set({ ...d, cardioMins: Number(v) })}
+          />
+        </Grp>
+      ) : null}
     </>
   );
 }
@@ -309,12 +319,67 @@ function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }
   );
 }
 
+/** How food is logged (owner, 18 Dec): "Tick it's done" or "Track macros", each a card that says what it means. */
+const FOOD_LOG: { v: 'meals' | 'mfp'; t: string; d: string }[] = [
+  { v: 'meals', t: 'Tick it’s done', d: 'Your planned meals show each day. Tap one when you’ve eaten it.' },
+  {
+    v: 'mfp',
+    t: 'Track macros',
+    d: 'Enter calories, protein, carbs and fat for the day or meal by meal, or copy them from MyFitnessPal or another tracker.',
+  },
+];
+function FoodLog({
+  value,
+  onPick,
+}: {
+  value: 'meals' | 'mfp' | null;
+  onPick: (v: 'meals' | 'mfp') => void;
+}): ReactNode {
+  return (
+    <div className="fsec">
+      <h2 className="over" id="fl-food">
+        How you’ll log food
+      </h2>
+      <div className="foodlog" role="radiogroup" aria-labelledby="fl-food">
+        {FOOD_LOG.map((x) => {
+          const on = value === x.v;
+          return (
+            <button
+              key={x.v}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={`fcard${on ? ' on' : ''}`}
+              onClick={() => onPick(x.v)}
+            >
+              <span className="what">{x.t}</span>
+              <small>{x.d}</small>
+              {x.v === 'meals' ? (
+                <span className="fpeek" aria-hidden="true">
+                  <span>
+                    <i className="done" />
+                    Breakfast · 18 g protein
+                  </span>
+                  <span>
+                    <i />
+                    Lunch
+                  </span>
+                  <span>
+                    <i />
+                    Dinner
+                  </span>
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const al = d.allergens,
-    flip = (a: Allergen): void => {
-      const now = al ?? [];
-      set({ ...d, allergens: now.includes(a) ? now.filter((x) => x !== a) : [...now, a] });
-    },
     r = d.targets === 'calc' ? F.calcResult(d) : null;
   return (
     <>
@@ -326,56 +391,25 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           value={d.diet}
           onPick={(v) => set({ ...d, diet: v })}
         />
-        <div className="f">
-          <span className="flab" aria-hidden="true">
-            Allergies
-          </span>
-          <div className="chips" role="group" aria-label="Allergies">
-            <button
-              type="button"
-              className={`chip${al && !al.length ? ' on' : ''}`}
-              aria-pressed={!!al && !al.length}
-              onClick={() => set({ ...d, allergens: [] })}
-            >
-              {al && !al.length ? <span aria-hidden="true">✓ </span> : null}
-              None
-            </button>
-            {ALLERGENS.map((a) => {
-              const on = !!al?.includes(a);
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  className={`chip${on ? ' on' : ''}`}
-                  aria-pressed={on}
-                  onClick={() => flip(a)}
-                >
-                  {on ? <span aria-hidden="true">✓ </span> : null}
-                  {ALLERGEN_NAME[a]}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <Seg
-          label="How do you log food?"
-          wrap
-          items={[
-            { v: 'meals', l: 'Tick off meals' },
-            { v: 'mfp', l: 'MyFitnessPal' },
-          ]}
-          value={d.food}
-          onPick={(v: 'meals' | 'mfp') => set({ ...d, food: v })}
+        {/* Allergies (owner, 18 Dec): one row, picked from a list that scrolls. */}
+        <TickListField
+          label="Allergies"
+          items={ALLERGENS.map((a) => ({ v: a, l: ALLERGEN_NAME[a] }))}
+          none="None"
+          value={al}
+          onChange={(v: Allergen[]) => set({ ...d, allergens: v })}
         />
       </Grp>
-      <Grp title="Targets">
+      {/* How food is logged (owner, 18 Dec): each choice says what it means day to day, with a peek at Meals today. */}
+      <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
+      <Grp title="Calories and protein">
         <Seg
-          label="Daily targets"
+          label="A daily goal for calories and protein"
           wrap
           items={[
-            { v: 'calc', l: 'Work them out' },
+            { v: 'calc', l: 'Work them out for me' },
             { v: 'own', l: 'I know my numbers' },
-            { v: 'none', l: 'No targets' },
+            { v: 'none', l: 'No goal' },
           ]}
           value={d.targets}
           onPick={(v: 'calc' | 'own' | 'none') => set({ ...d, targets: v })}
@@ -471,71 +505,211 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
   );
 }
 
+/** A study target in words: "1 h a day", "3 h a week", "12 h a month". */
+const subjectLine = (x: F.SubjectDraft): string =>
+  x.target && x.mins > 0
+    ? `${durText(x.mins)} ${x.target === 'daily' ? 'a day' : x.target === 'weekly' ? 'a week' : 'a month'}`
+    : 'Not finished';
+const PRESETS: { v: F.DayPreset; l: string }[] = [
+  { v: 'every', l: 'Every day' },
+  { v: 'weekdays', l: 'Weekdays' },
+  { v: 'weekends', l: 'Weekends' },
+  { v: 'custom', l: 'Custom' },
+];
+const presetText = (x: F.SubjectDraft): string =>
+  x.target !== 'daily'
+    ? ''
+    : x.preset && x.preset !== 'custom'
+      ? (PRESETS.find((p) => p.v === x.preset)?.l ?? '')
+      : x.days.length
+        ? [1, 2, 3, 4, 5, 6, 0]
+            .filter((d) => x.days.includes(d))
+            .map((d) => DN[d])
+            .join(', ')
+        : '';
+
+/** One subject's editor in its sheet (owner, 18 Dec): what it is, a target by day, week or month on the hours and
+ *  minutes wheels, the days (daily), and an exam date if there is one. Held until Done (`pick`). */
+function SubjectEditor(p: {
+  start: F.SubjectDraft;
+  pick: { current: F.SubjectDraft };
+  err: { current: (e: string) => void };
+}): ReactNode {
+  const [x, setX] = useState(p.start),
+    [err, setErr] = useState<string | null>(null),
+    put = (y: F.SubjectDraft): void => {
+      setErr(null);
+      setX(y);
+    };
+  p.pick.current = x;
+  p.err.current = setErr;
+  const per = x.target === 'daily' ? 'a day' : x.target === 'monthly' ? 'a month' : 'a week';
+  return (
+    <div className="subjed">
+      <Input
+        label="What are you studying?"
+        value={x.name}
+        onChange={(v) => put({ ...x, name: v })}
+        placeholder="e.g. AWS certification"
+        max={MAX_NAME}
+      />
+      <Seg
+        label="Target"
+        items={[
+          { v: 'daily', l: 'Day' },
+          { v: 'weekly', l: 'Week' },
+          { v: 'monthly', l: 'Month' },
+        ]}
+        value={x.target}
+        // A new target asks the time again: "1 h a day" must not become "1 h a month" unseen (review).
+        onPick={(v: 'daily' | 'weekly' | 'monthly') => put({ ...x, target: v, mins: v === x.target ? x.mins : 0 })}
+      />
+      {x.target ? (
+        <DurationField
+          label={`Time ${per}`}
+          mins={x.mins}
+          maxH={x.target === 'daily' ? 24 : x.target === 'weekly' ? 168 : 200}
+          start={x.target === 'daily' ? 60 : x.target === 'weekly' ? 180 : 600}
+          onChange={(m) => put({ ...x, mins: m })}
+        />
+      ) : null}
+      {x.target === 'monthly' && x.mins > 0 ? (
+        <small className="fhelp">Planned as about {durText(monthShare(x.mins))} a week.</small>
+      ) : null}
+      {x.target === 'daily' ? (
+        <>
+          <Seg
+            label="Days you study"
+            wrap
+            items={PRESETS}
+            value={x.preset}
+            onPick={(v: F.DayPreset) => put({ ...x, preset: v, days: v === 'custom' ? x.days : F.PRESET_DAYS[v] })}
+          />
+          {x.preset === 'custom' ? (
+            <DayPicker label="Which days" value={x.days} onChange={(v) => put({ ...x, days: v })} />
+          ) : null}
+        </>
+      ) : null}
+      <DateField
+        label="Exam date (optional)"
+        value={x.exam}
+        onChange={(v) => put({ ...x, exam: v })}
+        optional
+        {...dateLimits('exam', x.exam)}
+      />
+      {err ? (
+        <p className="err" role="alert">
+          {err}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Study (owner, 18 Dec: the recommended mockup): what you are studying, as a list. Each subject is a row with its
+ * target ("1 h a day"); "Add a subject" and a tap on a row open its sheet. Up to MAX_PLANS.
+ */
 function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void }): ReactNode {
+  const id = useId(),
+    [at, setAt] = useState<number>(-1),
+    // Each opening of the sheet: its editor is drawn once per opening, so nothing typed is lost while it is open.
+    [opened, setOpened] = useState(0),
+    pick = useRef<F.SubjectDraft>(F.subjectDraft()),
+    err = useRef<(e: string) => void>(() => {}),
+    editing = at >= 0 ? (d.subjects[at] ?? F.subjectDraft()) : F.subjectDraft(),
+    isNew = at >= d.subjects.length;
+  const done = (): void => {
+    const x = pick.current,
+      problem = F.subjectProblem(x);
+    if (problem) {
+      err.current(problem);
+      return;
+    }
+    const subjects = [...d.subjects];
+    subjects[at] = { ...x, name: x.name.trim() };
+    set({ ...d, subjects });
+    closeSheet();
+  };
+  usePageSheet(id, {
+    title: isNew ? 'New subject' : editing.name || 'Subject',
+    body: <SubjectEditor key={opened} start={editing} pick={pick} err={err} />,
+    set: done,
+    setLabel: isNew ? 'Add' : 'Done',
+  });
+  // The sheet opens once the subject is set, so it draws that subject (its title and fields), not the one before.
+  useEffect(() => {
+    if (opened) openSheet({ k: 'pick', id });
+  }, [opened, id]);
+  const open = (i: number): void => {
+    setAt(i);
+    pick.current = d.subjects[i] ?? F.subjectDraft();
+    setOpened((n) => n + 1);
+  };
+  const weekMins = d.subjects.reduce(
+    (n, x) =>
+      n +
+      (x.target === 'daily'
+        ? x.mins * x.days.length
+        : x.target === 'monthly'
+          ? monthShare(x.mins)
+          : x.target === 'weekly'
+            ? x.mins
+            : 0),
+    0,
+  );
   return (
     <>
-      <Grp title="Plan">
-        <Input
-          label="What are you studying for?"
-          value={d.name}
-          onChange={(v) => set({ ...d, name: v })}
-          placeholder="e.g. Course A"
-          max={MAX_NAME}
-        />
-        <Seg
-          label="Target"
-          items={[
-            { v: 'daily', l: 'Daily' },
-            { v: 'weekly', l: 'Weekly' },
-          ]}
-          value={d.target}
-          onPick={(v: 'daily' | 'weekly') => set({ ...d, target: v })}
-        />
-        {d.target === 'weekly' ? (
-          <Duration
-            label="a week"
-            mins={d.hours ? Math.round(d.hours * 60) : 0}
-            maxH={168}
-            onChange={(m) => set({ ...d, hours: m / 60 })}
-          />
-        ) : null}
-        {d.target === 'daily' ? (
-          <>
-            <Duration label="a study day" mins={d.mins ?? 0} maxH={24} onChange={(m) => set({ ...d, mins: m })} />
-            <DayPicker label="Days you study" value={d.days} onChange={(v) => set({ ...d, days: v })} />
-          </>
-        ) : null}
-      </Grp>
+      <div className="fsec">
+        <h2 className="over">What are you studying?</h2>
+        <div className="list group">
+          {d.subjects.map((x, i) => (
+            <div key={`${x.id ?? 'n'}${i}`} className="row subjrow">
+              <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open(i)}>
+                {/* The time and days under the name, so a long name has the row's width at 320px. */}
+                <span className="lbl">
+                  <span className="what">{x.name}</span>
+                  <small>{[subjectLine(x), presetText(x)].filter(Boolean).join(' · ')}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="iconbtn x"
+                aria-label={`Remove ${x.name}`}
+                onClick={() =>
+                  set({
+                    subjects: d.subjects.filter((_, j) => j !== i),
+                    gone: x.id ? [...d.gone, x.id] : d.gone,
+                  })
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {d.subjects.length < MAX_PLANS ? (
+            <button
+              type="button"
+              className="row rowb subjadd"
+              aria-haspopup="dialog"
+              onClick={() => open(d.subjects.length)}
+            >
+              <span className="lbl">
+                <span className="what accent">+ {d.subjects.length ? 'Add another subject' : 'Add a subject'}</span>
+              </span>
+            </button>
+          ) : null}
+        </div>
+      </div>
       {/* Ranked list 5 (17 Dec): the weekly load note, never a block (work comes later, in Your week). */}
       <div className="loadnotes" aria-live="polite">
-        {loadNotes({
-          planId: null,
-          weekMins: d.target === 'daily' ? (d.mins ?? 0) * d.days.length : Math.round((d.hours ?? 0) * 60),
-          dayMins: null,
-          alone: true,
-        }).map((n, i) => (
+        {loadNotes({ planId: null, weekMins, dayMins: null, alone: true }).map((n, i) => (
           // Keyed by place, so a note survives typing; read out through the one polite region around them (review).
           <p key={i} className={`callout${n.k === 'warn' ? ' warn' : ''}`}>
             {n.text}
           </p>
         ))}
       </div>
-      <Grp title="Exam (optional)">
-        <Input
-          label="Exam name"
-          value={d.examName}
-          onChange={(v) => set({ ...d, examName: v })}
-          placeholder="e.g. Part A"
-          max={MAX_NAME}
-        />
-        <DateField
-          label="Exam date"
-          value={d.exam}
-          onChange={(v) => set({ ...d, exam: v })}
-          optional
-          {...dateLimits('exam', d.exam)}
-        />
-      </Grp>
     </>
   );
 }
@@ -559,8 +733,9 @@ function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void })
           value={d.works === null ? null : d.works ? 'yes' : 'no'}
           onPick={(v) => set({ ...d, works: v === 'yes' })}
         />
+        {/* Which days, the hours once and the pattern (owner, 18 Dec); no "next two weeks" here. */}
+        {d.works ? <WorkEditor w={d.work} set={(w) => set({ ...d, work: w })} idp="fl-wk" next={false} /> : null}
       </Grp>
-      {d.works ? <WorkEditor w={d.work} set={(w) => set({ ...d, work: w })} idp="fl-wk" /> : null}
       {gym ? (
         <Grp title="Gym">
           <DayPicker
@@ -659,11 +834,10 @@ function summary(area: SetupArea): string {
     const kcal = kcalInUse(s.kcal, s.sex);
     return `${dietLabel(s.diet ?? 'any')} · ${kcal || s.protein ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein` : 'No targets'}`;
   }
-  if (area === 'study') {
-    const p = studyPlans()[0];
-    const hm = p ? `${Math.floor(p.week / 60)} h${p.week % 60 ? ` ${p.week % 60}` : ''}` : '';
-    return p ? `${p.name} · ${p.target === 'daily' ? 'Daily' : `${hm} a week`}` : '';
-  }
+  if (area === 'study')
+    return studyPlans()
+      .map((p) => `${p.name} · ${targetText(p)}`)
+      .join('; ');
   return 'Wake-up, bedtime, work and gym';
 }
 
@@ -696,12 +870,60 @@ function LastLook(): ReactNode {
   );
 }
 
+/** A number with minus and plus (44px each), for a suggested amount the person can change. */
+function Stepper(p: {
+  label: string;
+  value: number;
+  step: number;
+  min: number;
+  max: number;
+  show?: (n: number) => string;
+  onChange: (n: number) => void;
+}): ReactNode {
+  const show = p.show ?? ((n: number) => n.toLocaleString('en-GB')),
+    // An id without spaces: aria-labelledby reads a space as a list of ids.
+    lab = useId();
+  return (
+    <div className="f stepper">
+      <span className="flab" id={lab}>
+        {p.label}
+      </span>
+      <div className="stepbtns" role="group" aria-labelledby={lab}>
+        <button
+          type="button"
+          className="iconbtn"
+          aria-label={`Fewer, ${p.label.toLowerCase()}`}
+          disabled={p.value - p.step < p.min}
+          onClick={() => p.onChange(Math.max(p.min, p.value - p.step))}
+        >
+          <Minus />
+        </button>
+        <output className="num" aria-live="polite">
+          {show(p.value)}
+        </output>
+        <button
+          type="button"
+          className="iconbtn"
+          aria-label={`More, ${p.label.toLowerCase()}`}
+          disabled={p.value + p.step > p.max}
+          onClick={() => p.onChange(Math.min(p.max, p.value + p.step))}
+        >
+          <Plus />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Habits (owner, 17 Dec), for everyone, before the last look: nothing picked, "One to three is a good start", nothing
- * pre-filled. A pick opens its goal (Steps and Water, optional) and "When will you do it?" (optional). Not now skips.
+ * Habits (owner, 17 Dec; reworked 18 Dec), for everyone, before the last look: nothing picked, "One to three is a good
+ * start". A pick shows its suggestion, ready to change: Steps from a usual day (plus 1,000, never above the ceilings),
+ * Water from sex (6 or 8 glasses), Read and Meditate as minutes on the wheels. No time of day.
  */
 function HabitsStep(): ReactNode {
-  const offered = F.habitsOffered(),
+  const last = F.flowAreas().at(-1),
+    offered = F.habitsOffered(),
+    age = cfg().settings.born ? ageFrom(cfg().settings.born ?? '', today()) : null,
     [picks, setPicks] = useState<F.HabitPick[]>([]),
     [err, setErr] = useState<string | null>(null),
     put = (p: F.HabitPick): void => {
@@ -710,9 +932,24 @@ function HabitsStep(): ReactNode {
     };
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
-      <h1 id="fl-h" tabIndex={-1}>
-        Habits
-      </h1>
+      <div className="flowtop">
+        {/* Back to the last area (owner, 18 Dec: every step after the first can go back). */}
+        {last ? (
+          <button
+            type="button"
+            className="iconbtn"
+            aria-label={`Back to ${NAME[last]}`}
+            onClick={() => F.openArea(last)}
+          >
+            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        ) : null}
+        <h1 id="fl-h" tabIndex={-1}>
+          Habits
+        </h1>
+      </div>
       <div className="flowbar" aria-hidden="true">
         {F.flowAreas().map((a) => (
           <i key={a} className="on" />
@@ -732,9 +969,10 @@ function HabitsStep(): ReactNode {
               aria-pressed={on}
               onClick={() => {
                 setErr(null);
-                setPicks((all) => (on ? all.filter((p) => p.name !== h) : [...all, { name: h, goal: null, when: '' }]));
+                setPicks((all) => (on ? all.filter((p) => p.name !== h) : [...all, F.habitPick(h)]));
               }}
             >
+              {on ? <span aria-hidden="true">✓ </span> : null}
               {h}
             </button>
           );
@@ -742,25 +980,47 @@ function HabitsStep(): ReactNode {
       </div>
       {picks.map((p) => (
         <Grp key={p.name} title={p.name}>
-          {F.habitCounts(p.name) ? (
-            <Num
-              label={p.name === 'Steps' ? 'Steps a day (optional)' : 'Glasses a day (optional)'}
-              value={p.goal ?? 0}
-              blank
-              max={10000}
-              onChange={(v) => put({ ...p, goal: v > 0 ? Math.round(v) : null })}
-            />
-          ) : null}
           {p.name === 'Steps' ? (
-            <small className="fhelp">A common start: your usual day plus 500 to 1,000.</small>
-          ) : null}
-          <Input
-            label="When will you do it? (optional)"
-            value={p.when}
-            onChange={(v) => put({ ...p, when: v })}
-            max={60}
-            placeholder={p.name === 'Stretch' ? 'e.g. after brushing teeth' : p.name === 'Read' ? 'e.g. in bed' : ''}
-          />
+            <>
+              <Seg
+                label="A usual day for you"
+                wrap
+                items={F.USUAL_STEPS.map((x) => ({ v: x.v, l: x.l }))}
+                value={p.usual ?? null}
+                onPick={(v: number) => put({ ...p, usual: v, amount: F.stepSuggestion(v, age) })}
+              />
+              {p.usual ? (
+                <Stepper
+                  label="Steps a day"
+                  value={p.amount}
+                  step={500}
+                  min={500}
+                  max={30000}
+                  onChange={(n) => put({ ...p, amount: n })}
+                />
+              ) : (
+                <small className="fhelp">Your phone’s health app shows a usual day.</small>
+              )}
+            </>
+          ) : p.name === 'Water' ? (
+            <Stepper
+              label="Glasses a day"
+              value={p.amount}
+              step={1}
+              min={1}
+              max={20}
+              onChange={(n) => put({ ...p, amount: n })}
+            />
+          ) : (
+            <DurationField
+              label="How long"
+              mins={p.amount}
+              maxH={3}
+              start={p.amount}
+              onChange={(m) => put({ ...p, amount: m })}
+            />
+          )}
+          {p.name === 'Water' ? <small className="fhelp">Tea, coffee and milk count.</small> : null}
         </Grp>
       ))}
       {err ? (

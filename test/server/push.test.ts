@@ -329,6 +329,7 @@ describe('the reminders API', () => {
       paused: false,
       weigh: false,
       study: null,
+      habits: {},
     });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
     // Someone else can't delete it, or send to it.
@@ -345,6 +346,7 @@ describe('the reminders API', () => {
       paused: false,
       weigh: false,
       study: null,
+      habits: {},
     });
     // Its own person can.
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
@@ -389,6 +391,7 @@ describe('the reminders API', () => {
       paused: false,
       weigh: false,
       study: null,
+      habits: {},
     });
     // An older app's save (no meals) keeps working, and clears them.
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
@@ -401,6 +404,7 @@ describe('the reminders API', () => {
       paused: false,
       weigh: false,
       study: null,
+      habits: {},
     });
   });
   it('hands a phone over to whoever signs in on it next', async () => {
@@ -527,6 +531,39 @@ describe('the scheduled run', () => {
         Date.parse('2026-12-09T12:00:00Z'),
       ),
     ).toBe(1);
+  });
+  it('habits (18 Dec): at each habit’s own time, only while the schedule says it is still owed, once a day, saying only "Habits"', async () => {
+    await add({ morning: null, habits: { hab1: '20:00', hab2: '21:00' } });
+    const put = (stamp: number, items: [string, string][]) =>
+      call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify({ stamp, items }) });
+    // Not in the schedule (ticked, or not owed today): nothing.
+    expect((await put(1000, [['2026-12-08|hab2', 'h']])).status).toBe(200);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:05:00Z'))).sent).toBe(0);
+    // Owed: one push at its time, the words on the phone ("Habits"); not again that day.
+    expect((await put(2000, [['2026-12-08|hab1,hab2', 'h']])).status).toBe(200);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:06:00Z'))).sent).toBe(1);
+    expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"h"}');
+    expect(NOTES.h).toEqual({ title: 'Habits', body: 'A moment for today’s habits?' });
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:20:00Z'))).sent).toBe(0);
+    // The second habit at its own time; more than 30 minutes late, nothing.
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:01:00Z'))).sent).toBe(1);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-09T20:45:00Z'))).sent).toBe(0);
+    // The API keeps the times, and refuses names, junk and more than 12.
+    const got = await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
+    expect(JSON.parse(got.text).habits).toEqual({ hab1: '20:00', hab2: '21:00' });
+    for (const habits of [
+      { 'Read a book': '20:00' },
+      { hab1: '25:00' },
+      ['hab1'],
+      Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`h${i}`, '20:00'])),
+    ])
+      expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ habits }) })).status).toBe(400);
+    expect((await put(3000, [['2026-12-08|Read a book', 'h']])).status).toBe(400);
+    // Habits alone are enough to keep a phone.
+    expect(
+      (await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, habits: { hab1: '20:00' } }) }))
+        .status,
+    ).toBe(200);
   });
   it('sends each meal reminder once, saying only which meal', async () => {
     await add({ morning: null, meals: { lunch: '12:30', dinner: '19:00' } });

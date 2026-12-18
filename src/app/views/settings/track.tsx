@@ -31,8 +31,12 @@ const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
 ];
 export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
-  { k: 'meals', t: 'Tick meals', d: 'Tick each meal from your plan, or log what you had' },
-  { k: 'mfp', t: 'MyFitnessPal totals', d: 'Enter the day’s totals once a day; that is what counts' },
+  { k: 'meals', t: 'Tick it’s done', d: 'Tick each meal from your plan, or log what you had' },
+  {
+    k: 'mfp',
+    t: 'Track macros',
+    d: 'Calories, protein, carbs and fat for the day or meal by meal, from MyFitnessPal or any tracker',
+  },
 ];
 
 /** One switch row in a list. */

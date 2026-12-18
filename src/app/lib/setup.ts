@@ -256,9 +256,8 @@ export function buildPlan(a: SetupAnswers): Cfg {
       weekdays: built.weekdays,
       from: wkStart(today()),
       cadence: DEFAULT_CADENCE,
-      ...(tra.glutes ? { glutes: true as const } : {}),
     };
-    // Version 2 for Full body 1 or Extra glute work, as exerciseplan.ts saves (an older app keeps it read-only).
+    // Version 2 for Full body 1, as exerciseplan.ts saves (an older app keeps it read-only).
     c.exercise = { v: planVersion({ split }), split };
   }
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);

@@ -857,7 +857,7 @@ export function logRoute(cfg: Cfg): 'sheet' | 'mfp' | null {
  * One "log what you ate" for Eat and Today's + menu. With a meal (`slot`) it is the meal sheet's "I had something
  * else" (changes/meals.ts saveAte): the meal counts as had, with what was typed; anything already logged for that meal
  * is replaced and returned as `replaced`, so the UI can say so. With no meal it is Eat's "Add food" (addFood), under
- * "Anything else". In MyFitnessPal mode it refuses with 'mfp-mode': there the day's totals are what count, so the UI
+ * "Anything else". Tracking macros, a day with its totals entered refuses with 'mfp-mode' (the totals are what count), so the UI
  * should open the totals sheet instead. Use suggestSlot() for the meal to offer first.
  */
 export function logAte(
@@ -872,7 +872,8 @@ export function logAte(
   if (!cleanDate(d)) return refused('bad-date', 'Pick a day');
   const food = cfg.settings.track.food;
   if (food === 'off') return refused('food-off', 'Food tracking is off');
-  if (food === 'mfp') return refused('mfp-mode', "Enter the day's MyFitnessPal totals instead");
+  // Track macros (18 Dec): meal by meal is allowed; a day with its totals entered counts those, so it asks for them.
+  if (food === 'mfp' && dayOf(d)?.mfp) return refused('mfp-mode', "This day's totals are entered: change them instead");
   const bad = [
     numProblem(o.p, MAX_P),
     numProblem(o.kcal, MAX_KCAL),

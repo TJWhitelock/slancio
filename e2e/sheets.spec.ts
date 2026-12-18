@@ -919,7 +919,7 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await page.getByRole('button', { name: /^Habits/ }).click();
   await page.getByRole('button', { name: 'Add a habit' }).click();
   // The habit's note became its moment (ranked list 9, 17 Dec, the owner's mockup wording).
-  await expect(sheet(page).getByLabel('When will you do it? (optional)', { exact: true })).toBeVisible();
+  await expect(sheet(page).getByLabel('When will you do it? (optional)', { exact: true })).toHaveCount(0);
   await page.context().close();
 });
 

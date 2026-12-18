@@ -741,12 +741,17 @@ describe('logging what you ate', () => {
     expect(cfg()).toEqual(before);
     expect(readDay(MON).meals?.breakfast?.n).toBe('Eggs on toast');
   });
-  it('refuses with food off, sends MyFitnessPal mode to the totals, and checks what was typed', () => {
+  it('refuses with food off, sends a day with its macro totals to them, and checks what was typed', () => {
     useDocs({}, (c) => {
       c.settings.track.food = 'off';
     });
     expect(logAte(plan(), dayOf, MON, { n: 'Soup', p: 10 })).toMatchObject({ ok: false, reason: 'food-off' });
+    // Track macros (18 Dec): meal by meal is fine; a day with its totals entered asks for those instead.
     useDocs({}, (c) => {
+      c.settings.track.food = 'mfp';
+    });
+    expect(logAte(plan(), dayOf, MON, { n: 'Soup', p: 10, kcal: 300, slot: 'lunch' })).toMatchObject({ ok: true });
+    useDocs({ [MON]: { mfp: { kcal: 1800, p: 90 } } as Day }, (c) => {
       c.settings.track.food = 'mfp';
     });
     expect(logAte(plan(), dayOf, MON, { n: 'Soup', p: 10 })).toMatchObject({ ok: false, reason: 'mfp-mode' });

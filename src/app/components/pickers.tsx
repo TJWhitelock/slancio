@@ -88,6 +88,21 @@ function Wheel(p: {
     el.dataset.drawn = '1';
     clearTimeout(timer.current);
     timer.current = setTimeout(() => (moving.current = false), smooth ? 400 : 50);
+    // A wheel in a sheet's step can be drawn before the step is laid out, when it can't scroll yet: try again over the
+    // next frames until it sits on its value (review, 18 Dec: an hours wheel opened one row off).
+    if (smooth) return undefined;
+    let tries = 0,
+      raf = 0;
+    const settle = (): void => {
+      if (Math.round(el.scrollTop / ROW) === i || tries++ > 20) return;
+      moving.current = true;
+      el.scrollTop = i * ROW;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => (moving.current = false), 50);
+      raf = requestAnimationFrame(settle);
+    };
+    raf = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(raf);
   }, [i]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const go = (n: number): void => {
@@ -249,6 +264,115 @@ export function TimeField(p: {
         chip={p.chip}
         onClick={() => {
           pick.current = shown || startTime();
+          if (st.inSheet) setOpen(true);
+          else openSheet({ k: 'pick', id });
+        }}
+      />
+      {st.body ? createPortal(body('step'), st.body) : null}
+      {st.trail
+        ? createPortal(
+            <button type="button" className="btn text sm hb save" onClick={set}>
+              Set
+            </button>,
+            st.trail,
+          )
+        : null}
+    </>
+  );
+}
+
+/** A length of time as people say it: "45 min", "2 h", "1 h 30 min"; "Not set" for none. */
+export const durText = (mins: number): string => {
+  if (!(mins > 0)) return 'Not set';
+  const h = Math.floor(mins / 60),
+    m = mins % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+};
+/** Hours and minutes wheels for a length of time (owner, 18 Dec: as the sleep times, hours left and minutes right). */
+function DurationPick(p: { label: string; start: number; maxH: number; pick: { current: number } }): ReactNode {
+  const [v, setV] = useState(p.start),
+    box = useRef<HTMLDivElement>(null);
+  p.pick.current = v;
+  useEffect(() => {
+    const t = requestAnimationFrame(() => {
+      if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('.wheel')?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, []);
+  const h = Math.floor(v / 60),
+    m = v % 60,
+    hours = Array.from({ length: p.maxH + 1 }, (_, n) => n),
+    five = Array.from({ length: 12 }, (_, n) => n * 5),
+    mins = five.includes(m) ? five : [...five, m].sort((a, b) => a - b),
+    put = (hh: number, mm: number): void => setV(Math.min(p.maxH * 60, hh * 60 + mm));
+  return (
+    <div ref={box} className="pick timepick">
+      <div className="wheels dur" role="group" aria-label={`${p.label}: choose hours and minutes`}>
+        <Wheel label="Hours" first values={hours} value={h} page={3} show={String} onChange={(x) => put(x, m)} />
+        <span className="wsep" aria-hidden="true">
+          h
+        </span>
+        <Wheel label="Minutes" values={mins} value={m} page={3} onChange={(x) => put(h, x)} />
+        <span className="wsep" aria-hidden="true">
+          min
+        </span>
+      </div>
+    </div>
+  );
+}
+/**
+ * A length of time in minutes, picked on hours and minutes wheels (owner, 18 Dec: in place of typed hours and minutes
+ * boxes). The field shows "1 h 30 min", or "Not set"; Set hands it back (never more than `maxH` hours; 0 is not set).
+ * In a sheet the wheels are a second step; on a page they open in a sheet of their own.
+ */
+export function DurationField(p: {
+  label: string;
+  mins: number;
+  maxH: number;
+  /** Where the wheels start when nothing is set yet. */
+  start?: number;
+  /** It can be cleared again (handed back as 0). */
+  optional?: boolean;
+  onChange: (mins: number) => void;
+}): ReactNode {
+  const [open, setOpen] = useState(false),
+    id = useId(),
+    first = p.mins > 0 ? p.mins : (p.start ?? 30),
+    pick = useRef(first);
+  const st = useStep(open, p.label, () => setOpen(false));
+  const set = (): void => {
+    const v = pick.current;
+    if (v > 0 && v !== p.mins) p.onChange(v);
+    if (st.inSheet) setOpen(false);
+    else closeSheet();
+  };
+  const clear =
+    p.optional && p.mins > 0
+      ? (): void => {
+          p.onChange(0);
+          if (st.inSheet) setOpen(false);
+          else closeSheet();
+        }
+      : undefined;
+  const body = (key: string): ReactNode => (
+    <>
+      <DurationPick key={key} label={p.label} start={first} maxH={p.maxH} pick={pick} />
+      {clear ? (
+        <button type="button" className="btn text" onClick={clear}>
+          Clear
+        </button>
+      ) : null}
+    </>
+  );
+  usePagePick(id, st.inSheet ? null : { title: p.label, body: body('page'), set });
+  return (
+    <>
+      <FieldButton
+        label={p.label}
+        shown={durText(p.mins)}
+        dialog={!st.inSheet}
+        onClick={() => {
+          pick.current = first;
           if (st.inSheet) setOpen(true);
           else openSheet({ k: 'pick', id });
         }}
@@ -454,12 +578,14 @@ interface DateProps {
 }
 
 /** What a field on a page shows in its own sheet: the title, the picker, and Clear for an optional value. */
-interface PagePick {
+export interface PagePick {
   title: string;
   body: ReactNode;
   clear?: () => void;
   /** A picker that holds its choice until Set (the time wheels): Set in the header, which saves and closes. */
   set?: () => void;
+  /** The header button's word for `set` (Done for a list of ticks); Set by default. */
+  setLabel?: string;
 }
 /** The fields on a page, by id, so the sheet one opens can draw its picker. Each field keeps its entry up to date once
  *  drawn (not while drawing) and takes it away when it goes. */
@@ -487,7 +613,7 @@ export function PickSheet({ id }: { id: string }): ReactNode {
     <SheetPage
       title={p.title}
       cancel
-      {...(set ? { save: { l: 'Set', on: set } } : {})}
+      {...(set ? { save: { l: p.setLabel ?? 'Set', on: set } } : {})}
       {...(!set && clear
         ? {
             save: {
@@ -644,3 +770,88 @@ export function ChoiceField<T extends string>(p: {
     </>
   );
 }
+
+/** Ticks in a page field's own sheet: held until Done. "None" (when offered) clears the rest, and any tick clears it. */
+function TickList<T extends string>(p: {
+  label: string;
+  items: readonly { v: T; l: string }[];
+  none?: string;
+  start: T[] | null;
+  pick: { current: T[] | null };
+}): ReactNode {
+  const [v, setV] = useState<T[] | null>(p.start),
+    box = useRef<HTMLDivElement>(null);
+  p.pick.current = v;
+  useEffect(() => {
+    const t = requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus());
+    return () => cancelAnimationFrame(t);
+  }, []);
+  const row = (key: string, l: string, on: boolean, flip: () => void): ReactNode => (
+    <button key={key} type="button" role="checkbox" aria-checked={on} className={on ? 'on' : undefined} onClick={flip}>
+      {l}
+    </button>
+  );
+  return (
+    <div ref={box} className="pick choice ticklist" role="group" aria-label={p.label}>
+      <div className="optlist">
+        {p.none ? row('none', p.none, !!v && !v.length, () => setV([])) : null}
+        {p.items.map((x) => {
+          const on = !!v?.includes(x.v);
+          return row(x.v, x.l, on, () => setV(on ? (v ?? []).filter((y) => y !== x.v) : [...(v ?? []), x.v]));
+        })}
+      </div>
+    </div>
+  );
+}
+/**
+ * Several from a list (owner, 18 Dec: allergies as one row, picked from a list that scrolls). The field shows what is
+ * ticked ("Milk, Peanuts"), the `none` word for an empty choice, or "Choose" before anything is chosen (null). On a
+ * page the list opens in a sheet of its own, with Done.
+ */
+export function TickListField<T extends string>(p: {
+  label: string;
+  items: readonly { v: T; l: string }[];
+  /** An option that means none of them ("None"). */
+  none?: string;
+  value: T[] | null;
+  onChange: (v: T[]) => void;
+}): ReactNode {
+  const id = useId(),
+    pick = useRef<T[] | null>(p.value);
+  const set = (): void => {
+    const v = pick.current;
+    if (v) p.onChange(v);
+    closeSheet();
+  };
+  usePagePick(id, {
+    title: p.label,
+    body: <TickList key="page" label={p.label} items={p.items} none={p.none} start={p.value} pick={pick} />,
+    set,
+    setLabel: 'Done',
+  });
+  const shown =
+    p.value == null
+      ? 'Choose'
+      : p.value.length
+        ? p.items
+            .filter((x) => p.value?.includes(x.v))
+            .map((x) => x.l)
+            .join(', ')
+        : (p.none ?? 'None');
+  return (
+    <FieldButton
+      label={p.label}
+      shown={shown}
+      unset={p.value == null}
+      dialog
+      onClick={() => {
+        pick.current = p.value;
+        openSheet({ k: 'pick', id });
+      }}
+    />
+  );
+}
+
+/** A page's own sheet with any body (owner, 18 Dec: a study subject in set-up), opened with openSheet({ k: 'pick', id }):
+ *  Cancel, the title, and `set` (with `setLabel`) in the header. `set` closes it itself when it is done. */
+export const usePageSheet = (id: string, pick: PagePick | null): void => usePagePick(id, pick);

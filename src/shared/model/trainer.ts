@@ -21,7 +21,6 @@ import {
   SPLIT_KEYS,
   SPLITS as PREBUILT,
   type SplitKey,
-  splitSets,
   splitsForDays,
   splitForDays,
 } from './splits.ts';
@@ -41,8 +40,6 @@ export interface Answers {
   place: Place;
   /** Words for things to avoid ("lunges", "overhead"), matched against exercise names. Lower case. */
   avoid: string[];
-  /** "Extra glute work" (16 Dec): a switch on any split, within the set caps (splits.ts addGlutes). */
-  glutes?: boolean;
 }
 
 /** What skipping a day costs and how often each muscle is trained, for each split (exercise research §1.8, in its
@@ -146,7 +143,6 @@ export function cleanAnswers(raw: unknown): Answers {
     aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : DEFAULTS.aim,
     place: r.place === 'home' ? 'home' : 'gym',
     avoid,
-    ...(r.glutes === true ? { glutes: true } : {}),
   };
 }
 
@@ -431,24 +427,10 @@ export function programmeFor(answers: Answers): { template: Choice; name: string
   return { template: extra ? { id, lifts, cardio: extra } : { id, lifts }, name, reason };
 }
 
+/** The builder's options from the answers. */
+const opts = (a: Answers): BuildOpts => ({ aim: a.aim, level: a.level, place: a.place });
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */
-/** The builder's options from the answers. */
-const opts = (a: Answers): BuildOpts => ({
-  aim: a.aim,
-  level: a.level,
-  place: a.place,
-  ...(a.glutes ? { glutes: true } : {}),
-});
-/**
- * The switch's fact for a split (16 Dec): the glutes' hard sets a week as it is, and whether "Extra glute work" adds any.
- * It adds nothing where the split already gives them about the most for the level, or the sessions are full.
- */
-export function gluteSets(id: SplitKey, a: Answers): { sets: number; adds: boolean } {
-  const off = splitSets(id, { ...opts(a), glutes: false }).glutes,
-    on = splitSets(id, { ...opts(a), glutes: true }).glutes;
-  return { sets: Math.round(a.glutes ? on : off), adds: on > off };
-}
 export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>): string {
   const b = SET_BANDS[a.level];
   return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week at your level, whichever you pick.`;

@@ -34,6 +34,10 @@
 // - 16: units (Settings → Units, 16 Dec).
 // - 17: the calorie calculator's kept answers (`calc`, 17 Dec).
 // - 18: the month and year of birth (`born`, 17 Dec), from About you.
+// - 19: Hide numbers (`hideNumbers`, 17 Dec). 20: paused study plans (`pausedPlans`, 17 Dec).
+// - 21: monthly study targets (`studyMonth`, 18 Dec). The plan itself stays weekly with the month's weekly share, so an
+//   older app plans it the same; only the month figure is carried.
+// - 22: tracking macros meal by meal (`macroBy`, 18 Dec), dated: an older app logs by the day's total.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -64,7 +68,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 20;
+export const FMT = 22;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -83,7 +87,9 @@ export const FMT_I = 1,
   FMT_CALC = 17,
   FMT_BORN = 18,
   FMT_HIDENUM = 19,
-  FMT_PAUSE = 20;
+  FMT_PAUSE = 20,
+  FMT_MONTH = 21,
+  FMT_MACRO = 22;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -140,6 +146,8 @@ export const OWNED: readonly Owned[] = [
   set('hideNumbers', FMT_HIDENUM),
   // Paused study plans (17 Dec), dated as the plans are: an older app keeps them when it saves.
   set('pausedPlans', FMT_PAUSE, { dated: true }),
+  set('studyMonth', FMT_MONTH, { dated: true }),
+  set('macroBy', FMT_MACRO, { dated: true, ledger: 'macro' }),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and

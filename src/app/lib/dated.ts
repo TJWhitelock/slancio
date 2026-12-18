@@ -40,6 +40,7 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
+import { macroBy } from './macroby.ts';
 import { areaOn, needsSetup } from './areas.ts';
 import { plannerBlock } from './setup.ts';
 import {
@@ -48,6 +49,7 @@ import {
   ledgerDay,
   ledgerExam,
   ledgerExamRef,
+  ledgerMacro,
   ledgerNames,
   ledgerTargets,
   ledgerWeek,
@@ -194,6 +196,8 @@ type DayTargets = {
   fat: number;
   fibre: number;
   track: Track;
+  /** Macros tracked meal by meal that day (18 Dec; frozen in the ledger's own `macro` part). */
+  byMeal: boolean;
   /** The weekly brisk minutes and whether Today shows the brisk figure (I-int r2 #1). */
   brisk: number;
   showBrisk: boolean;
@@ -210,6 +214,7 @@ export function dayTargets(d: string): DayTargets {
       fat: row[3] ?? 0,
       fibre: row[4] ?? 0,
       track: fromBits(row[5] ?? 0),
+      byMeal: ledgerMacro(cfg(), d) === true,
       brisk: row[6] ?? 0,
       showBrisk: row[7] === 1,
     };
@@ -222,6 +227,7 @@ export function dayTargets(d: string): DayTargets {
     fat: s.fat,
     fibre: s.fibre,
     track: s.track,
+    byMeal: s.track.food === 'mfp' && s.macroBy === 'meal',
     brisk: s.brisk,
     showBrisk: s.show.brisk !== false,
   };
@@ -420,6 +426,8 @@ export function dayCounts(d: string): DayCounts {
       habits,
       done: sched.done + meals.done + habits.done,
       total: sched.total + meals.total + habits.total,
+      // Macros logged meal by meal that day, as frozen (18 Dec), for how the day's food reads.
+      ...(dayTargets(d).byMeal && !readDay(d).mfp ? { byMeal: true } : {}),
     };
   }
   const rec = readDay(d),
@@ -508,11 +516,13 @@ export function dayCounts(d: string): DayCounts {
       if (rec.w) habits.done++;
     }
   }
-  if (tr.food === 'mfp') {
+  // Tracking macros meal by meal (18 Dec) counts the meals, as ticking them does.
+  const byMeal = tr.food === 'mfp' && macroBy(d) === 'meal';
+  if (tr.food === 'mfp' && !byMeal) {
     const inn = totalsIn(rec.mfp);
     if (!rec.off || inn) meals.total++;
     if (inn) meals.done++;
-  } else if (tr.food === 'meals' && !wait('diet'))
+  } else if ((tr.food === 'meals' || byMeal) && !wait('diet'))
     for (const sl of SLOTS) {
       if (!rec.off) meals.total++;
       if (rec.meals?.[sl]?.done) {
@@ -527,6 +537,7 @@ export function dayCounts(d: string): DayCounts {
     habits,
     done: sched.done + meals.done + habits.done,
     total: sched.total + meals.total + habits.total,
+    ...(byMeal ? { byMeal: true } : {}),
   };
 }
 /** plan.ts onPlan (frozen in the ledger for a compacted day). */
@@ -876,7 +887,7 @@ export function timeline(d: string): Item[] {
   }
   timed.sort((p, q) => p.t.localeCompare(q.t));
   let rows = timed;
-  if (tr.food === 'meals') {
+  if (tr.food === 'meals' || (tr.food === 'mfp' && macroBy(d) === 'meal')) {
     // Meals by part of the day (Phase L3 with L6's windows): in order among the timed rows, never at a clock time
     // of their own; a meal ticked sits at the time it was had.
     const w = windowsFor(c, b.base),
@@ -1168,6 +1179,7 @@ export function ledgerJudge(now: string = today()): Judge {
       return [e.exam, e.taper ? 1 : 0];
     },
     examRef: examRefOfPlan,
+    macro: (d: string) => (dayTargets(d).byMeal ? 1 : 0),
     week(ws: string): number[] {
       const w = weekStats(ws),
         t = weekTargetsOf(ws);

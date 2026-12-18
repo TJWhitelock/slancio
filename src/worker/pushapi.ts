@@ -10,6 +10,7 @@
 // apps): kept as it was.
 // discreet (phase 4.2) went on 17 Dec: an older app may still send it, and it is ignored.
 // study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off. Left out: kept.
+// habits (18 Dec): habit key → "HH:MM", "if not done by" (at most 12); left out (older apps): kept.
 // weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day. Left out: kept.
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …] }        the person's plan schedule, replaced whole
 // items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
@@ -35,6 +36,8 @@ import {
   isPushEndpoint,
   isStudy,
   cleanMeals,
+  cleanHabitTimes,
+  AT_HABITS,
   readMap,
   isTz,
   type PushEnv,
@@ -81,6 +84,7 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
         (((x[1] === 'w' || x[1] === 'y' || x[1] === 'q' || x[1] === 'u') &&
           typeof x[0] === 'string' &&
           AT_WORK.test(x[0])) ||
+          (x[1] === 'h' && typeof x[0] === 'string' && AT_HABITS.test(x[0])) ||
           ((x[1] === 'x' || x[1] === 'o' || x[1] === 'g') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
     )
   )
@@ -194,6 +198,7 @@ export async function handlePush(
               paused: row.paused === '1',
               weigh: row.weigh === '1',
               study: isStudy(row.study) ? Number(row.study) : null,
+              habits: cleanHabitTimes(readMap(row.habits)) ?? {},
             }
           : { sub: null },
       ),
@@ -227,12 +232,14 @@ export async function handlePush(
     work = v.work === undefined ? null : v.work,
     paused = v.paused,
     weigh = v.weigh,
-    study = v.study;
+    study = v.study,
+    habits = cleanHabitTimes(v.habits);
   if (
     (paused !== undefined && typeof paused !== 'boolean') ||
     (weigh !== undefined && typeof weigh !== 'boolean') ||
     (study !== undefined && study !== null && study !== 0 && study !== 10) ||
     !meals ||
+    !habits ||
     !isFriends(friends) ||
     (work !== null && !isLead(work)) ||
     !isObj(keys) ||
@@ -244,6 +251,7 @@ export async function handlePush(
     (v.morning === null &&
       v.evening === null &&
       Object.keys(meals).length === 0 &&
+      Object.keys(habits).length === 0 &&
       friends === '' &&
       work === null &&
       (study === undefined || study === null))
@@ -261,8 +269,8 @@ export async function handlePush(
   // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
   await db
     .prepare(
-      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused, weigh, study)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused, weigh, study, habits)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
          morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, friends = excluded.friends,
@@ -270,6 +278,8 @@ export async function handlePush(
          paused = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.paused ELSE excluded.paused END,
          weigh = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.weigh ELSE excluded.weigh END,
          study = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.study ELSE excluded.study END,
+         habits = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.habits ELSE excluded.habits END,
+         habits_sent = CASE WHEN push.user = excluded.user THEN push.habits_sent ELSE NULL END,
          y_sent = CASE WHEN push.user = excluded.user THEN push.y_sent ELSE NULL END,
          w_sent = CASE WHEN push.user = excluded.user THEN push.w_sent ELSE NULL END,
          t = excluded.t,
@@ -294,10 +304,12 @@ export async function handlePush(
       paused === true ? '1' : null,
       weigh === true ? '1' : null,
       study === 0 || study === 10 ? String(study) : null,
+      JSON.stringify(habits),
       // Left out (an older app): keep what this phone had.
       paused === undefined ? 1 : 0,
       weigh === undefined ? 1 : 0,
       study === undefined ? 1 : 0,
+      v.habits === undefined ? 1 : 0,
     )
     .run();
   return { res: json(200, { ok: true }) };

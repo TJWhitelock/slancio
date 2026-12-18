@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { pickBorn, pickTime } from './pick.ts';
+import { addSubject, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -298,7 +298,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await expect(page.locator('.eathero .hsub')).toContainText(/of \d+ kcal/);
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await page.getByLabel('MyFitnessPal totals').check();
+  await page.getByLabel('Track macros').check();
   await toTab(page, 'Nutrition');
   // An empty week in this mode has no "See meal ideas" (r1b #2), and no example (14 Dec).
   await expect(page.locator('#app .sample')).toHaveCount(0);
@@ -306,14 +306,14 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   // Totals with calories only: protein is "not entered", not 0 (r1b #1)...
   const sheet = page.locator('#sheet'),
     hero = page.locator('.eathero');
-  await page.getByRole('button', { name: 'Enter MyFitnessPal totals' }).click();
+  await page.getByRole('button', { name: 'Enter today’s totals' }).click();
   await sheet.getByLabel('Calories', { exact: true }).fill('1500');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Protein not entered');
   await expect(hero.locator('.herobar')).toHaveCount(0);
   await expect(hero).toContainText('1500 of');
   // ...and with protein only, calories are.
-  await page.getByRole('button', { name: 'Update MyFitnessPal totals' }).click();
+  await page.getByRole('button', { name: 'Change today’s totals' }).click();
   await sheet.getByLabel('Calories', { exact: true }).fill('');
   await sheet.getByLabel('Protein (g)').fill('90');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
@@ -440,20 +440,24 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
     page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n, exact: true }).click();
   await setupFlow(page, {
     exercise: async () => {
-      await pick('Workouts a week', '3');
-      await pick('Where do you train?', 'Both');
-      await pick('Experience', 'Some');
-      await pick('What you want from training', 'General fitness');
+      const what = page.getByRole('group', { name: 'What do you want to plan?' });
+      await what.getByRole('button', { name: 'Gym' }).click();
+      await what.getByRole('button', { name: 'Cardio' }).click();
+      await pickChoice(page, 'Workouts a week', '3');
+      await pickChoice(page, 'Where', 'Both');
+      await pickChoice(page, 'Experience', 'Some');
+      await pickChoice(page, 'Aim', 'General fitness');
       await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
-      await pick('Track a daily step goal?', 'Yes');
-      await pick('Steps a day', '10,000');
+      await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
+      await pickChoice(page, 'Sessions a week', '2');
+      await pickChoice(page, 'Session length', '45 min');
       await fits('Exercise');
     },
     nutrition: async () => {
       await pick('What do you eat?', 'Pescatarian');
-      await page.getByRole('button', { name: 'None', exact: true }).click();
-      await pick('How do you log food?', 'MyFitnessPal');
-      await pick('Daily targets', 'Work them out');
+      await pickTicks(page, 'Allergies', ['None']);
+      await logFood(page, 'Track macros');
+      await pick('A daily goal for calories and protein', 'Work them out for me');
       // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
       await expect(page.getByLabel('Age')).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
@@ -467,10 +471,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await fits('Nutrition');
     },
     study: async () => {
-      await page.getByLabel('What are you studying for?').fill('Professional Certificate');
-      await pick('Target', 'Daily');
-      await page.getByLabel('Minutes a study day').fill('45');
-      await page.getByRole('group', { name: 'Days you study' }).getByRole('button', { name: /^Mon/ }).click();
+      await addSubject(page, 'Professional Certificate', 'Day', 0, 45, { days: 'Weekdays' });
       await fits('Study');
     },
     week: async () => {
