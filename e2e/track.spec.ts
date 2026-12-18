@@ -141,17 +141,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await page.getByLabel('Tick it’s done').check();
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('heading', { name: /^Meals/ })).toBeVisible();
-  // Totals already entered for the day can still be changed or cleared after switching to meals...
-  const upd = page.getByRole('button', { name: 'Change today’s totals' });
-  await expect(upd).toHaveCount(1);
-  await upd.click();
-  await page.locator('#sheet').getByRole('button', { name: 'Clear totals' }).click();
-  // Clearing can be undone.
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(upd).toHaveCount(1);
-  await upd.click();
-  await page.locator('#sheet').getByRole('button', { name: 'Clear totals' }).click();
-  // ...and with none entered, the button is gone in tick-meals mode.
+  // Tick it's done shows no macros (18 Dec), so no totals either, even ones entered earlier that day.
   await expect(page.getByRole('button', { name: /today’s totals/i })).toHaveCount(0);
   await page.context().close();
 });

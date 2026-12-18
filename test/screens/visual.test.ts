@@ -610,7 +610,6 @@ describe('redesign F: Settings and where features live', () => {
       'views/settings/meals.tsx',
       'views/settings/workouts.tsx',
       'views/settings/mealplan.tsx',
-      'views/settings/programme.tsx',
       'views/settings/targets.tsx',
       'components/PlanLength.tsx',
     ]) {
@@ -639,7 +638,8 @@ describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
     // Study's hero is the timer (one card for each of its two states, never both).
     expect(heroes(src('components/StudyTimer.tsx'))).toBe(2);
     expect(src('views/Study.tsx')).not.toMatch(/className="card\b/);
-    expect(heroes(src('views/Food.tsx'))).toBe(1);
+    // Two forms of the one hero (18 Dec): protein with Track macros, meals ticked with "Tick it's done"; never both.
+    expect(heroes(src('views/Food.tsx'))).toBe(2);
     // Phase L1: Progress is no longer a tab; its charts are pages (Trends) and sections, with no hero.
     expect(heroes(src('views/Progress.tsx'))).toBe(0);
     expect(heroes(src('views/Week.tsx'))).toBe(0);

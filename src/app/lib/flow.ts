@@ -332,7 +332,7 @@ export const dietDraft = (): DietDraft => ({
   weight: null,
   day: null,
   // Started from the workouts and cardio a week Exercise's set-up gave (17 Dec); asked when unknown.
-  sessions: areaOn('exercise') && cfg().settings.lifts > 0 ? sessionsOf(cfg().settings.lifts + cardioNow()) : null,
+  sessions: planSessions()?.s ?? null,
   aim: null,
   kcal: null,
   protein: null,
@@ -576,6 +576,13 @@ function saveExercise(d: ExDraft): Outcome {
 /** The calculator's result for the answers so far, from the sex given in About you; null until it can work it out. */
 /** Cardio sessions a week in the exercise plan, if any. */
 const cardioNow = (): number => exerciseOf(cfg()).plan?.cardio?.perWeek ?? 0;
+/** Exercise sessions a week from the Exercise step (owner, 18 Dec: the calculator never asks again what Exercise
+ *  answered): gym workouts and cardio sessions, or null when Exercise isn't planned. */
+export function planSessions(): { n: number; s: Sessions } | null {
+  if (!areaOn('exercise') || needsSetup('exercise')) return null;
+  const n = Math.max(0, cfg().settings.lifts) + cardioNow();
+  return n > 0 ? { n, s: sessionsOf(n) } : null;
+}
 /** Whether the person lifts weights, for protein: workouts a week in the plan (Exercise is set up first). */
 export const liftsNow = (): boolean => areaOn('exercise') && cfg().settings.lifts > 0;
 export function calcResult(d: DietDraft): Suggested | null {
@@ -599,6 +606,8 @@ export function dietProblem(d: DietDraft): string | null {
   // Never skipped quietly: suggestions would offer what someone is allergic to.
   if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) return IDEAS_READ_ONLY;
   if (!d.food) return 'Choose how you’ll log food';
+  // "Tick it's done" asks nothing about calories or protein (owner, 18 Dec).
+  if (d.food === 'meals') return d.weigh ? null : 'Choose how often you weigh in';
   if (!d.targets) return 'Choose a calorie and protein goal, or No goal';
   if (d.targets === 'own' && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
     return 'Enter your calories and protein';
@@ -623,7 +632,9 @@ export function dietProblem(d: DietDraft): string | null {
   if (!d.weigh) return 'Choose how often you weigh in';
   return null;
 }
-function saveDiet(d: DietDraft): Outcome {
+function saveDiet(d0: DietDraft): Outcome {
+  // "Tick it's done" (owner, 18 Dec): no calorie or protein goal is kept.
+  const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0;
   const base = answersNow(),
     r = d.targets === 'calc' ? calcResult(d) : null,
     t =

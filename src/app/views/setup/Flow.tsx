@@ -170,6 +170,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             label="Experience"
             items={[
               { v: 'new', l: 'New' },
+              { v: 'back', l: 'Back after a break, or 65+' },
               { v: 'some', l: 'Some' },
               { v: 'experienced', l: 'Lots' },
             ]}
@@ -319,14 +320,11 @@ function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }
   );
 }
 
-/** How food is logged (owner, 18 Dec): "Tick it's done" or "Track macros", each a card that says what it means. */
+/** How food is logged (owner, 18 Dec): "Tick it's done" or "Track macros", a plain two-way choice with one line on the
+ *  one picked (16:14: the cards didn't look like a choice). */
 const FOOD_LOG: { v: 'meals' | 'mfp'; t: string; d: string }[] = [
-  { v: 'meals', t: 'Tick it’s done', d: 'Your planned meals show each day. Tap one when you’ve eaten it.' },
-  {
-    v: 'mfp',
-    t: 'Track macros',
-    d: 'Enter calories, protein, carbs and fat for the day or meal by meal, or copy them from MyFitnessPal or another tracker.',
-  },
+  { v: 'meals', t: 'Tick it’s done', d: 'Tick each meal when you’ve had it.' },
+  { v: 'mfp', t: 'Track macros', d: 'Calories and protein, by the day or meal by meal.' },
 ];
 function FoodLog({
   value,
@@ -335,52 +333,28 @@ function FoodLog({
   value: 'meals' | 'mfp' | null;
   onPick: (v: 'meals' | 'mfp') => void;
 }): ReactNode {
+  const said = FOOD_LOG.find((x) => x.v === value);
   return (
-    <div className="fsec">
-      <h2 className="over" id="fl-food">
-        How you’ll log food
-      </h2>
-      <div className="foodlog" role="radiogroup" aria-labelledby="fl-food">
-        {FOOD_LOG.map((x) => {
-          const on = value === x.v;
-          return (
-            <button
-              key={x.v}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              className={`fcard${on ? ' on' : ''}`}
-              onClick={() => onPick(x.v)}
-            >
-              <span className="what">{x.t}</span>
-              <small>{x.d}</small>
-              {x.v === 'meals' ? (
-                <span className="fpeek" aria-hidden="true">
-                  <span>
-                    <i className="done" />
-                    Breakfast · 18 g protein
-                  </span>
-                  <span>
-                    <i />
-                    Lunch
-                  </span>
-                  <span>
-                    <i />
-                    Dinner
-                  </span>
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <Grp title="How you’ll log food">
+      <Seg
+        label="How you’ll log food"
+        items={FOOD_LOG.map((x) => ({ v: x.v, l: x.t }))}
+        value={value}
+        onPick={(v: 'meals' | 'mfp') => onPick(v)}
+      />
+      {said ? <small className="fhint">{said.d}</small> : null}
+    </Grp>
   );
 }
 
 function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
-  const al = d.allergens,
+  const fromPlan = F.planSessions(),
+    al = d.allergens,
     r = d.targets === 'calc' ? F.calcResult(d) : null;
+  // The Exercise step's sessions are the calculator's (a Back to Exercise and a change there follows through).
+  useEffect(() => {
+    if (fromPlan && d.sessions !== fromPlan.s) set({ ...d, sessions: fromPlan.s });
+  }, [fromPlan, d, set]);
   return (
     <>
       <Grp title="Food">
@@ -400,45 +374,47 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           onChange={(v: Allergen[]) => set({ ...d, allergens: v })}
         />
       </Grp>
-      {/* How food is logged (owner, 18 Dec): each choice says what it means day to day, with a peek at Meals today. */}
       <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
-      <Grp title="Calories and protein">
-        <Seg
-          label="A daily goal for calories and protein"
-          wrap
-          items={[
-            { v: 'calc', l: 'Work them out for me' },
-            { v: 'own', l: 'I know my numbers' },
-            { v: 'none', l: 'No goal' },
-          ]}
-          value={d.targets}
-          onPick={(v: 'calc' | 'own' | 'none') => set({ ...d, targets: v })}
-        />
-        {d.targets === 'own' ? (
-          <>
-            <Num
-              label="Calories"
-              value={d.kcal ?? 0}
-              blank
-              onChange={(v) => set({ ...d, kcal: Math.round(v) })}
-              max={20000}
-              invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex) === 'stop' && (d.kcal ?? 0) >= 100}
-              describedBy="fl-kcal-floor"
-            />
-            <Num
-              label="Protein (g)"
-              value={d.protein ?? 0}
-              blank
-              onChange={(v) => set({ ...d, protein: Math.round(v) })}
-              max={1000}
-            />
-          </>
-        ) : null}
-      </Grp>
-      {d.targets === 'own' && d.kcal ? (
+      {/* Calories and protein only with Track macros (owner, 18 Dec): "Tick it's done" weighs nothing. */}
+      {d.food !== 'mfp' ? null : (
+        <Grp title="Calories and protein">
+          <Seg
+            label="A daily goal for calories and protein"
+            wrap
+            items={[
+              { v: 'calc', l: 'Work them out for me' },
+              { v: 'own', l: 'I know my numbers' },
+              { v: 'none', l: 'No goal' },
+            ]}
+            value={d.targets}
+            onPick={(v: 'calc' | 'own' | 'none') => set({ ...d, targets: v })}
+          />
+          {d.targets === 'own' ? (
+            <>
+              <Num
+                label="Calories"
+                value={d.kcal ?? 0}
+                blank
+                onChange={(v) => set({ ...d, kcal: Math.round(v) })}
+                max={20000}
+                invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex) === 'stop' && (d.kcal ?? 0) >= 100}
+                describedBy="fl-kcal-floor"
+              />
+              <Num
+                label="Protein (g)"
+                value={d.protein ?? 0}
+                blank
+                onChange={(v) => set({ ...d, protein: Math.round(v) })}
+                max={1000}
+              />
+            </>
+          ) : null}
+        </Grp>
+      )}
+      {d.food === 'mfp' && d.targets === 'own' && d.kcal ? (
         <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="fl-kcal-floor" />
       ) : null}
-      {d.targets === 'calc' ? (
+      {d.food === 'mfp' && d.targets === 'calc' ? (
         <>
           <Grp title="You">
             {/* Born comes from About you (17 Dec); asked here only for a plan made before it was asked. */}
@@ -458,13 +434,27 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
               value={d.day}
               onPick={(v) => set({ ...d, day: v })}
             />
-            <Seg
-              label="Exercise sessions a week"
-              wrap
-              items={SESSIONS.map((x) => ({ v: x.v as Sessions, l: x.l }))}
-              value={d.sessions}
-              onPick={(v) => set({ ...d, sessions: v })}
-            />
+            {/* From the Exercise step (owner, 18 Dec): never asked again what Exercise answered. */}
+            {fromPlan ? (
+              <div className="list group">
+                <div className="row">
+                  <span className="lbl">
+                    <span className="what">Exercise</span>
+                    <small>
+                      {fromPlan.n} {fromPlan.n === 1 ? 'session' : 'sessions'} a week, from your plan
+                    </small>
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <Seg
+                label="Exercise sessions a week"
+                wrap
+                items={SESSIONS.map((x) => ({ v: x.v as Sessions, l: x.l }))}
+                value={d.sessions}
+                onPick={(v) => set({ ...d, sessions: v })}
+              />
+            )}
           </Grp>
           <Grp title="Aim">
             <Seg
@@ -827,7 +817,10 @@ function summary(area: SetupArea): string {
   const s = cfg().settings;
   if (area === 'exercise') {
     const id = exerciseOf(cfg()).plan?.split?.id;
-    return `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · ${id && id !== 'own' ? SPLITS[id].name : 'Your own'}`;
+    // A ready-made split's name says its days ("Full body, 3 days").
+    return id && id !== 'own'
+      ? SPLITS[id].name
+      : `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · Your own`;
   }
   if (area === 'diet') {
     // A target under the floor is kept but not in use (calorie floors, 17 Dec), so it isn't shown as one.

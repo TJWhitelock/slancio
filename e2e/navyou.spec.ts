@@ -10,7 +10,7 @@ async function open(
   browser: Browser,
   baseURL: string,
   user: string,
-  o: { w?: number; h?: number; dark?: boolean; still?: boolean } = {},
+  o: { w?: number; h?: number; dark?: boolean; still?: boolean; food?: 'meals' | 'mfp' } = {},
 ): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: o.w ?? 390, height: o.h ?? 844 },
@@ -28,7 +28,7 @@ async function open(
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     });
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(t));
+    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(t, o.food));
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -145,7 +145,8 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'navyou@example.com');
+  // Track macros (18 Dec): the Protein figure is theirs.
+  const page = await open(browser, baseURL, 'navyou@example.com', { food: 'mfp' });
   await tab(page, 'You').click();
   await expect.poll(() => hash(page)).toBe('#you');
   await expect(page.locator('#app.v-you')).toBeVisible();

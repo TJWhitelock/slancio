@@ -95,7 +95,7 @@ describe('the calculator', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'meals' as const,
+      food: 'mfp' as const,
       targets: 'calc' as const,
       height: 165,
       weight: 62,

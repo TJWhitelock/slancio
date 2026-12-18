@@ -746,6 +746,9 @@ const ideaDay = (d: string): boolean => d >= today() && d <= addD(today(), 6);
  * logged. Tapping it opens its sheet, to log what you had (in MyFitnessPal mode, the day's totals). Nothing is ever
  * logged by the row itself, and a shuffle only changes the idea. Also used on Eat.
  */
+/** A ticked meal with no macros shown (18 Dec, "Tick it's done"): what it was, or that it was eaten out. */
+const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating out' : m.n);
+
 export function MealRow(p: {
   slot: Slot;
   d: string;
@@ -768,6 +771,8 @@ export function MealRow(p: {
     past = p.d < today(),
     // Calories as the day tracked them, not as the plan is now (I-int r3).
     kcal = trackingOn(p.d).kcal,
+    // With "Tick it's done" (18 Dec) a meal is its name and a tick: no macros.
+    macros = trackingOn(p.d).food === 'mfp',
     shuffle = !logged && !p.readOnly && !!idea && !idea.out && ideaDay(p.d),
     // Tracking macros (18 Dec): the day's totals, unless today is logged meal by meal.
     open = (): void =>
@@ -777,11 +782,13 @@ export function MealRow(p: {
   const sub = logged
     ? line(
         when ? when.label : name,
-        logged.out || logged.nomac
-          ? 'no macros entered'
-          : logged.nokcal
-            ? `${logged.p} g protein${kcal ? ' · kcal not known' : ''}`
-            : `${kcal ? `${logged.kcal} kcal · ` : ''}${logged.p} g protein`,
+        !macros
+          ? macrosFree(logged)
+          : logged.out || logged.nomac
+            ? 'no macros entered'
+            : logged.nokcal
+              ? `${logged.p} g protein${kcal ? ' · kcal not known' : ''}`
+              : `${kcal ? `${logged.kcal} kcal · ` : ''}${logged.p} g protein`,
       )
     : past
       ? when
@@ -791,7 +798,7 @@ export function MealRow(p: {
         ? idea.out
           ? 'Eating out'
           : // Each meal says its protein (combined review, 14 Dec), the measure Nutrition counts.
-            line(idea.n, idea.note, idea.p > 0 ? `${idea.p} g protein` : '')
+            line(idea.n, idea.note, macros && idea.p > 0 ? `${idea.p} g protein` : '')
         : // Meal suggestions off (Phase L6): only "not logged", with no idea and no "nothing fits".
           'quiet' in r
           ? undefined

@@ -130,8 +130,10 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   // workouts and saves.
   await whatIShare(b);
   const s = sheet(b);
-  for (const n of ['Finished workouts', 'Top sets', 'Hit the week’s target', 'Protein target hit'])
+  for (const n of ['Finished workouts', 'Top sets', 'Hit the week’s target'])
     await expect(s.getByRole('switch', { name: n })).toHaveAttribute('aria-checked', 'false');
+  // Tick it's done (18 Dec): no protein target to share.
+  await expect(s.getByRole('switch', { name: 'Protein target hit' })).toHaveCount(0);
   await s.getByRole('switch', { name: 'Finished workouts' }).click();
   await expect(s.getByRole('switch', { name: 'Finished workouts' })).toHaveAttribute('aria-checked', 'true');
   await expect(s.getByText('Never shared')).toBeVisible();
@@ -207,13 +209,7 @@ test('at 320px in dark: What I share, a profile with its week, and Friends’ li
   await follow(c, d, 'sh_jo', 'Jo', 'Kim');
   await whatIShare(d);
   // Every switch starts off (ranked list 12): finished workouts and the week's target are turned on here too.
-  for (const n of [
-    'Finished workouts',
-    'Hit the week’s target',
-    'Top sets',
-    'Protein target hit',
-    'Finished a plan or an exam',
-  ])
+  for (const n of ['Finished workouts', 'Hit the week’s target', 'Top sets', 'Finished a plan or an exam'])
     await sheet(d).getByRole('switch', { name: n }).click();
   const fits = async (p: Page, where: string, scope = app(p)): Promise<void> => {
     // Once the page has finished sliding in.

@@ -60,7 +60,8 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   // Rows say their current value, so it is read with the name.
   await expect(app.getByRole('button', { name: 'What you track, 4 of 4 areas' })).toBeVisible();
   await expect(app.getByRole('button', { name: /^Exercise, Your own · 3 days/ })).toBeVisible();
-  await expect(app.getByRole('button', { name: /^Nutrition, Vegetarian · 100 g protein$/ })).toBeVisible();
+  // Tick it's done (18 Dec): the diet only, no protein.
+  await expect(app.getByRole('button', { name: /^Nutrition, Vegetarian$/ })).toBeVisible();
   await expect(app.getByRole('button', { name: 'Appearance, Berry · Auto' })).toBeVisible();
   // No Targets and dates or Goals pages (their values are on each area's page).
   await expect(app.getByRole('button', { name: /^(Targets and dates|Goals)/ })).toHaveCount(0);
@@ -234,7 +235,8 @@ for (const o of OLD)
 
 test('Targets: each row edits one value in a sheet, saved only on Save', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'onevalue@example.com');
+  // Track macros (18 Dec): the protein target is theirs.
+  const page = await open(browser, baseURL, 'onevalue@example.com', { track: { ...TRACK_ALL, food: 'mfp' } });
   // Each target is on its area's page (14 Dec): protein on Nutrition, the class on Cardio and classes, subjects on
   // Plans and exams.
   await page.goto('/#more/nutrition');

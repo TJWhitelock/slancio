@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { blockWeek, easierSets } from '../../src/shared/model/cadence.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { meta, restSeconds } from '../../src/shared/model/defaults.ts';
-import { EXERCISES, GYM_ONLY } from '../../src/shared/model/programmes.ts';
+import { EXERCISES, GYM_ONLY } from '../../src/shared/model/library.ts';
 import {
   type Aim,
   MAJOR,
@@ -23,6 +23,8 @@ import {
   splitForDays,
   splitSets,
   splitsForDays,
+  type Muscle,
+  muscleName,
   worksOf,
 } from '../../src/shared/model/splits.ts';
 import { alternatives } from '../../src/shared/model/trainer.ts';
@@ -192,8 +194,11 @@ describe('every split', () => {
       if (k === 'ppl3' || k === 'fb1') continue;
       const def = SPLITS[k],
         each = def.days / def.sessions.length;
+      // Doing most of the work, or helping (since 18 Dec squats and lunges help the glutes rather than lead).
+      const works = (id: string, m: Muscle): boolean =>
+        worksOf(id).primary.includes(m) || worksOf(id).secondary.includes(m);
       for (const m of MAJOR) {
-        const sessions = def.sessions.filter((s) => s.items.some(([id]) => worksOf(id).primary.includes(m))).length;
+        const sessions = def.sessions.filter((s) => s.items.some(([id]) => works(id, m))).length;
         expect(sessions * each, `${k} ${m}`).toBeGreaterThanOrEqual(2);
       }
     }
@@ -277,15 +282,16 @@ describe('double progression (research §1.3)', () => {
   });
 });
 
-describe('the 3 + 1 easier-week cadence (research §1.4, §2.5)', () => {
+describe('the easier-week cadence (research §1.4, §2.5; the agreed default 4 + 1, 18 Dec)', () => {
   const from = '2026-11-16';
-  it('builds 3 weeks, then 1 easier week, and repeats with no end', () => {
-    const flags = Array.from({ length: 12 }, (_, i) => blockWeek(from, addD(from, i * 7 + 3)).easier);
-    expect(flags).toEqual([false, false, false, true, false, false, false, true, false, false, false, true]);
-    expect(blockWeek(from, '2026-12-07')).toMatchObject({ block: 1, week: 4, easier: true });
-    expect(blockWeek(from, '2026-12-14')).toMatchObject({ block: 2, week: 1, easier: false });
+  it('by default builds 4 weeks, then 1 easier week, and repeats with no end', () => {
+    const flags = Array.from({ length: 10 }, (_, i) => blockWeek(from, addD(from, i * 7 + 3)).easier);
+    expect(flags).toEqual([false, false, false, false, true, false, false, false, false, true]);
+    expect(blockWeek(from, '2026-12-14')).toMatchObject({ block: 1, week: 5, easier: true });
+    expect(blockWeek(from, '2026-12-21')).toMatchObject({ block: 2, week: 1, easier: false });
   });
-  it('can be 4 + 1 or 5 + 1', () => {
+  it('can be 3 + 1 or 5 + 1', () => {
+    expect(blockWeek(from, '2026-12-07', 3)).toMatchObject({ block: 1, week: 4, easier: true });
     expect(blockWeek(from, '2026-12-14', 4)).toMatchObject({ week: 5, easier: true });
     expect(blockWeek(from, '2026-12-21', 5)).toMatchObject({ week: 6, easier: true });
   });
@@ -299,5 +305,24 @@ describe('the 3 + 1 easier-week cadence (research §1.4, §2.5)', () => {
       expect(cut).toBeGreaterThanOrEqual(1 / 3 - 1e-9);
       expect(cut).toBeLessThanOrEqual(0.5);
     }
+  });
+});
+
+describe('the machine lifts and strength at home (review, 18 Dec)', () => {
+  it('heavy machine leg lifts make a legs day; rear shoulders have a label', () => {
+    expect(heavyLegs([{ id: 'hacksquat' }])).toBe(true);
+    expect(heavyLegs([{ id: 'hipthrustm' }])).toBe(true);
+    expect(muscleName('rear')).toBe('Rear shoulders');
+    expect(muscleName('chest')).toBe('Chest');
+  });
+  it('every session keeps four exercises (three for new lifters), at home too, for every aim', () => {
+    for (const k of SPLIT_KEYS)
+      for (const place of ['gym', 'home'] as const)
+        for (const level of ['new', 'some', 'experienced'] as const)
+          for (const aim of ['general', 'strength', 'muscle'] as const)
+            for (const w of Object.values(buildSplit(k, { level, aim, place })?.workouts ?? {}))
+              expect(w.items.length, `${k} ${place} ${level} ${aim} ${w.name}`).toBeGreaterThanOrEqual(
+                level === 'new' ? 3 : 4,
+              );
   });
 });

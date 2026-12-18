@@ -30,7 +30,7 @@ export function checkItems(): CheckItem[] {
   if (setupOf(c).flow) return [];
   if (t.food !== 'off' && s.diet === 'vegetarian')
     out.push({ k: 'diet', title: 'Diet', value: 'Vegetarian', page: 'diettype' });
-  if (t.food !== 'off' && s.kcal === 2000 && s.protein === 100)
+  if (t.food === 'mfp' && s.kcal === 2000 && s.protein === 100)
     out.push({ k: 'targets', title: 'Daily targets', value: '2,000 kcal · 100 g protein', page: 'nutrition' });
   // Steps and brisk walking can be changed only while daily habits are tracked (review). Steps are on Habits; brisk
   // walking on Exercise, or on Habits while Exercise is off (16 Dec).

@@ -53,7 +53,14 @@ const setNow = (d: string, hm = '12:00'): void => {
 const FROM_TODAY = 'Changes apply from today. Days gone by keep what they had.';
 /** A weigh-in a day from Monday to Tuesday, so the week's average is 70 kg. */
 const weighIns = (): Record<string, Day> => ({ [MON]: { w: 69 } as Day, [TUE]: { w: 71 } as Day });
-const plan = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = weighIns()): void => useDocs(days, tweak);
+// Track macros, meal by meal: these tests are about the macros an idea or a meal shows (18 Dec: "Tick it's done" shows
+// none).
+const plan = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = weighIns()): void =>
+  useDocs(days, (c) => {
+    c.settings.track.food = 'mfp';
+    c.settings.macroBy = 'meal';
+    tweak(c);
+  });
 const stamp = (): number => allDocs().cfg?.t ?? 0;
 
 beforeAll(async () => {

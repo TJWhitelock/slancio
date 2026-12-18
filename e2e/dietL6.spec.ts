@@ -18,6 +18,7 @@ async function open(
   baseURL: string,
   user: string,
   size = { width: 390, height: 844 },
+  food: 'meals' | 'mfp' = 'meals',
 ): Promise<Page> {
   const ctx = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
@@ -29,7 +30,7 @@ async function open(
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.tap();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(iso(at)));
+    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(iso(at), food));
     await page.getByRole('button', { name: 'Import and start' }).tap();
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -56,7 +57,8 @@ test('Settings › Diet: the diet with Undo, the switch, protein only on "Use it
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'dietpage@example.com');
+  // Track macros (18 Dec): the protein card is theirs.
+  const page = await open(browser, baseURL, 'dietpage@example.com', undefined, 'mfp');
   await dietPage(page);
   const diet = app(page).getByRole('radiogroup', { name: 'Diet' });
   await expect(diet.getByRole('radio')).toHaveText(['Vegetarian', 'Vegan', 'Pescatarian', 'Anything']);

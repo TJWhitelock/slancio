@@ -79,7 +79,7 @@ async function topOf(el: Locator): Promise<{ x: number; y: number }> {
 }
 const names = (dayCard: Locator): Promise<string[]> => dayCard.locator('li.ownex .what').allInnerTexts();
 
-test('the split picker: days a week, the suggested split and the others, weekdays, and a programme drops it', {
+test('the split picker: days a week, the suggested split and the others, and weekdays', {
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
@@ -91,34 +91,34 @@ test('the split picker: days a week, the suggested split and the others, weekday
   await app(page).getByRole('button', { name: 'Change programme' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
   await expect(page).toHaveURL(/#exercise\/split$/);
-  await expect(page.locator('#tr-pick')).toHaveText('Full body 3');
+  await expect(page.locator('#tr-pick')).toHaveText('Full body, 3 days');
   await expect(app(page).getByRole('heading', { name: 'Also for three days' })).toBeVisible();
   const days = app(page).getByRole('radiogroup', { name: 'Days a week you can train' });
   for (const [n, pick] of [
-    ['2', 'Full body 2'],
-    ['4', 'Upper/lower 4'],
+    ['2', 'Full body, 2 days'],
+    ['4', 'Upper/lower, 4 days'],
     ['5', 'Upper/lower and push, pull, legs'],
-    ['6', 'Push, pull, legs 6'],
+    ['6', 'Push, pull, legs, 6 days'],
   ] as const) {
     await days.getByRole('radio', { name: n, exact: true }).click();
     await expect(page.locator('#tr-pick')).toHaveText(pick);
   }
   await days.getByRole('radio', { name: '3', exact: true }).click();
-  await app(page).getByRole('button', { name: 'Choose Push, pull, legs 3' }).click();
+  await app(page).getByRole('button', { name: 'Choose Push, pull, legs, 3 days' }).click();
   // The sheet: an honest note, the usual weekdays picked, three needed.
   await expect(sheet(page).locator('.callout')).toContainText('once a week');
   for (const d of ['Mon', 'Wed', 'Fri'])
     await expect(sheet(page).getByRole('button', { name: d, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await sheet(page).getByRole('button', { name: 'Wed', exact: true }).click();
-  await sheet(page).getByRole('button', { name: 'Use Push, pull, legs 3' }).click();
+  await sheet(page).getByRole('button', { name: 'Use Push, pull, legs, 3 days' }).click();
   await expect(sheet(page).getByRole('alert')).toHaveText('Pick three different days.');
   await sheet(page).getByRole('button', { name: 'Thu', exact: true }).click();
-  await sheet(page).getByRole('button', { name: 'Use Push, pull, legs 3' }).click();
+  await sheet(page).getByRole('button', { name: 'Use Push, pull, legs, 3 days' }).click();
   await expect(toast(page)).toContainText('Done. Your past workouts are kept.');
   // Back on Exercise: the split's sessions are the lift days now.
-  await expect(app(page).getByRole('button', { name: 'Your programme, Push, pull, legs 3 · 3 days' })).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Your programme, Push, pull, legs, 3 days' })).toBeVisible();
   // Its sessions are Your programme's workouts (the lift days left the tab on 14 Dec).
-  await app(page).getByRole('button', { name: 'Your programme, Push, pull, legs 3 · 3 days' }).click();
+  await app(page).getByRole('button', { name: 'Your programme, Push, pull, legs, 3 days' }).click();
   await expect
     .poll(() => app(page).locator('section[aria-labelledby="pg-wk"] .what').allInnerTexts())
     .toEqual(
@@ -134,18 +134,13 @@ test('the split picker: days a week, the suggested split and the others, weekday
   await app(page)
     .getByRole('button', { name: /^Exercise/ })
     .click();
-  await app(page).getByRole('button', { name: 'Your programme, Push, pull, legs 3 · 3 days' }).click();
+  await app(page).getByRole('button', { name: 'Your programme, Push, pull, legs, 3 days' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Your programme');
   await expect(app(page)).toContainText('Mon, Thu, Fri');
   await app(page).getByRole('button', { name: 'Change programme' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
-  // Pick a ready-made programme instead: the split goes from today, and Undo brings it back.
-  await app(page).getByRole('button', { name: 'Ready-made programmes' }).click();
-  await app(page).locator('.card.prog').first().getByRole('button', { name: 'Use this programme' }).click();
-  await expect(toast(page)).toContainText('Programme set up');
-  await expect(app(page).getByRole('button', { name: /^Your programme, (?!Push)/ })).toBeVisible();
-  await toast(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(app(page).getByRole('button', { name: 'Your programme, Push, pull, legs 3 · 3 days' })).toBeVisible();
+  // The ready-made programmes are gone (18 Dec): the splits are the one library.
+  await expect(app(page).getByRole('button', { name: 'Ready-made programmes' })).toHaveCount(0);
   await page.context().close();
 });
 

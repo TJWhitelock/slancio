@@ -144,6 +144,13 @@ export async function logFood(page: Page, which: 'Tick it’s done' | 'Track mac
     .getByRole('radio', { name: new RegExp(`^${esc(which)}`) })
     .click();
 }
+/** The calculator's exercise (owner, 18 Dec): from the Exercise step when it was planned there, asked otherwise. */
+export async function exerciseSessions(page: Page, which: string): Promise<void> {
+  const ask = page.getByRole('radiogroup', { name: 'Exercise sessions a week' }),
+    line = page.getByText(/sessions? a week, from your plan$/);
+  await expect(ask.or(line)).toBeVisible();
+  if (await ask.isVisible()) await ask.getByRole('radio', { name: which, exact: true }).click();
+}
 /** Adds a study subject in set-up (owner, 18 Dec): its sheet, what it is, a target by Day, Week or Month on the
  *  wheels, the days for a daily one, and an exam date if given; then Add. */
 export async function addSubject(

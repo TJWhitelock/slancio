@@ -31,7 +31,7 @@ const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
 ];
 export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
-  { k: 'meals', t: 'Tick it’s done', d: 'Tick each meal from your plan, or log what you had' },
+  { k: 'meals', t: 'Tick it’s done', d: 'Tick each meal when you’ve had it' },
   {
     k: 'mfp',
     t: 'Track macros',
@@ -102,15 +102,18 @@ function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSettin
               </label>
             ))}
           </fieldset>
-          <ul className="rows">
-            <SwitchRow
-              id="kcal"
-              t="Show calories"
-              d="Off for protein only: no calorie numbers or target anywhere"
-              on={t.kcal}
-              flip={() => set({ kcal: !t.kcal })}
-            />
-          </ul>
+          {/* Calories only matter with Track macros (18 Dec): ticking meals shows no numbers at all. */}
+          {t.food === 'mfp' ? (
+            <ul className="rows">
+              <SwitchRow
+                id="kcal"
+                t="Show calories"
+                d="Off for protein only: no calorie numbers or target anywhere"
+                on={t.kcal}
+                flip={() => set({ kcal: !t.kcal })}
+              />
+            </ul>
+          ) : null}
         </>
       )}
     </>

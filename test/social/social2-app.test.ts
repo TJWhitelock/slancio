@@ -26,6 +26,8 @@ const plan = (c: Cfg): void => {
   c.settings.studyMin = 2;
   c.settings.examName = 'Practice Exam';
   c.settings.protein = 100;
+  // Protein days count with Track macros only (18 Dec).
+  c.settings.track.food = 'mfp';
 };
 const study = (m: number): Day => ({ t: { s: { m, k: 'study', l: 'Study' } } });
 const food = (p: number): Day['food'] => [{ n: 'Lunch', kcal: 500, p }];
@@ -274,6 +276,7 @@ describe('days gone by stay as they were', () => {
     useDocs({ [WEEK]: { food: food(95) }, [addD(WEEK, 1)]: { food: food(92) } }, plan);
     expect(buildCard(ALL, TODAY).protein).toEqual({ days: 2 });
     useDocs({ [WEEK]: { food: food(95) }, [addD(WEEK, 1)]: { food: food(92) } }, (c) => {
+      plan(c);
       Object.assign(c, withHistory(c, { ...structuredClone(c), settings: { ...c.settings, protein: 150 } }, TODAY));
     });
     expect(cfg().settings.protein).toBe(150);

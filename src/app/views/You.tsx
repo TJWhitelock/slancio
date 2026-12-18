@@ -165,7 +165,8 @@ function ThisWeek(): ReactNode {
       of: st.studyTarget ? `of ${fig(st.studyTarget * 60)}` : 'this week',
     });
   // Out of the week's days (less days off), as Week review counts them (L1 r1a #7).
-  if (tr.food !== 'off') tiles.push({ k: 'eat', l: 'Protein', v: `${st.prot} of ${7 - st.off}`, of: 'days on target' });
+  // Only with Track macros (18 Dec).
+  if (tr.food === 'mfp') tiles.push({ k: 'eat', l: 'Protein', v: `${st.prot} of ${7 - st.off}`, of: 'days on target' });
   return <NumberTiles tiles={tiles} label="This week" stack />;
 }
 

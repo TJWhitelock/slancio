@@ -1,5 +1,5 @@
-// Phase L4: the easier-week calendar (research §1.4 and §2.5): build for 3 weeks, then 1 easier week, and repeat, with
-// no end date. The person can make it 4 + 1 or 5 + 1. Weeks run Monday to Sunday, as the app's weeks do, and are
+// Phase L4: the easier-week calendar (research §1.4 and §2.5): build for 4 weeks, then 1 easier week, and repeat, with
+// no end date (the agreed default, 18 Dec). The person can make it 3 + 1 or 5 + 1. Weeks run Monday to Sunday, as the app's weeks do, and are
 // counted from the Monday the plan started (`from`), so a past week always reads the same. With a gym split, the cardio
 // plan follows the split's start and cadence (exerciseplan.ts cardioCalendar), so the whole plan has one set of easier
 // weeks; without one, the cardio plan keeps its own.
@@ -8,7 +8,7 @@ import { diffD, wkStart } from './dates.ts';
 /** Build weeks before each easier week. */
 export type Cadence = 3 | 4 | 5;
 export const CADENCES: readonly Cadence[] = [3, 4, 5];
-export const DEFAULT_CADENCE: Cadence = 3;
+export const DEFAULT_CADENCE: Cadence = 4;
 export const isCadence = (v: unknown): v is Cadence => v === 3 || v === 4 || v === 5;
 
 export interface BlockWeek {

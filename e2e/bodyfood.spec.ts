@@ -4,7 +4,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday, firstRun } from './shell.ts';
 
-async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
+async function open(browser: Browser, baseURL: string, user: string, macros = false): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
@@ -16,7 +16,19 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.fill(
+      'textarea[aria-label="Profile text"]',
+      fixtureProfile(
+        undefined,
+        macros
+          ? (c) => {
+              // Track macros meal by meal (18 Dec): Tick it's done shows no macros.
+              c.settings.track.food = 'mfp';
+              c.settings.macroBy = 'meal';
+            }
+          : undefined,
+      ),
+    );
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -115,7 +127,7 @@ test('Settings → Units (16 Dec): stone and pounds in the weigh-in, Trends and 
 
 test('weigh-ins, body measurements and calories each have a switch', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'switches@example.com');
+  const page = await open(browser, baseURL, 'switches@example.com', true);
   await toTab(page, 'Today');
   const weighRow = page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' });
   await expect(weighRow).toHaveCount(1);
@@ -169,7 +181,7 @@ test('Eat puts the meals first, protein up front, and the rest of the macros on 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'eatorder@example.com');
+  const page = await open(browser, baseURL, 'eatorder@example.com', true);
   await toTab(page, 'Nutrition');
   // Phase G: protein leads, as the tab's hero, then the meals; carbs, fat and fibre wait to be asked for.
   const plan = page.getByRole('region', { name: 'Meals today' });

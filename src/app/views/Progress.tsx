@@ -219,7 +219,8 @@ function Stats(): ReactNode {
     weight: tr.weight || wd.length > 0,
     body: tr.body || sf.waist.length > 0 || sf.hips.length > 0,
     train: tr.train || lifts.length > 0 || tot.lifts > 0 || tot.classes > 0,
-    food: tr.food !== 'off' || tot.loggedDays > 0,
+    // Protein and calories show only with Track macros (18 Dec); kept while this range has macros logged.
+    food: tr.food === 'mfp' || (tr.food === 'off' && tot.loggedDays > 0),
     habits: tr.habits || tot.brisk > 0,
   };
   const tile = (k: string, l: string, shown: string, v: number, target: number, area: string, u = ''): NumTile => ({
@@ -814,8 +815,10 @@ export function MacroSection({ trends = false }: { trends?: boolean }): ReactNod
   // About today, with today's target, so only with today on show (see LiftsSection).
   if (ui.date !== t && !trends) return null;
   const tr = planOn(t).settings.track,
-    s = planOn(t).settings,
-    weeks = weeksIn(rangeStart(range, t), t),
+    s = planOn(t).settings;
+  // Macros never with "Tick it's done" (18 Dec).
+  if (tr.food === 'meals') return null;
+  const weeks = weeksIn(rangeStart(range, t), t),
     keys = (Object.keys(MAC) as MacKey[]).filter((k) => (k !== 'kcal' || tr.kcal) && (k !== 'p' || trends)),
     mk: MacKey = isMacro(ui.macro) && keys.includes(ui.macro) ? ui.macro : (keys[0] ?? 'p'),
     M = MAC[mk],

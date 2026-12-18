@@ -7,7 +7,7 @@ import { type Cadence, DEFAULT_CADENCE, easierSets, isCadence, blockWeek } from 
 import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
-import type { Level, Place } from './programmes.ts';
+import type { Level, Place } from './library.ts';
 import { type Aim, type SplitKey, SPLIT_KEYS, V2_SPLITS } from './splits.ts';
 
 export interface SplitChoice {
@@ -20,7 +20,7 @@ export interface SplitChoice {
   weekdays: number[];
   /** The Monday the build-and-easier cycle counts from. */
   from: string;
-  /** Build weeks before each easier week (3 + 1 by default). */
+  /** Build weeks before each easier week (4 + 1 by default, the agreed rule). */
   cadence: Cadence;
 }
 export interface ExercisePlan {
@@ -53,7 +53,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
   return {
     id,
     aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : 'general',
-    level: r.level === 'new' || r.level === 'experienced' ? r.level : 'some',
+    level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
     weekdays,
     from: r.from,
@@ -174,7 +174,7 @@ export function loadExercise(raw: unknown): { plan: ExercisePlan | null; readOnl
   return isPlan(c) ? { plan: c, readOnly: false } : { plan: null, readOnly: !!c };
 }
 
-/** Whether the gym split makes a day's week an easier one (3 + 1 by default). No split chosen: never. */
+/** Whether the gym split makes a day's week an easier one (4 + 1 by default, the agreed rule). No split chosen: never. */
 export function easierGymWeek(plan: ExercisePlan | null | undefined, d: string): boolean {
   const s = plan?.split;
   return !!s && blockWeek(s.from, d, s.cadence).easier;

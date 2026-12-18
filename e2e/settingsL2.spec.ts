@@ -38,7 +38,8 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   expect(heads.map((h) => h.toLowerCase())).toEqual(['Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()));
   for (const name of [
     /^Exercise, Your own · 3 days · Fixtureclass Barre, 1 a week$/,
-    /^Nutrition, Vegetarian · \d+ g protein$/,
+    // Tick it's done (18 Dec): the diet only, no protein.
+    /^Nutrition, Vegetarian$/,
     /^Study, 1 plan$/,
     /^Your week, 5 days a week$/,
     /^Habits, /,
@@ -71,7 +72,8 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await expect(ideas).toHaveAttribute('aria-checked', 'false');
   await app.getByRole('button', { name: 'Back to Nutrition' }).tap();
   await expect(app.getByRole('button', { name: 'Diet, Pescatarian' })).toBeFocused();
-  await expect(app.getByRole('button', { name: /^Protein a day/ })).toBeVisible();
+  // Tick it's done (18 Dec): no protein target on Nutrition.
+  await expect(app.getByRole('button', { name: /^Protein a day/ })).toHaveCount(0);
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   // Habits: steps opens its one-value sheet (reachable with Exercise off too).

@@ -38,7 +38,16 @@ async function open(browser: Browser, baseURL: string, user: string, opts: Brows
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    // Users named "…macros@" track macros meal by meal (18 Dec): Tick it's done shows none.
+    const macros = user.includes('macros@');
+    await page.fill(
+      'textarea[aria-label="Profile text"]',
+      fixtureProfile(undefined, (c) => {
+        if (!macros) return;
+        c.settings.track.food = 'mfp';
+        c.settings.macroBy = 'meal';
+      }),
+    );
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -898,7 +907,8 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await page.locator('#app li.row.meal', { hasText: 'Breakfast' }).locator('button.rowbtn').first().click();
   await sheet(page).getByRole('button', { name: 'Type what you had' }).click();
   await expect(sheet(page).locator('.shead h2')).toHaveText('What you had');
-  await expect(sheet(page).getByRole('heading', { name: 'Macros', exact: true })).toBeVisible();
+  // Tick it's done (18 Dec): a name only, no macros.
+  await expect(sheet(page).getByRole('heading', { name: 'Macros', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   // Settings: the account sheets.
   await openSettings(page);
@@ -942,8 +952,8 @@ test('the delete step suggests skipping for a row that can be skipped; a note on
 
 test('chips look 36px tall and take a tap across 44px', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'sheetundo@example.com');
-  // Today has no chips now (single choices are rows); Eat's quick protein amounts are chips.
+  const page = await open(browser, baseURL, 'sheetchipsmacros@example.com');
+  // Today has no chips now (single choices are rows); Eat's quick protein amounts are chips (Track macros).
   await toTab(page, 'Nutrition');
   const chip = page.locator('button.chip').first();
   // Into the middle of the screen: at its bottom edge the tab bar, which floats over the page, would take the taps.

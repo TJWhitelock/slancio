@@ -16,14 +16,29 @@ const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** "Mon 7 Dec", as the app writes a day. */
 const fmtD = (d: Date): string => `${DN[d.getDay()]} ${d.getDate()} ${MN[d.getMonth()]}`;
 
-async function open(browser: Browser, baseURL: string, user: string, at: Date, width = 390): Promise<Page> {
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  at: Date,
+  width = 390,
+  macros = false,
+): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
   await page.goto('/');
   await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
+  await page.fill(
+    'textarea[aria-label="Profile text"]',
+    fixtureProfile(day(0, 12), (c) => {
+      // Track macros meal by meal (18 Dec): Tick it's done shows no protein.
+      if (!macros) return;
+      c.settings.track.food = 'mfp';
+      c.settings.macroBy = 'meal';
+    }),
+  );
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
@@ -36,7 +51,7 @@ test('a day gone by: its foods removed on its Diet page, and Back goes to Today 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   // Monday: a quick protein add on Diet.
-  const page = await open(browser, baseURL, 'daypages@example.com', day(0, 12));
+  const page = await open(browser, baseURL, 'daypages@example.com', day(0, 12), 390, true);
   await toTab(page, 'Nutrition');
   await page.getByRole('button', { name: '+20 g protein' }).click();
   await expect(page.locator('ul.foods li.row')).toContainText('Protein +20 g');
@@ -128,7 +143,7 @@ test("the food by week's choices fit one row on Trends; the lifts have their ran
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'macrow@example.com', day(2, 10));
+  const page = await open(browser, baseURL, 'macrow@example.com', day(2, 10), 390, true);
   // The food by week is on Trends since 14 Dec (something logged first, so Trends has charts).
   await toTab(page, 'Nutrition');
   await page.getByRole('button', { name: '+20 g protein' }).click();
@@ -158,7 +173,7 @@ test('the now line, You, Settings and pages of an area switched off (r1a #4, #7,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'nownits@example.com', day(0, 12, 10));
+  const page = await open(browser, baseURL, 'nownits@example.com', day(0, 12, 10), 390, true);
   // The now line's time: at least 11px, as every overline.
   const now = page.locator('.nowline .nl b');
   await expect(now).toHaveText('12:10');

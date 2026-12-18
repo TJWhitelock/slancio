@@ -1,15 +1,14 @@
 // Phase K, trainer suggestions. Pure functions over the logged sets (Day.gym.sets) and the plan, each returning zero
-// or more cards: progression, stall, lighter week, swap an exercise, and days changed. Nothing is ever applied by
+// or more cards: progression, stall, lighter week and swap an exercise. Nothing is ever applied by
 // working out the cards: a card's accept() is a separate call that returns the new plan and coach store with an undo.
 // A dismissed card stays away for its exercise until something changes (a new session, a new stall, the week it is
 // overdue). The words are kind and in UK English; when something hurts they say stop and swap, and see a GP or
 // physio if the pain carries on. They never diagnose. General guidance for healthy adults, not personal advice.
 import { addD, diffD, earlier, later, wkStart } from './dates.ts';
-import { PROGRAMMES, buildProgramme, type Length, type Level } from './programmes.ts';
+import type { Level } from './library.ts';
 import type { Cfg, Day, Exercise, Settings } from './types.ts';
 import { effective, legacyLighterWeeks, lighterDue, trainingPhase, type Goals } from './goals.ts';
-import { dropSplit } from './exerciseplan.ts';
-import { PROGRAMME_SPLITS, alternatives, avoids, numWord, programmeFor, type Aim } from './trainer.ts';
+import { alternatives, avoids, numWord, type Aim } from './trainer.ts';
 
 /** Reads a stored day. The app's readDay fits. */
 export type DayOf = (d: string) => Day | undefined;
@@ -214,7 +213,7 @@ export function mergeCoach(mine: CoachStore, theirs: CoachStore): CoachStore {
 
 /* ---------- cards ---------- */
 /** Phase L4 adds 'cardio': the cardio plan's suggestions (cardiocards.ts). */
-export type Kind = 'progression' | 'stall' | 'lighter' | 'swap' | 'days' | 'cardio';
+export type Kind = 'progression' | 'stall' | 'lighter' | 'swap' | 'cardio' | 'sets';
 /** What accept() works on: the plan and the store as they are when the person taps. */
 export interface State {
   cfg: Cfg;
@@ -230,7 +229,7 @@ export interface Undo {
     workouts?: Cfg['workouts'];
     order?: string[];
     retired?: Cfg['retired'];
-    settings?: Partial<Pick<Settings, 'lifts' | 'prog' | 'progLen' | 'progPlace'>>;
+    settings?: Partial<Pick<Settings, 'lifts' | 'progPlace'>>;
     /** Phase I's cfg.history as it was, whole; null when there was none. */
     history?: unknown;
     /** Phase L4's exercise plan (cfg.exercise) as it was, whole; null when there was none. */
@@ -290,6 +289,8 @@ export interface CoachInput {
   /** Phase L4: whether the gym split in place on a day made its week an easier one (exercise.ts easierGymWeek, read
    *  through the dated plan). Those weeks count as the plan's own lighter weeks, so the coach never adds another. */
   easier?: (d: string) => boolean;
+  /** The ready-made split in place today and the Monday it counts from (exercise.ts SplitChoice), when there is one. */
+  split?: { id: string; from: string };
 }
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const show = (i: CoachInput, cards: Card[]): Card[] => cards.filter((c) => i.store.dismissed[c.id] !== c.sig);
@@ -777,73 +778,45 @@ export function swaps(i: CoachInput): Card[] {
   return show(i, out);
 }
 
-/* ---------- days changed ---------- */
-/** The workouts a week no longer match the programme's days: the version of the split for that many days, built as
- *  Pick a programme builds it. Only for programmes that are one of Phase K's splits (trainer.ts PROGRAMME_SPLITS). */
-export function daysChanged(i: CoachInput): Card[] {
-  const s = i.cfg.settings,
-    p = PROGRAMMES[s.prog];
-  if (!Object.hasOwn(PROGRAMME_SPLITS, s.prog) || !p || !s.track.train) return [];
-  const days = s.lifts;
-  // The trainer's splits are for 2 to 6 days; outside that there is nothing to suggest.
-  if (!Number.isInteger(days) || days < 2 || days > 6 || days === p.sessions.length) return [];
-  const r = programmeFor({
-      days,
-      length: s.progLen,
-      level: i.level ?? 'some',
-      aim: i.aim ?? 'general',
-      place: s.progPlace,
-      avoid: [...(i.avoid ?? [])],
-    }),
-    t = r.template;
-  if (t.id === s.prog) return [];
-  const name = r.name,
-    prog = s.prog,
-    // "Four days a week", in words, as a heading.
-    head = numWord(days);
+/* ---------- a third set ---------- */
+/** About how long a set takes with its rest, in minutes (splits.ts sessionMins). */
+const SET_MINS = 2.75;
+/**
+ * Fix 4 (18 Dec, the workout audit; the owner chose the card): new lifters on Full body, 1 day start at 2 sets an
+ * exercise, under the weekly floor. After two weeks of sessions on the split, one card offers a third set on the
+ * session's first four lifts (the squat, press, hinge and pull). Nothing changes unless it's taken. "Not now" puts it
+ * off for about a month; once each of the four has 3 sets or more, it doesn't come again.
+ */
+export function thirdSet(i: CoachInput): Card[] {
+  if (i.level !== 'new' || i.split?.id !== 'fb1') return [];
+  const from = i.split.from,
+    lifts = [...i.days].filter((d) => d >= from && d <= i.today && liftedOn(i, d)).sort(),
+    first = lifts[0];
+  if (!first || lifts.length < 2 || diffD(i.today, first) < 14) return [];
+  const key = i.cfg.order.find((k) => i.cfg.workouts[k]?.items.length),
+    four = (key ? (i.cfg.workouts[key]?.items ?? []) : []).slice(0, 4).filter((e) => e.u !== 'sec');
+  if (four.length < 4 || !four.some((e) => e.sets < 3)) return [];
+  const ids = four.map((e) => e.id),
+    weeks = Math.floor(diffD(i.today, first) / 7),
+    more = Math.max(5, Math.round((four.filter((e) => e.sets < 3).length * SET_MINS) / 5) * 5);
   const card: Card = {
-    id: `days:${t.id}`,
-    kind: 'days',
-    title: `${head.charAt(0).toUpperCase()}${head.slice(1)} days a week: switch to ${name}?`,
-    // The reason already says how many days are for walking or cardio.
-    body: `${r.reason} Your logged workouts are kept, and lifts you've done before keep their weights.`,
-    sig: `${prog}:${days}`,
+    id: 'sets',
+    kind: 'sets',
+    title: 'Ready for a third set?',
+    body: `You've done ${numWord(weeks)} weeks of Full body. A third set on the ${list(four.map((e) => e.n.charAt(0).toLowerCase() + e.n.slice(1)))} takes about ${numWord(more)} more minutes.`,
+    sig: `${Math.floor(weeks / 4)}`,
+    label: 'Add a set',
     accept: (st) => {
-      const now = st.cfg.settings;
-      if (now.prog !== prog || now.lifts !== days) return changed;
-      const built = buildProgramme(t, now.progLen as Length, now.progPlace);
-      if (!built) return changed;
-      const prev = structuredClone(st.cfg),
-        next = structuredClone(st.cfg),
-        keep = new Set(Object.values(built.workouts).flatMap((w) => w.items.map((e) => e.id)));
-      for (const id of keep) delete next.retired[id];
-      for (const e of Object.values(st.cfg.workouts).flatMap((w) => w.items))
-        if (!keep.has(e.id) && (next.retired[e.id] || Object.keys(next.retired).length < 120))
-          next.retired[e.id] = e.u === 'sec' ? { n: e.n, u: 'sec' } : { n: e.n };
-      next.workouts = built.workouts;
-      next.order = built.order;
-      next.settings.lifts = built.lifts;
-      next.settings.prog = t.id;
-      // Phase L4 (r1 #5): a gym split chosen before no longer applies, from today.
-      const dropped = dropSplit(next);
-      // The weekly target is dated (Phase I): the change applies from today, and past weeks keep their own.
-      const cfg = st.record(prev, next, st.today),
-        was = (st.cfg as Cfg & { history?: unknown }).history;
+      if (!key || !st.cfg.workouts[key]) return changed;
+      const cfg = structuredClone(st.cfg),
+        w = cfg.workouts[key];
+      if (!w || !ids.every((id) => w.items.some((e) => e.id === id))) return changed;
+      for (const e of w.items) if (ids.includes(e.id) && e.sets < 3) e.sets = 3;
       return {
         ok: true,
         cfg,
         store: st.store,
-        undo: {
-          cfg: {
-            workouts: structuredClone(st.cfg.workouts),
-            order: [...st.cfg.order],
-            retired: structuredClone(st.cfg.retired),
-            settings: { lifts: now.lifts, prog: now.prog, progLen: now.progLen, progPlace: now.progPlace },
-            history: was === undefined ? null : structuredClone(was),
-            ...(dropped ? { exercise: structuredClone(st.cfg.exercise ?? null) } : {}),
-          },
-          store: st.store,
-        },
+        undo: { cfg: { workouts: structuredClone(st.cfg.workouts) }, store: st.store },
         touches: { cfg: true, store: false },
       };
     },
@@ -852,13 +825,13 @@ export function daysChanged(i: CoachInput): Card[] {
 }
 
 /* ---------- all of them, dismissing and undo ---------- */
-/** Every card: swaps first (something may hurt), then progression, stalls, a lighter week and days changed. */
+/** Every card: swaps first (something may hurt), then progression, stalls, a lighter week and a third set. */
 export const suggestions = (i: CoachInput): Card[] => [
   ...swaps(i),
   ...progression(i),
   ...stall(i),
   ...lighterWeek(i),
-  ...daysChanged(i),
+  ...thirdSet(i),
 ];
 /** Dismisses a card: it stays away while its signature is the same. Returns the new store and the one to put back. */
 export function dismiss(store: CoachStore, card: Card): { store: CoachStore; undo: CoachStore } {

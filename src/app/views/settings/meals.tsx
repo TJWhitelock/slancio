@@ -3,6 +3,8 @@
 import type { ReactNode } from 'react';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
+import { macrosOnDay } from '../../lib/dated.ts';
+import { today } from '../../../shared/model/dates.ts';
 import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
@@ -42,10 +44,12 @@ export function Meals(): ReactNode {
           {c.meals[sl].map((m, i) => (
             <EditRow key={m.id + i} onTap={() => openSheet({ k: 'mealOption', i })}>
               <span>{m.n}</span>
-              <small className="num">
-                About {c.settings.track.kcal ? `${m.kcal} kcal · ` : ''}
-                {m.p} g protein
-              </small>
+              {macrosOnDay(today()) ? (
+                <small className="num">
+                  About {c.settings.track.kcal ? `${m.kcal} kcal · ` : ''}
+                  {m.p} g protein
+                </small>
+              ) : null}
             </EditRow>
           ))}
           <li className="row">

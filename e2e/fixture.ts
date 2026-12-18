@@ -36,7 +36,7 @@ export function fixtureProfile(week?: Date, tweak?: (c: ReturnType<typeof defaul
  * A made-up backup with a month of logs ending yesterday (study with two made-up subjects, workouts, food, weigh-ins,
  * brisk minutes and measurements), for screens that need data. `today` is the browser's today, as YYYY-MM-DD.
  */
-export function fixtureBackup(today: string): string {
+export function fixtureBackup(today: string, food: 'meals' | 'mfp' = 'meals'): string {
   const day = (n: number): string => {
     const [y = 0, m = 1, d = 1] = today.split('-').map(Number);
     const x = new Date(Date.UTC(y, m - 1, d + n));
@@ -51,6 +51,7 @@ export function fixtureBackup(today: string): string {
   c.settings.examName = 'Practice Exam';
   c.settings.exam = day(60);
   c.settings.track.body = true;
+  c.settings.track.food = food;
   const months: Record<string, { t: number; data: Record<string, unknown> }> = {};
   const rot = ['lowerA', 'upper', 'lowerB'] as const;
   let g = 0;

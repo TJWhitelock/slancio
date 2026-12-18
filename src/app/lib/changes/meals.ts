@@ -60,7 +60,13 @@ export function clearMfp(day: string): void {
 }
 export function addFood(day: string, n: string, kcal: number | null, p: number | null): Outcome {
   if (!n.trim() && kcal == null && p == null)
-    return refuse(cfg().settings.track.kcal ? 'Enter a name, calories or protein' : 'Enter a name or the protein');
+    return refuse(
+      cfg().settings.track.food !== 'mfp'
+        ? 'Enter what it was'
+        : cfg().settings.track.kcal
+          ? 'Enter a name, calories or protein'
+          : 'Enter a name or the protein',
+    );
   (editDay(day).food ??= []).push({ n: n.trim() || 'Other food', kcal: kcal ?? 0, p: p ?? 0 });
   saveDay(day);
   return done;

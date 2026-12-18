@@ -18,10 +18,12 @@ test('Calories a day: refused under 1,200, asked up to 1,400, Use saves it', asy
   await p.goto('/');
   await p.getByText('I was sent a profile file').click();
   const prof = JSON.parse(fixtureProfile()) as {
-    docs: { cfg: { data: { settings: { sex?: string; track: { kcal: boolean } } } } };
+    docs: { cfg: { data: { settings: { sex?: string; track: { kcal: boolean; food: string } } } } };
   };
   prof.docs.cfg.data.settings.sex = 'female';
   prof.docs.cfg.data.settings.track.kcal = true;
+  // Track macros (18 Dec): Tick it's done has no calorie target.
+  prof.docs.cfg.data.settings.track.food = 'mfp';
   await p.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
   await p.getByRole('button', { name: 'Import and start' }).click();
   await expect(p.locator('#tabs')).toBeVisible();

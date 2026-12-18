@@ -3,7 +3,7 @@ import { fmtWeight, fmtWeightChange } from '../lib/units.ts';
 import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
 import { SLOTS } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
-import { dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
+import { dayCounts, dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { mealIdeas } from '../lib/ideas.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { allDays, cfg, readDay } from '../lib/docs.ts';
@@ -15,7 +15,7 @@ import { Acc, RadioGrid } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { RowBtn } from '../components/ui.tsx';
-import { type MacroBy, macroBy, macroPref, setMacroBy } from '../lib/macroby.ts';
+import { type MacroBy, macroBy, macroPref, mealsWords, setMacroBy } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 
@@ -143,6 +143,8 @@ function QuickAdd({ d }: { d: string }): ReactNode {
  * one button: add food, or enter the MyFitnessPal totals in that mode.
  */
 function EatHero({ d }: { d: string }): ReactNode {
+  // "Tick it's done" (owner, 18 Dec): the meals ticked, no protein or calories.
+  if (dayTargets(d).track.food === 'meals') return <TickHero d={d} />;
   // The targets in effect that day (Phase I): a day gone by keeps the one it had, from the ledger once it is frozen
   // (I-int r3 #2).
   const s = dayTargets(d),
@@ -205,6 +207,29 @@ function EatHero({ d }: { d: string }): ReactNode {
   );
 }
 
+/** Eat's hero with "Tick it's done" (owner, 18 Dec): how many of the day's meals are ticked, and nothing weighed. */
+function TickHero({ d }: { d: string }): ReactNode {
+  const m = dayCounts(d).meals,
+    isToday = d === today();
+  return (
+    <section className="card hero tabhero eathero" aria-labelledby="eh-o">
+      <div className="herotext">
+        <p id="eh-o" className="over hl">
+          {isToday ? 'Today' : fmtD(d)}
+        </p>
+        <h2 className="daytitle num">{mealsWords(m)}</h2>
+        {m.total ? (
+          <span
+            className={`herobar s-eat${m.done >= m.total ? ' ok' : ''}`}
+            aria-hidden="true"
+            style={{ '--p': `${Math.round((m.done / m.total) * 100)}%` } as CSSProperties}
+          />
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Diet on a day other than today (#diet/day/2026-12-07, L1 r1b #1), opened from Today: the tab shows today only, so a
  * day gone by is seen and corrected here (its meals, its foods with Remove, the totals). Back goes to Today.
@@ -239,7 +264,8 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     <>
       <EatHero d={d} />
       {/* The shared order (combined review, 14 Dec): now, this week, the meals, quick add, the body, your plan. */}
-      <ProteinWeek d={d} />
+      {/* Protein by day only with Track macros (18 Dec). */}
+      {macros ? <ProteinWeek d={d} /> : null}
       <section className="tsec" aria-labelledby="mp-h">
         <div className="secth">
           <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
@@ -305,9 +331,12 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
               <li key={i} className="row">
                 <span className="lbl">
                   <span className="what">{f.n}</span>
-                  <small className="num">
-                    {[kcalOn ? `${f.kcal || 0} kcal` : '', `${f.p || 0} g protein`].filter(Boolean).join(' · ')}
-                  </small>
+                  {/* Its macros only with Track macros (18 Dec). */}
+                  {macros ? (
+                    <small className="num">
+                      {[kcalOn ? `${f.kcal || 0} kcal` : '', `${f.p || 0} g protein`].filter(Boolean).join(' · ')}
+                    </small>
+                  ) : null}
                 </span>
                 {/* A day saved as it was keeps what it had: no Remove (the store refuses it). */}
                 {frozen ? null : (
@@ -328,7 +357,8 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <small className="foot">This day’s totals count, so food added here isn’t counted.</small>
         ) : frozen ? null : (
           <>
-            <QuickAdd d={d} />
+            {/* "+20 g protein" and the like only with Track macros (18 Dec). */}
+            {macros ? <QuickAdd d={d} /> : null}
             <button type="button" className="btn text sm self-start" onClick={() => openSheet({ k: 'food' })}>
               <Plus />
               Add a snack, drink or meal out

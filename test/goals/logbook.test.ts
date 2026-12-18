@@ -52,7 +52,7 @@ interface Opts {
   /** The week's score, over the old rule's answer. */
   score?: (ws: string, upTo: string) => number | null;
 }
-const TRACK: Track = { train: true, study: true, habits: true, food: 'meals', weight: false, body: false, kcal: true };
+const TRACK: Track = { train: true, study: true, habits: true, food: 'mfp', weight: false, body: false, kcal: true };
 
 function fake(days: Record<string, F>, o: Opts): LogSource {
   const start = o.start ?? '2026-11-02';

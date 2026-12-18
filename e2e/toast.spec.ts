@@ -13,7 +13,14 @@ async function open(browser: Browser, baseURL: string, user: string, touch: bool
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    // Track macros meal by meal (18 Dec): its quick protein chips make the messages here.
+    await page.fill(
+      'textarea[aria-label="Profile text"]',
+      fixtureProfile(undefined, (c) => {
+        c.settings.track.food = 'mfp';
+        c.settings.macroBy = 'meal';
+      }),
+    );
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();

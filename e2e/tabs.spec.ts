@@ -14,9 +14,23 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
+import { addSubject, exerciseSessions, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
 
-async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
+/** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
+function withMacroBy(backup: string, macros: boolean): string {
+  if (!macros) return backup;
+  const b = JSON.parse(backup) as { docs: { cfg: { data: { settings: Record<string, unknown> } } } };
+  b.docs.cfg.data.settings.macroBy = 'meal';
+  return JSON.stringify(b);
+}
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  data: boolean,
+  at?: Date,
+  macros = false,
+): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
@@ -31,7 +45,14 @@ async function open(browser: Browser, baseURL: string, user: string, data: boole
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     });
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', data ? fixtureBackup(t) : fixtureProfile());
+    await page.fill(
+      'textarea[aria-label="Profile text"]',
+      data
+        ? withMacroBy(fixtureBackup(t, macros ? 'mfp' : 'meals'), macros)
+        : fixtureProfile(undefined, (c) => {
+            if (macros) c.settings.track.food = 'mfp';
+          }),
+    );
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -43,7 +64,8 @@ test('Study and Diet each lead with one hero and number tiles; Trends has none',
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'herodata@example.com', true);
+  // Track macros (18 Dec): Diet's hero is protein then.
+  const page = await open(browser, baseURL, 'herodata@example.com', true, undefined, true);
   const hero = page.locator('#app .hero');
 
   await toTab(page, 'Study');
@@ -133,7 +155,8 @@ test('a new person sees a faint example, one kind line and one action, never an 
   await toTab(page, 'Nutrition');
   await expect(page.locator('#app .hero')).toHaveCount(1);
   await expect(ghost).toHaveCount(0);
-  await expect(page.locator('#app .pwline')).toHaveText('Nothing logged yet this week');
+  // Tick it's done (18 Dec): the hero counts meals; no protein week.
+  await expect(page.locator('#app .pwline')).toHaveCount(0);
 
   // You's week review has nothing to count yet; Trends shows its example.
   await openYou(page);
@@ -294,12 +317,13 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'gfixmfp@example.com', false);
   await toTab(page, 'Nutrition');
-  // A unit after a target has its space: "of 2000 kcal" (r1b #8; the macro tiles went on 14 Dec).
-  await expect(page.locator('.eathero .hsub')).toContainText(/of \d+ kcal/);
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await page.getByLabel('Track macros').check();
   await toTab(page, 'Nutrition');
+  // A unit after a target has its space: "of 2000 kcal" (r1b #8; the macro tiles went on 14 Dec). Track macros only
+  // (18 Dec).
+  await expect(page.locator('.eathero .hsub')).toContainText(/of \d+ kcal/);
   // An empty week in this mode has no "See meal ideas" (r1b #2), and no example (14 Dec).
   await expect(page.locator('#app .sample')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'See meal ideas' })).toHaveCount(0);
@@ -464,7 +488,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await page.getByLabel('Height (cm)').fill('170');
       await page.getByLabel('Weight (kg)').fill('70');
       await pick('Your day, mostly', 'Physical job');
-      await pick('Exercise sessions a week', '5 or more');
+      await exerciseSessions(page, '5 or more');
       await pick('Your aim', 'Build muscle');
       await pick('How fast?', 'Slow');
       await pick('How often you weigh in', 'Once a week');

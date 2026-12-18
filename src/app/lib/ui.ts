@@ -227,7 +227,6 @@ export const PAGES: Record<string, string> = {
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
   // a page of it. Exercise's and Nutrition's settings have one page each.
   programme: 'Your programme',
-  programmes: 'Ready-made programmes',
   exercise: 'Exercise',
   nutrition: 'Nutrition',
   meals: 'Meals',
@@ -287,7 +286,6 @@ const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PA
  */
 export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   programme: { tab: 'gym', slug: 'programme' },
-  programmes: { tab: 'gym', slug: 'programmes' },
   workouts: { tab: 'gym', slug: 'workouts' },
   split: { tab: 'gym', slug: 'split' },
   own: { tab: 'gym', slug: 'own' },

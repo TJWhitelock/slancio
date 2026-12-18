@@ -7,7 +7,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import { readDay } from '../../src/app/lib/docs.ts';
+import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import {
   backTitle,
   DAY_PAGES,
@@ -127,6 +127,7 @@ describe('r1b #1: a day other than today opens on a page of its own in Exercise 
   it("lists a day gone by's foods with Remove on its Diet page, without today's parts", () => {
     useDocs({ [MON2]: { food: [{ n: 'Testbar', kcal: 200, p: 20 }] } }, (c) => {
       c.copy.foodTips = ['A made-up tip.', 'Another made-up tip.'];
+      c.settings.track.food = 'mfp';
     });
     setUi({ date: MON2, settings: true, morePage: 'dietday' });
     const h = html('DietDayPage');
@@ -233,6 +234,8 @@ describe('r1a #5, r1b #2: the lifts and the food by week have their ranges, and 
     expect(h).toContain('Lifts you log in the last 3 months show here.');
     setUi({ areaRange: '1m' });
     expect(html('LiftsSection')).toContain('Lifts you log in the last month show here.');
+    // Macros only with Track macros (18 Dec).
+    cfg().settings.track.food = 'mfp';
     expect(html('MacroSection')).toContain('Food you log in the last month shows here.');
     setUi({ areaRange: '3m' });
   });
@@ -276,6 +279,7 @@ describe('r1a #6, then the owner’s navigation: no top line; the week’s figur
     }
   });
   it('has the week’s protein days, workouts and study on You', () => {
+    cfg().settings.track.food = 'mfp';
     const h = html('YouTab');
     expect(h).toMatch(/<dt>Protein<\/dt><dd class="num"><b>\d+ of 7<\/b> <small>days on target<\/small>/);
     expect(h).toMatch(/<dt>Workouts<\/dt><dd class="num"><b>\d+ of \d+<\/b> <small>this week<\/small>/);
@@ -289,6 +293,7 @@ describe('r1a #6, then the owner’s navigation: no top line; the week’s figur
 
 describe('r1a #7, r1b #4: You', () => {
   it("gives the protein tile a target, and says there's nothing to count before anything is logged", () => {
+    cfg().settings.track.food = 'mfp';
     const h = html('YouTab');
     expect(h).toContain('days on target');
     expect(h).toContain('Nothing to count yet');

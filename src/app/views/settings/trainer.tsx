@@ -1,7 +1,7 @@
 // Train → Programme → the personal trainer (Phase K): five questions, then the split that suits them with the reason,
 // and every split as a card with its trade-offs (Phase L4: the prebuilt splits of splits.ts, and "Your own"). It only suggests: nothing changes until a split is chosen, and then a
 // sheet asks whether it carries on with no end date (the default) or runs for a block of weeks, with Undo after.
-// Pick a programme (the full list of programmes) is one row away. Set-up's training step uses the same questions.
+// Set-up's training step uses the same questions.
 import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import { answers } from '../../lib/coaching.ts';
@@ -9,7 +9,7 @@ import { go, openSheet } from '../../lib/ui.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { Choices } from './parts.tsx';
 import { SplitFacts } from '../setup/SplitPicker.tsx';
-import type { Level, Place } from '../../../shared/model/programmes.ts';
+import type { Level, Place } from '../../../shared/model/library.ts';
 import {
   cleanAnswers,
   numWord,
@@ -25,6 +25,7 @@ import { startOwn } from '../../lib/ownedit.ts';
 
 const LEVELS: { v: Level; l: string }[] = [
   { v: 'new', l: 'New to lifting' },
+  { v: 'back', l: 'Back after a break, or 65+' },
   { v: 'some', l: 'Some experience' },
   { v: 'experienced', l: 'Experienced' },
 ];
@@ -53,10 +54,10 @@ export function startAnswers(): Answers {
     answers() ??
     cleanAnswers({
       days: s.lifts,
-      length: s.prog ? s.progLen : 45,
+      length: 45,
       level: 'some',
       aim: 'general',
-      place: s.prog ? s.progPlace : 'gym',
+      place: s.progPlace,
       avoid: [],
     })
   );

@@ -222,11 +222,12 @@ function bestsLabel(names: string[]): string {
   return `${names.length} new bests`;
 }
 const classDone = (g: GymLog | undefined): boolean => !!(g?.done && g.choice === CLASS_ID);
-/** Protein on target, by the app's rule (90% of the target, never without one), with food tracked that day: both as
+/** Protein on target, by the app's rule (90% of the target, never without one), with macros tracked that day: both as
  *  they were on the day. */
 function proteinHit(src: LogSource, d: string): boolean {
   const t = src.proteinOn(d);
-  if (src.trackingOn(d).food === 'off' || !(t > 0)) return false;
+  // Only with Track macros (18 Dec): ticking meals weighs nothing against a target.
+  if (src.trackingOn(d).food !== 'mfp' || !(t > 0)) return false;
   const f = src.foodTotals(d);
   return f.any && f.p >= t * src.proteinOk;
 }

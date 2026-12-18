@@ -14,7 +14,14 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
   if (await welcome.isVisible()) {
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+    await page.fill(
+      'textarea[aria-label="Profile text"]',
+      fixtureProfile(undefined, (c) => {
+        // Track macros meal by meal (18 Dec): Tick it's done shows no macros.
+        c.settings.track.food = 'mfp';
+        c.settings.macroBy = 'meal';
+      }),
+    );
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();

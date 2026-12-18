@@ -23,7 +23,7 @@ function seed(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}
   c.settings.lifts = 2;
   c.settings.pilates = 0;
   c.settings.protein = 100;
-  c.settings.track = { ...c.settings.track, food: 'meals', habits: true, study: true, train: true };
+  c.settings.track = { ...c.settings.track, food: 'mfp', habits: true, study: true, train: true };
   tweak(c);
   const months: Record<string, { t: number; data: Record<string, Day> }> = {};
   for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;

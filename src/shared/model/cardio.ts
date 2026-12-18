@@ -332,7 +332,7 @@ function detail(
  * - no key sessions (hard or long) on days in a row, none the day before heavy legs (the toggle) or the day after them,
  *   and on a legs day itself only when nowhere else fits (3 hours apart). A slot that can't go anywhere without
  *   breaking a rule becomes an easy session; nothing suggested ever breaks one;
- * - 3 build weeks and 1 easier week (about a quarter less, the hard session shorter), repeating;
+ * - 4 build weeks and 1 easier week by default (about a quarter less, the hard session shorter), repeating;
  * - nothing suggested longer than 1.1 × the longest session in the last 30 days.
  * Fixed sessions are never moved or changed (an easier week shortens them, as it does the rest); clashes() names what
  * they break, for the coach's cards.

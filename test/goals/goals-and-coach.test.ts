@@ -20,8 +20,7 @@ import {
 } from '../../src/app/lib/changes/goals.ts';
 import { coachCards, coachStore, goalLabel, goals, goalsState, phaseOn } from '../../src/app/lib/coaching.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { exFor, setVals, target, weekStats } from '../../src/app/lib/plan.ts';
-import { versionOn } from '../../src/app/lib/history.ts';
+import { exFor, setVals, target } from '../../src/app/lib/plan.ts';
 import { oldPlanNote, standardPhases, trainingPhase, type Goals } from '../../src/app/lib/goals.ts';
 import { emptyStore } from '../../src/app/lib/coach.ts';
 import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
@@ -243,28 +242,6 @@ describe('the coach’s cards in the app', () => {
     putPlan(c);
     expect(r.undo()).toBe("It has changed since, so it wasn't put back");
     expect(coachStore().next.hipthrust?.w).toBe(45);
-  });
-  it('days changed: Accept goes through Phase I’s history, so past weeks keep their target', () => {
-    useDocs({}, (c) => {
-      c.goals = ongoing();
-      c.settings.prog = 'fb3';
-      c.settings.progLen = 45;
-      c.settings.progPlace = 'gym';
-      c.settings.lifts = 5;
-    });
-    const card = coachCards(TODAY).find((x) => x.kind === 'days');
-    if (!card) throw new Error('no card');
-    const lastWeek = weekStats(addD(TODAY, -7)).liftTarget;
-    const r = acceptCard(card);
-    if (!r.ok) throw new Error(r.problem);
-    expect(cfg().settings.prog).toBe('ul4');
-    // Five days: Upper/Lower 4 and a day of walking, so four workouts a week from today; before today, five.
-    expect(cfg().settings.lifts).toBe(4);
-    expect(versionOn(cfg(), addD(TODAY, -1)).settings.lifts).toBe(5);
-    expect(weekStats(addD(TODAY, -7)).liftTarget).toBe(lastWeek);
-    expect(r.undo()).toBeUndefined();
-    expect(cfg().settings.prog).toBe('fb3');
-    expect((cfg() as Cfg & { history?: unknown }).history).toBeUndefined();
   });
   it('no cards when training isn’t tracked, or the coach’s store is another version', () => {
     useDocs(two(), (c) => {

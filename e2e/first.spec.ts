@@ -47,7 +47,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
         .getByRole('radio', { name: 'Everything' })
         .click();
       await pickTicks(page, 'Allergies', ['None']);
-      await logFood(page, 'Tick it’s done');
+      await logFood(page, 'Track macros');
       await page
         .getByRole('radiogroup', { name: 'A daily goal for calories and protein' })
         .getByRole('radio', { name: 'Work them out' })
@@ -63,10 +63,8 @@ test('a new person builds a plan that runs until their exam, and can change its 
         .getByRole('radiogroup', { name: 'Your day, mostly' })
         .getByRole('radio', { name: 'On my feet' })
         .click();
-      await page
-        .getByRole('radiogroup', { name: 'Exercise sessions a week' })
-        .getByRole('radio', { name: '3–4' })
-        .click();
+      // Exercise was planned in its step: a line here, not asked again (owner, 18 Dec).
+      await expect(page.getByText(/sessions? a week, from your plan$/)).toBeVisible();
       await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio', { name: 'Lose fat' }).click();
       await expect(page.getByRole('radiogroup', { name: 'How fast?' })).toBeVisible();
       await page.getByRole('radiogroup', { name: 'How fast?' }).getByRole('radio', { name: 'Gentle' }).click();

@@ -171,10 +171,10 @@ function examsDone(days: string[]): NonNullable<Card['names']>['done'] {
   return out.length ? out : undefined;
 }
 
-/** The days this week, up to today, the protein target was hit (food tracked that day, each day's own target). */
+/** The days this week, up to today, the protein target was hit (macros tracked that day, each day's own target). */
 function proteinOf(now: string): Card['protein'] {
   const ws = wkStart(now),
-    days = proteinWeek(ws, now).days.filter((x) => x.ok && x.d <= now && trackingOn(x.d).food !== 'off').length;
+    days = proteinWeek(ws, now).days.filter((x) => x.ok && x.d <= now && trackingOn(x.d).food === 'mfp').length;
   return days ? { days } : undefined;
 }
 

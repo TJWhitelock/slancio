@@ -221,39 +221,39 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
   await expect(page.getByRole('heading', { level: 1, name: 'Change programme' })).toBeVisible();
   const q = (name: string) => app(page).getByRole('radiogroup', { name });
   const pick = app(page).locator('#tr-pick');
-  // Two days: Full body 2.
+  // Two days: Full body, 2 days.
   await q('Days a week you can train').getByRole('radio', { name: '2', exact: true }).click();
-  await expect(pick).toHaveText('Full body 2');
-  // Three days and new to lifting: Full body 3 (Phase L4: the splits set their own length; no length question).
+  await expect(pick).toHaveText('Full body, 2 days');
+  // Three days and new to lifting: Full body, 3 days (Phase L4: the splits set their own length; no length question).
   await q('Days a week you can train').getByRole('radio', { name: '3', exact: true }).click();
   await q('Your experience').getByRole('radio', { name: 'New to lifting' }).click();
-  await expect(pick).toHaveText('Full body 3');
+  await expect(pick).toHaveText('Full body, 3 days');
   await expect(q('How long a session')).toHaveCount(0);
-  // Six days and experienced: Push, pull, legs 6, ready to use now (Phase L4's prebuilt splits).
+  // Six days and experienced: Push, pull, legs, 6 days, ready to use now (Phase L4's prebuilt splits).
   await q('Days a week you can train').getByRole('radio', { name: '6', exact: true }).click();
   await q('Your experience').getByRole('radio', { name: 'Experienced' }).click();
-  await expect(pick).toHaveText('Push, pull, legs 6');
-  // Every prebuilt split (Full body 1 and Upper, lower, full body added 16 Dec) and "Your own", none marked as missing
+  await expect(pick).toHaveText('Push, pull, legs, 6 days');
+  // Every prebuilt split (Full body, 1 day and Upper, lower, full body added 16 Dec) and "Your own", none marked as missing
   // a programme.
   const cards = app(page).locator('.card.split');
   await expect(cards).toHaveCount(9);
   await expect(app(page).getByText('No programme yet')).toHaveCount(0);
   // Choosing one that isn't suggested gives an honest note; nothing changes until Use.
-  await app(page).getByRole('button', { name: 'Choose Push, pull, legs 3' }).click();
+  await app(page).getByRole('button', { name: 'Choose Push, pull, legs, 3 days' }).click();
   await expect(sheet(page)).toContainText('works each muscle once a week');
   await expect(sheet(page)).toContainText('Your workouts become Push, Pull, Legs');
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
-  // Three days, some experience: Full body 3 for a 12-week block.
+  // Three days, some experience: Full body, 3 days for a 12-week block.
   await q('Days a week you can train').getByRole('radio', { name: '3', exact: true }).click();
   await q('Your experience').getByRole('radio', { name: 'Some experience' }).click();
   const use = async (): Promise<void> => {
-    await app(page).getByRole('button', { name: 'Choose Full body 3' }).click();
+    await app(page).getByRole('button', { name: 'Choose Full body, 3 days' }).click();
     const how = sheet(page).getByRole('radiogroup', { name: 'How long' });
     await expect(how.getByRole('radio', { name: 'Ongoing' })).toHaveAttribute('aria-checked', 'true');
     await how.getByRole('radio', { name: '12 weeks' }).click();
-    await sheet(page).getByRole('button', { name: 'Use Full body 3' }).click();
+    await sheet(page).getByRole('button', { name: 'Use Full body, 3 days' }).click();
     await expect(toast(page)).toContainText('Done. Your past workouts are kept.');
-    await expect(app(page).getByRole('button', { name: /^Your programme, Full body 3 · 3 days/ })).toBeVisible();
+    await expect(app(page).getByRole('button', { name: /^Your programme, Full body, 3 days/ })).toBeVisible();
   };
   await use();
   // One Undo puts back the workouts and the goal.
@@ -265,10 +265,10 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   // Another split with that block running keeps it unless another length is picked (K-int r1a #7).
   await page.goto('/#gym/trainer');
-  await app(page).getByRole('button', { name: 'Choose Full body 3' }).click();
+  await app(page).getByRole('button', { name: 'Choose Full body, 3 days' }).click();
   const how = sheet(page).getByRole('radiogroup', { name: 'How long' });
   await expect(how.getByRole('radio', { name: /^Keep: ends / })).toHaveAttribute('aria-checked', 'true');
-  await sheet(page).getByRole('button', { name: 'Use Full body 3' }).click();
+  await sheet(page).getByRole('button', { name: 'Use Full body, 3 days' }).click();
   await expect(toast(page)).toContainText('Done. Your past workouts are kept.');
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   await page.context().close();
@@ -294,12 +294,12 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
     .getByRole('radiogroup', { name: 'Days a week you can train' })
     .getByRole('radio', { name: '2', exact: true })
     .click();
-  await expect(page.locator('#tr-pick')).toHaveText('Full body 2');
-  await page.getByRole('button', { name: 'Choose Full body 2' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Chosen: Full body 2.' })).toBeVisible();
+  await expect(page.locator('#tr-pick')).toHaveText('Full body, 2 days');
+  await page.getByRole('button', { name: 'Choose Full body, 2 days' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Chosen: Full body, 2 days.' })).toBeVisible();
   // Phase L4: the set-up card's own split picker shows the same choice.
   await expect(
-    ex.getByRole('radiogroup', { name: 'Split' }).getByRole('radio', { name: /^Full body 2/ }),
+    ex.getByRole('radiogroup', { name: 'Split' }).getByRole('radio', { name: /^Full body, 2 days/ }),
   ).toHaveAttribute('aria-checked', 'true');
   await expect(ex.getByLabel('Workouts a week')).toHaveValue('2');
   // How long training runs defaults to ongoing, said apart from any exam (K-int r1a #11).
@@ -309,7 +309,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await expect(ex).toHaveCount(0);
   await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
   await page.goto('/#exercise');
-  await expect(page.getByRole('button', { name: /^Your programme, Full body 2 · 2 days/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Your programme, Full body, 2 days/ })).toBeVisible();
   await ctx.close();
 });
 
@@ -355,7 +355,6 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
     /^Time to go up on Hip thrust$/,
     /^Leg press: a fresh run at it$/,
     /^Make next week a lighter week$/,
-    /^Five days a week: switch to Upper\/Lower 4\?$/,
   ];
   for (const k of kinds) await expect(card(k)).toHaveCount(1);
   // (The lift days, with each weight, left the tab on 14 Dec; that a weight never goes up by itself is checked in
@@ -383,12 +382,12 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   await expect(card(kinds[1] as RegExp).getByRole('heading')).toBeFocused();
   await undo(page);
   await expect(card(kinds[0] as RegExp)).toHaveCount(1);
-  await card(kinds[4] as RegExp)
+  await card(kinds[3] as RegExp)
     .getByRole('button', { name: /^Not now/ })
     .click();
-  await expect(card(kinds[3] as RegExp).getByRole('heading')).toBeFocused();
+  await expect(card(kinds[2] as RegExp).getByRole('heading')).toBeFocused();
   await undo(page);
-  await expect(card(kinds[4] as RegExp)).toHaveCount(1);
+  await expect(card(kinds[3] as RegExp)).toHaveCount(1);
   // Accepting the progression is what raises the weight, for the next session.
   await card(kinds[1] as RegExp)
     .getByRole('button', { name: 'Accept' })

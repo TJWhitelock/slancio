@@ -82,7 +82,7 @@ describe('units', () => {
         ...F.dietDraft(),
         diet: 'any',
         allergens: [],
-        food: 'meals',
+        food: 'mfp',
         targets: 'calc',
         age: 30,
         hUnit: 'ft',

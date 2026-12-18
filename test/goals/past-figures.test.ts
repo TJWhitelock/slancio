@@ -438,7 +438,6 @@ function exercise(c: Cfg, f: (x: Cfg) => PlanChange): void {
   if (r.cfg.exercise === undefined) delete c.exercise;
   else c.exercise = r.cfg.exercise;
   c.settings.lifts = r.cfg.settings.lifts;
-  c.settings.prog = r.cfg.settings.prog;
   c.workouts = r.cfg.workouts;
   c.order = r.cfg.order;
   c.retired = r.cfg.retired;

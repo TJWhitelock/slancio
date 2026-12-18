@@ -28,7 +28,7 @@ import {
   type Phase,
 } from './goals.ts';
 import { cleanAnswers, type Answers } from './trainer.ts';
-import { easierOn } from '../../shared/model/exerciseplan.ts';
+import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 
 /** The goals as the plan holds them (cfg.goals), or, before they are stored, the plan's reading of its old settings.
  *  `readOnly` when another version of the app stored them: they are shown as ongoing and never saved over. */
@@ -92,6 +92,7 @@ export function goalLabel(tab: string, d: string): string | null {
 /** What the coach's cards are worked out from: the plan, every logged day, the goals and the trainer's answers. */
 function coachInput(t: string, store: CoachStore, hurts: readonly string[]): CoachInput {
   const a = answers(),
+    sp = exerciseOn(cfg(), t)?.split,
     seen = new Map<string, { exam: string; taper: boolean; train: boolean; exams: string[] }>(),
     easier = new Map<string, boolean>();
   return {
@@ -103,6 +104,7 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
     goals: goals(t),
     ...(a ? { level: a.level, aim: a.aim, avoid: a.avoid } : {}),
     hurts,
+    ...(sp && sp.id !== 'own' ? { split: { id: sp.id, from: sp.from } } : {}),
     // Phase L4: the gym split's easier weeks, as they were planned on each day (the dated plan), count as the plan's
     // own lighter weeks.
     // Read once per week (r1 #7): the cards ask for many days.

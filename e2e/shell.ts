@@ -322,7 +322,7 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
     } else if (t === 'Nutrition') {
       await pick('What do you eat?', 'Everything');
       await pickTicks(page, 'Allergies', ['None']);
-      await logFood(page, 'Tick it’s done');
+      await logFood(page, 'Track macros');
       await pick('A daily goal for calories and protein', 'I know my numbers');
       await page.getByLabel('Calories', { exact: true }).fill('2000');
       await page.getByLabel('Protein (g)').fill('100');

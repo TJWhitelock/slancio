@@ -1609,17 +1609,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Plan week's weekly check (ranked list 6): two questions on one surface, each a row of chips. */
 .wcheck{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
 .wcheck .ql + .chips,.wcheck .ql + [role=radiogroup]{margin-bottom:var(--s2)}
-/* How you'll log food in set-up (owner, 18 Dec): two cards, each saying what it means, the first with a peek at Meals
-   today. */
-.foodlog{display:flex;flex-direction:column;gap:var(--s2)}
-.fcard{display:flex;flex-direction:column;gap:4px;width:100%;min-height:var(--tap);padding:var(--s3) var(--s4);border:1.5px solid var(--line);border-radius:var(--r-card);background:var(--surface);color:var(--ink);text-align:left;font:inherit}
-.fcard.on{border:2px solid var(--accent)}
-.fcard .what{font-weight:600}
-.fcard small{color:var(--ink2);font-size:var(--t-sub)}
-.fpeek{display:flex;flex-direction:column;gap:4px;margin-top:var(--s2);padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--bg);font-size:var(--t-cap);color:var(--ink2)}
-.fpeek span{display:flex;align-items:center;gap:var(--s2)}
-.fpeek i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink-3)}
-.fpeek i.done{background:var(--good);border-color:var(--good)}
 .macroby{margin-bottom:var(--s2)}
 .subjrow{display:flex;align-items:center}
 .subjrow .rowbtn{flex:1;min-width:0}
@@ -1634,3 +1623,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .stepbtns output{min-width:4.5em;text-align:center;font-weight:700}
 .spmore{flex:none;margin-left:auto;width:var(--tap);height:var(--tap);color:var(--ink2)}
 .spfacts.short{padding-left:var(--s6)}
+
+/* How you'll log food (18 Dec): one line under the two-way choice. */
+.fhint{display:block;color:var(--ink2);font-size:var(--t-sub);margin:var(--s2) var(--s1) 0}

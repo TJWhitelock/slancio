@@ -379,7 +379,7 @@ export function Figures({ d, rec }: { d: string; rec: Day }): ReactNode {
     tr = ft.track;
   if (rec.off) return null;
   const tiles: { k: string; l: string; v: string; of: string; f: number; ok: boolean }[] = [];
-  if (tr.food !== 'off' && ft.protein > 0) {
+  if (tr.food === 'mfp' && ft.protein > 0) {
     const p = Math.round(foodTotals(d).p);
     tiles.push({
       k: 'eat',

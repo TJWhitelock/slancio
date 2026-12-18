@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { addD, dayFull, dow, fmtS, today } from '../../../shared/model/dates.ts';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, type LibMeal } from '../../../shared/model/meals.ts';
-import { type MealPrefs, misfits, proteinLine, rotations } from '../../../shared/model/rotations.ts';
+import { type MealPrefs, misfits, rotations } from '../../../shared/model/rotations.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
@@ -134,9 +134,9 @@ function ReadyWeeks(): ReactNode {
   return (
     <>
       <small>
-        Weeks of meals that fit your preferences, aiming for your {s.protein} g of protein a day. Using one pins each
-        day's meal; you can change any of them afterwards. If you have an allergy, always check the label of everything
-        you buy.
+        {/* Ready-made weeks are for Tick it's done, which shows no macros (18 Dec). */}
+        Weeks of meals that fit your preferences. Using one pins each day's meal; you can change any of them afterwards.
+        If you have an allergy, always check the label of everything you buy.
       </small>
       {stale.length ? <Misfits meals={stale} prefs={p} /> : null}
       {list.length ? (
@@ -148,16 +148,10 @@ function ReadyWeeks(): ReactNode {
             </p>
           ) : null}
           {list.map((r) => {
-            const short = empty.length
-              ? ` (not counting ${empty.map((x) => SLOTN[x].toLowerCase()).join(' or ')})`
-              : '';
             return (
               <section className="card" key={r.id} aria-labelledby={`rot-${r.id}`}>
                 <h2 id={`rot-${r.id}`}>{r.name}</h2>
                 <small>{r.why}</small>
-                {/* Plainly, with no tips naming foods (they may not suit an allergy) and no nudge to lower the
-                    target (I-int r1a #5, r2 #3). */}
-                <p className="m0">{proteinLine(r.perDay, s.protein, short)}</p>
                 <ul className="rows">
                   {SLOTS.filter((sl) => r.meals[sl].length).map((sl) => (
                     <li className="row" key={sl}>
