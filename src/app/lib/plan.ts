@@ -2,10 +2,11 @@
 // Pure reads of the store; nothing here changes data. The readers that judge a day or a week (blocksFor, dayCounts,
 // onPlan, weekOnPlan, weekStats, liftPlan, sessionMinutes, freedStudy, nowItem) read the plan in effect on that date
 // (Phase I, the dated plan history): they are in dated.ts and exported from here, so every screen uses them.
-export { blocksFor, dayCounts, freedStudy, liftPlan, nowItem, onPlan, sessionMinutes, weekOnPlan, weekStats };
+export { blocksFor, dayCounts, freedGym, freedStudy, liftPlan, nowItem, onPlan, sessionMinutes, weekOnPlan, weekStats };
 import {
   blocksFor,
   dayCounts,
+  freedGym,
   freedStudy,
   liftPlan,
   nowItem,

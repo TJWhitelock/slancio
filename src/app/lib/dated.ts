@@ -625,11 +625,19 @@ function availIn(ws: string): number {
   }
   return n;
 }
-/** plan.ts freedStudy. */
-export function freedStudy(d: string): number {
+/** The first week whose study gets nothing from a week eased for an exam (ranked list 1, 17 Dec: a target never rises
+ *  by itself). Weeks before it add the freed gym time to study as they always did, so no day gone by reads
+ *  differently (as activemins.ts ACTIVITY_FROM). */
+export const FREED_STUDY_UNTIL = '2026-12-21';
+/** Whether an eased week adds its freed gym time to study: only a week before FREED_STUDY_UNTIL. */
+export const freedToStudy = (d: string): boolean => wkStart(d) < FREED_STUDY_UNTIL;
+/** plan.ts freedGym: the minutes of the gym session a week eased for an exam drops. */
+export function freedGym(d: string): number {
   if (!taperWeek(d)) return 0;
   return liftPlan(d, availIn(wkStart(d)), true).freed;
 }
+/** plan.ts freedStudy: the freed time added to study, in weeks before FREED_STUDY_UNTIL only. */
+export const freedStudy = (d: string): number => (freedToStudy(d) ? freedGym(d) : 0);
 /**
  * The study plans added during the week of `d` (not in the plans of its Monday, in those of its Sunday), each with its
  * target that week: only the days from the day it was added count (a weekly plan: a seventh of its weekly minutes for
@@ -691,7 +699,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
   const lp = liftPlan(d, avail, taperWeek(d), busy),
     liftTarget = lp.lifts,
     classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail))),
-    freedHours = s.studyMin > 0 && openToExam > 0 ? lp.freed / 60 : 0;
+    freedHours = s.studyMin > 0 && openToExam > 0 && freedToStudy(d) ? lp.freed / 60 : 0;
   const added = Object.values(addedStudy(d, busy)).reduce((a, b) => a + b, 0),
     studyTarget = Math.round((((busy ? 0.5 : 1) * s.studyMin * (7 - off)) / 7 + freedHours) * 2) / 2 + added / 60;
   const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5;
@@ -1045,8 +1053,8 @@ export function studyDueOn(d: string): number {
     else left = Math.max(0, left - share);
   }
   // Freed time in a taper week, from the gym days the same plan has (as freedStudy, with `d`'s plan).
-  // Only a taper week frees any, so the gym days are only counted then.
-  if (!taperWeek(d)) return base;
+  // Only a taper week frees any, so the gym days are only counted then; from FREED_STUDY_UNTIL, none goes to study.
+  if (!taperWeek(d) || !freedToStudy(d)) return base;
   let avail = 0;
   for (let i = 0; i < 7; i++) {
     const x = addD(ws, i);
