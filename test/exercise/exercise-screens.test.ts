@@ -48,7 +48,7 @@ describe('exFor follows the split’s easier weeks (L4 left this for the screens
   it('fewer sets in the easier week at the same weights, none in a build week, and days gone by keep it', () => {
     useDocs();
     // Full body 3 from MON, 3 + 1: the fourth week (D(21) to D(27)) is the easier one.
-    putPlan(ok(chooseSplit(cfg(), { id: 'fb3' }, MON)));
+    putPlan(ok(chooseSplit(cfg(), { id: 'fb3', cadence: 3 }, MON)));
     const k = cfg().order[0] ?? '',
       full = (cfg().workouts[k]?.items ?? []).map((e) => e.sets);
     expect(full.length).toBeGreaterThan(0);
@@ -244,6 +244,7 @@ describe('screen-reader names on the Exercise tab and its pages', () => {
           {
             ...defaultCardio(MON),
             perWeek: 4,
+            cadence: 3,
             fixed: [
               { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 },
               { id: 'c2', day: 4, act: 'class', type: 'easy', cls: 'spin' },

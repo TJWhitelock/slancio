@@ -20,7 +20,7 @@ export interface SplitChoice {
   weekdays: number[];
   /** The Monday the build-and-easier cycle counts from. */
   from: string;
-  /** Build weeks before each easier week (3 + 1 by default). */
+  /** Build weeks before each easier week (4 + 1 by default, the agreed rule). */
   cadence: Cadence;
 }
 export interface ExercisePlan {
@@ -174,7 +174,7 @@ export function loadExercise(raw: unknown): { plan: ExercisePlan | null; readOnl
   return isPlan(c) ? { plan: c, readOnly: false } : { plan: null, readOnly: !!c };
 }
 
-/** Whether the gym split makes a day's week an easier one (3 + 1 by default). No split chosen: never. */
+/** Whether the gym split makes a day's week an easier one (4 + 1 by default, the agreed rule). No split chosen: never. */
 export function easierGymWeek(plan: ExercisePlan | null | undefined, d: string): boolean {
   const s = plan?.split;
   return !!s && blockWeek(s.from, d, s.cadence).easier;

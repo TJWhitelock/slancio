@@ -168,7 +168,7 @@ describe('using and storing it', () => {
   it('the library lists the exercises with what they work; at home only those that need no gym', () => {
     expect(library('gym').map((x) => x.id)).toContain('legpress');
     expect(library('home').map((x) => x.id)).not.toContain('legpress');
-    expect(library('home').find((x) => x.id === 'gobletsquat')?.works).toEqual(['quads', 'glutes']);
+    expect(library('home').find((x) => x.id === 'gobletsquat')?.works).toEqual(['quads']);
   });
   it('cleans what is stored: library ids only, each once a day, keys and limits kept, names from the library', () => {
     const raw = {

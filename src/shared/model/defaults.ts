@@ -455,10 +455,9 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
     rest: SM,
     cue: 'A lighter dumbbell Romanian deadlift: hips back, soft knees, squeeze your glutes to stand.',
   },
-  pullorpull: {
-    rest: BIG,
-    warm: true,
-    cue: 'Pull your elbows down to your sides and your chest towards the bar. Lower all the way.',
+  asstpullup: {
+    rest: SM,
+    cue: 'Knees on the pad, start from straight arms. Pull your chest towards the bar and lower all the way.',
   },
   pullthrough: { rest: SM, cue: 'Face away from the cable. Hinge back, then drive your hips forward and squeeze.' },
   // Exercises the prebuilt splits add (Phase L4).
@@ -500,7 +499,7 @@ export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } 
 export const restSeconds = (e: Exercise): number => e.rest ?? (meta(e).rest === BIG ? 150 : 75);
 
 export const RULES0 = [
-  { t: 'Effort', b: 'Stop each set with 1 or 2 reps left.' },
+  { t: 'Effort', b: 'Stop each set with 2 or 3 reps left.' },
   { t: 'Rest', b: '2 to 3 minutes on big lifts, 60 to 90 seconds on the rest.' },
   // As the coach works (Phase K, r1a #4): two sessions at the top of the range, and only ever a suggestion.
   {

@@ -48,7 +48,7 @@ const days = (from: number, n: number) => Array.from({ length: n }, (_, i) => D(
 
 describe('#1 a week is easier or not as its Monday planned it', () => {
   // Upper/lower 4 from MON, 3 + 1: the week of D(21) is the easier one.
-  const split = () => ok(chooseSplit(base(), { id: 'ul4' }, MON));
+  const split = () => ok(chooseSplit(base(), { id: 'ul4', cadence: 3 }, MON));
   it('clearSplit on the Thursday of an easier week: the whole week stays easier, live and after compaction', () => {
     const c = ok(clearSplit(split(), D(24)));
     expect(days(21, 7).map((d) => easierOn(c, d))).toEqual([true, true, true, true, true, true, true]);

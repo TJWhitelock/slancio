@@ -23,6 +23,7 @@ import {
   splitForDays,
   splitSets,
   splitsForDays,
+  type Muscle,
   worksOf,
 } from '../../src/shared/model/splits.ts';
 import { alternatives } from '../../src/shared/model/trainer.ts';
@@ -192,8 +193,11 @@ describe('every split', () => {
       if (k === 'ppl3' || k === 'fb1') continue;
       const def = SPLITS[k],
         each = def.days / def.sessions.length;
+      // Doing most of the work, or helping (since 18 Dec squats and lunges help the glutes rather than lead).
+      const works = (id: string, m: Muscle): boolean =>
+        worksOf(id).primary.includes(m) || worksOf(id).secondary.includes(m);
       for (const m of MAJOR) {
-        const sessions = def.sessions.filter((s) => s.items.some(([id]) => worksOf(id).primary.includes(m))).length;
+        const sessions = def.sessions.filter((s) => s.items.some(([id]) => works(id, m))).length;
         expect(sessions * each, `${k} ${m}`).toBeGreaterThanOrEqual(2);
       }
     }
@@ -277,15 +281,16 @@ describe('double progression (research §1.3)', () => {
   });
 });
 
-describe('the 3 + 1 easier-week cadence (research §1.4, §2.5)', () => {
+describe('the easier-week cadence (research §1.4, §2.5; the agreed default 4 + 1, 18 Dec)', () => {
   const from = '2026-11-16';
-  it('builds 3 weeks, then 1 easier week, and repeats with no end', () => {
-    const flags = Array.from({ length: 12 }, (_, i) => blockWeek(from, addD(from, i * 7 + 3)).easier);
-    expect(flags).toEqual([false, false, false, true, false, false, false, true, false, false, false, true]);
-    expect(blockWeek(from, '2026-12-07')).toMatchObject({ block: 1, week: 4, easier: true });
-    expect(blockWeek(from, '2026-12-14')).toMatchObject({ block: 2, week: 1, easier: false });
+  it('by default builds 4 weeks, then 1 easier week, and repeats with no end', () => {
+    const flags = Array.from({ length: 10 }, (_, i) => blockWeek(from, addD(from, i * 7 + 3)).easier);
+    expect(flags).toEqual([false, false, false, false, true, false, false, false, false, true]);
+    expect(blockWeek(from, '2026-12-14')).toMatchObject({ block: 1, week: 5, easier: true });
+    expect(blockWeek(from, '2026-12-21')).toMatchObject({ block: 2, week: 1, easier: false });
   });
-  it('can be 4 + 1 or 5 + 1', () => {
+  it('can be 3 + 1 or 5 + 1', () => {
+    expect(blockWeek(from, '2026-12-07', 3)).toMatchObject({ block: 1, week: 4, easier: true });
     expect(blockWeek(from, '2026-12-14', 4)).toMatchObject({ week: 5, easier: true });
     expect(blockWeek(from, '2026-12-21', 5)).toMatchObject({ week: 6, easier: true });
   });

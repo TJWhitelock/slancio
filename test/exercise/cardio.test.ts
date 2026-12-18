@@ -41,7 +41,8 @@ import {
 import { addD, dow } from '../../src/shared/model/dates.ts';
 
 const MON = '2026-11-16';
-const plan = (p: Partial<CardioPlan> = {}): CardioPlan => ({ ...defaultCardio(MON), ...p });
+// These tests are written for 3 + 1 blocks (the default is 4 + 1 since 18 Dec).
+const plan = (p: Partial<CardioPlan> = {}): CardioPlan => ({ ...defaultCardio(MON), cadence: 3, ...p });
 const days = (w: { sessions: { day: number; type: string }[] }): string =>
   w.sessions.map((s) => `${s.day}:${s.type}`).join(' ');
 const SAT_LONG: CardioSession = { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 };
@@ -302,7 +303,8 @@ describe('fixed sessions and logs', () => {
       fixed: [SAT_LONG],
       easyMins: 30,
       longMins: 45,
-      cadence: 3,
+      // Junk takes the default, 4 + 1.
+      cadence: 4,
       noHardBeforeLegs: false,
       noHardAfterLegs: true,
     });

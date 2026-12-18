@@ -8,7 +8,7 @@ import { diffD, wkStart } from './dates.ts';
 /** Build weeks before each easier week. */
 export type Cadence = 3 | 4 | 5;
 export const CADENCES: readonly Cadence[] = [3, 4, 5];
-export const DEFAULT_CADENCE: Cadence = 3;
+export const DEFAULT_CADENCE: Cadence = 4;
 export const isCadence = (v: unknown): v is Cadence => v === 3 || v === 4 || v === 5;
 
 export interface BlockWeek {

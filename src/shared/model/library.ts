@@ -97,8 +97,9 @@ const EX: Record<string, Ex> = {
   reardelt: { n: 'Dumbbell rear-delt fly', step: 1, kit: 'free', pattern: 'reardelt' },
   splitsquat: { n: 'Dumbbell split squat (per leg)', step: 2, kit: 'free', pattern: 'single' },
   inclinedb: { n: 'Incline dumbbell press', step: 2, kit: 'free', pattern: 'hpush' },
-  pullup: { n: 'Pull-up or assisted pull-up', step: 0, home: 'dbrow', kit: 'body', pattern: 'vpull' },
-  pullorpull: { n: 'Pull-up or lat pulldown', step: 2.5, home: 'dbrow', kit: 'machine', pattern: 'vpull' },
+  // Fix 14 (18 Dec): the two "or" entries are separate lifts, so history, weight steps and swaps are clean.
+  pullup: { n: 'Pull-up', step: 0, home: 'dbrow', kit: 'body', pattern: 'vpull' },
+  asstpullup: { n: 'Assisted pull-up', step: 5, home: 'dbrow', kit: 'machine', pattern: 'vpull' },
   revlunge: { n: 'Dumbbell reverse lunge (per leg)', step: 2, kit: 'free', pattern: 'single' },
   walklunge: { n: 'Dumbbell walking lunge (per leg)', step: 2, kit: 'free', pattern: 'single' },
   stepup: { n: 'Dumbbell step-up (per leg)', step: 2, kit: 'free', pattern: 'single' },

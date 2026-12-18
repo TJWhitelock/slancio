@@ -348,7 +348,8 @@ describe('nits', () => {
       ...defaultCardio(MON),
       fixed: [{ id: 'c1', day: 6, act: 'run' as const, type: 'long' as const, km: 10 }],
     };
-    expect(weekPlan({ plan: p, date: D(21) }).sessions.find((s) => s.id === 'c1')?.km).toBe(7.5);
+    // 4 + 1 by default: the fifth week is the easier one.
+    expect(weekPlan({ plan: p, date: D(28) }).sessions.find((s) => s.id === 'c1')?.km).toBe(7.5);
   });
   it('#12 PPL 3 legs has a calf raise; five sessions: Monday recovery, Wednesday easy (research §2.4)', () => {
     expect(buildSplit('ppl3')?.workouts.legs?.items.map((e) => e.id)).toContain('calf');
@@ -367,7 +368,7 @@ describe('nits', () => {
   });
   it('#11 the long-session card reads the same longest session as the week’s cap (before its Monday)', () => {
     useDocs({}, (c) => Object.assign(c, { goals: defaultGoals() }));
-    expect(ex.saveCardio({ ...defaultCardio(MON), longMins: 50 }, MON).ok).toBe(true);
+    expect(ex.saveCardio({ ...defaultCardio(MON), longMins: 50, cadence: 3 }, MON).ok).toBe(true);
     expect(ex.tickCardio(D(23), { id: 's6', act: 'run', type: 'long' }, { mins: 46 }).ok).toBe(true);
     // Logged on the Monday the card shows: the week's cap doesn't count it, so neither does the card.
     expect(ex.tickCardio(D(28), { id: 'x1', act: 'run' }, { mins: 60 }).ok).toBe(true);
