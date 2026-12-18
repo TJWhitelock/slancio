@@ -2,7 +2,6 @@
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
 import { BUSY_RUN_KEY } from './busyrun.ts';
-import { storedCoach } from './coaching.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
 import type { Units } from '../../shared/model/types.ts';
 import type { MealPrefs, Rotation } from '../../shared/model/rotations.ts';
