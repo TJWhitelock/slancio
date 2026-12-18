@@ -5,7 +5,7 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { lastWeek, openSettings, toTab } from './shell.ts';
-import { pickTime, timeField } from './pick.ts';
+import { pickChoice, pickTime, timeField } from './pick.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
@@ -102,9 +102,7 @@ for (const [width, user] of [
     await app(page)
       .getByRole('button', { name: /^Work, / })
       .tap();
-    await app(page)
-      .getByRole('radio', { name: /^Repeating rota/ })
-      .tap();
+    await pickChoice(page, 'Pattern', 'Repeating rota');
     for (const g of ['How it repeats', 'Weeks in the rota', 'Week of the rota'])
       await segTall(app(page).getByRole('radiogroup', { name: g }));
     await app(page).locator('.workday').first().locator('button').first().tap();

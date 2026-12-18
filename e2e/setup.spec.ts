@@ -400,7 +400,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
     // Segmented rows are 44px; chips look 36px and take a tap across 44px (checked in sheets.spec).
     const radios = page.locator('#app .seg [role="radio"]');
     const n = await radios.count();
-    expect(await page.locator('#app [role="radio"]').count(), where).toBeGreaterThan(0);
+    expect(await page.locator('#app [role="radio"], #app button').count(), where).toBeGreaterThan(0);
     for (let i = 0; i < n; i++) {
       const b = await radios.nth(i).boundingBox();
       expect(b?.height ?? 0, `${where} ${i}`).toBeGreaterThanOrEqual(44);

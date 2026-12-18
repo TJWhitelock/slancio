@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { toTab, openSettings } from './shell.ts';
+import { pickDuration } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -63,7 +64,7 @@ test('add a counted habit, log it on Today, change it, and remove it with Undo',
   await habitsPage(page);
   await page.getByRole('button', { name: /^Change Glasses of water/ }).click();
   await sheet.getByRole('radio', { name: 'Minutes' }).click();
-  await sheet.getByLabel('Goal a day (minutes)').fill('20');
+  await pickDuration(page, 'Goal a day', 0, 20);
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: /^Change Glasses of water/ })).toContainText('Goal 20 minutes a day');
   await page.getByRole('button', { name: /^Change Glasses of water/ }).click();
@@ -152,7 +153,7 @@ test('Hide numbers takes habit counts and goals off the Habits page and Today (r
   await sheet.getByRole('radio', { name: 'Read' }).click();
   // Read arrives as a tick (ranked list 8): minutes and a goal are set here.
   await sheet.getByRole('radio', { name: 'Minutes', exact: true }).click();
-  await sheet.getByLabel('Goal a day (minutes)').fill('20');
+  await pickDuration(page, 'Goal a day', 0, 20);
   await sheet.getByRole('radio', { name: 'Times a week' }).click();
   await sheet.getByRole('radiogroup', { name: 'Times a week' }).getByRole('radio', { name: '3' }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();

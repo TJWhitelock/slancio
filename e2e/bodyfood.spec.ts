@@ -136,7 +136,7 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   await expect(page.locator('#app')).not.toContainText('kcal');
   await page.getByRole('button', { name: 'Add a snack, drink or meal out' }).click();
   await expect(page.locator('#sheet').getByLabel('Protein (g)')).toBeVisible();
-  await expect(page.locator('#sheet').getByLabel('Calories')).toHaveCount(0);
+  await expect(page.locator('#sheet').getByLabel('Calories', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Cancel' }).click();
   // …nor in Settings.
   await openSettings(page);

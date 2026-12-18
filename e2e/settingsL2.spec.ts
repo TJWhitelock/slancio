@@ -85,7 +85,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await app.getByRole('button', { name: /^Your week/ }).tap();
   await app.getByRole('button', { name: /^Work,/ }).tap();
   await expect(title(page, 'Work')).toBeVisible();
-  await expect(app.getByRole('radiogroup', { name: 'Your work pattern' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Pattern / })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Your week' }).tap();
   await expect(app.getByRole('button', { name: /^Work,/ })).toBeFocused();
   // Plan week opens from Today's top bar only (13 Dec), and Delete all my data from Backup only (14 Dec).

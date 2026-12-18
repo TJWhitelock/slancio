@@ -666,11 +666,11 @@ function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void
           {d.subjects.map((x, i) => (
             <div key={`${x.id ?? 'n'}${i}`} className="row subjrow">
               <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open(i)}>
+                {/* The time and days under the name, so a long name has the row's width at 320px. */}
                 <span className="lbl">
                   <span className="what">{x.name}</span>
-                  {presetText(x) ? <small>{presetText(x)}</small> : null}
+                  <small>{[subjectLine(x), presetText(x)].filter(Boolean).join(' · ')}</small>
                 </span>
-                <span className="val">{subjectLine(x)}</span>
               </button>
               <button
                 type="button"
@@ -880,13 +880,15 @@ function Stepper(p: {
   show?: (n: number) => string;
   onChange: (n: number) => void;
 }): ReactNode {
-  const show = p.show ?? ((n: number) => n.toLocaleString('en-GB'));
+  const show = p.show ?? ((n: number) => n.toLocaleString('en-GB')),
+    // An id without spaces: aria-labelledby reads a space as a list of ids.
+    lab = useId();
   return (
     <div className="f stepper">
-      <span className="flab" id={`st-${p.label}`}>
+      <span className="flab" id={lab}>
         {p.label}
       </span>
-      <div className="stepbtns" role="group" aria-labelledby={`st-${p.label}`}>
+      <div className="stepbtns" role="group" aria-labelledby={lab}>
         <button
           type="button"
           className="iconbtn"

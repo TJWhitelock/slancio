@@ -323,7 +323,9 @@ test('before a workout: on, a lead time, kept on the server, and the plan’s wo
   expect(
     sent.items.every(
       ([at, k]) =>
-        (['w', 'y', 'q', 'u'].includes(k) && /T\d\d:\d\d$/.test(at)) || (['x', 'g'].includes(k) && at.length === 10),
+        (['w', 'y', 'q', 'u'].includes(k) && /T\d\d:\d\d$/.test(at)) ||
+        (['x', 'g'].includes(k) && at.length === 10) ||
+        (k === 'h' && /^\d{4}-\d\d-\d\d\|/.test(at)),
     ),
   ).toBe(true);
   expect(sent.items.some(([, k]) => k === 'q')).toBe(true);
@@ -368,7 +370,7 @@ test('a browser with no reminders on still sends the schedule when the app opens
   await expect(page.locator('#tabs')).toBeVisible();
   await expect.poll(() => schedule.length, { timeout: 15000 }).toBeGreaterThan(0);
   const items = JSON.parse(schedule[0] ?? '{}').items as [string, string][];
-  expect(items.every(([, k]) => ['w', 'x', 'o', 'y', 'g', 'q', 'u'].includes(k))).toBe(true);
+  expect(items.every(([, k]) => ['w', 'x', 'o', 'y', 'g', 'q', 'u', 'h'].includes(k))).toBe(true);
   await page.context().close();
 });
 

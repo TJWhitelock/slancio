@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
+import { addSubject, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -471,10 +471,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await fits('Nutrition');
     },
     study: async () => {
-      await page.getByLabel('What are you studying for?').fill('Professional Certificate');
-      await pick('Target', 'Daily');
-      await page.getByLabel('Minutes a study day').fill('45');
-      await page.getByRole('group', { name: 'Days you study' }).getByRole('button', { name: /^Mon/ }).click();
+      await addSubject(page, 'Professional Certificate', 'Day', 0, 45, { days: 'Weekdays' });
       await fits('Study');
     },
     week: async () => {

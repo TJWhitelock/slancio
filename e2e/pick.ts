@@ -27,7 +27,7 @@ export function spoken(iso: string): string {
 
 /** Opens the date field with this label, goes to the right month and taps the day. */
 export async function pickDate(page: Page, label: string, iso: string): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${label}\\b`) }).click();
+  await page.getByRole('button', { name: new RegExp(`^${esc(label)}(\\s|$)`) }).click();
   const cal = page.getByRole('group', { name: `${label}: choose a date` });
   await expect(cal).toBeVisible();
   const [y = 0, m = 1] = iso.split('-').map(Number);
