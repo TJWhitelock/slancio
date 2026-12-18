@@ -123,3 +123,24 @@ export async function pickDuration(page: Page, label: string, h: number, m: numb
   await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
   await expect(hours).toHaveCount(0);
 }
+/** Ticks on a list field ("Allergies None ›", owner 18 Dec): opens its list, sets exactly these ticks, and taps Done. */
+export async function pickTicks(page: Page, label: string, names: string[]): Promise<void> {
+  await page
+    .getByRole('button', { name: new RegExp(`^${esc(label)} `) })
+    .first()
+    .click();
+  const list = page.getByRole('group', { name: label, exact: true });
+  for (const box of await list.getByRole('checkbox').all()) {
+    const want = names.includes((await box.textContent()) ?? '');
+    if ((await box.getAttribute('aria-checked')) !== String(want)) await box.click();
+  }
+  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(list).toHaveCount(0);
+}
+/** How you'll log food in set-up (owner, 18 Dec): "Tick it's done" or "Track macros", each a card. */
+export async function logFood(page: Page, which: 'Tick it’s done' | 'Track macros'): Promise<void> {
+  await page
+    .getByRole('radiogroup', { name: 'How you’ll log food' })
+    .getByRole('radio', { name: new RegExp(`^${esc(which)}`) })
+    .click();
+}

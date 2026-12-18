@@ -13,10 +13,10 @@ export const PARTS = [
 
 /** "3 of 5 done", or "Nothing today" when a part has nothing in it. In MyFitnessPal mode Eat is one item: the
  *  day's totals. `t` is what the day tracked (dated.ts trackingOn), never the plan as it is now (I-int r3). */
-export const partText = (x: Count, unit: string, t: Track): string =>
+export const partText = (x: Count, unit: string, t: Track, byMeal = false): string =>
   !x.total
     ? 'Nothing today'
-    : unit === 'meals' && t.food === 'mfp'
+    : unit === 'meals' && t.food === 'mfp' && !byMeal
       ? x.done
         ? 'Totals entered'
         : 'Totals not entered'
@@ -32,7 +32,7 @@ const shown = (t: Track) => {
 export function ringLabel(c: DayCounts, when: string, t: Track): string {
   const p = ringParts(c);
   return `${c.done} of ${c.total} done ${when}: ${shown(t)
-    .map((x) => `${x.l} ${partText(p[x.k], x.unit, t)}`)
+    .map((x) => `${x.l} ${partText(p[x.k], x.unit, t, c.byMeal)}`)
     .join(', ')}`;
 }
 
@@ -140,7 +140,7 @@ export function RingKey({
         <li key={x.k} className={`s-${x.k}`}>
           <span className="sw" />
           <b>{x.l}</b>
-          <small>{partText(p[x.k], x.unit, t)}</small>
+          <small>{partText(p[x.k], x.unit, t, c.byMeal)}</small>
         </li>
       ))}
     </ul>

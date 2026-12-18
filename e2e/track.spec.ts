@@ -71,7 +71,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
   await setSwitch(page, 'Exercise', true);
-  await page.getByLabel('Tick meals').check();
+  await page.getByLabel('Tick it’s done').check();
   expect(await tabNames(page)).toContain('Exercise');
   await toTab(page, 'Today');
   // Next week's Monday has a gym block in the starter plan. (A switch applies from today: days gone by keep the plan
@@ -121,13 +121,13 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   if (!baseURL) throw new Error('no baseURL');
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
-  await page.getByLabel('MyFitnessPal totals').check();
+  await page.getByLabel('Track macros').check();
   await toTab(page, 'Today');
   // One row for the day's totals, and no meal rows.
   const food = page.locator('ul.timeline').first();
   await expect(food.getByText('Not entered yet')).toBeVisible();
   await expect(food.getByText(/^(Breakfast|Lunch|Dinner|Snack)/)).toHaveCount(0);
-  await food.getByRole('button', { name: /MyFitnessPal totals/ }).click();
+  await food.getByRole('button', { name: /The day’s totals/ }).click();
   await page.locator('#sheet').getByLabel('Calories', { exact: true }).fill('1850');
   await page.locator('#sheet').getByLabel('Protein (g)').fill('95');
   await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();
@@ -135,13 +135,13 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await expect(food.locator('li.row.done').getByText('1850 kcal · 95 g protein')).toBeVisible();
   // Eat offers the totals in this mode, and not when meals are ticked.
   await toTab(page, 'Nutrition');
-  await expect(page.getByRole('button', { name: /MyFitnessPal totals/ })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Change today’s totals', exact: true })).toHaveCount(1);
   await trackPage(page);
-  await page.getByLabel('Tick meals').check();
+  await page.getByLabel('Tick it’s done').check();
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('heading', { name: /^Meals/ })).toBeVisible();
   // Totals already entered for the day can still be changed or cleared after switching to meals...
-  const upd = page.getByRole('button', { name: 'Update MyFitnessPal totals' });
+  const upd = page.getByRole('button', { name: 'Change today’s totals' });
   await expect(upd).toHaveCount(1);
   await upd.click();
   await page.locator('#sheet').getByRole('button', { name: 'Clear totals' }).click();
@@ -151,7 +151,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await upd.click();
   await page.locator('#sheet').getByRole('button', { name: 'Clear totals' }).click();
   // ...and with none entered, the button is gone in tick-meals mode.
-  await expect(page.getByRole('button', { name: /MyFitnessPal totals/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /today’s totals/i })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -165,7 +165,7 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await firstRun(page, { areas: ['Study'], flow: 'stay' });
   await expect(page.locator('#fl-h')).toHaveText('Study');
   // Food and Exercise are off: nothing about them is asked, and the one area can't be dropped.
-  await expect(page.getByRole('radiogroup', { name: 'Daily targets' })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'A daily goal for calories and protein' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
   await page.getByLabel('What are you studying for?').fill('Course A');
   await page.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Weekly' }).click();

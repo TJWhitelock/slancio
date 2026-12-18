@@ -552,6 +552,8 @@ interface PagePick {
   clear?: () => void;
   /** A picker that holds its choice until Set (the time wheels): Set in the header, which saves and closes. */
   set?: () => void;
+  /** The header button's word for `set` (Done for a list of ticks); Set by default. */
+  setLabel?: string;
 }
 /** The fields on a page, by id, so the sheet one opens can draw its picker. Each field keeps its entry up to date once
  *  drawn (not while drawing) and takes it away when it goes. */
@@ -579,7 +581,7 @@ export function PickSheet({ id }: { id: string }): ReactNode {
     <SheetPage
       title={p.title}
       cancel
-      {...(set ? { save: { l: 'Set', on: set } } : {})}
+      {...(set ? { save: { l: p.setLabel ?? 'Set', on: set } } : {})}
       {...(!set && clear
         ? {
             save: {
@@ -734,5 +736,86 @@ export function ChoiceField<T extends string>(p: {
       />
       {st.body ? createPortal(list, st.body) : null}
     </>
+  );
+}
+
+/** Ticks in a page field's own sheet: held until Done. "None" (when offered) clears the rest, and any tick clears it. */
+function TickList<T extends string>(p: {
+  label: string;
+  items: readonly { v: T; l: string }[];
+  none?: string;
+  start: T[] | null;
+  pick: { current: T[] | null };
+}): ReactNode {
+  const [v, setV] = useState<T[] | null>(p.start),
+    box = useRef<HTMLDivElement>(null);
+  p.pick.current = v;
+  useEffect(() => {
+    const t = requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus());
+    return () => cancelAnimationFrame(t);
+  }, []);
+  const row = (key: string, l: string, on: boolean, flip: () => void): ReactNode => (
+    <button key={key} type="button" role="checkbox" aria-checked={on} className={on ? 'on' : undefined} onClick={flip}>
+      {l}
+    </button>
+  );
+  return (
+    <div ref={box} className="pick choice ticklist" role="group" aria-label={p.label}>
+      <div className="optlist">
+        {p.none ? row('none', p.none, !!v && !v.length, () => setV([])) : null}
+        {p.items.map((x) => {
+          const on = !!v?.includes(x.v);
+          return row(x.v, x.l, on, () => setV(on ? (v ?? []).filter((y) => y !== x.v) : [...(v ?? []), x.v]));
+        })}
+      </div>
+    </div>
+  );
+}
+/**
+ * Several from a list (owner, 18 Dec: allergies as one row, picked from a list that scrolls). The field shows what is
+ * ticked ("Milk, Peanuts"), the `none` word for an empty choice, or "Choose" before anything is chosen (null). On a
+ * page the list opens in a sheet of its own, with Done.
+ */
+export function TickListField<T extends string>(p: {
+  label: string;
+  items: readonly { v: T; l: string }[];
+  /** An option that means none of them ("None"). */
+  none?: string;
+  value: T[] | null;
+  onChange: (v: T[]) => void;
+}): ReactNode {
+  const id = useId(),
+    pick = useRef<T[] | null>(p.value);
+  const set = (): void => {
+    const v = pick.current;
+    if (v) p.onChange(v);
+    closeSheet();
+  };
+  usePagePick(id, {
+    title: p.label,
+    body: <TickList key="page" label={p.label} items={p.items} none={p.none} start={p.value} pick={pick} />,
+    set,
+    setLabel: 'Done',
+  });
+  const shown =
+    p.value == null
+      ? 'Choose'
+      : p.value.length
+        ? p.items
+            .filter((x) => p.value?.includes(x.v))
+            .map((x) => x.l)
+            .join(', ')
+        : (p.none ?? 'None');
+  return (
+    <FieldButton
+      label={p.label}
+      shown={shown}
+      unset={p.value == null}
+      dialog
+      onClick={() => {
+        pick.current = p.value;
+        openSheet({ k: 'pick', id });
+      }}
+    />
   );
 }

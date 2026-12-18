@@ -21,7 +21,7 @@ import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../..
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { RadioGrid, Input } from '../../components/ui.tsx';
-import { BornField, ChoiceField, DateField, TimeField } from '../../components/pickers.tsx';
+import { BornField, ChoiceField, DateField, TickListField, TimeField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
@@ -324,12 +324,67 @@ function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }
   );
 }
 
+/** How food is logged (owner, 18 Dec): "Tick it's done" or "Track macros", each a card that says what it means. */
+const FOOD_LOG: { v: 'meals' | 'mfp'; t: string; d: string }[] = [
+  { v: 'meals', t: 'Tick it’s done', d: 'Your planned meals show each day. Tap one when you’ve eaten it.' },
+  {
+    v: 'mfp',
+    t: 'Track macros',
+    d: 'Enter calories, protein, carbs and fat for the day or meal by meal, or copy them from MyFitnessPal or another tracker.',
+  },
+];
+function FoodLog({
+  value,
+  onPick,
+}: {
+  value: 'meals' | 'mfp' | null;
+  onPick: (v: 'meals' | 'mfp') => void;
+}): ReactNode {
+  return (
+    <div className="fsec">
+      <h2 className="over" id="fl-food">
+        How you’ll log food
+      </h2>
+      <div className="foodlog" role="radiogroup" aria-labelledby="fl-food">
+        {FOOD_LOG.map((x) => {
+          const on = value === x.v;
+          return (
+            <button
+              key={x.v}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={`fcard${on ? ' on' : ''}`}
+              onClick={() => onPick(x.v)}
+            >
+              <span className="what">{x.t}</span>
+              <small>{x.d}</small>
+              {x.v === 'meals' ? (
+                <span className="fpeek" aria-hidden="true">
+                  <span>
+                    <i className="done" />
+                    Breakfast · 18 g protein
+                  </span>
+                  <span>
+                    <i />
+                    Lunch
+                  </span>
+                  <span>
+                    <i />
+                    Dinner
+                  </span>
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const al = d.allergens,
-    flip = (a: Allergen): void => {
-      const now = al ?? [];
-      set({ ...d, allergens: now.includes(a) ? now.filter((x) => x !== a) : [...now, a] });
-    },
     r = d.targets === 'calc' ? F.calcResult(d) : null;
   return (
     <>
@@ -341,56 +396,25 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           value={d.diet}
           onPick={(v) => set({ ...d, diet: v })}
         />
-        <div className="f">
-          <span className="flab" aria-hidden="true">
-            Allergies
-          </span>
-          <div className="chips" role="group" aria-label="Allergies">
-            <button
-              type="button"
-              className={`chip${al && !al.length ? ' on' : ''}`}
-              aria-pressed={!!al && !al.length}
-              onClick={() => set({ ...d, allergens: [] })}
-            >
-              {al && !al.length ? <span aria-hidden="true">✓ </span> : null}
-              None
-            </button>
-            {ALLERGENS.map((a) => {
-              const on = !!al?.includes(a);
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  className={`chip${on ? ' on' : ''}`}
-                  aria-pressed={on}
-                  onClick={() => flip(a)}
-                >
-                  {on ? <span aria-hidden="true">✓ </span> : null}
-                  {ALLERGEN_NAME[a]}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <Seg
-          label="How do you log food?"
-          wrap
-          items={[
-            { v: 'meals', l: 'Tick off meals' },
-            { v: 'mfp', l: 'MyFitnessPal' },
-          ]}
-          value={d.food}
-          onPick={(v: 'meals' | 'mfp') => set({ ...d, food: v })}
+        {/* Allergies (owner, 18 Dec): one row, picked from a list that scrolls. */}
+        <TickListField
+          label="Allergies"
+          items={ALLERGENS.map((a) => ({ v: a, l: ALLERGEN_NAME[a] }))}
+          none="None"
+          value={al}
+          onChange={(v: Allergen[]) => set({ ...d, allergens: v })}
         />
       </Grp>
-      <Grp title="Targets">
+      {/* How food is logged (owner, 18 Dec): each choice says what it means day to day, with a peek at Meals today. */}
+      <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
+      <Grp title="Calories and protein">
         <Seg
-          label="Daily targets"
+          label="A daily goal for calories and protein"
           wrap
           items={[
-            { v: 'calc', l: 'Work them out' },
+            { v: 'calc', l: 'Work them out for me' },
             { v: 'own', l: 'I know my numbers' },
-            { v: 'none', l: 'No targets' },
+            { v: 'none', l: 'No goal' },
           ]}
           value={d.targets}
           onPick={(v: 'calc' | 'own' | 'none') => set({ ...d, targets: v })}

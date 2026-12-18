@@ -341,14 +341,14 @@ test('in MyFitnessPal mode, Eat starts with the totals, and quick adds go once t
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'mfporder@example.com');
   await trackPage(page);
-  await page.getByLabel('MyFitnessPal totals').check();
+  await page.getByLabel('Track macros').check();
   await toTab(page, 'Nutrition');
   // The totals lead (the hero, with their button), the meals after.
   const plan = page.getByRole('region', { name: 'Meals today' });
   const totals = page.getByRole('region', { name: 'Protein today' });
   expect((await totals.boundingBox())?.y ?? 0).toBeLessThan((await plan.boundingBox())?.y ?? 0);
   await expect(page.getByRole('button', { name: '+20 g protein' })).toBeVisible();
-  await totals.getByRole('button', { name: 'Enter MyFitnessPal totals' }).click();
+  await totals.getByRole('button', { name: 'Enter today’s totals' }).click();
   await page.locator('#sheet').getByLabel('Protein (g)').fill('110');
   await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: '+20 g protein' })).toHaveCount(0);

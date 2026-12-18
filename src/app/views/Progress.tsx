@@ -841,7 +841,7 @@ export function MacroSection({ trends = false }: { trends?: boolean }): ReactNod
           {mk === 'p' || mk === 'kcal'
             ? `Food you log${inRange(range)} shows here.`
             : tr.food === 'mfp'
-              ? 'Shows here once your MyFitnessPal totals include it.'
+              ? 'Shows here once your day’s totals include it.'
               : 'Shows here once what you log includes it.'}
         </Empty>
       )}

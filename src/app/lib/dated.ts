@@ -40,6 +40,7 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
+import { macroBy } from './macroby.ts';
 import { areaOn, needsSetup } from './areas.ts';
 import { plannerBlock } from './setup.ts';
 import {
@@ -508,11 +509,13 @@ export function dayCounts(d: string): DayCounts {
       if (rec.w) habits.done++;
     }
   }
-  if (tr.food === 'mfp') {
+  // Tracking macros meal by meal (18 Dec) counts the meals, as ticking them does.
+  const byMeal = tr.food === 'mfp' && macroBy(d) === 'meal';
+  if (tr.food === 'mfp' && !byMeal) {
     const inn = totalsIn(rec.mfp);
     if (!rec.off || inn) meals.total++;
     if (inn) meals.done++;
-  } else if (tr.food === 'meals' && !wait('diet'))
+  } else if ((tr.food === 'meals' || byMeal) && !wait('diet'))
     for (const sl of SLOTS) {
       if (!rec.off) meals.total++;
       if (rec.meals?.[sl]?.done) {
@@ -527,6 +530,7 @@ export function dayCounts(d: string): DayCounts {
     habits,
     done: sched.done + meals.done + habits.done,
     total: sched.total + meals.total + habits.total,
+    ...(byMeal ? { byMeal: true } : {}),
   };
 }
 /** plan.ts onPlan (frozen in the ledger for a compacted day). */
@@ -876,7 +880,7 @@ export function timeline(d: string): Item[] {
   }
   timed.sort((p, q) => p.t.localeCompare(q.t));
   let rows = timed;
-  if (tr.food === 'meals') {
+  if (tr.food === 'meals' || (tr.food === 'mfp' && macroBy(d) === 'meal')) {
     // Meals by part of the day (Phase L3 with L6's windows): in order among the timed rows, never at a clock time
     // of their own; a meal ticked sits at the time it was had.
     const w = windowsFor(c, b.base),

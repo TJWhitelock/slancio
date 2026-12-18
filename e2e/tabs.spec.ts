@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { pickBorn, pickChoice, pickTime } from './pick.ts';
+import { logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -298,7 +298,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await expect(page.locator('.eathero .hsub')).toContainText(/of \d+ kcal/);
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await page.getByLabel('MyFitnessPal totals').check();
+  await page.getByLabel('Track macros').check();
   await toTab(page, 'Nutrition');
   // An empty week in this mode has no "See meal ideas" (r1b #2), and no example (14 Dec).
   await expect(page.locator('#app .sample')).toHaveCount(0);
@@ -306,14 +306,14 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   // Totals with calories only: protein is "not entered", not 0 (r1b #1)...
   const sheet = page.locator('#sheet'),
     hero = page.locator('.eathero');
-  await page.getByRole('button', { name: 'Enter MyFitnessPal totals' }).click();
+  await page.getByRole('button', { name: 'Enter today’s totals' }).click();
   await sheet.getByLabel('Calories', { exact: true }).fill('1500');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Protein not entered');
   await expect(hero.locator('.herobar')).toHaveCount(0);
   await expect(hero).toContainText('1500 of');
   // ...and with protein only, calories are.
-  await page.getByRole('button', { name: 'Update MyFitnessPal totals' }).click();
+  await page.getByRole('button', { name: 'Change today’s totals' }).click();
   await sheet.getByLabel('Calories', { exact: true }).fill('');
   await sheet.getByLabel('Protein (g)').fill('90');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
@@ -455,9 +455,9 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
     },
     nutrition: async () => {
       await pick('What do you eat?', 'Pescatarian');
-      await page.getByRole('button', { name: 'None', exact: true }).click();
-      await pick('How do you log food?', 'MyFitnessPal');
-      await pick('Daily targets', 'Work them out');
+      await pickTicks(page, 'Allergies', ['None']);
+      await logFood(page, 'Track macros');
+      await pick('A daily goal for calories and protein', 'Work them out for me');
       // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
       await expect(page.getByLabel('Age')).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);

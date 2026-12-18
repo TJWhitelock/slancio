@@ -34,7 +34,7 @@ export function addPaths(d: string): AddPath[] {
   return [
     ...todo,
     ...(tr.food === 'meals' ? [{ l: 'Food', meta: 'A snack, drink or meal out', to: { k: 'food' } as Sheet }] : []),
-    ...(tr.food === 'mfp' ? [{ l: 'Food', meta: 'MyFitnessPal totals', to: { k: 'mfp' } as Sheet }] : []),
+    ...(tr.food === 'mfp' ? [{ l: 'Food', meta: 'The day’s totals', to: { k: 'mfp' } as Sheet }] : []),
     ...(tr.weight ? [{ l: 'Weigh-in', to: { k: 'weigh', d } as Sheet }] : []),
     ...(tr.body || cfg().flags.bloods
       ? [{ l: 'Body log', meta: 'Measurements, photos and blood results', page: 'body' }]

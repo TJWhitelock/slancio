@@ -2,7 +2,7 @@
 // First run phase 1 (15 Dec): About you, then one set-up flow through the areas.
 import { test, expect } from '@playwright/test';
 import { firstRun, openSettings, setupFlow } from './shell.ts';
-import { pickDate } from './pick.ts';
+import { logFood, pickDate, pickTicks } from './pick.ts';
 
 test('a new person builds a plan that runs until their exam, and can change its length later', {
   tag: '@smoke',
@@ -46,10 +46,10 @@ test('a new person builds a plan that runs until their exam, and can change its 
         .getByRole('radiogroup', { name: 'What do you eat?' })
         .getByRole('radio', { name: 'Everything' })
         .click();
-      await page.getByRole('button', { name: 'None', exact: true }).click();
-      await page.getByRole('radiogroup', { name: 'How do you log food?' }).getByRole('radio').first().click();
+      await pickTicks(page, 'Allergies', ['None']);
+      await logFood(page, 'Tick it’s done');
       await page
-        .getByRole('radiogroup', { name: 'Daily targets' })
+        .getByRole('radiogroup', { name: 'A daily goal for calories and protein' })
         .getByRole('radio', { name: 'Work them out' })
         .click();
       await expect(page.getByRole('radiogroup', { name: 'Sex' })).toHaveCount(0);

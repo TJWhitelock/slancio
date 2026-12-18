@@ -210,8 +210,11 @@ export function MfpSheet(): ReactNode {
   const cur = readDay(ui.date).mfp;
   const [v, setV] = useState(macroText(cur ?? {}));
   return (
-    <SheetPage title="MyFitnessPal totals" save={{ l: 'Save', on: () => A.saveMfp(macroNums(v)) }} size="full">
-      <small>Copy the day's totals from MyFitnessPal. They replace the estimates for {fmtD(ui.date)}.</small>
+    <SheetPage title="The day’s totals" save={{ l: 'Save', on: () => A.saveMfp(macroNums(v)) }} size="full">
+      <small>
+        Copy them from MyFitnessPal or another tracker, or add them up. They count for {fmtD(ui.date)} in place of its
+        meals.
+      </small>
       <MacroFields v={v} set={setV} />
       {cur ? (
         <button type="button" className="btn text bad" onClick={A.clearMfp}>

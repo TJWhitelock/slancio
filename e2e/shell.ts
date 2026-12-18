@@ -1,6 +1,6 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
-import { pickBorn, pickChoice, pickTime } from './pick.ts';
+import { logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
  *  waits for the tab bar. */
@@ -321,9 +321,9 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
       await pick('Your workouts', /^I’ll build my own/);
     } else if (t === 'Nutrition') {
       await pick('What do you eat?', 'Everything');
-      await page.getByRole('button', { name: 'None', exact: true }).click();
-      await pick('How do you log food?', 'Tick off meals');
-      await pick('Daily targets', 'I know my numbers');
+      await pickTicks(page, 'Allergies', ['None']);
+      await logFood(page, 'Tick it’s done');
+      await pick('A daily goal for calories and protein', 'I know my numbers');
       await page.getByLabel('Calories').fill('2000');
       await page.getByLabel('Protein (g)').fill('100');
       await pick('How often you weigh in', 'Never');

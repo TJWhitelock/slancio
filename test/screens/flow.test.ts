@@ -165,9 +165,9 @@ describe('Nutrition', () => {
     d.diet = 'any';
     expect(F.dietProblem(d)).toBe('Choose your allergies, or None');
     d.allergens = [];
-    expect(F.dietProblem(d)).toBe('Choose how you log food');
+    expect(F.dietProblem(d)).toBe('Choose how you’ll log food');
     d.food = 'meals';
-    expect(F.dietProblem(d)).toBe('Choose your daily targets');
+    expect(F.dietProblem(d)).toBe('Choose a calorie and protein goal, or No goal');
     d.targets = 'own';
     expect(F.dietProblem(d)).toBe('Enter your calories and protein');
     d.kcal = 2100;

@@ -442,8 +442,8 @@ export function dietProblem(d: DietDraft): string | null {
   if (!d.allergens) return 'Choose your allergies, or None';
   // Never skipped quietly: suggestions would offer what someone is allergic to.
   if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) return IDEAS_READ_ONLY;
-  if (!d.food) return 'Choose how you log food';
-  if (!d.targets) return 'Choose your daily targets';
+  if (!d.food) return 'Choose how you’ll log food';
+  if (!d.targets) return 'Choose a calorie and protein goal, or No goal';
   if (d.targets === 'own' && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
     return 'Enter your calories and protein';
   if (d.targets === 'own' && d.kcal) {

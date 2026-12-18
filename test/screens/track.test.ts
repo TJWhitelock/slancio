@@ -177,10 +177,10 @@ describe('the getting-started list', () => {
     setup({ train: false, habits: false, food: 'off' });
     expect(starterItems().map((x) => x.l)).toEqual(['Tick something on your schedule']);
   });
-  it('asks for MyFitnessPal totals in that mode, ticked once any day has them', () => {
+  it('asks for the day’s totals when tracking macros, ticked once any day has them', () => {
     setup({ food: 'mfp' });
-    expect(starterItems().find((x) => /MyFitnessPal/.test(x.l))?.on).toBe(false);
+    expect(starterItems().find((x) => /day’s totals/.test(x.l))?.on).toBe(false);
     setup({ food: 'mfp' }, { [MON]: { mfp: { kcal: 1500, p: null, c: null, f: null, fi: null } } });
-    expect(starterItems().find((x) => /MyFitnessPal/.test(x.l))?.on).toBe(true);
+    expect(starterItems().find((x) => /day’s totals/.test(x.l))?.on).toBe(true);
   });
 });

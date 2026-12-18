@@ -4,7 +4,7 @@
 // Pickers on a set-up card still open in sheets. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { pickBorn, pickChoice, pickDate, pickDuration, pickTime } from './pick.ts';
+import { logFood, pickBorn, pickChoice, pickDate, pickDuration, pickTicks, pickTime } from './pick.ts';
 import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -155,10 +155,12 @@ test('first run for a new person: About you and the areas, then each tab’s own
     page.getByRole('radiogroup', { name: 'What do you eat?' }).getByRole('radio').first(),
   ).toHaveAccessibleName('Everything');
   await pick('What do you eat?', 'Vegan');
-  await page.getByRole('button', { name: 'Peanuts' }).click();
-  await expect(page.getByRole('button', { name: 'Peanuts' })).toHaveAttribute('aria-pressed', 'true');
-  await pick('How do you log food?', 'Tick off meals');
-  await pick('Daily targets', 'Work them out');
+  // Allergies (18 Dec): one row, picked from a list that scrolls, with Done.
+  await expect(page.getByRole('button', { name: 'Allergies Choose', exact: true })).toBeVisible();
+  await pickTicks(page, 'Allergies', ['Peanuts']);
+  await expect(page.getByRole('button', { name: 'Allergies Peanuts', exact: true })).toBeVisible();
+  await logFood(page, 'Tick it’s done');
+  await pick('A daily goal for calories and protein', 'Work them out for me');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
@@ -388,7 +390,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   await pickChoice(page, 'Aim', 'General fitness');
   await check('Exercise');
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
-  await pick('Daily targets', 'Work them out');
+  await pick('A daily goal for calories and protein', 'Work them out for me');
   await pick('How often you weigh in', 'Once a week');
   await check('Nutrition');
   await page.getByRole('button', { name: 'Don’t plan Nutrition' }).click();
@@ -436,9 +438,9 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Nutrition: the calculator in feet and inches, stone and pounds.
   await pick('What do you eat?', 'Everything');
-  await page.getByRole('button', { name: 'None', exact: true }).click();
-  await pick('How do you log food?', 'Tick off meals');
-  await pick('Daily targets', 'Work them out');
+  await pickTicks(page, 'Allergies', ['None']);
+  await logFood(page, 'Tick it’s done');
+  await pick('A daily goal for calories and protein', 'Work them out for me');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);

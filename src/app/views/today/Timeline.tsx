@@ -1,6 +1,7 @@
 // Today's schedule as a timeline: a time column, a tick (or a dot for notes), the title with a line under it, and the
 // row's "···" menu. Done rows stay where they are, ticked and dimmed. On today, a line marks now. Row is also used by
 // the Study tab.
+import { macroBy } from '../../lib/macroby.ts';
 import { shownLabel } from '../../lib/hidenumbers.ts';
 import { fmtDist, inDist } from '../../lib/units.ts';
 import {
@@ -490,7 +491,7 @@ export function Row({
           <At at="" />
           <TickBox on={x.done} />
           <span className="lbl">
-            <span className="what">MyFitnessPal totals</span>
+            <span className="what">The day’s totals</span>
             <Meta
               area="eat"
               sub={
@@ -768,7 +769,9 @@ export function MealRow(p: {
     // Calories as the day tracked them, not as the plan is now (I-int r3).
     kcal = trackingOn(p.d).kcal,
     shuffle = !logged && !p.readOnly && !!idea && !idea.out && ideaDay(p.d),
-    open = (): void => openSheet(logRoute(cfg()) === 'mfp' ? { k: 'mfp' } : { k: 'meal', slot: p.slot });
+    // Tracking macros (18 Dec): the day's totals, unless today is logged meal by meal.
+    open = (): void =>
+      openSheet(logRoute(cfg()) === 'mfp' && macroBy(p.d) === 'day' ? { k: 'mfp' } : { k: 'meal', slot: p.slot });
   const when = p.part ? mealWhen(p.slot, logged ?? undefined) : null,
     at = when ? (when.at ?? '') : p.at;
   const sub = logged
@@ -849,7 +852,7 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
         : x.k === 'meal'
           ? SLOTN[x.slot]
           : x.k === 'mfp'
-            ? 'MyFitnessPal totals'
+            ? 'The day’s totals'
             : x.k === 'cardio'
               ? cardioName(x)
               : habitName(d, x.key);

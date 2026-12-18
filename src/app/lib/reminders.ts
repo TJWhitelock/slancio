@@ -39,8 +39,7 @@ export function starterItems(): StarterItem[] {
       l: 'Log a meal',
       on: days.some((d) => Object.values(readDay(d).meals ?? {}).some((m) => m?.done)),
     });
-  if (t.food === 'mfp')
-    out.push({ l: 'Enter a day’s MyFitnessPal totals', on: days.some((d) => totalsIn(readDay(d).mfp)) });
+  if (t.food === 'mfp') out.push({ l: 'Enter a day’s totals', on: days.some((d) => totalsIn(readDay(d).mfp)) });
   if (t.train)
     out.push({
       l: 'Start a workout from the Exercise tab',
