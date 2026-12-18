@@ -31,11 +31,9 @@ import {
 import { areaOn } from '../areas.ts';
 import { cfg, readDay, save } from '../docs.ts';
 import { setOff } from './day.ts';
-import { buildProgramme, type Choice, type Length, type Place } from '../../../shared/model/programmes.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
 import { historyOf } from '../../../shared/model/history.ts';
-import { dropSplit } from '../../../shared/model/exerciseplan.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
 import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
 import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
@@ -540,32 +538,6 @@ export function applyWeek(id: Rotation['id']): Outcome {
     }
   }
   c.settings.mealPrefs = saveIdeaPrefs(c, prefs).cfg.settings.mealPrefs;
-  save('cfg');
-  return done;
-}
-
-/* ----- programmes ----- */
-/** Replaces the workouts with a programme's, sets how many a week, and notes which programme it was. The class and
- *  everything already logged stay as they are. Refuses a programme that doesn't exist. */
-export function applyProgramme(c: Choice, length: Length, place: Place): Outcome {
-  const built = buildProgramme(c, length, place);
-  if (!built) return refuse('That programme is not available');
-  const cf = cfg();
-  retire(
-    Object.values(cf.workouts).flatMap((w) => w.items),
-    new Set(Object.values(built.workouts).flatMap((w) => w.items.map((e) => e.id))),
-  );
-  cf.workouts = built.workouts;
-  cf.order = built.order;
-  // The workouts a week apply from today (Phase I). A gym split chosen before no longer applies (L4 r1 #5): its easier
-  // weeks and legs days go from today too.
-  dated(() => {
-    cf.settings.lifts = built.lifts;
-    dropSplit(cf);
-  });
-  cf.settings.prog = c.id;
-  cf.settings.progLen = length;
-  cf.settings.progPlace = place;
   save('cfg');
   return done;
 }

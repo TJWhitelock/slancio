@@ -3,14 +3,12 @@
 // rewrites what past days read; Pick a programme and the coach's days card clear the split; and the nits.
 import fc from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyProgramme } from '../../src/app/lib/changes/plan.ts';
 import { judgeFor } from '../../src/app/lib/changes/dated.ts';
 import * as ex from '../../src/app/lib/changes/exercise.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
 import { cardioCardsNow, cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { type CardioPlan, defaultCardio, loadsLegs, hardBudget, weekPlan } from '../../src/shared/model/cardio.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
-import { daysChanged, emptyStore, lighterWeek, undoAccept } from '../../src/shared/model/coach.ts';
+import { emptyStore, lighterWeek } from '../../src/shared/model/coach.ts';
 import { addD, diffD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise } from '../../src/shared/model/exercise.ts';
@@ -36,7 +34,6 @@ import {
   LEDGER_TARGETS,
   LEDGER_WEEK,
   ledgerExercise,
-  withHistory,
 } from '../../src/shared/model/history.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import { addDay, addExercise, fromSplit, type OwnSplit, setNumbers } from '../../src/shared/model/ownsplit.ts';
@@ -297,7 +294,7 @@ describe('#4 compaction never rewrites what past days read', () => {
   });
 });
 
-describe('#5 Pick a programme and the coach’s days card clear the split, from today', () => {
+describe('#5 clearing the split, from today', () => {
   beforeEach(() => useDocs({}, (c) => Object.assign(c, { goals: defaultGoals() })));
   it('clearSplit: from today no split (no easier weeks, no legs days); before, as it was', () => {
     const c = ok(saveCardio(ok(chooseSplit(base(), { id: 'ul4' }, MON)), defaultCardio(MON), MON)),
@@ -306,25 +303,6 @@ describe('#5 Pick a programme and the coach’s days card clear the split, from 
     expect(exerciseOf(out).plan?.cardio).toEqual(exerciseOf(c).plan?.cardio);
     expect(exerciseOn(out, D(8))?.split?.id).toBe('ul4');
     expect(easierOn(out, D(21))).toBe(false);
-  });
-  it('Pick a programme', () => {
-    const r = chooseSplit(cfg(), { id: 'ul4' }, MON);
-    if (r.ok) Object.assign(cfg(), r.cfg);
-    expect(applyProgramme({ id: 'fb3', lifts: 3 }, 45, 'gym').ok).toBe(true);
-    expect(exerciseOf(cfg()).plan?.split).toBeUndefined();
-  });
-  it('the coach’s days card, with an Undo that brings the split back', () => {
-    let c = ok(chooseSplit(base(), { id: 'ul4' }, MON));
-    c.settings.prog = 'fb3';
-    c.settings.lifts = 4;
-    c = cleanCfg(JSON.parse(JSON.stringify(c)));
-    const [card] = daysChanged({ cfg: c, days: [], dayOf: () => undefined, today: D(9), store: emptyStore() });
-    expect(card?.kind).toBe('days');
-    const r = card?.accept({ cfg: structuredClone(c), store: emptyStore(), today: D(9), record: withHistory });
-    if (!r?.ok) throw new Error('refused');
-    expect(exerciseOf(r.cfg).plan?.split).toBeUndefined();
-    expect(exerciseOn(r.cfg, D(8))?.split?.id).toBe('ul4');
-    expect(exerciseOf(undoAccept({ cfg: r.cfg, store: r.store }, r.undo).cfg).plan?.split?.id).toBe('ul4');
   });
 });
 
@@ -368,7 +346,8 @@ describe('nits', () => {
       ...defaultCardio(MON),
       fixed: [{ id: 'c1', day: 6, act: 'run' as const, type: 'long' as const, km: 10 }],
     };
-    expect(weekPlan({ plan: p, date: D(21) }).sessions.find((s) => s.id === 'c1')?.km).toBe(7.5);
+    // 4 + 1 by default: the fifth week is the easier one.
+    expect(weekPlan({ plan: p, date: D(28) }).sessions.find((s) => s.id === 'c1')?.km).toBe(7.5);
   });
   it('#12 PPL 3 legs has a calf raise; five sessions: Monday recovery, Wednesday easy (research §2.4)', () => {
     expect(buildSplit('ppl3')?.workouts.legs?.items.map((e) => e.id)).toContain('calf');
@@ -387,7 +366,7 @@ describe('nits', () => {
   });
   it('#11 the long-session card reads the same longest session as the week’s cap (before its Monday)', () => {
     useDocs({}, (c) => Object.assign(c, { goals: defaultGoals() }));
-    expect(ex.saveCardio({ ...defaultCardio(MON), longMins: 50 }, MON).ok).toBe(true);
+    expect(ex.saveCardio({ ...defaultCardio(MON), longMins: 50, cadence: 3 }, MON).ok).toBe(true);
     expect(ex.tickCardio(D(23), { id: 's6', act: 'run', type: 'long' }, { mins: 46 }).ok).toBe(true);
     // Logged on the Monday the card shows: the week's cap doesn't count it, so neither does the card.
     expect(ex.tickCardio(D(28), { id: 'x1', act: 'run' }, { mins: 60 }).ok).toBe(true);

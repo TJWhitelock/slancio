@@ -4,7 +4,6 @@
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
-import { PROGRAMMES } from './programmes.ts';
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
 import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
@@ -304,8 +303,9 @@ export function cleanCfg(raw: unknown): Cfg {
   if (un) st.units = un;
   else delete st.units;
   st.taper = s.taper !== false;
-  st.prog = typeof s.prog === 'string' && own(PROGRAMMES, s.prog) ? s.prog : '';
-  st.progLen = s.progLen === 30 || s.progLen === 60 ? s.progLen : 45;
+  // The ready-made programmes' id and length went with them (18 Dec): an older copy's are dropped.
+  delete (st as { prog?: unknown }).prog;
+  delete (st as { progLen?: unknown }).progLen;
   st.progPlace = s.progPlace === 'home' ? 'home' : 'gym';
   st.goal = cleanText(s.goal, 200);
   st.className = cleanText(s.className, 30) || 'Class';

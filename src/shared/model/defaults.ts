@@ -240,8 +240,6 @@ export function defaultCfg(): Cfg {
       look: 'berry',
       matchPhone: true,
       taper: true,
-      prog: '',
-      progLen: 45,
       progPlace: 'gym',
       show: { steps: true, brisk: true, weigh: true, period: false },
       track: { train: true, study: true, habits: true, food: 'meals', weight: true, body: false, kcal: true },
@@ -386,7 +384,7 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
   curl: { rest: SM, cue: 'Elbows pinned to your sides. Lower slowly.' },
   deadbug: { rest: SM, cue: 'Press your lower back into the floor. Lower the opposite arm and leg slowly.' },
   plank: { rest: SM, cue: 'Elbows under shoulders, squeeze your glutes, and hold a straight line.' },
-  // Exercises the programmes add.
+  // More library exercises.
   bench: {
     rest: BIG,
     warm: true,
@@ -457,10 +455,9 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
     rest: SM,
     cue: 'A lighter dumbbell Romanian deadlift: hips back, soft knees, squeeze your glutes to stand.',
   },
-  pullorpull: {
-    rest: BIG,
-    warm: true,
-    cue: 'Pull your elbows down to your sides and your chest towards the bar. Lower all the way.',
+  asstpullup: {
+    rest: SM,
+    cue: 'Knees on the pad, start from straight arms. Pull your chest towards the bar and lower all the way.',
   },
   pullthrough: { rest: SM, cue: 'Face away from the cable. Hinge back, then drive your hips forward and squeeze.' },
   // Exercises the prebuilt splits add (Phase L4).
@@ -474,6 +471,26 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
     warm: true,
     cue: 'Squeeze your glutes and keep your ribs down. Press up and finish with the bar over your head.',
   },
+  // Fix 8 (18 Dec): the machine lifts. Set the seat so the handles or pads line up before the first set.
+  machinepress: {
+    rest: SM,
+    cue: 'Seat set so the handles start at shoulder height. Press up without arching your back.',
+  },
+  hipthrustm: { rest: BIG, cue: 'Pad across your hips, chin tucked. Drive up and pause for 1 second at the top.' },
+  smithsplit: {
+    rest: SM,
+    cue: 'Long stance, front shin near vertical. Lower straight down until your back knee nearly touches.',
+  },
+  machinelat: { rest: SM, cue: 'Pads on the outside of your elbows. Lift to shoulder height and lower slowly.' },
+  preacher: { rest: SM, cue: 'Armpits snug on the pad. Curl up, then lower all the way with control.' },
+  pecdeck: { rest: SM, cue: 'Handles at chest height. Bring them together in a wide arc and open slowly.' },
+  revpecdeck: { rest: SM, cue: 'Face the pad, arms nearly straight. Open wide, squeezing your shoulder blades.' },
+  machinerow: { rest: SM, cue: 'Chest on the pad. Pull your elbows back past your body and pause.' },
+  hacksquat: {
+    rest: BIG,
+    warm: true,
+    cue: 'Back flat on the pad, feet shoulder width. Lower under control, then push through your whole foot.',
+  },
 };
 export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } {
   const m = META[e.id];
@@ -482,7 +499,7 @@ export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } 
 export const restSeconds = (e: Exercise): number => e.rest ?? (meta(e).rest === BIG ? 150 : 75);
 
 export const RULES0 = [
-  { t: 'Effort', b: 'Stop each set with 1 or 2 reps left.' },
+  { t: 'Effort', b: 'Stop each set with 2 or 3 reps left.' },
   { t: 'Rest', b: '2 to 3 minutes on big lifts, 60 to 90 seconds on the rest.' },
   // As the coach works (Phase K, r1a #4): two sessions at the top of the range, and only ever a suggestion.
   {

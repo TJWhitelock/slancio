@@ -48,7 +48,7 @@ describe('exFor follows the split’s easier weeks (L4 left this for the screens
   it('fewer sets in the easier week at the same weights, none in a build week, and days gone by keep it', () => {
     useDocs();
     // Full body 3 from MON, 3 + 1: the fourth week (D(21) to D(27)) is the easier one.
-    putPlan(ok(chooseSplit(cfg(), { id: 'fb3' }, MON)));
+    putPlan(ok(chooseSplit(cfg(), { id: 'fb3', cadence: 3 }, MON)));
     const k = cfg().order[0] ?? '',
       full = (cfg().workouts[k]?.items ?? []).map((e) => e.sets);
     expect(full.length).toBeGreaterThan(0);
@@ -83,18 +83,6 @@ describe('the split picker', () => {
     expect(A.applySplit(cleanAnswers({ days: 6 }), 'ppl6', 0, [1, 2])).toBe(false);
     expect(toastMsg).toBe('Pick 6 different days.');
     expect(exercisePlan().plan?.split?.id).toBe('ppl3');
-  });
-  it('Pick a programme drops the split from today, and Undo brings it back', () => {
-    _setConfirmedForTest(true);
-    useDocs();
-    expect(A.applySplit(cleanAnswers({ days: 4 }), 'ul4', 0)).toBe(true);
-    expect(exercisePlan().plan?.split?.id).toBe('ul4');
-    expect(A.applyProgramme({ id: 'fb2', lifts: 2 }, 45, 'gym')).toBe(true);
-    expect(exercisePlan().plan?.split).toBeUndefined();
-    expect(cfg().settings.prog).toBe('fb2');
-    runUndo();
-    expect(exercisePlan().plan?.split?.id).toBe('ul4');
-    expect(cfg().settings.prog).toBe('');
   });
 });
 
@@ -256,6 +244,7 @@ describe('screen-reader names on the Exercise tab and its pages', () => {
           {
             ...defaultCardio(MON),
             perWeek: 4,
+            cadence: 3,
             fixed: [
               { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 },
               { id: 'c2', day: 4, act: 'class', type: 'easy', cls: 'spin' },

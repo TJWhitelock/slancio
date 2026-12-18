@@ -5,7 +5,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { phase, planShape, weekNo } from '../../src/app/lib/plan.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { PROGRAMME_EXERCISES } from '../../src/shared/model/programmes.ts';
+import { LIBRARY_IDS as PROGRAMME_EXERCISES } from '../../src/shared/model/library.ts';
 import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts';
 import * as C from '../../src/app/lib/coach.ts';
 import * as G from '../../src/app/lib/goals.ts';
@@ -289,8 +289,6 @@ describe('coach edge cases', () => {
   });
   it('accept then undo is exact for every kind, with a real Phase I history already there', () => {
     const c = planC([ex('squat', 'Back squat', 2.5), ex('legpress', 'Leg press', 5)], (x) => {
-      x.settings.prog = 'fb3';
-      x.settings.progLen = 45;
       x.settings.progPlace = 'gym';
       x.settings.lifts = 4;
     });
@@ -302,7 +300,7 @@ describe('coach edge cases', () => {
       [D(23), { legpress: S(100, 12, 12, 12) }],
     ]);
     const cards = C.suggestions(inp(withH, d, D(30), { hurts: ['squat'] }));
-    expect(new Set(cards.map((x) => x.kind))).toEqual(new Set(['swap', 'progression', 'days']));
+    expect(new Set(cards.map((x) => x.kind))).toEqual(new Set(['swap', 'progression']));
     for (const card of cards) {
       const r = card.accept({ cfg: withH, store: C.emptyStore(), today: D(30), record: H.withHistory });
       if (!r.ok) throw new Error(card.id);

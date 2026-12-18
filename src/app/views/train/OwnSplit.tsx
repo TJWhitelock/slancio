@@ -16,7 +16,7 @@ import {
   moveExerciseUp,
   removeExercise,
 } from '../../../shared/model/ownsplit.ts';
-import { SPLIT_KEYS, SPLITS, type SplitKey } from '../../../shared/model/splits.ts';
+import { type Muscle, muscleName, SPLIT_KEYS, SPLITS, type SplitKey } from '../../../shared/model/splits.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { dropOwn, editOwn, ownDraft, ownProblem, restoreOwn, setOwnDays, startOwn } from '../../lib/ownedit.ts';
@@ -46,7 +46,7 @@ const nameOf = (own: OwnSplit, key: string): string => own.days.find((d) => d.ke
 /** "8–12 reps" or "30–45 s". */
 const reps = (e: { lo: number; hi: number; u?: 'sec' }): string =>
   `${e.lo === e.hi ? e.lo : `${e.lo}–${e.hi}`}${e.u === 'sec' ? ' s' : ' reps'}`;
-const muscles = (ws: readonly string[]): string => ws.map((m) => m.charAt(0).toUpperCase() + m.slice(1)).join(', ');
+const muscles = (ws: readonly Muscle[]): string => ws.map(muscleName).join(', ');
 
 /** Where a point is over: the remove area, a day's list and the place in it (by the rows' middles), or nothing. */
 function overAt(x: number, y: number, src: Src): Over {

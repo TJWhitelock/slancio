@@ -27,7 +27,7 @@ import {
 } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
-import type { Level, Place } from './programmes.ts';
+import type { Level, Place } from './library.ts';
 import { type Aim, buildSplit, heavyLegs, type SplitKey, SPLITS, splitForDays } from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
@@ -89,7 +89,6 @@ function putWorkouts(
   next.workouts = clone(w.workouts);
   next.order = [...w.order];
   next.settings.lifts = w.lifts;
-  next.settings.prog = '';
   next.settings.progPlace = place;
 }
 

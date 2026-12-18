@@ -1,6 +1,6 @@
 // Settings, opened from the gear in the You tab's top bar (the owner's navigation, 11 Dec): one row per area, each
 // opening the one page with all its settings (combined review, 14 Dec), then the app, your data, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
-// lib/ui.ts. Pick a programme, meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
+// lib/ui.ts. Meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
 import { bornText } from '../../lib/born.ts';
 import { SEX_NAMES } from '../../components/sheets/settings.tsx';
 import { type ReactNode, useEffect } from 'react';
@@ -31,7 +31,6 @@ import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 import { WorkPage, workValue } from './work.tsx';
 import { Schedule, Weekday } from './schedule.tsx';
 import { MealPrefs } from './mealprefs.tsx';
-import { Programme } from './programme.tsx';
 import { ProgrammePage } from '../train/Programme.tsx';
 import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
@@ -205,8 +204,6 @@ export function More(): ReactNode {
       return <Workouts />;
     case 'programme':
       return <ProgrammePage />;
-    case 'programmes':
-      return <Programme />;
     case 'exercise':
       return <ExerciseSettings />;
     case 'nutrition':
