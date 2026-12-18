@@ -206,7 +206,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
             : '');
 
   return (
-    <section className="card about">
+    <section className="about flowstep">
       <h1 tabIndex={-1}>About you</h1>
       <div className="aboutpic">
         <span className="av big" aria-hidden="true">
@@ -227,108 +227,114 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           />
         </label>
       </div>
-      <div className="names">
-        <div className="f">
-          <label htmlFor="fr-first">First name</label>
-          <input
-            id="fr-first"
-            type="text"
-            value={first}
-            maxLength={FIRST_MAX}
-            autoComplete="given-name"
-            autoCapitalize="words"
-            aria-invalid={errOn('first') || undefined}
-            aria-describedby={errOn('first') ? 'fr-first-e' : undefined}
-            onChange={(e) => names(e.target.value, last)}
-          />
-          {errLine('first')}
-        </div>
-        <div className="f">
-          <label htmlFor="fr-last">Last name</label>
-          <input
-            id="fr-last"
-            type="text"
-            value={last}
-            maxLength={LAST_MAX}
-            autoComplete="family-name"
-            autoCapitalize="words"
-            aria-invalid={errOn('last') || undefined}
-            aria-describedby={errOn('last') ? 'fr-last-e' : undefined}
-            onChange={(e) => names(first, e.target.value)}
-          />
-          {errLine('last')}
-        </div>
-      </div>
-      {/* Sex (owner, 15 Dec): one tap, required, no helper text. Used by the calorie calculator and its floors. */}
-      <div className="f" id="fr-sex">
-        <span aria-hidden="true">Sex</span>
-        <RadioGrid
-          items={SEXES}
-          value={sex || null}
-          onPick={(v) => {
-            fix('sex');
-            setSex(v);
-          }}
-          label="Sex"
-          wrap
-          describedBy={errOn('sex') ? 'fr-sex-e' : undefined}
-        />
-        {errLine('sex')}
-      </div>
-      {/* Month and year of birth (owner, 17 Dec): set once, like the name and sex. The age comes from it. */}
-      <div id="fr-born">
-        <BornField
-          label="Born"
-          value={born}
-          onChange={(v) => {
-            fix('born');
-            setBorn(v);
-          }}
-        />
-        {errLine('born')}
-      </div>
-      {needHandle ? (
-        <div className="f uname">
-          <label htmlFor="fr-handle">Username</label>
-          <span className="athandle">
-            <span aria-hidden="true">@</span>
+      {/* One surface split by hairlines, as Settings and the rest of set-up (owner, 17 Dec). */}
+      <div className="fsec">
+        <h2 className="over">You</h2>
+        <div className="group fgroup">
+          <div className="f">
+            <label htmlFor="fr-first">First name</label>
             <input
-              id="fr-handle"
+              id="fr-first"
               type="text"
-              value={handle}
-              maxLength={25}
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="next"
-              aria-invalid={errOn('handle') || check === 'taken' || !!typedProblem || undefined}
-              aria-describedby="fr-handle-s"
-              onChange={(e) => {
-                const v = typedHandle(e.target.value);
-                fix('handle');
-                setHandle(v);
-                // Cleared: it follows the names again.
-                setEdited(v !== '');
+              value={first}
+              maxLength={FIRST_MAX}
+              autoComplete="given-name"
+              autoCapitalize="words"
+              aria-invalid={errOn('first') || undefined}
+              aria-describedby={errOn('first') ? 'fr-first-e' : undefined}
+              onChange={(e) => names(e.target.value, last)}
+            />
+            {errLine('first')}
+          </div>
+          <div className="f">
+            <label htmlFor="fr-last">Last name</label>
+            <input
+              id="fr-last"
+              type="text"
+              value={last}
+              maxLength={LAST_MAX}
+              autoComplete="family-name"
+              autoCapitalize="words"
+              aria-invalid={errOn('last') || undefined}
+              aria-describedby={errOn('last') ? 'fr-last-e' : undefined}
+              onChange={(e) => names(first, e.target.value)}
+            />
+            {errLine('last')}
+          </div>
+          {/* Sex (owner, 15 Dec): one tap, required, no helper text. Used by the calorie calculator and its floors. */}
+          <div className="f" id="fr-sex">
+            <span aria-hidden="true">Sex</span>
+            <RadioGrid
+              items={SEXES}
+              value={sex || null}
+              onPick={(v) => {
+                fix('sex');
+                setSex(v);
+              }}
+              label="Sex"
+              wrap
+              describedBy={errOn('sex') ? 'fr-sex-e' : undefined}
+            />
+            {errLine('sex')}
+          </div>
+          {/* Month and year of birth (owner, 17 Dec): set once, like the name and sex. The age comes from it. */}
+          <div id="fr-born" className="fwrap">
+            <BornField
+              label="Born"
+              value={born}
+              onChange={(v) => {
+                fix('born');
+                setBorn(v);
               }}
             />
-          </span>
-          {/* Shown as it changes; only a taken handle is read out (not each check while typing the names). */}
-          <small
-            id="fr-handle-s"
-            className={errOn('handle') || typedProblem || check === 'taken' ? 'err' : check === 'free' ? 'ok' : ''}
-          >
-            {errOn('handle') ? err?.why : status}
-          </small>
-          <span className="sr" role="status">
-            {check === 'taken' ? 'That handle is taken' : ''}
-          </span>
+            {errLine('born')}
+          </div>
+          {needHandle ? (
+            <div className="f uname">
+              <label htmlFor="fr-handle">Username</label>
+              <span className="athandle">
+                <span aria-hidden="true">@</span>
+                <input
+                  id="fr-handle"
+                  type="text"
+                  value={handle}
+                  maxLength={25}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  aria-invalid={errOn('handle') || check === 'taken' || !!typedProblem || undefined}
+                  aria-describedby="fr-handle-s"
+                  onChange={(e) => {
+                    const v = typedHandle(e.target.value);
+                    fix('handle');
+                    setHandle(v);
+                    // Cleared: it follows the names again.
+                    setEdited(v !== '');
+                  }}
+                />
+              </span>
+              {/* Shown as it changes; only a taken handle is read out (not each check while typing the names). */}
+              <small
+                id="fr-handle-s"
+                className={errOn('handle') || typedProblem || check === 'taken' ? 'err' : check === 'free' ? 'ok' : ''}
+              >
+                {errOn('handle') ? err?.why : status}
+              </small>
+              <span className="sr" role="status">
+                {check === 'taken' ? 'That handle is taken' : ''}
+              </span>
+            </div>
+          ) : (
+            <p className="m0 small">
+              {paused
+                ? 'Friends is paused while your deleted data is kept.'
+                : 'Choose a username when you’re back online.'}
+            </p>
+          )}
         </div>
-      ) : (
-        <p className="m0 small">
-          {paused ? 'Friends is paused while your deleted data is kept.' : 'Choose a username when you’re back online.'}
-        </p>
-      )}
+      </div>
       <h2 id="fr-areas-h">What should Slancio plan?</h2>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="areapick" role="list" aria-labelledby="fr-areas-h">

@@ -4,7 +4,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { type Card, parseCard, SHARE_DEFAULTS, SHARE_OFF } from '../../src/shared/social.ts';
+import { type Card, parseCard, SHARE_OFF } from '../../src/shared/social.ts';
+/** Finished workouts and the week's study target on (the defaults before 17 Dec, now off until chosen). */
+const WT = { ...SHARE_OFF, workouts: true, target: true };
 
 function fakeStorage(): Storage {
   const m = new Map<string, string>();
@@ -101,7 +103,7 @@ describe('sending your card', () => {
   });
   it('once saved: the card for the areas switched on, with this account’s name, and again only when it changes', async () => {
     const { share, docs, calls } = await app({
-      'GET /api/social/share': ok({ share: SHARE_DEFAULTS }),
+      'GET /api/social/share': ok({ share: WT }),
       'PUT /api/social/card': ok({ ok: true }),
     });
     await share.publish();
@@ -129,7 +131,7 @@ describe('sending your card', () => {
   });
   it('when the week turns, the new week’s card is sent', async () => {
     const { share, calls } = await app({
-      'GET /api/social/share': ok({ share: SHARE_DEFAULTS }),
+      'GET /api/social/share': ok({ share: WT }),
       'PUT /api/social/card': ok({ ok: true }),
     });
     await share.publish();
@@ -146,7 +148,7 @@ describe('the week is London’s, wherever the phone is (review leftovers, 13 De
     process.env.TZ = 'Pacific/Auckland';
     try {
       const { share, calls } = await app({
-        'GET /api/social/share': ok({ share: SHARE_DEFAULTS }),
+        'GET /api/social/share': ok({ share: WT }),
         'PUT /api/social/card': ok({ ok: true }),
       });
       // Sunday 20:00 in London is Monday 09:00 in Auckland.
@@ -165,7 +167,7 @@ describe('the week is London’s, wherever the phone is (review leftovers, 13 De
     process.env.TZ = 'America/New_York';
     try {
       const { share, calls } = await app({
-        'GET /api/social/share': ok({ share: SHARE_DEFAULTS }),
+        'GET /api/social/share': ok({ share: WT }),
         'PUT /api/social/card': ok({ ok: true }),
       });
       // A week in June (British Summer Time): its Sunday at 22:30 UTC is 23:30 in London (18:30 in New York).

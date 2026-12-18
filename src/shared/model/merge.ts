@@ -87,8 +87,12 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   // Phase L5: an older copy from before the study plans were stored takes the other device's plans (with the single
   // target and exam kept in step), as with the goals above: its own single target and exam are what the other
   // device's plans were made from, so keeping them would undo that device's plans from today.
-  if (!plansStored(next.settings) && plansStored(theirs.settings))
+  if (!plansStored(next.settings) && plansStored(theirs.settings)) {
+    // Their paused plans come with their plans (review): ids of plans this copy never had would be dropped.
+    if (theirs.settings.pausedPlans?.length)
+      next.settings = { ...next.settings, pausedPlans: [...theirs.settings.pausedPlans] };
     next.settings = withStudyPlans(next.settings, JSON.parse(JSON.stringify(theirs.settings.studyPlans)), today);
+  }
   // Phase L3: likewise an older copy from before the work hours were stored takes the other device's: its weekly
   // "Work" blocks are what they were made from, and once stored the hours are never removed. Another version on the
   // other device (a newer app) is kept as it is: this version can't read it, and must never overwrite it (screens r1).

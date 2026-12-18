@@ -9,13 +9,17 @@ import { cfg } from '../../lib/docs.ts';
 import { currentLook, lookTokens } from '../../lib/theme.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
+import { Switch } from './parts.tsx';
+import * as A from '../../lib/actions.ts';
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 
 export { appearanceText } from '../../lib/appearance.ts';
 export function Appearance(): ReactNode {
   const s = cfg().settings,
     theme = appearanceOf(s.look, s.matchPhone).theme,
     now = choiceNow(),
-    dark = LOOKS[currentLook()].dark;
+    dark = LOOKS[currentLook()].dark,
+    hidden = numbersHidden();
   // Each swatch shows its colour as it looks on screen now (light or dark).
   const dot = (c: Choice): string =>
     c === 'berry' || c === 'sage'
@@ -47,6 +51,21 @@ export function Appearance(): ReactNode {
           cols={4}
           className="swgrid"
         />
+      </section>
+      {/* Ranked list 10 (17 Dec): one switch for every score, count and goal. */}
+      <section className="sgroup" aria-labelledby="ap-num">
+        <h2 className="over" id="ap-num">
+          Numbers
+        </h2>
+        <div className="list group">
+          <Switch
+            id="ap-hidenum"
+            title="Hide numbers"
+            sub="Scores, counts, goals and kg totals"
+            on={hidden}
+            flip={() => A.setHideNumbers(!hidden)}
+          />
+        </div>
       </section>
     </>
   );

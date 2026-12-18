@@ -473,7 +473,10 @@ test('the end of a dated goal: once on Today, then on Train; Carry on with Undo,
   await page.context().close();
 });
 
-test('the end of an exam goal says "Exam done, nice work" on Study', async ({ browser, baseURL }) => {
+test('the end of an exam goal waits out the quiet days, then asks "How did it go?" on Study', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const text = profile((c) => {
     c.goals = {
@@ -481,7 +484,8 @@ test('the end of an exam goal says "Exam done, nice work" on Study', async ({ br
       study: {
         kind: 'dated',
         start: iso(day(-28, 12)),
-        end: iso(day(-2, 12)),
+        // Five days ago: past its three quiet days (ranked list 11).
+        end: iso(day(-5, 12)),
         set: iso(day(-28, 12)),
         shown: iso(day(-1, 12)),
       },
@@ -490,6 +494,8 @@ test('the end of an exam goal says "Exam done, nice work" on Study', async ({ br
   const page = await open(browser, baseURL, 'goalexam@example.com', day(2, 10), text);
   await expect(app(page).locator('.card.finish')).toHaveCount(0);
   await goTab(page, 'Study');
-  await expect(app(page).locator('.card.finish').getByRole('heading', { name: 'Exam done, nice work' })).toBeVisible();
+  const fin = app(page).locator('.card.finish');
+  await expect(fin.getByRole('heading', { name: 'How did it go?' })).toBeVisible();
+  await expect(fin.getByRole('button')).toHaveText(['Plan a resit', 'Carry on']);
   await page.context().close();
 });

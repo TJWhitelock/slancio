@@ -263,8 +263,7 @@ function Switch(p: {
 }
 
 /** "What I share" (the approved design): the same for every follower, nothing until saved, then exactly what is
- *  switched on. The first time, the switches start at the defaults (finished workouts and the week's study target);
- *  nothing is shared until Save. Weight and measurements are never shared, and have no switch. (There is no switch
+ *  switched on. The first time, every switch starts off (ranked list 12, 17 Dec); nothing is shared until Save. Weight and measurements are never shared, and have no switch. (There is no switch
  *  for being found in search: since 13 Dec everyone can be found by name or @handle.) */
 /** Your profile picture on its own (the owner, 13 Dec): opened by tapping your picture at the top of You. */
 export function SocialPicSheet(): ReactNode {

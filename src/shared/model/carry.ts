@@ -64,7 +64,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 18;
+export const FMT = 20;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -81,7 +81,9 @@ export const FMT_I = 1,
   FMT_WHEN = 15,
   FMT_UNITS = 16,
   FMT_CALC = 17,
-  FMT_BORN = 18;
+  FMT_BORN = 18,
+  FMT_HIDENUM = 19,
+  FMT_PAUSE = 20;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -134,6 +136,10 @@ export const OWNED: readonly Owned[] = [
   set('calc', FMT_CALC),
   // The month and year of birth (17 Dec): set once; an older app keeps it when it saves.
   set('born', FMT_BORN),
+  // Hide numbers (17 Dec): an older app keeps the switch when it saves.
+  set('hideNumbers', FMT_HIDENUM),
+  // Paused study plans (17 Dec), dated as the plans are: an older app keeps them when it saves.
+  set('pausedPlans', FMT_PAUSE, { dated: true }),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
@@ -615,7 +621,8 @@ export function carrySave(name: DocName, incoming: unknown, stored: unknown, fmt
   if (name !== 'cfg' || !isObj(stored)) return data;
   const st = cleanCfg(stored);
   let c = basePlan(data as Cfg, st, today);
-  if (keys.includes('studyPlans')) c = settleStudy(c, today);
+  // Carried paused plans (format 20) take their minutes out of the old single target too.
+  if (keys.includes('studyPlans') || keys.includes('pausedPlans')) c = settleStudy(c, today);
   if (keys.includes('setup.past')) c = settleSetup(c, st, today);
   return c;
 }

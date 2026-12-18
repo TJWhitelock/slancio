@@ -16,7 +16,8 @@ import {
   plansOn,
 } from './studyplans.ts';
 import { range } from './studylog.ts';
-import { timeline, weekStats } from './dated.ts';
+import { EXAM_DAY_FROM, pausedOn, timeline, weekStats } from './dated.ts';
+import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
 import { readDay } from './docs.ts';
 import { shortHm } from './words.ts';
@@ -117,19 +118,23 @@ export interface PlanCard {
   line: string;
   notPlanned: string;
   exams: ExamChip[];
+  /** Paused (ranked list 7): no target, pace or "not planned"; the card says "Paused". */
+  paused: boolean;
 }
 /** The Study tab's plan cards, as of now (`now` HH:MM today, so blocks already over count as not planned). */
 export function planCards(now: string, t = todayNow()): PlanCard[] {
   // The plans as today has them (a change dated later, from next week, is not shown yet).
   return plansOn(t).map((plan) => {
-    const progress = planProgress(plan.id, t, now, t);
+    const paused = pausedOn(t).includes(plan.id),
+      progress = paused ? null : planProgress(plan.id, t, now, t);
     return {
       plan,
       progress,
       fill: progress?.target ? Math.min(1, progress.done / progress.target) : 0,
-      line: progress ? progressText(progress) : '',
+      line: paused ? 'Paused' : progress ? progressText(progress) : '',
       notPlanned: progress ? notPlannedText(progress) : '',
       exams: examsToCome(plan, t),
+      paused,
     };
   });
 }
@@ -199,6 +204,26 @@ export function studyItems(d: string): StudyItem[] {
   }
   return out;
 }
+/** The exams on day `d`, each with its plan (ranked list 2, 17 Dec): Study says "Exam day" for them, and their plans'
+ *  study blocks stay off the day (dated.ts examDayFilter). */
+export function examsToday(d: string): { id: string; label: string; after: number }[] {
+  if (d < EXAM_DAY_FROM) return [];
+  // The exam day (after 0) and its quiet days (1 to EXAM_QUIET_DAYS, ranked list 11).
+  return plansOn(d).flatMap((p) =>
+    p.exams
+      .map((e) => ({ id: `${p.id}:${e.id}`, label: examLabel(p, e), after: diffD(d, e.date), date: e.date }))
+      .filter((x) => x.after >= 0 && x.after <= EXAM_QUIET_DAYS)
+      .map(({ date: _, ...x }) => x),
+  );
+}
+/** The day study is proposed again for every exam listed (examsToday): the one most recently sat decides, as it is
+ *  the last to finish its quiet days. */
+export const quietUntil = (t: string, exams: readonly { after: number }[]): string =>
+  addD(t, EXAM_QUIET_DAYS + 1 - Math.min(...exams.map((e) => e.after)));
+/** An exam still ahead, or still in its quiet days, for any plan on day `t`: the study goal's "How did it go?" waits
+ *  while one is (review: a second exam, or one sat a day later, keeps it quiet). */
+export const examStillOn = (t: string): boolean =>
+  plansOn(t).some((p) => p.exams.some((e) => diffD(t, e.date) <= EXAM_QUIET_DAYS));
 /** The first study still to do today for plan `p` (any plan when ''): what the timer starts for. */
 export function nextStudyFor(t: string, p: string): StudyItem | null {
   return studyItems(t).find((x) => !x.done && (!p || x.plan?.id === p)) ?? null;

@@ -13,8 +13,10 @@ import { _setSocialForTest, type SocialState } from '../../src/app/lib/social.ts
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
-import { type Card, parseCard, SHARE_DEFAULTS, SHARE_OFF, type Share } from '../../src/shared/social.ts';
+import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
 import { MON, useDocs } from '../fixtures.ts';
+/** Finished workouts and the week's study target on (the defaults before 17 Dec, now off until chosen). */
+const WT = { ...SHARE_OFF, workouts: true, target: true };
 
 const WEEK = addD(MON, 7); // Monday 23 Nov 2026
 const TODAY = addD(WEEK, 3); // Thursday
@@ -70,7 +72,7 @@ describe('building the card: only positives', () => {
   });
   it('only the areas switched on are built at all', () => {
     useDocs({ [WEEK]: { ...lift('lowerA', {}, '18:00', '18:52'), ...study(150), food: food(120) } }, plan);
-    expect(Object.keys(buildCard(SHARE_DEFAULTS, TODAY)).sort()).toEqual(['target', 'week', 'workouts']);
+    expect(Object.keys(buildCard(WT, TODAY)).sort()).toEqual(['target', 'week', 'workouts']);
     expect(Object.keys(buildCard({ ...SHARE_OFF, protein: true }, TODAY)).sort()).toEqual(['protein', 'week']);
     expect(buildCard(SHARE_OFF, TODAY)).toEqual({ week: WEEK });
   });
@@ -85,17 +87,17 @@ describe('building the card: only positives', () => {
       },
       plan,
     );
-    const c = buildCard(SHARE_DEFAULTS, TODAY);
+    const c = buildCard(WT, TODAY);
     expect(c.workouts).toEqual({ n: 3, last: { name: 'Lower B', d: TODAY, mins: 55 } });
     // A workout with no times: no length.
     useDocs({ [WEEK]: lift('lowerA', {}) }, plan);
-    expect(buildCard(SHARE_DEFAULTS, TODAY).workouts).toEqual({ n: 1, last: { name: 'Lower A', d: WEEK } });
+    expect(buildCard(WT, TODAY).workouts).toEqual({ n: 1, last: { name: 'Lower A', d: WEEK } });
     // The class goes by its name.
     useDocs({ [WEEK]: { gym: { choice: 'pilates', done: true } } }, (c2) => {
       plan(c2);
       c2.settings.className = 'Barre';
     });
-    expect(buildCard(SHARE_DEFAULTS, TODAY).workouts?.last.name).toBe('Barre');
+    expect(buildCard(WT, TODAY).workouts?.last.name).toBe('Barre');
   });
   it('the last workout’s sets, new bests and heaviest set (combined review, 14 Dec); the set only with lifts shared', () => {
     useDocs({}, plan);
@@ -148,7 +150,7 @@ describe('the study target', () => {
   });
   it('the plan’s name only with "Finished a plan or an exam" on', () => {
     useDocs({ [WEEK]: study(120) }, plan);
-    expect(buildCard(SHARE_DEFAULTS, TODAY)).toEqual({ week: WEEK, target: true });
+    expect(buildCard(WT, TODAY)).toEqual({ week: WEEK, target: true });
     expect(buildCard({ ...SHARE_OFF, names: true }, TODAY)).toEqual({ week: WEEK });
   });
   it('for any study plan: one hit is enough, and only that plan is named', () => {
@@ -458,7 +460,7 @@ describe('the pages', () => {
     expect(text(html('FriendPage'))).toContain('Kim isn’t sharing anything yet.');
     expect(text(html('FriendPage'))).not.toContain('This week');
   });
-  it('What I share: the defaults before saving, "Never shared" for weight, and no search switch (13 Dec)', () => {
+  it('What I share: everything off before saving, "Never shared" for weight, and no search switch (13 Dec)', () => {
     _setSocialForTest({ ...NONE, share: null });
     const h = html('ShareSheet'),
       t = text(h);
@@ -480,10 +482,11 @@ describe('the pages', () => {
     const on = [...h.matchAll(/role="switch" aria-checked="(true|false)"[^>]*aria-labelledby="([^"]+)"/g)].map(
       (m) => `${m[2]}:${m[1]}`,
     );
+    // Every switch off until chosen (ranked list 12, 17 Dec).
     expect(on).toEqual([
-      'sh-workouts-t:true',
+      'sh-workouts-t:false',
       'sh-tops-t:false',
-      'sh-target-t:true',
+      'sh-target-t:false',
       'sh-names-t:false',
       'sh-protein-t:false',
     ]);

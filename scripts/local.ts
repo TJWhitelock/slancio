@@ -82,6 +82,13 @@ async function jwt(email: string): Promise<string> {
 let user = process.env.SLANCIO_USER ?? 'you@example.com';
 let mode: 'ok' | 'down' | 'expired' = 'ok';
 const testHooks = process.env.SLANCIO_TEST === '1';
+/** Who the worker lets in. In test mode, the made-up person a test signs in as (letters@example.com, by cookie) is let
+ *  in too, so a new test needs no edit to one long shared list, which clashed between every PR (owner, 18 Dec). Only
+ *  this local server does it: the real worker's list is unchanged. */
+const allowedFor = (asked: string | undefined): string => {
+  const base = process.env.SLANCIO_ALLOWED ?? 'you@example.com,friend@example.com';
+  return testHooks && asked && !base.split(',').includes(asked) ? `${base},${asked}` : base;
+};
 
 http
   .createServer(async (req, res) => {
@@ -132,7 +139,7 @@ http
       {
         TEAM_DOMAIN: TEAM,
         POLICY_AUD: AUD,
-        ALLOWED_EMAILS: process.env.SLANCIO_ALLOWED ?? 'you@example.com,friend@example.com',
+        ALLOWED_EMAILS: allowedFor(asked),
         DB: db,
         ASSETS,
         ...VAPID,

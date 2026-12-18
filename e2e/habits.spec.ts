@@ -139,3 +139,43 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   );
   await page.context().close();
 });
+
+test('Hide numbers takes habit counts and goals off the Habits page and Today (ranked list 10)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'hidenum@example.com');
+  await habitsPage(page);
+  await page.getByRole('button', { name: 'Add a habit' }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('radio', { name: 'Read' }).click();
+  // Read arrives as a tick (ranked list 8): minutes and a goal are set here.
+  await sheet.getByRole('radio', { name: 'Minutes', exact: true }).click();
+  await sheet.getByLabel('Goal a day (minutes)').fill('20');
+  await sheet.getByRole('radio', { name: 'Times a week' }).click();
+  await sheet.getByRole('radiogroup', { name: 'Times a week' }).getByRole('radio', { name: '3' }).click();
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  const row = page.getByRole('button', { name: /^Change Read/ });
+  await expect(row).toContainText('0 of 3 this week');
+  await expect(row).toContainText('Goal 20 minutes a day');
+  // Settings → Appearance → Numbers.
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await page.getByRole('button', { name: /^Appearance/ }).click();
+  const sw = page.getByRole('switch', { name: /^Hide numbers/ });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await page.getByRole('button', { name: /^Habits/ }).click();
+  await expect(row).toContainText('3 times a week');
+  await expect(row).not.toContainText('of 3');
+  await expect(row).not.toContainText('Goal');
+  await toTab(page, 'Today');
+  const today = page.locator('li.row', { has: page.getByLabel(/^Read, minutes/) });
+  await expect(today).toBeVisible();
+  await expect(today).not.toContainText('of 3');
+  await expect(today).not.toContainText('Goal');
+  await page.context().close();
+});

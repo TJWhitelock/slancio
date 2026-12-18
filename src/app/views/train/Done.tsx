@@ -1,5 +1,6 @@
 // The finished workout, on Train: what it came to (sets done, new bests, volume), the new bests one by one, this
 // workout over time, and how it felt.
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { fmtS, today } from '../../../shared/model/dates.ts';
 import type { Feel, GymLog } from '../../../shared/model/types.ts';
@@ -91,7 +92,7 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <dl className="donestats">
+        <dl className={numbersHidden() ? 'donestats two' : 'donestats'}>
           <div>
             <dt>Sets</dt>
             <dd className="num">
@@ -104,12 +105,15 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
               <Fig to={bests.length} t={t} />
             </dd>
           </div>
-          <div>
-            <dt>Volume</dt>
-            <dd className="num">
-              <Fig to={tot.kg} t={t} fmt={(n) => `${n.toLocaleString('en-GB')} kg`} />
-            </dd>
-          </div>
+          {/* Hide numbers (ranked list 10): no kg total. */}
+          {numbersHidden() ? null : (
+            <div>
+              <dt>Volume</dt>
+              <dd className="num">
+                <Fig to={tot.kg} t={t} fmt={(n) => `${n.toLocaleString('en-GB')} kg`} />
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
       {bests.length ? (
@@ -132,7 +136,7 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
           </ul>
         </section>
       ) : null}
-      {hist.length > 1 ? (
+      {hist.length > 1 && !numbersHidden() ? (
         <section className="card" aria-labelledby="vol-h">
           <h2 id="vol-h">Volume per {name} session</h2>
           <ol className="volbars">

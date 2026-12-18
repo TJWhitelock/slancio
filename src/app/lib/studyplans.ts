@@ -14,7 +14,7 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import type { Extra, Tick } from '../../shared/model/types.ts';
-import { addedStudy, blocksFor, examDatesOn, planOn, weekStats } from './dated.ts';
+import { addedStudy, blocksFor, examDatesOn, pausedOn, planOn, weekStats } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { templateOn } from './history.ts';
 import { blockMinutes, busyWeek, freedStudy, taperWeek } from './plan.ts';
@@ -92,9 +92,11 @@ function easedPlan(ws: string, plans: readonly StudyPlan[]): string | null {
   if (!taperWeek(ws)) return null;
   const sun = addD(ws, 6),
     dates = new Set(examDatesOn(sun));
+  // A paused plan takes no freed study (review): its time stays with the others.
+  const paused = pausedOn(sun);
   for (const p of plans)
     for (const e of p.exams) {
-      if (!dates.has(e.date)) continue;
+      if (paused.includes(p.id) || !dates.has(e.date)) continue;
       const a = later(ws, addD(e.date, -13)),
         b = earlier(sun, e.date);
       if (a <= b && diffD(b, a) + 1 >= 4) return p.id;
@@ -120,7 +122,9 @@ export function planWeekTargets(d: string): Record<string, number> {
     eased = easedPlan(ws, plans),
     freed = eased ? Math.min(total, freedStudy(d)) : 0,
     base = Math.max(0, total - freed - Object.values(added).reduce((a, b) => a + b, 0)),
-    raw = kept.map(weeklyMins),
+    // A plan paused on the week's last day has no share (ranked list 7).
+    paused = pausedOn(addD(ws, 6)),
+    raw = kept.map((p) => (paused.includes(p.id) ? 0 : weeklyMins(p))),
     sum = raw.reduce((a, b) => a + b, 0);
   kept.forEach((p, i) => {
     out[p.id] = r5(sum > 0 ? (base * (raw[i] ?? 0)) / sum : 0);
@@ -138,7 +142,7 @@ export function planWeekTargets(d: string): Record<string, number> {
 /** A DAILY plan's target on a day, in minutes: its minutes for that day of the week, none on a day off, half in a
  *  busy week (to the nearest 5 minutes). 0 for a weekly plan. */
 export function planDayTarget(p: StudyPlan, d: string): number {
-  if (readDay(d).off) return 0;
+  if (readDay(d).off || pausedOn(d).includes(p.id)) return 0;
   const m = dailyMins(p, dow(d));
   return busyWeek(d) ? r5(m / 2) : m;
 }

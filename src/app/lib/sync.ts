@@ -315,7 +315,7 @@ async function load(): Promise<void> {
           // from the account's history and ledger, with what differs as a change from today (carry.ts basePlan); and
           // the study plans carried in give the old single target and exam again.
           let c = basePlan(cleanCfg(data), cleanCfg(theirs.data), today());
-          if (need.includes('studyPlans')) c = settleStudy(c, today());
+          if (need.includes('studyPlans') || need.includes('pausedPlans')) c = settleStudy(c, today());
           data = c;
         }
         if (data !== own.data) putDoc(n, { t: own.t, data });

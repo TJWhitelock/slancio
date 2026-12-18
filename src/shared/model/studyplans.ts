@@ -58,7 +58,7 @@ export const DEFAULT_PLAN_NAME = 'Study';
 /** The legacy fields the plans are worked out from, and kept in step with. */
 type Legacy = Pick<Settings, 'studyMin' | 'exam' | 'examName'>;
 /** The study plans in settings: what is stored (null or absent: worked out from the old fields). */
-type WithPlans = Legacy & { studyPlans?: StudyPlan[] | null };
+type WithPlans = Legacy & { studyPlans?: StudyPlan[] | null; pausedPlans?: string[] };
 
 /** Minutes to a whole number in range. */
 const clampMin = (v: number, hi: number): number => Math.min(hi, Math.max(0, Math.round(v)));
@@ -121,8 +121,14 @@ export const nextExamOf = (p: StudyPlan, d: string): StudyExam | null =>
  * out for the days before they were stored takes its name from it, and an unnamed exam stays "Your exam". Only
  * renaming the first plan (FIRST_PLAN_ID) renames it.
  */
-export function studyMirrors(plans: readonly StudyPlan[], today: string, was = ''): Legacy {
-  const total = plans.reduce((n, p) => n + weeklyMins(p), 0),
+export function studyMirrors(
+  plans: readonly StudyPlan[],
+  today: string,
+  was = '',
+  /** Paused plans (ranked list 7): their minutes are left out of the week's target. */
+  paused: readonly string[] = [],
+): Legacy {
+  const total = plans.reduce((n, p) => n + (paused.includes(p.id) ? 0 : weeklyMins(p)), 0),
     near = nearestExam(plans, today),
     first = plans.find((p) => p.id === FIRST_PLAN_ID);
   return {
@@ -133,7 +139,7 @@ export function studyMirrors(plans: readonly StudyPlan[], today: string, was = '
 }
 /** Settings with these plans stored, and the old fields kept in step. */
 export function withStudyPlans<S extends WithPlans>(s: S, plans: StudyPlan[], today: string): S {
-  return { ...s, studyPlans: plans, ...studyMirrors(plans, today, s.examName ?? '') };
+  return { ...s, studyPlans: plans, ...studyMirrors(plans, today, s.examName ?? '', s.pausedPlans ?? []) };
 }
 /** The first plan's name worked out from the old exam name. */
 const legacyName = (examName: string): string => (examName ?? '').trim() || DEFAULT_PLAN_NAME;

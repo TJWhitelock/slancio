@@ -294,6 +294,14 @@ export function setFestive(on: boolean): void {
   s.festive = on;
   save('cfg');
 }
+/** "Hide numbers" (ranked list 10, 17 Dec): not dated, as it changes no figure, only what is shown. */
+export function setHideNumbers(on: boolean): void {
+  const s = cfg().settings;
+  if (!!s.hideNumbers === on) return;
+  if (on) s.hideNumbers = true;
+  else delete s.hideNumbers;
+  save('cfg');
+}
 /** Sex (15 Dec), set or changed in Settings: one of the three answers. */
 export function setSex(v: 'female' | 'male' | 'unsaid'): void {
   const s = cfg().settings;

@@ -8,7 +8,9 @@ import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { readCards, weekNow } from '../../src/worker/cards.ts';
 import { FMT } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { type Card, parseCard, SHARE_DEFAULTS, SHARE_OFF, type Share } from '../../src/shared/social.ts';
+import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
+/** Finished workouts and the week's study target on (the page's defaults before 17 Dec; now off until chosen). */
+const WT: Share = { ...SHARE_OFF, workouts: true, target: true };
 import { call, db, env, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -150,11 +152,11 @@ describe('What I share', () => {
   it('is nothing until saved, then exactly the five switches as saved', async () => {
     await four();
     expect(j(await api(ALEX, '/api/social/share'))).toEqual({ share: null });
-    const r = await share(ALEX, SHARE_DEFAULTS);
+    const r = await share(ALEX, WT);
     expect(r.status).toBe(200);
-    expect(j(r)).toEqual({ share: SHARE_DEFAULTS });
-    expect(j(await api(ALEX, '/api/social/share'))).toEqual({ share: SHARE_DEFAULTS });
-    expect((await share(ALEX, { ...SHARE_DEFAULTS, protein: true })).status).toBe(200);
+    expect(j(r)).toEqual({ share: WT });
+    expect(j(await api(ALEX, '/api/social/share'))).toEqual({ share: WT });
+    expect((await share(ALEX, { ...WT, protein: true })).status).toBe(200);
     expect(j(await api(ALEX, '/api/social/share')).share.protein).toBe(true);
   });
   it('refuses anything else: another key, a missing one, a string, too large, not JSON, another site or account', async () => {
@@ -231,7 +233,7 @@ describe('the card, as sent', () => {
     expect(rowsOf('cards', SAM)).toEqual([]);
   });
   it('is stored with only the areas switched on', async () => {
-    await samShares(SHARE_DEFAULTS);
+    await samShares(WT);
     const stored = JSON.parse((rowsOf('cards', SAM)[0] as { data: string }).data) as Card;
     expect(Object.keys(stored).sort()).toEqual(['target', 'week', 'workouts']);
   });
@@ -405,7 +407,7 @@ describe('the switches, read at once', () => {
     expect(await cards(ALEX)).toEqual({ sam_p: null });
   });
   it('re-filters at read time, even if what is stored has more (an old card, or a change landing meanwhile)', async () => {
-    await samShares(SHARE_DEFAULTS);
+    await samShares(WT);
     sqlite.prepare('UPDATE cards SET data = ? WHERE user = ?').run(JSON.stringify(full()), SAM);
     expect(await seen(ALEX, 'sam_p')).toEqual({ week: weekNow(), workouts: full().workouts, target: true });
     // A stored card that no longer reads as a card at all shows nothing.
@@ -607,7 +609,7 @@ describe('budgets and answers', () => {
 describe('older app versions', () => {
   it('nothing in the documents or their format changed: an old app simply never sends a card', async () => {
     // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(18);
+    expect(FMT).toBe(20);
     await four();
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
     await saveMonth(SAM);

@@ -2,6 +2,7 @@
 // area (plan, training, food, move, study), each day drawn as a fill of what is done (review L6), and the week's
 // targets against what is done so far. Tapping a day opens it on Today. Planning the week as Normal, Busy or Away moved
 // to Plan week (PlanWeek), opened from Today.
+import { numbersHidden } from '../lib/hidenumbers.ts';
 import { ActivityCard } from '../components/ActivityCard.tsx';
 import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
@@ -192,7 +193,7 @@ export function Week(): ReactNode {
           <div className="secth">
             <h2 id="wt-h">{thisWeek ? 'Targets so far' : 'Targets'}</h2>
           </div>
-          {score ? (
+          {numbersHidden() ? null : score ? (
             <p className="wscore">
               <b className="num">{pctText(score.pct)}</b> of your plan
               {score.good ? ' · Good week' : thisWeek ? ` so far · a good week is ${pctText(GOOD_WEEK)}` : ''}

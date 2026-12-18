@@ -177,7 +177,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(18);
+    expect(saveFmt({ fmt: FMT })).toBe(20);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -216,6 +216,8 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'history',
       'look',
       'meal.allergens',
@@ -242,6 +244,8 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'meal.has',
       'block.p',
       'setup.food',
@@ -262,6 +266,8 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'meal.has',
       'setup.food',
       'setup.past',
@@ -280,6 +286,8 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -295,6 +303,8 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -309,6 +319,8 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'setup.past',
       'setup.flow',
       'habit.when',
@@ -322,6 +334,8 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'setup.flow',
       'habit.when',
     ]);
@@ -333,21 +347,54 @@ describe('format numbers (carry.ts)', () => {
       'units',
       'calc',
       'born',
+      'hideNumbers',
+      'pausedPlans',
       'setup.flow',
       'habit.when',
     ]);
     // Format 12: sex, from About you (15 Dec).
-    expect(unknownTo('cfg', 11)).toEqual(['sex', 'festive', 'units', 'calc', 'born', 'setup.flow', 'habit.when']);
-    expect(unknownTo('cfg', 12)).toEqual(['festive', 'units', 'calc', 'born', 'setup.flow', 'habit.when']);
-    expect(unknownTo('cfg', 13)).toEqual(['units', 'calc', 'born', 'setup.flow', 'habit.when']);
-    expect(unknownTo('cfg', 14)).toEqual(['units', 'calc', 'born', 'habit.when']);
+    expect(unknownTo('cfg', 11)).toEqual([
+      'sex',
+      'festive',
+      'units',
+      'calc',
+      'born',
+      'hideNumbers',
+      'pausedPlans',
+      'setup.flow',
+      'habit.when',
+    ]);
+    expect(unknownTo('cfg', 12)).toEqual([
+      'festive',
+      'units',
+      'calc',
+      'born',
+      'hideNumbers',
+      'pausedPlans',
+      'setup.flow',
+      'habit.when',
+    ]);
+    expect(unknownTo('cfg', 13)).toEqual([
+      'units',
+      'calc',
+      'born',
+      'hideNumbers',
+      'pausedPlans',
+      'setup.flow',
+      'habit.when',
+    ]);
+    expect(unknownTo('cfg', 14)).toEqual(['units', 'calc', 'born', 'hideNumbers', 'pausedPlans', 'habit.when']);
     // Format 16: Settings → Units (16 Dec).
-    expect(unknownTo('cfg', 15)).toEqual(['units', 'calc', 'born']);
+    expect(unknownTo('cfg', 15)).toEqual(['units', 'calc', 'born', 'hideNumbers', 'pausedPlans']);
     // Format 17: the calorie calculator's kept answers (17 Dec).
-    expect(unknownTo('cfg', 16)).toEqual(['calc', 'born']);
+    expect(unknownTo('cfg', 16)).toEqual(['calc', 'born', 'hideNumbers', 'pausedPlans']);
     // Format 18: the month and year of birth (17 Dec).
-    expect(unknownTo('cfg', 17)).toEqual(['born']);
-    expect(unknownTo('cfg', 18)).toEqual([]);
+    expect(unknownTo('cfg', 17)).toEqual(['born', 'hideNumbers', 'pausedPlans']);
+    // Format 19: Hide numbers (17 Dec).
+    expect(unknownTo('cfg', 18)).toEqual(['hideNumbers', 'pausedPlans']);
+    // Format 20: paused study plans (17 Dec).
+    expect(unknownTo('cfg', 19)).toEqual(['pausedPlans']);
+    expect(unknownTo('cfg', 20)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -393,7 +440,11 @@ describe('format numbers (carry.ts)', () => {
     expect(needsStored('cfg', 16)).toBe(true);
     // Nor a format 17 save the month and year of birth (17 Dec).
     expect(needsStored('cfg', 17)).toBe(true);
-    expect(needsStored('cfg', 18)).toBe(false);
+    // Nor a format 18 save Hide numbers (17 Dec).
+    expect(needsStored('cfg', 18)).toBe(true);
+    // Nor a format 19 save paused study plans (17 Dec).
+    expect(needsStored('cfg', 19)).toBe(true);
+    expect(needsStored('cfg', 20)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

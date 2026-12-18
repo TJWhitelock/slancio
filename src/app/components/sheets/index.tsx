@@ -109,7 +109,9 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
         />
       );
     case 'addItem':
-      return <AddItemSheet {...(sh.weekday != null ? { weekday: sh.weekday } : {})} />;
+      return (
+        <AddItemSheet {...(sh.weekday != null ? { weekday: sh.weekday } : {})} {...(sh.study ? { study: true } : {})} />
+      );
     case 'meal':
       return <MealSheet slot={sh.slot} />;
     case 'ate':

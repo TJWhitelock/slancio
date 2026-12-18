@@ -11,6 +11,8 @@ import { shortHm } from '../lib/words.ts';
 import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
 import {
+  examsToday,
+  quietUntil,
   hoursByWeek,
   paceText,
   planCards,
@@ -87,7 +89,7 @@ function Plans(): ReactNode {
               className="phead"
               aria-haspopup="dialog"
               data-opener={`plan-${c.plan.id}`}
-              aria-label={`${c.plan.name}, ${targetText(c.plan)}, edit plan`}
+              aria-label={`${c.plan.name}, ${c.paused ? 'paused' : targetText(c.plan)}, edit plan`}
               onClick={() => openSheet({ k: 'studyPlan', id: c.plan.id })}
             >
               <span className="pname">
@@ -95,7 +97,8 @@ function Plans(): ReactNode {
                 {c.plan.name}
               </span>
               <span className="ptgt num">
-                {targetText(c.plan)}
+                {/* Paused (ranked list 7): no target to show. */}
+                {c.paused ? 'Paused' : targetText(c.plan)}
                 {c.plan.exams.length ? '' : ' · no exam'}
               </span>
             </button>
@@ -127,7 +130,7 @@ function Plans(): ReactNode {
                   <li key={e.id}>
                     <b>{e.label}</b>
                     <small className="num">
-                      {[e.text, paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
+                      {[e.text, c.paused ? null : paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
                     </small>
                   </li>
                 ))}
@@ -153,6 +156,37 @@ function Plans(): ReactNode {
       ) : null}
       <TaperOfferCard />
     </section>
+  );
+}
+
+/** An exam today (ranked list 2, 17 Dec): its plan's study is off the day (dated.ts examDayBlock), said here, with a
+ *  way to add a block by hand. */
+function ExamDay({ t }: { t: string }): ReactNode {
+  const all = examsToday(t),
+    day = all.filter((e) => e.after === 0),
+    // An exam today comes first; otherwise the quiet days after one (ranked list 11): said, never prompted.
+    exams = day.length ? day : all;
+  if (!exams.length) return null;
+  return (
+    <div className="callout" role="group" aria-labelledby="st-examday">
+      <b id="st-examday">{day.length ? 'Exam day' : 'After the exam'}</b>
+      <small>{exams.map((e) => e.label).join(' · ')}</small>
+      <p>
+        {day.length
+          ? `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} today.`
+          : `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} until ${dayFull(dow(quietUntil(t, exams)))}.`}
+      </p>
+      <div className="btns">
+        <button
+          type="button"
+          className="btn sm tonal"
+          aria-haspopup="dialog"
+          onClick={() => openSheet({ k: 'addItem', study: true })}
+        >
+          Add a block anyway
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -318,6 +352,7 @@ export function Study(): ReactNode {
   return (
     <>
       <FinishCard area="study" where="study" />
+      <ExamDay t={t} />
       <StudyTimer />
       <Plans />
       <section className="tsec" aria-labelledby="st-h">

@@ -41,6 +41,21 @@ export type Unknown = { v: unknown } & Record<string, unknown>;
 /** An object with a version other than 1 (a newer one, or anything unexpected such as "2"). */
 const unknownVersion = (raw: unknown): raw is Unknown =>
   !!raw && typeof raw === 'object' && !Array.isArray(raw) && 'v' in raw && (raw as { v?: unknown }).v !== 1;
+/** The weekly check's answers kept (ranked list 6, review): the latest few weeks only, so they never fill the store. */
+const WEEK_KEPT = 12;
+const WEEK_KEY = /^wk-(load|sleep):(\d{4}-\d{2}-\d{2})$/;
+function keepRecentWeeks(entries: [string, unknown][]): [string, unknown][] {
+  const weeks = entries
+    .map(([k]) => WEEK_KEY.exec(k)?.[2])
+    .filter((x): x is string => !!x)
+    .sort()
+    .reverse();
+  const cut = [...new Set(weeks)][WEEK_KEPT / 2 - 1] ?? '';
+  return entries.filter(([k]) => {
+    const w = WEEK_KEY.exec(k)?.[2];
+    return !w || w >= cut;
+  });
+}
 /** The store with only good parts kept: short string keys, real dates, weights from above 0 to 1,000 kg, Mondays once
  *  each (the latest 60). Another version comes back untouched, never downgraded (validate.ts keeps it), as Phase I's
  *  cleanHistory does. */
@@ -52,7 +67,7 @@ export function cleanCoach(raw: unknown): CoachStore | Unknown {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   const r = raw as Record<string, unknown>;
   if (r.dismissed && typeof r.dismissed === 'object')
-    for (const [k, v] of Object.entries(r.dismissed).slice(0, MAX_ENTRIES))
+    for (const [k, v] of keepRecentWeeks(Object.entries(r.dismissed)).slice(0, MAX_ENTRIES))
       if (okKey(k) && typeof v === 'string' && v.length <= 200) out.dismissed[k] = v;
   if (r.next && typeof r.next === 'object')
     for (const [k, v] of Object.entries(r.next).slice(0, MAX_ENTRIES)) {

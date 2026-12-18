@@ -25,7 +25,8 @@ const Dot = ({ shade }: { shade: number }): ReactNode => (
 export function StudySet(): ReactNode {
   const s = cfg().settings,
     t = today(),
-    plans = studyPlans();
+    plans = studyPlans(),
+    paused = s.pausedPlans ?? [];
   return (
     <>
       <NavBar title="Plans and exams" />
@@ -40,11 +41,11 @@ export function StudySet(): ReactNode {
               <RowBtn
                 title={p.name}
                 lead={<Dot shade={p.shade} />}
-                value={targetText(p)}
+                value={paused.includes(p.id) ? 'Paused' : targetText(p)}
                 chevron
                 haspopup
                 opener={`plan-${p.id}`}
-                label={`${p.name}, ${targetText(p)}, edit plan`}
+                label={`${p.name}, ${paused.includes(p.id) ? 'paused' : targetText(p)}, edit plan`}
                 onClick={() => openSheet({ k: 'studyPlan', id: p.id })}
               />
             </li>

@@ -13,12 +13,14 @@ import { planOn } from '../lib/dated.ts';
 import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
 import { inBedAsk, nightText } from '../lib/inbed.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
-import { ChoiceRows, RowBtn } from '../components/ui.tsx';
+import { ChoiceRows, RadioGrid, RowBtn } from '../components/ui.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { useRefocus } from '../components/TopBar.tsx';
 import { shiftText } from '../components/WorkEditor.tsx';
 import { WeekNav } from './Week.tsx';
 import { needsSetup } from '../lib/areas.ts';
+import { busyNextOffer, busyRunAsk } from '../lib/busyrun.ts';
+import { checkWeek, holdOn, holdWhy, LOADS, loadOf, SLEEPS, sleepOf } from '../lib/weekcheck.ts';
 import { AreaSetup } from './setup/AreaSetup.tsx';
 
 /** "Leave", or the day's hours, or Off. */
@@ -184,6 +186,99 @@ function InBed({ ws }: { ws: string }): ReactNode {
   );
 }
 
+/** A Busy week that repeats (ranked list 18, 17 Dec): "Busy next week too" in one tap, and after three Busy weeks
+ *  running, one question about a smaller normal plan. Only here, never on Today. */
+function BusyRepeat({ ws }: { ws: string }): ReactNode {
+  const t = today(),
+    run = busyRunAsk(ws, t);
+  return (
+    <>
+      {busyNextOffer(ws, t) ? (
+        <div className="list group busynext">
+          <RowBtn title="Busy next week too" meta={`Week of ${fmtD(addD(ws, 7))}`} onClick={() => A.busyNextToo(ws)} />
+        </div>
+      ) : null}
+      {run ? (
+        <div className="callout" role="group" aria-labelledby="pw-busyrun">
+          <b id="pw-busyrun">Three busy weeks</b>
+          <p>Would a smaller normal plan fit better?</p>
+          <div className="btns">
+            <button type="button" className="btn sm tonal" onClick={() => A.answerBusyRun(run, true)}>
+              Make my plan smaller
+            </button>
+            <button type="button" className="btn sm tonal" onClick={() => A.answerBusyRun(run, false)}>
+              Keep it as it is
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The weekly check (ranked list 6, 17 Dec): one question a week, here only. Then, after "Too much", the next week
+ *  offered as Busy; and while a hold is on, one line saying so, ended only by the person. */
+function WeekCheck(): ReactNode {
+  const t = today(),
+    w = checkWeek(t),
+    thisWeek = w === wkStart(t),
+    load = w ? loadOf(w) : undefined,
+    sleep = w ? sleepOf(w) : undefined,
+    // Busy offered for the week after the one answered: next week from Friday, this week on Monday or Tuesday.
+    busyFor = w ? addD(w, 7) : '',
+    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal';
+  return (
+    <>
+      {holdOn() ? (
+        <div className="callout" role="group" aria-labelledby="pw-hold">
+          <b id="pw-hold">Holding for now</b>
+          {/* "Too much" twice running says what the research words it as (review). */}
+          <p>
+            {holdWhy() === 'too'
+              ? 'Nothing new will be added until you say. A smaller plan may fit better.'
+              : 'Nothing extra is being added to your plans. End it when you’re ready.'}
+          </p>
+          <div className="btns">
+            <button type="button" className="btn sm tonal" onClick={A.endHold}>
+              End the hold
+            </button>
+            <button type="button" className="btn sm tonal" onClick={() => go('more')}>
+              Make my plan smaller
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {w ? (
+        <div className="group wcheck" role="group" aria-labelledby="pw-load">
+          <span className="ql" id="pw-load">
+            {thisWeek ? 'How was the load this week?' : 'How was last week’s load?'}
+          </span>
+          <RadioGrid
+            label="Load"
+            wrap
+            items={LOADS}
+            value={load ?? null}
+            onPick={(v) => A.answerWeekCheck(w, 'load', v)}
+          />
+          <span className="ql">And sleep?</span>
+          <RadioGrid
+            label="Sleep"
+            wrap
+            items={SLEEPS}
+            value={sleep ?? null}
+            onPick={(v) => A.answerWeekCheck(w, 'sleep', v)}
+          />
+          {offerBusy ? (
+            <button type="button" className="btn sm tonal self-start" onClick={() => A.planWeek(busyFor, 'busy')}>
+              {thisWeek ? 'Plan next week as Busy' : 'Plan this week as Busy'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function PlanWeekPage(): ReactNode {
   const t = today(),
     // Its own week (L1 r1a #1): set by whatever opened it, and moved by its arrows, never Today's day.
@@ -223,7 +318,9 @@ export function PlanWeekPage(): ReactNode {
                 />
               ))}
             </ChoiceRows>
+            <BusyRepeat ws={ws} />
           </section>
+          {ws === wkStart(t) ? <WeekCheck /> : null}
           <WorkWeek ws={ws} />
           {plan === 'away' ? null : (
             <>

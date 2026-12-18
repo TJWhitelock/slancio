@@ -15,6 +15,7 @@
 // figures never change: those are what is dated here (and frozen in the ledger). Habit names are the one exception
 // kept from Phase I: a frozen day lists its habits by the names they had (the ledger's `names`). The exam date and
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
+import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
@@ -111,7 +112,8 @@ function examOfPlan(d: string): { exam: string; taper: boolean } {
   return { exam: nearestExam(studyPlansOf(s), d)?.exam.date ?? '', taper: s.taper };
 }
 /** Every exam date of every study plan on a date, in order (Phase L5), for the weeks eased for an exam (plan.ts
- *  taperWeek): frozen in the ledger, the one exam it kept. */
+ *  taperWeek): frozen in the ledger, the one exam it kept. A paused plan's exams ease nothing (ranked list 7, owner
+ *  18 Dec): they are left out, though they still show as exams. */
 export function examDatesOn(d: string): string[] {
   const f = ledgerExam(cfg(), d);
   if (f) {
@@ -125,7 +127,9 @@ export function examDatesOn(d: string): string[] {
     }
     return [...out].sort();
   }
-  return allExams(studyPlansOf(planOn(d).settings)).map((x) => x.exam.date);
+  const s = planOn(d).settings,
+    paused = s.pausedPlans ?? [];
+  return allExams(studyPlansOf(s).filter((p) => !paused.includes(p.id))).map((x) => x.exam.date);
 }
 /** What the exam that matters on a date is called, in the old wording's terms ('' for "Your exam"; studyplans.ts
  *  examTitle). Names show as they are now (the owner's rule; L5 r2 #1): the exam is found by its date in the day's
@@ -290,6 +294,38 @@ export function weekStudy(d: string): { on: boolean; dayShare: number } {
 }
 
 /* ----- plan.ts ----- */
+/** The first day an exam day proposes no study for its plan (ranked list 2, 17 Dec). Days before it keep the blocks
+ *  they had, so no day gone by reads differently (as activemins.ts ACTIVITY_FROM). */
+export const EXAM_DAY_FROM = '2026-12-18';
+/** Day `d` is an exam's day or one of its quiet days after (EXAM_QUIET_DAYS). */
+const examQuiet = (exam: string, d: string): boolean => {
+  const n = diffD(d, exam);
+  return n >= 0 && n <= EXAM_QUIET_DAYS;
+};
+/** Which of a day's planned study blocks are left off it on the exam day of their plan or its quiet days (the block's
+ *  own plan, else the day's first, as studyview.ts studyItems reads it), from EXAM_DAY_FROM; null when none can be.
+ *  One already ticked that day stays, as it was done. */
+function examDayFilter(d: string, c: Cfg, rec: Day): ((b: Block) => boolean) | null {
+  if (d < EXAM_DAY_FROM) return null;
+  const plans = studyPlansOf(c.settings),
+    // The exam day and its quiet days after (ranked list 11, 17 Dec).
+    on = new Set(plans.filter((p) => p.exams.some((e) => examQuiet(e.date, d))).map((p) => p.id)),
+    first = plans[0]?.id;
+  if (!on.size) return null;
+  return (b) => b.kind === 'study' && !rec.t?.[b.id] && on.has((plans.some((p) => p.id === b.p) ? b.p : first) ?? '');
+}
+/** The study plans paused on day `d` (ranked list 7), by its own plan. */
+export const pausedOn = (d: string): string[] => planOn(d).settings.pausedPlans ?? [];
+/** A paused plan proposes no study (ranked list 7): its planned blocks are left off the day (the block's own plan,
+ *  else the day's first, as studyview.ts reads it). One already ticked that day stays, as it was done. */
+function pausedFilter(c: Cfg, rec: Day): ((b: Block) => boolean) | null {
+  const paused = c.settings.pausedPlans ?? [];
+  if (!paused.length) return null;
+  const plans = studyPlansOf(c.settings),
+    first = plans[0]?.id ?? '';
+  return (b) =>
+    b.kind === 'study' && !rec.t?.[b.id] && paused.includes(plans.some((p) => p.id === b.p) ? (b.p ?? '') : first);
+}
 /** plan.ts blocksFor, with the day's own plan. */
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
@@ -299,13 +335,27 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     // in place of the weekly plan's own "Work" blocks.
     work = readWork(c.settings.work),
     template = c.schedule[dow(d)] ?? [],
-    at = rec.at;
+    at = rec.at,
+    exam = examDayFilter(d, c, rec),
+    off = pausedFilter(c, rec);
   const base = (work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template)
-    .filter((b) => !hiddenKind(b.kind, t))
+    .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b) && !off?.(b))
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))
     .sort((a, b) => (a.s || '').localeCompare(b.s || ''));
-  return { base, extra: (rec.extra ?? []).filter((x) => !hiddenKind(x.kind, t)), skip: rec.skip ?? {} };
+  // Study added to the day for a paused plan isn't proposed either (review), unless it was done.
+  const paused = c.settings.pausedPlans ?? [],
+    ids = studyPlansOf(c.settings).map((p) => p.id),
+    offExtra = (x: Extra): boolean =>
+      !!paused.length &&
+      x.kind === 'study' &&
+      !x.done &&
+      paused.includes(x.p && ids.includes(x.p) ? x.p : (ids[0] ?? ''));
+  return {
+    base,
+    extra: (rec.extra ?? []).filter((x) => !hiddenKind(x.kind, t) && !offExtra(x)),
+    skip: rec.skip ?? {},
+  };
 }
 /** The study minutes planned on a day (its study blocks not skipped, and study added to it), for Today's study figure.
  *  A day frozen in the ledger reads the minutes it had then (I-int r3 #1), as its plan is no longer kept. */
@@ -656,7 +706,8 @@ export function addedStudy(d: string, busy = busyWeek(d)): Record<string, number
     for (let i = 1; i < 7; i++) {
       const x = addD(ws, i);
       on ||= ids(x).has(p.id);
-      if (on && !readDay(x).off) m += p.target === 'daily' ? dailyMins(p, dow(x)) : weeklyMins(p) / 7;
+      if (on && !readDay(x).off && !pausedOn(x).includes(p.id))
+        m += p.target === 'daily' ? dailyMins(p, dow(x)) : weeklyMins(p) / 7;
     }
     out[p.id] = Math.round(((busy ? 0.5 : 1) * m) / 5) * 5;
   }
