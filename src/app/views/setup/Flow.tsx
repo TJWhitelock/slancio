@@ -14,14 +14,14 @@ import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
 import * as F from '../../lib/flow.ts';
-import { SplitPicker } from './SplitPicker.tsx';
+import { ChosenSplit, SplitPicker } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { RadioGrid, Input } from '../../components/ui.tsx';
-import { BornField, DateField, TimeField } from '../../components/pickers.tsx';
+import { BornField, ChoiceField, DateField, TimeField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
@@ -42,10 +42,16 @@ const dietLabel = (d: Diet): string => (d === 'any' ? 'Everything' : DIET_NAME[d
 /** Questions that belong together as one surface split by hairlines, as in Settings, with an optional overline
  *  (owner, 17 Dec: the recommended mockup, "setup-grouped-rows"). A picker is a row, its answer on the right; chips and
  *  segmented choices sit full width inside the group. */
-function Grp({ title, children }: { title?: string; children: ReactNode }): ReactNode {
+function Grp({ title, area, children }: { title?: string; area?: 'gym' | 'move'; children: ReactNode }): ReactNode {
   return (
     <div className="fsec">
-      {title ? <h2 className="over">{title}</h2> : null}
+      {/* Gym and Cardio carry the Exercise tab's colours (owner, 18 Dec): lifts and cardio told apart the same way. */}
+      {title ? (
+        <h2 className={`over${area ? ` secdot a-${area}` : ''}`}>
+          {area ? <span className="sdot" aria-hidden="true" /> : null}
+          {title}
+        </h2>
+      ) : null}
       <div className="group fgroup">{children}</div>
     </div>
   );
@@ -83,127 +89,145 @@ const CARDIO_ACTS: { v: Activity; l: string }[] = [
   { v: 'row', l: 'Row' },
 ];
 
+/** A list of numbers as a picker's choices ("3"). */
+const nums = (xs: readonly number[], l: (n: number) => string = String): { v: string; l: string }[] =>
+  xs.map((n) => ({ v: String(n), l: l(n) }));
+
+/**
+ * Exercise (owner, 18 Dec: the recommended mockup, option A): "What do you want to plan?" first, then Gym and Cardio
+ * as two sections marked with the Exercise tab's colours, each answer a row that opens its list. Once a split is
+ * picked it shows as one card with Change. Steps are asked in Habits; Extra glute work is gone.
+ */
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
-  const choices = F.splitChoices(d);
+  const choices = F.splitChoices(d),
+    // The list shows until a split is tapped, then folds to it; Change opens it again.
+    [listOpen, setListOpen] = useState(!d.split),
+    // A new choice of workouts, place or experience can rule the split out: the list opens again.
+    reset = (p: Partial<F.ExDraft>): F.ExDraft => ({ ...d, ...p, split: d.split === 'own' ? 'own' : null }),
+    gymOn = d.gym === true,
+    cardioOn = d.cardio === 'yes';
   return (
     <>
-      <Grp title="Training">
-        <Seg
-          label="Workouts a week"
-          items={[1, 2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }))}
-          value={d.lifts}
-          onPick={(v) => set({ ...d, lifts: v, split: d.split === 'own' ? 'own' : null })}
-        />
-        <Seg
-          label="Where do you train?"
-          items={[
-            { v: 'gym', l: 'Gym' },
-            { v: 'home', l: 'Home' },
-            { v: 'both', l: 'Both' },
-          ]}
-          value={d.place}
-          onPick={(v: F.Place) => set({ ...d, place: v, split: d.split === 'own' ? 'own' : null })}
-        />
-        <Seg
-          label="Experience"
-          items={[
-            { v: 'new', l: 'New' },
-            { v: 'some', l: 'Some' },
-            { v: 'experienced', l: 'Lots' },
-          ]}
-          value={d.level}
-          onPick={(v: NonNullable<F.ExDraft['level']>) =>
-            set({ ...d, level: v, split: d.split === 'own' ? 'own' : null })
-          }
-        />
-        <Seg
-          label="What you want from training"
-          wrap
-          items={[
-            { v: 'strength', l: 'Get stronger' },
-            { v: 'muscle', l: 'Build muscle' },
-            { v: 'general', l: 'General fitness' },
-          ]}
-          value={d.aim ?? null}
-          onPick={(v: NonNullable<F.ExDraft['aim']>) => set({ ...d, aim: v })}
-        />
+      <Grp>
+        <div className="f">
+          <span className="flab" id="fl-ex-what">
+            What do you want to plan?
+          </span>
+          <div className="chips" role="group" aria-labelledby="fl-ex-what">
+            {(
+              [
+                ['gym', 'Gym', gymOn],
+                ['cardio', 'Cardio', cardioOn],
+              ] as const
+            ).map(([k, l, on]) => (
+              <button
+                key={k}
+                type="button"
+                className={`chip${on ? ' on' : ''}`}
+                aria-pressed={on}
+                onClick={() => set(k === 'gym' ? { ...d, gym: !on } : { ...d, cardio: on ? 'no' : 'yes' })}
+              >
+                {on ? <span aria-hidden="true">✓ </span> : null}
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
       </Grp>
-      {d.lifts && d.place && d.level && d.aim ? (
-        <SplitPicker a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
-      ) : null}
-      <Grp title="Steps">
-        <Seg
-          label="Track a daily step goal?"
-          items={[
-            { v: 'yes', l: 'Yes' },
-            { v: 'no', l: 'Not now' },
-          ]}
-          value={d.steps}
-          onPick={(v: 'yes' | 'no') => set({ ...d, steps: v })}
-        />
-        {d.steps === 'yes' ? (
-          <Seg
-            label="Steps a day"
-            wrap
-            // Never above 10,000 (ranked list 8, 17 Dec: 12,500 goes, the exercise reference's ceiling).
-            items={[5000, 7500, 10000].map((v) => ({ v, l: v.toLocaleString('en-GB') }))}
-            value={d.stepGoal}
-            onPick={(v) => set({ ...d, stepGoal: v })}
+      {gymOn ? (
+        <Grp title="Gym" area="gym">
+          <ChoiceField
+            label="Workouts a week"
+            items={nums([1, 2, 3, 4, 5, 6])}
+            value={d.lifts ? String(d.lifts) : ''}
+            onChange={(v) => set(reset({ lifts: Number(v) }))}
           />
-        ) : null}
-      </Grp>
-      {/* Cardio (owner, 17 Dec): nothing chosen until chosen; "Not now" adds nothing. */}
-      <Grp title="Cardio">
-        <Seg
-          label="Add cardio to your plan?"
-          items={[
-            { v: 'no', l: 'Not now' },
-            { v: 'yes', l: 'Yes' },
-          ]}
-          value={d.cardio ?? null}
-          onPick={(v: 'yes' | 'no') => set({ ...d, cardio: v })}
-        />
-        {d.cardio === 'yes' ? (
-          <>
-            <div className="f">
-              <span className="flab" id="fl-cardio-acts">
-                Which? (pick any)
-              </span>
-              <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
-                {CARDIO_ACTS.map((x) => {
-                  const on = !!d.cardioActs?.includes(x.v);
-                  return (
-                    <button
-                      key={x.v}
-                      type="button"
-                      className={`chip${on ? ' on' : ''}`}
-                      aria-pressed={on}
-                      onClick={() =>
-                        set({
-                          ...d,
-                          cardioActs: on
-                            ? (d.cardioActs ?? []).filter((a) => a !== x.v)
-                            : [...(d.cardioActs ?? []), x.v],
-                        })
-                      }
-                    >
-                      {x.l}
-                    </button>
-                  );
-                })}
-              </div>
+          <ChoiceField
+            label="Where"
+            items={[
+              { v: 'gym', l: 'Gym' },
+              { v: 'home', l: 'Home' },
+              { v: 'both', l: 'Both' },
+            ]}
+            value={d.place ?? ''}
+            onChange={(v) => set(reset({ place: v as F.Place }))}
+          />
+          <ChoiceField
+            label="Experience"
+            items={[
+              { v: 'new', l: 'New' },
+              { v: 'some', l: 'Some' },
+              { v: 'experienced', l: 'Lots' },
+            ]}
+            value={d.level ?? ''}
+            onChange={(v) => set(reset({ level: v as NonNullable<F.ExDraft['level']> }))}
+          />
+          <ChoiceField
+            label="Aim"
+            items={[
+              { v: 'strength', l: 'Get stronger' },
+              { v: 'muscle', l: 'Build muscle' },
+              { v: 'general', l: 'General fitness' },
+            ]}
+            value={d.aim ?? ''}
+            onChange={(v) => set({ ...d, aim: v as NonNullable<F.ExDraft['aim']> })}
+          />
+        </Grp>
+      ) : null}
+      {gymOn && d.lifts && d.place && d.level && d.aim ? (
+        d.split && !listOpen ? (
+          <ChosenSplit a={F.trainerOf(d)} id={d.split} first={choices[0]} onChange={() => setListOpen(true)} />
+        ) : (
+          <SplitPicker
+            a={F.trainerOf(d)}
+            options={choices}
+            value={d.split}
+            onPick={(v) => set({ ...d, split: v })}
+            onChosen={() => setListOpen(false)}
+          />
+        )
+      ) : null}
+      {cardioOn ? (
+        <Grp title="Cardio" area="move">
+          <div className="f">
+            <span className="flab" id="fl-cardio-acts">
+              Which? (pick any)
+            </span>
+            <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
+              {CARDIO_ACTS.map((x) => {
+                const on = !!d.cardioActs?.includes(x.v);
+                return (
+                  <button
+                    key={x.v}
+                    type="button"
+                    className={`chip${on ? ' on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() =>
+                      set({
+                        ...d,
+                        cardioActs: on ? (d.cardioActs ?? []).filter((a) => a !== x.v) : [...(d.cardioActs ?? []), x.v],
+                      })
+                    }
+                  >
+                    {x.l}
+                  </button>
+                );
+              })}
             </div>
-            <Seg
-              label="Cardio sessions a week"
-              items={[1, 2, 3, 4, 5].map((v) => ({ v, l: String(v) }))}
-              value={d.cardioPer ?? null}
-              onPick={(v) => set({ ...d, cardioPer: v })}
-            />
-          </>
-        ) : null}
-      </Grp>
-      {d.cardio === 'yes' ? (
-        <small className="fnote">Session lengths, fixed days and classes are in Exercise › Cardio plan.</small>
+          </div>
+          <ChoiceField
+            label="Sessions a week"
+            items={nums([1, 2, 3, 4, 5])}
+            value={d.cardioPer ? String(d.cardioPer) : ''}
+            onChange={(v) => set({ ...d, cardioPer: Number(v) })}
+          />
+          <ChoiceField
+            label="Session length"
+            items={nums(F.CARDIO_MINS, (n) => `${n} min`)}
+            value={d.cardioMins ? String(d.cardioMins) : ''}
+            onChange={(v) => set({ ...d, cardioMins: Number(v) })}
+          />
+        </Grp>
       ) : null}
     </>
   );

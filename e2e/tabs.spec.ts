@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { pickBorn, pickTime } from './pick.ts';
+import { pickBorn, pickChoice, pickTime } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -440,13 +440,17 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
     page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n, exact: true }).click();
   await setupFlow(page, {
     exercise: async () => {
-      await pick('Workouts a week', '3');
-      await pick('Where do you train?', 'Both');
-      await pick('Experience', 'Some');
-      await pick('What you want from training', 'General fitness');
+      const what = page.getByRole('group', { name: 'What do you want to plan?' });
+      await what.getByRole('button', { name: 'Gym' }).click();
+      await what.getByRole('button', { name: 'Cardio' }).click();
+      await pickChoice(page, 'Workouts a week', '3');
+      await pickChoice(page, 'Where', 'Both');
+      await pickChoice(page, 'Experience', 'Some');
+      await pickChoice(page, 'Aim', 'General fitness');
       await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
-      await pick('Track a daily step goal?', 'Yes');
-      await pick('Steps a day', '10,000');
+      await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
+      await pickChoice(page, 'Sessions a week', '2');
+      await pickChoice(page, 'Session length', '45 min');
       await fits('Exercise');
     },
     nutrition: async () => {

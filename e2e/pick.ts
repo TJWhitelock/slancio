@@ -94,3 +94,32 @@ export function timeField(page: Page | Locator, label: string, shown: string): L
   // A field reads "label shown"; a chip on a row (Reminders, 17 Dec) "label: shown".
   return page.getByRole('button', { name: new RegExp(`^${esc(label)}:? ${esc(shown)}$`) });
 }
+
+/** Picks an option on a choice field ("Workouts a week 3 ›", owner 18 Dec): opens its list and taps the option; on a
+ *  page the list is a sheet that closes on the tap. */
+export async function pickChoice(page: Page, label: string, option: string | RegExp): Promise<void> {
+  await page
+    .getByRole('button', { name: new RegExp(`^${esc(label)} `) })
+    .first()
+    .click();
+  const list = page.getByRole('radiogroup', { name: label, exact: true });
+  await list.getByRole('radio', { name: option, exact: typeof option === 'string' }).click();
+  await expect(list).toHaveCount(0);
+}
+/** Sets a length of time on its field (owner, 18 Dec: hours and minutes wheels): opens it, taps the hours and the
+ *  minutes, and taps Set. */
+export async function pickDuration(page: Page, label: string, h: number, m: number): Promise<void> {
+  await page
+    .getByRole('button', { name: new RegExp(`^${esc(label)} `) })
+    .first()
+    .click();
+  const hours = page.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = page.getByRole('spinbutton', { name: 'Minutes', exact: true });
+  await expect(hours).toBeVisible();
+  await hours.locator(`[data-v="${h}"]`).click();
+  await expect(hours).toHaveAttribute('aria-valuetext', String(h));
+  await minutes.locator(`[data-v="${String(m).padStart(2, '0')}"]`).click();
+  await expect(minutes).toHaveAttribute('aria-valuetext', String(m).padStart(2, '0'));
+  await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
+  await expect(hours).toHaveCount(0);
+}

@@ -125,6 +125,16 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   return done;
 }
 
+/** A daily step goal from set-up's Habits (owner, 18 Dec: steps moved there from Exercise): the goal, and the steps row
+ *  shown. */
+export function setStepGoal(n: number): Outcome {
+  const v = Math.round(n);
+  if (!(v >= 500 && v <= 30000)) return { ok: false, problem: 'Set a step goal between 500 and 30,000' };
+  num('steps', v);
+  if (cfg().settings.show.steps === false) plan.toggleShow('steps');
+  return done;
+}
+
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */
 export const fixedText = (n: number): string => `You have ${n} fixed ${n === 1 ? 'session' : 'sessions'}`;
 /** The cardio plan's fixed sessions now (the lowest sessions a week can be), 0 with none. */

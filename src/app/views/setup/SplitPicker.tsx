@@ -92,6 +92,8 @@ export function SplitPicker(p: {
   options: readonly SplitKey[];
   value: SplitKey | 'own' | null;
   onPick: (v: SplitKey | 'own') => void;
+  /** A tap on an option (not the arrow keys, which move through them): set-up folds the list to the one chosen. */
+  onChosen?: () => void;
 }): ReactNode {
   const r = recommend(p.a),
     by = (id: SplitKey | 'own'): SplitCard | undefined => r.cards.find((c) => c.id === id),
@@ -129,7 +131,10 @@ export function SplitPicker(p: {
                   // The open card is what the radio stands for (review r1 #7).
                   aria-describedby={isOpen ? `spfacts-${id}` : undefined}
                   className="spradio"
-                  onClick={() => p.onPick(id)}
+                  onClick={() => {
+                    p.onPick(id);
+                    p.onChosen?.();
+                  }}
                   onKeyDown={(e) => {
                     const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
                     if (!d) return;
@@ -172,6 +177,46 @@ export function SplitPicker(p: {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/** The split chosen in set-up, folded to one card (owner, 18 Dec: the recommended mockup), with Change to open the list
+ *  again. "I'll build my own" says which split it starts from. */
+export function ChosenSplit(p: {
+  a: Answers;
+  id: SplitKey | 'own';
+  first: SplitKey | undefined;
+  onChange: () => void;
+}): ReactNode {
+  const r = recommend(p.a),
+    base = p.id === 'own' ? p.first : p.id,
+    c = base ? r.cards.find((x) => x.id === base) : undefined;
+  return (
+    <div className="q">
+      <span className="ql" id="spchosen-l">
+        Your workouts
+      </span>
+      <div className="sprow on open spchosen" role="group" aria-labelledby="spchosen-l">
+        <div className="sphead">
+          <span className="lbl">
+            <span className="what">
+              {p.id === 'own' ? 'I’ll build my own' : (c?.name ?? '')}
+              {p.id !== 'own' && p.id === p.first ? <span className="badge accent">Suggested</span> : null}
+            </span>
+            <small>
+              {p.id === 'own'
+                ? `Starts from ${c?.name ?? 'a ready-made split'}`
+                : c
+                  ? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min${c.weekdays.length ? ` · ${c.weekdays.map((d) => DN[d]).join(', ')}` : ''}`
+                  : ''}
+            </small>
+          </span>
+          <button type="button" className="btn tonal sm" aria-label="Change your workouts" onClick={p.onChange}>
+            Change
+          </button>
+        </div>
       </div>
     </div>
   );

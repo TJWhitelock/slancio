@@ -150,6 +150,7 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 .wlist div{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font-size:22px;color:var(--ink2);font-variant-numeric:tabular-nums;cursor:pointer;user-select:none}
 .wlist div.on{color:var(--ink);font-weight:700;font-size:26px}
 .wsep{position:relative;font-size:26px;font-weight:700}
+.wheels.dur .wsep{font-size:var(--t-body);font-weight:600;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){.wlist{scroll-behavior:auto}}
 /* Born (17 Dec): the month wheel wider for its names, a smaller size so September fits. */
 .bornpick .wheel:first-child{flex:1.6;max-width:180px}
@@ -1522,6 +1523,12 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .flowstep{display:flex;flex-direction:column;gap:var(--s4)}
 .fsec{display:flex;flex-direction:column;gap:var(--s2)}
 .fsec > h2.over{margin:0;padding:0 var(--s4);font-size:var(--t-over)}
+.fsec > h2.over.secdot{display:flex;align-items:center;gap:var(--s2)}
+.fsec > h2.over.secdot > .sdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--area,var(--ink2))}
+.spchosen .sphead{flex-wrap:nowrap}
+.spchosen .lbl{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.spchosen .what{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-weight:600}
+.spchosen small{color:var(--ink2)}
 .fgroup{display:flex;flex-direction:column}
 .fgroup > *{padding:var(--s3) 0}
 .fgroup > * + *{border-top:.5px solid var(--line)}

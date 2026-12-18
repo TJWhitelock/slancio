@@ -266,6 +266,98 @@ export function TimeField(p: {
   );
 }
 
+/** A length of time as people say it: "45 min", "2 h", "1 h 30 min"; "Not set" for none. */
+export const durText = (mins: number): string => {
+  if (!(mins > 0)) return 'Not set';
+  const h = Math.floor(mins / 60),
+    m = mins % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+};
+/** Hours and minutes wheels for a length of time (owner, 18 Dec: as the sleep times, hours left and minutes right). */
+function DurationPick(p: { label: string; start: number; maxH: number; pick: { current: number } }): ReactNode {
+  const [v, setV] = useState(p.start),
+    box = useRef<HTMLDivElement>(null);
+  p.pick.current = v;
+  useEffect(() => {
+    const t = requestAnimationFrame(() => {
+      if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('.wheel')?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, []);
+  const h = Math.floor(v / 60),
+    m = v % 60,
+    hours = Array.from({ length: p.maxH + 1 }, (_, n) => n),
+    five = Array.from({ length: 12 }, (_, n) => n * 5),
+    mins = five.includes(m) ? five : [...five, m].sort((a, b) => a - b),
+    put = (hh: number, mm: number): void => setV(Math.min(p.maxH * 60, hh * 60 + mm));
+  return (
+    <div ref={box} className="pick timepick">
+      <div className="wheels dur" role="group" aria-label={`${p.label}: choose hours and minutes`}>
+        <Wheel label="Hours" first values={hours} value={h} page={3} show={String} onChange={(x) => put(x, m)} />
+        <span className="wsep" aria-hidden="true">
+          h
+        </span>
+        <Wheel label="Minutes" values={mins} value={m} page={3} onChange={(x) => put(h, x)} />
+        <span className="wsep" aria-hidden="true">
+          min
+        </span>
+      </div>
+    </div>
+  );
+}
+/**
+ * A length of time in minutes, picked on hours and minutes wheels (owner, 18 Dec: in place of typed hours and minutes
+ * boxes). The field shows "1 h 30 min", or "Not set"; Set hands it back (never more than `maxH` hours; 0 is not set).
+ * In a sheet the wheels are a second step; on a page they open in a sheet of their own.
+ */
+export function DurationField(p: {
+  label: string;
+  mins: number;
+  maxH: number;
+  /** Where the wheels start when nothing is set yet. */
+  start?: number;
+  onChange: (mins: number) => void;
+}): ReactNode {
+  const [open, setOpen] = useState(false),
+    id = useId(),
+    first = p.mins > 0 ? p.mins : (p.start ?? 30),
+    pick = useRef(first);
+  const st = useStep(open, p.label, () => setOpen(false));
+  const set = (): void => {
+    const v = pick.current;
+    if (v > 0 && v !== p.mins) p.onChange(v);
+    if (st.inSheet) setOpen(false);
+    else closeSheet();
+  };
+  const body = (key: string): ReactNode => (
+    <DurationPick key={key} label={p.label} start={first} maxH={p.maxH} pick={pick} />
+  );
+  usePagePick(id, st.inSheet ? null : { title: p.label, body: body('page'), set });
+  return (
+    <>
+      <FieldButton
+        label={p.label}
+        shown={durText(p.mins)}
+        dialog={!st.inSheet}
+        onClick={() => {
+          pick.current = first;
+          if (st.inSheet) setOpen(true);
+          else openSheet({ k: 'pick', id });
+        }}
+      />
+      {st.body ? createPortal(body('step'), st.body) : null}
+      {st.trail
+        ? createPortal(
+            <button type="button" className="btn text sm hb save" onClick={set}>
+              Set
+            </button>,
+            st.trail,
+          )
+        : null}
+    </>
+  );
+}
+
 const MONTH_NOS = Array.from({ length: 12 }, (_, n) => n + 1);
 /** Month and year wheels (17 Dec: born), what they hold kept in `pick` until Set. */
 function BornPick(p: { label: string; start: string; pick: { current: string } }): ReactNode {

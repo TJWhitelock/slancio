@@ -1,6 +1,6 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
-import { pickBorn, pickTime } from './pick.ts';
+import { pickBorn, pickChoice, pickTime } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
  *  waits for the tab bar. */
@@ -312,12 +312,13 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
     const mine = own[t === 'Your week' ? 'week' : t.toLowerCase()];
     if (mine) await mine();
     else if (t === 'Exercise') {
-      await pick('Workouts a week', '3');
-      await pick('Where do you train?', 'Gym');
-      await pick('Experience', 'Some');
-      await pick('What you want from training', 'General fitness');
+      // What do you want to plan? (18 Dec), then the Gym rows, each a list.
+      await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+      await pickChoice(page, 'Workouts a week', '3');
+      await pickChoice(page, 'Where', 'Gym');
+      await pickChoice(page, 'Experience', 'Some');
+      await pickChoice(page, 'Aim', 'General fitness');
       await pick('Your workouts', /^I’ll build my own/);
-      await pick('Track a daily step goal?', 'Not now');
     } else if (t === 'Nutrition') {
       await pick('What do you eat?', 'Everything');
       await page.getByRole('button', { name: 'None', exact: true }).click();

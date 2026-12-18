@@ -18,7 +18,14 @@ import * as A from './actions.ts';
 import { areaOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
-import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpStudy } from './changes/setup.ts';
+import {
+  answersNow,
+  setStepGoal as setUpSteps,
+  setUpDiet,
+  setUpExercise,
+  setUpPlanner,
+  setUpStudy,
+} from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
 import type { Outcome } from './changes/outcome.ts';
 import { cfg, snapshot } from './docs.ts';
@@ -143,6 +150,11 @@ export function saveHabits(picks: HabitPick[]): string | null {
   emit();
   return null;
 }
+/** Steps picked in set-up's Habits: the goal, and the steps row (null, or what is wrong). */
+export function setStepGoal(n: number): string | null {
+  const o = setUpSteps(n);
+  return o.ok ? null : o.problem;
+}
 /** "Not now": no habits, on to the last look. */
 export function skipHabits(): void {
   habitsAsk = false;
@@ -152,20 +164,24 @@ export function skipHabits(): void {
 /* ---------- drafts: the answers so far, kept while the app is open ---------- */
 export type Place = 'gym' | 'home' | 'both';
 export interface ExDraft {
+  /** "What do you want to plan?" (owner, 18 Dec): Gym, Cardio or both, nothing picked until picked. */
+  gym?: boolean;
   lifts: number | null;
   place: Place | null;
   level: Answers['level'] | null;
   /** What the person wants from lifting (16 Dec: asked in set-up, as Train asks it): it sets reps and weekly sets. */
   aim?: Answers['aim'] | null;
   split: SplitKey | 'own' | null;
-  steps: 'yes' | 'no' | null;
-  stepGoal: number | null;
-  /** Cardio (owner, 17 Dec): asked at the end of Exercise, nothing chosen until chosen; unanswered or "no" adds
-   *  nothing (as the step goal). */
+  /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
+   *  Habits (owner, 18 Dec). */
   cardio?: 'yes' | 'no' | null;
   cardioActs?: Activity[];
   cardioPer?: number | null;
+  /** A usual session's minutes (18 Dec: asked in set-up, as Gym asks its length). */
+  cardioMins?: number | null;
 }
+/** A usual cardio session's lengths in set-up, in minutes. */
+export const CARDIO_MINS = [20, 30, 45, 60] as const;
 export interface DietDraft {
   diet: Diet | null;
   /** null: not answered; []: None. */
@@ -225,11 +241,10 @@ export const exDraft = (): ExDraft => ({
   level: null,
   aim: null,
   split: null,
-  steps: null,
-  stepGoal: null,
   cardio: null,
   cardioActs: [],
   cardioPer: null,
+  cardioMins: null,
 });
 /** Feet and inches, or stone and pounds, as cm and kg (null until something is typed). */
 export function fromFeet(ft: number | null | undefined, inch: number | null | undefined): number | null {
@@ -318,14 +333,20 @@ export function splitChoices(d: ExDraft): SplitKey[] {
   return all.filter((k, i) => i === 0 || !(d.level === 'new' && SPLITS[k].notNew));
 }
 export function exProblem(d: ExDraft): string | null {
-  if (!d.lifts) return 'Choose how many workouts a week';
-  if (!d.place) return 'Choose where you train';
-  if (!d.level) return 'Choose your experience';
-  if (!d.aim) return 'Choose what you want from training';
-  if (!d.split || (d.split !== 'own' && !splitChoices(d).includes(d.split))) return 'Choose a split or build your own';
-  if (d.steps === 'yes' && !d.stepGoal) return 'Choose a daily step goal';
-  if (d.cardio === 'yes' && !d.cardioActs?.length) return 'Choose at least one kind of cardio';
-  if (d.cardio === 'yes' && !d.cardioPer) return 'Choose cardio sessions a week';
+  if (!d.gym && d.cardio !== 'yes') return 'Choose Gym, Cardio or both';
+  if (d.gym) {
+    if (!d.lifts) return 'Choose how many workouts a week';
+    if (!d.place) return 'Choose where you train';
+    if (!d.level) return 'Choose your experience';
+    if (!d.aim) return 'Choose what you want from training';
+    if (!d.split || (d.split !== 'own' && !splitChoices(d).includes(d.split)))
+      return 'Choose a split or build your own';
+  }
+  if (d.cardio === 'yes') {
+    if (!d.cardioActs?.length) return 'Choose at least one kind of cardio';
+    if (!d.cardioPer) return 'Choose cardio sessions a week';
+    if (!d.cardioMins) return 'Choose a session length';
+  }
   return null;
 }
 /** The ready-made split "I'll build my own" starts from (owner, 15 Dec: start from the suggestion): the suggested one
@@ -349,13 +370,16 @@ export function ownDays(days: readonly OwnDay[], n: number): OwnDay[] {
 function saveExercise(d: ExDraft): Outcome {
   const base = answersNow(),
     tr = trainerOf(d),
-    split = d.split === 'own' ? ownBase(d) : d.split;
+    gym = d.gym === true,
+    split = !gym ? null : d.split === 'own' ? ownBase(d) : d.split;
   const o = setUpExercise({
     ...base,
-    lifts: d.lifts ?? 0,
-    trainer: tr,
+    lifts: gym ? (d.lifts ?? 0) : 0,
+    ...(gym ? { trainer: tr } : {}),
     split,
-    steps: d.steps === 'yes' ? (d.stepGoal ?? 0) : 0,
+    // Steps are picked in Habits now (owner, 18 Dec), which comes after every area: the first save leaves them off
+    // until then (the defaults have them on); Exercise opened again from the last look leaves them as they are.
+    steps: needsSetup('exercise') ? 0 : base.steps,
     className: '',
     classes: 0,
   });
@@ -365,20 +389,27 @@ function saveExercise(d: ExDraft): Outcome {
   const t = todayNow(),
     cur = exerciseOf(cfg()).plan?.cardio ?? null;
   const want =
-    d.cardio === 'yes' && d.cardioActs?.length && d.cardioPer
-      ? { acts: [...d.cardioActs], perWeek: d.cardioPer }
+    d.cardio === 'yes' && d.cardioActs?.length && d.cardioPer && d.cardioMins
+      ? { acts: [...d.cardioActs], perWeek: d.cardioPer, easyMins: d.cardioMins }
       : null;
   // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).
-  const same = !!want && !!cur && cur.perWeek === want.perWeek && cur.acts.join() === want.acts.join();
+  const same =
+    !!want &&
+    !!cur &&
+    cur.perWeek === want.perWeek &&
+    cur.acts.join() === want.acts.join() &&
+    cur.easyMins === want.easyMins;
+  const from = cur ?? defaultCardio(t);
   const c = same
     ? null
     : want
-      ? exCh.saveCardio({ ...(cur ?? defaultCardio(t)), ...want }, t)
+      ? // The long session is never shorter than a usual one.
+        exCh.saveCardio({ ...from, ...want, longMins: Math.max(from.longMins, want.easyMins) }, t)
       : cur
         ? exCh.saveCardio(null, t)
         : null;
   if (c && !c.ok) return c;
-  if (d.split !== 'own' || !split) return o;
+  if (!gym || d.split !== 'own' || !split) return o;
   // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
   // Exercise (the own-split editor always starts from a ready-made split).
   const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place });

@@ -26,9 +26,7 @@ describe('Full body 1', () => {
   it('is what one workout a week gets, everywhere: set-up, the trainer and the split for the days', () => {
     expect(splitsForDays(1)).toEqual(['fb1']);
     expect(recommend({ days: 1, length: 45, level: 'some', aim: 'general', place: 'gym', avoid: [] }).pick).toBe('fb1');
-    expect(splitChoices({ lifts: 1, place: 'gym', level: 'new', split: null, steps: null, stepGoal: null })).toEqual([
-      'fb1',
-    ]);
+    expect(splitChoices({ lifts: 1, place: 'gym', level: 'new', split: null })).toEqual(['fb1']);
   });
   it('is one real session: a squat, a hinge, a press, a pull and a row; 15–18 sets, fewer for new lifters', () => {
     const b = buildSplit('fb1'),
