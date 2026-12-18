@@ -127,7 +127,8 @@ export function habitLonger(
         inWk++;
         done4++;
       }
-    } else if (habitOwed(then, x)) {
+    } else if (owedByRule(then, x) && (done || !busyCovers(x))) {
+      // A Busy week's day counts only when done (ranked list 18), as habitRecent's 7 days do.
       of4++;
       if (done) done4++;
     }

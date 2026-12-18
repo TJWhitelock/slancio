@@ -6,7 +6,7 @@ import * as A from '../../src/app/lib/actions.ts';
 import { busyNextOffer, busyRunAsk } from '../../src/app/lib/busyrun.ts';
 import { dayCounts } from '../../src/app/lib/dated.ts';
 import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
-import { BUSY_HABITS_FROM, busyCovers, habitOwed, habitRecent } from '../../src/app/lib/habits.ts';
+import { BUSY_HABITS_FROM, busyCovers, habitLonger, habitOwed, habitRecent } from '../../src/app/lib/habits.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Habit } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
@@ -73,5 +73,16 @@ describe('Busy weeks that repeat', () => {
     // A fourth week of the same run isn't asked again.
     cfg().busy.push(addD(W, 21));
     expect(busyRunAsk(addD(W, 21), W)).toBeNull();
+  });
+});
+
+describe('the 4-week count in a Busy week (with the longer history)', () => {
+  it('counts a tick, and leaves out a day not ticked, as the 7 days do', () => {
+    withBusy([W]);
+    tick(addD(W, 1));
+    const sun = addD(W, 6),
+      // Begun 10 days before the Busy week: 10 normal days owed, none ticked; the Busy week adds its one tick.
+      r = habitLonger(READ, sun, addD(W, -10), (x) => (x >= addD(W, -10) ? READ : undefined));
+    expect(r.four).toEqual({ done: 1, of: 11 });
   });
 });
