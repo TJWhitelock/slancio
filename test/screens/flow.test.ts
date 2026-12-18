@@ -166,7 +166,10 @@ describe('Nutrition', () => {
     expect(F.dietProblem(d)).toBe('Choose your allergies, or None');
     d.allergens = [];
     expect(F.dietProblem(d)).toBe('Choose how you’ll log food');
+    // "Tick it's done" asks nothing about calories or protein (18 Dec): straight to weigh-ins.
     d.food = 'meals';
+    expect(F.dietProblem(d)).toBe('Choose how often you weigh in');
+    d.food = 'mfp';
     expect(F.dietProblem(d)).toBe('Choose a calorie and protein goal, or No goal');
     d.targets = 'own';
     expect(F.dietProblem(d)).toBe('Enter your calories and protein');
@@ -176,13 +179,16 @@ describe('Nutrition', () => {
     expect(F.dietProblem(d)).toBe('Choose how often you weigh in');
     d.weigh = 'never';
     expect(F.dietProblem(d)).toBeNull();
+    // Saved with "Tick it's done", no goal is kept whatever was typed before.
+    expect(F.saveArea('diet', { ...d, food: 'meals' })).toBeNull();
+    expect([cfg().settings.protein, cfg().settings.kcal, cfg().settings.track.food]).toEqual([0, 0, 'meals']);
   });
   it('weigh-ins: once a week on the day chosen, weight tracked; never leaves no weigh-in days', () => {
     const d = {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'meals' as const,
+      food: 'mfp' as const,
       targets: 'none' as const,
       weigh: 'weekly' as const,
       weighDays: [0],
@@ -218,7 +224,7 @@ describe('Nutrition', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'meals' as const,
+      food: 'mfp' as const,
       targets: 'calc' as const,
       age: 30,
       height: 170,
@@ -251,7 +257,7 @@ describe('Nutrition', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'meals' as const,
+      food: 'mfp' as const,
       targets: 'calc' as const,
       age: 16,
       height: 170,
@@ -417,7 +423,7 @@ describe('review fixes (15 Dec)', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'meals' as const,
+      food: 'mfp' as const,
       targets: 'calc' as const,
       age: 110,
       height: 170,
@@ -477,7 +483,7 @@ describe('answers in the flow count from the plan’s start', () => {
         ...F.dietDraft(),
         diet: 'any',
         allergens: [],
-        food: 'meals',
+        food: 'mfp',
         targets: 'own',
         kcal: 2000,
         protein: 110,

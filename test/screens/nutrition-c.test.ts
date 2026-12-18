@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cfg } from '../../src/app/lib/docs.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { useDocs } from '../fixtures.ts';
@@ -61,6 +62,8 @@ describe('Nutrition (14 Dec)', () => {
   });
   it('this week is a dot a day, each said in words', () => {
     settled();
+    // Protein by day only with Track macros (18 Dec).
+    cfg().settings.track.food = 'mfp';
     const h = html('Food');
     expect(h).toContain('>This week<');
     expect((h.match(/<li class="[^"]*"><span class="dot"/g) ?? []).length).toBe(7);
@@ -95,6 +98,7 @@ describe('Nutrition (14 Dec)', () => {
   });
   it('calories by week is on Trends, not on the tab', () => {
     settled();
+    cfg().settings.track.food = 'mfp';
     expect(html('Food')).not.toContain('id="mac-h"');
     setUi({ settings: true, morePage: 'trends' });
     expect(html('Trends')).toContain('id="mac-h"');

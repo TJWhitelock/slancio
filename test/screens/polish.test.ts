@@ -75,7 +75,7 @@ describe('no blank pages', () => {
 describe('charts never made up', () => {
   it('Nutrition’s protein week on a new week: the week as it is, each day a stub', () => {
     fresh((c) => {
-      c.settings.track = { ...c.settings.track, food: 'meals' };
+      c.settings.track = { ...c.settings.track, food: 'mfp' };
       c.settings.protein = 100;
     });
     setUi({ tab: 'food' });

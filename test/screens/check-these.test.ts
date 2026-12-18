@@ -13,9 +13,9 @@ const deps = { saveProfile: async () => true as const, savePic: async () => true
 describe('a plan made from the old starting point', () => {
   beforeEach(() => useDocs());
   it('lists what of it is still there, each with where it is changed', () => {
+    // The targets only with Track macros (18 Dec): the old plan ticks meals, so there are none to check.
     expect(showCheck().map((x) => [x.k, x.page])).toEqual([
       ['diet', 'diettype'],
-      ['targets', 'nutrition'],
       ['brisk', 'exercise'],
       ['workouts', 'programme'],
       ['meals', 'meals'],

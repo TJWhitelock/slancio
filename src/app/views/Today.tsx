@@ -8,7 +8,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
-import { dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
+import { dayCounts, dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
+import { mealsWords } from '../lib/macroby.ts';
 import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
@@ -242,7 +243,14 @@ function DayPages({ d }: { d: string }): ReactNode {
       {tr.food === 'off' || d > today() ? null : (
         <RowBtn
           title="Nutrition"
-          meta={target > 0 ? `${p} of ${target} g protein` : `${p} g protein`}
+          meta={
+            // With "Tick it's done" (18 Dec): the meals ticked, no macros.
+            tr.food === 'mfp'
+              ? target > 0
+                ? `${p} of ${target} g protein`
+                : `${p} g protein`
+              : mealsWords(dayCounts(d).meals)
+          }
           chevron
           opener={`day-food-${d}`}
           onClick={() => openDay('food', d)}

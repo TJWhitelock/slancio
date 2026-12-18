@@ -28,3 +28,6 @@ export function setMacroBy(v: MacroBy): void {
   });
   save('cfg');
 }
+/** Meals ticked, in words (18 Dec, "Tick it's done"): "2 of 4 meals", "No meals planned". */
+export const mealsWords = (m: { done: number; total: number }): string =>
+  m.total ? `${m.done} of ${m.total} ${m.total === 1 ? 'meal' : 'meals'}` : 'No meals planned';

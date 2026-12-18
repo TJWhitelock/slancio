@@ -15,7 +15,8 @@ const WS = wkStart(today());
 function setup(days: Record<string, Day> = {}, track: Partial<Track> = {}) {
   const c = defaultCfg();
   c.settings.start = addD(WS, -7);
-  c.settings.track = { ...c.settings.track, ...track };
+  // Track macros by default here, so the protein target counts (18 Dec: "Tick it's done" weighs nothing).
+  c.settings.track = { ...c.settings.track, food: 'mfp', ...track };
   const months: Record<string, { t: number; data: Record<string, Day> }> = {};
   for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
   _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) }, ...months });
@@ -67,6 +68,7 @@ describe('the weekly review', () => {
     const c = defaultCfg();
     c.settings.start = '2026-11-09';
     c.settings.lifts = 2;
+    c.settings.track.food = 'mfp';
     const months: Record<string, { t: number; data: Record<string, Day> }> = {};
     for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
     _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) }, ...months });
@@ -131,6 +133,7 @@ describe('the weekly score for any week (14 Dec)', () => {
   function seed(days: Record<string, Day> = {}) {
     const c = defaultCfg();
     c.settings.start = '2026-11-09';
+    c.settings.track.food = 'mfp';
     const months: Record<string, { t: number; data: Record<string, Day> }> = {};
     for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
     _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) }, ...months });

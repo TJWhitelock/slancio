@@ -170,7 +170,9 @@ describe('You (option C)', () => {
     expect(h).toContain('Last 12 weeks');
     // 84 days, plus the key's four squares (Less to More, 15 Dec).
     expect(h.match(/class="hd[^"]*"/g)).toHaveLength(84 + 4);
-    for (const x of ['Workouts', 'Study', 'Protein']) expect(text(h), x).toContain(x);
+    for (const x of ['Workouts', 'Study']) expect(text(h), x).toContain(x);
+    // Protein only with Track macros (18 Dec): the default plan ticks meals.
+    expect(text(h)).not.toContain('Protein');
     // Goals left You's rows on 14 Dec (each area's own page says how long it runs).
     for (const x of ['Week review', 'Trends', 'Body']) expect(h, x).toContain(`>${x}<`);
   });

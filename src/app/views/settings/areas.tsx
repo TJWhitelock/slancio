@@ -69,21 +69,24 @@ export function NutritionSettings(): ReactNode {
         <Go k="diettype" title="Diet" value={DIET_NAME[dietNow(c)]} />
         <Go k="meals" />
       </Group>
-      <Group id="nu-tg" title="Targets">
-        {s.track.kcal ? <NumRow k="kcal" /> : null}
-        <NumRow k="protein" />
-        <NumRow k="carbs" />
-        <NumRow k="fat" />
-        <NumRow k="fibre" />
-        {/* The calculator (17 Dec): again from the answers kept, or afresh. */}
-        <RowBtn
-          title={s.calc ? 'Work my targets out again' : 'Work out my targets'}
-          chevron
-          haspopup
-          opener="set-calc"
-          onClick={() => openSheet({ k: 'calc' })}
-        />
-      </Group>
+      {/* Targets only with Track macros (18 Dec): "Tick it's done" weighs nothing. */}
+      {s.track.food !== 'mfp' ? null : (
+        <Group id="nu-tg" title="Targets">
+          {s.track.kcal ? <NumRow k="kcal" /> : null}
+          <NumRow k="protein" />
+          <NumRow k="carbs" />
+          <NumRow k="fat" />
+          <NumRow k="fibre" />
+          {/* The calculator (17 Dec): again from the answers kept, or afresh. */}
+          <RowBtn
+            title={s.calc ? 'Work my targets out again' : 'Work out my targets'}
+            chevron
+            haspopup
+            opener="set-calc"
+            onClick={() => openSheet({ k: 'calc' })}
+          />
+        </Group>
+      )}
     </>
   );
 }
@@ -96,5 +99,7 @@ export function exerciseValue(): string {
 }
 export const nutritionValue = (): string => {
   const c = cfg();
-  return `${DIET_NAME[dietNow(c)]} · ${c.settings.protein} g protein`;
+  return c.settings.track.food === 'mfp'
+    ? `${DIET_NAME[dietNow(c)]} · ${c.settings.protein} g protein`
+    : DIET_NAME[dietNow(c)];
 };

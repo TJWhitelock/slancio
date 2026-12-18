@@ -283,6 +283,9 @@ function frozenMark(d: string): { p: boolean | null; before: boolean } | null {
 export const isFrozen = (d: string): boolean => ledgerDay(cfg(), d) !== null;
 /** Which areas were tracked on a date. */
 export const trackingOn = (d: string): Track => dayTargets(d).track;
+/** Whether a day shows protein and calories (owner, 18 Dec): only with Track macros. With "Tick it's done" the day has
+ *  no macros anywhere but recipes: meals are ticked, nothing is weighed against a target. */
+export const macrosOnDay = (d: string): boolean => trackingOn(d).food === 'mfp';
 /** What Today's figures measure a day against, as it was that day: the areas tracked, the protein target, and the
  *  brisk goal and whether it shows (frozen in the ledger, or the day's plan). */
 export function figureTargets(d: string): { track: Track; protein: number; brisk: number; showBrisk: boolean } {
@@ -997,7 +1000,8 @@ export function weekTargets(d: string, upTo?: string): Target[] {
     out.push({ k: 'class', label: cap(classesNoun()), done: w.classes, of: w.classTarget, unit: 'n' });
   if (tr.study && w.studyTarget > 0)
     out.push({ k: 'study', label: 'Study', done: w.study, of: Math.round(w.studyTarget * 60), unit: 'min' });
-  if (tr.food !== 'off' && s.protein > 0)
+  // Only with Track macros (18 Dec): with "Tick it's done" there is no protein target to count.
+  if (tr.food === 'mfp' && s.protein > 0)
     out.push({
       k: 'protein',
       label: 'Days at the protein target',

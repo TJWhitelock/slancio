@@ -8,6 +8,7 @@ import { FOOD_TAGS, type FoodTag, ownTags } from '../../../shared/model/diet.ts'
 import type { Slot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
+import { macrosOnDay } from '../../lib/dated.ts';
 import { mealIdeas, rowFor } from '../../lib/ideas.ts';
 import { recentMeals } from '../../lib/mealweek.ts';
 import { ideaMacros } from '../../lib/eat.ts';
@@ -32,7 +33,10 @@ export function MealSheet({ slot: sl }: { slot: Slot }): ReactNode {
     noun = SLOTN[sl].toLowerCase(),
     later = d > today(),
     kcal = cfg().settings.track.kcal,
-    macros = (x: { kcal: number; p: number }): string => `${kcal ? `${x.kcal} kcal · ` : ''}${x.p} g protein`;
+    // With "Tick it's done" (18 Dec) no macros here: a meal is its name.
+    on = macrosOnDay(d),
+    macros = (x: { kcal: number; p: number }): string =>
+      on ? `${kcal ? `${x.kcal} kcal · ` : ''}${x.p} g protein` : '';
   const idea = row.idea,
     recent = later || row.logged ? [] : recentMeals(readDay, d).filter((x) => x.n !== idea?.n);
   return (
@@ -68,7 +72,7 @@ export function MealSheet({ slot: sl }: { slot: Slot }): ReactNode {
               </button>
             )
           ) : null}
-          {idea && !idea.out ? <small className="num">{ideaMacros(idea, kcal)}</small> : null}
+          {on && idea && !idea.out ? <small className="num">{ideaMacros(idea, kcal)}</small> : null}
           {idea?.note ? <small>{idea.note}</small> : null}
           {/* Eating out only picks the ideas: none while meal suggestions are off (Phase L6). */}
           {inWindow(d) && !('quiet' in row) ? (
@@ -92,7 +96,7 @@ export function MealSheet({ slot: sl }: { slot: Slot }): ReactNode {
               <h3>Recent</h3>
               <div className="list">
                 {recent.map((x) => (
-                  <RowBtn key={x.n} title={x.n} meta={macros(x)} onClick={() => A.logRecent(sl, x)} />
+                  <RowBtn key={x.n} title={x.n} meta={macros(x) || undefined} onClick={() => A.logRecent(sl, x)} />
                 ))}
               </div>
             </>
@@ -252,9 +256,14 @@ export function AteSheet({ slot: sl }: { slot: Slot }): ReactNode {
     >
       <p className="over">{SLOTN[sl]}</p>
       <Input label="What you ate" value={n} onChange={setN} placeholder="e.g. Pesto pasta with halloumi" />
-      <h3>Macros</h3>
-      <small>If you know them.</small>
-      <MacroFields v={v} set={setV} />
+      {/* Macros only with Track macros (18 Dec). */}
+      {macrosOnDay(ui.date) ? (
+        <>
+          <h3>Macros</h3>
+          <small>If you know them.</small>
+          <MacroFields v={v} set={setV} />
+        </>
+      ) : null}
       <label className="row cbx">
         <span className="lbl">
           <span className="what">Keep it as one of my {SLOTN[sl].toLowerCase()} options</span>
@@ -278,12 +287,15 @@ export function FoodSheet(): ReactNode {
   return (
     <SheetPage title="Add food" save={{ l: 'Add', on: () => A.addFood(n, num(k), num(p)) }}>
       <Input label="What was it" value={n} onChange={setN} placeholder="e.g. latte, restaurant meal" />
-      <div className="grid2">
-        {cfg().settings.track.kcal ? (
-          <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
-        ) : null}
-        <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
-      </div>
+      {/* Calories and protein only with Track macros (18 Dec): with "Tick it's done" a name is all. */}
+      {macrosOnDay(ui.date) ? (
+        <div className="grid2">
+          {cfg().settings.track.kcal ? (
+            <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
+          ) : null}
+          <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
+        </div>
+      ) : null}
     </SheetPage>
   );
 }

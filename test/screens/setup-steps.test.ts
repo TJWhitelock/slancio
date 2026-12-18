@@ -618,7 +618,8 @@ describe('Settings: one row per area, each opening one page with all its setting
     expect(heads).toEqual(['Your plan', 'App', 'Your data']);
     for (const [row, value] of [
       ['Exercise', '[^<]* · Spin, 1 a week'],
-      ['Nutrition', 'Vegetarian · \\d+ g protein'],
+      // The protein target only with Track macros (18 Dec); this plan ticks meals.
+      ['Nutrition', 'Vegetarian'],
       ['Study', '1 plan'],
       ['Your week', '[^<]+'],
       ['Habits', '\\d+ habits?'],
@@ -664,7 +665,9 @@ describe('Settings: one row per area, each opening one page with all its setting
     expect(hb).toContain('>Steps<');
     expect(hb).not.toContain('Activity minutes a week');
     const nu = page('nutrition');
-    for (const x of ['Diet', 'Meals', 'Protein a day']) expect(nu, x).toContain(`>${x}<`);
+    for (const x of ['Diet', 'Meals']) expect(nu, x).toContain(`>${x}<`);
+    // Targets only with Track macros (18 Dec).
+    expect(nu).not.toContain('>Protein a day<');
     // Meal suggestions and preferences are on Diet's page only (one home each).
     expect(nu).not.toContain('Meal suggestions');
     expect(page('diettype')).toContain('Meal suggestions');

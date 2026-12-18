@@ -61,7 +61,7 @@ describe('the Logbook on the app’s rules', () => {
     const meal = (p: number): Day => ({ meals: { lunch: { id: 'x', n: 'Lentil soup', kcal: 400, p, done: true } } });
     useDocs({ [MON]: meal(90), [addD(MON, 1)]: meal(80) }, (c) => {
       small(c);
-      c.settings.track.food = 'meals';
+      c.settings.track.food = 'mfp';
     });
     expect(
       stamps(appSource(addD(MON, 6)))
