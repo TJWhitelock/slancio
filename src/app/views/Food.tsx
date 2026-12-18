@@ -246,7 +246,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
         {/* Track macros (owner, 18 Dec): the day's total or meal by meal, switched on any day. */}
-        {macros && !frozen && d >= today() ? (
+        {macros && !frozen && isToday ? (
           <RadioGrid
             label="How you log today"
             items={[

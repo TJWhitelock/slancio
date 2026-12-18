@@ -519,6 +519,28 @@ describe('format numbers (carry.ts)', () => {
     expect(at4.history?.ledger?.ex).toEqual(ledger.ex);
     expect(at4.history?.ledger?.examRefs).toEqual(ledger.examRefs);
   });
+  it('meal by meal’s ledger part comes back for a save below format 22 (18 Dec)', () => {
+    const c = account() as DatedCfg;
+    const ledger = {
+      from: '2026-10-05',
+      until: '2026-10-19',
+      days: {},
+      targets: {},
+      weeks: {},
+      macro: { '2026-10-07': 1, '2026-10-12': 0 },
+    };
+    const stored = { ...c, history: { ...c.history, ledger } };
+    const o = olderAt(stored as Cfg, 21) as DatedCfg;
+    const { macro: _gone, ...without } = ledger;
+    const back = carryForward(
+      'cfg',
+      { ...o, history: { ...o.history, ledger: without } },
+      stored,
+      unknownTo('cfg', 21),
+    ) as DatedCfg;
+    expect(back.history?.ledger?.macro).toEqual(ledger.macro);
+    expect((cleanCfg(back) as DatedCfg).history?.ledger?.macro).toEqual(ledger.macro);
+  });
   it('a month: cardio sessions come back for a format below 4 only; tick times below 6 only', () => {
     const month: Record<string, Day> = {
       '2026-12-02': {

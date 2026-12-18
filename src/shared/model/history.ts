@@ -129,6 +129,8 @@ export interface Ledger {
    *  ('' four times for none). Names show as they are now (renames reach days gone by, L5 r2 #1): the app looks the
    *  ids up in the plans as they are, and uses the names kept here only for a plan or exam removed since. */
   examRefs?: Record<string, [string, string, string, string]>;
+  /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. Its own part, so an older app's save carries it (carry.ts). */
+  macro?: Record<string, number>;
 }
 /** Lengths of the ledger's rows, and a day with nothing in it. */
 export const LEDGER_DAY = 12,
@@ -338,6 +340,8 @@ export interface Judge {
   exercise?(d: string): { cardio: Frozen[]; easier: boolean; split: unknown };
   /** Which exam the day's exam is (Phase L5): [plan id, exam id, its own name, its plan's name]. */
   examRef?(d: string): [string, string, string, string];
+  /** Macros tracked meal by meal that day (18 Dec): 1 or 0. */
+  macro?(d: string): number;
 }
 /** The size of a stored history, in characters of JSON. */
 export const historyBytes = (cfg: Cfg): number => JSON.stringify((cfg as DatedCfg).history ?? null).length;
@@ -392,7 +396,8 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
     lastNames = on ? latest(ledger.names ?? {}, addD(a, -1)) : null,
     lastExam = on ? latest(ledger.exam ?? {}, addD(a, -1)) : null,
     lastSplit: { v: unknown } | null = on && ledger.ex ? { v: latest(ledger.ex.split, addD(a, -1)) } : null,
-    lastRef = on ? latest(ledger.examRefs ?? {}, addD(a, -1)) : null;
+    lastRef = on ? latest(ledger.examRefs ?? {}, addD(a, -1)) : null,
+    lastMacro = on ? latest(ledger.macro ?? {}, addD(a, -1)) : null;
   for (let d = a; d < b; d = addD(d, 1)) {
     const all = judge.day(d),
       row = all.slice(0, LEDGER_DAY),
@@ -420,6 +425,11 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
     if (judge.examRef) {
       const r = judge.examRef(d);
       if (!lastRef || stable(lastRef) !== stable(r)) (ledger.examRefs ??= {})[d] = lastRef = r;
+    }
+    if (judge.macro) {
+      const m = judge.macro(d);
+      // Only once meal by meal was ever used: a ledger without it reads 0.
+      if ((lastMacro ?? 0) !== m) (ledger.macro ??= {})[d] = lastMacro = m;
     }
   }
   for (let ws = a; ws < b; ws = addD(ws, 7)) ledger.weeks[ws] = judge.week(ws);
@@ -464,6 +474,11 @@ export function ledgerExam(cfg: Cfg, d: string): { exam: string; taper: boolean 
 }
 /** A frozen day's exam (Phase L5): [plan id, exam id, own name, plan name], or null when the day isn't frozen (or was
  *  frozen before exams were kept). */
+/** A frozen day's macros tracked meal by meal (18 Dec), or null when the day isn't frozen. */
+export function ledgerMacro(cfg: Cfg, d: string): boolean | null {
+  const l = ledgerOf(cfg);
+  return frozen(l, d) ? latest(l.macro ?? {}, d) === 1 : null;
+}
 export function ledgerExamRef(cfg: Cfg, d: string): [string, string, string, string] | null {
   const l = ledgerOf(cfg);
   return frozen(l, d) ? latest(l.examRefs ?? {}, d) : null;
@@ -588,6 +603,7 @@ function cleanLedger(raw: unknown): Ledger | undefined {
       exam?: unknown;
       ex?: unknown;
       examRefs?: unknown;
+      macro?: unknown;
     },
     from = cleanDate(o.from),
     until = cleanDate(o.until);
@@ -648,6 +664,11 @@ function cleanLedger(raw: unknown): Ledger | undefined {
         [r[0], r[1]].every((x) => x === '' || cleanId(x) === x)
       )
         examRefs[d] = [r[0] as string, r[1] as string, cleanText(r[2], 60), cleanText(r[3], 60)];
+  // Meal by meal's runs (18 Dec): 1 or 0.
+  const macro: Record<string, number> = {};
+  if (o.macro && typeof o.macro === 'object' && !Array.isArray(o.macro))
+    for (const [d, r] of Object.entries(o.macro as Record<string, unknown>).slice(0, 8000))
+      if (cleanDate(d) && d >= from && d < until && (r === 0 || r === 1)) macro[d] = r;
   return {
     from,
     until,
@@ -658,6 +679,7 @@ function cleanLedger(raw: unknown): Ledger | undefined {
     ...(Object.keys(exam).length ? { exam } : {}),
     ...(cleanLedgerEx(o.ex, from, until) ?? {}),
     ...(Object.keys(examRefs).length ? { examRefs } : {}),
+    ...(Object.keys(macro).length ? { macro } : {}),
   };
 }
 

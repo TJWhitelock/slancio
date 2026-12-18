@@ -49,6 +49,7 @@ import {
   ledgerDay,
   ledgerExam,
   ledgerExamRef,
+  ledgerMacro,
   ledgerNames,
   ledgerTargets,
   ledgerWeek,
@@ -195,7 +196,7 @@ type DayTargets = {
   fat: number;
   fibre: number;
   track: Track;
-  /** Macros tracked meal by meal that day (18 Dec; the ledger's areas hold it as 256). */
+  /** Macros tracked meal by meal that day (18 Dec; frozen in the ledger's own `macro` part). */
   byMeal: boolean;
   /** The weekly brisk minutes and whether Today shows the brisk figure (I-int r2 #1). */
   brisk: number;
@@ -213,7 +214,7 @@ export function dayTargets(d: string): DayTargets {
       fat: row[3] ?? 0,
       fibre: row[4] ?? 0,
       track: fromBits(row[5] ?? 0),
-      byMeal: !!((row[5] ?? 0) & 256),
+      byMeal: ledgerMacro(cfg(), d) === true,
       brisk: row[6] ?? 0,
       showBrisk: row[7] === 1,
     };
@@ -426,7 +427,7 @@ export function dayCounts(d: string): DayCounts {
       done: sched.done + meals.done + habits.done,
       total: sched.total + meals.total + habits.total,
       // Macros logged meal by meal that day, as frozen (18 Dec), for how the day's food reads.
-      ...(macroBy(d) === 'meal' ? { byMeal: true } : {}),
+      ...(dayTargets(d).byMeal && !readDay(d).mfp ? { byMeal: true } : {}),
     };
   }
   const rec = readDay(d),
@@ -1167,7 +1168,7 @@ export function ledgerJudge(now: string = today()): Judge {
         t.carbs,
         t.fat,
         t.fibre,
-        trackBits(t.track) | (t.byMeal ? 256 : 0),
+        trackBits(t.track),
         t.brisk,
         t.showBrisk ? 1 : 0,
       ];
@@ -1178,6 +1179,7 @@ export function ledgerJudge(now: string = today()): Judge {
       return [e.exam, e.taper ? 1 : 0];
     },
     examRef: examRefOfPlan,
+    macro: (d: string) => (dayTargets(d).byMeal ? 1 : 0),
     week(ws: string): number[] {
       const w = weekStats(ws),
         t = weekTargetsOf(ws);

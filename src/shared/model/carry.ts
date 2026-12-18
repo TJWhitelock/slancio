@@ -147,7 +147,7 @@ export const OWNED: readonly Owned[] = [
   // Paused study plans (17 Dec), dated as the plans are: an older app keeps them when it saves.
   set('pausedPlans', FMT_PAUSE, { dated: true }),
   set('studyMonth', FMT_MONTH, { dated: true }),
-  set('macroBy', FMT_MACRO, { dated: true }),
+  set('macroBy', FMT_MACRO, { dated: true, ledger: 'macro' }),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
