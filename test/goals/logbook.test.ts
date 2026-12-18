@@ -8,6 +8,7 @@ import {
   cleanWeeks,
   dayMark,
   freshStart,
+  GAP_DAYS,
   goodWeeks,
   heavyAs,
   loadWeeks,
@@ -542,13 +543,14 @@ describe('fresh start', () => {
     );
     expect(freshStart(l)?.text).toBe('Lighter week, fresh page');
   });
-  it('says "Welcome back" after 3 or more days with nothing done, before anything else', () => {
-    expect(freshStart(fake({ '2026-12-03': ON }, { today: '2026-12-07' }))).toEqual({
+  it('says "Welcome back" after 7 or more days with nothing done, before anything else (ranked list 15)', () => {
+    expect(GAP_DAYS).toBe(7);
+    expect(freshStart(fake({ '2026-11-29': ON }, { today: '2026-12-07' }))).toEqual({
       kind: 'back',
       text: 'Welcome back',
     });
-    // Only two days missed: an ordinary Monday.
-    expect(freshStart(fake({ '2026-12-04': ON }, { today: '2026-12-07' }))?.kind).toBe('week');
+    // Six days with nothing done: an ordinary Monday.
+    expect(freshStart(fake({ '2026-11-30': ON }, { today: '2026-12-07' }))?.kind).toBe('week');
   });
   it('says nothing on an ordinary day, or before anything was ever done', () => {
     expect(freshStart(fake({ '2026-12-08': ON }, { today: '2026-12-09' }))).toBeNull();
@@ -600,9 +602,9 @@ describe('round 1 review fixes', () => {
   });
   it('"Welcome back" comes before a new phase or a new month (r1b 6)', () => {
     const phase = (d: string): string => (d >= '2026-12-07' ? 'Block 2' : 'Block 1');
-    expect(freshStart(fake({ '2026-12-02': ON }, { today: '2026-12-07', phase }))?.kind).toBe('back');
+    expect(freshStart(fake({ '2026-11-28': ON }, { today: '2026-12-07', phase }))?.kind).toBe('back');
     // Not a Monday, but the 1st of a month, after a gap.
-    expect(freshStart(fake({ '2026-09-25': ON }, { today: '2026-10-01' }))?.kind).toBe('back');
+    expect(freshStart(fake({ '2026-09-21': ON }, { today: '2026-10-01' }))?.kind).toBe('back');
     // The same day without a gap: the new month.
     expect(freshStart(fake({ '2026-09-30': ON }, { today: '2026-10-01' }))?.kind).toBe('month');
   });
