@@ -23,6 +23,8 @@ export const NOTES: Readonly<Record<string, Note>> = {
   d: { title: 'Dinner', body: 'Time for dinner.' },
   // Friends (stage 4): which kind only, never who (the lock screen can be seen by anyone). No body (F6): "Open
   // Slancio to see who" reads as a teaser.
+  // Habits not done by the time chosen (18 Dec): never which habit, and nothing that says it wasn't done.
+  h: { title: 'Habits', body: 'A moment for today’s habits?' },
   fr: { title: 'New follow request', body: '' },
   fk: { title: 'New kudos', body: '' },
   fc: { title: 'New comment', body: '' },

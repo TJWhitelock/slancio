@@ -22,6 +22,8 @@ export type Reminders = {
   weigh: boolean;
   /** Phase 3.2: before study blocks: 0 at the start, 10 also 10 minutes before; null off. */
   study: StudyLead | null;
+  /** Habits (owner, 18 Dec): habit key → "HH:MM", a reminder if it isn't ticked by then. */
+  habits: Record<string, string>;
 };
 export type Lead = 15 | 30 | 60;
 export const LEADS: readonly Lead[] = [15, 30, 60];
@@ -53,9 +55,25 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
   }
   return out;
 }
+/** Habit reminder times as stored or sent back: at most 12, each a habit key and "HH:MM". */
+export function habitTimes(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [k, at] of Object.entries(v as Record<string, unknown>).slice(0, 12))
+    if (/^[A-Za-z0-9_-]{1,40}$/.test(k) && typeof at === 'string' && TIME.test(at)) out[k] = at;
+  return out;
+}
 /** Whether any reminder is switched on (paused or not). */
 export const anyOn = (r: Reminders): boolean =>
-  !!(r.morning || r.evening || Object.keys(r.meals).length || r.friends || r.work || r.study !== null);
+  !!(
+    r.morning ||
+    r.evening ||
+    Object.keys(r.meals).length ||
+    r.friends ||
+    r.work ||
+    r.study !== null ||
+    Object.keys(r.habits).length
+  );
 export const NONE: Reminders = {
   morning: null,
   evening: null,
@@ -65,6 +83,7 @@ export const NONE: Reminders = {
   paused: false,
   weigh: false,
   study: null,
+  habits: {},
 };
 export type ReminderState =
   | { k: 'loading' }
@@ -185,6 +204,7 @@ export async function loadReminders(): Promise<ReminderState> {
       paused: v.paused === true,
       weigh: v.weigh === true,
       study: studyOf(v.study),
+      habits: habitTimes(v.habits),
     };
   } catch {
     return { k: 'error' };
@@ -209,6 +229,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     paused: want.paused,
     weigh: want.weigh,
     study: want.study,
+    habits: want.habits,
   });
   const kept = {
     morning: want.morning,
@@ -219,10 +240,11 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     paused: want.paused,
     weigh: want.weigh,
     study: want.study,
+    habits: want.habits,
   };
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
   if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept }));
-  if (r.ok && (want.work || want.evening || want.study !== null)) {
+  if (r.ok && (want.work || want.evening || want.study !== null || Object.keys(want.habits).length)) {
     // Kept up to date from now on, in this visit too (review).
     watchSchedule();
     void sendSchedule(true);
@@ -350,6 +372,7 @@ export async function refreshReminders(): Promise<void> {
     paused: was.paused === true,
     weigh: was.weigh === true,
     study: studyOf(was.study),
+    habits: habitTimes(was.habits),
   };
   if (!anyOn(want)) return;
   try {
@@ -455,5 +478,6 @@ export function savedReminders(): Reminders {
     paused: was.paused === true,
     weigh: was.weigh === true,
     study: studyOf(was.study),
+    habits: habitTimes(was.habits),
   };
 }
