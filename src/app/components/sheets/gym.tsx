@@ -1,6 +1,7 @@
 // Sheets for training and for editing the plan's workouts and meal options.
 import { useState, type ReactNode } from 'react';
 import { num, today } from '../../../shared/model/dates.ts';
+import { macrosOnDay } from '../../lib/dated.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
@@ -267,12 +268,15 @@ export function MealOptionSheet({ i }: { i: number }): ReactNode {
       }}
     >
       <Input label="Meal" value={n} onChange={setN} />
-      <div className={cfg().settings.track.kcal ? 'grid2' : undefined}>
-        {cfg().settings.track.kcal ? (
-          <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
-        ) : null}
-        <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
-      </div>
+      {/* Tick it's done (18 Dec): no macros; the stored ones are kept as they are. */}
+      {macrosOnDay(today()) ? (
+        <div className={cfg().settings.track.kcal ? 'grid2' : undefined}>
+          {cfg().settings.track.kcal ? (
+            <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
+          ) : null}
+          <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
+        </div>
+      ) : null}
       <HasTicks n={n} on={has} allergens={al.on} none={al.none} set={setHas} />
       <AllergenTicks on={al.on} none={al.none} set={(on, none) => setAl({ on, none })} />
       <button type="button" className="btn text bad" onClick={() => A.deleteMealOption(i)}>

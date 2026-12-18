@@ -159,7 +159,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('button', { name: 'Allergies Choose', exact: true })).toBeVisible();
   await pickTicks(page, 'Allergies', ['Peanuts']);
   await expect(page.getByRole('button', { name: 'Allergies Peanuts', exact: true })).toBeVisible();
-  await logFood(page, 'Tick it’s done');
+  await logFood(page, 'Track macros');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);
@@ -472,7 +472,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   // Nutrition: the calculator in feet and inches, stone and pounds.
   await pick('What do you eat?', 'Everything');
   await pickTicks(page, 'Allergies', ['None']);
-  await logFood(page, 'Tick it’s done');
+  await logFood(page, 'Track macros');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);

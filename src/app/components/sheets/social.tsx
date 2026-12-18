@@ -31,6 +31,8 @@ import { makePic } from '../../lib/pics.ts';
 import { Face } from '../Face.tsx';
 import { afterHistory, back, closeSheet, openSheet, toast, ui } from '../../lib/ui.ts';
 import { RowBtn } from '../ui.tsx';
+import { macrosOnDay } from '../../lib/dated.ts';
+import { today } from '../../../shared/model/dates.ts';
 import { SheetPage } from './frame.tsx';
 
 /** Choose (or change) your @handle and the name people see. The name starts as your Slancio name. */
@@ -321,7 +323,8 @@ export function ShareSheet(): ReactNode {
       </div>
       <h3>Nutrition and body</h3>
       <div className="list">
-        {row('protein', 'Protein target hit', 'The days you hit it, never your meals')}
+        {/* Tick it's done has no protein target (18 Dec). */}
+        {macrosOnDay(today()) ? row('protein', 'Protein target hit', 'The days you hit it, never your meals') : null}
         <div className="row">
           <span className="lbl">
             <span className="what">Weight and measurements</span>

@@ -9,6 +9,7 @@ import { PROTEIN_HIGH_LINE } from '../../../shared/model/nutrition.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { go } from '../../lib/ui.ts';
 import { cfg } from '../../lib/docs.ts';
+import { macrosOnDay } from '../../lib/dated.ts';
 import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, RowBtn } from '../../components/ui.tsx';
@@ -149,7 +150,7 @@ export function DietType(): ReactNode {
           />
         ) : null}
       </Group>
-      <ProteinCard />
+      {macrosOnDay(today()) ? <ProteinCard /> : null}
       <Nutrients />
     </>
   );

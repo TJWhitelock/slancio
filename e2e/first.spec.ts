@@ -47,7 +47,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
         .getByRole('radio', { name: 'Everything' })
         .click();
       await pickTicks(page, 'Allergies', ['None']);
-      await logFood(page, 'Tick it’s done');
+      await logFood(page, 'Track macros');
       await page
         .getByRole('radiogroup', { name: 'A daily goal for calories and protein' })
         .getByRole('radio', { name: 'Work them out' })

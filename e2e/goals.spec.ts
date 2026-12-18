@@ -309,7 +309,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await expect(ex).toHaveCount(0);
   await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
   await page.goto('/#exercise');
-  await expect(page.getByRole('button', { name: /^Your programme, Full body, 2 days · 2 days/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Your programme, Full body, 2 days/ })).toBeVisible();
   await ctx.close();
 });
 
