@@ -175,6 +175,21 @@ describe('redesign A: tokens and type', () => {
     [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter((m) => (m[1] ?? '').split(',').some((s) => s.trim() === sel))
       .map((m) => m[2] ?? '');
+  it('lays set-up out as Settings: grouped rows split by hairlines, no step on a card of its own (owner, 17 Dec)', () => {
+    expect(bodies('.fgroup > * + *').join()).toContain('border-top:.5px solid var(--line)');
+    // A picker is a row with its answer on the right; a number a row with its box on the right.
+    expect(bodies('.fgroup div.f:has(> .pickbtn)').join()).toMatch(
+      /flex-direction:row[\s\S]*justify-content:space-between/,
+    );
+    expect(bodies('.fgroup > label.f > input[type=number]').join()).toContain('text-align:right');
+    for (const f of ['src/app/views/setup/Flow.tsx', 'src/app/views/onboarding/about.tsx']) {
+      const src = readFileSync(f, 'utf8');
+      expect(src, f).not.toContain('className="card about');
+      expect(src, f).toContain('fgroup');
+      // Two questions side by side is the old form look.
+      expect(src, f).not.toContain('className="grid2"');
+    }
+  });
   it('keeps Exercise’s This week counts whole: wrapped between words at most, never a letter a line (13 Dec)', () => {
     expect(bodies('.thisweek .row .val').join()).toContain('min-width:min-content');
   });
