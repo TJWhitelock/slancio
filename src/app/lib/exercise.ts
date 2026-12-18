@@ -2,6 +2,7 @@
 // on a date, the cardio sessions planned on a day, the longest recent session, and the cardio plan's cards. The pure
 // logic is in shared/model (splits.ts, ownsplit.ts, cardio.ts, cardiocards.ts, exerciseplan.ts); the changes are in
 // changes/exercise.ts. Nothing here changes anything.
+import { noStepUp } from './weekcheck.ts';
 import { cardioCards } from '../../shared/model/cardiocards.ts';
 import { type Longest, longestBefore, type Planned } from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
@@ -37,5 +38,8 @@ export function cardioCardsNow(t: string): Card[] {
   const st = coachState();
   if (st.readOnly) return [];
   // The longest before this week's Monday, as the week's cap reads it (r1 #11).
-  return cardioCards({ cfg: cfg(), store: st.store, today: t, longest: longestFor(t) });
+  const all = cardioCards({ cfg: cfg(), store: st.store, today: t, longest: longestFor(t) });
+  // The weekly check (ranked list 6): no longer long session after "A lot" or "Too much", or in a hold. Clash cards
+  // stay: they move or ease load.
+  return noStepUp(t) ? all.filter((c) => c.id !== 'cardio:long') : all;
 }

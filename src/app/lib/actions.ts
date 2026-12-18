@@ -1,6 +1,7 @@
 // What a tap does: each action makes a change (in changes/) to the day on screen, then handles the screen:
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
+import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
 import type { Units } from '../../shared/model/types.ts';
@@ -234,6 +235,30 @@ export function answerBusyRun(start: string, smaller: boolean): void {
     goalsCh.dismissKey(BUSY_RUN_KEY, start);
   });
   if (smaller) go('more');
+}
+/** The weekly check's answer for week `ws` (ranked list 6), with Undo. An answer that makes "Too much" or "Hard to
+ *  sleep" two weeks running starts a hold (weekcheck.ts); one already ended isn't started again by the same answers. */
+export function answerWeekCheck(ws: string, q: 'load' | 'sleep', v: string): void {
+  if (storedCoach().readOnly) {
+    toast(goalsCh.COACH_READ_ONLY);
+    return;
+  }
+  undoable(['cfg'], 'Noted', () => {
+    const was = wc.startsHold(ws);
+    goalsCh.dismissKey(q === 'load' ? wc.loadKey(ws) : wc.sleepKey(ws), v);
+    const why = wc.holdCause(ws);
+    if (!was && why && !wc.holdOn()) goalsCh.dismissKey(wc.HOLD_KEY, wc.holdValue(today(), ws, why));
+  });
+}
+/** Ends the weekly check's hold (ranked list 6): only ever by the person, with Undo. */
+export function endHold(): void {
+  if (storedCoach().readOnly) {
+    toast(goalsCh.COACH_READ_ONLY);
+    return;
+  }
+  undoable(['cfg'], 'Hold ended', () => {
+    goalsCh.dismissKey(wc.HOLD_KEY, wc.holdEnded(today()));
+  });
 }
 /** Marks a week's review as read (on its Sunday). */
 export const markReviewed = (sunday: string): void => day.markReviewed(sunday);

@@ -1573,3 +1573,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .ntnote{margin:var(--s2) 0;font-size:var(--t-sub);color:var(--ink2)}
 /* Plan week (ranked list 18): "Busy next week too" stands apart from the week's three choices. */
 .busynext{margin-top:var(--s3)}
+/* Plan week's weekly check (ranked list 6): two questions on one surface, each a row of chips. */
+.wcheck{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
+.wcheck .ql + .chips,.wcheck .ql + [role=radiogroup]{margin-bottom:var(--s2)}

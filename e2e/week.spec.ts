@@ -229,3 +229,29 @@ test('a Busy week carries into the next in one tap, and three running ask once a
   await expect(ask).toHaveCount(0);
   await page.context().close();
 });
+
+test('the weekly check on Plan week: from Friday, "Too much" offers next week as Busy (ranked list 6)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'weekcheck@example.com', day(4, 12));
+  await toTab(page, 'Today');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
+  const check = page.getByRole('group', { name: 'How was the load this week?' });
+  await expect(check).toBeVisible();
+  const load = check.getByRole('radiogroup', { name: 'Load' }),
+    busy = check.getByRole('button', { name: 'Plan next week as Busy' });
+  await expect(busy).toHaveCount(0);
+  await load.getByRole('radio', { name: 'Too much' }).click();
+  await expect(load.getByRole('radio', { name: 'Too much' })).toHaveAttribute('aria-checked', 'true');
+  await check.getByRole('radiogroup', { name: 'Sleep' }).getByRole('radio', { name: 'Not enough time' }).click();
+  expect((await busy.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await busy.click();
+  await expect(page.locator('#toast')).toContainText('busy week');
+  await expect(busy).toHaveCount(0);
+  // Never on Today.
+  await toTab(page, 'Today');
+  await expect(page.getByRole('group', { name: 'How was the load this week?' })).toHaveCount(0);
+  await page.context().close();
+});
