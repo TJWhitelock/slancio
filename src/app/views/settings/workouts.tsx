@@ -1,5 +1,5 @@
 // Settings → Workouts: the exercises in each workout. Pick the workout (rows with a check), then tap an exercise to
-// change it, or add one. Picking a ready-made programme lives on Train now; a row here goes there too.
+// change it, or add one. Changing the split lives on the Exercise tab.
 import type { ReactNode } from 'react';
 import { blkText, blockRanges, weeksText } from '../../lib/plan.ts';
 import { cfg } from '../../lib/docs.ts';

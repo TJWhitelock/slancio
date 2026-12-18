@@ -36,7 +36,7 @@ export function Part({ title, info, children }: { title: string; info?: ReactNod
 }
 
 /** The personal trainer: optional, the same six questions and split cards as on Exercise. A split chosen here sets the
- *  workouts a week and, with a ready-made programme, the workouts. */
+ *  workouts a week and the workouts. */
 export function TrainerPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
   const [open, setOpen] = useState(!!a.split),
     ta: Answers = a.trainer ?? cleanAnswers({ days: a.lifts, length: 45 }),
