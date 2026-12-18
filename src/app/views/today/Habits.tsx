@@ -1,5 +1,6 @@
 // Today's daily habits: ticks, a box for minutes or a count, and the weigh-in. Untimed habits have a section of their
 // own under the schedule; a weigh-in placed after waking up sits in the schedule (Timeline.tsx uses HabitRow there).
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { fmtWeight } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
@@ -60,9 +61,11 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
   const found = planOn(d).habits.find((x) => x.k === k);
   if (!found) return null;
   const h = shownHabit(d, found),
-    // A times-a-week habit says how its week is going (Fable's review): "1 of 3 this week".
-    wk = h.when && 'times' in h.when ? habitWeek(h, d) : null,
-    week = wk ? `${wk.done} of ${wk.of} this week` : '';
+    hide = numbersHidden(),
+    // A times-a-week habit says how its week is going (Fable's review): "1 of 3 this week". Not while numbers are hidden.
+    wk = h.when && 'times' in h.when && !hide ? habitWeek(h, d) : null,
+    week = wk ? `${wk.done} of ${wk.of} this week` : '',
+    goal = hide ? '' : goalText(h);
   if (!h.t)
     return (
       <TickRow
@@ -84,7 +87,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </label>
       <label className="lbl" htmlFor={id}>
         <span className="what">{h.label}</span>
-        <small>{[h.sub, goalText(h), week].filter(Boolean).join('. ')}</small>
+        <small>{[h.sub, goal, week].filter(Boolean).join('. ')}</small>
       </label>
       <span className="numin">
         <SaveOnLeave
@@ -94,7 +97,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
           key={`h${k}${d}`}
           value={rec.habn?.[k]}
           onCommit={(v) => A.setHabitNum(k, num(v), d)}
-          label={`${h.label}, ${h.t === 'mins' ? 'minutes' : 'how many'}. ${goalText(h)}`}
+          label={`${h.label}, ${h.t === 'mins' ? 'minutes' : 'how many'}${goal ? `. ${goal}` : ''}`}
           placeholder={h.t === 'mins' ? 'min' : '0'}
           mode="numeric"
         />

@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react';
+import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { Pt } from '../lib/stats.ts';
 import { cmFrom, fmtLen, fmtWeight, kgText, lenAxis, unitsNow, weightAxis } from '../lib/units.ts';
 import { addD, diffD, DN, fmtD, fmtS, hm, num, pd, stlb, today } from '../../shared/model/dates.ts';
@@ -365,23 +366,26 @@ function Stats(): ReactNode {
           ) : null}
         </Sec>
       ) : null}
-      <Sec
-        id="dop-h"
-        title="Your weeks"
-        cnt={pastN ? `${goodN} of ${pastN} good ${pastN === 1 ? 'week' : 'weeks'}` : 'Nothing to count yet'}
-      >
-        {scores.length ? (
-          <BarChart
-            label="Each week's score, as a share of your plan"
-            items={scores.map((x) => ({ l: fmtS(x.w), v: Math.round(x.pct * 100) }))}
-            unit="%"
-            target={Math.round(GOOD_WEEK * 100)}
-          />
-        ) : (
-          <Empty>Each week's score shows here.</Empty>
-        )}
-        <small>A good week is {Math.round(GOOD_WEEK * 100)}% or more of your plan.</small>
-      </Sec>
+      {/* Hide numbers (ranked list 10): the weekly scores are numbers through and through. */}
+      {numbersHidden() ? null : (
+        <Sec
+          id="dop-h"
+          title="Your weeks"
+          cnt={pastN ? `${goodN} of ${pastN} good ${pastN === 1 ? 'week' : 'weeks'}` : 'Nothing to count yet'}
+        >
+          {scores.length ? (
+            <BarChart
+              label="Each week's score, as a share of your plan"
+              items={scores.map((x) => ({ l: fmtS(x.w), v: Math.round(x.pct * 100) }))}
+              unit="%"
+              target={Math.round(GOOD_WEEK * 100)}
+            />
+          ) : (
+            <Empty>Each week's score shows here.</Empty>
+          )}
+          <small>A good week is {Math.round(GOOD_WEEK * 100)}% or more of your plan.</small>
+        </Sec>
+      )}
       {/* An area whose tab is hidden (switched off) keeps its chart here while it has data (the owner's rule, I-int r4;
           L1 r1b #2): the lifts and the food by week live on their tabs otherwise. */}
       {!tr.train && on.train ? <LiftsSection trends /> : null}

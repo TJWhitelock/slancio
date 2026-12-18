@@ -347,6 +347,9 @@ export function cleanCfg(raw: unknown): Cfg {
   else delete st.calc;
   // Festive mode (15 Dec): on or off, or nothing (the default).
   if (typeof s.festive === 'boolean') st.festive = s.festive;
+  // Hide numbers (17 Dec): on, or nothing.
+  if (s.hideNumbers === true) st.hideNumbers = true;
+  else delete st.hideNumbers;
   st.setup = cleanSetup(s.setup);
   // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
   const plans = cleanStoredPlans(s.studyPlans);

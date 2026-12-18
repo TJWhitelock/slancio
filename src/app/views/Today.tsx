@@ -3,6 +3,7 @@
 // day's own settings (day off, editing the weekday); the reminder notes; and one add button for the day.
 // The parts are in today/: Hero.tsx (hero and figures), Timeline.tsx (the schedule) and Habits.tsx.
 import { examStillOn } from '../lib/studyview.ts';
+import { hasNumber, numbersHidden } from '../lib/hidenumbers.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
@@ -124,16 +125,25 @@ function notes(): ReactNode[] {
 function WeekReview(): ReactNode {
   const r = review(today(), new Date().getHours());
   if (!r) return null;
+  // Hide numbers (ranked list 10): no score or "Good week", and no win with a number in it; the title is the heading.
+  const hide = numbersHidden(),
+    win = r.win && !(hide && hasNumber(r.win)) ? r.win : '';
   return (
     <section className="card review" aria-labelledby="rv-h">
-      <span className="eyebrow">{r.title}</span>
-      <h2 id="rv-h" className="num">
-        {r.good ? `Good week · ${pctText(r.pct)}` : `${pctText(r.pct)} of your plan`}
-      </h2>
-      {r.win ? (
+      {hide ? (
+        <h2 id="rv-h">{r.title}</h2>
+      ) : (
+        <>
+          <span className="eyebrow">{r.title}</span>
+          <h2 id="rv-h" className="num">
+            {r.good ? `Good week · ${pctText(r.pct)}` : `${pctText(r.pct)} of your plan`}
+          </h2>
+        </>
+      )}
+      {win ? (
         <p className="m0">
           <b>Win: </b>
-          {r.win}
+          {win}
         </p>
       ) : null}
       {r.tip ? (

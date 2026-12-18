@@ -192,6 +192,9 @@ export interface Settings extends Record<NumSetting, number> {
   calc?: CalcAnswers;
   /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
   festive?: boolean;
+  /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label, the
+   *  good weeks' total, wins and milestones with a number in them, habit counts and goals, and kg totals. Absent: off. */
+  hideNumbers?: boolean;
   /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as
    *  fully set up, with Planner on. */
   setup?: Setup;

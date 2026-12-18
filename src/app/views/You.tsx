@@ -4,6 +4,7 @@
 // underlined tabs with icons. Progress: the last 12 weeks a square a day, this week in each area that is on, the
 // 12-week trends, and the rows to Week review, Trends, Body and Goals. Activity: what was done, newest first, by week.
 // History: what was done, week by week (the Logbook went on 14 Dec). Settings is the top bar's gear.
+import { hasNumber, numbersHidden } from '../lib/hidenumbers.ts';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { addD, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStats, weekTargets } from '../lib/dated.ts';
@@ -38,6 +39,7 @@ import { adventDoors } from '../lib/seasons.ts';
  *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. None for a week with nothing to score (no weekly
  *  target, follow-ups 14 Dec): it would wait for a first good week for ever. */
 function goodWeeksLine(): string {
+  if (numbersHidden()) return '';
   const gw = goodWeeksNow();
   if (gw.total) return weeksText(gw.total);
   const w = gw.thisWeek;
@@ -54,7 +56,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 function Counts(): ReactNode {
   const gw = goodWeeksNow(),
     c = social.counts,
-    weeks = gw.total ? weeksText(gw.total) : '';
+    weeks = gw.total && !numbersHidden() ? weeksText(gw.total) : '';
   // Each opens Friends on its own tab (owner, 17 Dec).
   const count = (n: number, one: string, many: 'followers' | 'following'): ReactNode => (
     <button type="button" className="ycount" data-opener={`you-${many}`} onClick={() => openFriends(many)}>
@@ -235,7 +237,7 @@ function Rows(): ReactNode {
         value={
           fresh
             ? 'Nothing to count yet'
-            : sc
+            : sc && !numbersHidden()
               ? early
                 ? `Last week ${pctText(sc.pct)}`
                 : `${pctText(sc.pct)} so far`
@@ -321,7 +323,7 @@ function Goals(): ReactNode {
 function Milestones(): ReactNode {
   const t = today(),
     list = stamps(appSource(t))
-      .filter((x) => x.kind === 'milestone')
+      .filter((x) => x.kind === 'milestone' && !(numbersHidden() && hasNumber(x.label)))
       .slice(-3)
       .reverse();
   if (!list.length) return null;

@@ -1,6 +1,7 @@
 // Settings → Habits: your habits (add, change, remove), when each is due and how it has gone lately, the steps target,
 // and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 import type { ReactNode } from 'react';
 import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -58,8 +59,12 @@ export function Look(): ReactNode {
                         <span className="sr">Change </span>
                         {h.label}
                       </b>
-                      <small>{[goalText(h) || 'Tick when done', whenText(h), h.sub].filter(Boolean).join('. ')}</small>
-                      <Recent h={h} />
+                      <small>
+                        {[(numbersHidden() ? '' : goalText(h)) || 'Tick when done', whenText(h), h.sub]
+                          .filter(Boolean)
+                          .join('. ')}
+                      </small>
+                      {numbersHidden() ? null : <Recent h={h} />}
                     </EditRow>
                   ))}
               </ul>

@@ -965,6 +965,7 @@ export function hideSetupNudge(): void {
 export const setName = (first: string, last = ''): void => plan.setName(first, last);
 export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
 export const setFestive = (on: boolean): void => plan.setFestive(on);
+export const setHideNumbers = (on: boolean): void => plan.setHideNumbers(on);
 /** Settings → Diet: the diet type, from today, with Undo. The ideas follow it. */
 export function setDietType(d: Diet): void {
   const r = setDiet(cfg(), d, today());
