@@ -157,9 +157,7 @@ describe('the split cards', () => {
   });
   it('lists exercises to avoid in each split, with a swap that works the same muscles when there is one', () => {
     const r = recommend(A({ avoid: ['lat pulldown'] }));
-    expect(r.cards.find((c) => c.id === 'fb3')?.avoid).toEqual([
-      { n: 'Lat pulldown', swap: 'Assisted pull-up' },
-    ]);
+    expect(r.cards.find((c) => c.id === 'fb3')?.avoid).toEqual([{ n: 'Lat pulldown', swap: 'Assisted pull-up' }]);
     // Every squat matches "squat"; the leg press is the squat pattern without the word.
     const sq = recommend(A({ avoid: ['Squat'] })).cards.find((c) => c.id === 'fb3')?.avoid ?? [];
     expect(sq.find((x) => x.n === 'Back squat')).toEqual({ n: 'Back squat', swap: 'Leg press' });
