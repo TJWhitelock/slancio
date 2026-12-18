@@ -1,10 +1,10 @@
-// Phase L4, prebuilt gym splits for 2 to 6 days a week, from the app's exercise library (programmes.ts EXERCISES), so
+// Phase L4, prebuilt gym splits for 2 to 6 days a week, from the app's exercise library (library.ts EXERCISES), so
 // a lift done before keeps its history and the swaps keep working. Each split has its sessions, the weekdays they
 // usually fall on, and every exercise's sets, reps and rest by its job in the session. The research brief
 // (notes/research/phaseL-research.md §1) gives the numbers; the split structures themselves are a common approach
 // (coaching convention), not a research finding. Pure: nothing here reads the store or changes what it is given.
 // General guidance for healthy adults, not personal advice.
-import { EXERCISES, type Level, type Place } from './programmes.ts';
+import { EXERCISES, type Level, type Place } from './library.ts';
 import type { Exercise, Workout } from './types.ts';
 
 /* ---------- muscles ---------- */
@@ -12,6 +12,7 @@ export type Muscle =
   | 'chest'
   | 'back'
   | 'shoulders'
+  | 'rear'
   | 'quads'
   | 'hamstrings'
   | 'glutes'
@@ -23,6 +24,7 @@ export const MUSCLES: readonly Muscle[] = [
   'chest',
   'back',
   'shoulders',
+  'rear',
   'quads',
   'hamstrings',
   'glutes',
@@ -31,18 +33,23 @@ export const MUSCLES: readonly Muscle[] = [
   'calves',
   'core',
 ];
-/** The big muscle groups whose weekly sets every split must land in its range. Arms, calves and core only stay at or
- *  below the cap: they get plenty of work from the big lifts. */
+/** A muscle in words, capitalised: "Chest", "Rear shoulders". */
+export const muscleName = (m: Muscle): string =>
+  m === 'rear' ? 'Rear shoulders' : m.charAt(0).toUpperCase() + m.slice(1);
+/** The big muscle groups whose weekly sets every split must land in its range. Arms, rear shoulders, calves and core
+ *  only stay at or below the cap. "Shoulders" is the front and sides; the rear shoulders are counted apart (fix 13,
+ *  18 Dec: three jobs, and one count hid the gap at the back). */
 export const MAJOR: readonly Muscle[] = ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'glutes'];
 /** The most weekly sets the app suggests for any muscle: more gave no extra benefit (research [6]). */
 export const MAX_WEEKLY_SETS = 20;
 
 const M = (primary: Muscle[], secondary: Muscle[] = []) => ({ primary, secondary });
 /** What each library exercise works: the muscles doing most of the work, and those helping. A common approach to
- *  counting sets: a helping muscle counts half a set. */
+ *  counting sets: a helping muscle counts half a set. Squats and lunges count half a set for the glutes (fix 13, the
+ *  workout audit: counted in full, glutes topped almost every split). */
 const WORKS: Record<string, { primary: Muscle[]; secondary: Muscle[] }> = {
-  squat: M(['quads', 'glutes']),
-  gobletsquat: M(['quads', 'glutes']),
+  squat: M(['quads'], ['glutes']),
+  gobletsquat: M(['quads'], ['glutes']),
   hegoblet: M(['quads']),
   legpress: M(['quads'], ['glutes']),
   legpresshigh: M(['glutes'], ['quads', 'hamstrings']),
@@ -61,11 +68,11 @@ const WORKS: Record<string, { primary: Muscle[]; secondary: Muscle[] }> = {
   pullthrough: M(['glutes'], ['hamstrings']),
   abduction: M(['glutes']),
   sideabd: M(['glutes']),
-  bulgarian: M(['quads', 'glutes']),
-  splitsquat: M(['quads', 'glutes']),
-  revlunge: M(['quads', 'glutes']),
-  walklunge: M(['quads', 'glutes']),
-  stepup: M(['quads', 'glutes']),
+  bulgarian: M(['quads'], ['glutes']),
+  splitsquat: M(['quads'], ['glutes']),
+  revlunge: M(['quads'], ['glutes']),
+  walklunge: M(['quads'], ['glutes']),
+  stepup: M(['quads'], ['glutes']),
   legcurl: M(['hamstrings']),
   seatedlegcurl: M(['hamstrings']),
   towelcurl: M(['hamstrings']),
@@ -81,15 +88,15 @@ const WORKS: Record<string, { primary: Muscle[]; secondary: Muscle[] }> = {
   ohp: M(['shoulders'], ['triceps']),
   shoulderpress: M(['shoulders'], ['triceps']),
   latraise: M(['shoulders']),
-  facepull: M(['shoulders'], ['back']),
-  reardelt: M(['shoulders'], ['back']),
+  facepull: M(['rear'], ['back']),
+  reardelt: M(['rear'], ['back']),
   bbrow: M(['back'], ['biceps']),
   seatedrow: M(['back'], ['biceps']),
   dbrow: M(['back'], ['biceps']),
   csrow: M(['back'], ['biceps']),
   latpull: M(['back'], ['biceps']),
   pullup: M(['back'], ['biceps']),
-  pullorpull: M(['back'], ['biceps']),
+  asstpullup: M(['back'], ['biceps']),
   curl: M(['biceps']),
   hammer: M(['biceps']),
   pushdown: M(['triceps']),
@@ -97,6 +104,17 @@ const WORKS: Record<string, { primary: Muscle[]; secondary: Muscle[] }> = {
   plank: M(['core']),
   sideplank: M(['core']),
   deadbug: M(['core']),
+  // Fix 8 (18 Dec): the machine lifts.
+  chestpress: M(['chest'], ['triceps', 'shoulders']),
+  machinepress: M(['shoulders'], ['triceps']),
+  hipthrustm: M(['glutes'], ['hamstrings']),
+  smithsplit: M(['quads'], ['glutes']),
+  machinelat: M(['shoulders']),
+  preacher: M(['biceps']),
+  pecdeck: M(['chest']),
+  revpecdeck: M(['rear'], ['back']),
+  machinerow: M(['back'], ['biceps']),
+  hacksquat: M(['quads'], ['glutes']),
 };
 /** What an exercise works (none for an exercise added by hand). */
 export const worksOf = (id: string): { primary: Muscle[]; secondary: Muscle[] } => {
@@ -120,6 +138,9 @@ const HEAVY_LEGS = new Set([
   'revlunge',
   'walklunge',
   'stepup',
+  'hacksquat',
+  'smithsplit',
+  'hipthrustm',
 ]);
 /** Whether a session has heavy lower-body work: a squat, hinge, leg press or lunge pattern. */
 export const heavyLegs = (items: readonly { id: string }[]): boolean => items.some((e) => HEAVY_LEGS.has(e.id));
@@ -144,9 +165,14 @@ export interface Scheme {
  * `sets` is the session's own number; the whole split is then tuned to the weekly sets for the person's level and aim
  * (tuneSets). New lifters keep every exercise to 3 sets at most.
  */
-export function scheme(role: Role, sets: number, aim: Aim, level: Level, hold = false): Scheme {
+/** The barbell lifts that take strength reps (3–6) as a main lift (fix 6: the agreed rule says "on big lifts"; a
+ *  dumbbell press or a pulldown as the session's first lift takes 6–10). */
+const BARBELL = new Set(['squat', 'bench', 'deadlift', 'ohp', 'bbrow']);
+export function scheme(role: Role, sets: number, aim: Aim, level: Level, hold = false, id = ''): Scheme {
   const n = level === 'new' ? Math.min(3, sets) : sets;
   if (hold) return { sets: n, lo: 30, hi: 45, rest: 60 };
+  if (role === 'main' && aim === 'strength' && id && !BARBELL.has(id) && level !== 'new')
+    return { sets: n, lo: 6, hi: 10, rest: 150 };
   if (role === 'main') {
     if (aim === 'strength')
       return level === 'new' ? { sets: n, lo: 5, hi: 8, rest: 150 } : { sets: n, lo: 3, hi: 6, rest: 180 };
@@ -169,9 +195,15 @@ const NEW_SWAP: Readonly<Record<string, string>> = {
   squat: 'gobletsquat',
   deadlift: 'dbrdl',
   rdl: 'dbrdl',
-  bench: 'dbbench',
+  // Fix 10 (18 Dec, research §7.15's first rung): the chest press machine, the pulldown, a pushdown, the split squat
+  // and the dumbbell hip thrust.
+  bench: 'chestpress',
   bbrow: 'dbrow',
   ohp: 'shoulderpress',
+  pullup: 'latpull',
+  dip: 'pushdown',
+  walklunge: 'splitsquat',
+  hipthrust: 'dbhipthrust',
 };
 
 /** Weekly hard sets for each big muscle by experience (Agreed rules "Sets per muscle a week"): what the app aims for,
@@ -200,9 +232,12 @@ type It = [string, Role, number, string?];
 export interface SplitSession {
   key: string;
   name: string;
-  /** Mostly lower body: the app's "legs yesterday" check (plan.ts suggestion) reads it, as for the programmes. */
+  /** Mostly lower body: the app's "legs yesterday" check (plan.ts suggestion) reads it. */
   lower: boolean;
   items: readonly It[];
+  /** For a strength aim, where it differs (fix 6, 18 Dec): the session that brings each main lift round twice a week
+   *  (research A: strength responds to frequency). */
+  strength?: readonly It[];
 }
 export interface SplitDef {
   id: SplitKey;
@@ -221,29 +256,53 @@ export interface SplitDef {
   /** Not offered first to new lifters. */
   notNew?: true;
 }
-const S = (key: string, name: string, lower: boolean, items: It[]): SplitSession => ({ key, name, lower, items });
+const S = (key: string, name: string, lower: boolean, items: It[], strength?: It[]): SplitSession => ({
+  key,
+  name,
+  lower,
+  items,
+  ...(strength ? { strength } : {}),
+});
 
 // Full body A and B (research §1.6: squat, bench, row, a hinge, lateral raise / deadlift, overhead press, pulldown,
 // lunges, arms). Each muscle twice a week on two days; Full body 3 takes the same two in turn (A, B, A then B, A, B).
 // A leg curl stands in for A's Romanian deadlift, as B's deadlift is the week's hinge: with both, the glutes would get
 // more than the range.
+// Fix 5 (18 Dec, the workout audit): B adds a chest-supported row and keeps the overhead press short, so the week
+// pulls about as much as it presses and the chest still comes twice a week; A has a face pull for the rear shoulders.
 const FB_A = S('fba', 'Full body A', false, [
   ['squat', 'main', 3],
   ['bench', 'main', 3],
   ['seatedrow', 'hyp', 3],
   ['legcurl', 'acc', 3],
   ['latraise', 'acc', 2],
+  ['facepull', 'acc', 2],
   ['plank', 'acc', 2],
 ]);
-const FB_B = S('fbb', 'Full body B', false, [
-  ['deadlift', 'main', 3],
-  ['shoulderpress', 'hyp', 3],
-  ['inclinedb', 'hyp', 3],
-  ['latpull', 'hyp', 3, 'csrow'],
-  ['revlunge', 'hyp', 3],
-  ['curl', 'acc', 2],
-  ['pushdown', 'acc', 2],
-]);
+const FB_B = S(
+  'fbb',
+  'Full body B',
+  false,
+  [
+    ['deadlift', 'main', 3],
+    ['inclinedb', 'hyp', 3],
+    ['latpull', 'hyp', 3, 'dbrow'],
+    ['revlunge', 'hyp', 3],
+    ['csrow', 'hyp', 3],
+    ['shoulderpress', 'hyp', 2],
+    ['curl', 'acc', 2],
+  ],
+  // Strength: the squat on both days, a press on both (bench on A, overhead on B, with an incline press so the chest
+  // still comes twice), the deadlift after the squat.
+  [
+    ['squat', 'main', 3],
+    ['ohp', 'main', 3],
+    ['deadlift', 'main', 2],
+    ['latpull', 'hyp', 3, 'dbrow'],
+    ['inclinedb', 'hyp', 2],
+    ['facepull', 'acc', 2],
+  ],
+);
 // Full body 1 (research §1.8, H; 16 Dec): one real session a week, which can hold strength; a squat, a hinge, a press,
 // a pull and a row, then a little for the shoulders and trunk (15–18 sets).
 const FB_1 = S('fb1s', 'Full body', false, [
@@ -253,6 +312,7 @@ const FB_1 = S('fb1s', 'Full body', false, [
   ['latpull', 'hyp', 3, 'csrow'],
   ['shoulderpress', 'hyp', 2],
   ['seatedrow', 'hyp', 2],
+  ['facepull', 'acc', 2],
   ['plank', 'acc', 2],
 ]);
 // Upper, lower, full body (16 Dec): the programme of that name brought over as a split (splits review C), with a split
@@ -279,43 +339,59 @@ const ULF_L = S('ulfbl', 'Lower', true, [
   ['calf', 'acc', 3],
   ['deadbug', 'acc', 2],
 ]);
-const ULF_F = S('ulfbf', 'Full body', false, [
-  ['legpress', 'hyp', 3],
-  ['inclinedb', 'hyp', 3],
-  ['latpull', 'hyp', 3, 'csrow'],
-  ['hipthrust', 'hyp', 2],
-  ['legcurl', 'acc', 2],
-  ['latraise', 'acc', 2],
-  ['plank', 'acc', 2],
-  ['ohext', 'acc', 2],
-]);
+const ULF_F = S(
+  'ulfbf',
+  'Full body',
+  false,
+  [
+    ['legpress', 'hyp', 3],
+    ['inclinedb', 'hyp', 3],
+    ['latpull', 'hyp', 3, 'csrow'],
+    ['hipthrust', 'hyp', 2],
+    ['legcurl', 'acc', 2],
+    ['latraise', 'acc', 2],
+    ['plank', 'acc', 2],
+    ['ohext', 'acc', 2],
+  ],
+  // Strength: the squat and bench a second time.
+  [
+    ['squat', 'main', 3],
+    ['bench', 'main', 3],
+    ['latpull', 'hyp', 3, 'csrow'],
+    ['hipthrust', 'hyp', 2],
+    ['legcurl', 'acc', 2],
+    ['plank', 'acc', 2],
+  ],
+);
 // Push, pull, legs: each muscle once a week, so each session carries the whole week's work for its muscles (long
 // sessions: the reason Full body 3 is suggested instead, research §1.6).
+// Fix 11 (18 Dec): chest at 8 direct sets in the session (no fly; research A spreads above 8–10). Fix 9: a trunk
+// exercise on Pull. Fix 14: multi-joint lifts before single-joint ones.
 const PUSH = S('push', 'Push', false, [
   ['bench', 'main', 3],
   ['ohp', 'hyp', 3],
   ['inclinedb', 'hyp', 3],
-  ['fly', 'acc', 3],
   ['dip', 'hyp', 2],
   ['latraise', 'acc', 3],
   ['pushdown', 'acc', 2],
 ]);
 const PULL = S('pull', 'Pull', false, [
   ['bbrow', 'main', 3],
-  ['pullorpull', 'hyp', 3, 'csrow'],
+  ['latpull', 'hyp', 3, 'csrow'],
   ['seatedrow', 'hyp', 3],
   ['facepull', 'acc', 3],
   ['curl', 'acc', 3],
   ['hammer', 'acc', 2],
+  ['plank', 'acc', 2],
 ]);
-// Seven exercises (research A: 5–8 a session); one leg curl.
+// Seven exercises (research A: 5–8 a session); one leg curl, after the multi-joint lifts.
 const LEGS = S('legs', 'Legs', true, [
   ['squat', 'main', 3],
   ['rdl', 'hyp', 3],
   ['legpress', 'hyp', 3],
-  ['legcurl', 'acc', 3],
   ['walklunge', 'hyp', 2],
   ['hipthrust', 'hyp', 2],
+  ['legcurl', 'acc', 3],
   ['calf', 'acc', 2],
 ]);
 // Upper and lower, A and B (research §1.6).
@@ -336,22 +412,51 @@ const LOW_A = S('lowa', 'Lower A', true, [
   ['calf', 'acc', 3],
   ['plank', 'acc', 2],
 ]);
-const UP_B = S('upb', 'Upper B', false, [
-  ['inclinedb', 'main', 3],
-  ['pullup', 'hyp', 3, 'dbrow'],
-  ['shoulderpress', 'hyp', 3],
-  ['seatedrow', 'hyp', 3, 'csrow'],
-  ['dip', 'hyp', 2, 'dbbench'],
-  ['latraise', 'acc', 3],
-]);
-const LOW_B = S('lowb', 'Lower B', true, [
-  ['deadlift', 'main', 3],
-  ['legpress', 'hyp', 3],
-  ['walklunge', 'hyp', 2],
-  ['seatedlegcurl', 'acc', 2],
-  ['legext', 'acc', 2],
-  ['calf', 'acc', 2],
-]);
+// Fix 5: a face pull on Upper B. Fix 9: a trunk exercise on Lower B too.
+const UP_B = S(
+  'upb',
+  'Upper B',
+  false,
+  [
+    ['inclinedb', 'main', 3],
+    ['pullup', 'hyp', 3, 'dbrow'],
+    ['shoulderpress', 'hyp', 3],
+    ['seatedrow', 'hyp', 3, 'csrow'],
+    ['dip', 'hyp', 2, 'dbbench'],
+    ['latraise', 'acc', 3],
+    ['facepull', 'acc', 2],
+  ],
+  // Strength: the bench a second time, with the overhead press.
+  [
+    ['bench', 'main', 3],
+    ['pullup', 'hyp', 3, 'dbrow'],
+    ['ohp', 'main', 3],
+    ['seatedrow', 'hyp', 3, 'csrow'],
+    ['facepull', 'acc', 2],
+  ],
+);
+const LOW_B = S(
+  'lowb',
+  'Lower B',
+  true,
+  [
+    ['deadlift', 'main', 3],
+    ['legpress', 'hyp', 3],
+    ['walklunge', 'hyp', 2],
+    ['seatedlegcurl', 'acc', 2],
+    ['legext', 'acc', 2],
+    ['calf', 'acc', 2],
+    ['deadbug', 'acc', 2],
+  ],
+  // Strength: the squat a second time, then the deadlift.
+  [
+    ['squat', 'main', 3],
+    ['deadlift', 'main', 2],
+    ['walklunge', 'hyp', 2],
+    ['seatedlegcurl', 'acc', 2],
+    ['deadbug', 'acc', 2],
+  ],
+);
 // The five-day mix: an upper and a lower day, then push, pull and legs (research §1.6).
 const UP5 = S('up5', 'Upper', false, [
   ['bench', 'main', 3],
@@ -369,28 +474,54 @@ const LOW5 = S('low5', 'Lower', true, [
   ['legcurl', 'acc', 3],
   ['plank', 'acc', 2],
 ]);
-const PUSH5 = S('push5', 'Push', false, [
-  ['ohp', 'main', 3],
-  ['inclinedb', 'hyp', 3],
-  ['dip', 'hyp', 2, 'dbbench'],
-  ['fly', 'acc', 2],
-  ['latraise', 'acc', 3],
-  ['ohext', 'acc', 2],
-]);
+const PUSH5 = S(
+  'push5',
+  'Push',
+  false,
+  [
+    ['ohp', 'main', 3],
+    ['inclinedb', 'hyp', 3],
+    ['dip', 'hyp', 2, 'dbbench'],
+    ['fly', 'acc', 2],
+    ['latraise', 'acc', 3],
+    ['ohext', 'acc', 2],
+  ],
+  // Strength: the bench a second time.
+  [
+    ['bench', 'main', 3],
+    ['ohp', 'main', 3],
+    ['dip', 'hyp', 2],
+    ['latraise', 'acc', 3],
+  ],
+);
 const PULL5 = S('pull5', 'Pull', false, [
-  ['pullorpull', 'main', 3],
+  ['latpull', 'main', 3, 'dbrow'],
   ['csrow', 'hyp', 3],
   ['facepull', 'acc', 3],
+  ['curl', 'acc', 2],
   ['hammer', 'acc', 2],
 ]);
-const LEGS5 = S('legs5', 'Legs', true, [
-  ['deadlift', 'main', 3],
-  ['legpress', 'hyp', 3],
-  ['walklunge', 'hyp', 2],
-  ['seatedlegcurl', 'acc', 3],
-  ['legext', 'acc', 2],
-  ['calf', 'acc', 3],
-]);
+const LEGS5 = S(
+  'legs5',
+  'Legs',
+  true,
+  [
+    ['deadlift', 'main', 3],
+    ['legpress', 'hyp', 3],
+    ['walklunge', 'hyp', 2],
+    ['seatedlegcurl', 'acc', 3],
+    ['legext', 'acc', 2],
+    ['calf', 'acc', 3],
+  ],
+  // Strength: the squat a second time, then the deadlift.
+  [
+    ['squat', 'main', 3],
+    ['deadlift', 'main', 2],
+    ['walklunge', 'hyp', 2],
+    ['seatedlegcurl', 'acc', 3],
+    ['calf', 'acc', 3],
+  ],
+);
 // Push, pull and legs twice a week: two versions of each, so the weeks vary.
 const PUSH_A = S('pusha', 'Push A', false, [
   ['bench', 'main', 3],
@@ -399,11 +530,13 @@ const PUSH_A = S('pusha', 'Push A', false, [
   ['latraise', 'acc', 2],
   ['pushdown', 'acc', 2],
 ]);
+// Pull A's row is chest-supported: Legs A (squat and Romanian deadlift) comes the next day.
 const PULL_A = S('pulla', 'Pull A', false, [
-  ['bbrow', 'main', 3],
-  ['latpull', 'hyp', 3, 'csrow'],
+  ['csrow', 'main', 3],
+  ['latpull', 'hyp', 3, 'dbrow'],
   ['facepull', 'acc', 2],
   ['curl', 'acc', 2],
+  ['deadbug', 'acc', 2],
 ]);
 const LEGS_A = S('legsa', 'Legs A', true, [
   ['squat', 'main', 3],
@@ -413,26 +546,51 @@ const LEGS_A = S('legsa', 'Legs A', true, [
   ['legcurl', 'acc', 2],
   ['calf', 'acc', 2],
 ]);
-const PUSH_B = S('pushb', 'Push B', false, [
-  ['ohp', 'main', 3],
-  ['inclinedb', 'hyp', 3],
-  ['dip', 'hyp', 2, 'dbbench'],
-  ['latraise', 'acc', 3],
-  ['ohext', 'acc', 2],
-]);
+const PUSH_B = S(
+  'pushb',
+  'Push B',
+  false,
+  [
+    ['ohp', 'main', 3],
+    ['inclinedb', 'hyp', 3],
+    ['dip', 'hyp', 2, 'dbbench'],
+    ['latraise', 'acc', 3],
+    ['ohext', 'acc', 2],
+  ],
+  // Strength: the bench a second time.
+  [
+    ['bench', 'main', 3],
+    ['ohp', 'main', 3],
+    ['dip', 'hyp', 2],
+    ['latraise', 'acc', 3],
+  ],
+);
 const PULL_B = S('pullb', 'Pull B', false, [
-  ['pullorpull', 'main', 3],
-  ['csrow', 'hyp', 3],
+  ['latpull', 'main', 3, 'dbrow'],
+  ['bbrow', 'hyp', 3],
   ['reardelt', 'acc', 3],
   ['hammer', 'acc', 2],
+  ['plank', 'acc', 2],
 ]);
-const LEGS_B = S('legsb', 'Legs B', true, [
-  ['deadlift', 'main', 3],
-  ['bulgarian', 'hyp', 3],
-  ['seatedlegcurl', 'acc', 3],
-  ['legext', 'acc', 2],
-  ['calf', 'acc', 3],
-]);
+const LEGS_B = S(
+  'legsb',
+  'Legs B',
+  true,
+  [
+    ['deadlift', 'main', 3],
+    ['bulgarian', 'hyp', 3],
+    ['seatedlegcurl', 'acc', 3],
+    ['legext', 'acc', 2],
+    ['calf', 'acc', 3],
+  ],
+  // Strength: the squat a second time, then the deadlift.
+  [
+    ['squat', 'main', 3],
+    ['deadlift', 'main', 2],
+    ['bulgarian', 'hyp', 3],
+    ['seatedlegcurl', 'acc', 3],
+  ],
+);
 
 // Weekdays: 0 Sunday … 6 Saturday.
 export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
@@ -547,34 +705,62 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
     level = o.level ?? 'some',
     place = o.place ?? 'gym';
   const seen = new Set<string>();
-  const items = s.items.flatMap(([gid, role, sets, home]): Exercise[] => {
+  // Strength (fix 6): the strength version of the session where there is one, and fewer accessories: the arm,
+  // lateral-raise, fly, calf and isolation-leg ones go; the hamstring curl, trunk and rear shoulders stay.
+  const full: readonly It[] = aim === 'strength' && s.strength ? s.strength : s.items,
+    kept = aim === 'strength' ? full.filter((x) => x[1] !== 'acc' || keepForStrength(x[0])) : full;
+  const make = ([g0, role, s0, home]: It): Exercise | null => {
+    // Fix 7 (18 Dec, common practice): the conventional deadlift for a strength aim only, at 2–3 sets; otherwise the
+    // Romanian deadlift.
+    const gid = g0 === 'deadlift' && aim !== 'strength' ? 'rdl' : g0,
+      sets = g0 === 'deadlift' && aim === 'strength' ? Math.min(3, s0) : s0;
     const id = level === 'new' && place === 'gym' ? (NEW_SWAP[gid] ?? gid) : gid,
       use = atPlace(id, place, id === gid ? home : undefined);
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.
-    if (seen.has(use)) return [];
+    if (seen.has(use)) return null;
     seen.add(use);
     const e = EXERCISES[use] ?? EXERCISES[id],
       hold = !!e?.sec,
-      sc = scheme(role, sets, aim, level, hold);
-    return [
-      {
-        id: use,
-        n: e?.n ?? use,
-        sets: sc.sets,
-        lo: sc.lo,
-        hi: sc.hi,
-        w: null,
-        step: e?.step ?? 2.5,
-        rest: sc.rest,
-        ...(hold ? { u: 'sec' as const } : {}),
-        ...{ role },
-      },
-    ];
+      sc = scheme(role, sets, aim, level, hold, use);
+    return {
+      id: use,
+      n: e?.n ?? use,
+      sets: sc.sets,
+      lo: sc.lo,
+      hi: sc.hi,
+      w: null,
+      step: e?.step ?? 2.5,
+      rest: sc.rest,
+      ...(hold ? { u: 'sec' as const } : {}),
+      ...{ role },
+    };
+  };
+  const built = new Map<It, Exercise>();
+  for (const x of kept) {
+    const e = make(x);
+    if (e) built.set(x, e);
+  }
+  // A session keeps at least four exercises: dropped accessories come back, in order, to make it up (after the home
+  // versions have been merged, so a session at home is counted as it will be done).
+  for (const x of full) {
+    if (built.size >= 4) break;
+    if (kept.includes(x)) continue;
+    const e = make(x);
+    if (e) built.set(x, e);
+  }
+  const items = full.flatMap((x) => {
+    const e = built.get(x);
+    return e ? [e] : [];
   });
   return { name: s.name, lower: s.lower, mins: sessionMins(items.reduce((n, e) => n + e.sets, 0)), items };
 }
 
+/** The accessories a strength session keeps: the hamstring curl, trunk and rear shoulders. */
+const keepForStrength = (id: string): boolean => {
+  const p = EXERCISES[id]?.pattern;
+  return p === 'trunk' || p === 'reardelt' || p === 'kneeflex';
+};
 type Tuned = Exercise & { role?: Role };
 /**
  * The split's weekly sets, tuned to the person (Agreed rules "Sets per muscle a week"; 16 Dec): new lifters 2 sets an
@@ -614,6 +800,28 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
         }
       if (!done) break;
     }
+  // A general aim aims from the floor to the default (fix 6, 18 Dec: the audit found back, shoulders and glutes well
+  // over it on the 4 to 6 day splits): big muscles more than 2 sets over the aim come down a set at a time, never
+  // below 2 sets an exercise. Nothing is removed for this.
+  if (level !== 'new' && (o.aim ?? 'general') === 'general')
+    for (let guard = 0; guard < 200; guard++) {
+      const w = week(),
+        over = MAJOR.filter((m) => w[m] > target + 2).sort((a, b) => w[b] - w[a])[0];
+      if (!over) break;
+      let done = false;
+      for (const role of ['acc', 'hyp', 'main'] as const)
+        for (const k of [...order].reverse()) {
+          if (done) continue;
+          const e = [...items(k)]
+            .reverse()
+            .find((x) => x.role === role && x.sets > 2 && worksOf(x.id).primary.includes(over));
+          if (e) {
+            e.sets--;
+            done = true;
+          }
+        }
+      if (!done) break;
+    }
   for (let guard = 0; guard < 200; guard++) {
     const w = week(),
       over = MUSCLES.filter((m) => w[m] > band.cap).sort((a, b) => w[b] - w[a])[0];
@@ -632,8 +840,9 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
       }
     // Every set already at 2: an accessory for that muscle comes out, then a muscle-building lift; never a main lift,
     // and a session keeps at least four exercises (three for new lifters).
+    // Later sessions first, so the first session of the week keeps its pull for its press (fix 5).
     for (const role of ['acc', 'hyp'] as const)
-      for (const k of order) {
+      for (const k of [...order].reverse()) {
         const w = workouts[k];
         // New lifters' sessions may go down to three exercises: shorter suits them, and their cap is lower.
         if (done || !w || w.items.length <= (level === 'new' ? 3 : 4)) continue;

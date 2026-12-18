@@ -8,7 +8,6 @@ import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts
 import {
   LIGHTER_AFTER_WEEKS,
   cleanCoach,
-  daysChanged,
   dismiss,
   emptyStore,
   lighterWeek,
@@ -38,7 +37,6 @@ import {
   setOngoing,
   type Goals,
 } from '../../src/app/lib/goals.ts';
-import * as h from '../../src/shared/model/history.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const ex = (id: string, n: string, step: number, o: Partial<Exercise> = {}): Exercise => ({
@@ -818,8 +816,8 @@ describe('swap an exercise', () => {
       'Stop Back squat for today, and swap it for Goblet squat from now on. Goblet squat works the same muscles. If ' +
         'the pain carries on, see a GP or physio.',
     );
-    const none = plan((x) => x.workouts.a?.items.push(ex('deadbug', 'Dead bug (per side)', 0)));
-    const [left] = swaps(input(none, {}, D(4), { hurts: ['deadbug'] }));
+    const none = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
+    const [left] = swaps(input(none, {}, D(4), { hurts: ['myown'] }));
     expect(left?.body).toMatch(/leave it out from now on\. /);
     expect(left?.body).toMatch(/If the pain carries on, see a GP or physio\.$/);
     const [avoid] = swaps(input(plan(), {}, D(4), { avoid: ['lat pulldown'] }));
@@ -837,24 +835,26 @@ describe('swap an exercise', () => {
     expect(undoAccept({ cfg: r.cfg, store: r.store }, r.undo)).toEqual({ cfg: c, store: emptyStore() });
   });
   it('with no alternative, the swap is leaving it out', () => {
-    const c = plan((x) => x.workouts.a?.items.push(ex('deadbug', 'Dead bug (per side)', 0)));
-    const card = swaps(input(c, {}, D(4), { hurts: ['deadbug'] }))[0];
+    // An exercise added by hand isn't in the library, so it has no alternative.
+    const c = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
+    const card = swaps(input(c, {}, D(4), { hurts: ['myown'] }))[0];
     expect(card?.body).toMatch(/leave it out/);
     const r = accept(card, c, emptyStore(), D(4));
-    expect(r.cfg.workouts.a?.items.map((e) => e.id)).not.toContain('deadbug');
+    expect(r.cfg.workouts.a?.items.map((e) => e.id)).not.toContain('myown');
   });
   it('for things to avoid, only when there is an alternative', () => {
-    const cards = swaps(input(plan(), {}, D(4), { avoid: ['lat pulldown', 'plank'] }));
+    const mine = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
+    const cards = swaps(input(mine, {}, D(4), { avoid: ['lat pulldown', 'my own move'] }));
     expect(cards.map((x) => x.id)).toEqual(['swap:latpull']);
     expect(cards[0]?.body).not.toMatch(/GP|physio|hurt/);
   });
   it('an exercise paired only by filling the same slot works similar muscles, not the same ones', () => {
     const home = plan((c) => {
       c.settings.progPlace = 'home';
-      c.workouts.a?.items.push(ex('dbrow', 'One-arm dumbbell row (per arm)', 2));
+      c.workouts.a?.items.push(ex('slrdl', 'Dumbbell single-leg Romanian deadlift (per leg)', 2));
     });
-    const [card] = swaps(input(home, {}, D(4), { hurts: ['dbrow'] }));
-    expect(card?.body).toContain('Chest-supported dumbbell row works similar muscles.');
+    const [card] = swaps(input(home, {}, D(4), { hurts: ['slrdl'] }));
+    expect(card?.body).toContain('Dumbbell Romanian deadlift works similar muscles.');
     const [gym] = swaps(input(plan(), {}, D(4), { hurts: ['squat'] }));
     expect(gym?.body).toContain('works the same muscles');
   });
@@ -867,104 +867,6 @@ describe('swap an exercise', () => {
       ok: false,
       reason: 'changed',
     });
-  });
-});
-
-describe('days changed', () => {
-  const onProgramme = (lifts: number) =>
-    plan((c) => {
-      c.settings.prog = 'fb3';
-      c.settings.progLen = 45;
-      c.settings.progPlace = 'gym';
-      c.settings.lifts = lifts;
-    });
-  it('suggests the version of the split for that many days', () => {
-    expect(daysChanged(input(onProgramme(3), {}, D(4)))).toEqual([]);
-    const two = daysChanged(input(onProgramme(2), {}, D(4)));
-    expect(two.map((c) => c.id)).toEqual(['days:fb2']);
-    expect(two[0]?.title).toMatch(/Full Body 2/);
-    const four = daysChanged(input(onProgramme(4), {}, D(4)));
-    expect(four.map((c) => c.id)).toEqual(['days:ul4']);
-    expect(daysChanged(input(onProgramme(4), {}, D(4), { level: 'new' }))).toEqual([]);
-  });
-  it('in words, and says the walking or cardio days once', () => {
-    const [card] = daysChanged(input(onProgramme(5), {}, D(4)));
-    expect(card?.title).toBe('Five days a week: switch to Upper/Lower 4?');
-    expect(card?.body.match(/walking or cardio/g)).toHaveLength(1);
-    expect(card?.body).not.toMatch(/\d+ (days|workouts)/);
-  });
-  it('accepting brings back a retired exercise the new programme uses', () => {
-    const c = onProgramme(4);
-    c.retired = { ...c.retired, rdl: { n: 'Romanian deadlift' } };
-    const r = accept(daysChanged(input(c, {}, D(4)))[0], c, emptyStore(), D(4));
-    const used = Object.values(r.cfg.workouts).flatMap((w) => w.items.map((e) => e.id));
-    expect(used).toContain('rdl');
-    expect(r.cfg.retired.rdl).toBeUndefined();
-  });
-  it('accepting builds the programme as Pick a programme does, with undo', () => {
-    const c = freeze(onProgramme(4));
-    const r = accept(daysChanged(input(c, {}, D(4)))[0], c, emptyStore(), D(4));
-    expect(r.cfg.order).toEqual(['ul4ua', 'ul4la', 'ul4ub', 'ul4lb']);
-    expect(r.cfg.settings.prog).toBe('ul4');
-    expect(r.cfg.settings.lifts).toBe(4);
-    // Exercises the new programme doesn't use keep their names for their history; the rest stay in use.
-    expect(Object.keys(r.cfg.retired)).toEqual(['dbpress']);
-    expect(undoAccept({ cfg: r.cfg, store: r.store }, r.undo)).toEqual({ cfg: c, store: emptyStore() });
-  });
-  it('every accept goes through the history hook it is given', () => {
-    const c = onProgramme(4);
-    const seen: string[] = [];
-    const card = daysChanged(input(c, {}, D(4)))[0];
-    const r = card?.accept({
-      cfg: c,
-      store: emptyStore(),
-      today: D(4),
-      record: (_p, n, d) => {
-        seen.push(d);
-        return n;
-      },
-    });
-    expect(r?.ok).toBe(true);
-    expect(seen).toEqual([D(4)]);
-  });
-  it('with Phase I’s withHistory, the new weekly target applies from today only', () => {
-    // Five days on a three-day programme: Upper/Lower 4 plus a day of walking, so four workouts a week.
-    const c = freeze(onProgramme(5));
-    const card = daysChanged(input(c, {}, D(30)))[0];
-    expect(card?.id).toBe('days:ul4');
-    const r = card?.accept({ cfg: c, store: emptyStore(), today: D(30), record: h.withHistory });
-    if (!r?.ok) throw new Error('refused');
-    expect(r.cfg.settings.lifts).toBe(4);
-    expect(h.versionOn(r.cfg, D(29)).settings.lifts).toBe(5);
-    expect(h.versionOn(r.cfg, D(30)).settings.lifts).toBe(4);
-    expect(h.versionOn(r.cfg, D(60)).settings.lifts).toBe(4);
-    // Undo puts the plan back exactly, with no history (it had none).
-    expect(undoAccept({ cfg: r.cfg, store: r.store }, r.undo)).toEqual({ cfg: c, store: emptyStore() });
-    // A later change to the history alone must block the undo too.
-    const later = { ...r.cfg, history: { v: 1, changes: [] } } as Cfg;
-    expect(undoKey(later, r.store, r.undo)).not.toBe(undoKey(r.cfg, r.store, r.undo));
-  });
-  it('nothing outside 2 to 6 days, or when training isn’t tracked', () => {
-    for (const lifts of [0, 1, 7]) expect(daysChanged(input(onProgramme(lifts), {}, D(4)))).toEqual([]);
-    const off = plan((c) => {
-      c.settings.prog = 'fb3';
-      c.settings.lifts = 2;
-      c.settings.track = { ...c.settings.track, train: false };
-    });
-    expect(daysChanged(input(off, {}, D(4)))).toEqual([]);
-  });
-  it('nothing for your own workouts', () => {
-    expect(
-      daysChanged(
-        input(
-          plan((c) => {
-            c.settings.lifts = 5;
-          }),
-          {},
-          D(4),
-        ),
-      ),
-    ).toEqual([]);
   });
 });
 
@@ -1002,14 +904,13 @@ describe('suggestions never apply anything', () => {
       [D(10), { squat: sets(62.5, 8, 8, 8), bench: sets(80, 8, 8, 8) }],
     ]);
     const c = plan((x) => {
-      x.settings.prog = 'fb3';
       x.settings.lifts = 2;
     });
     const i = freeze(input(c, d, D(11), { hurts: ['latpull'] }));
     const before = JSON.stringify(i);
     const all = suggestions(i);
     expect(JSON.stringify(i)).toBe(before);
-    expect(new Set(all.map((x) => x.kind))).toEqual(new Set(['swap', 'stall', 'days']));
+    expect(new Set(all.map((x) => x.kind))).toEqual(new Set(['swap', 'stall']));
     for (const k of all) expect(typeof k.accept).toBe('function');
   });
   it('the words are kind, UK English and never mention pain unless pain was mentioned', () => {
@@ -1020,11 +921,10 @@ describe('suggestions never apply anything', () => {
       [D(10), { squat: sets(60, 10, 10, 10), bench: sets(80, 8, 8, 8) }],
     ]);
     const c = plan((x) => {
-      x.settings.prog = 'fb3';
       x.settings.lifts = 4;
     });
     const all = suggestions(input(c, d, D(11), { avoid: ['lat pulldown'] }));
-    expect(all.length).toBeGreaterThanOrEqual(4);
+    expect(all.length).toBeGreaterThanOrEqual(3);
     for (const k of all) {
       const t = `${k.title} ${k.body}`;
       expect(t).not.toMatch(/\b(program|color|favorite|optimiz\w*|fail\w*|lazy|should have|weak|missed)\b/i);

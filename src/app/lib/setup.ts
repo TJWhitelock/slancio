@@ -246,7 +246,6 @@ export function buildPlan(a: SetupAnswers): Cfg {
     c.workouts = built.workouts;
     c.order = built.order;
     c.settings.lifts = built.lifts;
-    c.settings.prog = '';
     c.settings.progPlace = tra.place;
     const split: SplitChoice = {
       id: a.split,

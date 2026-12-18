@@ -2,6 +2,7 @@
 // is mostly lower body, moving it up or down, taking it out), and an exercise's (its sets, moving it to another day,
 // taking it out). These are the button ways of everything the editor's drag and drop does. They change the draft
 // (lib/ownedit.ts), never the plan: "Use this split" on the page stores it.
+import { muscleName } from '../../../shared/model/splits.ts';
 import { type ReactNode, useState } from 'react';
 import {
   addExercise,
@@ -44,7 +45,7 @@ export function OwnAddSheet({ day }: { day: string }): ReactNode {
             <RowBtn
               key={x.id}
               title={x.n}
-              meta={has ? 'Already in this day' : x.works.map((m) => m.charAt(0).toUpperCase() + m.slice(1)).join(', ')}
+              meta={has ? 'Already in this day' : x.works.map(muscleName).join(', ')}
               disabled={has}
               onClick={() => apply((o) => addExercise(o, day, x.id), `${x.n} added to ${d.name}`)}
             />

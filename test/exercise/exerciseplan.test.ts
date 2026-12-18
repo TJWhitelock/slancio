@@ -62,7 +62,6 @@ describe('choosing a split', () => {
     expect(c.order).toEqual(['upa', 'lowa', 'upb', 'lowb']);
     expect(c.workouts.upa?.items[0]).toMatchObject({ id: 'bench', lo: 3, hi: 6, rest: 180 });
     expect(c.settings.lifts).toBe(4);
-    expect(c.settings.prog).toBe('');
     expect(exerciseOf(c).plan?.split).toEqual({
       id: 'ul4',
       aim: 'strength',
@@ -70,7 +69,8 @@ describe('choosing a split', () => {
       place: 'gym',
       weekdays: [1, 2, 4, 5],
       from: D(7),
-      cadence: 3,
+      // The agreed default, 4 + 1 (18 Dec).
+      cadence: 4,
     });
   });
   it('applies from today: days before keep the workouts a week and the split they had', () => {
@@ -94,16 +94,16 @@ describe('choosing a split', () => {
     expect(exerciseOf(c).plan?.split?.from).toBe(D(14));
     const d = ok(setGymCadence(c, 5, D(21)));
     expect(exerciseOf(d).plan?.split?.cadence).toBe(5);
-    expect(exerciseOn(d, D(20))?.split?.cadence).toBe(3);
+    expect(exerciseOn(d, D(20))?.split?.cadence).toBe(4);
   });
   it('"Your own": from a prebuilt split, edited, then used; saving edits later updates the workouts from today', () => {
     let own = fromSplit('fb3');
-    const r = addExercise(own, 'own1', 'facepull');
+    const r = addExercise(own, 'own1', 'reardelt');
     if (!r.ok) throw new Error(r.problem);
     own = r.own;
     const c = ok(chooseSplit(base(), { id: 'own', own }, D(9)));
     expect(c.order).toEqual(['own1', 'own2']);
-    expect(c.workouts.own1?.items.map((e) => e.id)).toContain('facepull');
+    expect(c.workouts.own1?.items.map((e) => e.id)).toContain('reardelt');
     const r2 = addExercise(own, 'own2', 'calf');
     if (!r2.ok) throw new Error(r2.problem);
     const c2 = ok(saveOwn(c, r2.own, D(12)));
@@ -248,7 +248,7 @@ describe('validation', () => {
       v: 1,
       split: { id: 'ul4', from: MON, weekdays: [1, 1, 9, 2], cadence: 7 },
     }) as ExercisePlan;
-    expect(q.split).toMatchObject({ weekdays: [1, 2], cadence: 3, aim: 'general', level: 'some', place: 'gym' });
+    expect(q.split).toMatchObject({ weekdays: [1, 2], cadence: 4, aim: 'general', level: 'some', place: 'gym' });
   });
   it('the history keeps each change’s exercise parts, cleaned; junk reads as none', () => {
     const h = cleanHistory({
@@ -397,7 +397,7 @@ describe('in the app', () => {
     });
   });
   it('the long session’s step after a block, accepted from the card', () => {
-    const p = { ...defaultCardio(MON), longMins: 50 };
+    const p = { ...defaultCardio(MON), longMins: 50, cadence: 3 as const };
     expect(ex.saveCardio(p, MON).ok).toBe(true);
     expect(ex.tickCardio(D(20), { id: 's6', act: 'run', type: 'long' }, { mins: 60 }).ok).toBe(true);
     const cards = cardioCardsNow(D(28));
@@ -412,7 +412,8 @@ describe('in the app', () => {
   });
   it('the split’s easier week is read from the plan on the day', () => {
     expect(ex.chooseSplit({ id: 'ul4' }, D(1)).ok).toBe(true);
-    expect([0, 7, 14, 21, 28].map((n) => easierWeekOn(D(n + 2)))).toEqual([false, false, false, true, false]);
+    // 4 + 1 by default: the fifth week is the easier one.
+    expect([0, 7, 14, 21, 28].map((n) => easierWeekOn(D(n + 2)))).toEqual([false, false, false, false, true]);
     // Before the split was chosen: no easier weeks.
     expect(easierWeekOn(D(-5))).toBe(false);
   });

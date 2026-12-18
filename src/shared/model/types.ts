@@ -146,9 +146,7 @@ export interface Settings extends Record<NumSetting, number> {
   matchPhone: boolean;
   /** Units the app shows and asks in (16 Dec: Settings → Units). Data stays in kg, cm and km; left out is metric. */
   units?: Units;
-  /** The programme the workouts came from (its id), or '' for the person's own, and the answers it was built with. */
-  prog: string;
-  progLen: 30 | 45 | 60;
+  /** Where the gym workouts are done: a gym, or at home with dumbbells and a bench. */
   progPlace: 'gym' | 'home';
   /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights. Weeks before
    *  21 Dec 2026 also added the freed time to study (dated.ts FREED_STUDY_UNTIL); since then it's an offer (taperoffer.ts). */
