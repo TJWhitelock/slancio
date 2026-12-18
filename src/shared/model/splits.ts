@@ -1,4 +1,4 @@
-// Phase L4, prebuilt gym splits for 2 to 6 days a week, from the app's exercise library (programmes.ts EXERCISES), so
+// Phase L4, prebuilt gym splits for 2 to 6 days a week, from the app's exercise library (library.ts EXERCISES), so
 // a lift done before keeps its history and the swaps keep working. Each split has its sessions, the weekdays they
 // usually fall on, and every exercise's sets, reps and rest by its job in the session. The research brief
 // (notes/research/phaseL-research.md §1) gives the numbers; the split structures themselves are a common approach
@@ -33,6 +33,9 @@ export const MUSCLES: readonly Muscle[] = [
   'calves',
   'core',
 ];
+/** A muscle in words, capitalised: "Chest", "Rear shoulders". */
+export const muscleName = (m: Muscle): string =>
+  m === 'rear' ? 'Rear shoulders' : m.charAt(0).toUpperCase() + m.slice(1);
 /** The big muscle groups whose weekly sets every split must land in its range. Arms, rear shoulders, calves and core
  *  only stay at or below the cap. "Shoulders" is the front and sides; the rear shoulders are counted apart (fix 13,
  *  18 Dec: three jobs, and one count hid the gap at the back). */
@@ -135,6 +138,9 @@ const HEAVY_LEGS = new Set([
   'revlunge',
   'walklunge',
   'stepup',
+  'hacksquat',
+  'smithsplit',
+  'hipthrustm',
 ]);
 /** Whether a session has heavy lower-body work: a squat, hinge, leg press or lunge pattern. */
 export const heavyLegs = (items: readonly { id: string }[]): boolean => items.some((e) => HEAVY_LEGS.has(e.id));
@@ -226,7 +232,7 @@ type It = [string, Role, number, string?];
 export interface SplitSession {
   key: string;
   name: string;
-  /** Mostly lower body: the app's "legs yesterday" check (plan.ts suggestion) reads it, as for the programmes. */
+  /** Mostly lower body: the app's "legs yesterday" check (plan.ts suggestion) reads it. */
   lower: boolean;
   items: readonly It[];
   /** For a strength aim, where it differs (fix 6, 18 Dec): the session that brings each main lift round twice a week
@@ -484,7 +490,7 @@ const PUSH5 = S(
   [
     ['bench', 'main', 3],
     ['ohp', 'main', 3],
-    ['dip', 'hyp', 2, 'dbbench'],
+    ['dip', 'hyp', 2],
     ['latraise', 'acc', 3],
   ],
 );
@@ -555,7 +561,7 @@ const PUSH_B = S(
   [
     ['bench', 'main', 3],
     ['ohp', 'main', 3],
-    ['dip', 'hyp', 2, 'dbbench'],
+    ['dip', 'hyp', 2],
     ['latraise', 'acc', 3],
   ],
 );
@@ -701,15 +707,9 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
   const seen = new Set<string>();
   // Strength (fix 6): the strength version of the session where there is one, and fewer accessories: the arm,
   // lateral-raise, fly, calf and isolation-leg ones go; the hamstring curl, trunk and rear shoulders stay.
-  let list: readonly It[] = aim === 'strength' && s.strength ? s.strength : s.items;
-  if (aim === 'strength') {
-    const full = list,
-      kept = full.filter((x) => x[1] !== 'acc' || keepForStrength(x[0])),
-      back = full.filter((x) => !kept.includes(x)).slice(0, Math.max(0, 4 - kept.length));
-    // A session keeps at least four exercises: dropped accessories come back, in order, to make it up.
-    list = full.filter((x) => kept.includes(x) || back.includes(x));
-  }
-  const items = list.flatMap(([g0, role, s0, home]): Exercise[] => {
+  const full: readonly It[] = aim === 'strength' && s.strength ? s.strength : s.items,
+    kept = aim === 'strength' ? full.filter((x) => x[1] !== 'acc' || keepForStrength(x[0])) : full;
+  const make = ([g0, role, s0, home]: It): Exercise | null => {
     // Fix 7 (18 Dec, common practice): the conventional deadlift for a strength aim only, at 2–3 sets; otherwise the
     // Romanian deadlift.
     const gid = g0 === 'deadlift' && aim !== 'strength' ? 'rdl' : g0,
@@ -718,25 +718,40 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
       use = atPlace(id, place, id === gid ? home : undefined);
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.
-    if (seen.has(use)) return [];
+    if (seen.has(use)) return null;
     seen.add(use);
     const e = EXERCISES[use] ?? EXERCISES[id],
       hold = !!e?.sec,
       sc = scheme(role, sets, aim, level, hold, use);
-    return [
-      {
-        id: use,
-        n: e?.n ?? use,
-        sets: sc.sets,
-        lo: sc.lo,
-        hi: sc.hi,
-        w: null,
-        step: e?.step ?? 2.5,
-        rest: sc.rest,
-        ...(hold ? { u: 'sec' as const } : {}),
-        ...{ role },
-      },
-    ];
+    return {
+      id: use,
+      n: e?.n ?? use,
+      sets: sc.sets,
+      lo: sc.lo,
+      hi: sc.hi,
+      w: null,
+      step: e?.step ?? 2.5,
+      rest: sc.rest,
+      ...(hold ? { u: 'sec' as const } : {}),
+      ...{ role },
+    };
+  };
+  const built = new Map<It, Exercise>();
+  for (const x of kept) {
+    const e = make(x);
+    if (e) built.set(x, e);
+  }
+  // A session keeps at least four exercises: dropped accessories come back, in order, to make it up (after the home
+  // versions have been merged, so a session at home is counted as it will be done).
+  for (const x of full) {
+    if (built.size >= 4) break;
+    if (kept.includes(x)) continue;
+    const e = make(x);
+    if (e) built.set(x, e);
+  }
+  const items = full.flatMap((x) => {
+    const e = built.get(x);
+    return e ? [e] : [];
   });
   return { name: s.name, lower: s.lower, mins: sessionMins(items.reduce((n, e) => n + e.sets, 0)), items };
 }
@@ -825,8 +840,9 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
       }
     // Every set already at 2: an accessory for that muscle comes out, then a muscle-building lift; never a main lift,
     // and a session keeps at least four exercises (three for new lifters).
+    // Later sessions first, so the first session of the week keeps its pull for its press (fix 5).
     for (const role of ['acc', 'hyp'] as const)
-      for (const k of order) {
+      for (const k of [...order].reverse()) {
         const w = workouts[k];
         // New lifters' sessions may go down to three exercises: shorter suits them, and their cap is lower.
         if (done || !w || w.items.length <= (level === 'new' ? 3 : 4)) continue;

@@ -1187,7 +1187,6 @@ const ACCEPTED: Record<Card['kind'], string> = {
   stall: 'Next time: the new weight',
   lighter: 'Lighter week planned',
   swap: 'Swapped',
-  days: 'Programme changed. Your past workouts are kept.',
   cardio: 'Cardio plan changed',
 };
 /** A coach's card: Accept applies it (with Undo); "Not now" hides it until something changes (with Undo). */

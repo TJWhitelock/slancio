@@ -20,8 +20,7 @@ import {
 } from '../../src/app/lib/changes/goals.ts';
 import { coachCards, coachStore, goalLabel, goals, goalsState, phaseOn } from '../../src/app/lib/coaching.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { exFor, setVals, target, weekStats } from '../../src/app/lib/plan.ts';
-import { versionOn } from '../../src/app/lib/history.ts';
+import { exFor, setVals, target } from '../../src/app/lib/plan.ts';
 import { oldPlanNote, standardPhases, trainingPhase, type Goals } from '../../src/app/lib/goals.ts';
 import { emptyStore } from '../../src/app/lib/coach.ts';
 import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';

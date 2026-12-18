@@ -5,11 +5,10 @@ import fc from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { judgeFor } from '../../src/app/lib/changes/dated.ts';
 import * as ex from '../../src/app/lib/changes/exercise.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
 import { cardioCardsNow, cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { type CardioPlan, defaultCardio, loadsLegs, hardBudget, weekPlan } from '../../src/shared/model/cardio.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
-import { emptyStore, lighterWeek, undoAccept } from '../../src/shared/model/coach.ts';
+import { emptyStore, lighterWeek } from '../../src/shared/model/coach.ts';
 import { addD, diffD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise } from '../../src/shared/model/exercise.ts';
@@ -35,7 +34,6 @@ import {
   LEDGER_TARGETS,
   LEDGER_WEEK,
   ledgerExercise,
-  withHistory,
 } from '../../src/shared/model/history.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import { addDay, addExercise, fromSplit, type OwnSplit, setNumbers } from '../../src/shared/model/ownsplit.ts';

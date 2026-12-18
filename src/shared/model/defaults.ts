@@ -384,7 +384,7 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
   curl: { rest: SM, cue: 'Elbows pinned to your sides. Lower slowly.' },
   deadbug: { rest: SM, cue: 'Press your lower back into the floor. Lower the opposite arm and leg slowly.' },
   plank: { rest: SM, cue: 'Elbows under shoulders, squeeze your glutes, and hold a straight line.' },
-  // Exercises the programmes add.
+  // More library exercises.
   bench: {
     rest: BIG,
     warm: true,

@@ -79,7 +79,7 @@ async function topOf(el: Locator): Promise<{ x: number; y: number }> {
 }
 const names = (dayCard: Locator): Promise<string[]> => dayCard.locator('li.ownex .what').allInnerTexts();
 
-test('the split picker: days a week, the suggested split and the others, weekdays, and a programme drops it', {
+test('the split picker: days a week, the suggested split and the others, and weekdays', {
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
@@ -139,13 +139,8 @@ test('the split picker: days a week, the suggested split and the others, weekday
   await expect(app(page)).toContainText('Mon, Thu, Fri');
   await app(page).getByRole('button', { name: 'Change programme' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
-  // Pick a ready-made programme instead: the split goes from today, and Undo brings it back.
-  await app(page).getByRole('button', { name: 'Ready-made programmes' }).click();
-  await app(page).locator('.card.prog').first().getByRole('button', { name: 'Use this programme' }).click();
-  await expect(toast(page)).toContainText('Programme set up');
-  await expect(app(page).getByRole('button', { name: /^Your programme, (?!Push)/ })).toBeVisible();
-  await toast(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(app(page).getByRole('button', { name: 'Your programme, Push, pull, legs 3 · 3 days' })).toBeVisible();
+  // The ready-made programmes are gone (18 Dec): the splits are the one library.
+  await expect(app(page).getByRole('button', { name: 'Ready-made programmes' })).toHaveCount(0);
   await page.context().close();
 });
 

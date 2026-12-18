@@ -1,5 +1,5 @@
 // Phase L4, "Your own" split (owner's decision, 9 Dec): it starts from a prebuilt split (splits.ts), then exercises and
-// days are added, removed and reordered. Every exercise comes from the app's library (programmes.ts EXERCISES), so a
+// days are added, removed and reordered. Every exercise comes from the app's library (library.ts EXERCISES), so a
 // lift keeps its history and the swaps keep working. Drag and drop and the move up and down buttons (the keyboard and
 // screen-reader way) call the same functions here. Pure: each change hands back a new split or a refusal saying why,
 // and never changes what it was given.
@@ -14,7 +14,7 @@ import {
   MAX_WEEKLY_SETS,
   MUSCLES,
 } from './splits.ts';
-import { type SplitKey, SPLIT_KEYS, SPLITS, scheme, weeklySets, worksOf } from './splits.ts';
+import { muscleName, type SplitKey, SPLIT_KEYS, SPLITS, scheme, weeklySets, worksOf } from './splits.ts';
 import type { Exercise, Workout } from './types.ts';
 
 export interface OwnDay {
@@ -245,7 +245,7 @@ export function notes(own: OwnSplit, perWeek: number): string[] {
   const w = toWorkouts(own),
     sets = weeklySets(w.workouts, w.order, perWeek),
     out: string[] = [];
-  const name = (m: Muscle): string => m.charAt(0).toUpperCase() + m.slice(1);
+  const name = muscleName;
   for (const m of MAJOR)
     if (sets[m] === 0) out.push(`${name(m)}: not worked yet.`);
     else if (sets[m] < 4) out.push(`${name(m)}: under 4 sets a week; about 4 or more starts to build it.`);

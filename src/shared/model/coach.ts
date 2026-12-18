@@ -1,5 +1,5 @@
 // Phase K, trainer suggestions. Pure functions over the logged sets (Day.gym.sets) and the plan, each returning zero
-// or more cards: progression, stall, lighter week, swap an exercise, and days changed. Nothing is ever applied by
+// or more cards: progression, stall, lighter week and swap an exercise. Nothing is ever applied by
 // working out the cards: a card's accept() is a separate call that returns the new plan and coach store with an undo.
 // A dismissed card stays away for its exercise until something changes (a new session, a new stall, the week it is
 // overdue). The words are kind and in UK English; when something hurts they say stop and swap, and see a GP or
@@ -213,7 +213,7 @@ export function mergeCoach(mine: CoachStore, theirs: CoachStore): CoachStore {
 
 /* ---------- cards ---------- */
 /** Phase L4 adds 'cardio': the cardio plan's suggestions (cardiocards.ts). */
-export type Kind = 'progression' | 'stall' | 'lighter' | 'swap' | 'days' | 'cardio';
+export type Kind = 'progression' | 'stall' | 'lighter' | 'swap' | 'cardio';
 /** What accept() works on: the plan and the store as they are when the person taps. */
 export interface State {
   cfg: Cfg;
@@ -777,7 +777,7 @@ export function swaps(i: CoachInput): Card[] {
 }
 
 /* ---------- all of them, dismissing and undo ---------- */
-/** Every card: swaps first (something may hurt), then progression, stalls, a lighter week and days changed. */
+/** Every card: swaps first (something may hurt), then progression, stalls and a lighter week. */
 export const suggestions = (i: CoachInput): Card[] => [...swaps(i), ...progression(i), ...stall(i), ...lighterWeek(i)];
 /** Dismisses a card: it stays away while its signature is the same. Returns the new store and the one to put back. */
 export function dismiss(store: CoachStore, card: Card): { store: CoachStore; undo: CoachStore } {

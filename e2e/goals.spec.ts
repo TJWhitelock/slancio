@@ -355,7 +355,6 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
     /^Time to go up on Hip thrust$/,
     /^Leg press: a fresh run at it$/,
     /^Make next week a lighter week$/,
-    /^Five days a week: switch to Upper\/Lower 4\?$/,
   ];
   for (const k of kinds) await expect(card(k)).toHaveCount(1);
   // (The lift days, with each weight, left the tab on 14 Dec; that a weight never goes up by itself is checked in

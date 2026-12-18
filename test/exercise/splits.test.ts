@@ -24,6 +24,7 @@ import {
   splitSets,
   splitsForDays,
   type Muscle,
+  muscleName,
   worksOf,
 } from '../../src/shared/model/splits.ts';
 import { alternatives } from '../../src/shared/model/trainer.ts';
@@ -304,5 +305,24 @@ describe('the easier-week cadence (research §1.4, §2.5; the agreed default 4 +
       expect(cut).toBeGreaterThanOrEqual(1 / 3 - 1e-9);
       expect(cut).toBeLessThanOrEqual(0.5);
     }
+  });
+});
+
+describe('the machine lifts and strength at home (review, 18 Dec)', () => {
+  it('heavy machine leg lifts make a legs day; rear shoulders have a label', () => {
+    expect(heavyLegs([{ id: 'hacksquat' }])).toBe(true);
+    expect(heavyLegs([{ id: 'hipthrustm' }])).toBe(true);
+    expect(muscleName('rear')).toBe('Rear shoulders');
+    expect(muscleName('chest')).toBe('Chest');
+  });
+  it('every session keeps four exercises (three for new lifters), at home too, for every aim', () => {
+    for (const k of SPLIT_KEYS)
+      for (const place of ['gym', 'home'] as const)
+        for (const level of ['new', 'some', 'experienced'] as const)
+          for (const aim of ['general', 'strength', 'muscle'] as const)
+            for (const w of Object.values(buildSplit(k, { level, aim, place })?.workouts ?? {}))
+              expect(w.items.length, `${k} ${place} ${level} ${aim} ${w.name}`).toBeGreaterThanOrEqual(
+                level === 'new' ? 3 : 4,
+              );
   });
 });

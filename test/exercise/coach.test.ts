@@ -37,7 +37,6 @@ import {
   setOngoing,
   type Goals,
 } from '../../src/app/lib/goals.ts';
-import * as h from '../../src/shared/model/history.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const ex = (id: string, n: string, step: number, o: Partial<Exercise> = {}): Exercise => ({

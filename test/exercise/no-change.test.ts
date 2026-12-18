@@ -7,7 +7,6 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise } from '../../src/shared/model/exercise.ts';
 import { easierOn, legsDays } from '../../src/shared/model/exerciseplan.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
-import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON } from '../fixtures.ts';
 import BASE from './split-baseline.json';
 

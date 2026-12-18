@@ -157,7 +157,14 @@ export function alternatives(id: string, place: Place = 'gym'): Alt[] {
   const me = libEx(id);
   if (!me) return [];
   const mine = worksOf(id).primary,
-    rank = (x: string, e: Readonly<Ex>): number => (x === me.home ? 0 : e.home === id ? 1 : e.kit === me.kit ? 2 : 3);
+    // At the gym the same pattern comes first (its twin, then the same kit, then any); a home twin in another pattern
+    // last. At home its own home version leads.
+    rank = (x: string, e: Readonly<Ex>): number => {
+      const twin = x === me.home || e.home === id;
+      if (place === 'home') return x === me.home ? 0 : e.pattern === me.pattern ? 1 : 2;
+      if (e.pattern !== me.pattern) return 3;
+      return twin ? 0 : e.kit === me.kit ? 1 : 2;
+    };
   return (
     LIBRARY_IDS.filter((x) => x !== id)
       .map((x) => [x, EXERCISES[x]] as const)

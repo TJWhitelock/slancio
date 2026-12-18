@@ -227,7 +227,6 @@ export const PAGES: Record<string, string> = {
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
   // a page of it. Exercise's and Nutrition's settings have one page each.
   programme: 'Your programme',
-  programmes: 'Ready-made programmes',
   exercise: 'Exercise',
   nutrition: 'Nutrition',
   meals: 'Meals',

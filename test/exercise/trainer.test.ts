@@ -158,7 +158,7 @@ describe('the split cards', () => {
   it('lists exercises to avoid in each split, with a swap that works the same muscles when there is one', () => {
     const r = recommend(A({ avoid: ['lat pulldown'] }));
     expect(r.cards.find((c) => c.id === 'fb3')?.avoid).toEqual([
-      { n: 'Lat pulldown', swap: 'Chest-supported dumbbell row' },
+      { n: 'Lat pulldown', swap: 'Assisted pull-up' },
     ]);
     // Every squat matches "squat"; the leg press is the squat pattern without the word.
     const sq = recommend(A({ avoid: ['Squat'] })).cards.find((c) => c.id === 'fb3')?.avoid ?? [];
@@ -303,5 +303,13 @@ describe('alternatives: the same movement pattern, and the home twin (fix 8, 18 
     expect(alternatives('deadbug').map((x) => x.id)).toEqual(['plank', 'sideplank']);
     expect(alternatives('nothing-like-this')).toEqual([]);
     for (const id of Object.keys(EXERCISES)) expect(alternatives(id).length, id).toBeGreaterThan(0);
+  });
+});
+
+describe('swap order and labels (review, 18 Dec)', () => {
+  it('at the gym the same pattern comes first; at home the home version leads', () => {
+    const gym = alternatives('pullup').map((x) => x.id);
+    expect(gym.indexOf('latpull')).toBeLessThan(gym.indexOf('dbrow'));
+    expect(alternatives('pullup', 'home')[0]?.id).toBe('dbrow');
   });
 });

@@ -31,7 +31,7 @@ function put(f: () => PlanChange, t: string): Outcome {
 export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => choose(cfg(), spec, t), t);
 /** Saves "Your own" split as edited (and uses it from today when it is the split in use). */
 export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
-/** The gym split's easier week: every 4th (3 + 1), 5th or 6th week. */
+/** The gym split's easier week: every 4th (3 + 1), 5th (4 + 1, the default) or 6th week. */
 export const setGymCadence = (c: Cadence, t = today()): Outcome => put(() => setCadencePure(cfg(), c, t), t);
 /** Saves the cardio plan from today, or stops it (null). */
 export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
