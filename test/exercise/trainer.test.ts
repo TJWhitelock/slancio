@@ -2,6 +2,7 @@
 // Since Phase L4 the splits are the prebuilt ones of splits.ts (2 to 6 days, PPL 3 and 6 and a five-day mix
 // included), so every card is ready to use; the coach's days card keeps Phase K's programme rule (programmeFor).
 // Made-up answers only.
+import { EXERCISES } from '../../src/shared/model/library.ts';
 import { describe, expect, it } from 'vitest';
 import { buildSplit, SPLITS } from '../../src/shared/model/splits.ts';
 import {
@@ -160,9 +161,12 @@ describe('the split cards', () => {
     expect(r.cards.find((c) => c.id === 'fb3')?.avoid).toEqual([
       { n: 'Lat pulldown', swap: 'Chest-supported dumbbell row' },
     ]);
-    // Every squat matches "squat", so there is no swap left.
+    // Every squat matches "squat"; the leg press is the squat pattern without the word.
     const sq = recommend(A({ avoid: ['Squat'] })).cards.find((c) => c.id === 'fb3')?.avoid ?? [];
-    expect(sq.find((x) => x.n === 'Back squat')).toEqual({ n: 'Back squat', swap: null });
+    expect(sq.find((x) => x.n === 'Back squat')).toEqual({ n: 'Back squat', swap: 'Leg press' });
+    // With nothing left in the pattern, no swap.
+    const all = recommend(A({ avoid: ['squat', 'leg press'] })).cards.find((c) => c.id === 'fb3')?.avoid ?? [];
+    expect(all.find((x) => x.n === 'Back squat')).toEqual({ n: 'Back squat', swap: null });
   });
   it('at home, swaps come from home exercises sharing a slot, and the card says when there is none', () => {
     const r = recommend(
@@ -265,11 +269,33 @@ describe('answers are cleaned', () => {
   });
 });
 
-describe('alternatives that work the same muscles', () => {
-  it('come from the programmes’ own gym and home versions, both ways', () => {
+describe('alternatives: the same movement pattern, and the home twin (fix 8, 18 Dec)', () => {
+  it('the same pattern and the home version, both ways', () => {
     expect(alternatives('squat').map((x) => x.id)).toContain('gobletsquat');
     expect(alternatives('gobletsquat').map((x) => x.id)).toContain('squat');
-    expect(alternatives('latpull').map((x) => x.id)).toEqual(expect.arrayContaining(['csrow', 'dbrow']));
+    // A lat pulldown's home version is a row (no bar to hang from); the other vertical pulls are there too.
+    expect(alternatives('latpull').map((x) => x.id)).toEqual(expect.arrayContaining(['csrow', 'pullup']));
+    expect(alternatives('latpull').map((x) => x.id)).not.toContain('dbrow');
+    // Every swap stays in its pattern apart from the home twin.
+    for (const id of Object.keys(EXERCISES))
+      for (const a of alternatives(id))
+        expect(
+          EXERCISES[a.id]?.pattern === EXERCISES[id]?.pattern ||
+            EXERCISES[id]?.home === a.id ||
+            EXERCISES[a.id]?.home === id,
+          `${id} → ${a.id}`,
+        ).toBe(true);
+  });
+  it('the machine lifts give every slot a machine version', () => {
+    for (const [slot, id] of [
+      ['bench', 'chestpress'],
+      ['shoulderpress', 'machinepress'],
+      ['hipthrust', 'hipthrustm'],
+      ['splitsquat', 'smithsplit'],
+      ['latraise', 'machinelat'],
+      ['curl', 'preacher'],
+    ] as const)
+      expect(alternatives(slot).map((x) => x.id)).toContain(id);
   });
   it('at home, only exercises that need no gym', () => {
     expect(alternatives('gobletsquat', 'home').map((x) => x.id)).not.toContain('squat');
@@ -279,16 +305,18 @@ describe('alternatives that work the same muscles', () => {
     expect(alternatives('csrow', 'home').map((x) => x.id)).toContain('dbrow');
     expect(alternatives('dbrdl', 'home').map((x) => x.id)).toContain('slrdl');
     expect(alternatives('slrdl', 'home').map((x) => x.id)).toContain('dbrdl');
-    // Slot pairs work similar muscles, and a good morning never stands in for a single-leg hip thrust.
-    expect(alternatives('dbrow', 'home').find((x) => x.id === 'csrow')?.similar).toBe(true);
+    // Different main muscles in the same pattern are similar; a good morning never stands in for a single-leg hip thrust.
+    expect(alternatives('rdl').find((x) => x.id === 'backext')?.similar).toBe(true);
+    expect(alternatives('dbrow', 'home').find((x) => x.id === 'csrow')?.similar).toBeUndefined();
     expect(alternatives('squat').find((x) => x.id === 'gobletsquat')?.similar).toBeUndefined();
     expect(alternatives('slhipthrust', 'home').map((x) => x.id)).not.toContain('goodmorning');
     expect(alternatives('goodmorning', 'home').map((x) => x.id)).not.toContain('slhipthrust');
     // Gym exercises keep their own list first.
     expect(alternatives('squat')[0]?.id).toBe('gobletsquat');
   });
-  it('an exercise with no alternative gives none', () => {
-    expect(alternatives('deadbug')).toEqual([]);
+  it('an exercise not in the library gives none; every library one has at least one', () => {
+    expect(alternatives('deadbug').map((x) => x.id)).toEqual(['plank', 'sideplank']);
     expect(alternatives('nothing-like-this')).toEqual([]);
+    for (const id of Object.keys(EXERCISES)) expect(alternatives(id).length, id).toBeGreaterThan(0);
   });
 });

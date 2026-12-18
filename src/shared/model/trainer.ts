@@ -4,16 +4,8 @@
 // card. Deterministic: the same answers always give the same result (splits.ts splitForDays). The coach's "days
 // changed" card is about Pick a programme's programmes, so the old programme rule is kept for it (programmeFor).
 // General guidance for healthy adults, not personal advice.
-import {
-  EXERCISES,
-  GYM_ONLY,
-  PROGRAMMES,
-  buildProgramme,
-  type Choice,
-  type Length,
-  type Level,
-  type Place,
-} from './programmes.ts';
+import { EXERCISES, type Ex, GYM_ONLY, LIBRARY_IDS, libEx, type Level, type Place } from './library.ts';
+import type { Choice, Length } from './programmes.ts';
 import {
   type BuildOpts,
   buildSplit,
@@ -23,8 +15,8 @@ import {
   type SplitKey,
   splitsForDays,
   splitForDays,
+  worksOf,
 } from './splits.ts';
-import type { Exercise } from './types.ts';
 
 /** A prebuilt split (splits.ts), or "Your own". */
 export type SplitId = SplitKey | 'own';
@@ -152,89 +144,40 @@ export interface Alt {
   n: string;
   step: number;
   u?: 'sec';
-  /** Paired only by filling the same slot: it works similar muscles rather than the same ones. */
+  /** The same movement, but it works different main muscles (a back extension for a Romanian deadlift). */
   similar?: true;
 }
-let altMap: Map<string, Alt[]> | null = null;
-/** Home exercises that are one movement in two forms: a dumbbell Romanian deadlift and its single-leg version are the
- *  same hinge. The only pairs added by hand. */
-const SAME_MOVE: readonly [string, string][] = [['dbrdl', 'slrdl']];
-/** Slot pairs that aren't close enough to offer: a good morning (hamstrings and lower back) and a single-leg hip
- *  thrust (glutes) only share the back extension's slot. */
-const NOT_PAIRED: readonly [string, string][] = [['goodmorning', 'slhipthrust']];
-const notPaired = (a: string, b: string): boolean =>
-  NOT_PAIRED.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((x) => b.includes(x));
 /**
- * Pairs each gym exercise with the home version the programmes use in the same place in the same session, both ways.
- * Home exercises that fill the same slot (they stand in for the same gym exercise) are paired with each other too, so
- * someone training at home has swaps. That is the only "works the same muscles" data the app has (there are no muscle
- * tags), plus SAME_MOVE.
+ * Exercises that can stand in for one (fix 8, 18 Dec): the others in the library with the same movement pattern
+ * (library.ts), and its home version either way. Its own home version comes first, then the lifts whose home version it is, then the rest with the same
+ * kit, then the others. One that works different main muscles is marked `similar`. At home, only those that need no
+ * gym. Empty for an exercise not in the library.
  */
-function buildAlts(): Map<string, Alt[]> {
-  const m = new Map<string, Alt[]>();
-  const add = (a: Exercise, b: Exercise, similar = false): void => {
-    const list = m.get(a.id) ?? [];
-    if (!list.some((x) => x.id === b.id))
-      list.push({ id: b.id, n: b.n, step: b.step, ...(b.u ? { u: b.u } : {}), ...(similar ? { similar: true } : {}) });
-    m.set(a.id, list);
-  };
-  for (const p of Object.values(PROGRAMMES)) {
-    const c: Choice = { id: p.id, lifts: p.sessions.length },
-      gym = buildProgramme(c, 60, 'gym'),
-      home = buildProgramme(c, 60, 'home');
-    if (!gym || !home) continue;
-    for (const k of gym.order)
-      (gym.workouts[k]?.items ?? []).forEach((g, i) => {
-        const h = home.workouts[k]?.items[i];
-        if (h && h.id !== g.id) {
-          add(g, h);
-          add(h, g);
-        }
-      });
-  }
-  const byId = new Map<string, Exercise>();
-  for (const p of Object.values(PROGRAMMES))
-    for (const place of ['gym', 'home'] as const)
-      for (const w of Object.values(buildProgramme({ id: p.id, lifts: p.sessions.length }, 60, place)?.workouts ?? {}))
-        for (const e of w.items) byId.set(e.id, e);
-  // Same slot: everything that stands in for one gym exercise can stand in for each other (copied first, since the
-  // lists grow as they are paired).
-  for (const [id, list] of [...m].map(([k, v]) => [k, [...v]] as const)) {
-    if (!GYM_ONLY.includes(id)) continue;
-    for (const a of list)
-      for (const b of list) {
-        const x = byId.get(a.id),
-          y = byId.get(b.id);
-        if (x && y && x.id !== y.id && !GYM_ONLY.includes(x.id) && !GYM_ONLY.includes(y.id) && !notPaired(x.id, y.id))
-          add(x, y, true);
-      }
-  }
-  // Phase L4: library lifts only the prebuilt splits use (the deadlift, the standing overhead press, the bent-over
-  // row) pair with their home version, as the programmes' lifts do.
-  for (const [id, e] of Object.entries(EXERCISES)) {
-    if (byId.has(id) || !e.home) continue;
-    const h = byId.get(e.home) ?? EXERCISES[e.home];
-    if (!h) continue;
-    const x: Exercise = { id, n: e.n, sets: 3, lo: 8, hi: 12, w: null, step: e.step },
-      y: Exercise = byId.get(e.home) ?? { id: e.home, n: h.n, sets: 3, lo: 8, hi: 12, w: null, step: h.step };
-    add(x, y);
-    add(y, x);
-  }
-  for (const [a, b] of SAME_MOVE) {
-    const x = byId.get(a),
-      y = byId.get(b);
-    if (x && y) {
-      add(x, y);
-      add(y, x);
-    }
-  }
-  return m;
-}
-/** Exercises that can stand in for one, from the programmes' gym and home versions. At home, only those that need no
- *  gym. Empty when there are none. */
 export function alternatives(id: string, place: Place = 'gym'): Alt[] {
-  altMap ??= buildAlts();
-  return (altMap.get(id) ?? []).filter((x) => place === 'gym' || !GYM_ONLY.includes(x.id)).map((x) => ({ ...x }));
+  const me = libEx(id);
+  if (!me) return [];
+  const mine = worksOf(id).primary,
+    rank = (x: string, e: Readonly<Ex>): number => (x === me.home ? 0 : e.home === id ? 1 : e.kit === me.kit ? 2 : 3);
+  return (
+    LIBRARY_IDS.filter((x) => x !== id)
+      .map((x) => [x, EXERCISES[x]] as const)
+      // The same pattern, or its home twin either way (at home a lat pulldown becomes a row: no bar to hang from).
+      .filter(
+        (p): p is readonly [string, Readonly<Ex>] =>
+          !!p[1] && (p[1].pattern === me.pattern || p[0] === me.home || p[1].home === id),
+      )
+      .filter(([x]) => place === 'gym' || !GYM_ONLY.includes(x))
+      .sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1]))
+      .map(([x, e]) => ({
+        id: x,
+        n: e.n,
+        step: e.step,
+        ...(e.sec ? { u: 'sec' as const } : {}),
+        ...(sameSet(worksOf(x).primary, mine) ? {} : { similar: true as const }),
+      }))
+  );
 }
 /** Whether an exercise name matches any of the things to avoid. */
 export const avoids = (name: string, avoid: readonly string[]): boolean =>

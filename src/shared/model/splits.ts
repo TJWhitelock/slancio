@@ -97,6 +97,17 @@ const WORKS: Record<string, { primary: Muscle[]; secondary: Muscle[] }> = {
   plank: M(['core']),
   sideplank: M(['core']),
   deadbug: M(['core']),
+  // Fix 8 (18 Dec): the machine lifts.
+  chestpress: M(['chest'], ['triceps', 'shoulders']),
+  machinepress: M(['shoulders'], ['triceps']),
+  hipthrustm: M(['glutes'], ['hamstrings']),
+  smithsplit: M(['quads', 'glutes']),
+  machinelat: M(['shoulders']),
+  preacher: M(['biceps']),
+  pecdeck: M(['chest']),
+  revpecdeck: M(['shoulders'], ['back']),
+  machinerow: M(['back'], ['biceps']),
+  hacksquat: M(['quads', 'glutes']),
 };
 /** What an exercise works (none for an exercise added by hand). */
 export const worksOf = (id: string): { primary: Muscle[]; secondary: Muscle[] } => {

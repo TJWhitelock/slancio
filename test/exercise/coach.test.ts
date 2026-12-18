@@ -818,8 +818,8 @@ describe('swap an exercise', () => {
       'Stop Back squat for today, and swap it for Goblet squat from now on. Goblet squat works the same muscles. If ' +
         'the pain carries on, see a GP or physio.',
     );
-    const none = plan((x) => x.workouts.a?.items.push(ex('deadbug', 'Dead bug (per side)', 0)));
-    const [left] = swaps(input(none, {}, D(4), { hurts: ['deadbug'] }));
+    const none = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
+    const [left] = swaps(input(none, {}, D(4), { hurts: ['myown'] }));
     expect(left?.body).toMatch(/leave it out from now on\. /);
     expect(left?.body).toMatch(/If the pain carries on, see a GP or physio\.$/);
     const [avoid] = swaps(input(plan(), {}, D(4), { avoid: ['lat pulldown'] }));
@@ -837,24 +837,26 @@ describe('swap an exercise', () => {
     expect(undoAccept({ cfg: r.cfg, store: r.store }, r.undo)).toEqual({ cfg: c, store: emptyStore() });
   });
   it('with no alternative, the swap is leaving it out', () => {
-    const c = plan((x) => x.workouts.a?.items.push(ex('deadbug', 'Dead bug (per side)', 0)));
-    const card = swaps(input(c, {}, D(4), { hurts: ['deadbug'] }))[0];
+    // An exercise added by hand isn't in the library, so it has no alternative.
+    const c = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
+    const card = swaps(input(c, {}, D(4), { hurts: ['myown'] }))[0];
     expect(card?.body).toMatch(/leave it out/);
     const r = accept(card, c, emptyStore(), D(4));
-    expect(r.cfg.workouts.a?.items.map((e) => e.id)).not.toContain('deadbug');
+    expect(r.cfg.workouts.a?.items.map((e) => e.id)).not.toContain('myown');
   });
   it('for things to avoid, only when there is an alternative', () => {
-    const cards = swaps(input(plan(), {}, D(4), { avoid: ['lat pulldown', 'plank'] }));
+    const mine = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
+    const cards = swaps(input(mine, {}, D(4), { avoid: ['lat pulldown', 'my own move'] }));
     expect(cards.map((x) => x.id)).toEqual(['swap:latpull']);
     expect(cards[0]?.body).not.toMatch(/GP|physio|hurt/);
   });
   it('an exercise paired only by filling the same slot works similar muscles, not the same ones', () => {
     const home = plan((c) => {
       c.settings.progPlace = 'home';
-      c.workouts.a?.items.push(ex('dbrow', 'One-arm dumbbell row (per arm)', 2));
+      c.workouts.a?.items.push(ex('slrdl', 'Dumbbell single-leg Romanian deadlift (per leg)', 2));
     });
-    const [card] = swaps(input(home, {}, D(4), { hurts: ['dbrow'] }));
-    expect(card?.body).toContain('Chest-supported dumbbell row works similar muscles.');
+    const [card] = swaps(input(home, {}, D(4), { hurts: ['slrdl'] }));
+    expect(card?.body).toContain('Dumbbell Romanian deadlift works similar muscles.');
     const [gym] = swaps(input(plan(), {}, D(4), { hurts: ['squat'] }));
     expect(gym?.body).toContain('works the same muscles');
   });

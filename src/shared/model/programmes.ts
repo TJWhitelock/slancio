@@ -2,84 +2,14 @@
 // glute focus, at a gym or at home with dumbbells and a bench. Each session has three tiers (A, B, C): a 30-minute
 // session does tier A, 45 minutes A and B, 60 minutes all three. Picking one writes ordinary workouts into the plan,
 // which the person can then change like any other. General guidance for healthy adults, not personal medical advice.
+import { EXERCISES, GYM_ONLY, type Level, type Place } from './library.ts';
 import type { Exercise, Workout } from './types.ts';
 
-export type Goal = 'general' | 'muscle' | 'glute';
-export type Level = 'new' | 'some' | 'experienced';
-export type Length = 30 | 45 | 60;
-export type Place = 'gym' | 'home';
+export { EXERCISES, GYM_ONLY, type Level, type Place };
+const EX = EXERCISES;
 
-/** An exercise in the catalogue: its name, the weight step for progression, seconds rather than reps, and the
- *  version for home (dumbbells and a bench) when the gym version needs equipment. */
-export interface Ex {
-  n: string;
-  step: number;
-  sec?: boolean;
-  home?: string;
-}
-// Names say "per leg" or "per side" where it applies, so the reps are clear.
-const EX: Record<string, Ex> = {
-  squat: { n: 'Back squat', step: 2.5, home: 'gobletsquat' },
-  gobletsquat: { n: 'Goblet squat', step: 2 },
-  bench: { n: 'Bench press', step: 2.5, home: 'dbbench' },
-  dbbench: { n: 'Dumbbell bench press', step: 2 },
-  seatedrow: { n: 'Seated cable row', step: 2.5, home: 'dbrow' },
-  dbrow: { n: 'One-arm dumbbell row (per arm)', step: 2 },
-  csrow: { n: 'Chest-supported dumbbell row', step: 2 },
-  rdl: { n: 'Romanian deadlift', step: 2.5, home: 'dbrdl' },
-  dbrdl: { n: 'Dumbbell Romanian deadlift', step: 2 },
-  latraise: { n: 'Dumbbell lateral raise', step: 1 },
-  deadbug: { n: 'Dead bug (per side)', step: 0 },
-  curl: { n: 'Dumbbell biceps curl', step: 1 },
-  hammer: { n: 'Dumbbell hammer curl', step: 1 },
-  calf: { n: 'Standing calf raise', step: 2.5, home: 'slcalf' },
-  slcalf: { n: 'Single-leg dumbbell calf raise (per leg)', step: 2 },
-  legpress: { n: 'Leg press', step: 5, home: 'bulgarian' },
-  bulgarian: { n: 'Dumbbell Bulgarian split squat (per leg)', step: 2 },
-  latpull: { n: 'Lat pulldown', step: 2.5, home: 'csrow' },
-  shoulderpress: { n: 'Seated dumbbell overhead press', step: 2 },
-  hipthrust: { n: 'Hip thrust', step: 2.5, home: 'dbhipthrust' },
-  dbhipthrust: { n: 'Dumbbell hip thrust', step: 2 },
-  bhipthrust: { n: 'Hip thrust, B-stance', step: 2.5 },
-  slhipthrust: { n: 'Single-leg dumbbell hip thrust (per leg)', step: 2 },
-  dbrdllight: { n: 'Dumbbell Romanian deadlift, lighter', step: 2 },
-  legcurl: { n: 'Lying leg curl', step: 2.5, home: 'towelcurl' },
-  seatedlegcurl: { n: 'Seated leg curl', step: 2.5, home: 'slrdl' },
-  towelcurl: { n: 'Sliding towel leg curl', step: 0 },
-  slrdl: { n: 'Dumbbell single-leg Romanian deadlift (per leg)', step: 2 },
-  plank: { n: 'Plank', step: 0, sec: true },
-  sideplank: { n: 'Side plank (per side)', step: 0, sec: true },
-  pushdown: { n: 'Triceps pushdown', step: 2.5, home: 'ohext' },
-  ohext: { n: 'Dumbbell overhead triceps extension', step: 1 },
-  facepull: { n: 'Face pull', step: 2.5, home: 'reardelt' },
-  reardelt: { n: 'Dumbbell rear-delt fly', step: 1 },
-  splitsquat: { n: 'Dumbbell split squat (per leg)', step: 2 },
-  inclinedb: { n: 'Incline dumbbell press', step: 2 },
-  pullup: { n: 'Pull-up or assisted pull-up', step: 0, home: 'dbrow' },
-  pullorpull: { n: 'Pull-up or lat pulldown', step: 2.5, home: 'dbrow' },
-  revlunge: { n: 'Dumbbell reverse lunge (per leg)', step: 2 },
-  walklunge: { n: 'Dumbbell walking lunge (per leg)', step: 2 },
-  stepup: { n: 'Dumbbell step-up (per leg)', step: 2 },
-  legext: { n: 'Leg extension', step: 2.5, home: 'hegoblet' },
-  hegoblet: { n: 'Heel-elevated goblet squat', step: 2 },
-  abduction: { n: 'Seated hip abduction', step: 5, home: 'sideabd' },
-  sideabd: { n: 'Side-lying hip abduction (per leg)', step: 0 },
-  backext: { n: '45-degree back extension', step: 2.5, home: 'slhipthrust' },
-  goodmorning: { n: 'Dumbbell good morning (light)', step: 2 },
-  dip: { n: 'Assisted dip', step: 0, home: 'cgdbbench' },
-  cgdbbench: { n: 'Close-grip dumbbell bench press', step: 2 },
-  fly: { n: 'Cable fly', step: 2.5, home: 'dbfly' },
-  dbfly: { n: 'Dumbbell fly', step: 1 },
-  pullthrough: { n: 'Cable pull-through', step: 2.5, home: 'dbrdllight' },
-  legpresshigh: { n: 'Leg press, feet high', step: 5, home: 'stepup' },
-  // Phase L4: the few lifts the prebuilt splits (splits.ts) need that the programmes didn't use. The bent-over row keeps
-  // the starter workouts' id, so its logged history and demo carry on.
-  deadlift: { n: 'Deadlift', step: 2.5, home: 'dbrdl' },
-  ohp: { n: 'Standing overhead press', step: 2.5, home: 'shoulderpress' },
-  bbrow: { n: 'Bent-over row', step: 2.5, home: 'dbrow' },
-};
-/** The exercise library: every exercise a programme or a prebuilt split can use, by id (read-only). */
-export const EXERCISES: Readonly<Record<string, Readonly<Ex>>> = EX;
+export type Goal = 'general' | 'muscle' | 'glute';
+export type Length = 30 | 45 | 60;
 
 type Tier = 'A' | 'B' | 'C';
 /** One exercise in a session: [catalogue id, sets, low reps (or seconds), high, tier, home version if not the usual]. */
@@ -506,6 +436,5 @@ export function buildProgramme(
 /** Every exercise id a programme can use, for checks. */
 export const PROGRAMME_EXERCISES: readonly string[] = Object.keys(EX);
 /** Exercises that need a gym (they have a home version), for checks. */
-export const GYM_ONLY: readonly string[] = Object.keys(EX).filter((k) => EX[k]?.home);
 /** New lifters keep sessions to 45 minutes for their first weeks. */
 export const lengthFor = (level: Level, length: Length): Length => (level === 'new' && length === 60 ? 45 : length);

@@ -474,6 +474,26 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
     warm: true,
     cue: 'Squeeze your glutes and keep your ribs down. Press up and finish with the bar over your head.',
   },
+  // Fix 8 (18 Dec): the machine lifts. Set the seat so the handles or pads line up before the first set.
+  machinepress: {
+    rest: SM,
+    cue: 'Seat set so the handles start at shoulder height. Press up without arching your back.',
+  },
+  hipthrustm: { rest: BIG, cue: 'Pad across your hips, chin tucked. Drive up and pause for 1 second at the top.' },
+  smithsplit: {
+    rest: SM,
+    cue: 'Long stance, front shin near vertical. Lower straight down until your back knee nearly touches.',
+  },
+  machinelat: { rest: SM, cue: 'Pads on the outside of your elbows. Lift to shoulder height and lower slowly.' },
+  preacher: { rest: SM, cue: 'Armpits snug on the pad. Curl up, then lower all the way with control.' },
+  pecdeck: { rest: SM, cue: 'Handles at chest height. Bring them together in a wide arc and open slowly.' },
+  revpecdeck: { rest: SM, cue: 'Face the pad, arms nearly straight. Open wide, squeezing your shoulder blades.' },
+  machinerow: { rest: SM, cue: 'Chest on the pad. Pull your elbows back past your body and pause.' },
+  hacksquat: {
+    rest: BIG,
+    warm: true,
+    cue: 'Back flat on the pad, feet shoulder width. Lower under control, then push through your whole foot.',
+  },
 };
 export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } {
   const m = META[e.id];
