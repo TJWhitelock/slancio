@@ -80,3 +80,20 @@ describe('pausing a study plan', () => {
     expect(cleanCfg(c).settings.pausedPlans).toBeUndefined();
   });
 });
+
+describe('pause review fixes', () => {
+  it('leaves study added to the day for a paused plan off it too, unless done', async () => {
+    const { first } = useTwoPlans();
+    const { putDay, readDay } = await import('../../src/app/lib/docs.ts');
+    putDay(D(8), {
+      ...readDay(D(8)),
+      extra: [
+        { id: 'x1', s: '10:00', e: '11:00', label: 'Study', kind: 'study', p: first, mins: 60 },
+        { id: 'x2', s: '12:00', e: '13:00', label: 'Study', kind: 'study', p: first, done: true, mins: 60 },
+      ],
+    });
+    setNow(D(7));
+    S.setPaused(first, true, D(7));
+    expect(blocksFor(D(8)).extra.map((x) => x.id)).toEqual(['x2']);
+  });
+});

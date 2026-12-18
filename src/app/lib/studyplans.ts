@@ -92,9 +92,11 @@ function easedPlan(ws: string, plans: readonly StudyPlan[]): string | null {
   if (!taperWeek(ws)) return null;
   const sun = addD(ws, 6),
     dates = new Set(examDatesOn(sun));
+  // A paused plan takes no freed study (review): its time stays with the others.
+  const paused = pausedOn(sun);
   for (const p of plans)
     for (const e of p.exams) {
-      if (!dates.has(e.date)) continue;
+      if (paused.includes(p.id) || !dates.has(e.date)) continue;
       const a = later(ws, addD(e.date, -13)),
         b = earlier(sun, e.date);
       if (a <= b && diffD(b, a) + 1 >= 4) return p.id;

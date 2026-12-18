@@ -340,7 +340,19 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))
     .sort((a, b) => (a.s || '').localeCompare(b.s || ''));
-  return { base, extra: (rec.extra ?? []).filter((x) => !hiddenKind(x.kind, t)), skip: rec.skip ?? {} };
+  // Study added to the day for a paused plan isn't proposed either (review), unless it was done.
+  const paused = c.settings.pausedPlans ?? [],
+    ids = studyPlansOf(c.settings).map((p) => p.id),
+    offExtra = (x: Extra): boolean =>
+      !!paused.length &&
+      x.kind === 'study' &&
+      !x.done &&
+      paused.includes(x.p && ids.includes(x.p) ? x.p : (ids[0] ?? ''));
+  return {
+    base,
+    extra: (rec.extra ?? []).filter((x) => !hiddenKind(x.kind, t) && !offExtra(x)),
+    skip: rec.skip ?? {},
+  };
 }
 /** The study minutes planned on a day (its study blocks not skipped, and study added to it), for Today's study figure.
  *  A day frozen in the ledger reads the minutes it had then (I-int r3 #1), as its plan is no longer kept. */
