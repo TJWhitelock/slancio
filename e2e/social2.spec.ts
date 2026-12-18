@@ -126,13 +126,14 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   await toFriends(a);
   await expect(app(a).getByRole('button', { name: 'Sam, @sh_sam. Not sharing yet' })).toBeVisible();
 
-  // Sam opens What I share: the defaults (finished workouts and the study target on), weight never; and saves.
+  // Sam opens What I share: every switch off until chosen (ranked list 12, 17 Dec), weight never; turns on finished
+  // workouts and saves.
   await whatIShare(b);
   const s = sheet(b);
+  for (const n of ['Finished workouts', 'Top sets', 'Hit the week’s target', 'Protein target hit'])
+    await expect(s.getByRole('switch', { name: n })).toHaveAttribute('aria-checked', 'false');
+  await s.getByRole('switch', { name: 'Finished workouts' }).click();
   await expect(s.getByRole('switch', { name: 'Finished workouts' })).toHaveAttribute('aria-checked', 'true');
-  await expect(s.getByRole('switch', { name: 'Top sets' })).toHaveAttribute('aria-checked', 'false');
-  await expect(s.getByRole('switch', { name: 'Hit the week’s target' })).toHaveAttribute('aria-checked', 'true');
-  await expect(s.getByRole('switch', { name: 'Protein target hit' })).toHaveAttribute('aria-checked', 'false');
   await expect(s.getByText('Never shared')).toBeVisible();
   await expect(s.getByRole('switch', { name: /Weight/ })).toHaveCount(0);
   await s.getByRole('button', { name: 'Save' }).click();
@@ -205,7 +206,14 @@ test('at 320px in dark: What I share, a profile with its week, and Friends’ li
   await chooseHandle(d, 'sh_jo');
   await follow(c, d, 'sh_jo', 'Jo', 'Kim');
   await whatIShare(d);
-  for (const n of ['Top sets', 'Protein target hit', 'Finished a plan or an exam'])
+  // Every switch starts off (ranked list 12): finished workouts and the week's target are turned on here too.
+  for (const n of [
+    'Finished workouts',
+    'Hit the week’s target',
+    'Top sets',
+    'Protein target hit',
+    'Finished a plan or an exam',
+  ])
     await sheet(d).getByRole('switch', { name: n }).click();
   const fits = async (p: Page, where: string, scope = app(p)): Promise<void> => {
     // Once the page has finished sliding in.

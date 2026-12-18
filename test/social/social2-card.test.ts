@@ -17,6 +17,8 @@ import {
   type Share,
   socialName,
 } from '../../src/shared/social.ts';
+/** Finished workouts and the week's study target on (the defaults before 17 Dec, now off until chosen). */
+const WT = { ...SHARE_OFF, workouts: true, target: true };
 
 const WEEK = '2026-12-07'; // a Monday
 const FULL: Card = {
@@ -34,10 +36,11 @@ const ALL: Share = { workouts: true, tops: true, target: true, names: true, prot
 const copy = (): Record<string, unknown> => structuredClone(FULL) as unknown as Record<string, unknown>;
 
 describe('the share switches', () => {
-  it('are five, all off until saved; the page starts with finished workouts and the week’s study target on', () => {
+  it('are five, all off until saved, and the page starts with every one off (ranked list 12)', () => {
     expect([...SHARE_KEYS]).toEqual(['workouts', 'tops', 'target', 'names', 'protein']);
     expect(SHARE_OFF).toEqual({ workouts: false, tops: false, target: false, names: false, protein: false });
-    expect(SHARE_DEFAULTS).toEqual({ workouts: true, tops: false, target: true, names: false, protein: false });
+    // Ranked list 12 (17 Dec): nothing is pre-ticked; every switch starts off.
+    expect(SHARE_DEFAULTS).toEqual(SHARE_OFF);
   });
   it('are read only as exactly those five booleans', () => {
     expect(parseShare(ALL)).toEqual(ALL);
@@ -223,7 +226,7 @@ describe('filtering a card by the switches', () => {
   it('keeps only the areas switched on, and the plans that hit only with the target on too', () => {
     expect(filterCard(FULL, ALL)).toEqual(FULL);
     expect(filterCard(FULL, SHARE_OFF)).toEqual({ week: WEEK });
-    expect(cardAreas(filterCard(FULL, SHARE_DEFAULTS))).toEqual(['workouts', 'target']);
+    expect(cardAreas(filterCard(FULL, WT))).toEqual(['workouts', 'target']);
     // Names on, target off: finished plans and exams, but not which plans hit a target nobody sees.
     expect(filterCard(FULL, { ...SHARE_OFF, names: true }).names).toEqual({ done: FULL.names?.done });
     const onlyHit: Card = { week: WEEK, names: { hit: ['Practice Exam'] } };
