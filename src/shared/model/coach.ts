@@ -873,7 +873,8 @@ const ACCESSORY: ReadonlySet<string> = new Set([
  * until the next block.
  */
 export function freshenUp(i: CoachInput): Card[] {
-  if (!i.split) return [];
+  // Ready-made splits only: "Your own" lifts were picked by the person.
+  if (!i.split || i.split.id === 'own') return [];
   const bw = blockWeek(i.split.from, i.today, i.split.cadence ?? DEFAULT_CADENCE);
   if (bw.block < 2 || bw.week !== 1) return [];
   const place = i.place ?? (i.cfg.settings.progPlace === 'home' ? 'home' : 'gym'),
@@ -904,7 +905,7 @@ export function freshenUp(i: CoachInput): Card[] {
     id: 'freshen',
     kind: 'swap',
     title: 'Freshen up your accessory lifts?',
-    body: `A new block starts this week. Swap ${list(pairs.map((p) => `${p.from.n.charAt(0).toLowerCase()}${p.from.n.slice(1)} for ${p.to.n.charAt(0).toLowerCase()}${p.to.n.slice(1)}`))}. Your main lifts stay the same, so you can see your progress.`,
+    body: `A new block starts this week. Swap ${freshList(pairs)}. Your main lifts stay the same, so you can see your progress.`,
     sig: bw.monday,
     label: 'Freshen up',
     accept: (st) => {
@@ -914,19 +915,29 @@ export function freshenUp(i: CoachInput): Card[] {
         if (!r.ok) return changed;
         cfg = r.cfg;
       }
+      // Taken: not offered again this block (it would offer the old lifts back).
+      const store = structuredClone(st.store);
+      store.dismissed.freshen = bw.monday;
       return {
         ok: true,
         cfg,
-        store: st.store,
+        store,
         undo: {
           cfg: { workouts: structuredClone(st.cfg.workouts), retired: structuredClone(st.cfg.retired) },
-          store: st.store,
+          store: structuredClone(st.store),
         },
-        touches: { cfg: true, store: false },
+        touches: { cfg: true, store: true },
       };
     },
   };
   return show(i, [card]);
+}
+/** "lateral raise for machine lateral raise, curl for preacher curl and 3 more". */
+function freshList(pairs: readonly { from: Exercise; to: Exercise }[]): string {
+  const low = (n: string): string => `${n.charAt(0).toLowerCase()}${n.slice(1)}`,
+    shown = pairs.slice(0, 3).map((p) => `${low(p.from.n)} for ${low(p.to.n)}`),
+    more = pairs.length - shown.length;
+  return more > 0 ? `${shown.join(', ')} and ${numWord(more)} more` : list(shown);
 }
 
 /* ---------- all of them, dismissing and undo ---------- */

@@ -737,18 +737,20 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
   // lateral-raise, fly, calf and isolation-leg ones go; the hamstring curl, trunk and rear shoulders stay.
   const full: readonly It[] = aim === 'strength' && s.strength ? s.strength : s.items,
     kept = aim === 'strength' ? full.filter((x) => x[1] !== 'acc' || keepForStrength(x[0])) : full;
+  // The session's own lifts: a kit swap never takes one that comes later in it.
+  const later = new Set(kept.map((x) => x[0]));
   const make = ([g0, role, s0, home]: It): Exercise | null => {
     // Fix 7 (18 Dec, common practice): the conventional deadlift for a strength aim only, at 2–3 sets; otherwise the
     // Romanian deadlift.
     const gid = g0 === 'deadlift' && aim !== 'strength' ? 'rdl' : g0,
       sets = g0 === 'deadlift' && aim === 'strength' ? Math.min(3, s0) : s0;
-    const id =
+    const base = place === 'gym' && level === 'new' ? (NEW_SWAP[gid] ?? gid) : gid,
+      kit =
         place === 'gym'
-          ? inKit(level === 'new' ? (NEW_SWAP[gid] ?? gid) : gid, o.equip, {
-              used: seen,
-              ...(level === 'new' ? { avoid: BARBELL } : {}),
-            })
-          : gid,
+          ? inKit(base, o.equip, { used: new Set([...seen, ...later]), ...(level === 'new' ? { avoid: BARBELL } : {}) })
+          : base,
+      // A kit version the session already has keeps the lift as planned, so nothing is lost.
+      id = (seen.has(kit) || (kit !== base && later.has(kit))) && !seen.has(base) ? base : kit,
       use = atPlace(id, place, id === gid ? home : undefined);
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.
