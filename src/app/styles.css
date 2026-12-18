@@ -1518,6 +1518,23 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .flowbar i.on{background:var(--accent)}
 .flowstep .f{display:flex;flex-direction:column;gap:6px}
 .flowstep .flab{font-size:var(--t-sub);color:var(--ink2)}
+/* Set-up as grouped rows (owner, 17 Dec, the recommended mockup): questions that belong together on one surface split
+   by hairlines, as Settings. A picker is a row with its answer on the right; a number is a row with its box on the right;
+   chips, segmented choices and text boxes sit full width under their question. */
+.flowstep{display:flex;flex-direction:column;gap:var(--s4)}
+.fsec{display:flex;flex-direction:column;gap:var(--s2)}
+.fsec > h2.over{margin:0;padding:0 var(--s4);font-size:var(--t-over)}
+.fgroup{display:flex;flex-direction:column}
+.fgroup > *{padding:var(--s3) 0}
+.fgroup > * + *{border-top:.5px solid var(--line)}
+.fgroup .f > :is(span,label):first-child,.fgroup .flab,.fgroup > label.f{font-size:var(--t-body);color:var(--ink)}
+.fgroup div.f:has(> .pickbtn),.fgroup > label.f:has(> input[type=number]){flex-direction:row;align-items:center;justify-content:space-between;gap:var(--s3);min-height:var(--tap);padding:var(--s1) 0}
+.fgroup div.f > .pickbtn{width:auto;flex:none;max-width:60%;background:none;padding:var(--s2) 0 var(--s2) var(--s2);color:var(--ink2)}
+.fgroup > label.f > input[type=number]{width:7.5em;flex:none;text-align:right}
+.fgroup > .fhelp{padding-top:0;border-top:0;color:var(--ink2)}
+.fgroup > .fwrap{display:flex;flex-direction:column;gap:var(--s1);padding:0}
+.fgroup > .fwrap > small{padding-bottom:var(--s3)}
+.fnote{margin-top:calc(-1 * var(--s2));padding:0 var(--s4);color:var(--ink2)}
 .calcres{margin:0;font-weight:600;color:var(--ink)}
 /* The calculator's answer (17 Dec): a white card, the calories large, then protein, then how it was worked out. */
 .calccard{background:var(--surface);border-radius:var(--r-card);padding:var(--s4);display:flex;flex-direction:column;gap:2px}
