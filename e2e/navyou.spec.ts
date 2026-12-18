@@ -10,7 +10,7 @@ async function open(
   browser: Browser,
   baseURL: string,
   user: string,
-  o: { w?: number; h?: number; dark?: boolean; still?: boolean } = {},
+  o: { w?: number; h?: number; dark?: boolean; still?: boolean; food?: 'mfp' | 'meals' } = {},
 ): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: o.w ?? 390, height: o.h ?? 844 },
@@ -28,7 +28,7 @@ async function open(
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     });
     await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(t));
+    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(t, o.food));
     await page.click('text=Import and start');
   }
   await expect(page.locator('#tabs')).toBeVisible();
@@ -48,7 +48,8 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'navfive@example.com');
+  // Tick it's done (18 Dec): Nutrition's shortcuts, Shopping list and Meal ideas, are its own.
+  const page = await open(browser, baseURL, 'navfive@example.com', { food: 'meals' });
   await expect(page.locator('#tabs button')).toHaveText(['Home', 'Health', 'Study', /You$/]);
   // The initial is the You tab's icon (hidden from screen readers: the tab says "You").
   await expect(tab(page, 'You').locator('.avt')).toHaveAttribute('aria-hidden', 'true');
@@ -108,7 +109,7 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'navbar@example.com');
+  const page = await open(browser, baseURL, 'navbar@example.com', { food: 'meals' });
   const pages: [string, string, string, string][] = [
     ['Today', 'Plan week', 'Plan week', '#today'],
     ['Exercise', 'Past workouts', 'Past workouts', '#exercise'],

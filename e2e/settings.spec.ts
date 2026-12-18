@@ -428,7 +428,8 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'featurehomes@example.com');
+  // Meal ideas and the shopping list are Tick it's done's (18 Dec: the fixture tracks macros).
+  const page = await open(browser, baseURL, 'featurehomes@example.com', { track: TRACK_ALL });
   const app = page.locator('#app');
   // Train → Programme.
   await goTab(page, 'Exercise');

@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
+import { addSubject, exerciseSessions, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, data: boolean, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -464,7 +464,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await page.getByLabel('Height (cm)').fill('170');
       await page.getByLabel('Weight (kg)').fill('70');
       await pick('Your day, mostly', 'Physical job');
-      await pick('Exercise sessions a week', '5 or more');
+      await exerciseSessions(page, '5 or more');
       await pick('Your aim', 'Build muscle');
       await pick('How fast?', 'Slow');
       await pick('How often you weigh in', 'Once a week');

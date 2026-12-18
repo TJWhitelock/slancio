@@ -4,7 +4,17 @@
 // Pickers on a set-up card still open in sheets. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
-import { addSubject, logFood, pickBorn, pickChoice, pickDate, pickDuration, pickTicks, pickTime } from './pick.ts';
+import {
+  addSubject,
+  exerciseSessions,
+  logFood,
+  pickBorn,
+  pickChoice,
+  pickDate,
+  pickDuration,
+  pickTicks,
+  pickTime,
+} from './pick.ts';
 import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -167,7 +177,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await page.getByLabel('Height (cm)').fill('180');
   await page.getByLabel('Weight (kg)').fill('80');
   await pick('Your day, mostly', 'Sitting');
-  await pick('Exercise sessions a week', '1–2');
+  // Exercise was planned in its step, so it's a line here, not asked again (owner, 18 Dec).
+  await expect(page.getByText(/^\d sessions? a week, from your plan$/)).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Exercise sessions a week' })).toHaveCount(0);
   await next.click({ force: true });
   await expect(page.getByRole('alert')).toHaveText('Choose your aim');
   await pick('Your aim', 'Hold steady');
@@ -484,7 +496,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await page.getByLabel('Stone').fill('12');
   await page.getByLabel('Pounds').fill('8');
   await pick('Your day, mostly', 'Sitting');
-  await pick('Exercise sessions a week', 'None');
+  await exerciseSessions(page, 'None');
   await pick('Your aim', 'Hold steady');
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
   await pick('How often you weigh in', 'Every day');

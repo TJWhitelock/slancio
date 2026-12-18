@@ -131,7 +131,6 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   await page.getByRole('switch', { name: 'Show calories' }).click();
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('region', { name: 'Protein today' })).not.toContainText('kcal');
-  await expect(page.locator('ul.meals')).not.toContainText('kcal');
   await page.getByRole('button', { name: '+20 g protein' }).click();
   await expect(page.locator('#app')).not.toContainText('kcal');
   await page.getByRole('button', { name: 'Add a snack, drink or meal out' }).click();

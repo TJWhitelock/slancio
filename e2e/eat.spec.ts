@@ -51,6 +51,8 @@ test('meals are a list of ideas with a round tick: logging the idea counts, a sh
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
+  // Track macros meal by meal (18 Dec): the meals list, each with its macros.
+  await page.getByRole('radiogroup', { name: 'How you log today' }).getByRole('radio', { name: 'Per meal' }).click();
   const plan = page.getByRole('region', { name: 'Meals today' });
   const row = plan.locator('ul.meals li.row').first(),
     rowBtn = row.locator('button.rowbtn'),

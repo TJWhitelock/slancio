@@ -255,7 +255,16 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'planmeals@example.com', day(2, 7));
+  // Meal ideas and the shopping list are Tick it's done's (18 Dec).
+  const page = await open(
+    browser,
+    baseURL,
+    'planmeals@example.com',
+    day(2, 7),
+    profile((c) => {
+      c.settings.track.food = 'meals';
+    }),
+  );
   // Meals are chosen and logged on Diet (option A, 16 Dec: Today is a day plan to read).
   await goTab(page, 'Nutrition');
   const breakfast = page.locator('#app li.row.meal', { hasText: 'Breakfast' });
@@ -442,7 +451,8 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await goTab(page, 'Nutrition');
   await expect(page.locator('#app .saved')).toHaveCount(0);
-  await expect(page.locator('#app .eathero').getByRole('button', { name: 'Add food' })).toBeVisible();
+  // Track macros by the day's total (18 Dec): its one button.
+  await expect(page.locator('#app .eathero').getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
   await page.context().close();
 });
 
