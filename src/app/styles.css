@@ -1632,3 +1632,5 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .stepbtns .iconbtn{width:var(--tap);height:var(--tap);border-radius:50%;background:var(--fill);font-size:20px;font-weight:700}
 .stepbtns .iconbtn:disabled{opacity:.4}
 .stepbtns output{min-width:4.5em;text-align:center;font-weight:700}
+.spmore{flex:none;margin-left:auto;width:var(--tap);height:var(--tap);color:var(--ink2)}
+.spfacts.short{padding-left:var(--s6)}

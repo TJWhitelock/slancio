@@ -7,6 +7,7 @@ import { type ReactNode, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import { type Answers, recommend, type SplitCard, weeklySetsLine } from '../../lib/trainer.ts';
+import { ChevronDown, ChevronUp } from '../../components/icons.tsx';
 
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 /** Which session falls on each weekday in the first week, for the strip ("A", "Pu"). Shown to the eye only. */
@@ -43,13 +44,34 @@ export function SplitFacts({
   suggested,
   example,
   id,
+  short,
 }: {
   c: SplitCard;
   suggested?: boolean;
   example?: boolean;
   /** For the radio that describes it, and to take the focus when "About this split" opens it. */
   id?: string;
+  /** The short version under a split in set-up's list (owner, 18 Dec): the week, skipping a day, the workouts. */
+  short?: boolean;
 }): ReactNode {
+  if (short)
+    return (
+      <div className="spfacts short" id={id}>
+        {c.weekdays.length ? weekStrip(c) : null}
+        <p className="m0">
+          <b>If you skip a day:</b> {c.ifSkip.charAt(0).toLowerCase() + c.ifSkip.slice(1)}.
+        </p>
+        {c.workouts.length ? (
+          <ul className="spwork">
+            {c.workouts.map((w) => (
+              <li key={w.name}>
+                <b>{w.name}:</b> {w.items.join(', ').toLowerCase()}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
   return (
     <div className="spfacts" id={id} tabIndex={id ? -1 : undefined}>
       {suggested ? <p className="spwhy">Suggested for {c.days === 1 ? 'one day' : `${c.days} days`}</p> : null}
@@ -86,7 +108,11 @@ export function SplitFacts({
   );
 }
 
-/** The choice of split in set-up: a radio group of the options, with the open card below the one being looked at. */
+/**
+ * The choice of split in set-up (owner, 18 Dec: the recommended mockup): one row each, how often each muscle is trained
+ * and about how long a session is; the arrow opens a short version under it and closes it again. One open at a time,
+ * none at first. The weekly sets are said once above (the same whichever is picked, which is the research's point).
+ */
 export function SplitPicker(p: {
   a: Answers;
   options: readonly SplitKey[];
@@ -99,17 +125,15 @@ export function SplitPicker(p: {
     by = (id: SplitKey | 'own'): SplitCard | undefined => r.cards.find((c) => c.id === id),
     first = p.options[0],
     [opened, setOpen] = useState<{ for: string; id: SplitKey } | null>(null),
-    // The suggestion is open until another is opened; a new set of options (other days or experience) starts again
-    // from its suggestion (review r1 #6).
-    open = opened && opened.for === p.options.join() && p.options.includes(opened.id) ? opened.id : (first ?? null),
+    // A new set of options (other days or experience) closes what was open.
+    open = opened && opened.for === p.options.join() && p.options.includes(opened.id) ? opened.id : null,
     ids: (SplitKey | 'own')[] = [...p.options, 'own'];
   return (
     <div className="q">
       <span className="ql" id="spick-l">
         Your workouts
       </span>
-      <p className="m0 muted">The split matters less than the weekly total. Pick the one that fits your week.</p>
-      <p className="spsets">{weeklySetsLine(p.a)}</p>
+      <p className="m0 muted">{weeklySetsLine(p.a)}</p>
       <div className="spick" role="radiogroup" aria-labelledby="spick-l">
         {ids.map((id, i) => {
           const c = by(id),
@@ -128,7 +152,6 @@ export function SplitPicker(p: {
                   role="radio"
                   aria-checked={on}
                   tabIndex={on || (!p.value && i === 0) ? 0 : -1}
-                  // The open card is what the radio stands for (review r1 #7).
                   aria-describedby={isOpen ? `spfacts-${id}` : undefined}
                   className="spradio"
                   onClick={() => {
@@ -154,26 +177,23 @@ export function SplitPicker(p: {
                       {id === 'own' ? 'I’ll build my own' : c.name}
                       {i === 0 && id !== 'own' ? <span className="badge accent">Suggested</span> : null}
                     </span>
-                    {isOpen ? null : <small>{line}</small>}
+                    <small>{line}</small>
                   </span>
                 </button>
-                {id !== 'own' && !isOpen ? (
+                {id !== 'own' ? (
                   <button
                     type="button"
-                    className="btn tonal sm spabout"
-                    // The visible words first (WCAG 2.5.3, review r1 #5).
-                    aria-label={`About this split, ${c.name}`}
-                    onClick={() => {
-                      setOpen({ for: p.options.join(), id });
-                      // The button goes as the card opens: the focus moves to the card (review r1 #4).
-                      requestAnimationFrame(() => document.getElementById(`spfacts-${id}`)?.focus());
-                    }}
+                    className="iconbtn spmore"
+                    aria-expanded={isOpen}
+                    aria-controls={`spfacts-${id}`}
+                    aria-label={`${isOpen ? 'Hide' : 'Show'} details, ${c.name}`}
+                    onClick={() => setOpen(isOpen ? null : { for: p.options.join(), id })}
                   >
-                    About this split
+                    {isOpen ? <ChevronUp /> : <ChevronDown />}
                   </button>
                 ) : null}
               </div>
-              {isOpen ? <SplitFacts c={c} suggested={i === 0} example id={`spfacts-${id}`} /> : null}
+              {isOpen ? <SplitFacts c={c} short id={`spfacts-${id}`} /> : null}
             </div>
           );
         })}

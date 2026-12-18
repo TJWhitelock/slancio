@@ -444,7 +444,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await pickChoice(page, 'Where', 'Gym');
   await pickChoice(page, 'Experience', 'Some');
   await pickChoice(page, 'Aim', 'Build muscle');
-  // Research review (16 Dec): the suggestion open as a card with its facts, the others one line with "About this split".
+  // One row per split: how often each muscle is trained and about how long a session is.
   const yours = page.getByRole('radiogroup', { name: 'Your workouts' });
   await expect(yours.getByRole('radio')).toHaveCount(4);
   await expect(yours.getByRole('radio').nth(0)).toHaveAccessibleName(/^Full body 3 ?Suggested/);
@@ -453,11 +453,16 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   );
   await expect(yours.getByRole('radio').nth(2)).toHaveAccessibleName(/^Push, pull, legs 3 ?Each muscle once a week/);
   await expect(yours.getByRole('radio').nth(3)).toHaveAccessibleName(/^I’ll build my own/);
-  await expect(yours).toContainText('If you skip a day:');
-  await expect(yours).toContainText('Room for cardio:');
-  await page.getByRole('button', { name: 'About this split, Push, pull, legs 3' }).click();
-  await expect(page.locator('#spfacts-ppl3')).toBeFocused();
-  await expect(yours).toContainText('Pushing muscles one day, pulling the next, then legs.');
+  // Owner, 18 Dec: nothing open at first; the arrow opens a short version and closes it again, one at a time.
+  await expect(yours).not.toContainText('If you skip a day:');
+  const more = page.getByRole('button', { name: 'Show details, Push, pull, legs 3' });
+  await more.click();
+  await expect(page.locator('#spfacts-ppl3')).toContainText('If you skip a day:');
+  await expect(page.locator('#spfacts-ppl3')).not.toContainText('Room for cardio:');
+  await page.getByRole('button', { name: 'Show details, Full body 3' }).click();
+  await expect(page.locator('#spfacts-ppl3')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hide details, Full body 3' }).click();
+  await expect(yours).not.toContainText('If you skip a day:');
   await pick('Your workouts', /^Push, pull, legs/);
   // Extra glute work was removed (18 Dec).
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
