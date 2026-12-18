@@ -353,6 +353,6 @@ test('in MyFitnessPal mode, Eat starts with the totals, and quick adds go once t
   await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: '+20 g protein' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add a snack, drink or meal out' })).toHaveCount(0);
-  await expect(page.locator('#app')).toContainText("food added here isn't counted");
+  await expect(page.locator('#app')).toContainText('food added here isn’t counted');
   await page.context().close();
 });
