@@ -394,8 +394,13 @@ test('the main switch: off hides the sections and is kept; on brings the choices
     await expect(page.getByRole('heading', { level: 2, name: h, exact: true })).toBeVisible();
   await page.getByRole('switch', { name: 'Today’s plan' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
-  await expect(page.locator('.ntfpage small')).toHaveCount(0);
-  await expect(page.getByText(/busy day|Quiet|arrive late|Discreet/)).toHaveCount(0);
+  // Quiet hours say tonight's times and what doesn't come then (ranked list 4, 17 Dec); the reminders themselves stay
+  // one line each, apart from the one note beside a time inside quiet hours.
+  await expect(page.getByRole('heading', { level: 2, name: 'Quiet hours', exact: true })).toBeVisible();
+  await expect(
+    page.locator('.ntfpage section.sgroup:not([aria-labelledby="ntf-quiet"]) small:not(.ntfnote small)'),
+  ).toHaveCount(0);
+  await expect(page.getByText(/busy day|arrive late|Discreet/)).toHaveCount(0);
   // Off: sent to the server, said, the sections go, and it's kept after a reload.
   const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
   await main.click();
