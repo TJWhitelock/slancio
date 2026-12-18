@@ -1625,3 +1625,4 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .subjrow .rowbtn{flex:1;min-width:0}
 .subjadd .what.accent{color:var(--accent);font-weight:600}
 .subjed{display:flex;flex-direction:column;gap:var(--s3)}
+.daysh{display:flex;flex-direction:column;gap:var(--s3)}

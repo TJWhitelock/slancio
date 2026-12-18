@@ -611,6 +611,8 @@ function SubjectEditor(p: {
 function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void }): ReactNode {
   const id = useId(),
     [at, setAt] = useState<number>(-1),
+    // Each opening of the sheet: its editor is drawn once per opening, so nothing typed is lost while it is open.
+    [opened, setOpened] = useState(0),
     pick = useRef<F.SubjectDraft>(F.subjectDraft()),
     err = useRef<(e: string) => void>(() => {}),
     editing = at >= 0 ? (d.subjects[at] ?? F.subjectDraft()) : F.subjectDraft(),
@@ -629,14 +631,18 @@ function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void
   };
   usePageSheet(id, {
     title: isNew ? 'New subject' : editing.name || 'Subject',
-    body: <SubjectEditor key={`${at}-${d.subjects.length}`} start={editing} pick={pick} err={err} />,
+    body: <SubjectEditor key={opened} start={editing} pick={pick} err={err} />,
     set: done,
     setLabel: isNew ? 'Add' : 'Done',
   });
+  // The sheet opens once the subject is set, so it draws that subject (its title and fields), not the one before.
+  useEffect(() => {
+    if (opened) openSheet({ k: 'pick', id });
+  }, [opened, id]);
   const open = (i: number): void => {
     setAt(i);
     pick.current = d.subjects[i] ?? F.subjectDraft();
-    openSheet({ k: 'pick', id });
+    setOpened((n) => n + 1);
   };
   const weekMins = d.subjects.reduce(
     (n, x) =>
@@ -725,8 +731,9 @@ function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void })
           value={d.works === null ? null : d.works ? 'yes' : 'no'}
           onPick={(v) => set({ ...d, works: v === 'yes' })}
         />
+        {/* Which days, the hours once and the pattern (owner, 18 Dec); no "next two weeks" here. */}
+        {d.works ? <WorkEditor w={d.work} set={(w) => set({ ...d, work: w })} idp="fl-wk" next={false} /> : null}
       </Grp>
-      {d.works ? <WorkEditor w={d.work} set={(w) => set({ ...d, work: w })} idp="fl-wk" /> : null}
       {gym ? (
         <Grp title="Gym">
           <DayPicker

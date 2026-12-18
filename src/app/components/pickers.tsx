@@ -88,6 +88,21 @@ function Wheel(p: {
     el.dataset.drawn = '1';
     clearTimeout(timer.current);
     timer.current = setTimeout(() => (moving.current = false), smooth ? 400 : 50);
+    // A wheel in a sheet's step can be drawn before the step is laid out, when it can't scroll yet: try again over the
+    // next frames until it sits on its value (review, 18 Dec: an hours wheel opened one row off).
+    if (smooth) return undefined;
+    let tries = 0,
+      raf = 0;
+    const settle = (): void => {
+      if (Math.round(el.scrollTop / ROW) === i || tries++ > 20) return;
+      moving.current = true;
+      el.scrollTop = i * ROW;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => (moving.current = false), 50);
+      raf = requestAnimationFrame(settle);
+    };
+    raf = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(raf);
   }, [i]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const go = (n: number): void => {

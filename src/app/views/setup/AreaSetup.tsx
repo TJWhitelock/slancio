@@ -398,7 +398,7 @@ function PlannerSetup(): ReactNode {
         </div>
       </Part>
       <Part title="Work">
-        <WorkEditor w={w} set={setW} idp="su-wk" />
+        <WorkEditor w={w} set={setW} idp="su-wk" next={false} />
         <small>Work shows on your schedule for planning. It never needs ticking.</small>
       </Part>
       {gym ? (
