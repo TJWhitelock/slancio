@@ -1,6 +1,7 @@
 // Phase K in the app, reading only: the goals and the coach's store as the plan holds them, the trainer's answers, the
 // training phase of a day, the words for a tab's overline, and the coach's cards for today. The pure logic is in
 // goals.ts, coach.ts and trainer.ts; the changes are in changes/goals.ts.
+import { noStepUp } from './weekcheck.ts';
 import { today, wkStart } from '../../shared/model/dates.ts';
 import {
   emptyStore,
@@ -130,7 +131,10 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
 export function coachCards(t: string, hurts: readonly string[] = []): Card[] {
   const st = coachState();
   if (st.readOnly || !cfg().settings.track.train) return [];
-  return suggestions(coachInput(t, st.store, hurts));
+  const all = suggestions(coachInput(t, st.store, hurts));
+  // The weekly check (ranked list 6): after "A lot" or "Too much", or during a hold, nothing asks for more weight. The
+  // days card stays: it follows the person's own days and can make the plan smaller (review).
+  return noStepUp(t) ? all.filter((c) => c.kind !== 'progression') : all;
 }
 /** Workout mode's "This hurts" for exercise `id`: the card to stop and swap it, shown even if a card like it was put
  *  off before ("Not now" is for the Train tab's cards, not for something that hurts now). Null when read-only. */

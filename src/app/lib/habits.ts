@@ -1,7 +1,7 @@
 // Habits: whether one is done on a day, when one is due, and how to describe its goal. Pure reads.
 import { addD, dow, wkStart } from '../../shared/model/dates.ts';
 import type { Day, Habit } from '../../shared/model/types.ts';
-import { readDay } from './docs.ts';
+import { cfg, readDay } from './docs.ts';
 
 /** A tick habit is done when ticked; a counted or timed one when the day's number reaches its goal. */
 export const habitDone = (h: Habit, rec: Day): boolean =>
@@ -30,11 +30,25 @@ export function habitDue(h: Habit, d: string, rec: Day = readDay(d)): boolean {
   if ('days' in w) return w.days.includes(dow(d)) || habitDone(h, rec);
   return habitDone(h, rec) || doneBefore(h, d) < w.times;
 }
-/** Whether a habit not done on a day counts against it: only an every-day habit, or a chosen-days one on its days.
- *  Times-a-week habits, and chosen-days ones done on another day, only ever add (Fable's review). */
-export function habitOwed(h: Habit, d: string): boolean {
+/** The first week a Busy week covers habits (ranked list 18, 17 Dec): weeks before it read as they did (as
+ *  activemins.ts ACTIVITY_FROM). */
+export const BUSY_HABITS_FROM = '2026-12-21';
+/** Day `d` is in a week planned as Busy, from BUSY_HABITS_FROM: its habits are optional. A tick still counts; a day
+ *  not ticked counts against nothing. */
+export const busyCovers = (d: string): boolean => {
+  const ws = wkStart(d);
+  return ws >= BUSY_HABITS_FROM && cfg().busy.includes(ws);
+};
+/** A habit's own rule for a day: an every-day habit, or a chosen-days one on its days. */
+const owedByRule = (h: Habit, d: string): boolean => {
   const w = h.when;
   return !w || ('days' in w && w.days.includes(dow(d)));
+};
+/** Whether a habit not done on a day counts against it: only an every-day habit, or a chosen-days one on its days,
+ *  and never in a Busy week (ranked list 18). Times-a-week habits, and chosen-days ones done on another day, only ever
+ *  add (Fable's review). */
+export function habitOwed(h: Habit, d: string): boolean {
+  return owedByRule(h, d) && !busyCovers(d);
 }
 /** A times-a-week habit's week so far, `d` included: "2 of 3". */
 export function habitWeek(h: Habit, d: string): { done: number; of: number } {
@@ -60,7 +74,10 @@ export function habitRecent(
   for (let i = 6; i >= 0; i--) {
     const x = addD(d, -i),
       then = asOn(x);
-    if (then && habitOwed(then, x)) marks.push(habitDone(then, readDay(x)));
+    if (!then || !owedByRule(then, x)) continue;
+    // A Busy week's day counts only when done (ranked list 18): the count can't drop for a day not ticked.
+    const done = habitDone(then, readDay(x));
+    if (done || !busyCovers(x)) marks.push(done);
   }
   return { done: marks.filter(Boolean).length, of: marks.length, marks };
 }
