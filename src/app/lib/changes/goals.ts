@@ -247,6 +247,7 @@ export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today()
       aim: a.aim,
       level: a.level,
       place: a.place,
+      equip: a.equip ?? 'mix',
       ...(weekdays ? { weekdays: [...weekdays] } : {}),
     },
     t,

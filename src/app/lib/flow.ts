@@ -9,6 +9,7 @@ import { unitsNow } from './units.ts';
 import type { Allergen } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
+import type { Equip } from '../../shared/model/library.ts';
 import { SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
@@ -215,6 +216,8 @@ export interface ExDraft {
   level: Answers['level'] | null;
   /** What the person wants from lifting (16 Dec: asked in set-up, as Train asks it): it sets reps and weekly sets. */
   aim?: Answers['aim'] | null;
+  /** The kit wanted at the gym (owner, 18 Dec 23:08); a mix until picked. */
+  equip?: Equip | null;
   split: SplitKey | 'own' | null;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
    *  Habits (owner, 18 Dec). */
@@ -360,7 +363,7 @@ let drafts: Drafts = {};
 let snaps: Partial<Record<SetupArea, AnyDraft>> = {};
 const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** The parts of an Exercise draft that build the workouts. */
-const gymPart = (d: ExDraft) => [d.gym === true, d.lifts, d.place, d.level, d.aim, d.split];
+const gymPart = (d: ExDraft) => [d.gym === true, d.lifts, d.place, d.level, d.aim, d.equip ?? 'mix', d.split];
 /** The parts of a Nutrition draft that set the targets. */
 const targetPart = (d: DietDraft) => [d.targets, d.kcal, d.protein];
 /**
@@ -386,6 +389,7 @@ function savedDraft(k: SetupArea): AnyDraft {
             place: tr?.place ?? 'gym',
             level: tr?.level ?? 'some',
             aim: tr?.aim ?? 'general',
+            equip: tr?.equip ?? 'mix',
             split: ex?.split?.id ?? null,
           }
         : {}),
@@ -467,6 +471,7 @@ export const trainerOf = (d: ExDraft): Answers =>
     days: d.lifts ?? 3,
     level: d.level ?? 'some',
     ...(d.aim ? { aim: d.aim } : {}),
+    ...(d.equip && d.equip !== 'mix' ? { equip: d.equip } : { equip: undefined }),
     // "Both" trains with the gym's equipment (the home versions are a swap away on each exercise).
     place: d.place === 'home' ? 'home' : 'gym',
   });
@@ -568,7 +573,12 @@ function saveExercise(d: ExDraft): Outcome {
   if (keepGym || !gym || d.split !== 'own' || !split) return o;
   // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
   // Exercise (the own-split editor always starts from a ready-made split).
-  const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place });
+  const own = fromSplit(split, {
+    aim: tr.aim,
+    level: tr.level,
+    place: tr.place,
+    ...(tr.equip ? { equip: tr.equip } : {}),
+  });
   return exCh.chooseSplit({ id: 'own', own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) } });
 }
 

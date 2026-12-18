@@ -7,7 +7,7 @@ import { type Cadence, DEFAULT_CADENCE, easierSets, isCadence, blockWeek } from 
 import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
-import type { Level, Place } from './library.ts';
+import type { Equip, Level, Place } from './library.ts';
 import { type Aim, type SplitKey, SPLIT_KEYS, V2_SPLITS } from './splits.ts';
 
 export interface SplitChoice {
@@ -16,6 +16,8 @@ export interface SplitChoice {
   aim: Aim;
   level: Level;
   place: Place;
+  /** The kit wanted at the gym (a mix when left out). */
+  equip?: Equip;
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday), in the order the sessions come round. */
   weekdays: number[];
   /** The Monday the build-and-easier cycle counts from. */
@@ -55,6 +57,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
     aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : 'general',
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
+    ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
     weekdays,
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,

@@ -4,7 +4,7 @@
 // (notes/research/phaseL-research.md §1) gives the numbers; the split structures themselves are a common approach
 // (coaching convention), not a research finding. Pure: nothing here reads the store or changes what it is given.
 // General guidance for healthy adults, not personal advice.
-import { EXERCISES, type Level, type Place } from './library.ts';
+import { EXERCISES, type Equip, LIBRARY_IDS, type Level, type Place } from './library.ts';
 import type { Exercise, Workout } from './types.ts';
 
 /* ---------- muscles ---------- */
@@ -696,10 +696,34 @@ export function splitsForDays(days: number, level: Level = 'some'): SplitKey[] {
 export function atPlace(id: string, place: Place, home?: string): string {
   return place === 'home' ? (home ?? EXERCISES[id]?.home ?? id) : id;
 }
+/**
+ * The gym version of a lift in the kit the person would rather use (owner, 18 Dec 23:08): the first lift in the library
+ * with the same movement pattern and that kit, one working the same main muscles first. Bodyweight lifts, lifts
+ * already in that kit, a mix, and a pattern with nothing in that kit keep the lift as it is.
+ */
+export function inKit(
+  id: string,
+  equip: Equip | undefined,
+  o: { avoid?: ReadonlySet<string>; used?: ReadonlySet<string> } = {},
+): string {
+  const me = EXERCISES[id];
+  if (!me || !equip || equip === 'mix' || me.kit === 'body' || me.kit === equip) return id;
+  const mine = worksOf(id).primary,
+    same = (x: string): boolean => {
+      const p = worksOf(x).primary;
+      return p.length === mine.length && p.every((m) => mine.includes(m));
+    },
+    // Not one the session already has; then (new lifters) not a barbell lift; then the same main muscles.
+    score = (x: string): number => (o.used?.has(x) ? 4 : 0) + (o.avoid?.has(x) ? 2 : 0) + (same(x) ? 0 : 1),
+    pool = LIBRARY_IDS.filter((x) => x !== id && EXERCISES[x]?.pattern === me.pattern && EXERCISES[x]?.kit === equip);
+  return [...pool].sort((a, b) => score(a) - score(b))[0] ?? id;
+}
 export interface BuildOpts {
   aim?: Aim;
   level?: Level;
   place?: Place;
+  /** The kit wanted at the gym (a mix when left out). */
+  equip?: Equip;
   /** Minutes a session, when known: accessories come off the end until it fits (at least four exercises stay). */
   length?: number;
 }
@@ -718,7 +742,13 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
     // Romanian deadlift.
     const gid = g0 === 'deadlift' && aim !== 'strength' ? 'rdl' : g0,
       sets = g0 === 'deadlift' && aim === 'strength' ? Math.min(3, s0) : s0;
-    const id = level === 'new' && place === 'gym' ? (NEW_SWAP[gid] ?? gid) : gid,
+    const id =
+        place === 'gym'
+          ? inKit(level === 'new' ? (NEW_SWAP[gid] ?? gid) : gid, o.equip, {
+              used: seen,
+              ...(level === 'new' ? { avoid: BARBELL } : {}),
+            })
+          : gid,
       use = atPlace(id, place, id === gid ? home : undefined);
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.

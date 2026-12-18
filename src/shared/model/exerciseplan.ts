@@ -27,7 +27,7 @@ import {
 } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
-import type { Level, Place } from './library.ts';
+import type { Equip, Level, Place } from './library.ts';
 import { type Aim, buildSplit, heavyLegs, type SplitKey, SPLITS, splitForDays } from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
@@ -97,6 +97,8 @@ export interface SplitSpec {
   aim?: Aim;
   level?: Level;
   place?: Place;
+  /** The kit wanted at the gym; a mix when left out. */
+  equip?: Equip;
   /** The weekdays, in session order; the split's usual ones when left out. */
   weekdays?: number[];
   cadence?: Cadence;
@@ -113,7 +115,8 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
   return store(cfg, today, (p, next) => {
     const aim = spec.aim ?? p.split?.aim ?? 'general',
       level = spec.level ?? p.split?.level ?? 'some',
-      place = spec.place ?? p.split?.place ?? 'gym';
+      place = spec.place ?? p.split?.place ?? 'gym',
+      equip = spec.equip ?? p.split?.equip;
     let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
     if (spec.id === 'own') {
       const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
@@ -125,7 +128,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       // As many weekdays as days: the usual ones of the prebuilt split for that many days (r1 #3).
       built = { ...w, weekdays: [...(SPLITS[splitForDays(w.lifts)]?.weekdays ?? [])].slice(0, w.lifts) };
     } else {
-      const b = buildSplit(spec.id, { aim, level, place });
+      const b = buildSplit(spec.id, { aim, level, place, ...(equip && equip !== 'mix' ? { equip } : {}) });
       if (!b) return 'That split is not available.';
       built = b;
     }
@@ -148,6 +151,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       aim,
       level,
       place,
+      ...(equip && equip !== 'mix' ? { equip } : {}),
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,

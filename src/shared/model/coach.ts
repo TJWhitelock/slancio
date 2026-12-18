@@ -5,7 +5,8 @@
 // overdue). The words are kind and in UK English; when something hurts they say stop and swap, and see a GP or
 // physio if the pain carries on. They never diagnose. General guidance for healthy adults, not personal advice.
 import { addD, diffD, earlier, later, wkStart } from './dates.ts';
-import type { Level } from './library.ts';
+import { blockWeek, type Cadence, DEFAULT_CADENCE } from './cadence.ts';
+import { EXERCISES, type Level } from './library.ts';
 import type { Cfg, Day, Exercise, Settings } from './types.ts';
 import { effective, legacyLighterWeeks, lighterDue, trainingPhase, type Goals } from './goals.ts';
 import { alternatives, avoids, numWord, type Aim } from './trainer.ts';
@@ -289,8 +290,11 @@ export interface CoachInput {
   /** Phase L4: whether the gym split in place on a day made its week an easier one (exercise.ts easierGymWeek, read
    *  through the dated plan). Those weeks count as the plan's own lighter weeks, so the coach never adds another. */
   easier?: (d: string) => boolean;
-  /** The ready-made split in place today and the Monday it counts from (exercise.ts SplitChoice), when there is one. */
-  split?: { id: string; from: string };
+  /** The split in place today, the Monday its build-and-easier cycle counts from, and its cadence (exercise.ts
+   *  SplitChoice), when there is one. */
+  split?: { id: string; from: string; cadence?: Cadence };
+  /** Where the plan in place today trains (settings.progPlace as dated); the live plan's when left out. */
+  place?: 'gym' | 'home';
 }
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const show = (i: CoachInput, cards: Card[]): Card[] => cards.filter((c) => i.store.dismissed[c.id] !== c.sig);
@@ -717,6 +721,30 @@ function swapIn(id: string, alt: Exercise | null): (s: State) => Accepted | Refu
     };
   };
 }
+/** Swapping an exercise "From now on" (owner, 18 Dec 23:08): the swap card's change, for an exercise the person
+ *  picked to swap in a session. Null when the one to swap in isn't in the library. */
+export function swapFromNow(id: string, to: string): Card | null {
+  const x = EXERCISES[to];
+  if (!x) return null;
+  const alt: Exercise = {
+    id: to,
+    n: x.n,
+    sets: 3,
+    lo: 8,
+    hi: 12,
+    w: null,
+    step: x.step,
+    ...(x.sec ? { u: 'sec' } : {}),
+  };
+  return {
+    id: `swap:${id}`,
+    kind: 'swap',
+    title: `Swap for ${x.n}`,
+    body: '',
+    sig: `pick:${to}`,
+    accept: swapIn(id, alt),
+  };
+}
 /** What every "this hurts" card ends with: kind, and never a diagnosis. */
 const SEE_GP = 'If the pain carries on, see a GP or physio.';
 /** Swaps: for an exercise that hurts (stop, swap, and see a GP or physio if it carries on), or one the person would
@@ -824,6 +852,83 @@ export function thirdSet(i: CoachInput): Card[] {
   return show(i, [card]);
 }
 
+/* ---------- freshen up ---------- */
+/** Movements whose lifts are accessories (owner, 18 Dec 23:08): the main lifts stay so progress can be measured. */
+const ACCESSORY: ReadonlySet<string> = new Set([
+  'lateral',
+  'reardelt',
+  'biceps',
+  'triceps',
+  'calf',
+  'fly',
+  'kneeext',
+  'kneeflex',
+  'abduct',
+  'trunk',
+]);
+/**
+ * Freshen up (owner, 18 Dec 23:08, the recommended answer): in the first week of a new block (after the easier week),
+ * one card offers to swap each accessory lift for the next one with the same movement (trainer.ts alternatives), at
+ * the gym or at home as the plan is. Main lifts are kept. Nothing changes unless it's taken; "Not now" puts it off
+ * until the next block.
+ */
+export function freshenUp(i: CoachInput): Card[] {
+  if (!i.split) return [];
+  const bw = blockWeek(i.split.from, i.today, i.split.cadence ?? DEFAULT_CADENCE);
+  if (bw.block < 2 || bw.week !== 1) return [];
+  const place = i.place ?? (i.cfg.settings.progPlace === 'home' ? 'home' : 'gym'),
+    taken = new Set(exercises(i.cfg).map((e) => e.id)),
+    pairs: { from: Exercise; to: Exercise }[] = [];
+  for (const e of exercises(i.cfg)) {
+    if (!ACCESSORY.has(EXERCISES[e.id]?.pattern ?? '')) continue;
+    const me = EXERCISES[e.id]?.pattern,
+      alt = alternatives(e.id, place).find((x) => !x.similar && !taken.has(x.id) && EXERCISES[x.id]?.pattern === me);
+    if (!alt) continue;
+    taken.add(alt.id);
+    pairs.push({
+      from: e,
+      to: {
+        id: alt.id,
+        n: alt.n,
+        sets: e.sets,
+        lo: e.lo,
+        hi: e.hi,
+        w: null,
+        step: alt.step,
+        ...(alt.u ? { u: alt.u } : {}),
+      },
+    });
+  }
+  if (!pairs.length) return [];
+  const card: Card = {
+    id: 'freshen',
+    kind: 'swap',
+    title: 'Freshen up your accessory lifts?',
+    body: `A new block starts this week. Swap ${list(pairs.map((p) => `${p.from.n.charAt(0).toLowerCase()}${p.from.n.slice(1)} for ${p.to.n.charAt(0).toLowerCase()}${p.to.n.slice(1)}`))}. Your main lifts stay the same, so you can see your progress.`,
+    sig: bw.monday,
+    label: 'Freshen up',
+    accept: (st) => {
+      let cfg = st.cfg;
+      for (const p of pairs) {
+        const r = swapIn(p.from.id, p.to)({ ...st, cfg });
+        if (!r.ok) return changed;
+        cfg = r.cfg;
+      }
+      return {
+        ok: true,
+        cfg,
+        store: st.store,
+        undo: {
+          cfg: { workouts: structuredClone(st.cfg.workouts), retired: structuredClone(st.cfg.retired) },
+          store: st.store,
+        },
+        touches: { cfg: true, store: false },
+      };
+    },
+  };
+  return show(i, [card]);
+}
+
 /* ---------- all of them, dismissing and undo ---------- */
 /** Every card: swaps first (something may hurt), then progression, stalls, a lighter week and a third set. */
 export const suggestions = (i: CoachInput): Card[] => [
@@ -832,6 +937,7 @@ export const suggestions = (i: CoachInput): Card[] => [
   ...stall(i),
   ...lighterWeek(i),
   ...thirdSet(i),
+  ...freshenUp(i),
 ];
 /** Dismisses a card: it stays away while its signature is the same. Returns the new store and the one to put back. */
 export function dismiss(store: CoachStore, card: Card): { store: CoachStore; undo: CoachStore } {

@@ -13,7 +13,7 @@ import {
   type CoachInput,
   type CoachStore,
 } from './coach.ts';
-import { examDatesOn, examOn, trackingOn } from './dated.ts';
+import { examDatesOn, examOn, planOn, trackingOn } from './dated.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import { historyOf, viewOn } from './history.ts';
 import type { Shape } from '../../shared/model/defaults.ts';
@@ -104,7 +104,9 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
     goals: goals(t),
     ...(a ? { level: a.level, aim: a.aim, avoid: a.avoid } : {}),
     hurts,
-    ...(sp && sp.id !== 'own' ? { split: { id: sp.id, from: sp.from } } : {}),
+    place: planOn(t).settings.progPlace === 'home' ? 'home' : 'gym',
+    // The split in place today, as dated (a change from a later week leaves today's cards as they were, I-int r3).
+    ...(sp ? { split: { id: sp.id, from: sp.from, cadence: sp.cadence } } : {}),
     // Phase L4: the gym split's easier weeks, as they were planned on each day (the dated plan), count as the plan's
     // own lighter weeks.
     // Read once per week (r1 #7): the cards ask for many days.
@@ -132,7 +134,8 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
  *  in this visit (workout mode's "This hurts"). Working them out changes nothing. */
 export function coachCards(t: string, hurts: readonly string[] = []): Card[] {
   const st = coachState();
-  if (st.readOnly || !cfg().settings.track.train) return [];
+  // Training tracked as dated (a change from a later week leaves today's cards as they were, I-int r3).
+  if (st.readOnly || !trackingOn(t).train) return [];
   const all = suggestions(coachInput(t, st.store, hurts));
   // The weekly check (ranked list 6): after "A lot" or "Too much", or during a hold, nothing asks for more weight. The
   // days card stays: it follows the person's own days and can make the plan smaller (review).
