@@ -546,7 +546,7 @@ interface DateProps {
 }
 
 /** What a field on a page shows in its own sheet: the title, the picker, and Clear for an optional value. */
-interface PagePick {
+export interface PagePick {
   title: string;
   body: ReactNode;
   clear?: () => void;
@@ -819,3 +819,7 @@ export function TickListField<T extends string>(p: {
     />
   );
 }
+
+/** A page's own sheet with any body (owner, 18 Dec: a study subject in set-up), opened with openSheet({ k: 'pick', id }):
+ *  Cancel, the title, and `set` (with `setLabel`) in the header. `set` closes it itself when it is done. */
+export const usePageSheet = (id: string, pick: PagePick | null): void => usePagePick(id, pick);

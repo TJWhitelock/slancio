@@ -1621,3 +1621,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .fpeek i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink-3)}
 .fpeek i.done{background:var(--good);border-color:var(--good)}
 .macroby{margin-bottom:var(--s2)}
+.subjrow{display:flex;align-items:center}
+.subjrow .rowbtn{flex:1;min-width:0}
+.subjadd .what.accent{color:var(--accent);font-weight:600}
+.subjed{display:flex;flex-direction:column;gap:var(--s3)}

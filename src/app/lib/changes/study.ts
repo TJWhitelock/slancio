@@ -7,9 +7,11 @@ import {
   DEFAULT_PLAN_NAME,
   freeShade,
   MAX_DAY_MIN,
+  MAX_MONTH_MIN,
   MAX_EXAMS,
   MAX_PLANS,
   MAX_WEEK_MIN,
+  monthShare,
   type StudyExam,
   type StudyPlan,
   type StudyTarget,
@@ -34,9 +36,20 @@ export function savePlans(next: readonly StudyPlan[], t = todayNow()): Outcome {
   const clean = cleanStudyPlans(next);
   if (!clean) return refuse('That is not a study plan');
   if (clean.length !== next.length) return refuse('Give each plan a name');
-  const s = cfg().settings,
-    after = withStudyPlans(s, clean, t);
+  const s0 = cfg().settings,
+    // A monthly target goes with its plan, and stops when the plan is no longer weekly at the month's share.
+    month = Object.fromEntries(
+      Object.entries(s0.studyMonth ?? {}).filter(([id, m]) => {
+        const p = clean.find((x) => x.id === id);
+        return !!p && p.target === 'weekly' && p.week === monthShare(m);
+      }),
+    ),
+    s = { ...s0 };
+  if (Object.keys(month).length) s.studyMonth = month;
+  else delete s.studyMonth;
+  const after = withStudyPlans(s, clean, t);
   if (
+    JSON.stringify(s0.studyMonth ?? {}) === JSON.stringify(month) &&
     JSON.stringify(s.studyPlans ?? null) === JSON.stringify(clean) &&
     s.studyMin === after.studyMin &&
     s.exam === after.exam &&
@@ -129,6 +142,37 @@ export function setPaused(id: string, on: boolean, t = todayNow()): Outcome {
     base = { ...s };
   if (paused.length) base.pausedPlans = paused;
   else delete base.pausedPlans;
+  const after = withStudyPlans(base, cleanStudyPlans(plans) ?? plans, t);
+  dated(() => {
+    cfg().settings = after;
+  });
+  save('cfg');
+  return done;
+}
+/**
+ * A plan's monthly target (owner, 18 Dec), or none (`month` null: the plan stays weekly at its weekly share). The plan
+ * is stored as weekly with the month's weekly share, so the planner and an older app treat it the same; the month
+ * figure is kept beside it. One dated change, from today.
+ */
+export function setStudyMonth(id: string, month: number | null, t = todayNow()): Outcome {
+  const plans = current(),
+    p = plans.find((x) => x.id === id);
+  if (!p) return refuse('That plan has gone');
+  const m = month == null ? null : Math.round(month);
+  if (m != null && !(m >= 1 && m <= MAX_MONTH_MIN)) return refuse('Enter up to 200 hours a month');
+  const s = cfg().settings,
+    was = { ...(s.studyMonth ?? {}) };
+  if (m == null && !(id in was)) return done;
+  if (m != null && was[id] === m && p.target === 'weekly' && p.week === monthShare(m)) return done;
+  if (m == null) delete was[id];
+  else {
+    was[id] = m;
+    p.target = 'weekly';
+    p.week = monthShare(m);
+  }
+  const base = { ...s };
+  if (Object.keys(was).length) base.studyMonth = was;
+  else delete base.studyMonth;
   const after = withStudyPlans(base, cleanStudyPlans(plans) ?? plans, t);
   dated(() => {
     cfg().settings = after;

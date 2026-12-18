@@ -15,7 +15,7 @@ import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs } from './cardio.ts';
 import { cleanExercise } from './exercise.ts';
-import { cleanStoredPlans } from './studyplans.ts';
+import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import {
@@ -361,6 +361,15 @@ export function cleanCfg(raw: unknown): Cfg {
       : [];
   if (paused.length) st.pausedPlans = paused;
   else delete st.pausedPlans;
+  // Monthly study targets (18 Dec): for stored plans only.
+  const month = plans
+    ? cleanStudyMonth(
+        s.studyMonth,
+        plans.map((p) => p.id),
+      )
+    : {};
+  if (Object.keys(month).length) st.studyMonth = month;
+  else delete st.studyMonth;
   if (s.pom === true) st.pom = true;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);

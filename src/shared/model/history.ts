@@ -36,7 +36,7 @@ import {
   cleanTrack,
   cleanWeighDays,
 } from './validate.ts';
-import { cleanStoredPlans } from './studyplans.ts';
+import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanWork } from './work.ts';
 import { type Block, type Cfg, type Habit, NUM_SETTINGS, type Settings } from './types.ts';
 
@@ -60,6 +60,7 @@ export const DATED_SETTINGS = [
   'setup',
   // Ranked list 7 (17 Dec): the study plans paused (null in a change for "none paused yet").
   'pausedPlans',
+  'studyMonth',
 ] as const;
 export type DatedKey = (typeof DATED_SETTINGS)[number];
 export type DatedSettings = Pick<Settings, DatedKey>;
@@ -531,6 +532,8 @@ export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { 
                 )
               : null
           ) as never;
+        else if (k === 'studyMonth')
+          out2.studyMonth = (st.studyMonth == null ? null : cleanStudyMonth(st.studyMonth)) as never;
         else if (k === 'diet') out2.diet = cleanDiet(st.diet) ?? EXISTING_DIET;
         else if (k === 'work') out2.work = cleanWork(st.work);
         else if (k === 'setup') out2.setup = (st.setup === null ? null : cleanSetup(st.setup)) as never;

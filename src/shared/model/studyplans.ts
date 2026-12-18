@@ -85,6 +85,27 @@ export const studyPlansOf = (s: WithPlans): StudyPlan[] =>
 /** Whether the plans are stored (false: worked out from the old fields). */
 export const plansStored = (s: WithPlans): boolean => Array.isArray(s.studyPlans);
 
+/** The most a monthly target can be, in minutes (owner, 18 Dec): 200 hours. */
+export const MAX_MONTH_MIN = 200 * 60;
+/** A month's minutes as a weekly share (12 months over 52 weeks), as the planner places study week by week. */
+export const monthShare = (month: number): number => Math.round((month * 12) / 52);
+/** A plan's monthly target in minutes, or null: set for it, and still matching its weekly figure (a change made by an
+ *  older app, which knows only the weekly figure, turns it back into a weekly plan). */
+export function monthOf(p: StudyPlan, month: Record<string, number> | undefined): number | null {
+  const m = month?.[p.id];
+  return m && p.target === 'weekly' && monthShare(m) === p.week ? m : null;
+}
+/** Cleans the monthly targets: whole minutes from 1 to MAX_MONTH_MIN, for plans that are there (a list of ids). */
+export function cleanStudyMonth(raw: unknown, ids?: readonly string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, MAX_PLANS * 2)) {
+    if (k.length > 40 || (ids && !ids.includes(k)) || typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const m = Math.round(v);
+    if (m >= 1 && m <= MAX_MONTH_MIN && Object.keys(out).length < MAX_PLANS) out[k] = m;
+  }
+  return out;
+}
 /** A plan's minutes a week: its weekly target, or its daily minutes added up. */
 export const weeklyMins = (p: StudyPlan): number => (p.target === 'daily' ? p.days.reduce((a, b) => a + b, 0) : p.week);
 /** A DAILY plan's minutes on a day of the week (0 Sunday); 0 for a weekly plan, which has no set days. */

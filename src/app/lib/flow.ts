@@ -24,7 +24,7 @@ import {
   setUpDiet,
   setUpExercise,
   setUpPlanner,
-  setUpStudy,
+  setUpSubjects,
 } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
 import type { Outcome } from './changes/outcome.ts';
@@ -48,7 +48,10 @@ import { ageFrom } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
 import { MAX_HABIT_GOAL } from '../../shared/model/validate.ts';
 import { type Activity, defaultCardio } from '../../shared/model/cardio.ts';
-import { daysFor, type WeighFreq } from './weighins.ts';
+import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
+import { workNow } from './workplan.ts';
+import { studyPlans } from './studyplans.ts';
+import { monthOf } from '../../shared/model/studyplans.ts';
 
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
  *  the areas before it chose. */
@@ -94,9 +97,9 @@ export function backFrom(area: SetupArea): SetupArea | null {
   const all = flowAreas(),
     i = all.indexOf(area),
     prev = i > 0 ? (all[i - 1] ?? null) : null;
-  // Only to an area answered since the app opened: its answers are still here to change (review: after a reload, an
-  // empty form for an area already saved would have to be answered again).
-  return prev && drafts[prev] ? prev : null;
+  // Always the step before (owner, 18 Dec: "I can't go back once on the Study tab"): one saved opens with its answers,
+  // after a reload too (savedDraft).
+  return prev;
 }
 export function openArea(area: SetupArea): void {
   editing = area;
@@ -217,14 +220,36 @@ export interface DietDraft {
   weigh?: Exclude<WeighFreq, 'custom'> | null;
   weighDays?: number[];
 }
-export interface StudyDraft {
+/** Study days as people pick them (owner, 18 Dec): every day, weekdays, weekends, or the days chosen. */
+export type DayPreset = 'every' | 'weekdays' | 'weekends' | 'custom';
+export const PRESET_DAYS: Record<Exclude<DayPreset, 'custom'>, number[]> = {
+  every: [1, 2, 3, 4, 5, 6, 0],
+  weekdays: [1, 2, 3, 4, 5],
+  weekends: [6, 0],
+};
+/** The preset days are, if any. */
+export function presetOf(days: readonly number[]): DayPreset {
+  const k = [...days].sort().join();
+  for (const [p, ds] of Object.entries(PRESET_DAYS)) if ([...ds].sort().join() === k) return p as DayPreset;
+  return 'custom';
+}
+/** One subject (owner, 18 Dec: several in set-up, each with a day, week or month target and an optional exam). */
+export interface SubjectDraft {
+  /** The plan it is, once there is one. */
+  id?: string;
   name: string;
-  target: 'daily' | 'weekly' | null;
-  hours: number | null;
-  mins: number | null;
+  target: 'daily' | 'weekly' | 'monthly' | null;
+  /** Minutes: on each study day, a week or a month. */
+  mins: number;
+  /** Daily: how the days were picked, and the days (0 Sunday). */
+  preset: DayPreset | null;
   days: number[];
-  examName: string;
   exam: string;
+}
+export interface StudyDraft {
+  subjects: SubjectDraft[];
+  /** Plans this flow added and then took off again: they go when saved. */
+  gone: string[];
 }
 export interface WeekDraft {
   wake: string;
@@ -271,15 +296,8 @@ export const dietDraft = (): DietDraft => ({
   kcal: null,
   protein: null,
 });
-export const studyDraft = (): StudyDraft => ({
-  name: '',
-  target: null,
-  hours: null,
-  mins: null,
-  days: [],
-  examName: '',
-  exam: '',
-});
+export const subjectDraft = (): SubjectDraft => ({ name: '', target: null, mins: 0, preset: null, days: [], exam: '' });
+export const studyDraft = (): StudyDraft => ({ subjects: [], gone: [] });
 export const weekDraft = (): WeekDraft => ({
   wake: '',
   bed: '',
@@ -296,15 +314,98 @@ interface Drafts {
   planner?: WeekDraft;
 }
 let drafts: Drafts = {};
+/**
+ * An area already saved, as a draft (owner, 18 Dec: Back from any step, after a reload too, and the last look's rows,
+ * open with the answers it was saved with rather than an empty form). What the plan can't say back exactly (the
+ * calculator's working, Both for where you train) comes back as the nearest answer that saves the same.
+ */
+function savedDraft(k: SetupArea): AnyDraft {
+  const c = cfg(),
+    s = c.settings,
+    a = answersNow();
+  if (k === 'exercise') {
+    const ex = exerciseOf(c).plan,
+      tr = c.trainer ? cleanAnswers(c.trainer) : null,
+      cardio = ex?.cardio,
+      gym = s.lifts > 0 && !!ex?.split;
+    return {
+      ...exDraft(),
+      ...(gym
+        ? {
+            gym: true,
+            lifts: s.lifts,
+            place: tr?.place ?? 'gym',
+            level: tr?.level ?? 'some',
+            aim: tr?.aim ?? 'general',
+            split: ex?.split?.id ?? null,
+          }
+        : {}),
+      ...(cardio
+        ? {
+            cardio: 'yes' as const,
+            cardioActs: cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
+            cardioPer: cardio.perWeek <= 5 ? cardio.perWeek : null,
+            cardioMins: (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
+          }
+        : {}),
+    };
+  }
+  if (k === 'diet') {
+    const f = weighFreq(s.weighDays, s.track.weight);
+    return {
+      ...dietDraft(),
+      diet: a.diet ?? 'any',
+      allergens: [...loadIdeaPrefs(c).prefs.allergens],
+      food: s.track.food === 'mfp' ? 'mfp' : 'meals',
+      targets: s.kcal > 0 || s.protein > 0 ? 'own' : 'none',
+      kcal: s.kcal || null,
+      protein: s.protein || null,
+      weigh: f === 'custom' ? 'weekly' : f,
+      weighDays: [...s.weighDays],
+    };
+  }
+  if (k === 'study')
+    return {
+      subjects: studyPlans().map((p) => {
+        const month = monthOf(p, s.studyMonth),
+          daily = p.target === 'daily',
+          days = [0, 1, 2, 3, 4, 5, 6].filter((d) => (p.days[d] ?? 0) > 0),
+          exam = p.exams.find((e) => e.date >= todayNow());
+        return {
+          id: p.id,
+          name: p.name,
+          target: month ? 'monthly' : daily ? 'daily' : 'weekly',
+          mins: month ?? (daily ? Math.max(0, ...p.days) : p.week),
+          preset: daily ? presetOf(days) : null,
+          days: daily ? days : [],
+          exam: exam?.date ?? '',
+        };
+      }),
+      gone: [],
+    };
+  const work = workNow(c);
+  return {
+    ...weekDraft(),
+    wake: a.wake,
+    bed: a.bed,
+    works: (cleanWork(work)?.week ?? []).some(Boolean) || work.mode !== 'same',
+    work,
+    gymDays: [...a.gymDays],
+    gymTime: a.gymWeekday,
+    gymMins: a.gymMins || null,
+  };
+}
 export const draftOf = <K extends SetupArea>(k: K): NonNullable<Drafts[K]> =>
   (drafts[k] ??
-    (k === 'exercise'
-      ? exDraft()
-      : k === 'diet'
-        ? dietDraft()
-        : k === 'study'
-          ? studyDraft()
-          : weekDraft())) as NonNullable<Drafts[K]>;
+    (!needsSetup(k)
+      ? savedDraft(k)
+      : k === 'exercise'
+        ? exDraft()
+        : k === 'diet'
+          ? dietDraft()
+          : k === 'study'
+            ? studyDraft()
+            : weekDraft())) as NonNullable<Drafts[K]>;
 export function keepDraft<K extends SetupArea>(k: K, d: NonNullable<Drafts[K]>): void {
   drafts = { ...drafts, [k]: d };
 }
@@ -527,29 +628,45 @@ function saveDiet(d: DietDraft): Outcome {
 }
 
 /* ---------- Study ---------- */
+/** What one subject is missing, if anything. */
+export function subjectProblem(x: SubjectDraft): string | null {
+  if (!x.name.trim()) return 'Enter what you are studying';
+  if (!x.target) return 'Choose a target: a day, a week or a month';
+  if (!(x.mins > 0))
+    return `Choose your study time ${x.target === 'daily' ? 'a day' : x.target === 'weekly' ? 'a week' : 'a month'}`;
+  if (x.target === 'daily' && !x.days.length) return 'Choose the days you study';
+  return null;
+}
 export function studyProblem(d: StudyDraft): string | null {
-  if (!d.name.trim()) return 'Enter what you are studying for';
-  if (!d.target) return 'Choose a daily or weekly target';
-  if (d.target === 'weekly' && !(d.hours && d.hours > 0)) return 'Enter your study time a week';
-  if (d.target === 'daily') {
-    if (!(d.mins && d.mins > 0)) return 'Enter your study time a day';
-    if (!d.days.length) return 'Choose the days you study';
+  if (!d.subjects.length) return 'Add what you are studying';
+  for (const x of d.subjects) {
+    const p = subjectProblem(x);
+    if (p) return `${x.name.trim() || 'A subject'}: ${p}`;
   }
   return null;
 }
 function saveStudy(d: StudyDraft): Outcome {
-  const base = answersNow();
-  return setUpStudy({
-    ...base,
-    planName: d.name,
-    studyTarget: d.target ?? 'weekly',
-    studyHours: d.hours ?? 0,
-    dailyMins: d.mins ?? 0,
-    studyDays: d.days,
-    exam: d.exam,
-    examName: d.exam ? d.examName : '',
-    moreExams: [],
+  const o = setUpSubjects(
+    d.subjects.map((x) => ({
+      ...(x.id ? { id: x.id } : {}),
+      name: x.name,
+      target: x.target ?? 'weekly',
+      mins: x.mins,
+      days: x.target === 'daily' ? x.days : [],
+      exam: x.exam,
+    })),
+    d.gone,
+  );
+  if (!o.ok) return o;
+  // The plans' ids go into the draft, so opening Study again from the last look changes them rather than adds more.
+  keepDraft('study', {
+    subjects: d.subjects.map((x, i) => {
+      const id = o.ids?.[i];
+      return id ? { ...x, id } : x;
+    }),
+    gone: [],
   });
+  return o;
 }
 
 /* ---------- Your week ---------- */
@@ -612,7 +729,8 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     back();
     return o.problem;
   }
-  keepDraft(area, d as never);
+  // Study keeps its own draft, with the new plans' ids (saveStudy).
+  if (area !== 'study') keepDraft(area, d as never);
   if (editing === area) editing = null;
   // The last area saved: the last look, before Today.
   settle();

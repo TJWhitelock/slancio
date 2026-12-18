@@ -91,6 +91,8 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
     // Their paused plans come with their plans (review): ids of plans this copy never had would be dropped.
     if (theirs.settings.pausedPlans?.length)
       next.settings = { ...next.settings, pausedPlans: [...theirs.settings.pausedPlans] };
+    if (theirs.settings.studyMonth && Object.keys(theirs.settings.studyMonth).length)
+      next.settings = { ...next.settings, studyMonth: { ...theirs.settings.studyMonth } };
     next.settings = withStudyPlans(next.settings, JSON.parse(JSON.stringify(theirs.settings.studyPlans)), today);
   }
   // Phase L3: likewise an older copy from before the work hours were stored takes the other device's: its weekly

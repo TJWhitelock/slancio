@@ -4,7 +4,7 @@
 // ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
 // counted against that target, never against a block (owner, 10 Dec 15:18).
 import { addD, diffD, DN, earlier, fmtS, hm, today as todayNow, wkStart } from '../../shared/model/dates.ts';
-import { examLabel, type StudyExam, type StudyPlan, SHADES } from '../../shared/model/studyplans.ts';
+import { examLabel, monthOf, type StudyExam, type StudyPlan, SHADES } from '../../shared/model/studyplans.ts';
 import { blockMinutes } from './plan.ts';
 import {
   blockStudied,
@@ -19,7 +19,7 @@ import { range } from './studylog.ts';
 import { EXAM_DAY_FROM, pausedOn, timeline, weekStats } from './dated.ts';
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
-import { readDay } from './docs.ts';
+import { cfg, readDay } from './docs.ts';
 import { shortHm } from './words.ts';
 import { studyOn } from './study.ts';
 
@@ -48,6 +48,9 @@ function daysText(days: readonly number[]): string {
 /** What a plan's target is: "Weekly · 5 h", "Daily · 30 min", "Daily · 30 min · Mon–Fri", or for a daily plan whose
  *  days differ, its weekly figure ("Daily · 3 h 30 a week"). */
 export function targetText(p: StudyPlan): string {
+  // A monthly target (18 Dec) is kept as weekly with its weekly share; it says the month.
+  const m = monthOf(p, cfg().settings.studyMonth);
+  if (m) return `Monthly · ${fig(m)}`;
   if (p.target === 'weekly') return `Weekly · ${p.week ? fig(p.week) : 'no target'}`;
   const on = p.days.filter((m) => m > 0);
   if (!on.length) return 'Daily · no target';

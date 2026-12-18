@@ -266,24 +266,63 @@ describe('Nutrition', () => {
 
 describe('Study', () => {
   beforeEach(() => fresh());
-  it('asks what for and a target', () => {
+  it('asks for at least one subject, each with what it is, a target by day, week or month, and its time', () => {
     const d = F.studyDraft();
-    expect(F.studyProblem(d)).toBe('Enter what you are studying for');
-    d.name = 'Course A';
-    expect(F.studyProblem(d)).toBe('Choose a daily or weekly target');
-    d.target = 'weekly';
-    expect(F.studyProblem(d)).toBe('Enter your study time a week');
-    d.hours = 6;
-    expect(F.studyProblem(d)).toBeNull();
-    d.target = 'daily';
-    expect(F.studyProblem(d)).toBe('Enter your study time a day');
-    d.mins = 45;
-    expect(F.studyProblem(d)).toBe('Choose the days you study');
+    expect(F.studyProblem(d)).toBe('Add what you are studying');
+    const x = F.subjectDraft();
+    expect(F.subjectProblem(x)).toBe('Enter what you are studying');
+    x.name = 'Course A';
+    expect(F.subjectProblem(x)).toBe('Choose a target: a day, a week or a month');
+    x.target = 'monthly';
+    expect(F.subjectProblem(x)).toBe('Choose your study time a month');
+    x.mins = 600;
+    expect(F.subjectProblem(x)).toBeNull();
+    x.target = 'daily';
+    expect(F.subjectProblem(x)).toBe('Choose the days you study');
+    x.days = F.PRESET_DAYS.weekdays;
+    expect(F.subjectProblem(x)).toBeNull();
+    expect(F.studyProblem({ subjects: [x, { ...F.subjectDraft(), name: 'AWS' }], gone: [] })).toBe(
+      'AWS: Choose a target: a day, a week or a month',
+    );
   });
-  it('saves the plan name and target', () => {
-    expect(F.saveArea('study', { ...F.studyDraft(), name: 'Course A', target: 'weekly', hours: 6 })).toBeNull();
-    expect(studyPlans()[0]).toMatchObject({ name: 'Course A', target: 'weekly', week: 360 });
+  it('day presets: every day, weekdays, weekends, or custom', () => {
+    expect(F.presetOf([1, 2, 3, 4, 5])).toBe('weekdays');
+    expect(F.presetOf([0, 6])).toBe('weekends');
+    expect(F.presetOf([0, 1, 2, 3, 4, 5, 6])).toBe('every');
+    expect(F.presetOf([1, 3])).toBe('custom');
+  });
+  it('saves several subjects as study plans: 1 hour a day on DevOps, 3 hours a week and 12 a month', () => {
+    const subjects: F.SubjectDraft[] = [
+      { ...F.subjectDraft(), name: 'DevOps', target: 'daily', mins: 60, preset: 'weekdays', days: [1, 2, 3, 4, 5] },
+      { ...F.subjectDraft(), name: 'AWS certification', target: 'weekly', mins: 180 },
+      { ...F.subjectDraft(), name: 'Spanish', target: 'monthly', mins: 720 },
+    ];
+    expect(F.saveArea('study', { subjects, gone: [] })).toBeNull();
+    const ps = studyPlans();
+    expect(ps.map((p) => [p.name, p.target])).toEqual([
+      ['DevOps', 'daily'],
+      ['AWS certification', 'weekly'],
+      ['Spanish', 'weekly'],
+    ]);
+    expect(ps[0]?.days).toEqual([0, 60, 60, 60, 60, 60, 0]);
+    expect(ps[1]?.week).toBe(180);
+    // A month is kept as its weekly share, the month beside it.
+    expect(ps[2]?.week).toBe(166);
+    expect(cfg().settings.studyMonth).toEqual({ [ps[2]?.id ?? '']: 720 });
     expect(cfg().settings.setup?.todo).not.toContain('study');
+    // Opened again from the last look: the same plans are changed, and one taken off goes.
+    const again = F.draftOf('study');
+    expect(again.subjects.map((x) => x.id)).toEqual(ps.map((p) => p.id));
+    const spanish = again.subjects[2];
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...(again.subjects[0] as F.SubjectDraft), mins: 90 }, again.subjects[1] as F.SubjectDraft],
+        gone: spanish?.id ? [spanish.id] : [],
+      }),
+    ).toBeNull();
+    expect(studyPlans().map((p) => p.name)).toEqual(['DevOps', 'AWS certification']);
+    expect(studyPlans()[0]?.days[1]).toBe(90);
+    expect(cfg().settings.studyMonth).toBeUndefined();
   });
 });
 
@@ -356,11 +395,22 @@ describe('only a first run goes through the flow', () => {
 
 describe('review fixes (15 Dec)', () => {
   beforeEach(() => fresh());
-  it('Back only to an area answered since the app opened (after a reload its form would be empty)', () => {
-    expect(F.backFrom('diet')).toBeNull();
-    F.keepDraft('exercise', { ...F.exDraft(), gym: true, lifts: 3 });
+  it('Back always goes to the step before (18 Dec), and an area already saved opens with its answers', () => {
     expect(F.backFrom('diet')).toBe('exercise');
     expect(F.backFrom('exercise')).toBeNull();
+    const d = {
+      ...F.exDraft(),
+      gym: true,
+      lifts: 2,
+      place: 'gym' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+    };
+    d.split = F.suggested(d);
+    expect(F.saveArea('exercise', d)).toBeNull();
+    // As after a reload: no draft kept, so the saved answers come back.
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise')).toMatchObject({ gym: true, lifts: 2, level: 'some', aim: 'general', split: d.split });
   });
   it('an age the calculator can’t use says so', () => {
     const d = {

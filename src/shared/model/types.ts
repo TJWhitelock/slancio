@@ -168,6 +168,10 @@ export interface Settings extends Record<NumSetting, number> {
   /** Ranked list 7 (17 Dec): the ids of study plans paused from the day this was saved (dated, as the plans are). A
    *  paused plan has no target, pace or reminders and proposes no study; its history and exams are kept. */
   pausedPlans?: string[];
+  /** A monthly study target (owner, 18 Dec), by plan id: minutes a month. Such a plan is stored as a weekly one with its
+   *  weekly share (studyplans.ts monthShare), so an older app plans it the same; it counts as monthly only while its
+   *  weekly figure is still that share (dated, as the plans are). */
+  studyMonth?: Record<string, number>;
   /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
   pom?: true;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
