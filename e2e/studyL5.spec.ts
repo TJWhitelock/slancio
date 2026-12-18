@@ -210,3 +210,29 @@ test('the 25/5 timer: a switch on the hero, study parts and breaks, and only stu
   await expect(studyToday.locator('li.row', { hasText: '19:30' })).not.toContainText('Studied');
   await page.context().close();
 });
+
+test('pausing a plan: no target or study proposed, Paused on Study, and picked up again (ranked list 7)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'pauseplan@example.com', weekday(1, 12, 0));
+  await toTab(page, 'Study');
+  const card = page.getByRole('button', { name: /^Practice Exam, Weekly · 5 h, edit plan$/ });
+  await card.tap();
+  const pause = sheet(page).getByRole('button', { name: 'Pause this plan' });
+  await expect(sheet(page)).toContainText('No target, pace or reminders while it’s paused.');
+  expect((await pause.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await pause.tap();
+  await expect(page.locator('#toast')).toContainText('Plan paused');
+  await page.keyboard.press('Escape');
+  const paused = page.getByRole('button', { name: /^Practice Exam, paused, edit plan$/ });
+  await expect(paused).toContainText('Paused');
+  // Picked up again from the same sheet, with Undo on the way.
+  await paused.tap();
+  await sheet(page).getByRole('button', { name: 'Pick this plan up again' }).tap();
+  await expect(page.locator('#toast')).toContainText('Plan picked up again');
+  await page.keyboard.press('Escape');
+  await expect(card).toBeVisible();
+  await page.context().close();
+});

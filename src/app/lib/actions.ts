@@ -275,6 +275,9 @@ export const addStudyPlan = (f: studyCh.PlanForm): boolean => planChange(() => s
 export const editStudyPlan = (id: string, f: Partial<studyCh.PlanForm>): boolean =>
   planChange(() => studyCh.editPlan(id, f), 'Study plan saved');
 export const removeStudyPlan = (id: string): boolean => planChange(() => studyCh.removePlan(id), 'Study plan removed');
+/** Pauses a study plan, or picks it up again (ranked list 7), with Undo. */
+export const pauseStudyPlan = (id: string, on: boolean): boolean =>
+  planChange(() => studyCh.setPaused(id, on), on ? 'Plan paused' : 'Plan picked up again');
 /** Adds an exam to a plan, or changes one (`examId`). */
 export const saveStudyExam = (planId: string, name: string, date: string, examId?: string): boolean =>
   planChange(() => studyCh.saveExam(planId, name, date, examId), examId ? 'Exam saved' : 'Exam added');

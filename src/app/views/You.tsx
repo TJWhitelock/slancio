@@ -295,7 +295,7 @@ function Goals(): ReactNode {
       rows.push({
         k: `exam-${c.plan.id}-${e.id}`,
         l: e.label,
-        v: [e.text, paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · '),
+        v: [e.text, c.paused ? 'Paused' : paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · '),
       });
   if (s.goal) rows.push({ k: 'own', l: 'Your goal', v: s.goal });
   if (!rows.length) return null;

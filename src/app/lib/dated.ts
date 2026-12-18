@@ -311,6 +311,18 @@ function examDayFilter(d: string, c: Cfg, rec: Day): ((b: Block) => boolean) | n
   if (!on.size) return null;
   return (b) => b.kind === 'study' && !rec.t?.[b.id] && on.has((plans.some((p) => p.id === b.p) ? b.p : first) ?? '');
 }
+/** The study plans paused on day `d` (ranked list 7), by its own plan. */
+export const pausedOn = (d: string): string[] => planOn(d).settings.pausedPlans ?? [];
+/** A paused plan proposes no study (ranked list 7): its planned blocks are left off the day (the block's own plan,
+ *  else the day's first, as studyview.ts reads it). One already ticked that day stays, as it was done. */
+function pausedFilter(c: Cfg, rec: Day): ((b: Block) => boolean) | null {
+  const paused = c.settings.pausedPlans ?? [];
+  if (!paused.length) return null;
+  const plans = studyPlansOf(c.settings),
+    first = plans[0]?.id ?? '';
+  return (b) =>
+    b.kind === 'study' && !rec.t?.[b.id] && paused.includes(plans.some((p) => p.id === b.p) ? (b.p ?? '') : first);
+}
 /** plan.ts blocksFor, with the day's own plan. */
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
@@ -321,9 +333,10 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     work = readWork(c.settings.work),
     template = c.schedule[dow(d)] ?? [],
     at = rec.at,
-    exam = examDayFilter(d, c, rec);
+    exam = examDayFilter(d, c, rec),
+    off = pausedFilter(c, rec);
   const base = (work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template)
-    .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b))
+    .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b) && !off?.(b))
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))
     .sort((a, b) => (a.s || '').localeCompare(b.s || ''));
@@ -678,7 +691,8 @@ export function addedStudy(d: string, busy = busyWeek(d)): Record<string, number
     for (let i = 1; i < 7; i++) {
       const x = addD(ws, i);
       on ||= ids(x).has(p.id);
-      if (on && !readDay(x).off) m += p.target === 'daily' ? dailyMins(p, dow(x)) : weeklyMins(p) / 7;
+      if (on && !readDay(x).off && !pausedOn(x).includes(p.id))
+        m += p.target === 'daily' ? dailyMins(p, dow(x)) : weeklyMins(p) / 7;
     }
     out[p.id] = Math.round(((busy ? 0.5 : 1) * m) / 5) * 5;
   }

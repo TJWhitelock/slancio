@@ -110,10 +110,31 @@ export function editPlan(id: string, f: Partial<PlanForm>, t = todayNow()): Outc
 export function removePlan(id: string, t = todayNow()): Outcome {
   const plans = current();
   if (!plans.some((p) => p.id === id)) return refuse('That plan has gone');
+  // A paused plan removed is no longer paused (validate.ts keeps only stored plans' ids).
+  if (cfg().settings.pausedPlans?.includes(id)) setPaused(id, false, t);
   return savePlans(
     plans.filter((p) => p.id !== id),
     t,
   );
+}
+/** Pauses a plan from today, or picks it up again (ranked list 7, 17 Dec): no target, pace, reminders or proposed
+ *  study while paused. Its exams, history and study logged are kept, and days gone by read as they did. */
+export function setPaused(id: string, on: boolean, t = todayNow()): Outcome {
+  const plans = current();
+  if (!plans.some((p) => p.id === id)) return refuse('That plan has gone');
+  const s = cfg().settings,
+    was = s.pausedPlans ?? [];
+  if (was.includes(id) === on) return done;
+  const paused = on ? [...was, id] : was.filter((x) => x !== id),
+    base = { ...s };
+  if (paused.length) base.pausedPlans = paused;
+  else delete base.pausedPlans;
+  const after = withStudyPlans(base, cleanStudyPlans(plans) ?? plans, t);
+  dated(() => {
+    cfg().settings = after;
+  });
+  save('cfg');
+  return done;
 }
 /** Adds an exam to a plan, or changes one (`examId`). The name may be empty: the exam is then shown by the plan's. */
 export function saveExam(planId: string, name: string, rawDate: string, examId?: string, t = todayNow()): Outcome {

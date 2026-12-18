@@ -16,7 +16,7 @@ import {
   plansOn,
 } from './studyplans.ts';
 import { range } from './studylog.ts';
-import { EXAM_DAY_FROM, timeline, weekStats } from './dated.ts';
+import { EXAM_DAY_FROM, pausedOn, timeline, weekStats } from './dated.ts';
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
 import { readDay } from './docs.ts';
@@ -118,19 +118,23 @@ export interface PlanCard {
   line: string;
   notPlanned: string;
   exams: ExamChip[];
+  /** Paused (ranked list 7): no target, pace or "not planned"; the card says "Paused". */
+  paused: boolean;
 }
 /** The Study tab's plan cards, as of now (`now` HH:MM today, so blocks already over count as not planned). */
 export function planCards(now: string, t = todayNow()): PlanCard[] {
   // The plans as today has them (a change dated later, from next week, is not shown yet).
   return plansOn(t).map((plan) => {
-    const progress = planProgress(plan.id, t, now, t);
+    const paused = pausedOn(t).includes(plan.id),
+      progress = paused ? null : planProgress(plan.id, t, now, t);
     return {
       plan,
       progress,
       fill: progress?.target ? Math.min(1, progress.done / progress.target) : 0,
-      line: progress ? progressText(progress) : '',
+      line: paused ? 'Paused' : progress ? progressText(progress) : '',
       notPlanned: progress ? notPlannedText(progress) : '',
       exams: examsToCome(plan, t),
+      paused,
     };
   });
 }

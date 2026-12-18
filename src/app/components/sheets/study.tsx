@@ -59,6 +59,7 @@ function Switch(p: { id: string; t: string; d?: string; on: boolean; flip: () =>
 export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
   const plans = studyPlans(),
     was = id ? plans.find((p) => p.id === id) : undefined,
+    paused = !!was && (cfg().settings.pausedPlans ?? []).includes(was.id),
     // A new plan starts weekly at 5 hours, in the first shade not taken.
     start: StudyPlan = was ?? {
       id: '',
@@ -174,9 +175,18 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
         ))}
       </div>
       {was ? (
-        <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyPlan(was.id)}>
-          Remove this plan
-        </button>
+        <>
+          {/* Ranked list 7 (17 Dec): a pause in place of removing it; its exams and history stay. */}
+          <button type="button" className="btn tonal self-start" onClick={() => A.pauseStudyPlan(was.id, !paused)}>
+            {paused ? 'Pick this plan up again' : 'Pause this plan'}
+          </button>
+          {paused ? null : (
+            <small>No target, pace or reminders while it’s paused. Its exams and history are kept.</small>
+          )}
+          <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyPlan(was.id)}>
+            Remove this plan
+          </button>
+        </>
       ) : null}
     </SheetPage>
   );

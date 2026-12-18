@@ -89,7 +89,7 @@ function Plans(): ReactNode {
               className="phead"
               aria-haspopup="dialog"
               data-opener={`plan-${c.plan.id}`}
-              aria-label={`${c.plan.name}, ${targetText(c.plan)}, edit plan`}
+              aria-label={`${c.plan.name}, ${c.paused ? 'paused' : targetText(c.plan)}, edit plan`}
               onClick={() => openSheet({ k: 'studyPlan', id: c.plan.id })}
             >
               <span className="pname">
@@ -97,7 +97,8 @@ function Plans(): ReactNode {
                 {c.plan.name}
               </span>
               <span className="ptgt num">
-                {targetText(c.plan)}
+                {/* Paused (ranked list 7): no target to show. */}
+                {c.paused ? 'Paused' : targetText(c.plan)}
                 {c.plan.exams.length ? '' : ' · no exam'}
               </span>
             </button>
@@ -129,7 +130,7 @@ function Plans(): ReactNode {
                   <li key={e.id}>
                     <b>{e.label}</b>
                     <small className="num">
-                      {[e.text, paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
+                      {[e.text, c.paused ? null : paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
                     </small>
                   </li>
                 ))}

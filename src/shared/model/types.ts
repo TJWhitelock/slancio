@@ -165,6 +165,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** Phase L5: the study plans (studyplans.ts), dated. Absent on plans from before (and null in the history for "not
    *  stored yet"): one plan is then worked out from studyMin, exam and examName. */
   studyPlans?: StudyPlan[] | null;
+  /** Ranked list 7 (17 Dec): the ids of study plans paused from the day this was saved (dated, as the plans are). A
+   *  paused plan has no target, pace or reminders and proposes no study; its history and exams are kept. */
+  pausedPlans?: string[];
   /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
   pom?: true;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from

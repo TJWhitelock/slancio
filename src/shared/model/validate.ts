@@ -354,6 +354,13 @@ export function cleanCfg(raw: unknown): Cfg {
   // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
   const plans = cleanStoredPlans(s.studyPlans);
   if (plans) st.studyPlans = plans;
+  // Paused study plans (17 Dec): ids of stored plans only, each once.
+  const paused =
+    Array.isArray(s.pausedPlans) && plans
+      ? [...new Set(s.pausedPlans)].filter((x) => typeof x === 'string' && plans.some((p) => p.id === x))
+      : [];
+  if (paused.length) st.pausedPlans = paused;
+  else delete st.pausedPlans;
   if (s.pom === true) st.pom = true;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);
