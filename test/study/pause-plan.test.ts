@@ -97,3 +97,27 @@ describe('pause review fixes', () => {
     expect(blocksFor(D(8)).extra.map((x) => x.id)).toEqual(['x2']);
   });
 });
+
+describe('a paused plan’s exam eases nothing (owner, 18 Dec)', () => {
+  it('leaves its exam out of the easing, while the exam is kept', async () => {
+    const { examDatesOn } = await import('../../src/app/lib/dated.ts');
+    const { examFortnight } = await import('../../src/app/lib/plan.ts');
+    const { spanish } = useTwoPlans();
+    const exam = D(17);
+    S.saveExam(spanish, 'Oral', exam, undefined, MON);
+    setNow(D(7));
+    S.setPaused(cfg().settings.studyPlans?.find((p) => p.id !== spanish)?.id ?? '', false, D(7));
+    cfg().settings.taper = true;
+    expect(examDatesOn(D(8))).toContain(exam);
+    expect(examFortnight(D(8))).toBe(9);
+    S.setPaused(spanish, true, D(7));
+    expect(examDatesOn(D(8))).not.toContain(exam);
+    expect(examFortnight(D(8))).toBeNull();
+    // Still an exam of the plan.
+    expect(
+      P.studyPlans()
+        .find((p) => p.id === spanish)
+        ?.exams.map((e) => e.date),
+    ).toEqual([exam]);
+  });
+});

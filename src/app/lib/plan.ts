@@ -272,7 +272,9 @@ const easing = (d: string): boolean => {
  *  day), or null outside them. The exam date is the day's own. */
 export function examFortnight(d: string): number | null {
   if (!easing(d)) return null;
-  const n = diffD(examOn(d).exam, d);
+  // The next exam that can ease (a paused plan's can't, owner 18 Dec): as examOn's next on or after the day.
+  const next = examDatesOn(d).find((x) => x >= d);
+  const n = next ? diffD(next, d) : -1;
   return n >= 0 && n <= 13 ? n : null;
 }
 /** A week eased for the exam: at least four of its days are in the exam fortnight (the overlap of the week with the

@@ -112,7 +112,8 @@ function examOfPlan(d: string): { exam: string; taper: boolean } {
   return { exam: nearestExam(studyPlansOf(s), d)?.exam.date ?? '', taper: s.taper };
 }
 /** Every exam date of every study plan on a date, in order (Phase L5), for the weeks eased for an exam (plan.ts
- *  taperWeek): frozen in the ledger, the one exam it kept. */
+ *  taperWeek): frozen in the ledger, the one exam it kept. A paused plan's exams ease nothing (ranked list 7, owner
+ *  18 Dec): they are left out, though they still show as exams. */
 export function examDatesOn(d: string): string[] {
   const f = ledgerExam(cfg(), d);
   if (f) {
@@ -126,7 +127,9 @@ export function examDatesOn(d: string): string[] {
     }
     return [...out].sort();
   }
-  return allExams(studyPlansOf(planOn(d).settings)).map((x) => x.exam.date);
+  const s = planOn(d).settings,
+    paused = s.pausedPlans ?? [];
+  return allExams(studyPlansOf(s).filter((p) => !paused.includes(p.id))).map((x) => x.exam.date);
 }
 /** What the exam that matters on a date is called, in the old wording's terms ('' for "Your exam"; studyplans.ts
  *  examTitle). Names show as they are now (the owner's rule; L5 r2 #1): the exam is found by its date in the day's
