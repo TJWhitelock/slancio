@@ -3,7 +3,17 @@
 // aim, gym or home, things to avoid); out comes a recommended split with a one-sentence reason, and every split as a
 // card. Deterministic: the same answers always give the same result (splits.ts splitForDays).
 // General guidance for healthy adults, not personal advice.
-import { EXERCISES, type Ex, GYM_ONLY, LIBRARY_IDS, type Length, libEx, type Level, type Place } from './library.ts';
+import {
+  EXERCISES,
+  type Equip,
+  type Ex,
+  GYM_ONLY,
+  LIBRARY_IDS,
+  type Length,
+  libEx,
+  type Level,
+  type Place,
+} from './library.ts';
 import {
   type BuildOpts,
   buildSplit,
@@ -30,6 +40,8 @@ export interface Answers {
   level: Level;
   aim: Aim;
   place: Place;
+  /** The kit wanted at the gym (owner, 18 Dec 23:08): free weights, machines, or a mix (the default). */
+  equip?: Equip;
   /** Words for things to avoid ("lunges", "overhead"), matched against exercise names. Lower case. */
   avoid: string[];
 }
@@ -139,6 +151,7 @@ export function cleanAnswers(raw: unknown): Answers {
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : DEFAULTS.aim,
     place: r.place === 'home' ? 'home' : 'gym',
+    ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
     avoid,
   };
 }
@@ -262,6 +275,13 @@ function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSpli
     : `${about} Building is slower than on three or more days.`;
 }
 
+/** The kit choices, in the order shown (owner, 18 Dec 23:08). */
+export const EQUIPS: readonly { v: Equip; l: string }[] = [
+  { v: 'free', l: 'Free weights' },
+  { v: 'machine', l: 'Machines' },
+  { v: 'mix', l: 'Mix' },
+];
+
 const LEVEL_WORDS: Record<Level, string> = {
   new: 'new to lifting',
   back: 'a gentler start',
@@ -375,7 +395,12 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
 }
 
 /** The builder's options from the answers. */
-const opts = (a: Answers): BuildOpts => ({ aim: a.aim, level: a.level, place: a.place });
+const opts = (a: Answers): BuildOpts => ({
+  aim: a.aim,
+  level: a.level,
+  place: a.place,
+  ...(a.equip ? { equip: a.equip } : {}),
+});
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */
 export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>): string {

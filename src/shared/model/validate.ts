@@ -1,6 +1,7 @@
 // Everything loaded from the server, this phone's storage, a backup or a setup file passes through here.
 // Each field is checked for type, length and range, and anything unexpected is dropped,
 // so a damaged or malicious file cannot put code or odd values into the app.
+import { EXERCISES } from './library.ts';
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
@@ -699,6 +700,15 @@ export function cleanDay(raw: unknown): Day {
         o.gym.s = gs;
         if (ge) o.gym.e = ge;
       }
+      // A day's own swaps and "Home workout today" (18 Dec): library ids only, at most 20.
+      const sw = asObject(g.swap),
+        swap: Record<string, string> = {};
+      for (const k of Object.keys(sw).slice(0, 20)) {
+        const to = sw[k];
+        if (cleanId(k) && typeof to === 'string' && to !== k && Object.hasOwn(EXERCISES, to)) swap[k] = to;
+      }
+      if (Object.keys(swap).length) o.gym.swap = swap;
+      if (g.home === true) o.gym.home = true;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {

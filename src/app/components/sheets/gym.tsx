@@ -16,6 +16,7 @@ import type { FoodTag } from '../../../shared/model/diet.ts';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone } from './parts.tsx';
 import { ChoiceField } from '../pickers.tsx';
+import { nextFree, plannedId, swapChoices } from '../../../shared/model/swaps.ts';
 import { gymBlockOn } from '../../views/train/Home.tsx';
 
 /** Switch today's session to another workout or the class, or have no workout today. Either loses the sets logged,
@@ -110,9 +111,22 @@ export function FinishSheet(): ReactNode {
  */
 export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
   const g = readDay(ui.date).gym,
-    e = g ? exFor(g.choice, ui.date).find((x) => x.id === id) : undefined,
-    [step, setStep] = useState<'' | 'tips' | 'cancel' | 'hurts'>('');
+    all = g ? exFor(g.choice, ui.date) : [],
+    e = all.find((x) => x.id === id),
+    [step, setStep] = useState<'' | 'tips' | 'cancel' | 'hurts' | 'swap'>(''),
+    [pick, setPick] = useState('');
   if (!g || !e) return <Gone />;
+  // Swaps (owner, 18 Dec 23:08): from the planned exercise, at the gym or at home as today is done.
+  const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items),
+    place = g.home || cfg().settings.progPlace === 'home' ? 'home' : 'gym',
+    ids = all.map((x) => x.id),
+    choices = swapChoices(
+      planned,
+      place,
+      ids.filter((x) => x !== e.id),
+    ).filter((x) => x.id !== e.id),
+    free = nextFree(e.id, place, ids),
+    planHome = cfg().settings.progPlace === 'home';
   const cue = meta(e).cue,
     warm = warmText(e, target(e, ui.date).w),
     on = ui.date === today(),
@@ -130,6 +144,23 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
             go('more', 'workouts');
           }}
         />
+        {on && choices.length ? (
+          <RowBtn title="Swap this exercise" meta={e.n} chevron onClick={() => setStep('swap')} />
+        ) : null}
+        {on && free && place === 'gym' ? (
+          <RowBtn
+            title="Equipment not free?"
+            meta={`Swap for ${free.n} today`}
+            onClick={() => A.swapToday(planned, free.id)}
+          />
+        ) : null}
+        {on && !planHome ? (
+          <RowBtn
+            title={g.home ? 'Back to the gym version' : 'Home workout today'}
+            meta={g.home ? undefined : 'Dumbbells and a bench, today only'}
+            onClick={() => A.homeToday(!g.home)}
+          />
+        ) : null}
         {on ? <RowBtn title="Swap workout" chevron onClick={() => openSheet({ k: 'changeSession' })} /> : null}
         {on ? (
           <RowBtn
@@ -144,6 +175,26 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
         ) : null}
         <RowBtn title="Cancel workout" bad onClick={() => (A.setsLogged() ? setStep('cancel') : A.train(''))} />
       </div>
+      <Step open={step === 'swap'} title={`Swap ${e.n}`} onBack={() => setStep('')}>
+        <ChoiceRows label={`Swap ${e.n} for`}>
+          {choices.map((x) => (
+            <RowBtn key={x.id} title={x.n} checked={pick === x.id} onClick={() => setPick(x.id)} />
+          ))}
+        </ChoiceRows>
+        <div className="btns">
+          <button type="button" className="btn sm" disabled={!pick} onClick={() => pick && A.swapToday(planned, pick)}>
+            Today only
+          </button>
+          <button
+            type="button"
+            className="btn tonal sm"
+            disabled={!pick}
+            onClick={() => pick && A.swapFromNow(planned, pick)}
+          >
+            From now on
+          </button>
+        </div>
+      </Step>
       <Step open={step === 'tips'} title="Form tips and warm-up" onBack={() => setStep('')}>
         {cue ? <p className="m0">{cue}</p> : null}
         {warm ? <p className="m0 num">{warm}</p> : null}

@@ -13,6 +13,8 @@ import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
+import type { Equip } from '../../../shared/model/library.ts';
+import { EQUIPS } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
 import { ChosenSplit, SplitPicker } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
@@ -166,6 +168,14 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             value={d.place ?? ''}
             onChange={(v) => set(reset({ place: v as F.Place }))}
           />
+          {d.place && d.place !== 'home' ? (
+            <ChoiceField
+              label="Equipment"
+              items={EQUIPS.map((x) => ({ v: x.v, l: x.l }))}
+              value={d.equip ?? 'mix'}
+              onChange={(v) => set(reset({ equip: v as Equip }))}
+            />
+          ) : null}
           <ChoiceField
             label="Experience"
             items={[

@@ -343,6 +343,10 @@ export interface GymLog {
    *  with a start; a finish before the start is past midnight. */
   s?: string;
   e?: string;
+  /** This day only (owner, 18 Dec 23:08): exercises swapped for another, by id (planned id → the one done), and
+   *  "Home workout today", the whole workout in its home version. The plan itself is unchanged. */
+  swap?: Record<string, string>;
+  home?: true;
 }
 export interface Mfp {
   kcal: number | null;
