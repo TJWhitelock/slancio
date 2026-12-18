@@ -19,7 +19,8 @@ import { done, refuse, type Outcome } from './outcome.ts';
 
 /** What a change says when the goals were saved by a newer version of the app: they are never saved over. */
 export const READ_ONLY = 'Your goals were saved by a newer version of Slancio. Update the app to change them.';
-const COACH_READ_ONLY = 'Your trainer’s notes were saved by a newer version of Slancio. Update the app to change them.';
+export const COACH_READ_ONLY =
+  'Your trainer’s notes were saved by a newer version of Slancio. Update the app to change them.';
 
 /**
  * Moves a plan from before Phase K over to goals, once: training and eating ongoing, study dated to a coming exam, the

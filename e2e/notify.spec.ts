@@ -394,8 +394,13 @@ test('the main switch: off hides the sections and is kept; on brings the choices
     await expect(page.getByRole('heading', { level: 2, name: h, exact: true })).toBeVisible();
   await page.getByRole('switch', { name: 'Today’s plan' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
-  await expect(page.locator('.ntfpage small')).toHaveCount(0);
-  await expect(page.getByText(/busy day|Quiet|arrive late|Discreet/)).toHaveCount(0);
+  // Quiet hours say tonight's times and what doesn't come then (ranked list 4, 17 Dec); the reminders themselves stay
+  // one line each, apart from the one note beside a time inside quiet hours.
+  await expect(page.getByRole('heading', { level: 2, name: 'Quiet hours', exact: true })).toBeVisible();
+  await expect(
+    page.locator('.ntfpage section.sgroup:not([aria-labelledby="ntf-quiet"]) small:not(.ntfnote small)'),
+  ).toHaveCount(0);
+  await expect(page.getByText(/busy day|arrive late|Discreet/)).toHaveCount(0);
   // Off: sent to the server, said, the sections go, and it's kept after a reload.
   const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
   await main.click();
@@ -449,7 +454,10 @@ test('the offer on an iPhone not on the Home Screen: Show me how opens the steps
 
 // Phase 3.4 (16 Dec): the evening check-in starts 90 minutes before the Planner's bedtime. (Quiet hours still keep
 // Friends and the evening check-in quiet at night; the page no longer says so: owner, 17 Dec.)
-test('the evening check-in starts 90 minutes before bed', async ({ browser, baseURL }) => {
+test('the evening check-in starts 90 minutes before bed, and quiet hours are shown with a note for a time in them', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'notifyquiet@example.com');
   await page.addInitScript(fakePush, 'granted');
@@ -459,7 +467,18 @@ test('the evening check-in starts 90 minutes before bed', async ({ browser, base
   await reminders(page);
   await page.getByRole('switch', { name: 'Anything left to tick' }).click();
   await expect(timeField(page, 'Anything left to tick time', '21:00')).toBeVisible();
-  await expect(page.getByText(/quiet hours/i)).toHaveCount(0);
+  // Ranked list 4 (17 Dec): tonight's quiet hours, from an hour before bed to waking, and no note while 21:00 is before
+  // them.
+  const quiet = page.getByRole('region', { name: 'Quiet hours' });
+  await expect(quiet).toContainText('Tonight 21:30 – 07:00');
+  await expect(quiet).toContainText('Times you set yourself still come.');
+  await expect(page.getByText(/^In quiet hours/)).toHaveCount(0);
+  // A time in them: the evening check-in waits, so it says when to pick it before; a time you chose still comes.
+  await pickTime(page, 'Anything left to tick time', '22:00');
+  await expect(page.getByText('In quiet hours, so it won’t come. Pick a time before 21:30.')).toBeVisible();
+  await page.getByRole('switch', { name: 'Today’s plan' }).click();
+  await pickTime(page, 'Today’s plan time', '06:30');
+  await expect(page.getByText('In quiet hours. It still comes.')).toBeVisible();
   await page.context().close();
 });
 

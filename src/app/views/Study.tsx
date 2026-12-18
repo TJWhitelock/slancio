@@ -6,6 +6,7 @@ import { addD, dayFull, dayName, dow, fmtD, hm, today, wkStart } from '../../sha
 import { MAX_PLANS } from '../../shared/model/studyplans.ts';
 import { bySubject, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
+import { taperOffer } from '../lib/taperoffer.ts';
 import { shortHm } from '../lib/words.ts';
 import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
@@ -69,8 +70,8 @@ function Plans(): ReactNode {
   const t = today(),
     now = clockAt(Date.now()),
     cards = planCards(now),
-    // A week eased for an exam (taper): the time a gym session gave back goes to that exam's plan (it is in its
-    // target already); said once here.
+    // A week eased for an exam before FREED_STUDY_UNTIL (dated.ts): the time a gym session gave back went to that
+    // exam's plan (it is in its target already); said once here. From then on nothing is added (ranked list 1).
     freed = cards.some((c) => c.exams.length) ? freedStudy(t) : 0;
   return (
     <section className="tsec" aria-labelledby="pl-h">
@@ -150,7 +151,36 @@ function Plans(): ReactNode {
       {freed > 0 ? (
         <small className="foot num">{shortHm(freed)} more study this week, with one gym session fewer.</small>
       ) : null}
+      <TaperOfferCard />
     </section>
+  );
+}
+
+/** The exam taper's question (ranked list 1, 17 Dec): asked once for each exam coming up, under the plans, never
+ *  applied by itself. A plan that already eases is asked whether to keep it. */
+function TaperOfferCard(): ReactNode {
+  const o = taperOffer();
+  if (!o) return null;
+  return (
+    <div className="callout" role="group" aria-labelledby="st-taper">
+      <b id="st-taper">Ease training before the exam?</b>
+      <small className="num">
+        {o.label} · {fmtD(o.date)}
+      </small>
+      <p>
+        For the last 2 weeks: one gym session fewer a week and a set fewer of each, same weights. Nothing extra goes to
+        study.{o.many ? ' This covers all your exams.' : ''}
+        {o.on ? ' Easing is on at the moment.' : ''}
+      </p>
+      <div className="btns">
+        <button type="button" className="btn sm" onClick={() => A.answerTaper(o, true)}>
+          {o.on ? 'Keep easing' : 'Ease'}
+        </button>
+        <button type="button" className="btn sm tonal" onClick={() => A.answerTaper(o, false)}>
+          {o.on ? 'Train as normal' : 'Keep as it is'}
+        </button>
+      </div>
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@
 // offer card shows. Made-up plan only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
-import { DAYS_AHEAD, eveningStart, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
+import { DAYS_AHEAD, eveningStart, inQuiet, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
 import { needsSend } from '../../src/app/lib/notify.ts';
 import { showRemindOffer } from '../../src/app/lib/remindoffer.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -159,6 +159,20 @@ describe('quiet hours', () => {
 });
 
 // Phase 3.3 (16 Dec): a weigh-in day not yet weighed is sent as 'g', so the morning reminder can say so.
+describe('a time in quiet hours (ranked list 4, 17 Dec)', () => {
+  it('counts across midnight, from the start up to waking (not including it)', () => {
+    const q = { from: '2026-11-16T21:30', until: '2026-11-17T07:00' };
+    for (const t of ['21:30', '23:59', '00:00', '06:59']) expect(inQuiet(t, q), t).toBe(true);
+    for (const t of ['21:29', '07:00', '12:00']) expect(inQuiet(t, q), t).toBe(false);
+  });
+  it('and a night that starts after midnight', () => {
+    const q = { from: '2026-11-17T00:30', until: '2026-11-17T08:00' };
+    expect(inQuiet('00:30', q)).toBe(true);
+    expect(inQuiet('23:00', q)).toBe(false);
+    expect(inQuiet('08:00', q)).toBe(false);
+  });
+});
+
 describe('weigh-in days', () => {
   it('the plan’s weigh-in days (Mon, Wed, Fri), not once weighed, not on a day off, not with weight off', () => {
     useDocs();
