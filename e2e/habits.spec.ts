@@ -39,9 +39,8 @@ test('add a counted habit, log it on Today, change it, and remove it with Undo',
   await expect(sheet.getByLabel('Goal a day')).toHaveCount(0);
   await sheet.getByLabel('Name').fill('Glasses of water');
   await sheet.getByRole('radio', { name: 'Count' }).click();
-  // It starts from a suggested goal; a blank one is explained.
-  await expect(sheet.getByLabel('Goal a day')).toHaveValue('8');
-  await sheet.getByLabel('Goal a day').fill('');
+  // Nothing is filled in (ranked list 8, 17 Dec: nothing assumed); a blank goal is explained.
+  await expect(sheet.getByLabel('Goal a day')).toHaveValue('');
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Set a goal between 1 and 10,000');
   await sheet.getByLabel('Goal a day').fill('8');
@@ -107,10 +106,16 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   await habitsPage(page);
   await page.getByRole('button', { name: 'Add a habit' }).click();
   const sheet = page.locator('#sheet');
-  // Starting from Read fills the name and minutes, which can still be changed.
+  // Starting from Read fills the name and arrives as a tick, with no minutes assumed (ranked list 8, 17 Dec).
   await sheet.getByRole('radio', { name: 'Read' }).click();
   await expect(sheet.getByLabel('Name')).toHaveValue('Read');
-  await expect(sheet.getByLabel('Goal a day (minutes)')).toHaveValue('20');
+  await expect(sheet.getByRole('radio', { name: 'Tick' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByLabel('Goal a day (minutes)')).toHaveCount(0);
+  // Steps opens blank, with a helper line.
+  await sheet.getByRole('radio', { name: 'Steps' }).click();
+  await expect(sheet.getByLabel('Goal a day')).toHaveValue('');
+  await expect(sheet.getByText('Your usual day plus 500 to 1,000 is a good start.')).toBeVisible();
+  await sheet.getByRole('radio', { name: 'Read' }).click();
   await sheet.getByRole('radio', { name: 'Times a week' }).click();
   await sheet.getByRole('radiogroup', { name: 'Times a week' }).getByRole('radio', { name: '3' }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
@@ -128,7 +133,9 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   await sheet.getByRole('radio', { name: 'Times a week' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await toTab(page, 'Today');
-  await expect(page.getByLabel(/^Read, minutes/)).toBeVisible();
-  await expect(page.locator('li.row', { has: page.getByLabel(/^Read, minutes/) })).toContainText('0 of 3 this week');
+  // A tick on Today, with how the week is going.
+  await expect(page.locator('li.row').filter({ hasText: /^Read/ }).filter({ hasText: '0 of 3 this week' })).toHaveCount(
+    1,
+  );
   await page.context().close();
 });
