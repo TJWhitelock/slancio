@@ -1,6 +1,7 @@
 // Phase L5 (screens): the study plans' sheets. A plan (its name, shade and DAILY or WEEKLY target), one of its exams,
 // "Log time" (study already done, with when it started) and the study timer's "···". Every plan change applies from
 // today (the owner's rule: the past never changes), with Undo.
+import { loadNotes } from '../../lib/loadnotes.ts';
 import { useState, type ReactNode } from 'react';
 import { DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
 import { MAX_EXAMS, type StudyPlan } from '../../../shared/model/studyplans.ts';
@@ -159,6 +160,19 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
       ) : (
         <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} />
       )}
+      {/* Ranked list 5 (17 Dec): facts about the load, never a block; the plan saves whatever they say. */}
+      <div className="loadnotes" aria-live="polite">
+        {loadNotes({
+          planId: was?.id ?? null,
+          weekMins: daily ? dayMins.reduce((n, m) => n + m, 0) : Math.round(hours * 60),
+          dayMins: daily ? dayMins : null,
+        }).map((n, i) => (
+          // Keyed by place, so a note survives typing; read out through the one polite region around them (review).
+          <p key={i} className={`callout${n.k === 'warn' ? ' warn' : ''}`}>
+            {n.text}
+          </p>
+        ))}
+      </div>
       {was ? (
         <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyPlan(was.id)}>
           Remove this plan

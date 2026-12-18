@@ -1,5 +1,6 @@
 // First run phase 1 (15 Dec): the set-up flow after About you, one area per screen (lib/flow.ts), then the last look.
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
+import { loadNotes } from '../../lib/loadnotes.ts';
 import { unitsNow } from '../../lib/units.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
@@ -474,6 +475,20 @@ function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void
           <DayPicker label="Days you study" value={d.days} onChange={(v) => set({ ...d, days: v })} />
         </>
       ) : null}
+      {/* Ranked list 5 (17 Dec): the weekly load note, never a block (work comes later, in Your week). */}
+      <div className="loadnotes" aria-live="polite">
+        {loadNotes({
+          planId: null,
+          weekMins: d.target === 'daily' ? (d.mins ?? 0) * d.days.length : Math.round((d.hours ?? 0) * 60),
+          dayMins: null,
+          alone: true,
+        }).map((n, i) => (
+          // Keyed by place, so a note survives typing; read out through the one polite region around them (review).
+          <p key={i} className={`callout${n.k === 'warn' ? ' warn' : ''}`}>
+            {n.text}
+          </p>
+        ))}
+      </div>
       <Part title="Exam (optional)">
         <div className="fieldstack">
           <Input
