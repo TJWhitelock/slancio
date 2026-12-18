@@ -8,7 +8,7 @@ import { answers } from '../../lib/coaching.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { Choices } from './parts.tsx';
-import { GluteSwitch, SplitFacts } from '../setup/SplitPicker.tsx';
+import { SplitFacts } from '../setup/SplitPicker.tsx';
 import type { Level, Place } from '../../../shared/model/programmes.ts';
 import {
   cleanAnswers,
@@ -77,8 +77,7 @@ function Q({ label, children }: { label: string; children: ReactNode }): ReactNo
 /** The five questions: days, experience, aim, gym or home, and things to avoid. (Phase K asked how long a session too;
  *  since Phase L4 the prebuilt splits set their own length, so the card says it instead.) */
 export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => void }): ReactNode {
-  const put = (p: Partial<Answers>): void => set(cleanAnswers({ ...a, ...p })),
-    pick = recommend(a).pick;
+  const put = (p: Partial<Answers>): void => set(cleanAnswers({ ...a, ...p }));
   return (
     <>
       <Q label="Days a week you can train">
@@ -99,11 +98,6 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
       <Q label="Where you train">
         <Choices label="Where you train" items={PLACES} value={a.place} onPick={(place) => put({ place })} />
       </Q>
-      {pick !== 'own' ? (
-        <div className="list">
-          <GluteSwitch a={a} id={pick} flip={() => put({ glutes: !a.glutes })} />
-        </div>
-      ) : null}
       <fieldset className="q avoid">
         <legend className="ql">Anything to avoid</legend>
         <div className="list">

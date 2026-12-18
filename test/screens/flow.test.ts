@@ -116,21 +116,6 @@ describe('Exercise', () => {
     expect(cfg().settings.show.steps).toBe(false);
     expect(F.flowAt()).toBe('diet');
   });
-  it('Extra glute work: saved with the split as plan version 2, the hip thrust in its workouts, and in the answers', () => {
-    const d = {
-      ...F.exDraft(),
-      lifts: 2,
-      place: 'gym' as const,
-      level: 'some' as const,
-      aim: 'general' as const,
-      glutes: true,
-      split: 'fb2' as const,
-    };
-    expect(F.saveArea('exercise', d)).toBeNull();
-    expect(cfg().exercise).toMatchObject({ v: 2, split: { id: 'fb2', glutes: true } });
-    expect(Object.values(cfg().workouts).some((w) => w.items.some((e) => e.id === 'hipthrust'))).toBe(true);
-    expect((cfg().trainer as { glutes?: boolean } | undefined)?.glutes).toBe(true);
-  });
   it('Full body 1 from set-up is saved as plan version 2', () => {
     const d = { ...F.exDraft(), lifts: 1, place: 'gym' as const, level: 'some' as const, aim: 'general' as const };
     d.split = F.suggested(d);

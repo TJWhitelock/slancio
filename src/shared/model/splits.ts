@@ -540,8 +540,6 @@ export interface BuildOpts {
   place?: Place;
   /** Minutes a session, when known: accessories come off the end until it fits (at least four exercises stay). */
   length?: number;
-  /** "Extra glute work" (16 Dec): a hip thrust in each session that already trains the legs hard. */
-  glutes?: boolean;
 }
 /** A session's workout: library names and weight steps, sets, reps and rest from each exercise's job. */
 export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
@@ -578,47 +576,6 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
 }
 
 type Tuned = Exercise & { role?: Role };
-const GLUTE_LIFTS = new Set(['hipthrust', 'dbhipthrust', 'bhipthrust', 'slhipthrust']);
-/**
- * "Extra glute work" (splits review C, 16 Dec: a switch on any split, not an aim of its own): more glute sets, a set at
- * a time, until the glutes reach the level's cap. A set more on a hip thrust that is there already, else a hip thrust
- * (2 sets) in a session that already has a heavy legs lift, after the bigger lifts; only those sessions, so the legs days
- * (and the cardio rules that read them) stay as they were. Only ever adds, and never takes any muscle past the cap, an
- * exercise past its most sets or a session past 20: where the split already gives the glutes about the most for the
- * level, nothing changes (the switch says so).
- */
-function addGlutes(workouts: Record<string, Workout>, order: string[], perWeek: number, o: BuildOpts): void {
-  const level = o.level ?? 'some',
-    band = SET_BANDS[level],
-    keys = [...new Set(order)],
-    week = (): Record<Muscle, number> => weeklySets(workouts, order, perWeek),
-    fits = (): boolean => MUSCLES.every((m) => week()[m] <= band.cap),
-    sessionSets = (w: Workout): number => w.items.reduce((n, e) => n + e.sets, 0);
-  for (let guard = 0; guard < 40; guard++) {
-    let done = false;
-    for (const k of keys) {
-      const w = workouts[k];
-      if (done || !w || !heavyLegs(w.items) || sessionSets(w) >= SESSION_SET_CAP) continue;
-      const there = w.items.find((x) => GLUTE_LIFTS.has(x.id));
-      if (there) {
-        if (there.sets >= band.perExercise) continue;
-        there.sets++;
-        if (fits()) done = true;
-        else there.sets--;
-        continue;
-      }
-      if (sessionSets(w) + 2 > SESSION_SET_CAP) continue;
-      const add = sessionWorkout(S(k, w.name, !!w.lower, [['hipthrust', 'hyp', 2]]), o).items[0];
-      if (!add) continue;
-      const firstAcc = (w.items as Tuned[]).findIndex((x) => x.role === 'acc'),
-        at = firstAcc < 0 ? w.items.length : firstAcc;
-      w.items.splice(at, 0, add);
-      if (fits()) done = true;
-      else w.items.splice(at, 1);
-    }
-    if (!done) break;
-  }
-}
 /**
  * The split's weekly sets, tuned to the person (Agreed rules "Sets per muscle a week"; 16 Dec): new lifters 2 sets an
  * exercise; others raised a set at a time towards their level's aim (main and muscle-building lifts first, at most
@@ -636,8 +593,6 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
     // Each workout's share of the week: done perWeek ÷ workouts times.
     each = perWeek / Math.max(1, order.length);
   if (level === 'new') for (const k of order) for (const e of items(k)) e.sets = Math.min(e.sets, band.perExercise);
-  // Before the other muscles are raised, so a session's 20 sets leave room for it.
-  if (o.glutes) addGlutes(workouts, order, perWeek, o);
   if (level !== 'new')
     for (let guard = 0; guard < 200; guard++) {
       const w = week(),

@@ -157,8 +157,6 @@ export interface ExDraft {
   level: Answers['level'] | null;
   /** What the person wants from lifting (16 Dec: asked in set-up, as Train asks it): it sets reps and weekly sets. */
   aim?: Answers['aim'] | null;
-  /** "Extra glute work" (16 Dec): off unless switched on. */
-  glutes?: boolean;
   split: SplitKey | 'own' | null;
   steps: 'yes' | 'no' | null;
   stepGoal: number | null;
@@ -304,7 +302,6 @@ export const trainerOf = (d: ExDraft): Answers =>
     days: d.lifts ?? 3,
     level: d.level ?? 'some',
     ...(d.aim ? { aim: d.aim } : {}),
-    glutes: d.glutes === true,
     // "Both" trains with the gym's equipment (the home versions are a swap away on each exercise).
     place: d.place === 'home' ? 'home' : 'gym',
   });
@@ -384,7 +381,7 @@ function saveExercise(d: ExDraft): Outcome {
   if (d.split !== 'own' || !split) return o;
   // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
   // Exercise (the own-split editor always starts from a ready-made split).
-  const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place, glutes: tr.glutes === true });
+  const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place });
   return exCh.chooseSplit({ id: 'own', own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) } });
 }
 

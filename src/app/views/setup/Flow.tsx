@@ -14,7 +14,7 @@ import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
 import * as F from '../../lib/flow.ts';
-import { GluteSwitch, SplitPicker } from './SplitPicker.tsx';
+import { SplitPicker } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
@@ -84,9 +84,7 @@ const CARDIO_ACTS: { v: Activity; l: string }[] = [
 ];
 
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
-  const choices = F.splitChoices(d),
-    // The switch's fact is for the split chosen, or the one "I'll build my own" starts from.
-    gluteFor = d.split && d.split !== 'own' ? d.split : choices[0];
+  const choices = F.splitChoices(d);
   return (
     <>
       <Grp title="Training">
@@ -131,14 +129,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
         />
       </Grp>
       {d.lifts && d.place && d.level && d.aim ? (
-        <>
-          <SplitPicker a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
-          {gluteFor ? (
-            <div className="list group">
-              <GluteSwitch a={F.trainerOf(d)} id={gluteFor} flip={() => set({ ...d, glutes: !d.glutes })} />
-            </div>
-          ) : null}
-        </>
+        <SplitPicker a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
       ) : null}
       <Grp title="Steps">
         <Seg

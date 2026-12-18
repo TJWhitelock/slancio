@@ -6,8 +6,7 @@
 import { type ReactNode, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
-import { type Answers, gluteSets, recommend, type SplitCard, weeklySetsLine } from '../../lib/trainer.ts';
-import { Switch } from '../settings/parts.tsx';
+import { type Answers, recommend, type SplitCard, weeklySetsLine } from '../../lib/trainer.ts';
 
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 /** Which session falls on each weekday in the first week, for the strip ("A", "Pu"). Shown to the eye only. */
@@ -175,23 +174,5 @@ export function SplitPicker(p: {
         })}
       </div>
     </div>
-  );
-}
-
-/**
- * "Extra glute work" (splits review C, 16 Dec): a switch on any split, not an aim. Its line is the fact for the split in
- * question: the glutes' hard sets a week, and when the switch can't add any (the split already gives them about the
- * most for the level, or its sessions are full), that too.
- */
-export function GluteSwitch({ a, id, flip }: { a: Answers; id: SplitKey; flip: () => void }): ReactNode {
-  const g = gluteSets(id, a);
-  return (
-    <Switch
-      id="glutes"
-      title="Extra glute work"
-      sub={`Glutes: about ${g.sets} hard sets a week${g.adds ? '' : '. No room for more at your level'}`}
-      on={a.glutes === true}
-      flip={flip}
-    />
   );
 }

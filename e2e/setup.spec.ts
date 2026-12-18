@@ -415,12 +415,8 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await expect(page.locator('#spfacts-ppl3')).toBeFocused();
   await expect(yours).toContainText('Pushing muscles one day, pulling the next, then legs.');
   await pick('Your workouts', /^Push, pull, legs/);
-  // Extra glute work: off, with the glutes' weekly sets for the split chosen.
-  const glutes = page.getByRole('switch', { name: 'Extra glute work' });
-  await expect(glutes).toHaveAttribute('aria-checked', 'false');
-  await expect(glutes).toHaveAccessibleDescription(/^Glutes: about \d+ hard sets a week/);
-  await glutes.click();
-  await expect(glutes).toHaveAttribute('aria-checked', 'true');
+  // Extra glute work was removed (18 Dec).
+  await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
   await pick('Track a daily step goal?', 'Not now');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Nutrition: the calculator in feet and inches, stone and pounds.

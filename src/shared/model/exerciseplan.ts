@@ -101,8 +101,6 @@ export interface SplitSpec {
   /** The weekdays, in session order; the split's usual ones when left out. */
   weekdays?: number[];
   cadence?: Cadence;
-  /** "Extra glute work"; left out, as it was. */
-  glutes?: boolean;
   /** For "own": the split as edited. Without it, "own" starts from the split chosen before (or Full body 3). */
   own?: OwnSplit;
 }
@@ -116,9 +114,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
   return store(cfg, today, (p, next) => {
     const aim = spec.aim ?? p.split?.aim ?? 'general',
       level = spec.level ?? p.split?.level ?? 'some',
-      place = spec.place ?? p.split?.place ?? 'gym',
-      // Your own split's workouts are the person's own, so it never carries the switch.
-      glutes = spec.id !== 'own' && (spec.glutes ?? p.split?.glutes === true);
+      place = spec.place ?? p.split?.place ?? 'gym';
     let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
     if (spec.id === 'own') {
       const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
@@ -130,7 +126,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       // As many weekdays as days: the usual ones of the prebuilt split for that many days (r1 #3).
       built = { ...w, weekdays: [...(SPLITS[splitForDays(w.lifts)]?.weekdays ?? [])].slice(0, w.lifts) };
     } else {
-      const b = buildSplit(spec.id, { aim, level, place, glutes });
+      const b = buildSplit(spec.id, { aim, level, place });
       if (!b) return 'That split is not available.';
       built = b;
     }
@@ -156,7 +152,6 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
-      ...(glutes ? { glutes: true as const } : {}),
     } satisfies SplitChoice;
     putWorkouts(next, built, place);
     return null;
