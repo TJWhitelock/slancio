@@ -43,17 +43,28 @@ export interface Frame {
   bed: number;
   work: Span[];
   meals: Record<MainMeal, MealWindow>;
+  /** The wind-down before bed, in minutes (from WIND_FROM; a day before it has none, and keeps the old rule). */
+  wind?: number;
 }
 /** Why a planned time doesn't fit. */
-export type Clash = 'work' | 'sleep' | 'meal' | 'overlap';
+export type Clash = 'work' | 'sleep' | 'winddown' | 'meal' | 'overlap';
 export const CLASH_TEXT: Record<Clash, string> = {
   work: 'Clashes with work',
   sleep: 'Outside your day',
+  winddown: 'In wind-down',
   meal: 'Too close to a meal',
   overlap: 'Clashes with something else',
 };
 /** How long after a meal a hard session should wait (the owner's example: not the gym straight after lunch). */
 export const HARD_GAP = 60;
+/** The wind-down (ranked list 3, 17 Dec; the sleep research's 60 minutes, NHS: relax for at least an hour before bed):
+ *  the Planner proposes nothing in it, and something planned there says so, with a free time to move to. */
+export const WIND_DOWN = 60;
+/** A session the Planner places for you ends this long before bed, where the day allows (the sleep research). */
+export const PLACED_HARD_GAP = 120;
+/** The first day with a wind-down. Days before keep the old rule (a hard session ends an hour before bed, anything else
+ *  may run up to it), so no week gone by reads differently. */
+export const WIND_FROM = '2026-12-18';
 /** Steps the Planner looks for a free time in. */
 const STEP = 15;
 
@@ -84,8 +95,12 @@ export function clashOf(
   o: { exercise: boolean; hard: boolean },
 ): Clash | null {
   if (f.work.some((w) => overlaps(x, w))) return 'work';
-  // A hard session ends at least an hour before bedtime (a common approach, so sleep isn't pushed back).
-  if (x.s < f.wake || x.e > f.bed - (o.hard ? HARD_GAP : 0)) return 'sleep';
+  if (f.wind) {
+    if (x.s < f.wake || x.e > f.bed) return 'sleep';
+    // Nothing in the wind-down. A hard session you place later than 2 hours before bed gets no note (the research).
+    if (x.e > f.bed - f.wind) return 'winddown';
+  } else if (x.s < f.wake || x.e > f.bed - (o.hard ? HARD_GAP : 0)) return 'sleep';
+  // Before WIND_FROM: a hard session ends at least an hour before bedtime, anything else may run up to it.
   if (o.exercise && mealClash(x, f, o.hard)) return 'meal';
   if (others.some((y) => overlaps(x, y))) return 'overlap';
   return null;
@@ -97,9 +112,21 @@ export function freeSlot(
   others: readonly Span[],
   o: { exercise: boolean; hard: boolean; near: number },
 ): Span | null {
+  // A hard session the Planner places ends 2 hours before bed where the day allows (from WIND_FROM).
+  return (
+    (f.wind && o.hard ? slotBy(len, f, others, o, f.bed - PLACED_HARD_GAP) : null) ?? slotBy(len, f, others, o, f.bed)
+  );
+}
+function slotBy(
+  len: number,
+  f: Frame,
+  others: readonly Span[],
+  o: { exercise: boolean; hard: boolean; near: number },
+  end: number,
+): Span | null {
   let best: Span | null = null;
   const first = Math.ceil(f.wake / STEP) * STEP;
-  for (let s = first; s + len <= f.bed; s += STEP) {
+  for (let s = first; s + len <= end; s += STEP) {
     const x = { s, e: s + len };
     if (clashOf(x, f, others, o)) continue;
     if (!best || Math.abs(s - o.near) < Math.abs(best.s - o.near)) best = x;
@@ -130,7 +157,13 @@ export function frameOf(d: string): Frame {
       .map((b) => spanOf(b.s, b.e))
       .filter((x) => x.e > 1440)
       .map((x) => ({ s: 0, e: x.e - 1440 }));
-  return { wake: w, bed, work: [...work, ...tail], meals: windowsFor(planOn(d), base) };
+  return {
+    wake: w,
+    bed,
+    work: [...work, ...tail],
+    meals: windowsFor(planOn(d), base),
+    ...(d >= WIND_FROM ? { wind: WIND_DOWN } : {}),
+  };
 }
 
 /** Something the Planner places on a day: a gym or study block, something added to the day, or a cardio session. */
