@@ -144,3 +144,27 @@ export async function logFood(page: Page, which: 'Tick it’s done' | 'Track mac
     .getByRole('radio', { name: new RegExp(`^${esc(which)}`) })
     .click();
 }
+/** Adds a study subject in set-up (owner, 18 Dec): its sheet, what it is, a target by Day, Week or Month on the
+ *  wheels, the days for a daily one, and an exam date if given; then Add. */
+export async function addSubject(
+  page: Page,
+  name: string,
+  target: 'Day' | 'Week' | 'Month',
+  h: number,
+  m: number,
+  o: { days?: 'Every day' | 'Weekdays' | 'Weekends'; exam?: string } = {},
+): Promise<void> {
+  await page.getByRole('button', { name: /^\+ Add (a|another) subject$/ }).click();
+  const sub = page.locator('#sheet');
+  await sub.getByLabel('What are you studying?').fill(name);
+  await sub.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: target }).click();
+  await pickDuration(page, `Time a ${target.toLowerCase()}`, h, m);
+  if (target === 'Day')
+    await sub
+      .getByRole('radiogroup', { name: 'Days you study' })
+      .getByRole('radio', { name: o.days ?? 'Every day' })
+      .click();
+  if (o.exam) await pickDate(page, 'Exam date (optional)', o.exam);
+  await sub.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sub).toHaveCount(0);
+}

@@ -33,6 +33,7 @@ import {
   usePageSheet,
 } from '../../components/pickers.tsx';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
+import { Minus, Plus } from '../../components/icons.tsx';
 import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
 import { DN } from '../../../shared/model/dates.ts';
 import { ageFrom } from '../../lib/born.ts';
@@ -868,13 +869,58 @@ function LastLook(): ReactNode {
   );
 }
 
+/** A number with minus and plus (44px each), for a suggested amount the person can change. */
+function Stepper(p: {
+  label: string;
+  value: number;
+  step: number;
+  min: number;
+  max: number;
+  show?: (n: number) => string;
+  onChange: (n: number) => void;
+}): ReactNode {
+  const show = p.show ?? ((n: number) => n.toLocaleString('en-GB'));
+  return (
+    <div className="f stepper">
+      <span className="flab" id={`st-${p.label}`}>
+        {p.label}
+      </span>
+      <div className="stepbtns" role="group" aria-labelledby={`st-${p.label}`}>
+        <button
+          type="button"
+          className="iconbtn"
+          aria-label={`Fewer, ${p.label.toLowerCase()}`}
+          disabled={p.value - p.step < p.min}
+          onClick={() => p.onChange(Math.max(p.min, p.value - p.step))}
+        >
+          <Minus />
+        </button>
+        <output className="num" aria-live="polite">
+          {show(p.value)}
+        </output>
+        <button
+          type="button"
+          className="iconbtn"
+          aria-label={`More, ${p.label.toLowerCase()}`}
+          disabled={p.value + p.step > p.max}
+          onClick={() => p.onChange(Math.min(p.max, p.value + p.step))}
+        >
+          <Plus />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Habits (owner, 17 Dec), for everyone, before the last look: nothing picked, "One to three is a good start", nothing
- * pre-filled. A pick opens its goal (Steps and Water, optional) and "When will you do it?" (optional). Not now skips.
+ * Habits (owner, 17 Dec; reworked 18 Dec), for everyone, before the last look: nothing picked, "One to three is a good
+ * start". A pick shows its suggestion, ready to change: Steps from a usual day (plus 1,000, never above the ceilings),
+ * Water from sex (6 or 8 glasses), Read and Meditate as minutes on the wheels. No time of day.
  */
 function HabitsStep(): ReactNode {
   const last = F.flowAreas().at(-1),
     offered = F.habitsOffered(),
+    age = cfg().settings.born ? ageFrom(cfg().settings.born ?? '', today()) : null,
     [picks, setPicks] = useState<F.HabitPick[]>([]),
     [err, setErr] = useState<string | null>(null),
     put = (p: F.HabitPick): void => {
@@ -920,9 +966,10 @@ function HabitsStep(): ReactNode {
               aria-pressed={on}
               onClick={() => {
                 setErr(null);
-                setPicks((all) => (on ? all.filter((p) => p.name !== h) : [...all, { name: h, goal: null, when: '' }]));
+                setPicks((all) => (on ? all.filter((p) => p.name !== h) : [...all, F.habitPick(h)]));
               }}
             >
+              {on ? <span aria-hidden="true">✓ </span> : null}
               {h}
             </button>
           );
@@ -930,25 +977,47 @@ function HabitsStep(): ReactNode {
       </div>
       {picks.map((p) => (
         <Grp key={p.name} title={p.name}>
-          {F.habitCounts(p.name) ? (
-            <Num
-              label={p.name === 'Steps' ? 'Steps a day (optional)' : 'Glasses a day (optional)'}
-              value={p.goal ?? 0}
-              blank
-              max={10000}
-              onChange={(v) => put({ ...p, goal: v > 0 ? Math.round(v) : null })}
-            />
-          ) : null}
           {p.name === 'Steps' ? (
-            <small className="fhelp">A common start: your usual day plus 500 to 1,000.</small>
-          ) : null}
-          <Input
-            label="When will you do it? (optional)"
-            value={p.when}
-            onChange={(v) => put({ ...p, when: v })}
-            max={60}
-            placeholder={p.name === 'Stretch' ? 'e.g. after brushing teeth' : p.name === 'Read' ? 'e.g. in bed' : ''}
-          />
+            <>
+              <Seg
+                label="A usual day for you"
+                wrap
+                items={F.USUAL_STEPS.map((x) => ({ v: x.v, l: x.l }))}
+                value={p.usual ?? null}
+                onPick={(v: number) => put({ ...p, usual: v, amount: F.stepSuggestion(v, age) })}
+              />
+              {p.usual ? (
+                <Stepper
+                  label="Steps a day"
+                  value={p.amount}
+                  step={500}
+                  min={500}
+                  max={30000}
+                  onChange={(n) => put({ ...p, amount: n })}
+                />
+              ) : (
+                <small className="fhelp">Your phone’s health app shows a usual day.</small>
+              )}
+            </>
+          ) : p.name === 'Water' ? (
+            <Stepper
+              label="Glasses a day"
+              value={p.amount}
+              step={1}
+              min={1}
+              max={20}
+              onChange={(n) => put({ ...p, amount: n })}
+            />
+          ) : (
+            <DurationField
+              label="How long"
+              mins={p.amount}
+              maxH={3}
+              start={p.amount}
+              onChange={(m) => put({ ...p, amount: m })}
+            />
+          )}
+          {p.name === 'Water' ? <small className="fhelp">Tea, coffee and milk count.</small> : null}
         </Grp>
       ))}
       {err ? (

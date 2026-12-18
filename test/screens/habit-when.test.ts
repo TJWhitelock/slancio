@@ -178,8 +178,9 @@ describe('on screen', () => {
     expect(HABIT_STARTS.find((x) => x.l === 'Steps')?.help).toBe('Your usual day plus 500 to 1,000 is a good start.');
     const add = renderToStaticMarkup(createElement(HabitSheet, { k: null }));
     expect(add).not.toMatch(/value="(8|20|8000)"/);
-    // Ranked list 9: the moment is asked for, optional; a habit to do, never one to stop.
-    expect(add).toContain('When will you do it? (optional)');
+    // No time of day (owner, 18 Dec): a tick says how long, picked on the wheels; a habit to do, never one to stop.
+    expect(add).not.toContain('When will you do it?');
+    expect(add).toContain('How long (optional)');
     expect(HABIT_STARTS.map((x) => x.l)).toContain('Phone on charge');
     expect(HABIT_STARTS.map((x) => x.l)).not.toContain('No phone in bed');
     // Ranked list 17: two lines of information, when adding only.

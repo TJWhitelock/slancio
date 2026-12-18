@@ -558,51 +558,66 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     expect(F.saveArea('exercise', { ...d, cardio: 'no' })).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
   });
-  it('habits: a step for everyone before the last look, nothing picked, nothing pre-filled', async () => {
+  it('habits: a step for everyone before the last look; each pick comes with a suggestion, and no time of day', async () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
     const d = { ...F.exDraft(), gym: true, ...ex };
     d.split = F.suggested(d);
     F.flowView();
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(F.flowView()).toBe('habits');
-    // Steps are asked here now (18 Dec), not in Exercise; Walk, Phone on charge and Your own are gone.
-    expect(F.habitsOffered()).toEqual(['Steps', 'Water', 'Stretch', 'Read', 'Meditate']);
+    // Steps are asked here now (18 Dec), not in Exercise; Stretch left set-up (the stretching research).
+    expect(F.habitsOffered()).toEqual(['Steps', 'Water', 'Read', 'Meditate']);
+    // Water from sex (the fixture's About you is unsaid: 6), Read 10 minutes and Meditate 5, all changeable.
+    expect(F.habitPick('Water').amount).toBe(6);
+    expect(F.habitPick('Read').amount).toBe(10);
+    expect(F.habitPick('Meditate').amount).toBe(5);
     expect(
       F.saveHabits([
-        { name: 'Water', goal: null, when: '' },
-        { name: 'Stretch', goal: null, when: 'After brushing teeth' },
+        { name: 'Water', amount: 7 },
+        { name: 'Read', amount: 20 },
+        { name: 'Steps', amount: 6000, usual: 5000 },
       ]),
     ).toBeNull();
     const added = cfg().habits.filter((h) => h.k !== 'steps');
     expect(added.map((h) => [h.label, h.sub, h.t ?? 'tick', h.goal ?? null])).toEqual([
-      ['Water', '', 'tick', null],
-      ['Stretch', 'After brushing teeth', 'tick', null],
+      ['Water', '', 'count', 7],
+      ['Read', '20 min', 'tick', null],
     ]);
+    // Steps is the steps row with its goal, not a habit of its own.
+    expect([cfg().settings.steps, cfg().settings.show.steps]).toEqual([6000, true]);
     expect(F.flowView()).toBe('last');
   });
-  it('habits: Steps offered without a step goal, a count only when a goal is typed; Not now adds nothing', async () => {
-    await fresh({ exercise: false, diet: false, study: false, planner: true });
-    F.flowView();
-    expect(F.habitsOffered()).toEqual(['Steps', 'Water', 'Stretch', 'Read', 'Meditate']);
-    expect(F.saveHabits([{ name: 'Steps', goal: 8500, when: '' }])).toBeNull();
-    expect(cfg().habits.at(-1)).toMatchObject({ label: 'Steps', t: 'count', goal: 8500 });
-    F._resetFlowForTest();
-    await fresh({ exercise: false, diet: false, study: false, planner: true });
-    F.flowView();
-    const n = cfg().habits.length;
-    F.skipHabits();
-    expect(cfg().habits).toHaveLength(n);
+  it('step suggestions: a usual day plus 1,000, never above 10,000, or 8,000 at 60 and over', () => {
+    expect(F.stepSuggestion(3000, 29)).toBe(4000);
+    expect(F.stepSuggestion(7000, 29)).toBe(8000);
+    expect(F.stepSuggestion(9000, 29)).toBe(10000);
+    expect(F.stepSuggestion(9000, 64)).toBe(8000);
+    expect(F.waterSuggestion('male')).toBe(8);
+    expect(F.waterSuggestion('female')).toBe(6);
   });
-  it('habits: every pick is checked before any is saved, so a retry never adds one twice', async () => {
+  it('minutes in words and back', () => {
+    expect([F.durWords(10), F.durWords(90), F.durWords(120), F.durWords(0)]).toEqual([
+      '10 min',
+      '1 h 30 min',
+      '2 h',
+      '',
+    ]);
+    expect([F.durOf('10 min'), F.durOf('1 h 30 min'), F.durOf('2 h'), F.durOf('after brushing teeth')]).toEqual([
+      10, 90, 120, 0,
+    ]);
+  });
+  it('habits: Not now adds nothing; every pick is checked before any is saved', async () => {
     await fresh({ exercise: false, diet: false, study: false, planner: true });
     F.flowView();
     const n = cfg().habits.length;
     expect(
       F.saveHabits([
-        { name: 'Stretch', goal: null, when: '' },
-        { name: 'Steps', goal: 12000, when: '' },
+        { name: 'Read', amount: 10 },
+        { name: 'Steps', amount: 0 },
       ]),
-    ).toBe('Steps: set a goal between 1 and 10,000, or leave it blank');
+    ).toBe('Steps: pick your usual day');
+    expect(cfg().habits).toHaveLength(n);
+    F.skipHabits();
     expect(cfg().habits).toHaveLength(n);
   });
   it('habits: asked once; opening an area again from the last look goes back to it, not to Habits', async () => {

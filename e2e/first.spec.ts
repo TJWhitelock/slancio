@@ -2,7 +2,7 @@
 // First run phase 1 (15 Dec): About you, then one set-up flow through the areas.
 import { test, expect } from '@playwright/test';
 import { firstRun, openSettings, setupFlow } from './shell.ts';
-import { logFood, pickDate, pickTicks } from './pick.ts';
+import { addSubject, logFood, pickDate, pickTicks } from './pick.ts';
 
 test('a new person builds a plan that runs until their exam, and can change its length later', {
   tag: '@smoke',
@@ -86,11 +86,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
     },
     // Study: an exam (its date a calendar in a sheet).
     study: async () => {
-      await page.getByLabel('What are you studying for?').fill('Course A');
-      await page.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Weekly' }).click();
-      await page.getByLabel('Hours a week').fill('5');
-      await page.getByLabel('Exam name').fill('Practice Exam');
-      await pickDate(page, 'Exam date', start);
+      await addSubject(page, 'Course A', 'Week', 5, 0, { exam: start });
     },
   });
   await expect(page.locator('#tabs')).toBeVisible();
@@ -129,7 +125,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await openSettings(page);
   // The exam is on Study's Plans and exams (Targets and dates went on 14 Dec).
   await page.getByRole('button', { name: /^Study/ }).click();
-  await expect(page.getByRole('button', { name: /^Exam Practice Exam, / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Exam Course A, / })).toBeVisible();
   // Moving the exam later: Your programme says how far away it now is, and offers to run training until then.
   const later = await page.evaluate(() => {
     const d = new Date();
@@ -137,7 +133,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 139);
     return d.toISOString().slice(0, 10);
   });
-  await page.getByRole('button', { name: /^Exam Practice Exam, / }).click();
+  await page.getByRole('button', { name: /^Exam Course A, / }).click();
   await pickDate(page, 'Exam date', later);
   await sheet.getByRole('button', { name: 'Save' }).click();
   await page.keyboard.press('Escape');

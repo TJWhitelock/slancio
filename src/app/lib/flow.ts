@@ -46,10 +46,11 @@ import {
 import { go } from './ui.ts';
 import { ageFrom } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
-import { MAX_HABIT_GOAL } from '../../shared/model/validate.ts';
 import { type Activity, defaultCardio } from '../../shared/model/cardio.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
+import { durWords } from './durwords.ts';
+export { durOf, durWords } from './durwords.ts';
 import { studyPlans } from './studyplans.ts';
 import { monthOf } from '../../shared/model/studyplans.ts';
 
@@ -123,30 +124,67 @@ export function _resetFlowForTest(): void {
 
 /* ---------- habits, the step before the last look (owner, 17 Dec) ---------- */
 /** The habits set-up offers, nothing picked: Steps only when Exercise isn't tracking steps already. */
-export const SETUP_HABITS = ['Steps', 'Water', 'Stretch', 'Read', 'Meditate'] as const;
+/** The habits set-up offers (owner, 18 Dec): Stretch leaves set-up (the stretching research: nothing is required around
+ *  training; it stays a habit to add later). Each comes with a suggestion the person can change. */
+export const SETUP_HABITS = ['Steps', 'Water', 'Read', 'Meditate'] as const;
 export type SetupHabit = (typeof SETUP_HABITS)[number];
-/** A pick: its optional goal (Steps and Water: a count; none makes it a tick) and when it's done (optional). */
+/** A usual day's steps, as set-up asks it (owner, 18 Dec: a suggestion from the person, changeable). */
+export const USUAL_STEPS = [
+  { v: 3000, l: 'Under 4,000' },
+  { v: 5000, l: '4,000–6,000' },
+  { v: 7000, l: '6,000–8,000' },
+  { v: 9000, l: 'Over 8,000' },
+] as const;
+/** The step goal suggested: a usual day plus 1,000, never above 10,000, or 8,000 at 60 and over (the exercise
+ *  reference's agreed rule). */
+export function stepSuggestion(usual: number, age: number | null): number {
+  const cap = age != null && age >= 60 ? 8000 : 10000;
+  return Math.min(cap, Math.round((usual + 1000) / 500) * 500);
+}
+/** Glasses of water suggested (owner, 18 Dec): the BDA's EFSA-based drinks, 1.6 litres for women (about 6 glasses)
+ *  and 2.0 for men (8); never more than 8 (the habits reference). */
+export const waterSuggestion = (sex: string | undefined): number => (sex === 'male' ? 8 : 6);
+/** Minutes suggested for Read and Meditate: the middle size for reading, the small one for meditating. */
+export const MINS_SUGGESTED: Partial<Record<SetupHabit, number>> = { Read: 10, Meditate: 5 };
+/** A pick: the amount, filled with the suggestion (steps and glasses a day, or minutes), and for Steps the usual day
+ *  it came from. No time of day (owner, 18 Dec). */
 export interface HabitPick {
   name: SetupHabit;
-  goal: number | null;
-  when: string;
+  amount: number;
+  usual?: number;
+}
+/** A new pick with its suggestion. */
+export function habitPick(name: SetupHabit): HabitPick {
+  const s = cfg().settings;
+  if (name === 'Steps') return { name, amount: 0 };
+  if (name === 'Water') return { name, amount: waterSuggestion(s.sex) };
+  return { name, amount: MINS_SUGGESTED[name] ?? 10 };
 }
 export const habitsOffered = (): SetupHabit[] => {
   const s = cfg().settings;
   const stepsOn = s.show.steps !== false && s.steps > 0;
   return SETUP_HABITS.filter((h) => !(h === 'Steps' && stepsOn) && !cfg().habits.some((x) => x.label === h));
 };
-export const habitCounts = (h: SetupHabit): boolean => h === 'Steps' || h === 'Water';
-/** The habits picked, added as the habit sheet adds them; the first problem stops it. Then the last look. */
+/** The habits picked: Steps as the step goal (the steps row), Water as a count, Read and Meditate as a tick with their
+ *  minutes in words ("10 min"). Checked whole first, so a retry never adds twice. Then the last look. */
 export function saveHabits(picks: HabitPick[]): string | null {
-  // Checked whole first (review, 17 Dec): nothing is saved unless every pick can be, so a retry never adds twice.
-  if (cfg().habits.length + picks.length > plan.MAX_HABITS) return `You can have up to ${plan.MAX_HABITS} habits`;
-  for (const p of picks)
-    if (habitCounts(p.name) && p.goal != null && !(p.goal >= 1 && p.goal <= MAX_HABIT_GOAL))
-      return `${p.name}: set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}, or leave it blank`;
+  const added = picks.filter((p) => p.name !== 'Steps');
+  if (cfg().habits.length + added.length > plan.MAX_HABITS) return `You can have up to ${plan.MAX_HABITS} habits`;
   for (const p of picks) {
-    const n = habitCounts(p.name) && p.goal ? p.goal : null;
-    const o = plan.addHabit({ label: p.name, sub: p.when.trim(), t: n ? 'count' : 'tick', goal: n });
+    if (p.name === 'Steps' && !(p.amount >= 500 && p.amount <= 30000)) return 'Steps: pick your usual day';
+    if (p.name === 'Water' && !(p.amount >= 1 && p.amount <= 30)) return 'Water: set the glasses a day';
+  }
+  for (const p of picks) {
+    if (p.name === 'Steps') {
+      const e = setStepGoal(p.amount);
+      if (e) return `Steps: ${e}`;
+      continue;
+    }
+    const o = plan.addHabit(
+      p.name === 'Water'
+        ? { label: p.name, sub: '', t: 'count', goal: p.amount }
+        : { label: p.name, sub: durWords(p.amount), t: 'tick', goal: null },
+    );
     if (!o.ok) return `${p.name}: ${o.problem}`;
   }
   habitsAsk = false;

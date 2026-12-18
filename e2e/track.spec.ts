@@ -1,6 +1,7 @@
 // Choose what you track: switching an area off hides it everywhere; MyFitnessPal mode makes food one item; and
 // set-up can make a study-only plan.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { addSubject } from './pick.ts';
 import { fixtureProfile } from './fixture.ts';
 import { closeSettings, toTab, toTrends, openSettings, here, firstRun } from './shell.ts';
 
@@ -167,9 +168,7 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   // Food and Exercise are off: nothing about them is asked, and the one area can't be dropped.
   await expect(page.getByRole('radiogroup', { name: 'A daily goal for calories and protein' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
-  await page.getByLabel('What are you studying for?').fill('Course A');
-  await page.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Weekly' }).click();
-  await page.getByLabel('Hours a week').fill('10');
+  await addSubject(page, 'Course A', 'Week', 10, 0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await page.getByRole('button', { name: 'Go to Today' }).click();
