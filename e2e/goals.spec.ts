@@ -382,12 +382,12 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   await expect(card(kinds[1] as RegExp).getByRole('heading')).toBeFocused();
   await undo(page);
   await expect(card(kinds[0] as RegExp)).toHaveCount(1);
-  await card(kinds[4] as RegExp)
+  await card(kinds[3] as RegExp)
     .getByRole('button', { name: /^Not now/ })
     .click();
-  await expect(card(kinds[3] as RegExp).getByRole('heading')).toBeFocused();
+  await expect(card(kinds[2] as RegExp).getByRole('heading')).toBeFocused();
   await undo(page);
-  await expect(card(kinds[4] as RegExp)).toHaveCount(1);
+  await expect(card(kinds[3] as RegExp)).toHaveCount(1);
   // Accepting the progression is what raises the weight, for the next session.
   await card(kinds[1] as RegExp)
     .getByRole('button', { name: 'Accept' })
