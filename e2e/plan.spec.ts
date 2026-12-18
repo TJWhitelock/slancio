@@ -255,16 +255,7 @@ test('meals are ideas: eating out and back in logs nothing, preferences and alle
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  // Meal ideas and the shopping list are Tick it's done's (18 Dec).
-  const page = await open(
-    browser,
-    baseURL,
-    'planmeals@example.com',
-    day(2, 7),
-    profile((c) => {
-      c.settings.track.food = 'meals';
-    }),
-  );
+  const page = await open(browser, baseURL, 'planmeals@example.com', day(2, 7));
   // Meals are chosen and logged on Diet (option A, 16 Dec: Today is a day plan to read).
   await goTab(page, 'Nutrition');
   const breakfast = page.locator('#app li.row.meal', { hasText: 'Breakfast' });
@@ -451,8 +442,8 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await goTab(page, 'Nutrition');
   await expect(page.locator('#app .saved')).toHaveCount(0);
-  // Track macros by the day's total (18 Dec): its one button.
-  await expect(page.locator('#app .eathero').getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
+  // Tick it's done (18 Dec): the hero counts meals; adding is the list's own button.
+  await expect(page.locator('#app').getByRole('button', { name: 'Add a snack, drink or meal out' })).toBeVisible();
   await page.context().close();
 });
 
@@ -466,6 +457,8 @@ test('a day and a week gone by show the targets they had: Today’s protein figu
   // Protein went from 80 to 100 g and study from 7 to 14 hours a week this Monday; an hour was studied last Monday.
   const text = profile(
     (c) => {
+      // Track macros (18 Dec): Tick it's done shows no protein.
+      c.settings.track.food = 'mfp';
       c.settings.protein = 100;
       c.settings.studyMin = 14;
       c.history = { v: 1, changes: [{ on: mon, before: { settings: { protein: 80, studyMin: 7 } } }] };

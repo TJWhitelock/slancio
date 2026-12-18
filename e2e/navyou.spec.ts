@@ -10,7 +10,7 @@ async function open(
   browser: Browser,
   baseURL: string,
   user: string,
-  o: { w?: number; h?: number; dark?: boolean; still?: boolean; food?: 'mfp' | 'meals' } = {},
+  o: { w?: number; h?: number; dark?: boolean; still?: boolean; food?: 'meals' | 'mfp' } = {},
 ): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: o.w ?? 390, height: o.h ?? 844 },
@@ -48,8 +48,7 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  // Tick it's done (18 Dec): Nutrition's shortcuts, Shopping list and Meal ideas, are its own.
-  const page = await open(browser, baseURL, 'navfive@example.com', { food: 'meals' });
+  const page = await open(browser, baseURL, 'navfive@example.com');
   await expect(page.locator('#tabs button')).toHaveText(['Home', 'Health', 'Study', /You$/]);
   // The initial is the You tab's icon (hidden from screen readers: the tab says "You").
   await expect(tab(page, 'You').locator('.avt')).toHaveAttribute('aria-hidden', 'true');
@@ -109,7 +108,7 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'navbar@example.com', { food: 'meals' });
+  const page = await open(browser, baseURL, 'navbar@example.com');
   const pages: [string, string, string, string][] = [
     ['Today', 'Plan week', 'Plan week', '#today'],
     ['Exercise', 'Past workouts', 'Past workouts', '#exercise'],
@@ -146,7 +145,8 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'navyou@example.com');
+  // Track macros (18 Dec): the Protein figure is theirs.
+  const page = await open(browser, baseURL, 'navyou@example.com', { food: 'mfp' });
   await tab(page, 'You').click();
   await expect.poll(() => hash(page)).toBe('#you');
   await expect(page.locator('#app.v-you')).toBeVisible();

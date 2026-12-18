@@ -20,8 +20,6 @@ export function fixtureProfile(week?: Date, tweak?: (c: ReturnType<typeof defaul
   cfg.settings.className = MARK.className;
   // Like the plans made before body measurements became a choice: they keep them on.
   cfg.settings.track.body = true;
-  // Track macros (18 Dec): Tick it's done shows no macros, and these screens are read with them.
-  cfg.settings.track.food = 'mfp';
   for (const [d, blocks] of Object.entries(cfg.schedule))
     blocks.splice(1, 0, { id: `fx${d}`, s: '12:00', e: '12:30', label: MARK.block, kind: 'routine' });
   tweak?.(cfg);
@@ -38,7 +36,7 @@ export function fixtureProfile(week?: Date, tweak?: (c: ReturnType<typeof defaul
  * A made-up backup with a month of logs ending yesterday (study with two made-up subjects, workouts, food, weigh-ins,
  * brisk minutes and measurements), for screens that need data. `today` is the browser's today, as YYYY-MM-DD.
  */
-export function fixtureBackup(today: string, food: 'mfp' | 'meals' = 'mfp'): string {
+export function fixtureBackup(today: string, food: 'meals' | 'mfp' = 'meals'): string {
   const day = (n: number): string => {
     const [y = 0, m = 1, d = 1] = today.split('-').map(Number);
     const x = new Date(Date.UTC(y, m - 1, d + n));

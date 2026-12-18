@@ -357,7 +357,13 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'oldsetup@example.com');
   await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
+  // Track macros (18 Dec): the calculator is theirs.
+  await page.fill(
+    'textarea[aria-label="Profile text"]',
+    fixtureProfile(undefined, (c) => {
+      c.settings.track.food = 'mfp';
+    }),
+  );
   await page.click('text=Import and start');
   await expect(page.locator('#tabs')).toBeVisible();
   await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
@@ -428,6 +434,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   await pickChoice(page, 'Aim', 'General fitness');
   await check('Exercise');
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
+  await logFood(page, 'Track macros');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   await pick('How often you weigh in', 'Once a week');
   await check('Nutrition');
