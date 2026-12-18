@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { EXERCISES } from '../../src/shared/model/library.ts';
-import { buildSplit, inKit } from '../../src/shared/model/splits.ts';
+import { buildSplit, inKit, SPLITS, sessionWorkout } from '../../src/shared/model/splits.ts';
 import { asDone, nextFree, plannedId, swapChoices } from '../../src/shared/model/swaps.ts';
 import { cleanAnswers } from '../../src/shared/model/trainer.ts';
 import { emptyStore, freshenUp, swapFromNow, type CoachInput } from '../../src/shared/model/coach.ts';
@@ -59,6 +59,14 @@ describe('Equipment: free weights, machines or a mix', () => {
     expect(inKit('bench', 'mix')).toBe('bench');
     for (const equip of ['free', 'machine'] as const)
       for (const day of lifts(equip)) expect(new Set(day).size).toBe(day.length);
+  });
+  it('a kit version the session already has keeps the lift as planned: nothing is dropped', () => {
+    for (const sp of Object.values(SPLITS))
+      for (const sess of sp.sessions)
+        for (const equip of ['free', 'machine'] as const)
+          expect(sessionWorkout(sess, { equip }).items.length, `${sp.id} ${equip} ${sess.name}`).toBe(
+            sessionWorkout(sess, {}).items.length,
+          );
   });
   it('new lifters on free weights get the dumbbell versions, not the barbell', () => {
     const all = lifts('free', 'new').flat();
@@ -174,6 +182,19 @@ describe('freshen up at a new block', () => {
       });
     }
     expect(JSON.stringify(r.cfg.workouts)).not.toBe(JSON.stringify(c.workouts));
+  });
+  it('taken: not offered again this block (it would offer the old lifts back)', () => {
+    const c = plan(),
+      [card] = freshenUp(input(c, block2));
+    if (!card) throw new Error('no card');
+    const r = card.accept({ cfg: c, store: emptyStore(), today: block2, record: (_p, n) => n });
+    if (!r.ok) throw new Error(r.problem);
+    expect(r.touches.store).toBe(true);
+    expect(freshenUp(input(r.cfg, block2, { store: r.store }))).toEqual([]);
+    expect(card.body.length).toBeLessThan(260);
+  });
+  it('not for "Your own" split: its lifts were picked by the person', () => {
+    expect(freshenUp(input(plan(), block2, { split: { id: 'own', from: MON, cadence: 4 } }))).toEqual([]);
   });
   it('Not now puts it off until the next block', () => {
     const c = plan(),

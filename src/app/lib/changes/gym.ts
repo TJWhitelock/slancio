@@ -47,8 +47,11 @@ export function swapToday(day: string, from: string, to: string | null): boolean
 export function homeToday(day: string, on: boolean): boolean {
   const r = editDay(day);
   if (!r.gym || r.gym.choice === 'none') return false;
-  if (on) r.gym.home = true;
-  else delete r.gym.home;
+  // The home version replaces the day's own swaps (a swapped gym lift would stay at the gym).
+  if (on) {
+    r.gym.home = true;
+    delete r.gym.swap;
+  } else delete r.gym.home;
   saveDay(day);
   return true;
 }

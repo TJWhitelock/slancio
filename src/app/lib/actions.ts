@@ -1242,9 +1242,10 @@ export function swapToday(id: string, to: string): boolean {
 /** The same swap from now on: the plan changes from today (the coach's swap), and today's own swap goes. */
 export function swapFromNow(id: string, to: string): boolean {
   const card = swapFromNowCard(id, to);
-  if (!card) return false;
+  if (!card || !acceptCard(card)) return false;
+  // The plan has it now, so today's own swap goes.
   gym.swapToday(date(), id, null);
-  return acceptCard(card);
+  return true;
 }
 /** "Home workout today": the day's workout in its home version, or back to the gym's, with Undo. */
 export function homeToday(on: boolean): boolean {

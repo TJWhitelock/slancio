@@ -157,7 +157,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
         {on && !planHome ? (
           <RowBtn
             title={g.home ? 'Back to the gym version' : 'Home workout today'}
-            meta={g.home ? undefined : 'Dumbbells and a bench, today only'}
+            meta={g.home ? undefined : 'Today only'}
             onClick={() => A.homeToday(!g.home)}
           />
         ) : null}

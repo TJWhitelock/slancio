@@ -234,7 +234,7 @@ describe('never longer than 1.1 × the longest session in the last 30 days (rese
       [addD(MON, -2)]: [{ id: 'x', act: 'class', mins: 90 }],
       [MON]: [{ id: 's1', act: 'run', mins: 200 }],
     };
-    expect(longestBefore(MON, (d) => logs[d])).toEqual({ mins: 70, km: 8 });
+    expect(longestBefore(MON, (d) => logs[d])).toMatchObject({ mins: 70, km: 8 });
     expect(longestBefore(MON, () => undefined)).toBeNull();
   });
   it('after each block the long session can grow by about 10%, within the cap and any ceiling', () => {

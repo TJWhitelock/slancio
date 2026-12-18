@@ -335,7 +335,7 @@ describe('in the app', () => {
     expect(cardioDone(D(5), 'c1')).toBe(true);
     // The week it was in doesn't count it; the next week does.
     expect(longestFor(D(5))).toBeNull();
-    expect(longestFor(D(7))).toEqual({ mins: 55, km: 9.5 });
+    expect(longestFor(D(7))).toMatchObject({ mins: 55, km: 9.5 });
     expect(ex.untickCardio(D(5), 'c1').ok).toBe(true);
     expect(readDay(D(5)).cardio).toBeUndefined();
     expect(ex.tickCardio(D(5), { id: 'bad id', act: 'run' }).ok).toBe(false);
