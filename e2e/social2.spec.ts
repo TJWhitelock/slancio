@@ -206,7 +206,14 @@ test('at 320px in dark: What I share, a profile with its week, and Friends’ li
   await chooseHandle(d, 'sh_jo');
   await follow(c, d, 'sh_jo', 'Jo', 'Kim');
   await whatIShare(d);
-  for (const n of ['Top sets', 'Protein target hit', 'Finished a plan or an exam'])
+  // Every switch starts off (ranked list 12): finished workouts and the week's target are turned on here too.
+  for (const n of [
+    'Finished workouts',
+    'Hit the week’s target',
+    'Top sets',
+    'Protein target hit',
+    'Finished a plan or an exam',
+  ])
     await sheet(d).getByRole('switch', { name: n }).click();
   const fits = async (p: Page, where: string, scope = app(p)): Promise<void> => {
     // Once the page has finished sliding in.
