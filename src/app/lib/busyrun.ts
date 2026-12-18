@@ -4,6 +4,7 @@
 import { addD, wkStart } from '../../shared/model/dates.ts';
 import { storedCoach } from './coaching.ts';
 import { cfg } from './docs.ts';
+import { weekPlan } from './changes/plan.ts';
 
 /** The coach store key for the three-weeks question, with the run's first Monday as its answer. */
 export const BUSY_RUN_KEY = 'busy-run';
@@ -12,8 +13,10 @@ export const BUSY_RUN = 3;
 
 const busy = (ws: string): boolean => cfg().busy.includes(ws);
 
-/** "Busy next week too": offered on a Busy week from this one on, while the next week isn't Busy. */
-export const busyNextOffer = (ws: string, t: string): boolean => ws >= wkStart(t) && busy(ws) && !busy(addD(ws, 7));
+/** "Busy next week too": offered on a week planned as Busy, from this one on, while the next is a normal week (never
+ *  over an Away week: planning it as Busy would take its holidays off, review). */
+export const busyNextOffer = (ws: string, t: string): boolean =>
+  ws >= wkStart(t) && weekPlan(ws, t) === 'busy' && weekPlan(addD(ws, 7), t) === 'normal';
 
 /** The first Monday of the run of Busy weeks that `ws` ends, or null when `ws` and the BUSY_RUN - 1 weeks before it
  *  aren't all Busy. Only this week or later is asked about; answered for this run, it isn't asked again. */

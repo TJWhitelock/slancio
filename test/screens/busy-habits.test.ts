@@ -48,6 +48,14 @@ describe('Busy weeks that repeat', () => {
     withBusy([W]);
     expect(busyNextOffer(W, W)).toBe(true);
     expect(busyNextOffer(addD(W, 7), W)).toBe(false);
+    // Never over an Away week (review): planning it Busy would take its holidays off.
+    for (let i = 7; i < 14; i++) putDay(addD(W, i), { ...readDay(addD(W, i)), off: 'Holiday' });
+    expect(busyNextOffer(W, W)).toBe(false);
+    for (let i = 7; i < 14; i++) {
+      const r = { ...readDay(addD(W, i)) };
+      delete r.off;
+      putDay(addD(W, i), r);
+    }
     // A week gone by isn't offered.
     expect(busyNextOffer(W, addD(W, 7))).toBe(false);
     A.busyNextToo(W);

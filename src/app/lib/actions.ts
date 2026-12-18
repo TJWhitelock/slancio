@@ -224,13 +224,14 @@ export function planWeek(ws: string, how: plan.WeekPlan): void {
 /** "Busy next week too" (ranked list 18): the next week planned as Busy, with Undo. */
 export const busyNextToo = (ws: string): void => planWeek(addD(ws, 7), 'busy');
 /** Answers the three-Busy-weeks question once for this run (`start`, its first Monday), with Undo. "Smaller" opens
- *  Settings' plan rows, where the plan is made smaller by the person; nothing is changed for them. */
+ *  Settings, whose first group holds each part of the plan; the person makes it smaller there, nothing is changed for
+ *  them. */
 export function answerBusyRun(start: string, smaller: boolean): void {
   if (storedCoach().readOnly) {
     toast(goalsCh.COACH_READ_ONLY);
     return;
   }
-  undoable(['cfg'], smaller ? 'Your plan’s settings' : 'Kept as it is', () => {
+  undoable(['cfg'], 'Noted', () => {
     goalsCh.dismissKey(BUSY_RUN_KEY, start);
   });
   if (smaller) go('more');

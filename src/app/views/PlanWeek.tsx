@@ -193,7 +193,7 @@ function BusyRepeat({ ws }: { ws: string }): ReactNode {
   return (
     <>
       {busyNextOffer(ws, t) ? (
-        <div className="list group">
+        <div className="list group busynext">
           <RowBtn title="Busy next week too" meta={`Week of ${fmtD(addD(ws, 7))}`} onClick={() => A.busyNextToo(ws)} />
         </div>
       ) : null}
