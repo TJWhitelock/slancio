@@ -192,3 +192,40 @@ test('every day in Week review is a 44px target, at 390 and 320 and with large t
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toContainText('Fri');
   await page.context().close();
 });
+
+test('a Busy week carries into the next in one tap, and three running ask once about a smaller plan (ranked list 18)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'busyrun@example.com', day(0, 9));
+  const plan = page.getByRole('radiogroup', { name: 'Plan the week as' }),
+    next = page.getByRole('button', { name: 'Busy next week too' }),
+    ask = page.getByRole('group', { name: 'Three busy weeks' });
+  await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Plan week');
+  await expect(next).toHaveCount(0);
+  await plan.getByRole('radio', { name: 'Busy' }).click();
+  await next.click();
+  await expect(page.locator('#toast')).toContainText('busy week');
+  await expect(next).toHaveCount(0);
+  await expect(ask).toHaveCount(0);
+  // The next week is Busy, and can be carried on again.
+  await page.getByRole('button', { name: /^Next week/ }).click();
+  await expect(plan.getByRole('radio', { name: 'Busy' })).toHaveAttribute('aria-checked', 'true');
+  await expect(ask).toHaveCount(0);
+  await next.click();
+  await page.getByRole('button', { name: /^Next week/ }).click();
+  // The third Busy week running: asked once, never on Today.
+  await expect(ask).toContainText('Would a smaller normal plan fit better?');
+  expect(
+    (await ask.getByRole('button', { name: 'Keep it as it is' }).boundingBox())?.height ?? 0,
+  ).toBeGreaterThanOrEqual(44);
+  await ask.getByRole('button', { name: 'Keep it as it is' }).click();
+  await expect(ask).toHaveCount(0);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Keep it as it is' }).click();
+  await expect(ask).toHaveCount(0);
+  await page.context().close();
+});

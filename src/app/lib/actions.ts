@@ -1,6 +1,8 @@
 // What a tap does: each action makes a change (in changes/) to the day on screen, then handles the screen:
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
+import { BUSY_RUN_KEY } from './busyrun.ts';
+import { storedCoach } from './coaching.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
 import type { Units } from '../../shared/model/types.ts';
 import type { MealPrefs, Rotation } from '../../shared/model/rotations.ts';
@@ -218,6 +220,20 @@ export function planWeek(ws: string, how: plan.WeekPlan): void {
     for (const b of backs) b();
     return undefined;
   });
+}
+/** "Busy next week too" (ranked list 18): the next week planned as Busy, with Undo. */
+export const busyNextToo = (ws: string): void => planWeek(addD(ws, 7), 'busy');
+/** Answers the three-Busy-weeks question once for this run (`start`, its first Monday), with Undo. "Smaller" opens
+ *  Settings' plan rows, where the plan is made smaller by the person; nothing is changed for them. */
+export function answerBusyRun(start: string, smaller: boolean): void {
+  if (storedCoach().readOnly) {
+    toast(goalsCh.COACH_READ_ONLY);
+    return;
+  }
+  undoable(['cfg'], smaller ? 'Your plan’s settings' : 'Kept as it is', () => {
+    goalsCh.dismissKey(BUSY_RUN_KEY, start);
+  });
+  if (smaller) go('more');
 }
 /** Marks a week's review as read (on its Sunday). */
 export const markReviewed = (sunday: string): void => day.markReviewed(sunday);

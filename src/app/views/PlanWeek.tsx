@@ -19,6 +19,7 @@ import { useRefocus } from '../components/TopBar.tsx';
 import { shiftText } from '../components/WorkEditor.tsx';
 import { WeekNav } from './Week.tsx';
 import { needsSetup } from '../lib/areas.ts';
+import { busyNextOffer, busyRunAsk } from '../lib/busyrun.ts';
 import { AreaSetup } from './setup/AreaSetup.tsx';
 
 /** "Leave", or the day's hours, or Off. */
@@ -184,6 +185,36 @@ function InBed({ ws }: { ws: string }): ReactNode {
   );
 }
 
+/** A Busy week that repeats (ranked list 18, 17 Dec): "Busy next week too" in one tap, and after three Busy weeks
+ *  running, one question about a smaller normal plan. Only here, never on Today. */
+function BusyRepeat({ ws }: { ws: string }): ReactNode {
+  const t = today(),
+    run = busyRunAsk(ws, t);
+  return (
+    <>
+      {busyNextOffer(ws, t) ? (
+        <div className="list group">
+          <RowBtn title="Busy next week too" meta={`Week of ${fmtD(addD(ws, 7))}`} onClick={() => A.busyNextToo(ws)} />
+        </div>
+      ) : null}
+      {run ? (
+        <div className="callout" role="group" aria-labelledby="pw-busyrun">
+          <b id="pw-busyrun">Three busy weeks</b>
+          <p>Would a smaller normal plan fit better?</p>
+          <div className="btns">
+            <button type="button" className="btn sm tonal" onClick={() => A.answerBusyRun(run, true)}>
+              Make my plan smaller
+            </button>
+            <button type="button" className="btn sm tonal" onClick={() => A.answerBusyRun(run, false)}>
+              Keep it as it is
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function PlanWeekPage(): ReactNode {
   const t = today(),
     // Its own week (L1 r1a #1): set by whatever opened it, and moved by its arrows, never Today's day.
@@ -223,6 +254,7 @@ export function PlanWeekPage(): ReactNode {
                 />
               ))}
             </ChoiceRows>
+            <BusyRepeat ws={ws} />
           </section>
           <WorkWeek ws={ws} />
           {plan === 'away' ? null : (
