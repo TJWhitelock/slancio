@@ -170,6 +170,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             label="Experience"
             items={[
               { v: 'new', l: 'New' },
+              { v: 'back', l: 'Back after a break, or 65+' },
               { v: 'some', l: 'Some' },
               { v: 'experienced', l: 'Lots' },
             ]}
@@ -816,7 +817,10 @@ function summary(area: SetupArea): string {
   const s = cfg().settings;
   if (area === 'exercise') {
     const id = exerciseOf(cfg()).plan?.split?.id;
-    return `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · ${id && id !== 'own' ? SPLITS[id].name : 'Your own'}`;
+    // A ready-made split's name says its days ("Full body, 3 days").
+    return id && id !== 'own'
+      ? SPLITS[id].name
+      : `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · Your own`;
   }
   if (area === 'diet') {
     // A target under the floor is kept but not in use (calorie floors, 17 Dec), so it isn't shown as one.

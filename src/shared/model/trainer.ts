@@ -7,12 +7,14 @@ import { EXERCISES, type Ex, GYM_ONLY, LIBRARY_IDS, type Length, libEx, type Lev
 import {
   type BuildOpts,
   buildSplit,
+  MAJOR,
   SET_BANDS,
   SPLIT_KEYS,
   SPLITS as PREBUILT,
   type SplitKey,
   splitsForDays,
   splitForDays,
+  weeklySets,
   worksOf,
 } from './splits.ts';
 
@@ -73,6 +75,8 @@ const HOW: Record<SplitId, { how: string; cardio: string }> = {
   own: { how: 'You choose the workouts and the days.', cardio: 'Depends on your workouts.' },
 };
 const nameOf = (id: SplitId): string => (id === 'own' ? 'Your own' : PREBUILT[id].name);
+/** The name inside a sentence, without the days it already says ("Full body, 3 days" → "Full body"). */
+const spoken = (name: string): string => name.replace(/, \d days?$/, '');
 
 export interface SplitCard {
   id: SplitId;
@@ -97,6 +101,9 @@ export interface SplitCard {
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday). */
   weekdays: number[];
   notes: string[];
+  /** What the split honestly gives where it can't reach the usual sets for the person's level, or works each lift
+   *  once a week (fix 12, 18 Dec); null otherwise. Also the first note. */
+  honest: string | null;
   /** Exercises in the split that match the things to avoid, with a swap that works the same muscles, if any. */
   avoid: { n: string; swap: string | null }[];
 }
@@ -129,7 +136,7 @@ export function cleanAnswers(raw: unknown): Answers {
   return {
     days,
     length: r.length === 30 || r.length === 60 ? r.length : 45,
-    level: r.level === 'new' || r.level === 'experienced' ? r.level : 'some',
+    level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : DEFAULTS.aim,
     place: r.place === 'home' ? 'home' : 'gym',
     avoid,
@@ -210,8 +217,10 @@ function card(id: SplitId, a: Answers): SplitCard {
     sessions: ws.map((w) => w.name),
     weekdays: def ? [...def.weekdays] : [],
     notes: [],
+    honest: built && def ? honestLine(def.id, built, a) : null,
     avoid: [],
   };
+  if (out.honest) out.notes.push(out.honest);
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
   if (extra) out.notes.push(`Plus ${dayWord(extra)} of brisk walking or cardio.`);
   if (def && a.place === 'home')
@@ -235,8 +244,27 @@ function card(id: SplitId, a: Answers): SplitCard {
   return out;
 }
 
+/** The honest figure (fix 12, 18 Dec; the owner chose the line on the card): Push, pull, legs, 3 days works each lift
+ *  once a week; a one- or two-day split that falls more than 2 sets short of the person's usual weekly sets says what
+ *  it gives. New lifters are left out: they start at 2 sets on purpose, with a card for a third (fix 4). */
+function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSplit>>, a: Answers): string | null {
+  if (id === 'ppl3')
+    return 'Each lift once a week, in focused sessions. For building strength, twice a week does better.';
+  if (a.level === 'new' || PREBUILT[id].days > 2) return null;
+  const band = SET_BANDS[a.level],
+    target = a.aim === 'muscle' ? band.muscleAim : band.aim,
+    w = weeklySets(built.workouts, built.order, built.lifts),
+    avg = MAJOR.reduce((n, m) => n + w[m], 0) / MAJOR.length;
+  if (avg >= target - 2) return null;
+  const about = `About ${numWord(Math.max(1, Math.round(avg)))} hard sets for each main muscle a week.`;
+  return id === 'fb1'
+    ? `${about} Enough to hold strength; building is slower than on two or three days.`
+    : `${about} Building is slower than on three or more days.`;
+}
+
 const LEVEL_WORDS: Record<Level, string> = {
   new: 'new to lifting',
+  back: 'a gentler start',
   some: 'some experience',
   experienced: 'plenty of experience',
 };
@@ -277,7 +305,7 @@ const restOf = (extra: number): string =>
 function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
   const days = numWord(a.days),
     lead = `With ${days} days a week and ${LEVEL_WORDS[a.level]}`,
-    name = PREBUILT[pick].name;
+    name = spoken(PREBUILT[pick].name);
   switch (pick) {
     case 'fb1':
       return `With one day a week, ${name} works every big muscle in one full session, which keeps strength going.`;
@@ -317,7 +345,7 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
     r = recommend(a),
     c = card(id, a);
   if (id === r.pick) return { card: c, recommended: true, note: null };
-  const name = nameOf(id),
+  const name = spoken(nameOf(id)),
     days = id === 'own' ? null : PREBUILT[id].days,
     out: string[] = [];
   if (id === 'own')

@@ -291,7 +291,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Settings shows what the set-up chose.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   // New, 4 a week: the suggestion is 3 full-body days (splits.ts), and that is what is saved.
-  await expect(page.getByRole('button', { name: /^Exercise, Full body 3 · 3 days/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Exercise, Full body, 3 days/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Nutrition, Vegan/ })).toBeVisible();
   await page.context().close();
 });
@@ -438,7 +438,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
       .getByRole('radiogroup', { name: group })
       .getByRole('radio', { name, exact: typeof name === 'string' })
       .click();
-  // Owner, 16 Dec: at 3 a week, Push, pull, legs as well as Full body 3.
+  // Owner, 16 Dec: at 3 a week, Push, pull, legs as well as Full body, 3 days.
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
   await pickChoice(page, 'Workouts a week', '3');
   await pickChoice(page, 'Where', 'Gym');
@@ -447,21 +447,23 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   // One row per split: how often each muscle is trained and about how long a session is.
   const yours = page.getByRole('radiogroup', { name: 'Your workouts' });
   await expect(yours.getByRole('radio')).toHaveCount(4);
-  await expect(yours.getByRole('radio').nth(0)).toHaveAccessibleName(/^Full body 3 ?Suggested/);
+  await expect(yours.getByRole('radio').nth(0)).toHaveAccessibleName(/^Full body, 3 days ?Suggested/);
   await expect(yours.getByRole('radio').nth(1)).toHaveAccessibleName(
     /^Upper, lower, full body ?Each muscle twice a week/,
   );
-  await expect(yours.getByRole('radio').nth(2)).toHaveAccessibleName(/^Push, pull, legs 3 ?Each muscle once a week/);
+  await expect(yours.getByRole('radio').nth(2)).toHaveAccessibleName(
+    /^Push, pull, legs, 3 days ?Each lift once a week/,
+  );
   await expect(yours.getByRole('radio').nth(3)).toHaveAccessibleName(/^I’ll build my own/);
   // Owner, 18 Dec: nothing open at first; the arrow opens a short version and closes it again, one at a time.
   await expect(yours).not.toContainText('If you skip a day:');
-  const more = page.getByRole('button', { name: 'Show details, Push, pull, legs 3' });
+  const more = page.getByRole('button', { name: 'Show details, Push, pull, legs, 3 days' });
   await more.click();
   await expect(page.locator('#spfacts-ppl3')).toContainText('If you skip a day:');
   await expect(page.locator('#spfacts-ppl3')).not.toContainText('Room for cardio:');
-  await page.getByRole('button', { name: 'Show details, Full body 3' }).click();
+  await page.getByRole('button', { name: 'Show details, Full body, 3 days' }).click();
   await expect(page.locator('#spfacts-ppl3')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Hide details, Full body 3' }).click();
+  await page.getByRole('button', { name: 'Hide details, Full body, 3 days' }).click();
   await expect(yours).not.toContainText('If you skip a day:');
   await pick('Your workouts', /^Push, pull, legs/);
   // Extra glute work was removed (18 Dec).
@@ -492,6 +494,6 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Study/ })).toContainText('Course A · Weekly · 4 h 30');
-  await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText('Push, pull, legs 3');
+  await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText('Push, pull, legs, 3 days');
   await page.context().close();
 });

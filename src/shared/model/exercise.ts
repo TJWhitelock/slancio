@@ -53,7 +53,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
   return {
     id,
     aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : 'general',
-    level: r.level === 'new' || r.level === 'experienced' ? r.level : 'some',
+    level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
     weekdays,
     from: r.from,

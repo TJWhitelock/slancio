@@ -334,7 +334,7 @@ describe('coach: junk in logged sets', () => {
 describe('the trainer’s words', () => {
   it('every reason, note and card label: straight apostrophes and numbers in words', () => {
     for (const days of [2, 3, 4, 5, 6])
-      for (const level of ['new', 'some', 'experienced'] as const)
+      for (const level of ['new', 'back', 'some', 'experienced'] as const)
         for (const aim of ['strength', 'muscle', 'general'] as const)
           for (const place of ['gym', 'home'] as const)
             for (const length of [30, 45, 60] as const) {
@@ -356,7 +356,7 @@ describe('the trainer’s words', () => {
 describe('the trainer’s data', () => {
   it('is deterministic, names real splits, and only offers catalogue exercises, never the same one', () => {
     for (let days = 2; days <= 6; days++)
-      for (const level of ['new', 'some', 'experienced'] as const)
+      for (const level of ['new', 'back', 'some', 'experienced'] as const)
         for (const place of ['gym', 'home'] as const)
           for (const length of [30, 45, 60] as const) {
             const a: T.Answers = { days, length, level, aim: 'general', place, avoid: ['lunge', 'squat', 'overhead'] };

@@ -1188,6 +1188,7 @@ const ACCEPTED: Record<Card['kind'], string> = {
   lighter: 'Lighter week planned',
   swap: 'Swapped',
   cardio: 'Cardio plan changed',
+  sets: 'A third set from next time',
 };
 /** A coach's card: Accept applies it (with Undo); "Not now" hides it until something changes (with Undo). */
 export function acceptCard(card: Card): boolean {

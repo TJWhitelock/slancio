@@ -143,7 +143,7 @@ export function SplitPicker(p: {
           const line =
             id === 'own'
               ? `Starts from ${first ? (by(first)?.name ?? '') : 'a ready-made split'}`
-              : `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min`;
+              : (c.honest ?? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min`);
           return (
             <div key={id} className={`sprow${isOpen ? ' open' : ''}${on ? ' on' : ''}`}>
               <div className="sphead">
@@ -228,9 +228,11 @@ export function ChosenSplit(p: {
             <small>
               {p.id === 'own'
                 ? `Starts from ${c?.name ?? 'a ready-made split'}`
-                : c
-                  ? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min${c.weekdays.length ? ` · ${c.weekdays.map((d) => DN[d]).join(', ')}` : ''}`
-                  : ''}
+                : c?.honest
+                  ? c.honest
+                  : c
+                    ? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min${c.weekdays.length ? ` · ${c.weekdays.map((d) => DN[d]).join(', ')}` : ''}`
+                    : ''}
             </small>
           </span>
           <button type="button" className="btn tonal sm" aria-label="Change your workouts" onClick={p.onChange}>

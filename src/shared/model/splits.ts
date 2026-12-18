@@ -169,21 +169,23 @@ export interface Scheme {
  *  dumbbell press or a pulldown as the session's first lift takes 6–10). */
 const BARBELL = new Set(['squat', 'bench', 'deadlift', 'ohp', 'bbrow']);
 export function scheme(role: Role, sets: number, aim: Aim, level: Level, hold = false, id = ''): Scheme {
-  const n = level === 'new' ? Math.min(3, sets) : sets;
+  // New lifters, and those back after a break or 65 and over, take the moderate reps and at most 3 sets an exercise
+  // (fix 12, 18 Dec).
+  const easy = level === 'new' || level === 'back',
+    n = easy ? Math.min(3, sets) : sets;
   if (hold) return { sets: n, lo: 30, hi: 45, rest: 60 };
-  if (role === 'main' && aim === 'strength' && id && !BARBELL.has(id) && level !== 'new')
+  if (role === 'main' && aim === 'strength' && id && !BARBELL.has(id) && !easy)
     return { sets: n, lo: 6, hi: 10, rest: 150 };
   if (role === 'main') {
-    if (aim === 'strength')
-      return level === 'new' ? { sets: n, lo: 5, hi: 8, rest: 150 } : { sets: n, lo: 3, hi: 6, rest: 180 };
-    const rest = level === 'new' ? 120 : 150;
-    return aim === 'muscle' && level !== 'new' ? { sets: n, lo: 6, hi: 10, rest } : { sets: n, lo: 8, hi: 12, rest };
+    if (aim === 'strength') return easy ? { sets: n, lo: 5, hi: 8, rest: 150 } : { sets: n, lo: 3, hi: 6, rest: 180 };
+    const rest = easy ? 120 : 150;
+    return aim === 'muscle' && !easy ? { sets: n, lo: 6, hi: 10, rest } : { sets: n, lo: 8, hi: 12, rest };
   }
   if (role === 'hyp')
     return {
       sets: n,
-      lo: aim === 'strength' && level !== 'new' ? 6 : 8,
-      hi: aim === 'strength' && level !== 'new' ? 10 : 12,
+      lo: aim === 'strength' && !easy ? 6 : 8,
+      hi: aim === 'strength' && !easy ? 10 : 12,
       rest: 120,
     };
   return { sets: n, lo: 10, hi: 15, rest: 90 };
@@ -212,6 +214,8 @@ const NEW_SWAP: Readonly<Record<string, string>> = {
 export const SET_BANDS: Readonly<Record<Level, { aim: number; muscleAim: number; cap: number; perExercise: number }>> =
   {
     new: { aim: 6, muscleAim: 6, cap: 10, perExercise: 2 },
+    // Back after three months or more off, or 65 and over (fix 12, the agreed rule): 6 to 8, at most 12.
+    back: { aim: 6, muscleAim: 8, cap: 12, perExercise: 3 },
     some: { aim: 10, muscleAim: 12, cap: 16, perExercise: 4 },
     experienced: { aim: 12, muscleAim: 14, cap: 20, perExercise: 4 },
   };
@@ -596,7 +600,7 @@ const LEGS_B = S(
 export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
   fb1: {
     id: 'fb1',
-    name: 'Full body 1',
+    name: 'Full body, 1 day',
     days: 1,
     weekdays: [6],
     sessions: [FB_1],
@@ -605,7 +609,7 @@ export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
   },
   fb2: {
     id: 'fb2',
-    name: 'Full body 2',
+    name: 'Full body, 2 days',
     days: 2,
     weekdays: [1, 4],
     sessions: [FB_A, FB_B],
@@ -614,7 +618,7 @@ export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
   },
   fb3: {
     id: 'fb3',
-    name: 'Full body 3',
+    name: 'Full body, 3 days',
     days: 3,
     weekdays: [1, 3, 5],
     sessions: [FB_A, FB_B],
@@ -633,7 +637,7 @@ export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
   },
   ppl3: {
     id: 'ppl3',
-    name: 'Push, pull, legs 3',
+    name: 'Push, pull, legs, 3 days',
     days: 3,
     weekdays: [1, 3, 5],
     sessions: [PUSH, PULL, LEGS],
@@ -642,7 +646,7 @@ export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
   },
   ul4: {
     id: 'ul4',
-    name: 'Upper/lower 4',
+    name: 'Upper/lower, 4 days',
     days: 4,
     weekdays: [1, 2, 4, 5],
     sessions: [UP_A, LOW_A, UP_B, LOW_B],
@@ -661,7 +665,7 @@ export const SPLITS: Readonly<Record<SplitKey, SplitDef>> = {
   },
   ppl6: {
     id: 'ppl6',
-    name: 'Push, pull, legs 6',
+    name: 'Push, pull, legs, 6 days',
     days: 6,
     weekdays: [1, 2, 3, 4, 5, 6],
     sessions: [PUSH_A, PULL_A, LEGS_A, PUSH_B, PULL_B, LEGS_B],

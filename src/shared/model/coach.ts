@@ -213,7 +213,7 @@ export function mergeCoach(mine: CoachStore, theirs: CoachStore): CoachStore {
 
 /* ---------- cards ---------- */
 /** Phase L4 adds 'cardio': the cardio plan's suggestions (cardiocards.ts). */
-export type Kind = 'progression' | 'stall' | 'lighter' | 'swap' | 'cardio';
+export type Kind = 'progression' | 'stall' | 'lighter' | 'swap' | 'cardio' | 'sets';
 /** What accept() works on: the plan and the store as they are when the person taps. */
 export interface State {
   cfg: Cfg;
@@ -289,6 +289,8 @@ export interface CoachInput {
   /** Phase L4: whether the gym split in place on a day made its week an easier one (exercise.ts easierGymWeek, read
    *  through the dated plan). Those weeks count as the plan's own lighter weeks, so the coach never adds another. */
   easier?: (d: string) => boolean;
+  /** The ready-made split in place today and the Monday it counts from (exercise.ts SplitChoice), when there is one. */
+  split?: { id: string; from: string };
 }
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const show = (i: CoachInput, cards: Card[]): Card[] => cards.filter((c) => i.store.dismissed[c.id] !== c.sig);
@@ -776,9 +778,61 @@ export function swaps(i: CoachInput): Card[] {
   return show(i, out);
 }
 
+/* ---------- a third set ---------- */
+/** About how long a set takes with its rest, in minutes (splits.ts sessionMins). */
+const SET_MINS = 2.75;
+/**
+ * Fix 4 (18 Dec, the workout audit; the owner chose the card): new lifters on Full body, 1 day start at 2 sets an
+ * exercise, under the weekly floor. After two weeks of sessions on the split, one card offers a third set on the
+ * session's first four lifts (the squat, press, hinge and pull). Nothing changes unless it's taken. "Not now" puts it
+ * off for about a month; once each of the four has 3 sets or more, it doesn't come again.
+ */
+export function thirdSet(i: CoachInput): Card[] {
+  if (i.level !== 'new' || i.split?.id !== 'fb1') return [];
+  const from = i.split.from,
+    lifts = [...i.days].filter((d) => d >= from && d <= i.today && liftedOn(i, d)).sort(),
+    first = lifts[0];
+  if (!first || lifts.length < 2 || diffD(i.today, first) < 14) return [];
+  const key = i.cfg.order.find((k) => i.cfg.workouts[k]?.items.length),
+    four = (key ? (i.cfg.workouts[key]?.items ?? []) : []).slice(0, 4).filter((e) => e.u !== 'sec');
+  if (four.length < 4 || !four.some((e) => e.sets < 3)) return [];
+  const ids = four.map((e) => e.id),
+    weeks = Math.floor(diffD(i.today, first) / 7),
+    more = Math.max(5, Math.round((four.filter((e) => e.sets < 3).length * SET_MINS) / 5) * 5);
+  const card: Card = {
+    id: 'sets',
+    kind: 'sets',
+    title: 'Ready for a third set?',
+    body: `You've done ${numWord(weeks)} weeks of Full body. A third set on the ${list(four.map((e) => e.n.charAt(0).toLowerCase() + e.n.slice(1)))} takes about ${numWord(more)} more minutes.`,
+    sig: `${Math.floor(weeks / 4)}`,
+    label: 'Add a set',
+    accept: (st) => {
+      if (!key || !st.cfg.workouts[key]) return changed;
+      const cfg = structuredClone(st.cfg),
+        w = cfg.workouts[key];
+      if (!w || !ids.every((id) => w.items.some((e) => e.id === id))) return changed;
+      for (const e of w.items) if (ids.includes(e.id) && e.sets < 3) e.sets = 3;
+      return {
+        ok: true,
+        cfg,
+        store: st.store,
+        undo: { cfg: { workouts: structuredClone(st.cfg.workouts) }, store: st.store },
+        touches: { cfg: true, store: false },
+      };
+    },
+  };
+  return show(i, [card]);
+}
+
 /* ---------- all of them, dismissing and undo ---------- */
-/** Every card: swaps first (something may hurt), then progression, stalls and a lighter week. */
-export const suggestions = (i: CoachInput): Card[] => [...swaps(i), ...progression(i), ...stall(i), ...lighterWeek(i)];
+/** Every card: swaps first (something may hurt), then progression, stalls, a lighter week and a third set. */
+export const suggestions = (i: CoachInput): Card[] => [
+  ...swaps(i),
+  ...progression(i),
+  ...stall(i),
+  ...lighterWeek(i),
+  ...thirdSet(i),
+];
 /** Dismisses a card: it stays away while its signature is the same. Returns the new store and the one to put back. */
 export function dismiss(store: CoachStore, card: Card): { store: CoachStore; undo: CoachStore } {
   const next = structuredClone(store);

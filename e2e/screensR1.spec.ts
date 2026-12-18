@@ -115,8 +115,8 @@ for (const [width, user] of [
     await app(page).getByRole('button', { name: 'Change programme' }).tap();
     await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
     await segTall(app(page).getByRole('radiogroup', { name: 'Days a week you can train' }));
-    await app(page).getByRole('button', { name: 'Choose Full body 3' }).tap();
-    await sheet(page).getByRole('button', { name: 'Use Full body 3' }).tap();
+    await app(page).getByRole('button', { name: 'Choose Full body, 3 days' }).tap();
+    await sheet(page).getByRole('button', { name: 'Use Full body, 3 days' }).tap();
     await expect(page.locator('#toast')).toContainText('Done. Your past workouts are kept.');
     await app(page)
       .getByRole('button', { name: /^Your programme, / })

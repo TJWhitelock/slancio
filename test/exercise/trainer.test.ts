@@ -26,16 +26,17 @@ function freeze<T>(o: T): T {
 }
 
 describe('the recommendation', () => {
-  // days → [new, some, experienced]: splits.ts splitForDays (research §1.6; new lifters keep Full body 3).
-  const TABLE: Record<number, [SplitId, SplitId, SplitId]> = {
-    2: ['fb2', 'fb2', 'fb2'],
-    3: ['fb3', 'fb3', 'fb3'],
-    4: ['fb3', 'ul4', 'ul4'],
-    5: ['fb3', 'ulppl5', 'ulppl5'],
-    6: ['fb3', 'ppl6', 'ppl6'],
+  // days → [new, back, some, experienced]: splits.ts splitForDays (research §1.6; new lifters keep Full body 3; back
+  // after a break or 65+ picks as "some" does, with fewer sets).
+  const TABLE: Record<number, [SplitId, SplitId, SplitId, SplitId]> = {
+    2: ['fb2', 'fb2', 'fb2', 'fb2'],
+    3: ['fb3', 'fb3', 'fb3', 'fb3'],
+    4: ['fb3', 'ul4', 'ul4', 'ul4'],
+    5: ['fb3', 'ulppl5', 'ulppl5', 'ulppl5'],
+    6: ['fb3', 'ppl6', 'ppl6', 'ppl6'],
   };
   for (const [days, picks] of Object.entries(TABLE))
-    (['new', 'some', 'experienced'] as const).forEach((level, i) => {
+    (['new', 'back', 'some', 'experienced'] as const).forEach((level, i) => {
       it(`${days} days, ${level}: ${picks[i]}`, () => {
         expect(recommend(A({ days: Number(days), level })).pick).toBe(picks[i]);
       });
@@ -66,17 +67,17 @@ describe('the recommendation', () => {
   });
   it('gives one sentence of reason that names the days', () => {
     for (let days = 2; days <= 6; days++)
-      for (const level of ['new', 'some', 'experienced'] as const) {
+      for (const level of ['new', 'back', 'some', 'experienced'] as const) {
         const r = recommend(A({ days, level }));
         expect(r.reason).toMatch(/^[A-Z].*\.$/);
         expect(r.reason.slice(0, -1)).not.toMatch(/[.!?]\s/);
         expect(r.reason).toContain(`${['', '', 'two', 'three', 'four', 'five', 'six'][days]} days`);
-        expect(r.reason).toContain(SPLITS[r.pick as Exclude<SplitId, 'own'>].name);
+        expect(r.reason).toContain(SPLITS[r.pick as Exclude<SplitId, 'own'>].name.replace(/, \d days?$/, ''));
       }
   });
   it('reads naturally: "You’re new to lifting, so…", "the other days suit…", and numbers of days in words', () => {
     expect(recommend(A({ days: 5, level: 'new' })).reason).toBe(
-      "You're new to lifting, so Full body 3 is plenty to start with on five days a week, and the other two days suit " +
+      "You're new to lifting, so Full body is plenty to start with on five days a week, and the other two days suit " +
         'walking or cardio.',
     );
     expect(recommend(A({ days: 5 })).reason).toBe(
@@ -84,7 +85,7 @@ describe('the recommendation', () => {
         'over five focused sessions.',
     );
     for (let days = 2; days <= 6; days++)
-      for (const level of ['new', 'some', 'experienced'] as const)
+      for (const level of ['new', 'back', 'some', 'experienced'] as const)
         for (const c of recommend(A({ days, level })).cards) expect(c.notes.join(' ')).not.toMatch(/Plus \d/);
   });
   it('is deterministic and never changes the answers', () => {
@@ -100,23 +101,28 @@ describe('the split cards', () => {
     expect(r.cards.map((c) => c.id)).toEqual(['fb1', 'fb2', 'fb3', 'ulfb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6', 'own']);
     expect(SPLIT_IDS).toEqual(['fb1', 'fb2', 'fb3', 'ulfb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6', 'own']);
     const by = Object.fromEntries(r.cards.map((c) => [c.id, c]));
-    expect(by.fb2).toMatchObject({ name: 'Full body 2', days: 2, ifSkip: 'Costs little', perMuscle: 'Twice a week' });
+    expect(by.fb2).toMatchObject({
+      name: 'Full body, 2 days',
+      days: 2,
+      ifSkip: 'Costs little',
+      perMuscle: 'Twice a week',
+    });
     expect(by.fb3).toMatchObject({
-      name: 'Full body 3',
+      name: 'Full body, 3 days',
       days: 3,
       ifSkip: 'Costs little; every muscle comes round again soon',
       perMuscle: 'Three times a week',
     });
-    expect(by.ul4).toMatchObject({ name: 'Upper/lower 4', days: 4, ifSkip: 'That half waits a few days' });
+    expect(by.ul4).toMatchObject({ name: 'Upper/lower, 4 days', days: 4, ifSkip: 'That half waits a few days' });
     expect(by.ppl3).toMatchObject({
-      name: 'Push, pull, legs 3',
+      name: 'Push, pull, legs, 3 days',
       days: 3,
       ifSkip: 'That group waits until next week',
       perMuscle: 'Once a week',
     });
     expect(by.ulppl5).toMatchObject({ days: 5, ifSkip: 'One session waits', perMuscle: 'Twice a week' });
     expect(by.ppl6).toMatchObject({
-      name: 'Push, pull, legs 6',
+      name: 'Push, pull, legs, 6 days',
       days: 6,
       ifSkip: 'Each muscle still has its other session',
     });
@@ -197,7 +203,7 @@ describe('choosing a split', () => {
     expect(p3.card.id).toBe('ppl3');
     expect(p3.note).toMatch(/once a week/);
     // Facts, never a ranking (16 Dec): another split is named only for a strength aim, where it's the evidence.
-    expect(p3.note).not.toMatch(/Full body 3|better|best/);
+    expect(p3.note).not.toMatch(/Full body|better|best/);
     expect(choose(A({ aim: 'strength' }), 'ppl3').note).toMatch(/more than once a week helps\.$/);
     expect(p3.note).not.toMatch(/ready-made/i);
     expect(choose(A({ days: 4 }), 'ppl6').note).toMatch(/six days and you have four/);
@@ -207,12 +213,12 @@ describe('choosing a split', () => {
     expect(choose(A({ level: 'new', days: 5 }), 'ulppl5').note).toMatch(/some experience/);
     expect(choose(base, 'own').note).toMatch(/You choose the workouts/);
     expect(choose(A({ days: 6, level: 'experienced' }), 'ul4').note).toBe(
-      'Upper/lower 4 uses four of your six days, which still meets the NHS guidance; the other days suit walking or cardio.',
+      'Upper/lower uses four of your six days, which still meets the NHS guidance; the other days suit walking or cardio.',
     );
   });
   it('one style everywhere: straight apostrophes, as the app’s own copy, and numbers in words', () => {
     for (let days = 2; days <= 6; days++)
-      for (const level of ['new', 'some', 'experienced'] as const)
+      for (const level of ['new', 'back', 'some', 'experienced'] as const)
         for (const place of ['gym', 'home'] as const) {
           const a = A({ days, level, place, avoid: ['lunge', 'overhead'] }),
             r = recommend(a),
@@ -225,7 +231,7 @@ describe('choosing a split', () => {
   });
   it('every note is kind and in UK English', () => {
     for (let days = 2; days <= 6; days++)
-      for (const level of ['new', 'some', 'experienced'] as const)
+      for (const level of ['new', 'back', 'some', 'experienced'] as const)
         for (const id of SPLIT_IDS) {
           const n = choose(A({ days, level }), id).note ?? '';
           expect(n).not.toMatch(/\b(program|wrong|bad|fail|lazy|should have)\b/i);

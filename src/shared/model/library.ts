@@ -3,7 +3,8 @@
 // and a bench) when it needs a gym, the kit it needs (free weights, a machine or cable, or the body), and its movement
 // pattern, which is what a swap stays within. General guidance for healthy adults, not personal medical advice.
 
-export type Level = 'new' | 'some' | 'experienced';
+/** New to lifting, back after a break of three months or more (or 65 and over), some experience, or plenty. */
+export type Level = 'new' | 'back' | 'some' | 'experienced';
 export type Place = 'gym' | 'home';
 /** Minutes a session, when asked. */
 export type Length = 30 | 45 | 60;
