@@ -172,6 +172,9 @@ export interface Settings extends Record<NumSetting, number> {
    *  weekly share (studyplans.ts monthShare), so an older app plans it the same; it counts as monthly only while its
    *  weekly figure is still that share (dated, as the plans are). */
   studyMonth?: Record<string, number>;
+  /** Track macros, day to day (owner, 18 Dec): 'meal' logs meal by meal; absent, the day's total. Dated, so a switch
+   *  applies from today and a day gone by keeps how it was logged. */
+  macroBy?: 'meal';
   /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
   pom?: true;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from

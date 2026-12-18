@@ -1,26 +1,30 @@
 // Track macros, day to day (owner, 18 Dec: the recommended mockup). The person logs either the day's total (copied from
 // MyFitnessPal or any tracker, or added up) or meal by meal, and can switch on any day. A day with totals entered counts
-// its totals (plan.ts foodTotals); otherwise its meals count. Which way the meals card opens is this phone's last choice.
-import { today } from '../../shared/model/dates.ts';
-import { cfg, readDay } from './docs.ts';
-import { lsGet, lsPut, MACRO_BY } from './storage.ts';
-import { emit } from './events.ts';
+// its totals (plan.ts foodTotals); otherwise it counts as it was logged that day. The choice is a dated setting
+// (settings.macroBy), so a switch applies from today, the same on every phone, and a day gone by never changes.
+import { dated } from './changes/dated.ts';
+import { dayTargets } from './dated.ts';
+import { cfg, readDay, save } from './docs.ts';
 
 export type MacroBy = 'day' | 'meal';
 /** Whether macros are tracked (the "Track macros" choice; stored as the old MyFitnessPal value). */
 export const macrosOn = (): boolean => cfg().settings.track.food === 'mfp';
-/** This phone's last choice (the day's total at first, as before). */
-export const macroPref = (): MacroBy => (lsGet(MACRO_BY) === 'meal' ? 'meal' : 'day');
-/** How a day is logged. A day with totals entered counts them. A day gone by reads from its own record (meals logged
- *  and no totals: meal by meal), so the past never changes with the switch or between phones (review, 18 Dec); today
- *  and the days ahead follow this phone's choice. */
+/** The choice as it is now (the day's total unless switched). */
+export const macroPref = (): MacroBy => (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');
+/** How a day is logged: by its totals when entered, else as that day's plan had it (frozen in the ledger once the day
+ *  is compacted). */
 export function macroBy(d: string): MacroBy {
-  const r = readDay(d);
-  if (r.mfp) return 'day';
-  if (d < today()) return Object.values(r.meals ?? {}).some((m) => m?.done) ? 'meal' : 'day';
-  return macroPref();
+  if (readDay(d).mfp) return 'day';
+  return dayTargets(d).byMeal ? 'meal' : 'day';
 }
+/** Switch from today on. */
 export function setMacroBy(v: MacroBy): void {
-  lsPut(MACRO_BY, v);
-  emit();
+  if (macroPref() === v) return;
+  const s = { ...cfg().settings };
+  if (v === 'meal') s.macroBy = 'meal';
+  else delete s.macroBy;
+  dated(() => {
+    cfg().settings = s;
+  });
+  save('cfg');
 }

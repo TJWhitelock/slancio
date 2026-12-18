@@ -40,9 +40,7 @@ export const HELD = `${LS}held`;
 export const MYPIC = `${LS}mypic`;
 /** Track macros (owner, 18 Dec): whether this phone last logged the day's total or meal by meal ('day' or 'meal').
  *  Not a document and never synced: only which way the meals card opens. */
-export const MACRO_BY = `${LS}macroby`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
-  MACRO_BY,
   PEND,
   WHO,
   SV,

@@ -412,3 +412,28 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
     expect(dow(MON)).toBe(1);
   });
 });
+
+describe('tracking macros meal by meal survives compaction (18 Dec)', () => {
+  it('a day logged meal by meal reads so before and after it is frozen, and after save and load', async () => {
+    const { macroBy } = await import('../../src/app/lib/macroby.ts');
+    const meal = { id: 'own', n: 'Bean chilli', kcal: 500, p: 30, done: true, own: true },
+      byMeal = addD(MON, 3),
+      byDay = addD(MON, 10);
+    useHistory({
+      edits: [
+        [0, (c) => void (c.settings.track.food = 'mfp')],
+        [2, (c) => void (c.settings.macroBy = 'meal')],
+        [9, (c) => void delete c.settings.macroBy],
+      ],
+      days: { [byMeal]: { meals: { lunch: meal } }, [byDay]: { meals: { lunch: meal } } },
+    });
+    const was = [byMeal, byDay].map((d) => [macroBy(d), stable(dated.dayCounts(d))]);
+    expect(was.map((x) => x[0])).toEqual(['meal', 'day']);
+    const today = addD(MON, 60);
+    setCfg(compactHistory(cfg(), dated.ledgerJudge(today), { from: MON, today, target: 0 }));
+    expect((ledgerOf(cfg())?.until ?? '') > byDay).toBe(true);
+    expect([byMeal, byDay].map((d) => [macroBy(d), stable(dated.dayCounts(d))])).toEqual(was);
+    setCfg(cleanCfg(JSON.parse(JSON.stringify(cfg()))));
+    expect([byMeal, byDay].map((d) => [macroBy(d), stable(dated.dayCounts(d))])).toEqual(was);
+  });
+});

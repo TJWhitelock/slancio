@@ -233,7 +233,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     kcalOn = tr.kcal,
     macros = tr.food === 'mfp',
     by = macroBy(d),
-    // The switch shows this phone's choice; a day with its totals entered counts them whatever it says.
+    // The switch shows the choice from today on (dated); a day with its totals entered counts them whatever it says.
     pref = macroPref();
   return (
     <>

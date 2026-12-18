@@ -370,6 +370,8 @@ export function cleanCfg(raw: unknown): Cfg {
     : {};
   if (Object.keys(month).length) st.studyMonth = month;
   else delete st.studyMonth;
+  if (s.macroBy === 'meal') st.macroBy = 'meal';
+  else delete st.macroBy;
   if (s.pom === true) st.pom = true;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);
