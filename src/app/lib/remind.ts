@@ -71,6 +71,13 @@ export function quietNight(d: string): { from: string; until: string; planner: b
 
 /** "21:30" from "2026-11-16T21:30". */
 export const hhmm = (at: string): string => at.slice(11, 16);
+/** Whether a clock time ("HH:MM") falls in a night's quiet hours (ranked list 4, 17 Dec: Notification settings notes it
+ *  once beside a time you choose). The night runs from its start past midnight to waking. */
+export function inQuiet(t: string, q: { from: string; until: string }): boolean {
+  const a = hhmm(q.from),
+    b = hhmm(q.until);
+  return a <= b ? t >= a && t < b : t >= a || t < b;
+}
 /** The evening check-in's starting time when first switched on: 90 minutes before bed (half an hour before quiet
  *  hours) with the Planner's bedtime, or 21:00. */
 export function eveningStart(d: string = today(), fallback = '21:00'): string {

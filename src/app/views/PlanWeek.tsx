@@ -11,6 +11,7 @@ import * as A from '../lib/actions.ts';
 import { readDay } from '../lib/docs.ts';
 import { planOn } from '../lib/dated.ts';
 import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
+import { inBedAsk, nightText } from '../lib/inbed.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
 import { ChoiceRows, RowBtn } from '../components/ui.tsx';
 import { NavBar } from '../components/NavBar.tsx';
@@ -157,6 +158,32 @@ function Fit({ ws }: { ws: string }): ReactNode {
   );
 }
 
+/** A night this week under 7 hours in bed (ranked list 3, 17 Dec): asked once; the answer is only kept. Times are "in
+ *  bed", never sleep. */
+function InBed({ ws }: { ws: string }): ReactNode {
+  const n = inBedAsk(ws, today());
+  if (!n) return null;
+  return (
+    <div className="callout" role="group" aria-labelledby="pw-inbed">
+      <b className="num" id="pw-inbed">
+        In bed {nightText(n)}
+      </b>
+      <p>That’s under 7 hours. Is this your usual sleep, or the time you’re in bed?</p>
+      <div className="btns">
+        <button type="button" className="btn sm tonal" onClick={() => A.answerInBed(n)}>
+          Usual sleep
+        </button>
+        <button type="button" className="btn sm tonal" onClick={() => A.answerInBed(n)}>
+          Time in bed
+        </button>
+        <button type="button" className="btn sm tonal" onClick={() => A.answerInBed(n)}>
+          A sleep programme set these times
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function PlanWeekPage(): ReactNode {
   const t = today(),
     // Its own week (L1 r1a #1): set by whatever opened it, and moved by its arrows, never Today's day.
@@ -198,7 +225,12 @@ export function PlanWeekPage(): ReactNode {
             </ChoiceRows>
           </section>
           <WorkWeek ws={ws} />
-          {plan === 'away' ? null : <Fit ws={ws} />}
+          {plan === 'away' ? null : (
+            <>
+              <InBed ws={ws} />
+              <Fit ws={ws} />
+            </>
+          )}
         </>
       ) : (
         <p className="m0 hsub">This week has gone by. Plans change only this week and the weeks to come.</p>

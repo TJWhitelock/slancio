@@ -140,7 +140,8 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
         <Seg
           label="Steps a day"
           wrap
-          items={[5000, 7500, 10000, 12500].map((v) => ({ v, l: v.toLocaleString('en-GB') }))}
+          // Never above 10,000 (ranked list 8, 17 Dec: 12,500 goes, the exercise reference's ceiling).
+          items={[5000, 7500, 10000].map((v) => ({ v, l: v.toLocaleString('en-GB') }))}
           value={d.stepGoal}
           onPick={(v) => set({ ...d, stepGoal: v })}
         />

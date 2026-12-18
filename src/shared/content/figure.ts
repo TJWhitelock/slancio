@@ -5,7 +5,21 @@ export type Pt = [number, number];
 /** Side view faces right (x grows forwards). Front view: x is left to right as you look at the person. */
 export type View = 'side' | 'front';
 
-export const LEN = { torso: 24, upperArm: 14, forearm: 13, thigh: 19, shin: 19, neck: 3, head: 5 } as const;
+/** `foot` is ankle to toes and `heel` is ankle to heel, so a foot is 8 long in all (owner, 17 Dec: a foot on every
+ *  figure, so calf raises and stretches can be drawn and every demo matches). */
+export const LEN = {
+  torso: 24,
+  upperArm: 14,
+  forearm: 13,
+  thigh: 19,
+  shin: 19,
+  neck: 3,
+  head: 5,
+  foot: 6.5,
+  heel: 1.5,
+} as const;
+/** The floor, in the 100 × 100 box. */
+export const FLOOR = 90;
 
 /** One position. Angles are in degrees: torso 0 is upright, positive leans forward (right), 90 is lying face down with
  *  the head to the right, negative leans back. Hands are given relative to their shoulder; feet are given in the
@@ -28,6 +42,11 @@ export interface Pose {
   knee2?: Pt;
   elbow?: Pt;
   elbow2?: Pt;
+  /** Where the toes are (side view only; a front view ignores them), when the foot shouldn't simply follow the shin: a
+   *  calf raise's toes stay on the floor as the heel lifts. `toe2` is the far foot's, given on its own: it never copies
+   *  `toe`. Set in both positions of a demo or in neither, so the toes never snap mid-rep (tested). */
+  toe?: Pt;
+  toe2?: Pt;
 }
 
 export interface Joints {
@@ -45,6 +64,10 @@ export interface Joints {
   knee2: Pt;
   foot: Pt;
   foot2: Pt;
+  heel: Pt;
+  heel2: Pt;
+  toe: Pt;
+  toe2: Pt;
 }
 
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
@@ -77,6 +100,33 @@ export function bend(root: Pt, target: Pt, a: number, b: number, prefer: Pt): { 
   const tie = Math.abs(dot(m1) - dot(m2)) < 1e-9,
     side = (m: Pt) => (m[0] - root[0]) * 1 + (m[1] - root[1]) * 0.001;
   return { mid: tie ? (side(m1) >= side(m2) ? m1 : m2) : dot(m1) >= dot(m2) ? m1 : m2, end };
+}
+
+/** A foot's heel and toes. Side view: at right angles to the shin, toes forward, unless the toes are given; never
+ *  through the floor (it tilts towards flat, toes forward, until the lower end rests on it; the toes always point
+ *  forward there, so a shin passing level can't flip them. A kneeling foot that should point back gives its toes).
+ *  Front view: a short flat line under the ankle, as a foot seen end-on. */
+export function footOf(knee: Pt, ankle: Pt, view: View, toe?: Pt): { heel: Pt; toe: Pt } {
+  if (view === 'front') return { heel: [ankle[0] - 2, ankle[1]], toe: [ankle[0] + 2, ankle[1]] };
+  if (toe) {
+    const v = sub(toe, ankle),
+      l = len(v);
+    const u: Pt = l > 1e-6 ? scale(v, 1 / l) : [1, 0];
+    return { heel: sub(ankle, scale(u, LEN.heel)), toe };
+  }
+  const d = sub(ankle, knee),
+    l = len(d);
+  let u: Pt = l > 1e-6 ? [d[1] / l, -d[0] / l] : [1, 0];
+  const room = Math.max(0, FLOOR - ankle[1]),
+    clamp = (x: number) => Math.max(-1, Math.min(1, x));
+  if (ankle[1] + u[1] * LEN.foot > FLOOR) {
+    const dy = clamp(room / LEN.foot);
+    u = [Math.sqrt(1 - dy * dy), dy];
+  } else if (ankle[1] - u[1] * LEN.heel > FLOOR) {
+    const dy = -clamp(room / LEN.heel);
+    u = [Math.sqrt(1 - dy * dy), dy];
+  }
+  return { heel: sub(ankle, scale(u, LEN.heel)), toe: add(ankle, scale(u, LEN.foot)) };
 }
 
 /** Where every joint is for a pose. */
@@ -124,6 +174,8 @@ export function joints(p: Pose, view: View = 'side'): Joints {
     a2 = arm(shoulder2, p.hand2 ?? p.hand, p.elbowDir2 ?? ed, p.elbow2 ?? p.elbow),
     l1 = leg(hip, p.foot, kd, p.knee),
     l2 = leg(hip2, p.foot2 ?? p.foot, p.kneeDir2 ?? kd, p.knee2 ?? p.knee);
+  const f1 = footOf(l1.mid, l1.end, view, p.toe),
+    f2 = footOf(l2.mid, l2.end, view, p.toe2);
   return {
     head,
     neck,
@@ -139,6 +191,10 @@ export function joints(p: Pose, view: View = 'side'): Joints {
     knee2: l2.mid,
     foot: l1.end,
     foot2: l2.end,
+    heel: f1.heel,
+    heel2: f2.heel,
+    toe: f1.toe,
+    toe2: f2.toe,
   };
 }
 
@@ -151,7 +207,8 @@ const mixPt = (a: Pt, b: Pt, f: number): Pt => [mix(a[0], b[0], f), mix(a[1], b[
 /** A position part-way between two (f from 0 to 1). The positions are blended and the figure is worked out again, so
  *  limbs keep their length all through the rep (blending the joints themselves would shrink them mid-rep). A joint
  *  set directly is blended only when both positions set it; otherwise it is worked out. Missing parts are filled in
- *  first, so nothing snaps when only one position names them. */
+ *  first, so nothing snaps when only one position names them (toes are the exception: a demo sets them in both
+ *  positions or neither, tested). */
 export function blendPose(a: Pose, b: Pose, f: number): Pose {
   if (f <= 0) return a;
   const out: Pose = {
@@ -167,7 +224,7 @@ export function blendPose(a: Pose, b: Pose, f: number): Pose {
       q = fb[k];
     if (p && q) out[k] = mixPt(p, q, f);
   }
-  for (const k of ['knee', 'knee2', 'elbow', 'elbow2'] as const) {
+  for (const k of ['knee', 'knee2', 'elbow', 'elbow2', 'toe', 'toe2'] as const) {
     const p = a[k],
       q = b[k];
     if (p && q) out[k] = mixPt(p, q, f);

@@ -833,6 +833,10 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .ntfrow .ntfsw:focus-visible{outline-offset:2px;border-radius:var(--rf)}
 .ntfrow > .chip{position:relative;z-index:1;min-height:var(--tap)}
 .ntfrow.master .what{font-weight:600}
+.ntfquiet .lbl{display:flex;flex-direction:column;gap:2px}
+.ntfquiet small,.ntfnote small{color:var(--ink2)}
+.ntfnote{min-height:0;padding-top:0}
+.ntfnote::before{content:none}
 .ntfrow.sub{--inset:var(--s4)}
 .ntfrow.sub .lbl{padding-left:var(--s4);color:var(--ink2);font-size:var(--t-sub)}
 .ntftest{align-self:center;margin-top:var(--s6)}

@@ -21,15 +21,18 @@ const HELP: Record<HabitType, string> = {
 };
 
 /** Ready-made habits (owner's list). Each fills the form; everything can be changed. Steps gets its own key like any
- *  habit, never the special `steps` one (Fable's review). */
-export const HABIT_STARTS: { l: string; t: HabitType; goal?: number }[] = [
-  { l: 'Steps', t: 'count', goal: 8000 },
-  { l: 'Water', t: 'count', goal: 8 },
-  { l: 'Stretch', t: 'mins', goal: 10 },
-  { l: 'Read', t: 'mins', goal: 20 },
-  { l: 'Meditate', t: 'mins', goal: 10 },
-  { l: 'Walk', t: 'mins', goal: 30 },
-  { l: 'No phone in bed', t: 'tick' },
+ *  habit, never the special `steps` one (Fable's review). Nothing arrives with a number (ranked list 8, 17 Dec, the
+ *  habits research): Steps and Water are counted with the goal left blank (Steps with a helper line), the rest are
+ *  ticks, with minutes one tap away. */
+export const HABIT_STARTS: { l: string; t: HabitType; help?: string }[] = [
+  { l: 'Steps', t: 'count', help: 'Your usual day plus 500 to 1,000 is a good start.' },
+  { l: 'Water', t: 'count' },
+  { l: 'Stretch', t: 'tick' },
+  { l: 'Read', t: 'tick' },
+  { l: 'Meditate', t: 'tick' },
+  { l: 'Walk', t: 'tick' },
+  // Said as what to do, not what to stop (ranked list 9, 17 Dec, the habits research).
+  { l: 'Phone on charge', t: 'tick' },
 ];
 type WhenKind = 'day' | 'days' | 'times';
 const KINDS: { v: WhenKind; l: string }[] = [
@@ -58,7 +61,9 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
     [kind, setKind] = useState<WhenKind>(!w ? 'day' : 'days' in w ? 'days' : 'times'),
     [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : [1, 3, 5]),
     [times, setTimes] = useState(w && 'times' in w ? w.times : 3),
-    [start, setStart] = useState<string | null>(null);
+    [start, setStart] = useState<string | null>(null),
+    // Only while it is still that start's habit (renamed, it's the person's own: review).
+    startHelp = label.trim() === start ? HABIT_STARTS.find((x) => x.l === start)?.help : undefined;
   if (k && !h) return <Gone />;
   const flip = (d: number): void => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
   return (
@@ -86,29 +91,26 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
               // The name follows the start only while empty or still a start's own name, never over typing (review).
               if (!label.trim() || HABIT_STARTS.some((y) => y.l === label)) setLabel(x?.l ?? '');
               setT(x?.t ?? 'tick');
-              setGoal(x?.goal != null ? String(x.goal) : '');
+              setGoal('');
             }}
           />
         </div>
       )}
       <Input label="Name" value={label} onChange={setLabel} max={60} />
-      <Input label="Note" value={sub} onChange={setSub} max={160} />
+      {/* Ranked list 9 (17 Dec): the habit's moment, optional, shown under its name (the habits research: an event or a
+          clock time, both fine; nothing pre-filled). */}
+      <Input
+        label="When will you do it? (optional)"
+        value={sub}
+        onChange={setSub}
+        max={160}
+        placeholder="e.g. after brushing teeth, or 7:30"
+      />
       <div className="q">
         <span className="ql" aria-hidden="true">
           How you log it
         </span>
-        <RadioGrid
-          items={TYPES}
-          value={t}
-          onPick={(v) => {
-            setT(v);
-            // A sensible goal to start from, which can be changed.
-            // Also when it still holds the other type's suggestion, so 8 glasses don't become 8 minutes.
-            const other = v === 'mins' ? '8' : '20';
-            if (v !== 'tick' && (!goal || (goal === other && !h?.goal))) setGoal(v === 'mins' ? '20' : '8');
-          }}
-          label="How you log it"
-        />
+        <RadioGrid items={TYPES} value={t} onPick={setT} label="How you log it" />
         <small>{HELP[t]}</small>
       </div>
       {t !== 'tick' ? (
@@ -120,6 +122,7 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
           mode="numeric"
         />
       ) : null}
+      {t === 'count' && startHelp ? <small>{startHelp}</small> : null}
       <div className="q">
         <span className="ql" aria-hidden="true">
           When
@@ -158,6 +161,13 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
           <RadioGrid label="Times a week" items={TIMES} value={times} onPick={setTimes} />
         </div>
       ) : null}
+      {/* Ranked list 17 (17 Dec, the habits research): two lines of information, on adding a habit only. */}
+      {h ? null : (
+        <small>
+          A daily habit takes about two months to feel automatic, and that varies a lot. A day off makes no measurable
+          difference.
+        </small>
+      )}
       {h ? (
         <button type="button" className="btn text bad" onClick={() => A.removeHabit(h.k)}>
           Remove habit
