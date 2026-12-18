@@ -1,6 +1,6 @@
 // Today's daily habits: ticks, a box for minutes or a count, and the weigh-in. Untimed habits have a section of their
 // own under the schedule; a weigh-in placed after waking up sits in the schedule (Timeline.tsx uses HabitRow there).
-import { numbersHidden } from '../../lib/hidenumbers.ts';
+import { numbersHidden, shownLabel } from '../../lib/hidenumbers.ts';
 import { fmtWeight } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
@@ -71,7 +71,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       <TickRow
         on={!!rec.hab?.[k]}
         onTap={() => A.toggleHabit(k)}
-        label={h.label}
+        label={shownLabel(h.label)}
         sub={[h.sub, week].filter(Boolean).join('. ')}
         at={at}
       />

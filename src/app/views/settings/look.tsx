@@ -1,7 +1,7 @@
 // Settings → Habits: your habits (add, change, remove), when each is due and how it has gone lately, the steps target,
 // and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
-import { numbersHidden } from '../../lib/hidenumbers.ts';
+import { numbersHidden, shownLabel } from '../../lib/hidenumbers.ts';
 import type { ReactNode } from 'react';
 import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -53,6 +53,7 @@ export function Look(): ReactNode {
                 {/* Named as Today names them (review r1 M3): the steps habit by its target. */}
                 {c.habits
                   .map((x) => shownHabit(today(), x))
+                  .map((x) => ({ ...x, label: shownLabel(x.label) }))
                   .map((h) => (
                     <EditRow key={h.k} onTap={() => openSheet({ k: 'habit', id: h.k })}>
                       <b>
@@ -86,7 +87,9 @@ export function Look(): ReactNode {
       {c.settings.track.habits && c.habits.length ? (
         <section className="card">
           <h2>Show on Today</h2>
-          <ul className="rows">{c.habits.map((x) => shownHabit(today(), x)).map((h) => tg(h.k, h.label, h.sub))}</ul>
+          <ul className="rows">
+            {c.habits.map((x) => shownHabit(today(), x)).map((h) => tg(h.k, shownLabel(h.label), h.sub))}
+          </ul>
         </section>
       ) : null}
     </>

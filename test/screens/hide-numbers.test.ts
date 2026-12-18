@@ -29,19 +29,34 @@ describe('Hide numbers', () => {
     A.setHideNumbers(false);
     expect('hideNumbers' in cfg().settings).toBe(false);
   });
-  it('names the steps habit without its target while on', () => {
+  it('knows a line with a number from one without', () => {
+    expect(hasNumber('First 10,000 kg week')).toBe(true);
+    expect(hasNumber('Every planned workout done')).toBe(false);
+  });
+});
+
+describe('Hide numbers is display only (review)', () => {
+  it('keeps the steps habit named for its target in what is stored, and only shows it without', async () => {
     useDocs({}, (c) => {
       c.settings.steps = 8000;
       c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
     });
+    A.setHideNumbers(true);
     const h = cfg().habits[0];
     if (!h) throw new Error('no habit');
+    // The ledger's name source is unchanged by the switch.
     expect(shownHabit(MON, h).label).toBe('8,000 steps');
-    A.setHideNumbers(true);
-    expect(shownHabit(MON, h).label).toBe('Daily steps');
+    const { shownLabel } = await import('../../src/app/lib/hidenumbers.ts');
+    expect(shownLabel(shownHabit(MON, h).label)).toBe('Daily steps');
+    expect(shownLabel('Read')).toBe('Read');
+    A.setHideNumbers(false);
+    expect(shownLabel('8,000 steps')).toBe('8,000 steps');
   });
-  it('knows a line with a number from one without', () => {
-    expect(hasNumber('First 10,000 kg week')).toBe(true);
-    expect(hasNumber('Every planned workout done')).toBe(false);
+  it('is left out of a plan file made for someone else', async () => {
+    useDocs({}, (c) => {
+      c.settings.hideNumbers = true;
+    });
+    const { profileText } = await import('../../src/app/lib/changes/files.ts');
+    expect(profileText(MON)).not.toContain('hideNumbers');
   });
 });

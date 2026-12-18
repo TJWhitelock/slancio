@@ -532,6 +532,7 @@ td.r{white-space:nowrap}
 .best b{color:var(--ink)}
 .best .badge{margin-right:var(--s1)}
 .donestats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);margin:var(--s2) 0 0}
+.donestats.two{grid-template-columns:repeat(2,1fr)}
 .donestats div{display:flex;flex-direction:column;gap:2px}
 .donestats dt{font-size:var(--t-cap);color:var(--ink2)}
 .donestats dd{margin:0;font-family:var(--display);font-weight:700;font-size:var(--t5)}

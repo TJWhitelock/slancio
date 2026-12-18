@@ -43,6 +43,8 @@ export function profileText(today: string): string {
     delete c.data.settings.calc;
     // Nor festive mode's switch (Fable's festive review).
     delete c.data.settings.festive;
+    // Nor Hide numbers: a personal choice, not part of a plan (review).
+    delete c.data.settings.hideNumbers;
     // Nor the period switch (period review, 15 Dec).
     c.data.settings.show = { ...c.data.settings.show, period: false };
     const { flow: _flow, ...setup } = cleanSetup(c.data.settings.setup);

@@ -40,7 +40,6 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
-import { numbersHidden } from './hidenumbers.ts';
 import { areaOn, needsSetup } from './areas.ts';
 import { plannerBlock } from './setup.ts';
 import {
@@ -355,8 +354,6 @@ export function shownHabit<H extends { k: string; label: string; t?: unknown }>(
   // (review r1 M3).
   const own = h.k !== 'steps' || !!h.t || !/^(daily steps|[\d,]+ steps)$/i.test(h.label.trim()),
     steps = own ? 0 : planOn(d).settings.steps;
-  // Hide numbers (ranked list 10): named without its target.
-  if (steps > 0 && numbersHidden()) return { ...h, label: 'Daily steps' };
   return steps > 0 ? { ...h, label: `${steps.toLocaleString('en-GB')} steps` } : h;
 }
 /** habits.ts anyHabit, with the habits of the day's plan: frozen in the ledger once its plan is no longer kept (I-int

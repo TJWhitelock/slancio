@@ -92,7 +92,7 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <dl className="donestats">
+        <dl className={numbersHidden() ? 'donestats two' : 'donestats'}>
           <div>
             <dt>Sets</dt>
             <dd className="num">
@@ -136,7 +136,7 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
           </ul>
         </section>
       ) : null}
-      {hist.length > 1 ? (
+      {hist.length > 1 && !numbersHidden() ? (
         <section className="card" aria-labelledby="vol-h">
           <h2 id="vol-h">Volume per {name} session</h2>
           <ol className="volbars">

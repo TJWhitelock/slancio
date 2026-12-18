@@ -2,6 +2,7 @@
 // programme (its row opens the personal trainer), the lifts' progress (from the Progress tab), the workouts in the
 // plan, and the rules for every session. A finished workout shows its summary (Done.tsx); a workout under way opens full
 // screen (Workout.tsx). The tab shows today only (App.tsx); a workout starts, or changes to another, only on today.
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
 import { addD, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
@@ -288,6 +289,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
     ws = wkStart(d),
     soFar = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x <= today()),
     stepsOn = (x: string) => planOn(x).habits.find((h) => h.k === 'steps'),
+    hidden = numbersHidden(),
     showSteps = trackingOn(d).habits && s.show.steps !== false && !!stepsOn(d),
     steps = soFar.filter((x) => {
       const h = stepsOn(x);
@@ -349,9 +351,12 @@ function ThisWeek({ d }: { d: string }): ReactNode {
             <span className="dot a-move" aria-hidden="true" />
             <span className="lbl">
               <span className="what">Steps</span>
-              <small className="num">{`${s.steps.toLocaleString('en-GB')} a day`}</small>
+              {/* Hide numbers (ranked list 10): no target and no count. */}
+              {hidden ? null : <small className="num">{`${s.steps.toLocaleString('en-GB')} a day`}</small>}
             </span>
-            <span className="val num">{`${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}</span>
+            {hidden ? null : (
+              <span className="val num">{`${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}</span>
+            )}
           </li>
         ) : null}
       </ul>
