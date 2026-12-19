@@ -9,7 +9,8 @@ import { isWorkBlock, workBlocks, type WorkHours } from '../../../shared/model/w
 import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { cleanAnswers, recommend, type SplitCard } from '../../../shared/model/trainer.ts';
-import { SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
+import { liftLevel, SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
+import { ageNow } from '../../lib/born.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
 import { AREA_NAME } from '../../lib/areas.ts';
@@ -124,8 +125,10 @@ function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
   if (n < 1 || n > 6) return null;
   // As set-up's picker offers them (16 Dec review): one day too, and none marked not for beginners after the first.
   const ta = cleanAnswers({ ...(a.trainer ?? {}), days: n }),
-    ids = splitsForDays(n, ta.level).filter((k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew)),
-    cards = recommend(ta).cards;
+    ids = splitsForDays(n, liftLevel(ta.level, ageNow())).filter(
+      (k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew),
+    ),
+    cards = recommend(ta, ageNow()).cards;
   return (
     <Field label="Split">
       <ChoiceRows label="Split" className="group">

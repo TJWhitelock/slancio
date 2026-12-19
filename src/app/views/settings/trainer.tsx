@@ -11,6 +11,7 @@ import { Choices } from './parts.tsx';
 import { SplitFacts } from '../setup/SplitPicker.tsx';
 import type { Level, Place } from '../../../shared/model/library.ts';
 import { EQUIPS } from '../../../shared/model/trainer.ts';
+import { ageNow } from '../../lib/born.ts';
 import {
   cleanAnswers,
   numWord,
@@ -26,7 +27,7 @@ import { startOwn } from '../../lib/ownedit.ts';
 
 const LEVELS: { v: Level; l: string }[] = [
   { v: 'new', l: 'New to lifting' },
-  { v: 'back', l: 'Back after a break, or 65+' },
+  { v: 'back', l: 'Back after a break' },
   { v: 'some', l: 'Some experience' },
   { v: 'experienced', l: 'Experienced' },
 ];
@@ -195,7 +196,7 @@ export function SplitChoice({
   chosen?: SplitId | null;
   own?: boolean;
 }): ReactNode {
-  const r = recommend(a),
+  const r = recommend(a, ageNow()),
     by = (id: SplitId) => r.cards.find((c) => c.id === id),
     best = by(r.pick),
     alts = r.alts.map(by).filter((c): c is SplitCard => !!c),
@@ -236,7 +237,7 @@ export function onChooseSplit(a: Answers): (id: SplitId) => void {
       return;
     }
     if (!exerciseOf(cfg()).plan?.own) {
-      const pick = recommend(a).pick;
+      const pick = recommend(a, ageNow()).pick;
       if (pick !== 'own') startOwn(pick, a);
     }
     go('more', 'own');

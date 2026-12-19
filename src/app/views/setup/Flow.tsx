@@ -189,7 +189,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             label="Experience"
             items={[
               { v: 'new', l: 'New' },
-              { v: 'back', l: 'Back after a break, or 65+' },
+              { v: 'back', l: 'Back after a break' },
               { v: 'some', l: 'Some' },
               { v: 'experienced', l: 'Lots' },
             ]}

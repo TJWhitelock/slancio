@@ -219,6 +219,16 @@ export const SET_BANDS: Readonly<Record<Level, { aim: number; muscleAim: number;
     some: { aim: 10, muscleAim: 12, cap: 16, perExercise: 4 },
     experienced: { aim: 12, muscleAim: 14, cap: 20, perExercise: 4 },
   };
+/** From this age, "Some" and "Lots" plans start gentler (fix 12, the agreed rule). */
+export const OLDER = 65;
+/**
+ * The level a plan is built at (owner, 19 Dec): at 65 and over, from the birth date set-up already has (never asked
+ * again), "Some" and "Lots" use the gentler start, about 6–8 hard sets a muscle and at most 12. "New" is gentler
+ * already. The person's own answer is kept as given.
+ */
+export function liftLevel(level: Level, age: number | null | undefined): Level {
+  return age != null && age >= OLDER && (level === 'some' || level === 'experienced') ? 'back' : level;
+}
 /** The most hard sets in one session (research A: 12–20). */
 export const SESSION_SET_CAP = 20;
 /** About how long a session takes: 2.75 minutes a set with its rest, and 8 minutes to warm up (research A, §1.10),

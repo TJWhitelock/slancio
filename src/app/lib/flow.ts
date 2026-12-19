@@ -10,7 +10,7 @@ import type { Allergen } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
 import type { Equip } from '../../shared/model/library.ts';
-import { SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
+import { liftLevel, SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
@@ -45,7 +45,7 @@ import {
   suggestTargets,
 } from './setup.ts';
 import { go } from './ui.ts';
-import { ageFrom } from './born.ts';
+import { ageFrom, ageNow } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
 import {
   type Activity,
@@ -502,7 +502,7 @@ export function suggested(d: ExDraft): SplitKey | null {
  *  pull, legs as well as Full body 3); none a new lifter shouldn't start with, besides the suggestion itself. */
 export function splitChoices(d: ExDraft): SplitKey[] {
   if (!d.lifts || !d.place || !d.level || d.lifts < 1 || d.lifts > 6) return [];
-  const all = splitsForDays(d.lifts, d.level);
+  const all = splitsForDays(d.lifts, liftLevel(d.level, ageNow()));
   return all.filter((k, i) => i === 0 || !(d.level === 'new' && SPLITS[k].notNew));
 }
 export function exProblem(d: ExDraft): string | null {

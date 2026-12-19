@@ -7,6 +7,7 @@ import { type ReactNode, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import { type Answers, recommend, type SplitCard, weeklySetsLine } from '../../lib/trainer.ts';
+import { ageNow } from '../../lib/born.ts';
 import { ChevronDown, ChevronUp } from '../../components/icons.tsx';
 
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -121,7 +122,7 @@ export function SplitPicker(p: {
   /** A tap on an option (not the arrow keys, which move through them): set-up folds the list to the one chosen. */
   onChosen?: () => void;
 }): ReactNode {
-  const r = recommend(p.a),
+  const r = recommend(p.a, ageNow()),
     by = (id: SplitKey | 'own'): SplitCard | undefined => r.cards.find((c) => c.id === id),
     first = p.options[0],
     [opened, setOpen] = useState<{ for: string; id: SplitKey } | null>(null),
@@ -133,7 +134,7 @@ export function SplitPicker(p: {
       <span className="ql" id="spick-l">
         Your workouts
       </span>
-      <p className="m0 muted">{weeklySetsLine(p.a)}</p>
+      <p className="m0 muted">{weeklySetsLine(p.a, ageNow())}</p>
       <div className="spick" role="radiogroup" aria-labelledby="spick-l">
         {ids.map((id, i) => {
           const c = by(id),
@@ -210,7 +211,7 @@ export function ChosenSplit(p: {
   first: SplitKey | undefined;
   onChange: () => void;
 }): ReactNode {
-  const r = recommend(p.a),
+  const r = recommend(p.a, ageNow()),
     base = p.id === 'own' ? p.first : p.id,
     c = base ? r.cards.find((x) => x.id === base) : undefined;
   return (

@@ -2,7 +2,7 @@
 // today, and hands back the new plan with its dated history recorded (history.ts withHistory), so the change applies
 // from today and the days before keep the split, "Your own" and cardio plan they had (the owner's rule: the past never
 // changes). The app stores the result (app/lib/exercise.ts).
-import { addD, clone, diffD, dow, wkStart } from './dates.ts';
+import { addD, ageFrom, clone, diffD, dow, wkStart } from './dates.ts';
 import { DEFAULT_CADENCE, type Cadence } from './cadence.ts';
 import {
   type CardioPlan,
@@ -28,7 +28,7 @@ import {
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, Level, Place } from './library.ts';
-import { type Aim, buildSplit, heavyLegs, type SplitKey, SPLITS, splitForDays } from './splits.ts';
+import { type Aim, buildSplit, heavyLegs, liftLevel, type SplitKey, SPLITS, splitForDays } from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
 export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
@@ -128,7 +128,14 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       // As many weekdays as days: the usual ones of the prebuilt split for that many days (r1 #3).
       built = { ...w, weekdays: [...(SPLITS[splitForDays(w.lifts)]?.weekdays ?? [])].slice(0, w.lifts) };
     } else {
-      const b = buildSplit(spec.id, { aim, level, place, ...(equip && equip !== 'mix' ? { equip } : {}) });
+      // At 65 and over (from the birth date), "Some" and "Lots" are built gentler; the answer is kept as given.
+      const age = cfg.settings.born ? ageFrom(cfg.settings.born, today) : null,
+        b = buildSplit(spec.id, {
+          aim,
+          level: liftLevel(level, age),
+          place,
+          ...(equip && equip !== 'mix' ? { equip } : {}),
+        });
       if (!b) return 'That split is not available.';
       built = b;
     }

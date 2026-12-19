@@ -18,6 +18,7 @@ import {
   type BuildOpts,
   buildSplit,
   MAJOR,
+  liftLevel,
   SET_BANDS,
   SPLIT_KEYS,
   SPLITS as PREBUILT,
@@ -27,6 +28,7 @@ import {
   weeklySets,
   worksOf,
 } from './splits.ts';
+export { liftLevel, OLDER } from './splits.ts';
 
 /** A prebuilt split (splits.ts), or "Your own". */
 export type SplitId = SplitKey | 'own';
@@ -345,8 +347,9 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
 }
 
 /** The recommended split (splits.ts splitForDays), the others for the same days, why, and every card. */
-export function recommend(answers: Answers): Recommendation {
-  const a = cleanAnswers(answers),
+export function recommend(answers: Answers, age?: number | null): Recommendation {
+  const c = cleanAnswers(answers),
+    a = { ...c, level: liftLevel(c.level, age) },
     pick = splitForDays(a.days, a.level),
     extra = Math.max(0, a.days - PREBUILT[pick].days);
   return {
@@ -403,7 +406,8 @@ const opts = (a: Answers): BuildOpts => ({
 });
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */
-export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>): string {
-  const b = SET_BANDS[a.level];
-  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week at your level, whichever you pick.`;
+export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>, age?: number | null): string {
+  const lv = liftLevel(a.level, age),
+    b = SET_BANDS[lv];
+  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week ${lv !== a.level ? 'at 65 and over' : 'at your level'}, whichever you pick.`;
 }
