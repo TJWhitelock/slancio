@@ -21,11 +21,11 @@ const said = (src: string): string =>
     .filter((l) => !/^(\/\/|\/\*|\*)/.test(l))
     .join(' ');
 const REFERRAL = /\b(GPs?|doctors?|dietitians?|pharmacists?|physio(therapists?)?|health ?care professionals?)\b/gi;
-/** Allowed, word for word: the pain card until its rebuild (backlog D5), and a hint for the person's own notes. */
-const ALLOWED = ['If the pain carries on, see a GP or physio.', 'GP advice, supplement dose'];
+/** Allowed, word for word: nothing (19 Dec: the pain card's line and the notes hint were rewritten). */
+const ALLOWED: string[] = [];
 
 describe('no referral lines', () => {
-  it('none in the app’s words, apart from the pain card waiting for its rebuild', () => {
+  it('none in the app’s words', () => {
     const found = files(ROOT).flatMap((f) => {
       let t = said(readFileSync(f, 'utf8'));
       for (const a of ALLOWED) t = t.split(a).join('');

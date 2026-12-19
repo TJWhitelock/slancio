@@ -2,8 +2,8 @@
 // or more cards: progression, stall, lighter week and swap an exercise. Nothing is ever applied by
 // working out the cards: a card's accept() is a separate call that returns the new plan and coach store with an undo.
 // A dismissed card stays away for its exercise until something changes (a new session, a new stall, the week it is
-// overdue). The words are kind and in UK English; when something hurts they say stop and swap, and see a GP or
-// physio if the pain carries on. They never diagnose. General guidance for healthy adults, not personal advice.
+// overdue). The words are kind and in UK English; when something hurts they say stop and swap, with no referral line
+// (owner's rule, 19 Dec: running batch 3's rewrite). They never diagnose. General guidance for healthy adults, not personal advice.
 import { addD, diffD, earlier, later, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE } from './cadence.ts';
 import { EXERCISES, type Level } from './library.ts';
@@ -746,8 +746,7 @@ export function swapFromNow(id: string, to: string): Card | null {
   };
 }
 /** What every "this hurts" card ends with: kind, and never a diagnosis. */
-const SEE_GP = 'If the pain carries on, see a GP or physio.';
-/** Swaps: for an exercise that hurts (stop, swap, and see a GP or physio if it carries on), or one the person would
+/** Swaps: for an exercise that hurts (stop it and swap it; no referral line, owner's rule), or one the person would
  *  rather avoid (only when there is an alternative). Alternatives work the same muscles (trainer.ts alternatives). */
 export function swaps(i: CoachInput): Card[] {
   const hurts = i.hurts ?? [],
@@ -788,8 +787,8 @@ export function swaps(i: CoachInput): Card[] {
             title: `Stop ${e.n} and swap it`,
             body: altEx
               ? // No "(Undo brings it back)" before anything is done: the Undo comes with the change (r1a #3).
-                `Stop ${e.n} for today, and swap it for ${altEx.n} from now on. ${altEx.n} works ${muscles}. ${SEE_GP}`
-              : `Stop ${e.n} for today. There's no ready swap for it in the app, so leave it out from now on. ${SEE_GP}`,
+                `Stop ${e.n} for today, and swap it for ${altEx.n} from now on. ${altEx.n} works ${muscles}.`
+              : `Stop ${e.n} for today. There's no ready swap for it in the app, so leave it out from now on.`,
             sig: `hurt:${altEx?.id ?? ''}`,
             accept: swapIn(e.id, altEx),
           }

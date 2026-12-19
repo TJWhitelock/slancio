@@ -397,7 +397,7 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   await page.context().close();
 });
 
-test('something hurts: stop and swap from workout mode, with the GP or physio line and no diagnosis', async ({
+test('something hurts: stop and swap from workout mode, with no referral line and no diagnosis', async ({
   browser,
   baseURL,
 }) => {
@@ -417,7 +417,7 @@ test('something hurts: stop and swap from workout mode, with the GP or physio li
     .getByRole('button', { name: /^This hurts/ })
     .click();
   await expect(sheet(page)).toContainText(`Stop ${name}`);
-  await expect(sheet(page)).toContainText('If the pain carries on, see a GP or physio.');
+  await expect(sheet(page)).not.toContainText(/GP|physio/);
   await expect(sheet(page)).not.toContainText(/injur|strain|tendon|sprain|diagnos/i);
   // Nothing is promised before it is done: the Undo comes with the change (K-int r1a #3).
   await expect(sheet(page)).not.toContainText('Undo');

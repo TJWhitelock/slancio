@@ -130,7 +130,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
   const cue = meta(e).cue,
     warm = warmText(e, target(e, ui.date).w),
     on = ui.date === today(),
-    // Phase K: if it hurts, stop and swap (never a diagnosis), and see a GP or physio if the pain carries on.
+    // Phase K: if it hurts, stop and swap (never a diagnosis, never a referral: owner's rule).
     hurt = on && step === 'hurts' ? hurtCard(today(), e.id) : null;
   return (
     <SheetPage title={cfg().workouts[g.choice]?.name ?? 'Workout'}>
@@ -201,7 +201,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
         {cue || warm ? null : <p className="m0">No tips for this one.</p>}
       </Step>
       <Step open={step === 'hurts'} title={hurt?.title ?? `Stop ${e.n}`} onBack={() => setStep('')}>
-        <p className="m0">{hurt?.body ?? `Stop ${e.n} for today. If the pain carries on, see a GP or physio.`}</p>
+        <p className="m0">{hurt?.body ?? `Stop ${e.n} for today.`}</p>
         <div className="btns">
           {hurt ? (
             <button type="button" className="btn sm" onClick={() => A.acceptCard(hurt)}>

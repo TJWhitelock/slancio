@@ -796,30 +796,28 @@ describe('lighter week', () => {
 });
 
 describe('swap an exercise', () => {
-  it('when something hurts: stop and swap, see a GP or physio if it continues, and never a diagnosis', () => {
+  it('when something hurts: stop and swap, no referral line, and never a diagnosis', () => {
     const c = plan();
     const cards = swaps(input(c, {}, D(4), { hurts: ['squat', 'bench'] }));
     expect(cards.map((x) => x.id)).toEqual(['swap:squat', 'swap:bench']);
     for (const k of cards) {
       expect(k.body).toMatch(/\bStop\b/);
       expect(k.body).toMatch(/swap/i);
-      expect(k.body).toMatch(/GP or physio/);
+      expect(k.body).not.toMatch(/GP|physio|doctor/);
       expect(`${k.title} ${k.body}`).not.toMatch(
         /injur|strain|sprain|tear|torn|tendon|tendin|arthritis|diagnos|condition|damage|disc|inflam|pull(ed)? muscle/i,
       );
     }
     expect(cards[0]?.body).toContain('Goblet squat');
   });
-  it('says the swap is from now on, and to see a GP or physio if the pain carries on; the Undo comes with the change, not the card (K-int r1a #3)', () => {
+  it('says the swap is from now on; the Undo comes with the change, not the card (K-int r1a #3)', () => {
     const [hurt] = swaps(input(plan(), {}, D(4), { hurts: ['squat'] }));
     expect(hurt?.body).toBe(
-      'Stop Back squat for today, and swap it for Goblet squat from now on. Goblet squat works the same muscles. If ' +
-        'the pain carries on, see a GP or physio.',
+      'Stop Back squat for today, and swap it for Goblet squat from now on. Goblet squat works the same muscles.',
     );
     const none = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
     const [left] = swaps(input(none, {}, D(4), { hurts: ['myown'] }));
-    expect(left?.body).toMatch(/leave it out from now on\. /);
-    expect(left?.body).toMatch(/If the pain carries on, see a GP or physio\.$/);
+    expect(left?.body).toMatch(/leave it out from now on\.$/);
     const [avoid] = swaps(input(plan(), {}, D(4), { avoid: ['lat pulldown'] }));
     expect(avoid?.body).toMatch(/from now on; it works/);
     for (const c of [hurt, left, avoid]) expect(c?.body).not.toContain('Undo');
