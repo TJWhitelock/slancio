@@ -11,8 +11,15 @@ import type { CardioLog } from './types.ts';
 import { cleanGoal, type Goal, goalRuns, goalWeekAt } from './goalplan.ts';
 import { blockText, cleanRunWalk, type RunAnswer, type RunWalk, stageFor, stageMins, stageName } from './runwalk.ts';
 
-export type Activity = 'run' | 'cycle' | 'swim' | 'row' | 'class';
-export const ACTIVITIES: readonly Activity[] = ['run', 'cycle', 'swim', 'row', 'class'];
+export type Activity = 'run' | 'cycle' | 'swim' | 'row' | 'class' | 'walk' | 'other';
+/** C8 (Fable's D4, M6): a walk, or something else ("Football"), kept outside the fixed list and its limits. */
+export type ExtraAct = 'walk' | 'other';
+export const ACTIVITIES: readonly Activity[] = ['run', 'cycle', 'swim', 'row', 'class', 'walk', 'other'];
+/** Whether an activity is a walk or an Other (C8): never suggested, never a fixed session. */
+export const isExtraAct = (a: unknown): a is ExtraAct => a === 'walk' || a === 'other';
+/** The activities a week can be suggested in. */
+export type Sport = 'run' | 'cycle' | 'swim' | 'row';
+export const isSport = (a: unknown): a is Sport => a === 'run' || a === 'cycle' || a === 'swim' || a === 'row';
 export type SessionType = 'easy' | 'long' | 'recovery' | 'tempo' | 'intervals' | 'hills';
 export const SESSION_TYPES: readonly SessionType[] = ['easy', 'long', 'recovery', 'tempo', 'intervals', 'hills'];
 export type ClassKind = 'spin' | 'hiit' | 'circuits' | 'yoga' | 'pilates' | 'other';
@@ -52,7 +59,7 @@ export const INTERVALS: Readonly<Record<IntervalKey, Interval>> = {
 export const WARM_UP = 10;
 export const COOL_DOWN = 5;
 /** The formats each activity takes in turn, one per block, so the weeks vary. */
-const ROTATION: Record<Exclude<Activity, 'class'>, IntervalKey[]> = {
+const ROTATION: Record<Sport, IntervalKey[]> = {
   run: ['i400', 'i4x4', 'i1k', 'i30'],
   cycle: ['i4x4', 'i30', 'i4x8', 'i15'],
   row: ['i4x4', 'i30', 'i4x8', 'i15'],
@@ -100,7 +107,29 @@ export interface CardioSession {
   keep?: true;
   /** Running batch 2: a run/walk session, at the plan's ladder stage (runwalk.ts). Runs only. */
   rw?: true;
+  /** C8: an Other's name ("Football"). */
+  name?: string;
 }
+/**
+ * C8 (Fable's D4, M6, M16; owner, 19 Dec): a walk or an Other on one or more days ("Every day" at once). Outside the
+ * fixed list: not one a day, not in the seven, not in sessions a week, the hard budget or the calorie band. A walk is
+ * easy and never takes a day from a suggestion; an Other takes its days, Easy (suggested) or Hard ("tempo": a match, a
+ * hard class), and a hard one counts in the hard count and the key and legs rules. Never suggested by the app.
+ */
+export interface CardioExtra {
+  /** "e1", "e2" and so on ("x" ids are sessions logged that weren't planned). */
+  id: string;
+  act: ExtraAct;
+  /** An Other's name. */
+  name?: string;
+  type: 'easy' | 'tempo';
+  /** Its weekdays, 0 Sunday to 6 Saturday. */
+  days: number[];
+  mins?: number;
+  at?: string;
+}
+export const MAX_EXTRA_SESSIONS = 10;
+export const MAX_EXTRA_NAME = 40;
 export interface CardioPlan {
   /** The Monday the build-and-easier cycle counts from. */
   from: string;
@@ -133,6 +162,8 @@ export interface CardioPlan {
   /** Running batch 2: "Train for something" (goalplan.ts). While set, the week's runs come from it; your other
    *  sessions (rides, swims, classes) stay as listed. */
   goal?: Goal;
+  /** C8: walks and Others, outside the fixed list (at most ten). */
+  extra?: CardioExtra[];
 }
 export const MAX_FIXED = 7;
 /** A new plan: running, three sessions a week, nothing fixed, a 30-minute easy session and a 45-minute long one. */
@@ -154,10 +185,12 @@ export function defaultCardio(today: string): CardioPlan {
 export const isHard = (s: Pick<CardioSession, 'act' | 'type' | 'cls'>): boolean =>
   s.act === 'class'
     ? HARD_CLASSES.includes(s.cls ?? 'other')
-    : s.type === 'tempo' || s.type === 'intervals' || s.type === 'hills';
+    : s.act === 'walk'
+      ? false
+      : s.type === 'tempo' || s.type === 'intervals' || s.type === 'hills';
 /** A key session: a hard one or the long one. Two of these on days in a row are a clash (research §2.8). */
 export const isKey = (s: Pick<CardioSession, 'act' | 'type' | 'cls'>): boolean =>
-  isHard(s) || (s.act !== 'class' && s.type === 'long');
+  isHard(s) || (s.act !== 'class' && !isExtraAct(s.act) && s.type === 'long');
 /** Whether it loads the legs, for the legs rules: everything but swimming and easy classes. */
 export const loadsLegs = (s: Pick<CardioSession, 'act' | 'type' | 'cls'>): boolean =>
   s.act === 'class' ? isHard(s) : s.act !== 'swim';
@@ -296,8 +329,7 @@ export interface Clash {
 export const SAME_DAY_GAP_MINS = 180;
 
 /** The primary activity for suggestions: the first chosen that isn't a class. */
-const primary = (plan: CardioPlan): Exclude<Activity, 'class'> | null =>
-  (plan.acts.find((a) => a !== 'class') as Exclude<Activity, 'class'> | undefined) ?? null;
+const primary = (plan: CardioPlan): Sport | null => plan.acts.find(isSport) ?? null;
 
 /** A distance in a session's own unit: swims and rows in metres, runs and rides in km. */
 export const distText = (act: Activity, km: number): string =>
@@ -315,6 +347,12 @@ function detail(
   if (s.act === 'class') {
     if (s.mins) out.mins = s.mins;
     out.desc = isHard(s) ? 'Hard class' : 'Easy class';
+    return out;
+  }
+  // C8: a walk or an Other is as the person set it, never shortened in an easier week.
+  if (isExtraAct(s.act)) {
+    if (s.mins) out.mins = s.mins;
+    out.desc = s.mins ? `${s.mins} min, ${isHard(s) ? 'hard' : 'easy'}` : isHard(s) ? 'Hard' : 'Easy';
     return out;
   }
   // A run/walk session: the ladder's stage, never cut in an easier week (it holds its stage instead).
@@ -394,16 +432,19 @@ export function weekPlan(input: WeekInput): CardioWeek {
     n = Math.min(7, Math.max(1, Math.round(plan.perWeek))),
     closed = new Set(input.closed ?? []),
     // A fixed session on a closed day wasn't in place that day.
-    fixed = plan.fixed.slice(0, MAX_FIXED).filter((s) => !closed.has(s.day));
+    fixed = plan.fixed.slice(0, MAX_FIXED).filter((s) => !closed.has(s.day)),
+    // C8: walks and Others, outside sessions a week; an Other takes its day, a walk never does.
+    xs = extraSessions(plan.extra ?? []).filter((s) => !closed.has(s.day));
   const locked = (input.locked ?? []).map((s) => ({ ...s })),
     isLocked = new Set<CardioSession>(locked);
   const week: CardioSession[] = [...locked, ...fixed.map((s) => ({ ...s }))];
-  const open = (d: number): boolean => !closed.has(d) && !week.some((x) => x.day === d);
+  const rules = (): CardioSession[] => ruleList(week, xs),
+    open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
   const act = primary(plan);
   if (act) {
-    let free = n - week.length;
+    let free = n - week.filter((x) => !isExtraAct(x.act)).length;
     const budget = hardBudget(n),
-      fixedHard = week.filter(isHard).length,
+      fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
     if (free > 0 && n >= 2 && !week.some((s) => s.act !== 'class' && s.type === 'long')) slots.push('long');
     for (let h = fixedHard; h < budget && slots.length < free; h++) slots.push(h === 0 ? 'hard1' : 'hard2');
@@ -421,8 +462,8 @@ export function weekPlan(input: WeekInput): CardioWeek {
       if (slot === 'easy') day = PREFER.easy.find(open);
       else {
         day =
-          PREFER[slot].find((d) => !closed.has(d) && keyAllowed(plan, week, legs, s, d, false)) ??
-          PREFER[slot].find((d) => !closed.has(d) && keyAllowed(plan, week, legs, s, d, true));
+          PREFER[slot].find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
+          PREFER[slot].find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true));
         // Nowhere for it without breaking a rule: an easy session instead.
         if (day == null) {
           s.type = 'easy';
@@ -456,7 +497,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
         }
       }
   }
-  const sessions = week
+  const sessions = [...week, ...xs]
     .filter((s) => !isLocked.has(s))
     .map((s): Planned => {
       const isFixed = !s.id.startsWith('s'),
@@ -571,11 +612,13 @@ function ownWeek(input: WeekInput): CardioWeek {
     monday = bw.monday,
     legs = new Set((input.legs ?? []).map((l) => l.day)),
     closed = new Set(input.closed ?? []),
-    listed = plan.fixed.slice(0, MAX_FIXED).filter((s) => s.any || !closed.has(s.day));
+    listed = plan.fixed.slice(0, MAX_FIXED).filter((s) => s.any || !closed.has(s.day)),
+    xs = extraSessions(plan.extra ?? []).filter((s) => !closed.has(s.day));
   const locked = (input.locked ?? []).map((s) => ({ ...s })),
     isLocked = new Set<CardioSession>(locked),
     week: CardioSession[] = [...locked, ...listed.filter((s) => !s.any).map((s) => ({ ...s }))],
-    open = (d: number): boolean => !closed.has(d) && !week.some((x) => x.day === d);
+    rules = (): CardioSession[] => ruleList(week, xs),
+    open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
   const anys = listed
     .filter((s) => s.any)
     .map((s) => ({ ...s }))
@@ -584,18 +627,19 @@ function ownWeek(input: WeekInput): CardioWeek {
     const pref = isHard(s) ? PREFER.hard1 : s.act !== 'class' && s.type === 'long' ? PREFER.long : PREFER.easy,
       order = [s.day, ...pref.filter((d) => d !== s.day)];
     let day = isKey(s)
-      ? (order.find((d) => !closed.has(d) && keyAllowed(plan, week, legs, s, d, false)) ??
-        order.find((d) => !closed.has(d) && keyAllowed(plan, week, legs, s, d, true)))
+      ? (order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
+        order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true)))
       : undefined;
     day ??= order.find(open);
     if (day == null) continue;
     s.day = day;
     week.push(s);
   }
-  const sessions = week
+  const sessions = [...week, ...xs]
     .filter((s) => !isLocked.has(s))
     .map((s): Planned => {
-      const easier = bw.easier && !s.rw && (!s.keep || !!plan.shorter?.includes(`${monday}:${s.id}`)),
+      const easier =
+          bw.easier && !s.rw && !isExtraAct(s.act) && (!s.keep || !!plan.shorter?.includes(`${monday}:${s.id}`)),
         x: Planned = {
           ...s,
           date: addD(monday, (s.day + 6) % 7),
@@ -691,13 +735,14 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     });
   // Your other sessions, placed round the runs as your own week does.
   const others = plan.fixed.filter((s) => s.act !== 'run'),
-    rest = others.length
-      ? ownWeek({
-          ...input,
-          plan: { ...plan, goal: undefined, own: true, fixed: others },
-          locked: [...(input.locked ?? []), ...runs],
-        }).sessions
-      : [];
+    rest =
+      others.length || plan.extra?.length
+        ? ownWeek({
+            ...input,
+            plan: { ...plan, goal: undefined, own: true, fixed: others },
+            locked: [...(input.locked ?? []), ...runs],
+          }).sessions
+        : [];
   const sessions = [...runs, ...rest].sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day));
   return {
     monday,
@@ -712,14 +757,36 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     ),
   };
 }
+/** C8: a plan's walks and Others as sessions, one for each of their days (their id on every one). */
+export function extraSessions(extra: readonly CardioExtra[]): CardioSession[] {
+  return extra.flatMap((x) =>
+    x.days.map(
+      (day): CardioSession => ({
+        id: x.id,
+        day,
+        act: x.act,
+        type: x.type,
+        ...(x.name ? { name: x.name } : {}),
+        ...(x.mins ? { mins: x.mins } : {}),
+        ...(x.at ? { at: x.at } : {}),
+      }),
+    ),
+  );
+}
+/** The sessions the rules read (C8): the week's, less any walk (walks never take a day and are never hard), and each
+ *  Other on its day (it takes the day; a hard one counts as hard and key). */
+const ruleList = (week: readonly CardioSession[], xs: readonly CardioSession[]): CardioSession[] => [
+  ...week.filter((x) => x.act !== 'walk'),
+  ...xs.filter((x) => x.act === 'other'),
+];
 /** Easy sessions take the chosen activities in turn (classes aside), for variety. */
-function easyAct(plan: CardioPlan, act: Exclude<Activity, 'class'>, i: number): Exclude<Activity, 'class'> {
-  const list = plan.acts.filter((a): a is Exclude<Activity, 'class'> => a !== 'class');
+function easyAct(plan: CardioPlan, act: Sport, i: number): Sport {
+  const list = plan.acts.filter(isSport);
   return list.length ? (list[i % list.length] ?? act) : act;
 }
 /** The interval format for an activity in a block: each block the next in its list. */
 export function formatFor(act: Activity, block: number): IntervalKey {
-  const list = act === 'class' ? ROTATION.run : ROTATION[act];
+  const list = isSport(act) ? ROTATION[act] : ROTATION.run;
   return list[Math.max(0, block - 1) % list.length] ?? 'i4x4';
 }
 
@@ -778,7 +845,9 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
 /** "Saturday", for a weekday. */
 export const dayWord = (d: number): string => dayFull(d);
 /** A session's name: "Intervals", "Long run", "Easy ride", "Spin class". */
-export function sessionName(s: Pick<CardioSession, 'act' | 'type' | 'cls'>): string {
+export function sessionName(s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string }): string {
+  if (s.act === 'walk') return 'Walk';
+  if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {
     const k = s.cls ?? 'other';
     return k === 'hiit' ? 'HIIT class' : k === 'other' ? 'Class' : `${k.charAt(0).toUpperCase()}${k.slice(1)} class`;
@@ -857,6 +926,38 @@ export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: stri
   const st = stageFor(ans);
   return { ...p, runAns: ans, ...(st != null && !p.rw ? { rw: { stage: st, since: t } } : {}) };
 }
+/** The next free id for a walk or an Other (C8): "e1", "e2"… */
+export const nextExtraSessionId = (plan: CardioPlan): string =>
+  `e${Math.max(0, ...(plan.extra ?? []).map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
+/** Adds or replaces a walk or an Other (C8). Never limited to one a day or counted in the seven; at most ten. */
+export function setExtra(
+  plan: CardioPlan,
+  x: Omit<CardioExtra, 'id'> & { id?: string },
+): { ok: true; plan: CardioPlan } | { ok: false; reason: CardioRefusal } {
+  const clean = cleanExtra({ ...x, id: x.id ?? nextExtraSessionId(plan) });
+  if (!clean) return { ok: false, reason: 'bad-session' };
+  const list = plan.extra ?? [],
+    has = list.some((y) => y.id === clean.id);
+  if (!has && list.length >= MAX_EXTRA_SESSIONS) return { ok: false, reason: 'too-many' };
+  return {
+    ok: true,
+    plan: {
+      ...structuredClone(plan),
+      extra: has
+        ? list.map((y) => (y.id === clean.id ? clean : structuredClone(y)))
+        : [...structuredClone(list), clean],
+    },
+  };
+}
+/** The plan without a walk or an Other (C8); null when it isn't there. */
+export function removeExtra(plan: CardioPlan, id: string): CardioPlan | null {
+  if (!plan.extra?.some((x) => x.id === id)) return null;
+  const out = structuredClone(plan),
+    rest = (out.extra ?? []).filter((x) => x.id !== id);
+  if (rest.length) out.extra = rest;
+  else delete out.extra;
+  return out;
+}
 /** Your own week to a suggested one (running batch 1): set-day sessions stay as fixed ones (a habit is still a
  *  habit), any-day ones go (the suggestions take their place), and "keep the same" goes with the list. */
 export function toSuggested(plan: CardioPlan): CardioPlan {
@@ -925,8 +1026,9 @@ export function longestBefore(
   const by: Partial<Record<Activity, { mins?: number; km?: number }>> = {};
   for (let i = 1; i <= days; i++)
     for (const l of logsOn(addD(d, -i)) ?? []) {
-      // A race isn't your longest run (running batch 2 #18): the plan's after-race weeks govern instead.
-      if (l.act === 'class' || l.id === 'race') continue;
+      // A race isn't your longest run (running batch 2 #18): the plan's after-race weeks govern instead. Nor is a
+      // walk or an Other (C8).
+      if (l.act === 'class' || isExtraAct(l.act) || l.id === 'race') continue;
       mins = Math.max(mins, l.mins ?? 0);
       km = Math.max(km, l.km ?? 0);
       const a = (by[l.act] ??= {});
@@ -940,7 +1042,8 @@ export function longestBefore(
 /** A planned session as the history's ledger keeps it once its week is frozen (L4 r1 #4): [id, activity, type, class
  *  kind or '', minutes or 0, km or 0, interval format or '', flags (fixed 1, hard 2, key 4, easier 8, legs that day
  *  16), what to do, time of day or '']. Its date says the weekday. */
-export type Frozen = [string, Activity, SessionType, string, number, number, string, number, string, string];
+export type Frozen = [string, Activity, SessionType, string, number, number, string, number, string, string, string?];
+/** C8: an Other's name is kept as an 11th entry, only when it has one. */
 export const freezeSession = (p: Planned): Frozen => [
   p.id,
   p.act,
@@ -952,9 +1055,10 @@ export const freezeSession = (p: Planned): Frozen => [
   (p.fixed ? 1 : 0) | (p.hard ? 2 : 0) | (p.key ? 4 : 0) | (p.easier ? 8 : 0) | (p.sameDayLegs ? 16 : 0),
   p.desc,
   p.at ?? '',
+  ...((p.name ? [p.name] : []) as [string?]),
 ];
 export function thawSession(f: Frozen, date: string): Planned {
-  const [id, act, type, cls, mins, km, fmt, flags, desc, at] = f,
+  const [id, act, type, cls, mins, km, fmt, flags, desc, at, name] = f,
     out: Planned = {
       id,
       day: dow(date),
@@ -973,12 +1077,13 @@ export function thawSession(f: Frozen, date: string): Planned {
   if (fmt) out.fmt = fmt as IntervalKey;
   if (at) out.at = at;
   if (flags & 16) out.sameDayLegs = true;
+  if (name) out.name = name;
   return out;
 }
 /** A frozen session from anywhere, or null. */
 export function cleanFrozen(raw: unknown): Frozen | null {
-  if (!Array.isArray(raw) || raw.length !== 10) return null;
-  const [id, act, type, cls, mins, km, fmt, flags, desc, at] = raw as unknown[];
+  if (!Array.isArray(raw) || (raw.length !== 10 && raw.length !== 11)) return null;
+  const [id, act, type, cls, mins, km, fmt, flags, desc, at, name] = raw as unknown[];
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(id) || !isAct(act) || !isType(type)) return null;
   if (cls !== '' && !(CLASS_KINDS as readonly unknown[]).includes(cls)) return null;
   if (fmt !== '' && !(typeof fmt === 'string' && Object.hasOwn(INTERVALS, fmt))) return null;
@@ -986,7 +1091,20 @@ export function cleanFrozen(raw: unknown): Frozen | null {
   if (!n(mins, 1440) || !n(km, 1000) || !n(flags, 31) || !Number.isInteger(flags)) return null;
   if (typeof desc !== 'string' || desc.length > 80) return null;
   if (at !== '' && !(typeof at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(at))) return null;
-  return [id, act, type, cls as string, mins, km, fmt as string, flags, desc, at as string];
+  if (raw.length === 11 && !(typeof name === 'string' && name.length > 0 && name.length <= MAX_EXTRA_NAME)) return null;
+  return [
+    id,
+    act,
+    type,
+    cls as string,
+    mins,
+    km,
+    fmt as string,
+    flags,
+    desc,
+    at as string,
+    ...((raw.length === 11 ? [name as string] : []) as [string?]),
+  ];
 }
 
 /* ---------- storing ---------- */
@@ -1002,7 +1120,8 @@ export function cleanSession(raw: unknown): CardioSession | null {
   const r = raw as Record<string, unknown>,
     id = typeof r.id === 'string' && /^c[1-9]\d{0,2}$/.test(r.id) ? r.id : null,
     day = typeof r.day === 'number' && Number.isInteger(r.day) && r.day >= 0 && r.day <= 6 ? r.day : null;
-  if (!id || day == null || !isAct(r.act)) return null;
+  // C8: walks and Others live in the plan's extra list, never as fixed sessions.
+  if (!id || day == null || !isAct(r.act) || isExtraAct(r.act)) return null;
   const s: CardioSession = { id, day, act: r.act, type: isType(r.type) ? r.type : 'easy' };
   if (s.act === 'class')
     s.cls = (CLASS_KINDS as readonly string[]).includes(r.cls as string) ? (r.cls as ClassKind) : 'other';
@@ -1028,6 +1147,38 @@ export function cleanSession(raw: unknown): CardioSession | null {
   }
   return s;
 }
+/** A walk or an Other from anywhere, made safe (C8): an "e" id, its days (at least one, each once, in order), a name
+ *  for an Other only (trimmed, up to 40 characters), Easy or Hard (an Other only), minutes and a time of day if given. */
+export function cleanExtra(raw: unknown): CardioExtra | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>,
+    id = typeof r.id === 'string' && /^e[1-9]\d{0,2}$/.test(r.id) ? r.id : null,
+    days = Array.isArray(r.days)
+      ? [
+          ...new Set(
+            r.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6),
+          ),
+        ].sort()
+      : [];
+  if (!id || !isExtraAct(r.act) || !days.length) return null;
+  if (r.type != null && r.type !== 'easy' && r.type !== 'tempo') return null;
+  const out: CardioExtra = { id, act: r.act, type: r.act === 'other' && r.type === 'tempo' ? 'tempo' : 'easy', days };
+  const name = typeof r.name === 'string' ? r.name.trim().slice(0, MAX_EXTRA_NAME).trim() : '';
+  if (r.act === 'other' && name) out.name = name;
+  const mins = num(r.mins, 5, 600);
+  if (mins != null) out.mins = Math.round(mins);
+  if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
+  // Keys in one order, so a stored plan reads back the same.
+  return {
+    id: out.id,
+    act: out.act,
+    ...(out.name ? { name: out.name } : {}),
+    type: out.type,
+    days: out.days,
+    ...(out.mins ? { mins: out.mins } : {}),
+    ...(out.at ? { at: out.at } : {}),
+  };
+}
 /** A stored plan from anywhere, made safe: anything missing or out of range takes the default; at most one fixed
  *  session a day (the first kept), each id once. Undefined for junk. */
 export function cleanCardio(raw: unknown): CardioPlan | undefined {
@@ -1036,7 +1187,7 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
     from = isDate(r.from) ? wkStart(r.from) : null;
   if (!from) return undefined;
   const d = defaultCardio(from),
-    acts = Array.isArray(r.acts) ? [...new Set(r.acts.filter(isAct))] : [];
+    acts = Array.isArray(r.acts) ? [...new Set(r.acts.filter((a): a is Activity => isAct(a) && !isExtraAct(a)))] : [];
   const fixed: CardioSession[] = [];
   for (const x of Array.isArray(r.fixed) ? r.fixed.slice(0, MAX_FIXED * 2) : []) {
     const s = cleanSession(x);
@@ -1066,6 +1217,12 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
   const goal = cleanGoal(r.goal);
   if (goal) out.goal = goal;
+  const extra: CardioExtra[] = [];
+  for (const x of Array.isArray(r.extra) ? r.extra.slice(0, MAX_EXTRA_SESSIONS * 2) : []) {
+    const e = cleanExtra(x);
+    if (e && extra.length < MAX_EXTRA_SESSIONS && !extra.some((y) => y.id === e.id)) extra.push(e);
+  }
+  if (extra.length) out.extra = extra;
   if (Array.isArray(r.shorter)) {
     const ids = new Set(fixed.map((x) => x.id)),
       sh = [

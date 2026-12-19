@@ -83,10 +83,11 @@ export function activityOn(d: string, now: string): ActivityItem[] {
   }
   const planned = r.cardio?.length ? cardioPlannedOn(d) : [];
   for (const c of r.cardio ?? []) {
-    const cls = planned.find((x) => x.id === c.id)?.cls,
+    const p = planned.find((x) => x.id === c.id),
+      cls = p?.cls,
       title =
-        c.act === 'class' || c.type
-          ? sessionName({ act: c.act, type: c.type ?? 'easy', cls })
+        c.act === 'class' || c.act === 'walk' || c.act === 'other' || c.type
+          ? sessionName({ act: c.act, type: c.type ?? 'easy', cls, ...(p?.name ? { name: p.name } : {}) })
           : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[c.act],
       sub = [c.km ? fmtDist(c.km) : '', c.mins ? hm(c.mins) : ''].filter(Boolean).join(' · ');
     out.push({ d, kind: 'cardio', key: `c-${c.id}`, when, title, sub: sub || 'Done' });

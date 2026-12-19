@@ -13,7 +13,10 @@ import {
   type CardioPlan,
   type CardioSession,
   defaultCardio,
+  isSport,
+  MAX_EXTRA_SESSIONS,
   type Planned,
+  type Sport,
   sessionName,
   toSuggested,
 } from '../../../shared/model/cardio.ts';
@@ -37,7 +40,7 @@ import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
-import { activityLine, ownMeta, ownTitle, weekWords } from '../../lib/cardiowords.ts';
+import { activityLine, extraMeta, extraTitle, ownMeta, ownTitle, weekWords } from '../../lib/cardiowords.ts';
 import { buildGoal, GOAL_WORDS, type Goal, goalWeekAt } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
@@ -49,11 +52,12 @@ export const ACT_WORDS: Record<Exclude<Activity, 'class'>, { n: string; one: str
   cycle: { n: 'Cycling', one: 'ride', many: 'rides' },
   swim: { n: 'Swimming', one: 'swim', many: 'swims' },
   row: { n: 'Rowing', one: 'row', many: 'rows' },
+  walk: { n: 'Walking', one: 'walk', many: 'walks' },
+  other: { n: 'Other', one: 'session', many: 'sessions' },
 };
 const lower = (s: string): string => (s === 'HIIT class' ? s : s.charAt(0).toLowerCase() + s.slice(1));
 /** The plan's own activities (classes come only from fixed sessions). */
-const actsOf = (p: CardioPlan): Exclude<Activity, 'class'>[] =>
-  p.acts.filter((a): a is Exclude<Activity, 'class'> => a !== 'class');
+const actsOf = (p: CardioPlan): Sport[] => p.acts.filter(isSport);
 /** "runs" for a running plan, "sessions" for a mix. */
 function sessionsWord(p: CardioPlan, n: number): string {
   const acts = actsOf(p),
@@ -158,6 +162,38 @@ function WeekList({
   );
 }
 
+/** C8: the plan's walks and Others as rows, each opening its sheet. */
+function ExtraRows({ p }: { p: CardioPlan }): ReactNode {
+  if (!p.extra?.length) return null;
+  return (
+    <div className="list group">
+      {p.extra.map((x) => (
+        <RowBtn
+          key={x.id}
+          title={extraTitle(x)}
+          meta={extraMeta(x)}
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'cardioFixed', id: x.id })}
+        />
+      ))}
+    </div>
+  );
+}
+/** C8: adds a walk or an Other (outside the fixed sessions and their limits). */
+function AddExtra({ p }: { p: CardioPlan }): ReactNode {
+  return (
+    <button
+      type="button"
+      className="btn tonal"
+      aria-haspopup="dialog"
+      disabled={(p.extra?.length ?? 0) >= MAX_EXTRA_SESSIONS}
+      onClick={() => openSheet({ k: 'cardioFixed', id: 'e' })}
+    >
+      Add a walk or other
+    </button>
+  );
+}
 /** A switch row in the set-up group. */
 function SwitchRow({ on, title, flip }: { on: boolean; title: string; flip: () => void }): ReactNode {
   return (
@@ -320,6 +356,7 @@ function GoalPlanPage({
             ))}
           </div>
         ) : null}
+        <ExtraRows p={p} />
         <button
           type="button"
           className="btn tonal"
@@ -329,6 +366,7 @@ function GoalPlanPage({
         >
           Add a ride, swim, row or class
         </button>
+        <AddExtra p={p} />
       </section>
       {weeks.some((w) => w.hard) ? null : (
         <div className="list group">
@@ -455,11 +493,12 @@ export function CardioPlanPage(): ReactNode {
                 ))}
             </div>
           ) : null}
+          <ExtraRows p={p} />
           <button
             type="button"
             className="btn tonal"
             aria-haspopup="dialog"
-            disabled={p.fixed.length >= 7}
+            disabled={p.fixed.length >= 7 && (p.extra?.length ?? 0) >= MAX_EXTRA_SESSIONS}
             onClick={() => openSheet({ k: 'cardioFixed', id: null })}
           >
             Add a session
@@ -658,6 +697,8 @@ export function CardioFixedPage(): ReactNode {
           >
             Add a fixed session
           </button>
+          <ExtraRows p={p} />
+          <AddExtra p={p} />
         </>
       ) : !p && !readOnly ? (
         // Reached by its address with no cardio plan yet: never a blank page (combined review, 14 Dec).

@@ -888,7 +888,9 @@ const habitName = (d: string, k: string): string =>
 function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
   if (x.label) return x.label;
   const a = x.log?.act ?? 'run';
-  return a === 'class' ? 'Class' : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[a];
+  return a === 'class'
+    ? 'Class'
+    : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other' }[a];
 }
 /** What a cardio tick logged: "32 min · 5 km". */
 const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>

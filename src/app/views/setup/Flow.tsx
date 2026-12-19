@@ -14,14 +14,18 @@ import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import {
   type Activity,
+  type CardioExtra,
   type CardioPlan,
   type CardioSession,
   defaultCardio,
+  MAX_EXTRA_SESSIONS,
+  setExtra,
   setFixed,
 } from '../../../shared/model/cardio.ts';
 import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
 import { type RunAnswer, stageFor } from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
+import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
 import type { Equip } from '../../../shared/model/library.ts';
 import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
@@ -276,7 +280,10 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           {d.cardioWay === 'own' ? (
             <OwnCardioList
               list={d.cardioList ?? []}
-              set={(cardioList, a) => set({ ...d, cardioList, ...(a ? { cardioRun: a } : {}) })}
+              extra={d.cardioExtra ?? []}
+              set={(cardioList, cardioExtra, a) =>
+                set({ ...d, cardioList, cardioExtra, ...(a ? { cardioRun: a } : {}) })
+              }
               ans={d.cardioRun ?? null}
             />
           ) : d.cardioWay === 'suggest' ? (
@@ -331,30 +338,37 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
 
 /**
  * Your own cardio week in set-up (running batch 1): each session a row ("Run 10 km", "Saturday · keep the same") that
- * opens the session editor, with remove, and "Add a session". Up to seven.
+ * opens the session editor, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides
+ * (C8: on several days or every day, outside the seven).
  */
 function OwnCardioList({
   list,
+  extra,
   set,
   ans,
 }: {
   list: CardioSession[];
-  /** The list, with the starting question's answer when it was given just now. */
-  set: (l: CardioSession[], ans?: RunAnswer) => void;
+  extra: CardioExtra[];
+  /** The list and the walks and Others, with the starting question's answer when it was given just now. */
+  set: (l: CardioSession[], x: CardioExtra[], ans?: RunAnswer) => void;
   ans?: RunAnswer | null;
 }): ReactNode {
   const id = useId(),
-    [at, setAt] = useState(-1),
+    // What's open: a fixed session (f) or a walk or Other (x) by its place, or a new one (at the end).
+    [at, setAt] = useState<{ k: 'f' | 'x'; i: number }>({ k: 'f', i: -1 }),
     [opened, setOpened] = useState(0),
     pick = useRef<SessionPick>(() => ({ ok: false, problem: '' })),
-    cur = at >= 0 ? list[at] : undefined,
-    taken = new Set(list.filter((x, i) => i !== at && !x.any).map((x) => x.day));
+    cur = at.k === 'f' && at.i >= 0 ? list[at.i] : undefined,
+    curX = at.k === 'x' ? extra[at.i] : undefined,
+    taken = new Set(list.filter((x, i) => !(at.k === 'f' && i === at.i) && !x.any).map((x) => x.day));
   usePageSheet(id, {
-    title: cur ? ownTitle(cur) : 'Add a session',
+    title: cur ? ownTitle(cur) : curX ? extraTitle(curX) : 'Add a session',
     body: (
       <SessionEditor
         key={opened}
         start={cur}
+        {...(curX ? { startExtra: curX } : {})}
+        extras={list.length < 7 || extra.length < MAX_EXTRA_SESSIONS || !!curX}
         taken={taken}
         pick={pick}
         run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null }}
@@ -366,34 +380,51 @@ function OwnCardioList({
         fail(got.problem);
         return;
       }
-      const base: CardioPlan = { ...defaultCardio(today()), own: true, fixed: list.filter((_, i) => i !== at) },
+      if ('x' in got) {
+        const r = setExtra({ ...defaultCardio(today()), extra }, got.x);
+        if (!r.ok) {
+          fail(r.reason === 'too-many' ? 'Up to ten walks and others.' : 'Check the session.');
+          return;
+        }
+        set(list, r.plan.extra ?? []);
+        closeSheet();
+        return;
+      }
+      const base: CardioPlan = {
+          ...defaultCardio(today()),
+          own: true,
+          fixed: list.filter((_, i) => !(at.k === 'f' && i === at.i)),
+        },
         r = setFixed(base, { ...got.s, ...(cur ? { id: cur.id } : {}) });
       if (!r.ok) {
         fail(r.reason === 'too-many' ? 'Up to seven sessions a week.' : 'Check the session.');
         return;
       }
       const next = [...list];
-      const made = r.plan.fixed.find((x) => !list.some((y, i) => i !== at && y.id === x.id)) ?? r.plan.fixed.at(-1);
+      const made =
+        r.plan.fixed.find((x) => !list.some((y, i) => !(at.k === 'f' && i === at.i) && y.id === x.id)) ??
+        r.plan.fixed.at(-1);
       if (!made) return;
-      if (cur) next[at] = made;
+      if (cur) next[at.i] = made;
       else next.push(made);
-      set(next, got.ans);
+      set(next, extra, got.ans);
       closeSheet();
     },
-    setLabel: cur ? 'Done' : 'Add',
+    setLabel: cur || curX ? 'Done' : 'Add',
   });
   useEffect(() => {
     if (opened) openSheet({ k: 'pick', id });
   }, [opened, id]);
-  const open = (i: number): void => {
-    setAt(i);
+  const open = (k: 'f' | 'x', i: number): void => {
+    setAt({ k, i });
     setOpened((n) => n + 1);
   };
+  const any = list.length + extra.length;
   return (
     <div className="list group">
       {list.map((x, i) => (
         <div key={x.id} className="row subjrow">
-          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open(i)}>
+          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('f', i)}>
             <span className="lbl">
               <span className="what">{ownTitle(x)}</span>
               <small>{ownMeta(x)}</small>
@@ -403,16 +434,49 @@ function OwnCardioList({
             type="button"
             className="iconbtn x"
             aria-label={`Remove ${ownTitle(x)}`}
-            onClick={() => set(list.filter((_, j) => j !== i))}
+            onClick={() =>
+              set(
+                list.filter((_, j) => j !== i),
+                extra,
+              )
+            }
           >
             ×
           </button>
         </div>
       ))}
-      {list.length < 7 ? (
-        <button type="button" className="row rowb subjadd" aria-haspopup="dialog" onClick={() => open(list.length)}>
+      {extra.map((x, i) => (
+        <div key={x.id} className="row subjrow">
+          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('x', i)}>
+            <span className="lbl">
+              <span className="what">{extraTitle(x)}</span>
+              <small>{extraMeta(x)}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="iconbtn x"
+            aria-label={`Remove ${extraTitle(x)}`}
+            onClick={() =>
+              set(
+                list,
+                extra.filter((_, j) => j !== i),
+              )
+            }
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      {list.length < 7 || extra.length < MAX_EXTRA_SESSIONS ? (
+        <button
+          type="button"
+          className="row rowb subjadd"
+          aria-haspopup="dialog"
+          onClick={() => open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length)}
+        >
           <span className="lbl">
-            <span className="what accent">+ {list.length ? 'Add another session' : 'Add a session'}</span>
+            <span className="what accent">+ {any ? 'Add another session' : 'Add a session'}</span>
           </span>
         </button>
       ) : null}

@@ -1,13 +1,19 @@
 // Your own cardio week in words (running batch 1, owner 18 Dec): a session's name and second line, and the week in
 // one line per activity.
-import { type Activity, type CardioPlan, type CardioSession, sessionName } from '../../shared/model/cardio.ts';
-import { dayFull, hm } from '../../shared/model/dates.ts';
+import {
+  type Activity,
+  type CardioExtra,
+  type CardioPlan,
+  type CardioSession,
+  sessionName,
+} from '../../shared/model/cardio.ts';
+import { DN, dayFull, hm } from '../../shared/model/dates.ts';
 import { goalHm, type GoalWeek } from '../../shared/model/goalplan.ts';
 import { fmtDist } from './units.ts';
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
-export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw'>): string {
-  if (s.act === 'class') return sessionName(s);
+export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name'>): string {
+  if (s.act === 'class' || s.act === 'walk' || s.act === 'other') return sessionName(s);
   if (s.rw) return 'Run/walk';
   const noun = { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act],
     amount = s.km
@@ -29,6 +35,19 @@ export function ownMeta(s: Pick<CardioSession, 'day' | 'any' | 'keep' | 'type' |
   ]
     .filter(Boolean)
     .join(' · ');
+}
+/** C8: a walk's or an Other's name, with its time when it has one: "Walk 30 min", "Football". */
+export function extraTitle(x: Pick<CardioExtra, 'act' | 'name' | 'mins'>): string {
+  const n = sessionName({ act: x.act, type: 'easy', ...(x.name ? { name: x.name } : {}) });
+  return x.mins ? `${n} ${hm(x.mins)}` : n;
+}
+/** C8: its days and, for an Other, how hard: "Every day", "Sunday · hard", "Mon, Wed, Fri · easy". */
+export function extraMeta(x: Pick<CardioExtra, 'act' | 'type' | 'days'>): string {
+  const order = (d: number): number => (d + 6) % 7,
+    days = [...x.days].sort((a, b) => order(a) - order(b)),
+    when =
+      days.length === 7 ? 'Every day' : days.length === 1 ? dayFull(days[0] ?? 0) : days.map((d) => DN[d]).join(', ');
+  return [when, x.act === 'other' ? (x.type === 'tempo' ? 'hard' : 'easy') : ''].filter(Boolean).join(' · ');
 }
 /**
  * Your own week in one line (running batch 1, item 5): each activity once, its sessions added up only within that
@@ -66,7 +85,8 @@ export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?:
           'Start at an effort where you can speak in sentences. If the first few km feel easy, that is right.',
           'Drink when you’re thirsty. More than that isn’t better.',
         ];
-  if (s.act === 'class' || s.rw || !['easy', 'long', 'recovery'].includes(s.type ?? 'easy')) return [];
+  if (s.act === 'class' || s.act === 'walk' || s.act === 'other' || s.rw) return [];
+  if (!['easy', 'long', 'recovery'].includes(s.type ?? 'easy')) return [];
   return [
     'You can chat in full sentences.',
     'Start slower for the first 5 minutes.',

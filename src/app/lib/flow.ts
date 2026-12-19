@@ -71,9 +71,13 @@ import { ageFrom, ageNow } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
 import {
   type Activity,
+  type CardioExtra,
   type CardioSession,
+  cleanExtra,
   cleanSession,
   defaultCardio,
+  extraSessions,
+  MAX_EXTRA_SESSIONS,
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
@@ -270,6 +274,8 @@ export interface ExDraft {
   cardioPer?: number | null;
   /** A usual session's minutes (18 Dec: asked in set-up, as Gym asks its length). */
   cardioMins?: number | null;
+  /** C8: walks and Others (several days or every day at once), outside the sessions a week, in either way. */
+  cardioExtra?: CardioExtra[];
 }
 /** A usual cardio session's lengths in set-up, in minutes. */
 export const CARDIO_MINS = [20, 30, 45, 60] as const;
@@ -455,6 +461,7 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioActs: cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
             cardioPer: cardio.perWeek <= 5 ? cardio.perWeek : null,
             cardioMins: (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
+            ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
           }
         : {}),
     };
@@ -586,6 +593,14 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       cardioActs: [...new Set(acts)],
       cardioPer: whole(o.cardioPer, 1, 5),
       cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
+      ...(Array.isArray(o.cardioExtra)
+        ? {
+            cardioExtra: o.cardioExtra
+              .map(cleanExtra)
+              .filter((x): x is CardioExtra => !!x)
+              .slice(0, MAX_EXTRA_SESSIONS),
+          }
+        : {}),
     };
   }
   if (k === 'diet') {
@@ -728,7 +743,7 @@ export function exProblem(d: ExDraft): string | null {
   }
   if (d.cardio === 'yes') {
     if (!d.cardioWay) return 'Choose how to plan your cardio';
-    if (d.cardioWay === 'own') return d.cardioList?.length ? null : 'Add a cardio session';
+    if (d.cardioWay === 'own') return d.cardioList?.length || d.cardioExtra?.length ? null : 'Add a cardio session';
     if (!d.cardioActs?.length) return 'Choose at least one kind of cardio';
     if (!d.cardioPer) return 'Choose cardio sessions a week';
     if (!d.cardioMins) return 'Choose a session length';
@@ -745,8 +760,12 @@ export function usualGymDays(d: ExDraft): number[] {
   const k = d.split === 'own' ? splitForDays(d.lifts) : d.split;
   return [...(SPLITS[k]?.weekdays ?? [])].slice(0, d.lifts);
 }
-/** The fixed key days set-up knows of (C6): your own week's set-day long and hard sessions that load the legs. */
-const draftKeys = (d: ExDraft) => (d.cardio === 'yes' && d.cardioWay === 'own' ? keyDays(d.cardioList ?? []) : []);
+/** The fixed key days set-up knows of (C6): your own week's set-day long and hard sessions that load the legs, and
+ *  a hard Other's days (C8). */
+const draftKeys = (d: ExDraft) =>
+  d.cardio !== 'yes'
+    ? []
+    : keyDays([...(d.cardioWay === 'own' ? (d.cardioList ?? []) : []), ...extraSessions(d.cardioExtra ?? [])]);
 /** Which of a split's days are legs days, built as it would be for these answers. */
 function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
   const tr = trainerOf(d);
@@ -851,7 +870,15 @@ function saveExercise(d: ExDraft): Outcome {
   const t = todayNow(),
     cur = exerciseOf(cfg()).plan?.cardio ?? null;
   // Running batch 1: your own week is the list as given (its activities from the list).
-  const ownList = d.cardio === 'yes' && d.cardioWay === 'own' && d.cardioList?.length ? d.cardioList : null;
+  const extra = d.cardio === 'yes' ? (d.cardioExtra ?? []) : [],
+    sameExtra = (c: { extra?: CardioExtra[] } | null): boolean =>
+      JSON.stringify(c?.extra ?? []) === JSON.stringify(extra),
+    withExtra = <T extends object>(c: T): T & { extra?: CardioExtra[] } => {
+      const { extra: _e, ...rest } = c as T & { extra?: CardioExtra[] };
+      return { ...(rest as T), ...(extra.length ? { extra: structuredClone(extra) } : {}) };
+    };
+  const ownList =
+    d.cardio === 'yes' && d.cardioWay === 'own' && (d.cardioList?.length || extra.length) ? (d.cardioList ?? []) : null;
   const want =
     d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer && d.cardioMins
       ? { acts: [...d.cardioActs], perWeek: d.cardioPer, easyMins: d.cardioMins }
@@ -860,30 +887,35 @@ function saveExercise(d: ExDraft): Outcome {
   const same = ownList
     ? !!cur?.own &&
       JSON.stringify(cur.fixed) === JSON.stringify(ownList) &&
-      (cur.runAns ?? null) === (d.cardioRun ?? null)
+      (cur.runAns ?? null) === (d.cardioRun ?? null) &&
+      sameExtra(cur)
     : !!want &&
       !!cur &&
       !cur.own &&
       cur.perWeek === want.perWeek &&
       cur.acts.join() === want.acts.join() &&
-      cur.easyMins === want.easyMins;
+      cur.easyMins === want.easyMins &&
+      sameExtra(cur);
   const from = cur ?? defaultCardio(t);
   const c = same
     ? null
     : ownList
       ? exCh.saveCardio(
-          {
+          withExtra({
             ...withRunAnswer(from, d.cardioRun ?? undefined, t),
-            own: true,
+            own: true as const,
             fixed: structuredClone(ownList),
-            perWeek: ownList.length,
-            acts: [...new Set(ownList.map((x) => x.act))],
-          },
+            perWeek: Math.max(1, ownList.length),
+            acts: ownList.length ? [...new Set(ownList.map((x) => x.act))] : from.acts,
+          }),
           t,
         )
       : want
         ? // The long session is never shorter than a usual one.
-          exCh.saveCardio({ ...toSuggested(from), ...want, longMins: Math.max(from.longMins, want.easyMins) }, t)
+          exCh.saveCardio(
+            withExtra({ ...toSuggested(from), ...want, longMins: Math.max(from.longMins, want.easyMins) }),
+            t,
+          )
         : cur
           ? exCh.saveCardio(null, t)
           : null;

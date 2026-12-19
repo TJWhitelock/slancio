@@ -15,6 +15,7 @@ import {
   type Clash,
   clashes,
   easeFixed,
+  extraSessions,
   type Longest,
   longStep,
   moveFixed,
@@ -35,7 +36,7 @@ import type { Cfg } from './types.ts';
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const noun = (s: Pick<CardioSession, 'act'>): string =>
-  ({ run: 'run', cycle: 'ride', swim: 'swim', row: 'row', class: 'session' })[s.act];
+  ({ run: 'run', cycle: 'ride', swim: 'swim', row: 'row', class: 'session', walk: 'walk', other: 'session' })[s.act];
 
 /** The Monday of the week a date is in, on the plan's own cycle. */
 const blockMonday = (p: CardioPlan, d: string): string => blockWeek(p.from, d, p.cadence).monday;
@@ -120,7 +121,8 @@ function legsCard(
   if (!split) return null;
   const legs = legsOfPlan(plan),
     days = split.weekdays,
-    keys = keyDays(cardio.fixed),
+    // C8: a hard Other's days are key days too, so a swap or a move never lands next to a match.
+    keys = keyDays([...cardio.fixed, ...extraSessions(cardio.extra ?? [])]),
     legsDay = cl.other,
     clear = cl.kind === 'before-legs' ? (s.day + 1) % 7 : cl.kind === 'after-legs' ? (s.day + 6) % 7 : s.day,
     swap = swapFor(legs, days, keys, clear),
@@ -151,13 +153,13 @@ function legsCard(
         touches: { cfg: true, store: false },
       };
     };
-  const W = (k: number): string => {
+  const wordAt = (k: number): string => {
     const key = i.cfg.order[k % Math.max(1, i.cfg.order.length)] ?? '';
     return shortWord(i.cfg.workouts[key]?.name ?? '').toLowerCase();
   };
   const swapLabel = swap
     ? `Swap workouts: ${[...swap]
-        .map((d, k) => ({ d, w: W(k) }))
+        .map((d, k) => ({ d, w: wordAt(k) }))
         .sort((a, b) => ((a.d + 6) % 7) - ((b.d + 6) % 7))
         .map((x) => `${x.w} ${dayFull(x.d)}`)
         .join(', ')}`
