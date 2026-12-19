@@ -1,6 +1,6 @@
 // Exercise set-up rework, chunk 4 (19 Dec; the approved mockups, screens 6, 8, 9, 11 and 13). On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { firstRun } from './shell.ts';
+import { firstRun, lastWeek, setupFlow, toTab } from './shell.ts';
 import { pickChoice, pickSplit } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -159,4 +159,41 @@ test('C13: a note on the row it concerns, with one fix; Next still works', async
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();
+});
+
+test('C14: an easier week asks before shortening the fixed long run; Make it 7.5 km and Keep 10 km equal', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: 'easierweek@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  // Set up four weeks before last week, so last week is the fifth: the easier one (4 + 1).
+  await page.clock.setFixedTime(lastWeek(-27, 9));
+  await page.goto('/');
+  await start(page);
+  await suggestRuns(page);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await setupFlow(page);
+  await page.clock.setFixedTime(lastWeek(1, 9));
+  await page.reload();
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  const card = page.getByRole('article', { name: 'Easier week: make Saturday’s long run 7.5 km?' });
+  await expect(card).toContainText('Every fifth week is lighter.');
+  const make = card.getByRole('button', { name: /^Make it 7\.5 km/ }),
+    keep = card.getByRole('button', { name: /^Keep 10 km/ });
+  const [a, b] = [await make.boundingBox(), await keep.boundingBox()];
+  expect(a?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(Math.round(a?.width ?? 0)).toBe(Math.round(b?.width ?? 1));
+  await expect(make).toHaveClass(/tonal/);
+  await expect(keep).toHaveClass(/tonal/);
+  await card.screenshot({ path: 'test-results/c14-card.png' });
+  const week = page.getByRole('region', { name: 'This week' });
+  await expect(week).toContainText('Saturday: 10 km long run');
+  await make.click();
+  await expect(card).toHaveCount(0);
+  await expect(week).toContainText('Saturday: 7.5 km long run');
+  await ctx.close();
 });

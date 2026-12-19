@@ -341,9 +341,9 @@ export interface CardioWeek {
 }
 /** The single-session cap: 10% more than the longest in the last 30 days, rounded down. */
 export const SESSION_CAP = 1.1;
-/** An easier week shortens fixed sessions too (a fixed 10k is 7.5 km that week). Waiting on the owner (L4 r1 #10):
- *  set to false and fixed sessions keep their length in easier weeks. */
-export const EASIER_SHORTENS_FIXED = true;
+/** Whether an easier week shortens fixed sessions by itself. C14 (owner, R5; Fable's section 3): no. A fixed session
+ *  with an amount is offered shorter on a card (cardiocards.ts) and shortened only for the week it was accepted. */
+export const EASIER_SHORTENS_FIXED = false;
 const capOf = (longest: Longest | null | undefined): { mins: number; km: number } => ({
   mins: longest?.mins ? Math.floor(longest.mins * SESSION_CAP) : Number.POSITIVE_INFINITY,
   km: longest?.km ? Math.floor(longest.km * SESSION_CAP * 10) / 10 : Number.POSITIVE_INFINITY,
@@ -426,10 +426,18 @@ export const distText = (act: Activity, km: number): string =>
 /** A session's numbers and words for its week: an easier week shortens it, and a suggestion never goes past the cap. */
 function detail(
   s: CardioSession,
-  o: { easier: boolean; fixed: boolean; plan: CardioPlan; cap: { mins: number; km: number }; own?: boolean },
+  o: {
+    easier: boolean;
+    fixed: boolean;
+    plan: CardioPlan;
+    cap: { mins: number; km: number };
+    own?: boolean;
+    /** C14: a fixed session accepted shorter for this week. */
+    taken?: boolean;
+  },
 ): Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over'> {
   const { fixed, plan, cap } = o,
-    easier = o.easier && (!fixed || EASIER_SHORTENS_FIXED),
+    easier = o.easier && (!fixed || EASIER_SHORTENS_FIXED || !!o.taken),
     out: Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over'> = { desc: '' };
   const scale = (m: number): number => (easier ? round5(m * EASIER_VOLUME) : m),
     scaleKm = (k: number): number => (easier ? easierKm(s.act, k) : k);
@@ -606,14 +614,17 @@ export function weekPlan(input: WeekInput): CardioWeek {
     .map((s): Planned => {
       const isFixed = !s.id.startsWith('s'),
         d = addD(monday, (s.day + 6) % 7),
+        // C14: a fixed session is shorter in an easier week only when that was accepted for the week.
+        taken = isFixed && !!plan.shorter?.includes(`${monday}:${s.id}`),
+        shorter = easier && (!isFixed || EASIER_SHORTENS_FIXED || taken),
         x: Planned = {
           ...s,
           date: d,
           fixed: isFixed,
           hard: isHard(s),
           key: isKey(s),
-          easier,
-          ...detail(s, { easier, fixed: isFixed, plan, cap }),
+          easier: shorter,
+          ...detail(s, { easier, fixed: isFixed, plan, cap, taken }),
         };
       if (legs.has(s.day) && isKey(s) && loadsLegs(s)) x.sameDayLegs = true;
       return x;
@@ -751,7 +762,8 @@ function ownWeek(input: WeekInput): CardioWeek {
           hard: isHard(s),
           key: isKey(s),
           easier,
-          ...detail(s, { easier, fixed: true, plan, cap: capFor(input.longest, s.act), own: true }),
+          // Its own rule above says which sessions an easier week shortens (C14: not by EASIER_SHORTENS_FIXED).
+          ...detail(s, { easier, fixed: true, plan, cap: capFor(input.longest, s.act), own: true, taken: easier }),
         };
       const dbl = doubleOf(x, input.longest);
       if (dbl) x.double = dbl;

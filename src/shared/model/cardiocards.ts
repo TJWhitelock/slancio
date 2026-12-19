@@ -33,6 +33,8 @@ import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan
 import { applyGymDays, keyDays, moveFor, shortWord, swapFor } from './gymdays.ts';
 import type { Cfg } from './types.ts';
 
+/** "fifth": the easier week's place in its block (4 + 1 by default). */
+const ORDINAL: Record<number, string> = { 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh' };
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const noun = (s: Pick<CardioSession, 'act'>): string =>
@@ -322,6 +324,28 @@ export function cardioCards(i: CardioCardInput): Card[] {
           ),
         });
       }
+    }
+  }
+  // C14 (owner, R5): a suggested week's fixed session with an amount, in an easier week, is offered shorter for that
+  // week ("Make it 7.5 km") with keeping it ("Keep 10 km") shown equal; never shortened by itself.
+  if (!cur.cardio.own && week?.easier) {
+    const cadence = (cardioCalendar(cur.plan) ?? cur.cardio).cadence;
+    for (const s of week.sessions) {
+      if (s.date < i.today || !s.fixed || s.easier || s.rw) continue;
+      const sess = cur.cardio.fixed.find((x) => x.id === s.id);
+      const short = sess && !sess.rw ? shorterText(sess) : null;
+      if (!sess || !short) continue;
+      const now = sess.km ? distText(sess.act, sess.km) : `${sess.mins} min`;
+      out.push({
+        id: `cardio:easier:${week.monday}:${s.id}`,
+        kind: 'cardio',
+        title: `Easier week: make ${dayFull(s.day)}’s ${lower(sessionName(sess))} ${short}?`,
+        body: `Every ${ORDINAL[cadence + 1] ?? 'fifth'} week is lighter. The rest of this week is already about a quarter shorter.`,
+        sig: `easier:${week.monday}:${now}:${short}`,
+        label: `Make it ${short}`,
+        accept: acceptWith(s.id, JSON.stringify(sess), (c) => shorterIn(c, week.monday, s.id)),
+        keep: `Keep ${now}`,
+      });
     }
   }
   // Build sessions grow at a new block (item 7): one card for all of them, each about 10% within its longest.
