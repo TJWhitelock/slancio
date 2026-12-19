@@ -322,8 +322,10 @@ describe('fixed sessions and logs', () => {
     expect(intervalText('i4x4')).toBe('4 × 4 min, 3 min easy');
     expect(intervalText('i1k', 3)).toBe('3 × 1 km, 2 min rest');
     expect(intervalText('hills')).toBe('8 × 45 s uphill, walk or jog down');
+    // Running batch 3: 10 easy minutes before, 5 after (it was 10 and 10).
+    expect(intervalMins('i4x4')).toBe(40);
     for (const k of Object.keys(INTERVALS) as IntervalKey[]) {
-      expect(intervalMins(k)).toBeGreaterThan(25);
+      expect(intervalMins(k)).toBeGreaterThanOrEqual(25);
       expect(intervalMins(k)).toBeLessThanOrEqual(60);
     }
   });

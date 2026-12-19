@@ -45,8 +45,10 @@ export const INTERVALS: Readonly<Record<IntervalKey, Interval>> = {
   hills: { reps: 8, work: 45, rest: 90, effort: 'hard uphill', only: 'run' },
   swim100: { reps: 8, work: 120, m: 100, rest: 25, effort: 'hard', only: 'swim' },
 };
-/** Every session gets a 10-minute easy warm-up and cool-down (research §2.2, a common approach). */
+/** Hard sessions start with 10 easy minutes (research §2.2, a common approach) and end with 5 easy minutes, optional
+ *  (running batch 3: a cool-down changes little that can be measured; the 10 used twice overstated hard sessions). */
 export const WARM_UP = 10;
+export const COOL_DOWN = 5;
 /** The formats each activity takes in turn, one per block, so the weeks vary. */
 const ROTATION: Record<Exclude<Activity, 'class'>, IntervalKey[]> = {
   run: ['i400', 'i4x4', 'i1k', 'i30'],
@@ -59,7 +61,7 @@ const easierReps = (n: number): number => Math.max(2, Math.round(n * 0.67));
 /** Minutes of an interval session with its warm-up and cool-down. */
 export function intervalMins(k: IntervalKey, reps = INTERVALS[k].reps): number {
   const f = INTERVALS[k];
-  return Math.ceil((reps * f.work + Math.max(0, reps - 1) * f.rest) / 60) + 2 * WARM_UP;
+  return Math.ceil((reps * f.work + Math.max(0, reps - 1) * f.rest) / 60) + WARM_UP + COOL_DOWN;
 }
 /** "6 × 400 m, 90 s rest", "4 × 4 min, 3 min easy", "8 × 45 s uphill, walk or jog down". */
 export function intervalText(k: IntervalKey, reps = INTERVALS[k].reps): string {
@@ -224,7 +226,7 @@ const capMins = (c: number): number =>
 /** The shortest a hard session can be: two repeats of its format, or 10 minutes of tempo, with the warm-up and
  *  cool-down. A hard session that can't fit under the cap is suggested as an easy one instead. */
 function shortest(s: Pick<CardioSession, 'type' | 'fmt'>): number {
-  if (s.type === 'tempo') return 10 + 2 * WARM_UP;
+  if (s.type === 'tempo') return 10 + WARM_UP + COOL_DOWN;
   return intervalMins(s.type === 'hills' ? 'hills' : (s.fmt ?? 'i4x4'), 2);
 }
 const roundKm = (k: number): number => Math.max(0.5, Math.floor(k * 2) / 2);
@@ -323,8 +325,8 @@ function detail(
   // Your own week's hard effort is what it says (a tick stays a tick).
   if (s.type === 'tempo' && !o.own) {
     let t = easier ? 15 : 20;
-    while (!fixed && t > 10 && t + 2 * WARM_UP > cap.mins) t -= 5;
-    out.mins = t + 2 * WARM_UP;
+    while (!fixed && t > 10 && t + WARM_UP + COOL_DOWN > cap.mins) t -= 5;
+    out.mins = t + WARM_UP + COOL_DOWN;
     out.desc = `${t} min steady but hard, short phrases only`;
     return out;
   }
