@@ -397,6 +397,7 @@ export function SessionEditor({
   startExtra,
   extras,
   onlyExtras,
+  fixedOnly,
   taken,
   pick,
   run,
@@ -408,6 +409,9 @@ export function SessionEditor({
   extras?: boolean;
   /** C8: only Walk and Other (a suggested week's fixed sessions have their own sheet). */
   onlyExtras?: boolean;
+  /** C10: a fixed session in set-up's Suggest a week: on a set day, nothing to keep or build, and the running question
+   *  asked above it (so a run is as typed, never a run/walk session). */
+  fixedOnly?: boolean;
   /** Days that already have a set-day session. */
   taken: ReadonlySet<number>;
   pick: { current: SessionPick };
@@ -436,10 +440,10 @@ export function SessionEditor({
     unit = metres(act) ? 'metres' : distWord(),
     // Running batch 2: the starting question the first time running is added (Q4), and run/walk sessions while on the
     // ladder: the stage says what to do, so there's nothing to measure or build.
-    askRun = act === 'run' && !run?.ans,
+    askRun = act === 'run' && !run?.ans && !fixedOnly,
     answered = askRun && ans != null && stageFor(ans) != null,
     // A run already in the week stays as it is unless it's a run/walk one (review #2); a new run joins the ladder.
-    ladder = act === 'run' && (answered || (cur ? !!cur.rw : !!run?.onLadder));
+    ladder = !fixedOnly && act === 'run' && (answered || (cur ? !!cur.rw : !!run?.onLadder));
   const extraOn = isExtraAct(act),
     actItems = [
       // C8: a fixed session stays one; a walk or an Other stays one of those.
@@ -510,7 +514,7 @@ export function SessionEditor({
           : 'the minutes'
         : '',
       !cls_ && !how ? 'how it’s done' : '',
-      keep == null ? 'keep the same or build' : '',
+      keep == null && !fixedOnly ? 'keep the same or build' : '',
     ].filter(Boolean);
     if (missing.length) return { ok: false, problem: `Choose ${missing.join(', ')}.` };
     const n = optNum(amount),
@@ -600,7 +604,7 @@ export function SessionEditor({
             label="Day"
             items={[
               ...WEEK.map((d) => ({ v: d, l: DN[d] ?? '', aria: dayFull(d), off: taken.has(d) })),
-              { v: ANY, l: 'Any day' },
+              ...(fixedOnly ? [] : [{ v: ANY, l: 'Any day' }]),
             ]}
             value={day}
             onPick={setDay}
@@ -645,7 +649,7 @@ export function SessionEditor({
           </div>
         </>
       )}
-      {extraOn ? null : (
+      {extraOn || fixedOnly ? null : (
         <div className="f" hidden={ladder}>
           <span aria-hidden="true">Each week</span>
           <RadioGrid

@@ -68,17 +68,25 @@ import {
 import { go } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
-import { today as todayNow } from '../../shared/model/dates.ts';
+import { dayFull, today as todayNow } from '../../shared/model/dates.ts';
 import {
   type Activity,
   type CardioExtra,
   type CardioPlan,
   type CardioSession,
+  cleanCardio,
   cleanExtra,
   cleanSession,
   defaultCardio,
+  daysOn,
   extraSessions,
+  type LegsDay,
   MAX_EXTRA_SESSIONS,
+  missingActs,
+  runsLine,
+  sessionName,
+  type Sport,
+  weekPlan,
   runForOf,
   runLevelFor,
   setRunAnswer,
@@ -282,6 +290,8 @@ export interface ExDraft {
   cardioMins?: number | null;
   /** C8: walks and Others (several days or every day at once), outside the sessions a week, in either way. */
   cardioExtra?: CardioExtra[];
+  /** C10: "Days you can train" in Suggest a week (null: all seven on). */
+  cardioDays?: number[] | null;
 }
 /** A usual cardio session's lengths in set-up, in minutes. */
 export const CARDIO_MINS = [20, 30, 45, 60] as const;
@@ -462,11 +472,13 @@ function savedDraft(k: SetupArea): AnyDraft {
         ? {
             cardio: 'yes' as const,
             cardioWay: cardio.own ? ('own' as const) : ('suggest' as const),
-            cardioList: cardio.own ? structuredClone(cardio.fixed) : [],
+            // C10: a suggested week's set-day sessions are its fixed sessions, as your own week's are its list.
+            cardioList: structuredClone(cardio.fixed),
+            ...(cardio.days ? { cardioDays: [...cardio.days] } : {}),
             cardioRun: cardio.runAns ?? null,
             ...(cardio.runAns === '30' && runForOf(cardio.runLevel) ? { cardioRunFor: runForOf(cardio.runLevel) } : {}),
             cardioActs: cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
-            cardioPer: cardio.perWeek <= 5 ? cardio.perWeek : null,
+            cardioPer: cardio.perWeek <= 6 ? cardio.perWeek : null,
             cardioMins: (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
             ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
           }
@@ -606,7 +618,8 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
             ),
           }),
       cardioActs: [...new Set(acts)],
-      cardioPer: whole(o.cardioPer, 1, 5),
+      cardioPer: whole(o.cardioPer, 1, 6),
+      ...(o.cardioDays == null ? {} : { cardioDays: weekdaysOf(o.cardioDays) }),
       cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
       ...(Array.isArray(o.cardioExtra)
         ? {
@@ -785,7 +798,10 @@ export function usualGymDays(d: ExDraft): number[] {
 const draftKeys = (d: ExDraft) =>
   d.cardio !== 'yes'
     ? []
-    : keyDays([...(d.cardioWay === 'own' ? (d.cardioList ?? []) : []), ...extraSessions(d.cardioExtra ?? [])]);
+    : keyDays([
+        ...(d.cardioWay === 'own' ? (d.cardioList ?? []) : d.cardioWay === 'suggest' ? suggestFixed(d) : []),
+        ...extraSessions(d.cardioExtra ?? []),
+      ]);
 /** Which of a split's days are legs days, built as it would be for these answers. */
 function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
   const tr = trainerOf(d);
@@ -839,6 +855,94 @@ export function gymWords(d: ExDraft): string[] {
   const k = d.split === 'own' ? ownBase(d) : d.split,
     names = (SPLITS[k]?.sessions ?? []).map((x) => x.name);
   return names.length ? Array.from({ length: d.lifts }, (_, i) => shortWord(names[i % names.length] ?? '')) : [];
+}
+/* ---------- C10: Suggest a week ---------- */
+/** The fixed sessions in Suggest a week (C10, Fable's D6): the list's set-day sessions (carried across from My own
+ *  week), without "keep the same" or run/walk (a suggested week's runs follow the ladder themselves). */
+export function suggestFixed(d: ExDraft): CardioSession[] {
+  return (d.cardioList ?? []).filter((x) => !x.any && !x.rw).map(({ keep: _k, ...x }) => structuredClone(x));
+}
+/** The heavy legs days of the gym days set up so far (for the suggested week's rules). */
+export function draftLegsDays(d: ExDraft): LegsDay[] {
+  if (!d.gym || !d.lifts || !d.split) return [];
+  const days = gymDaysOf(d),
+    k = d.split === 'own' ? ownBase(d) : d.split,
+    flags = draftLegs(d, k, days.length, d.split === 'own');
+  return days.filter((_, i) => flags[i]).map((day) => ({ day }));
+}
+/**
+ * The cardio plan Suggest a week's answers make (C10; one function for saving and for what the step shows): the
+ * activities, sessions a week (never fewer than the fixed sessions), the usual length, the fixed sessions, the days
+ * you can train, the walks and Others, and the running answers when Run is picked.
+ */
+export function cardioFromDraft(d: ExDraft, from: CardioPlan, t: string): CardioPlan {
+  const fixed = suggestFixed(d),
+    acts = d.cardioActs?.length ? [...d.cardioActs] : from.acts,
+    mins = d.cardioMins ?? from.easyMins,
+    { days: _d, extra: _x, ...base } = toSuggested(from),
+    days = d.cardioDays && d.cardioDays.length < 7 ? [...d.cardioDays].sort() : null;
+  let c: CardioPlan = {
+    ...base,
+    acts,
+    perWeek: Math.max(d.cardioPer ?? from.perWeek, fixed.length, 1),
+    easyMins: mins,
+    longMins: Math.max(from.longMins, mins),
+    fixed,
+    ...(days ? { days } : {}),
+    ...(d.cardioExtra?.length ? { extra: structuredClone(d.cardioExtra) } : {}),
+  };
+  if (acts.includes('run') && d.cardioRun) c = setRunAnswer(c, d.cardioRun, d.cardioRunFor, t);
+  return c;
+}
+const NOUN: Record<Sport, [string, string]> = {
+  run: ['run', 'runs'],
+  cycle: ['ride', 'rides'],
+  swim: ['swim', 'swims'],
+  row: ['row', 'rows'],
+};
+/** What Suggest a week's rows say (C10): the sessions-a-week row's number (never under the fixed sessions) and its
+ *  line, why a turned-off day is on, how many sessions the days on allow, and an activity left with no session. */
+export function suggestNotes(d: ExDraft): {
+  shown: number | null;
+  sub: string | null;
+  daysReason: string | null;
+  capped: string | null;
+  missing: string | null;
+} {
+  const fixed = suggestFixed(d),
+    picked = d.cardioPer ?? null,
+    shown = picked ? Math.max(picked, fixed.length) : null,
+    level = d.cardioRun ? runLevelFor(d.cardioRun, d.cardioRunFor) : null,
+    runs = d.cardioActs?.includes('run') ? runsLine(level, !!d.gym && (d.lifts ?? 0) > 0, fixed.length) : null,
+    sub = picked && fixed.length > picked ? 'From your fixed sessions' : runs;
+  // A fixed session's day turned off stays on, and says why.
+  const offFixed = d.cardioDays ? fixed.filter((x) => !d.cardioDays?.includes(x.day)) : [],
+    names = [...new Set(offFixed.map((x) => dayFull(x.day)))],
+    daysReason = !offFixed.length
+      ? null
+      : names.length === 1 && offFixed.length === 1
+        ? `${names[0]} is on for your fixed ${sessionName(offFixed[0] as CardioSession).toLowerCase()}.`
+        : `${names.join(' and ')} ${names.length === 1 ? 'is' : 'are'} on for your fixed sessions.`;
+  const on = daysOn({ days: d.cardioDays ?? undefined, fixed }).length,
+    capped =
+      shown && shown > on
+        ? `${on} ${on === 1 ? 'day is' : 'days are'} on, so ${on} ${on === 1 ? 'session is' : 'sessions are'} suggested`
+        : null;
+  let missing: string | null = null;
+  if (d.cardioActs?.length && shown) {
+    const t = todayNow(),
+      p = cardioFromDraft(d, { ...defaultCardio(t), acts: [...d.cardioActs] }, t),
+      w = weekPlan({ plan: p, date: t, legs: draftLegsDays(d) }),
+      gone = missingActs(p, w)[0],
+      main = w.sessions.filter((s) => !s.id.startsWith('e')),
+      one = main[0]?.act,
+      alike = !!one && main.every((s) => s.act === one) && (NOUN as Record<string, unknown>)[one] != null;
+    if (gone)
+      missing = alike
+        ? `No ${NOUN[gone][0]} this week: your ${main.length === 1 ? 'session is a' : `${main.length} sessions are ${main.length === 2 ? 'both' : 'all'}`} ${main.length === 1 ? NOUN[one as Sport][0] : NOUN[one as Sport][1]}.`
+        : `No ${NOUN[gone][0]} this week: no session is left for it.`;
+  }
+  return { shown, sub, daysReason, capped, missing };
 }
 /** As many days as workouts asked for (review, 15 Dec): cut, or made up by repeating the split's days in turn ("Full
  *  body 3" alternates two sessions over three days, so a third day is "Full body A (2)"), each with a key of its own. */
@@ -897,14 +1001,11 @@ function saveExercise(d: ExDraft): Outcome {
       const { extra: _e, ...rest } = c as T & { extra?: CardioExtra[] };
       return { ...(rest as T), ...(extra.length ? { extra: structuredClone(extra) } : {}) };
     };
-  // C9: with Run picked, the running answers as given (the level, the day, and the ladder under 30 minutes).
-  const withRun = (c: CardioPlan): CardioPlan =>
-    d.cardioActs?.includes('run') && d.cardioRun ? setRunAnswer(c, d.cardioRun, d.cardioRunFor, t) : c;
   const ownList =
     d.cardio === 'yes' && d.cardioWay === 'own' && (d.cardioList?.length || extra.length) ? (d.cardioList ?? []) : null;
   const want =
     d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer && d.cardioMins
-      ? { acts: [...d.cardioActs], perWeek: d.cardioPer, easyMins: d.cardioMins }
+      ? cardioFromDraft(d, cur ?? defaultCardio(t), t)
       : null;
   // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).
   const same = ownList
@@ -912,16 +1013,7 @@ function saveExercise(d: ExDraft): Outcome {
       JSON.stringify(cur.fixed) === JSON.stringify(ownList) &&
       (cur.runAns ?? null) === (d.cardioRun ?? null) &&
       sameExtra(cur)
-    : !!want &&
-      (!want.acts.includes('run') ||
-        ((cur?.runAns ?? null) === (d.cardioRun ?? null) &&
-          (cur?.runLevel ?? null) === (d.cardioRun ? runLevelFor(d.cardioRun, d.cardioRunFor) : null))) &&
-      !!cur &&
-      !cur.own &&
-      cur.perWeek === want.perWeek &&
-      cur.acts.join() === want.acts.join() &&
-      cur.easyMins === want.easyMins &&
-      sameExtra(cur);
+    : !!want && !!cur && !cur.own && JSON.stringify(cleanCardio(want)) === JSON.stringify(cleanCardio(cur));
   const from = cur ?? defaultCardio(t);
   const c = same
     ? null
@@ -938,10 +1030,7 @@ function saveExercise(d: ExDraft): Outcome {
         )
       : want
         ? // The long session is never shorter than a usual one.
-          exCh.saveCardio(
-            withRun(withExtra({ ...toSuggested(from), ...want, longMins: Math.max(from.longMins, want.easyMins) })),
-            t,
-          )
+          exCh.saveCardio(want, t)
         : cur
           ? exCh.saveCardio(null, t)
           : null;

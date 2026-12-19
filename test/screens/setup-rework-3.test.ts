@@ -236,3 +236,92 @@ describe('C9: the running question in Suggest a week', () => {
     expect(src('app/components/sheets/cardio.tsx')).toContain('<RunQuestion');
   });
 });
+
+describe('C10: Suggest a week with fixed sessions, days and how many', () => {
+  beforeEach(() => fresh());
+  const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
+    cardioDraft({
+      cardioWay: 'suggest',
+      cardioActs: ['run'],
+      cardioRun: '30',
+      cardioRunFor: '3to12',
+      cardioPer: 3,
+      cardioMins: 30,
+      ...p,
+    });
+  const long: CardioSession = { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 };
+  it('the order on screen: running question, days, fixed sessions, sessions a week', () => {
+    const t = exercise(suggest({ cardioList: [long] }));
+    const at = (s: string) => t.indexOf(s);
+    expect(at('How long can you run')).toBeLessThan(at('Days you can train'));
+    expect(at('Days you can train')).toBeLessThan(at('Fixed sessions'));
+    expect(at('Fixed sessions')).toBeLessThan(at('Run 10 km'));
+    expect(at('Run 10 km')).toBeLessThan(at('Sessions a week'));
+  });
+  it('sessions a week is 1 to 6, the runs line beside it as text, never picked', () => {
+    expect(F.exProblem(suggest({ cardioPer: null }))).toBe('Choose cardio sessions a week');
+    expect(F.suggestNotes(suggest()).sub).toBe('Suggested: 3 a week');
+    const lifter = { ...suggest({ cardioRunFor: 'lt3' }), gym: true, lifts: 3 };
+    expect(F.suggestNotes(lifter).sub).toBe('Suggested: 3 a week, or 2 beside lifting');
+    expect(F.suggestNotes(suggest({ cardioActs: ['cycle'] })).sub).toBeNull();
+    expect(F.exDraft().cardioPer).toBeNull();
+  });
+  it('M2: more fixed sessions than picked: all kept, the row shows the count from your fixed sessions', () => {
+    const four = [1, 3, 5, 6].map((day, i): CardioSession => ({ id: `c${i + 1}`, day, act: 'run', type: 'easy' }));
+    const d = suggest({ cardioList: four });
+    expect(F.suggestNotes(d)).toMatchObject({ shown: 4, sub: 'From your fixed sessions' });
+    expect(exercise(d)).toContain('Sessions a week From your fixed sessions 4');
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const c = exerciseOf(cfg()).plan?.cardio;
+    expect(c?.perWeek).toBe(4);
+    expect(c?.fixed).toHaveLength(4);
+    expect(c?.own).toBeUndefined();
+  });
+  it('M4: a fixed session on a day turned off turns it back on, with the reason', () => {
+    const d = suggest({ cardioList: [long], cardioDays: [1, 3, 5] });
+    expect(F.suggestNotes(d).daysReason).toBe('Saturday is on for your fixed long run.');
+    expect(exercise(d)).toContain('Saturday is on for your fixed long run.');
+    const html = renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' }));
+    expect(html).toMatch(/aria-pressed="true" aria-label="Saturday"/);
+    expect(html).toMatch(/aria-pressed="false" aria-label="Sunday"/);
+  });
+  it('M1: one day on: "1 day is on, so 1 session is suggested"', () => {
+    expect(F.suggestNotes(suggest({ cardioDays: [6] })).capped).toBe('1 day is on, so 1 session is suggested');
+    expect(F.suggestNotes(suggest({ cardioDays: [1, 3, 6] })).capped).toBeNull();
+  });
+  it('M3: an activity with no session is named', () => {
+    const d = suggest({ cardioActs: ['run', 'swim'], cardioPer: 2 });
+    expect(F.suggestNotes(d).missing).toBe('No swim this week: your 2 sessions are both runs.');
+  });
+  it('M9: set-day sessions carry across from My own week; saved with the days you can train', () => {
+    const own = cardioDraft({
+      cardioWay: 'own',
+      cardioList: [long, { id: 'c2', day: 2, act: 'run', type: 'easy', any: true }],
+    });
+    const d = { ...own, ...suggest({ cardioList: own.cardioList, cardioDays: [1, 2, 3, 4, 5] }) };
+    expect(F.suggestFixed(d).map((x) => x.id)).toEqual(['c1']);
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const c = exerciseOf(cfg()).plan?.cardio;
+    expect(c?.fixed.map((x) => x.id)).toEqual(['c1']);
+    expect(c?.days).toEqual([1, 2, 3, 4, 5]);
+    // Back again: the same answers, and nothing saved when nothing changed.
+    F._resetFlowForTest();
+    const back = F.draftOf('exercise');
+    expect(back.cardioDays).toEqual([1, 2, 3, 4, 5]);
+    const before = JSON.stringify(cfg().exercise);
+    expect(F.saveArea('exercise', back)).toBeNull();
+    expect(JSON.stringify(cfg().exercise)).toBe(before);
+  });
+  it('a fixed long run in Suggest places the gym days round it', () => {
+    const d = {
+      ...suggest({ cardioList: [long] }),
+      gym: true,
+      lifts: 3,
+      place: 'gym' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+      split: 'ppl3' as const,
+    };
+    expect(F.gymPlacement(d)?.reason).toMatch(/long run on Saturday/);
+  });
+});

@@ -2,6 +2,7 @@
 // runs, and an Other done hard (a match), in set-up and on Today as ordinary session rows. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { firstRun, setupFlow } from './shell.ts';
+import { pickChoice } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -161,5 +162,72 @@ test('C9: Suggest a week with Run asks how long you can run; 30 or more asks how
     .getByRole('radio', { name: 'Under 3 months' })
     .click();
   await expect(more).toContainText('Under 3 months');
+  await page.context().close();
+});
+
+test('C10: days you can train, a fixed long run on a day turned off, and the count from your fixed sessions', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'suggestdays@example.com');
+  await start(page);
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'How you’ll plan it' })
+    .getByRole('radio', { name: 'Suggest a week for me' })
+    .click();
+  await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
+  await pickChoice(page, 'How long can you run without stopping?', '30 minutes or more');
+  await pickChoice(page, 'Running regularly for', '3–12 months');
+  // Days you can train: seven chips, all on, each 44px or more.
+  const days = page.getByRole('group', { name: 'Days you can train' });
+  await expect(days.getByRole('button', { pressed: true })).toHaveCount(7);
+  for (const b of await days.getByRole('button').all())
+    expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await days.getByRole('button', { name: 'Saturday' }).click();
+  await days.getByRole('button', { name: 'Sunday' }).click();
+  await expect(days.getByRole('button', { pressed: true })).toHaveCount(5);
+  // A fixed long run on Saturday (no Any day, nothing to keep or build here): Saturday turns back on, with why.
+  await page.getByRole('button', { name: '+ Add a session' }).click();
+  const ss = sheet(page);
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).click();
+  await expect(ss.getByRole('radio', { name: 'Any day' })).toHaveCount(0);
+  await expect(ss.getByRole('radiogroup', { name: 'Each week' })).toHaveCount(0);
+  await expect(ss.getByRole('radiogroup', { name: /^How long can you run/ })).toHaveCount(0);
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
+  await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Distance' }).click();
+  await ss.getByLabel('Distance in km').fill('10');
+  await ss.getByRole('radiogroup', { name: 'How it’s done' }).getByRole('radio', { name: 'Long' }).click();
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+  await expect(days.getByRole('button', { name: 'Saturday' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Saturday is on for your fixed long run.')).toBeVisible();
+  // Sessions a week: 1 to 6, the runs line as text; picking fewer than fixed shows the fixed count.
+  await page.getByRole('button', { name: /^Sessions a week / }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Sessions a week', exact: true }).getByRole('radio')).toHaveText([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+  ]);
+  await page
+    .getByRole('radiogroup', { name: 'Sessions a week', exact: true })
+    .getByRole('radio', { name: '1' })
+    .click();
+  const row = page.getByRole('button', { name: /^Sessions a week / });
+  await expect(row).toHaveAccessibleDescription('Suggested: 3 a week');
+  // A second fixed session: two fixed with one picked shows 2, from your fixed sessions.
+  await page.getByRole('button', { name: '+ Add another session' }).click();
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Cycling' }).click();
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Tuesday' }).click();
+  await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Just a tick' }).click();
+  await ss.getByRole('radiogroup', { name: 'How it’s done' }).getByRole('radio', { name: 'Easy' }).click();
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+  await expect(row).toHaveAccessibleDescription('From your fixed sessions');
+  await expect(row).toContainText('2');
   await page.context().close();
 });

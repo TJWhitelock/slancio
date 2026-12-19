@@ -8,7 +8,7 @@ import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
 import { SPLITS } from '../../../shared/model/splits.ts';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { wkStart, today } from '../../../shared/model/dates.ts';
+import { dayFull, wkStart, today } from '../../../shared/model/dates.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
@@ -139,6 +139,8 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
     older = age != null && age >= OLDER,
     // C6: worked out on every look, so a fixed session added below places the gym days again.
     pl = F.gymPlacement(d),
+    // C10: what Suggest a week's rows say.
+    notes = F.suggestNotes(d),
     offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer);
   return (
     <>
@@ -332,12 +334,30 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                   setRf={(v) => set({ ...d, cardioRunFor: v })}
                 />
               ) : null}
+              {/* C10 (Fable's D7, M4): the days suggestions can use, all on; a fixed session's day stays on. */}
+              <TrainDays d={d} set={set} />
+              {/* C10 (Fable's D6): fixed sessions, placed first and counted (carried across from My own week). */}
+              <div className="f">
+                <span className="flab">Fixed sessions</span>
+              </div>
+              <OwnCardioList
+                list={d.cardioList ?? []}
+                extra={d.cardioExtra ?? []}
+                suggest
+                set={(cardioList, cardioExtra) => set({ ...d, cardioList, cardioExtra })}
+              />
               <ChoiceField
                 label="Sessions a week"
-                items={nums([1, 2, 3, 4, 5])}
-                value={d.cardioPer ? String(d.cardioPer) : ''}
-                onChange={(v) => set({ ...d, cardioPer: Number(v) })}
+                items={nums(
+                  F.suggestFixed(d).length > 6 ? [1, 2, 3, 4, 5, 6, F.suggestFixed(d).length] : [1, 2, 3, 4, 5, 6],
+                )}
+                value={notes.shown ? String(notes.shown) : ''}
+                {...(notes.sub ? { sub: notes.sub } : {})}
+                onChange={(v) => set({ ...d, cardioPer: Math.min(6, Number(v)) })}
               />
+              {notes.capped || notes.missing ? (
+                <small className="fhint">{[notes.capped, notes.missing].filter(Boolean).join('. ')}</small>
+              ) : null}
               <ChoiceField
                 label="Session length"
                 items={nums(F.CARDIO_MINS, (n) => `${n} min`)}
@@ -362,9 +382,12 @@ function OwnCardioList({
   extra,
   set,
   ans,
+  suggest = false,
 }: {
   list: CardioSession[];
   extra: CardioExtra[];
+  /** C10: Suggest a week's fixed sessions: set days only (an any-day or run/walk one from My own week isn't shown). */
+  suggest?: boolean;
   /** The list and the walks and Others, with the starting question's answers when they were given just now. */
   set: (l: CardioSession[], x: CardioExtra[], ans?: RunAnswer, rf?: RunFor) => void;
   ans?: RunAnswer | null;
@@ -385,6 +408,7 @@ function OwnCardioList({
         start={cur}
         {...(curX ? { startExtra: curX } : {})}
         extras={list.length < 7 || extra.length < MAX_EXTRA_SESSIONS || !!curX}
+        fixedOnly={suggest}
         taken={taken}
         pick={pick}
         run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null }}
@@ -438,29 +462,31 @@ function OwnCardioList({
   const any = list.length + extra.length;
   return (
     <div className="list group">
-      {list.map((x, i) => (
-        <div key={x.id} className="row subjrow">
-          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('f', i)}>
-            <span className="lbl">
-              <span className="what">{ownTitle(x)}</span>
-              <small>{ownMeta(x)}</small>
-            </span>
-          </button>
-          <button
-            type="button"
-            className="iconbtn x"
-            aria-label={`Remove ${ownTitle(x)}`}
-            onClick={() =>
-              set(
-                list.filter((_, j) => j !== i),
-                extra,
-              )
-            }
-          >
-            ×
-          </button>
-        </div>
-      ))}
+      {list.map((x, i) =>
+        suggest && (x.any || x.rw) ? null : (
+          <div key={x.id} className="row subjrow">
+            <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('f', i)}>
+              <span className="lbl">
+                <span className="what">{ownTitle(x)}</span>
+                <small>{ownMeta(x)}</small>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="iconbtn x"
+              aria-label={`Remove ${ownTitle(x)}`}
+              onClick={() =>
+                set(
+                  list.filter((_, j) => j !== i),
+                  extra,
+                )
+              }
+            >
+              ×
+            </button>
+          </div>
+        ),
+      )}
       {extra.map((x, i) => (
         <div key={x.id} className="row subjrow">
           <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('x', i)}>
@@ -495,6 +521,49 @@ function OwnCardioList({
             <span className="what accent">+ {any ? 'Add another session' : 'Add a session'}</span>
           </span>
         </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * C10 (Fable's D7, M4; the approved mockup, screen 6): "Days you can train", seven chips, all on until turned off.
+ * Suggestions skip a day turned off; a fixed session's day stays on, and the line under the chips says why.
+ */
+function TrainDays({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
+  const id = useId(),
+    fixedDays = new Set(F.suggestFixed(d).map((x) => x.day)),
+    on = new Set(d.cardioDays ?? [0, 1, 2, 3, 4, 5, 6]),
+    reason = F.suggestNotes(d).daysReason;
+  return (
+    <div className="f">
+      <span className="flab" id={`${id}l`}>
+        Days you can train
+      </span>
+      <div className="chips days" role="group" aria-labelledby={`${id}l`}>
+        {[1, 2, 3, 4, 5, 6, 0].map((day) => {
+          const pressed = on.has(day) || fixedDays.has(day);
+          return (
+            <button
+              key={day}
+              type="button"
+              className={`chip${pressed ? ' on' : ''}`}
+              aria-pressed={pressed}
+              aria-label={dayFull(day)}
+              onClick={() => {
+                const next = on.has(day) ? [...on].filter((x) => x !== day) : [...on, day];
+                set({ ...d, cardioDays: next.length === 7 ? null : next.sort() });
+              }}
+            >
+              {DN[day]}
+            </button>
+          );
+        })}
+      </div>
+      {reason ? (
+        <small className="fhint" role="status">
+          {reason}
+        </small>
       ) : null}
     </div>
   );

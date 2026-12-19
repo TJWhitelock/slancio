@@ -176,6 +176,32 @@ export interface CardioPlan {
   /** C9 (R9): the running level from the answers, and the day it was given (New: no hard session for six weeks). */
   runLevel?: RunLevel;
   runFrom?: string;
+  /** C10 (Fable's D7): "Days you can train" for suggestions (absent: all seven). A fixed session's day is always on. */
+  days?: number[];
+}
+/** The days a suggested week can use (C10): the days on, and every set-day fixed session's day. */
+export function daysOn(p: Pick<CardioPlan, 'days' | 'fixed'>): number[] {
+  const on = new Set(p.days ?? [0, 1, 2, 3, 4, 5, 6]);
+  for (const s of p.fixed) if (!s.any) on.add(s.day);
+  return [...on].sort();
+}
+/**
+ * C10 (R10, owner 19 Dec): the runs a week as text beside the picker, never picked for the person: New "3 a week, or
+ * 2 beside lifting" (the 2 only for someone who lifts), Some "3", Lots "3–4". Never below the fixed count (a figure
+ * under it is left out); null without a level, or when none is left.
+ */
+export function runsLine(level: RunLevel | null | undefined, lifts: boolean, fixed: number): string | null {
+  if (!level) return null;
+  if (level === 'lots') {
+    if (fixed > 4) return null;
+    return `Suggested: ${fixed === 4 ? '4' : '3–4'} a week`;
+  }
+  if (fixed > 3) return null;
+  return level === 'new' && lifts && fixed <= 2 ? 'Suggested: 3 a week, or 2 beside lifting' : 'Suggested: 3 a week';
+}
+/** C10 (M3): the activities picked that have no session in the week (each named on the row, never dropped quietly). */
+export function missingActs(p: Pick<CardioPlan, 'acts'>, w: Pick<CardioWeek, 'sessions'>): Sport[] {
+  return p.acts.filter(isSport).filter((a) => !w.sessions.some((s) => s.act === a));
 }
 /** C9 (R9): New (on the ladder, or under 3 months of regular running), Some (3 to 12 months), Lots (a year or more). */
 export type RunLevel = 'new' | 'some' | 'lots';
@@ -454,8 +480,11 @@ export function weekPlan(input: WeekInput): CardioWeek {
     easier = bw.easier,
     legs = new Set((input.legs ?? []).map((l) => l.day)),
     cap = capOf(input.longest),
-    n = Math.min(7, Math.max(1, Math.round(plan.perWeek))),
+    // C10: never more sessions than days that can take one (R14: never two in a day).
+    n = Math.min(7, Math.max(1, Math.round(plan.perWeek)), daysOn(plan).length),
     closed = new Set(input.closed ?? []),
+    // C10: days turned off take no suggestion (fixed sessions keep theirs).
+    off = new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => !daysOn(plan).includes(d))),
     // A fixed session on a closed day wasn't in place that day.
     fixed = plan.fixed.slice(0, MAX_FIXED).filter((s) => !closed.has(s.day)),
     // C8: walks and Others, outside sessions a week; an Other takes its day, a walk never does.
@@ -464,7 +493,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
     isLocked = new Set<CardioSession>(locked);
   const week: CardioSession[] = [...locked, ...fixed.map((s) => ({ ...s }))];
   const rules = (): CardioSession[] => ruleList(week, xs),
-    open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
+    open = (d: number): boolean => !closed.has(d) && !off.has(d) && !rules().some((x) => x.day === d);
   const act = primary(plan),
     // C9 (R11, EX): on the run/walk start every suggested run is a run/walk session, with no long run and no hard
     // session; a new runner has no hard session for the first six weeks. Only for a week with runs.
@@ -493,8 +522,8 @@ export function weekPlan(input: WeekInput): CardioWeek {
       if (slot === 'easy') day = PREFER.easy.find(open);
       else {
         day =
-          PREFER[slot].find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
-          PREFER[slot].find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true));
+          PREFER[slot].find((d) => !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
+          PREFER[slot].find((d) => !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, true));
         // Nowhere for it without breaking a rule: an easy session instead.
         if (day == null) {
           s.type = 'easy';
@@ -1276,6 +1305,12 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
   if (r.runLevel === 'new' || r.runLevel === 'some' || r.runLevel === 'lots') out.runLevel = r.runLevel;
   if (isDate(r.runFrom)) out.runFrom = r.runFrom;
+  if (Array.isArray(r.days)) {
+    const days = [
+      ...new Set(r.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
+    ].sort();
+    if (days.length && days.length < 7) out.days = days;
+  }
   const goal = cleanGoal(r.goal);
   if (goal) out.goal = goal;
   const extra: CardioExtra[] = [];
