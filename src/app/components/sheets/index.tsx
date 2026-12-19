@@ -44,6 +44,7 @@ import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet, PinSheet } from './plan.t
 import { SplitSheet } from './trainer.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
+import { GoalSheet } from './goal.tsx';
 import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 import {
   CommentMenuSheet,
@@ -172,6 +173,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <CardioActsSheet />;
     case 'cardioCount':
       return <CardioCountSheet />;
+    case 'goal':
+      return <GoalSheet />;
     case 'ownAdd':
       return <OwnAddSheet day={sh.day} />;
     case 'ownDay':

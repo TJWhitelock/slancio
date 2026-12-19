@@ -4,7 +4,8 @@
 // Each accept hands back the plan changed from today through Phase I's dated history (state.record), with an Undo that
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
-import { dayFull, dayName, diffD } from './dates.ts';
+import { dayFull, dayName, diffD, wkStart } from './dates.ts';
+import { buildGoal, fitWords, type Goal, MIN_FROM } from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -121,12 +122,17 @@ export interface CardioCardInput {
   ceiling?: Longest;
   /** Running batch 2: the days a run/walk session was logged, the last 120 days, today included. */
   rwDays?: readonly string[];
+  /** Running batch 2, goal plans: the last day a run was logged (the last 60 days, before today), and the longest
+   *  run in minutes in the 30 days before today. */
+  runs?: { last: string | null; longest: number | null };
 }
 /** The cardio plan's cards now: a clash for each fixed session that breaks a rule, and the long session's step after
  *  each block. Dismissed cards stay away while what they were worked out from is the same. */
 export function cardioCards(i: CardioCardInput): Card[] {
   const cur = cardioIn(i.cfg);
   if (!cur) return [];
+  if (cur.cardio.goal)
+    return goalCards(i, cur.cardio, cur.cardio.goal).filter((c) => i.store.dismissed[c.id] !== c.sig);
   const out: Card[] = [];
   for (const cl of clashes(cur.cardio, legsDays(cur.plan))) {
     const s = cur.cardio.fixed.find((x) => x.id === cl.id);
@@ -315,6 +321,87 @@ function acceptPlan(seen: string, change: (c: CardioPlan) => CardioPlan | null) 
       touches: { cfg: true, store: false },
     };
   };
+}
+/**
+ * Running batch 2 (#16–#18): a goal plan's cards. After race day, "Plan finished. What next?" (keep running at the
+ * pre-plan level, or stop the plan; a new goal starts from Train for something). After two weeks with no run logged,
+ * the plan rebuilt from your runs since, from this week, with the date check run again (shown once, as a card).
+ */
+function goalCards(i: CardioCardInput, c: CardioPlan, g: Goal): Card[] {
+  const seen = JSON.stringify(c),
+    others = c.fixed.filter((x) => x.act !== 'run');
+  if (g.date && i.today > g.date) {
+    const keep = (x: CardioPlan): CardioPlan => {
+      const { goal: _g, ...rest } = x;
+      let n = others.length;
+      const runs: CardioSession[] = [...g.days]
+        .filter((d) => !others.some((o) => !o.any && o.day === d))
+        .map((d) => ({
+          id: `c${++n}`,
+          day: d,
+          act: 'run',
+          type: d === g.longDay ? 'long' : 'easy',
+          mins: d === g.longDay ? g.from : 30,
+          keep: true,
+        }));
+      return {
+        ...rest,
+        own: true,
+        fixed: [...structuredClone(others), ...runs].slice(0, 7),
+        perWeek: Math.max(1, others.length + runs.length),
+      };
+    };
+    return [
+      {
+        id: 'cardio:goal:done',
+        kind: 'cardio',
+        title: 'Plan finished. What next?',
+        body: 'Keep running at your level before the plan, or stop the plan. Another goal starts from Train for something.',
+        sig: `done:${g.date}`,
+        label: 'Keep running',
+        accept: acceptPlan(seen, keep),
+        alt: {
+          label: 'Stop the plan',
+          accept: acceptPlan(seen, (x) => {
+            const { goal: _g, ...rest } = x;
+            return { ...rest, own: true, fixed: structuredClone(others), perWeek: Math.max(1, others.length) };
+          }),
+        },
+      },
+    ];
+  }
+  const runs = i.runs;
+  if (!runs || diffD(i.today, g.start) < 14 || (runs.last && diffD(i.today, runs.last) <= 14)) return [];
+  const from = Math.max(MIN_FROM, runs.longest ?? MIN_FROM),
+    next: Goal = { ...g, from, start: wkStart(i.today) },
+    b = buildGoal(next),
+    fit = fitWords(next, b);
+  const base = {
+    id: 'cardio:goal:gap',
+    kind: 'cardio' as const,
+    title: 'Rebuild your plan?',
+    sig: `gap:${runs.last ?? ''}:${wkStart(i.today)}`,
+  };
+  if (b.fit === 'far')
+    return [
+      {
+        ...base,
+        body: `No runs logged in the last two weeks. ${fit ?? ''} Open Train for something to choose.`.replace(
+          /\s+/g,
+          ' ',
+        ),
+        accept: () => changed,
+        note: true,
+      },
+    ];
+  return [
+    {
+      ...base,
+      body: `No runs logged in the last two weeks. Rebuilt from this week, your long runs start at ${from} min.${fit ? ` ${fit}` : ''}`,
+      label: 'Rebuild the plan',
+      accept: acceptPlan(seen, (x) => ({ ...x, goal: next })),
+    },
+  ];
 }
 const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${numWord(n)} times`);
 /**
