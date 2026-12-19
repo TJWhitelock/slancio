@@ -2,7 +2,7 @@
 // (its day, what it is, how long), the plan's activities, and its sessions a week. Nothing changes until Save; each
 // change applies from today with Undo (actions.ts saveCardioPlan).
 import { distIn, distWord, fmtDist, inDist, kmFrom, unitsNow } from '../../lib/units.ts';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type Activity,
   type CardioPlan,
@@ -12,16 +12,28 @@ import {
   sessionName,
   type SessionType,
   setFixed,
+  withRunAnswer,
 } from '../../../shared/model/cardio.ts';
 import { dayFull, DN, fmtD, num, today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { readDay } from '../../lib/docs.ts';
-import { cardioPlannedOn, exercisePlan } from '../../lib/exercise.ts';
+import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
+import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, perWeekLabel, sessionTitle } from '../../views/train/Cardio.tsx';
-import { Input, RadioGrid } from '../ui.tsx';
+import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
+import {
+  parts,
+  RUN_ANSWERS,
+  RUN_QUESTION,
+  type RunAnswer,
+  sessionWords,
+  stageFor,
+  stageName,
+  whereAt,
+} from '../../../shared/model/runwalk.ts';
 import { TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
@@ -66,7 +78,12 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // Running batch 1, item 6: one tap for "Done as planned"; the boxes for "Did part of it" or something else.
     extra = !planned && !l && /^x\d{1,2}$/.test(id),
     [part, setPart] = useState(!!l || extra || !planned),
-    [xact, setXact] = useState<Activity | null>(null);
+    [xact, setXact] = useState<Activity | null>(null),
+    // Running batch 2: a run/walk session shows the whole session in words first, with the timer if wanted (Q2).
+    rwPlan = planned && exercisePlan().plan?.cardio?.own ? exercisePlanOn(d)?.cardio : undefined,
+    rwSess = rwPlan?.fixed.find((x) => x.id === id && x.rw),
+    rw = rwSess ? rwPlan?.rw : undefined,
+    [timing, setTiming] = useState(false);
   if (!planned && !l && !extra) return <Gone />;
   const s = {
       id,
@@ -119,8 +136,28 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             ? 'You can tick it off on the day.'
             : `${l ? `Done${got ? `: ${got}` : ''}.` : 'Not ticked off.'} This day is saved as it was.`}
         </small>
+      ) : !part && planned && rw && timing ? (
+        <RunWalkTimer
+          stage={rw.stage}
+          beeps={!!rw.beeps}
+          stop={() => setTiming(false)}
+          done={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: null, at: null })}
+        />
       ) : !part && planned ? (
         <div className="btns col">
+          {rw ? (
+            <>
+              <p className="m0">
+                <b>{stageName(rw.stage)}</b>
+              </p>
+              <p className="m0">{sessionWords(rw.stage)}</p>
+              {d === today() ? (
+                <button type="button" className="btn tonal wide" onClick={() => setTiming(true)}>
+                  Start the timer
+                </button>
+              ) : null}
+            </>
+          ) : null}
           <button
             type="button"
             className="btn wide"
@@ -182,6 +219,107 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
   );
 }
 
+/** A short tone at each change (Q2: only when "Beeps at each change" is on). Phones without Web Audio stay quiet. */
+function beep(): void {
+  try {
+    const W = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
+    if (!W) return;
+    const ctx = new W(),
+      o = ctx.createOscillator(),
+      g = ctx.createGain();
+    o.frequency.value = 880;
+    g.gain.value = 0.2;
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.25);
+    o.onended = () => void ctx.close().catch(() => undefined);
+  } catch {
+    // no sound: the screen still says what to do
+  }
+}
+const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+/**
+ * The run/walk timer (running batch 2, Q2): what to do now in big words, the time left in this part, what's next,
+ * and "Halfway" at half time. The screen stays on; beeps only when switched on. Closing the sheet stops it.
+ */
+function RunWalkTimer({
+  stage,
+  beeps,
+  stop,
+  done,
+}: {
+  stage: number;
+  beeps: boolean;
+  stop: () => void;
+  done: () => void;
+}): ReactNode {
+  const [start, setStart] = useState(() => Date.now()),
+    [paused, setPaused] = useState<number | null>(null),
+    [now, setNow] = useState(() => Date.now()),
+    last = useRef(0);
+  useEffect(() => holdScreen(), []);
+  useEffect(() => {
+    if (paused != null) return;
+    const h = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(h);
+  }, [paused]);
+  const el = Math.floor(((paused ?? now) - start) / 1000),
+    w = whereAt(stage, el),
+    ps = parts(stage),
+    next = ps[w.at + 1];
+  useEffect(() => {
+    if (w.at !== last.current) {
+      last.current = w.at;
+      if (beeps) beep();
+    }
+  }, [w.at, beeps]);
+  if (w.done)
+    return (
+      <div className="btns col rwtimer">
+        <p className="rwnow">Done</p>
+        <button type="button" className="btn wide" onClick={done}>
+          Tick it off
+        </button>
+        <button type="button" className="btn text self-start" onClick={stop}>
+          Back
+        </button>
+      </div>
+    );
+  const word = w.part?.k === 'run' ? 'Run' : 'Walk';
+  return (
+    <div className="btns col rwtimer" aria-live="polite">
+      <p className="rwnow">{word}</p>
+      <p className="rwleft">
+        {mmss(w.left)}
+        <span className="sr"> left</span>
+      </p>
+      <small>
+        {[next ? `Then ${next.k} ${next.m} min` : 'Then you’re done', w.half ? 'Halfway' : '']
+          .filter(Boolean)
+          .join(' · ')}
+      </small>
+      <button
+        type="button"
+        className="btn tonal wide"
+        onClick={() => {
+          if (paused == null) setPaused(Date.now());
+          else {
+            setStart(start + (Date.now() - paused));
+            setNow(Date.now());
+            setPaused(null);
+          }
+        }}
+      >
+        {paused == null ? 'Pause' : 'Carry on'}
+      </button>
+      <button type="button" className="btn text self-start" onClick={stop}>
+        Stop the timer
+      </button>
+    </div>
+  );
+}
+
 /** A fixed session: its day, the sport (or a class), what kind, and how long or how far. Your own week (running
  *  batch 1) has its own sheet. */
 export function CardioFixedSheet({ id }: { id: string | null }): ReactNode {
@@ -200,7 +338,7 @@ const HOWS: { v: How; l: string }[] = [
 const metres = (a: Activity | null): boolean => a === 'swim' || a === 'row';
 /** What the session editor hands back: the session to store (its id, if any, kept), or what's missing. */
 export type SessionPick = () =>
-  | { ok: true; s: Omit<CardioSession, 'id'> & { id?: string } }
+  | { ok: true; s: Omit<CardioSession, 'id'> & { id?: string }; ans?: RunAnswer }
   | { ok: false; problem: string };
 /**
  * A session in your own week (running batch 1, owner 18 Dec): what it is, which day or any day, how it's measured
@@ -211,13 +349,17 @@ export function SessionEditor({
   start,
   taken,
   pick,
+  run,
 }: {
   start?: CardioSession;
   /** Days that already have a set-day session. */
   taken: ReadonlySet<number>;
   pick: { current: SessionPick };
+  /** Running batch 2: the answer to the starting question, if given before, and whether the plan is on the ladder. */
+  run?: { ans?: RunAnswer; onLadder: boolean };
 }): ReactNode {
   const cur = start,
+    [ans, setAns] = useState<RunAnswer | null>(run?.ans ?? null),
     [act, setAct] = useState<Activity | null>(cur?.act ?? null),
     [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
     [day, setDay] = useState<number | null>(cur ? (cur.any ? ANY : cur.day) : null),
@@ -229,8 +371,31 @@ export function SessionEditor({
     ),
     [keep, setKeep] = useState<boolean | null>(cur ? !!cur.keep : null);
   const cls_ = act === 'class',
-    unit = metres(act) ? 'metres' : distWord();
+    unit = metres(act) ? 'metres' : distWord(),
+    // Running batch 2: the starting question the first time running is added (Q4), and run/walk sessions while on the
+    // ladder: the stage says what to do, so there's nothing to measure or build.
+    askRun = act === 'run' && !run?.ans,
+    ladder = act === 'run' && (run?.onLadder || (ans != null && stageFor(ans) != null));
   pick.current = () => {
+    if (askRun && !ans) return { ok: false, problem: 'Choose how long you can run without stopping.' };
+    if (ladder) {
+      if (day == null) return { ok: false, problem: 'Choose the day.' };
+      const usual = day === ANY ? (cur?.any ? cur.day : (WEEK.find((d) => !taken.has(d)) ?? 6)) : day;
+      if (day !== ANY && taken.has(usual))
+        return { ok: false, problem: `${dayFull(usual)} already has a session. Choose Any day, or another day.` };
+      return {
+        ok: true,
+        s: {
+          ...(cur ? { id: cur.id } : {}),
+          day: usual,
+          act: 'run',
+          type: 'easy',
+          rw: true,
+          ...(day === ANY ? { any: true as const } : {}),
+        },
+        ...(ans && askRun ? { ans } : {}),
+      };
+    }
     const missing = [
       !act ? 'what it is' : '',
       day == null ? 'the day' : '',
@@ -278,6 +443,7 @@ export function SessionEditor({
         ...(keep ? { keep: true as const } : {}),
         ...(cur?.at ? { at: cur.at } : {}),
       },
+      ...(ans && askRun ? { ans } : {}),
     };
   };
   return (
@@ -305,6 +471,21 @@ export function SessionEditor({
           <RadioGrid label="Class" items={CLASSES} value={cls} onPick={setCls} wrap />
         </div>
       ) : null}
+      {askRun ? (
+        <div className="f">
+          <span aria-hidden="true">{RUN_QUESTION}</span>
+          <ChoiceRows label={RUN_QUESTION}>
+            {RUN_ANSWERS.map((x) => (
+              <RowBtn key={x.v} title={x.l} checked={ans === x.v} onClick={() => setAns(x.v)} />
+            ))}
+          </ChoiceRows>
+        </div>
+      ) : null}
+      {ladder ? (
+        <small className="fhint">
+          A run/walk session: your stage says what to do, and you move on when you choose.
+        </small>
+      ) : null}
       <div className="f">
         <span aria-hidden="true">Day</span>
         <RadioGrid
@@ -318,7 +499,7 @@ export function SessionEditor({
           wrap
         />
       </div>
-      {cls_ ? (
+      {ladder ? null : cls_ ? (
         <Input type="number" label="Minutes (optional)" value={amount} onChange={setAmount} mode="numeric" step="1" />
       ) : (
         <>
@@ -355,7 +536,7 @@ export function SessionEditor({
           </div>
         </>
       )}
-      <div className="f">
+      <div className="f" hidden={ladder}>
         <span aria-hidden="true">Each week</span>
         <RadioGrid
           label="Each week"
@@ -383,7 +564,7 @@ function OwnSessionSheet({ id }: { id: string | null }): ReactNode {
       fail(got.problem);
       return;
     }
-    const r = setFixed(p, got.s);
+    const r = setFixed(withRunAnswer(p, got.ans, today()), got.s);
     if (!r.ok) {
       fail(r.reason === 'too-many' ? 'Up to seven sessions a week.' : 'Check the session.');
       return;
@@ -392,7 +573,12 @@ function OwnSessionSheet({ id }: { id: string | null }): ReactNode {
   };
   return (
     <SheetPage title={cur ? ownTitle(cur) : 'Add a session'} save={{ l: 'Save', on: save }}>
-      <SessionEditor start={cur} taken={taken} pick={pick} />
+      <SessionEditor
+        start={cur}
+        taken={taken}
+        pick={pick}
+        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw }}
+      />
       {cur ? (
         <button
           type="button"

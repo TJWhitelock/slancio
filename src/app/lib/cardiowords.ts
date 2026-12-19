@@ -5,8 +5,9 @@ import { dayFull, hm } from '../../shared/model/dates.ts';
 import { fmtDist } from './units.ts';
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
-export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins'>): string {
+export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw'>): string {
   if (s.act === 'class') return sessionName(s);
+  if (s.rw) return 'Run/walk';
   const noun = { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act],
     amount = s.km
       ? s.act === 'swim' || s.act === 'row'
@@ -18,7 +19,8 @@ export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 
   return amount ? `${noun} ${amount}` : noun;
 }
 /** A session in your own week, its second line: "Saturday · keep the same", "Any day · build", with how it's done. */
-export function ownMeta(s: Pick<CardioSession, 'day' | 'any' | 'keep' | 'type' | 'act'>): string {
+export function ownMeta(s: Pick<CardioSession, 'day' | 'any' | 'keep' | 'type' | 'act' | 'rw'>): string {
+  if (s.rw) return [s.any ? 'Any day' : dayFull(s.day), 'your stage'].join(' · ');
   return [
     s.any ? 'Any day' : dayFull(s.day),
     s.act !== 'class' && s.type === 'tempo' ? 'hard effort' : s.act !== 'class' && s.type === 'long' ? 'long' : '',

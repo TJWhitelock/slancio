@@ -6,7 +6,7 @@ import { noStepUp } from './weekcheck.ts';
 import { cardioCards } from '../../shared/model/cardiocards.ts';
 import { type Longest, longestBefore, type Planned } from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
-import { wkStart } from '../../shared/model/dates.ts';
+import { addD, wkStart } from '../../shared/model/dates.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
@@ -32,13 +32,24 @@ export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
 /** Whether a planned cardio session was ticked off on its day. */
 export const cardioDone = (d: string, id: string): boolean => !!readDay(d).cardio?.some((l) => l.id === id);
+/** Running batch 2: the days in the last 120 (today included) with a run/walk session of today's plan logged. */
+export function runWalkDays(t: string): string[] {
+  const ids = new Set((exercisePlanOn(t)?.cardio?.fixed ?? []).filter((s) => s.rw).map((s) => s.id));
+  if (!ids.size) return [];
+  const out: string[] = [];
+  for (let i = 0; i <= 120; i++) {
+    const d = addD(t, -i);
+    if ((logsOn(d) ?? []).some((l) => ids.has(l.id))) out.push(d);
+  }
+  return out;
+}
 /** The cardio plan's cards for today: clashes to sort out and the long session's next step. None when the coach's
  *  store is another version's (read-only). Working them out changes nothing. */
 export function cardioCardsNow(t: string): Card[] {
   const st = coachState();
   if (st.readOnly) return [];
   // The longest before this week's Monday, as the week's cap reads it (r1 #11).
-  const all = cardioCards({ cfg: cfg(), store: st.store, today: t, longest: longestFor(t) });
+  const all = cardioCards({ cfg: cfg(), store: st.store, today: t, longest: longestFor(t), rwDays: runWalkDays(t) });
   // The weekly check (ranked list 6): no longer long session after "A lot" or "Too much", or in a hold. Clash cards
   // stay: they move or ease load.
   return noStepUp(t) ? all.filter((c) => c.id !== 'cardio:long') : all;

@@ -20,6 +20,7 @@ import {
   setFixed,
 } from '../../../shared/model/cardio.ts';
 import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
+import { type RunAnswer, stageFor } from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import type { Equip } from '../../../shared/model/library.ts';
 import { EQUIPS } from '../../../shared/model/trainer.ts';
@@ -242,7 +243,11 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             )}
           </div>
           {d.cardioWay === 'own' ? (
-            <OwnCardioList list={d.cardioList ?? []} set={(cardioList) => set({ ...d, cardioList })} />
+            <OwnCardioList
+              list={d.cardioList ?? []}
+              set={(cardioList, a) => set({ ...d, cardioList, ...(a ? { cardioRun: a } : {}) })}
+              ans={d.cardioRun ?? null}
+            />
           ) : d.cardioWay === 'suggest' ? (
             <>
               <div className="f">
@@ -297,7 +302,16 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
  * Your own cardio week in set-up (running batch 1): each session a row ("Run 10 km", "Saturday · keep the same") that
  * opens the session editor, with remove, and "Add a session". Up to seven.
  */
-function OwnCardioList({ list, set }: { list: CardioSession[]; set: (l: CardioSession[]) => void }): ReactNode {
+function OwnCardioList({
+  list,
+  set,
+  ans,
+}: {
+  list: CardioSession[];
+  /** The list, with the starting question's answer when it was given just now. */
+  set: (l: CardioSession[], ans?: RunAnswer) => void;
+  ans?: RunAnswer | null;
+}): ReactNode {
   const id = useId(),
     [at, setAt] = useState(-1),
     [opened, setOpened] = useState(0),
@@ -306,7 +320,15 @@ function OwnCardioList({ list, set }: { list: CardioSession[]; set: (l: CardioSe
     taken = new Set(list.filter((x, i) => i !== at && !x.any).map((x) => x.day));
   usePageSheet(id, {
     title: cur ? ownTitle(cur) : 'Add a session',
-    body: <SessionEditor key={opened} start={cur} taken={taken} pick={pick} />,
+    body: (
+      <SessionEditor
+        key={opened}
+        start={cur}
+        taken={taken}
+        pick={pick}
+        run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null }}
+      />
+    ),
     set: () => {
       const got = pick.current();
       if (!got.ok) {
@@ -324,7 +346,7 @@ function OwnCardioList({ list, set }: { list: CardioSession[]; set: (l: CardioSe
       if (!made) return;
       if (cur) next[at] = made;
       else next.push(made);
-      set(next);
+      set(next, got.ans);
       closeSheet();
     },
     setLabel: cur ? 'Done' : 'Add',

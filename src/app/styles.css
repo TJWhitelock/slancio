@@ -1627,3 +1627,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 
 /* How you'll log food (18 Dec): one line under the two-way choice. */
 .fhint{display:block;color:var(--ink2);font-size:var(--t-sub);margin:var(--s2) var(--s1) 0}
+
+/* Run/walk timer (running batch 2) */
+.rwtimer{align-items:stretch;text-align:center}
+.rwnow{font-size:2.6rem;font-weight:700;margin:0}
+.rwleft{font-size:2rem;font-variant-numeric:tabular-nums;margin:0}
