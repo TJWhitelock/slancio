@@ -8,6 +8,7 @@
 import { addD, dayFull, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
+import { blockText, cleanRunWalk, type RunAnswer, type RunWalk, stageFor, stageMins, stageName } from './runwalk.ts';
 
 export type Activity = 'run' | 'cycle' | 'swim' | 'row' | 'class';
 export const ACTIVITIES: readonly Activity[] = ['run', 'cycle', 'swim', 'row', 'class'];
@@ -96,6 +97,8 @@ export interface CardioSession {
   /** "Keep the same" (a habit such as 10 km every Saturday): never shortened by itself in an easier week, only
    *  offered shorter (Q5). Without it the session builds as the plan does. */
   keep?: true;
+  /** Running batch 2: a run/walk session, at the plan's ladder stage (runwalk.ts). Runs only. */
+  rw?: true;
 }
 export interface CardioPlan {
   /** The Monday the build-and-easier cycle counts from. */
@@ -122,6 +125,10 @@ export interface CardioPlan {
   shorter?: string[];
   /** The Monday of the block whose build step was taken (the card isn't offered again that block). */
   grown?: string;
+  /** Running batch 2: the run/walk ladder, while the person is on it. */
+  rw?: RunWalk;
+  /** The answer to "How long can you run without stopping?" (Q4: one question when running is added). */
+  runAns?: RunAnswer;
 }
 export const MAX_FIXED = 7;
 /** A new plan: running, three sessions a week, nothing fixed, a 30-minute easy session and a 45-minute long one. */
@@ -310,6 +317,13 @@ function detail(
   if (s.act === 'class') {
     if (s.mins) out.mins = s.mins;
     out.desc = isHard(s) ? 'Hard class' : 'Easy class';
+    return out;
+  }
+  // A run/walk session: the ladder's stage, never cut in an easier week (it holds its stage instead).
+  if (s.rw) {
+    const st = plan.rw?.stage ?? 1;
+    out.mins = stageMins(st);
+    out.desc = `${stageName(st)}: ${blockText(st)}`;
     return out;
   }
   if (s.type === 'intervals' || s.type === 'hills') {
@@ -582,7 +596,7 @@ function ownWeek(input: WeekInput): CardioWeek {
   const sessions = week
     .filter((s) => !isLocked.has(s))
     .map((s): Planned => {
-      const easier = bw.easier && (!s.keep || !!plan.shorter?.includes(`${monday}:${s.id}`)),
+      const easier = bw.easier && !s.rw && (!s.keep || !!plan.shorter?.includes(`${monday}:${s.id}`)),
         x: Planned = {
           ...s,
           date: addD(monday, (s.day + 6) % 7),
@@ -751,11 +765,17 @@ export function removeFixed(plan: CardioPlan, id: string): CardioPlan | null {
   else delete out.shorter;
   return out;
 }
+/** The plan with the starting question's answer (running batch 2): a ladder answer puts it on that stage from today. */
+export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: string): CardioPlan {
+  if (!ans || p.runAns) return p;
+  const st = stageFor(ans);
+  return { ...p, runAns: ans, ...(st != null && !p.rw ? { rw: { stage: st, since: t } } : {}) };
+}
 /** Your own week to a suggested one (running batch 1): set-day sessions stay as fixed ones (a habit is still a
  *  habit), any-day ones go (the suggestions take their place), and "keep the same" goes with the list. */
 export function toSuggested(plan: CardioPlan): CardioPlan {
-  const { own: _o, shorter: _s, grown: _g, ...rest } = structuredClone(plan),
-    fixed = rest.fixed.filter((x) => !x.any).map(({ keep: _k, ...x }) => x);
+  const { own: _o, shorter: _s, grown: _g, rw: _r, runAns: _a, ...rest } = structuredClone(plan),
+    fixed = rest.fixed.filter((x) => !x.any && !x.rw).map(({ keep: _k, ...x }) => x);
   return { ...rest, fixed, perWeek: Math.max(rest.perWeek, fixed.length, 1) };
 }
 
@@ -912,6 +932,12 @@ export function cleanSession(raw: unknown): CardioSession | null {
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) s.at = r.at;
   if (r.any === true) s.any = true;
   if (r.keep === true) s.keep = true;
+  if (r.rw === true && s.act === 'run') {
+    s.rw = true;
+    s.type = 'easy';
+    delete s.km;
+    delete s.mins;
+  }
   return s;
 }
 /** A stored plan from anywhere, made safe: anything missing or out of range takes the default; at most one fixed
@@ -947,6 +973,9 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
     out.perWeek = Math.max(1, fixed.length);
     if (isDate(r.grown)) out.grown = wkStart(r.grown);
   }
+  const rw = cleanRunWalk(r.rw);
+  if (rw) out.rw = rw;
+  if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
   if (Array.isArray(r.shorter)) {
     const ids = new Set(fixed.map((x) => x.id)),
       sh = [

@@ -47,7 +47,14 @@ import {
 import { go } from './ui.ts';
 import { ageFrom } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
-import { type Activity, type CardioSession, defaultCardio, toSuggested } from '../../shared/model/cardio.ts';
+import {
+  type Activity,
+  type CardioSession,
+  defaultCardio,
+  toSuggested,
+  withRunAnswer,
+} from '../../shared/model/cardio.ts';
+import type { RunAnswer } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
@@ -226,6 +233,8 @@ export interface ExDraft {
   cardioWay?: 'own' | 'suggest' | null;
   /** Your own week's sessions, as the cardio plan keeps them. */
   cardioList?: CardioSession[];
+  /** Running batch 2: the answer to "How long can you run without stopping?", asked once when running is added. */
+  cardioRun?: RunAnswer | null;
   cardioActs?: Activity[];
   cardioPer?: number | null;
   /** A usual session's minutes (18 Dec: asked in set-up, as Gym asks its length). */
@@ -404,6 +413,7 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardio: 'yes' as const,
             cardioWay: cardio.own ? ('own' as const) : ('suggest' as const),
             cardioList: cardio.own ? structuredClone(cardio.fixed) : [],
+            cardioRun: cardio.runAns ?? null,
             cardioActs: cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
             cardioPer: cardio.perWeek <= 5 ? cardio.perWeek : null,
             cardioMins: (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
@@ -567,7 +577,9 @@ function saveExercise(d: ExDraft): Outcome {
       : null;
   // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).
   const same = ownList
-    ? !!cur?.own && JSON.stringify(cur.fixed) === JSON.stringify(ownList)
+    ? !!cur?.own &&
+      JSON.stringify(cur.fixed) === JSON.stringify(ownList) &&
+      (cur.runAns ?? null) === (d.cardioRun ?? null)
     : !!want &&
       !!cur &&
       !cur.own &&
@@ -580,7 +592,7 @@ function saveExercise(d: ExDraft): Outcome {
     : ownList
       ? exCh.saveCardio(
           {
-            ...from,
+            ...withRunAnswer(from, d.cardioRun ?? undefined, t),
             own: true,
             fixed: structuredClone(ownList),
             perWeek: ownList.length,

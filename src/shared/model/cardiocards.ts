@@ -4,7 +4,9 @@
 // Each accept hands back the plan changed from today through Phase I's dated history (state.record), with an Undo that
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
-import { dayFull, dayName } from './dates.ts';
+import { dayFull, dayName, diffD } from './dates.ts';
+import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
+import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
 import {
   type CardioPlan,
@@ -117,6 +119,8 @@ export interface CardioCardInput {
   longest: Longest | null;
   /** A ceiling the person set for the long session, if any. */
   ceiling?: Longest;
+  /** Running batch 2: the days a run/walk session was logged, the last 120 days, today included. */
+  rwDays?: readonly string[];
 }
 /** The cardio plan's cards now: a clash for each fixed session that breaks a rule, and the long session's step after
  *  each block. Dismissed cards stay away while what they were worked out from is the same. */
@@ -251,6 +255,7 @@ export function cardioCards(i: CardioCardInput): Card[] {
       },
     });
   }
+  out.push(...runWalkCards(i, cur.plan, cur.cardio, week?.easier ?? false));
   // On the plan's calendar (the gym split's, when there is one), as the week reads it (r1 #9).
   // Not for your own week: its sessions say their own lengths, and "build" ones grow by the card above.
   const step = cur.cardio.own ? null : longStep(cardioCalendar(cur.plan) ?? cur.cardio, i.today, i.longest, i.ceiling);
@@ -288,6 +293,105 @@ export function cardioCards(i: CardioCardInput): Card[] {
     });
   }
   return out.filter((c) => i.store.dismissed[c.id] !== c.sig);
+}
+/** An accept that replaces the cardio plan with one worked out from it, if the plan is still as the card saw it. */
+function acceptPlan(seen: string, change: (c: CardioPlan) => CardioPlan | null) {
+  return (s: State): Accepted | Refused => {
+    const cur = cardioIn(s.cfg);
+    if (!cur || JSON.stringify(cur.cardio) !== seen) return changed;
+    const nextCardio = change(cur.cardio);
+    if (!nextCardio) return changed;
+    const next = structuredClone(s.cfg);
+    next.exercise = { ...structuredClone(cur.plan), cardio: nextCardio };
+    const before = s.cfg as Cfg & { history?: unknown };
+    return {
+      ok: true,
+      cfg: s.record(before, next, s.today),
+      store: s.store,
+      undo: {
+        cfg: { exercise: structuredClone(before.exercise ?? null), history: structuredClone(before.history ?? null) },
+        store: structuredClone(s.store),
+      },
+      touches: { cfg: true, store: false },
+    };
+  };
+}
+const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${numWord(n)} times`);
+/**
+ * Running batch 2: the run/walk ladder's cards. After three sessions on a stage (three more after a "Stay"), "Stay on
+ * stage N" and the next stage as equal buttons (Q1); in an easier week the ladder holds its stage, so nothing is
+ * offered. After a gap, a stage back (the stay-put option is "Not now"). After three sessions on stage 12, what next.
+ */
+function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, easier: boolean): Card[] {
+  const rw = c.rw;
+  if (!rw || !c.fixed.some((x) => x.rw)) return [];
+  const days = (i.rwDays ?? []).filter((d) => d <= i.today),
+    done = doneOnStage(rw, days, i.today),
+    seen = JSON.stringify(c),
+    out: Card[] = [];
+  const last = [...days].sort().at(-1) ?? null,
+    back = gapOffer(rw.stage, last && last < i.today ? last : null, i.today);
+  if (back != null && last) {
+    const weeks = Math.round(diffD(i.today, last) / 7);
+    out.push({
+      id: 'cardio:rw:gap',
+      kind: 'cardio',
+      title: 'Welcome back',
+      body: `It’s been about ${weeks <= 1 ? 'a week' : `${numWord(weeks)} weeks`} since your last run. Start back at stage ${back}?`,
+      sig: `gap:${last}:${back}`,
+      label: `Start at stage ${back}`,
+      accept: acceptPlan(seen, (x) => (x.rw ? { ...x, rw: toStage(x.rw, back, i.today) } : null)),
+    });
+  } else if (finished(rw, done)) {
+    const as30 = (x: CardioSession, keep: boolean): CardioSession => {
+      const { rw: _r, ...rest } = x;
+      return { ...rest, type: 'easy', mins: 30, ...(keep ? { keep: true as const } : {}) };
+    };
+    out.push({
+      id: 'cardio:rw:done',
+      kind: 'cardio',
+      title: 'Stage 12 done',
+      body: 'You’ve run 30 minutes three times. What next? Keep your 30-minute runs, or let one build towards 5 km.',
+      sig: `done:${rw.since}`,
+      label: 'Keep 30-minute runs',
+      accept: acceptPlan(seen, (x) => {
+        const { rw: _r, ...rest } = x;
+        return { ...rest, fixed: x.fixed.map((s) => (s.rw ? as30(s, true) : structuredClone(s))) };
+      }),
+      alt: {
+        label: 'Build one run',
+        accept: acceptPlan(seen, (x) => {
+          const { rw: _r, ...rest } = x;
+          let first = true;
+          return {
+            ...rest,
+            fixed: x.fixed.map((s) => {
+              if (!s.rw) return structuredClone(s);
+              const out = as30(s, !first);
+              first = false;
+              return out;
+            }),
+          };
+        }),
+      },
+    });
+  } else if (offerNext(rw, done, easier)) {
+    const next = rw.stage + 1;
+    out.push({
+      id: 'cardio:rw:next',
+      kind: 'cardio',
+      title: 'Nice run',
+      body: `You’ve done ${stageName(rw.stage).toLowerCase()} ${timesWord(done)}. What next?`,
+      sig: `next:${rw.stage}:${rw.since}:${rw.stayed ?? 0}`,
+      label: `Go to stage ${next}`,
+      accept: acceptPlan(seen, (x) => (x.rw ? { ...x, rw: toStage(x.rw, next, i.today) } : null)),
+      alt: {
+        label: rw.stage ? `Stay on stage ${rw.stage}` : 'Keep walking',
+        accept: acceptPlan(seen, (x) => (x.rw ? { ...x, rw: { ...x.rw, stayed: done } } : null)),
+      },
+    });
+  }
+  return out.filter((x) => i.store.dismissed[x.id] !== x.sig);
 }
 /** The words for a fixed session more than 10% longer than the longest in the last 30 days (research §6, [17]). */
 export const BIG_JUMP = 'This is a big jump from your longest recent session. A smaller step is usually safer.';

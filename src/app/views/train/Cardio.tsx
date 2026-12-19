@@ -26,6 +26,7 @@ import {
   EXERCISE_READ_ONLY,
   exercisePlan,
   exercisePlanOn,
+  runWalkDays,
 } from '../../lib/exercise.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
@@ -36,6 +37,7 @@ import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
 import { activityLine, ownMeta, ownTitle } from '../../lib/cardiowords.ts';
+import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
 export { activityLine, ownMeta, ownTitle };
 
@@ -147,6 +149,55 @@ function SwitchRow({ on, title, flip }: { on: boolean; title: string; flip: () =
   );
 }
 
+/**
+ * Running batch 2: the run/walk start on the cardio plan. The stage, what it is and how many times it's been done,
+ * with a move either way at any time (the stage menu; Q1), and "Beeps at each change" (Q2: off until switched on).
+ */
+function RunWalkSection({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+  const rw = p.rw;
+  if (!rw) return null;
+  const t = today(),
+    done = doneOnStage(rw, runWalkDays(t), t),
+    move = (to: number): void =>
+      save({ ...p, rw: toStage(rw, to, t) }, to === 0 ? 'Back to brisk walking' : `Now on stage ${to}`);
+  return (
+    <section className="sgroup" aria-labelledby="cp-rw">
+      <h2 className="sect" id="cp-rw">
+        Run/walk start
+      </h2>
+      <div className="group rwcard">
+        <p className="m0">
+          <b>{rw.stage ? `Stage ${rw.stage} of ${LAST_STAGE}` : stageName(0)}</b>
+        </p>
+        <small>{`${blockText(rw.stage).charAt(0).toUpperCase()}${blockText(rw.stage).slice(1)} · done ${done === 1 ? 'once' : done === 2 ? 'twice' : `${done} times`}`}</small>
+        <div className="btns fill mt">
+          <button type="button" className="btn tonal sm" disabled={rw.stage <= 0} onClick={() => move(rw.stage - 1)}>
+            Back a stage
+          </button>
+          <button
+            type="button"
+            className="btn tonal sm"
+            disabled={rw.stage >= LAST_STAGE}
+            onClick={() => move(rw.stage + 1)}
+          >
+            Next stage
+          </button>
+        </div>
+      </div>
+      <div className="list group">
+        <SwitchRow
+          on={!!rw.beeps}
+          title="Beeps at each change"
+          flip={() => {
+            const { beeps: _b, ...rest } = rw;
+            save({ ...p, rw: rw.beeps ? rest : { ...rest, beeps: true } }, rw.beeps ? 'Beeps off' : 'Beeps on');
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
 /** Exercise → Your plan → Cardio plan. */
 export function CardioPlanPage(): ReactNode {
   const { plan, readOnly } = exercisePlan(),
@@ -209,6 +260,7 @@ export function CardioPlanPage(): ReactNode {
           {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
           <WeekList sessions={all} own />
         </section>
+        {p.rw ? <RunWalkSection p={p} save={save} /> : null}
         {cards.length ? (
           <section className="coach" aria-labelledby="cp-cards">
             <h2 className="sect" id="cp-cards">
