@@ -22,7 +22,7 @@ import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
-import { ACT_WORDS, ownTitle, perWeekLabel, sessionTitle } from '../../views/train/Cardio.tsx';
+import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
 import { easyLines } from '../../lib/cardiowords.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
@@ -95,9 +95,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     title = extra
       ? 'Log something else'
       : planned
-        ? exercisePlan().plan?.cardio?.own
-          ? ownTitle(planned)
-          : sessionTitle(planned)
+        ? plannedTitle(planned, !!exercisePlanOn(d)?.cardio?.own)
         : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
     locked = later || isFrozen(d),
@@ -383,7 +381,7 @@ export function SessionEditor({
   taken: ReadonlySet<number>;
   pick: { current: SessionPick };
   /** Running batch 2: the answer to the starting question, if given before, and whether the plan is on the ladder. */
-  run?: { ans?: RunAnswer; onLadder: boolean };
+  run?: { ans?: RunAnswer; onLadder: boolean; noRun?: boolean };
 }): ReactNode {
   const cur = start,
     [ans, setAns] = useState<RunAnswer | null>(run?.ans ?? null),
@@ -482,7 +480,7 @@ export function SessionEditor({
         <RadioGrid
           label="Activity"
           items={[
-            ...SPORTS.map((a) => ({ v: a as Activity, l: ACT_WORDS[a].n })),
+            ...SPORTS.filter((a) => !(run?.noRun && a === 'run')).map((a) => ({ v: a as Activity, l: ACT_WORDS[a].n })),
             { v: 'class' as Activity, l: 'A class' },
           ]}
           value={act}
@@ -606,7 +604,7 @@ function OwnSessionSheet({ id }: { id: string | null }): ReactNode {
         start={cur}
         taken={taken}
         pick={pick}
-        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw }}
+        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw, noRun: !!p.goal }}
       />
       {cur ? (
         <button

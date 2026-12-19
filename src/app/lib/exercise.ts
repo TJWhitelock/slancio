@@ -43,13 +43,28 @@ export function runWalkDays(t: string): string[] {
   }
   return out;
 }
+/** Running batch 2, goal plans: the last day a run was logged (the 60 days before today) and the longest run in
+ *  minutes in the 30 days before today (a race left out). */
+export function runsNow(t: string): { last: string | null; longest: number | null } {
+  let last: string | null = null;
+  for (let i = 1; i <= 60 && !last; i++)
+    if ((logsOn(addD(t, -i)) ?? []).some((l) => l.act === 'run')) last = addD(t, -i);
+  return { last, longest: longestBefore(t, logsOn)?.by?.run?.mins ?? null };
+}
 /** The cardio plan's cards for today: clashes to sort out and the long session's next step. None when the coach's
  *  store is another version's (read-only). Working them out changes nothing. */
 export function cardioCardsNow(t: string): Card[] {
   const st = coachState();
   if (st.readOnly) return [];
   // The longest before this week's Monday, as the week's cap reads it (r1 #11).
-  const all = cardioCards({ cfg: cfg(), store: st.store, today: t, longest: longestFor(t), rwDays: runWalkDays(t) });
+  const all = cardioCards({
+    cfg: cfg(),
+    store: st.store,
+    today: t,
+    longest: longestFor(t),
+    rwDays: runWalkDays(t),
+    runs: runsNow(t),
+  });
   // The weekly check (ranked list 6): no longer long session after "A lot" or "Too much", or in a hold. Clash cards
   // stay: they move or ease load.
   return noStepUp(t) ? all.filter((c) => c.id !== 'cardio:long') : all;

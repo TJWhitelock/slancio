@@ -8,6 +8,7 @@
 import { addD, dayFull, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
+import { cleanGoal, type Goal, goalRuns, goalWeekAt } from './goalplan.ts';
 import { blockText, cleanRunWalk, type RunAnswer, type RunWalk, stageFor, stageMins, stageName } from './runwalk.ts';
 
 export type Activity = 'run' | 'cycle' | 'swim' | 'row' | 'class';
@@ -129,6 +130,9 @@ export interface CardioPlan {
   rw?: RunWalk;
   /** The answer to "How long can you run without stopping?" (Q4: one question when running is added). */
   runAns?: RunAnswer;
+  /** Running batch 2: "Train for something" (goalplan.ts). While set, the week's runs come from it; your other
+   *  sessions (rides, swims, classes) stay as listed. */
+  goal?: Goal;
 }
 export const MAX_FIXED = 7;
 /** A new plan: running, three sessions a week, nothing fixed, a 30-minute easy session and a 45-minute long one. */
@@ -385,6 +389,7 @@ function detail(
  * they break, for the coach's cards.
  */
 export function weekPlan(input: WeekInput): CardioWeek {
+  if (input.plan.goal) return goalWeek(input, input.plan.goal);
   if (input.plan.own) return ownWeek(input);
   const plan = input.plan,
     bw = blockWeek(plan.from, input.date, plan.cadence),
@@ -626,6 +631,86 @@ function ownWeek(input: WeekInput): CardioWeek {
     totals,
   };
 }
+/**
+ * A goal plan's week (running batch 2): the plan's runs on your run days (goalplan.ts), and your other sessions as
+ * your own week places them round the runs. Runs are "g" and their weekday ("g6" on Saturday); the race is "race".
+ */
+function goalWeek(input: WeekInput, g: Goal): CardioWeek {
+  const plan = input.plan,
+    gw = goalWeekAt(g, input.date),
+    monday = wkStart(input.date),
+    closed = new Set(input.closed ?? []),
+    lockedDays = new Set((input.locked ?? []).map((s) => s.day)),
+    easier = gw?.kind === 'easier' || gw?.kind === 'taper',
+    hm = (m: number): string => `${m} min`;
+  const runs: Planned[] = goalRuns(g, input.date)
+    .filter((r) => !closed.has(r.day) && !lockedDays.has(r.day))
+    .map((r): Planned => {
+      const base = {
+        id: r.kind === 'race' ? 'race' : `g${r.day}`,
+        day: r.day,
+        act: 'run' as const,
+        date: addD(monday, (r.day + 6) % 7),
+        fixed: true,
+        easier,
+      };
+      if (r.kind === 'race')
+        return {
+          ...base,
+          type: 'long',
+          km: r.km,
+          hard: true,
+          key: true,
+          desc: `Race day: ${distText('run', r.km ?? 0)}`,
+        };
+      if (r.kind === 'hard') {
+        const fmt = r.hard === 'intervals' ? formatFor('run', Math.max(1, Math.ceil((gw?.no ?? 1) / 5))) : undefined;
+        return fmt
+          ? { ...base, type: 'intervals', fmt, mins: intervalMins(fmt), hard: true, key: true, desc: intervalText(fmt) }
+          : {
+              ...base,
+              type: 'tempo',
+              mins: 20 + WARM_UP + COOL_DOWN,
+              hard: true,
+              key: true,
+              desc: '20 min steady but hard, short phrases only',
+            };
+      }
+      const m = r.mins ?? 30;
+      return r.kind === 'long'
+        ? {
+            ...base,
+            type: 'long',
+            mins: m,
+            hard: false,
+            key: true,
+            desc: g.walk ? `${hm(m)}: run 9 min, walk 1 min, chatty pace` : `${hm(m)}, chatty pace`,
+          }
+        : { ...base, type: 'easy', mins: m, hard: false, key: false, desc: `${hm(m)}, chatty pace` };
+    });
+  // Your other sessions, placed round the runs as your own week does.
+  const others = plan.fixed.filter((s) => s.act !== 'run'),
+    rest = others.length
+      ? ownWeek({
+          ...input,
+          plan: { ...plan, goal: undefined, own: true, fixed: others },
+          locked: [...(input.locked ?? []), ...runs],
+        }).sessions
+      : [];
+  const sessions = [...runs, ...rest].sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day));
+  return {
+    monday,
+    block: gw ? Math.ceil(gw.no / 5) : 0,
+    week: gw?.no ?? 0,
+    easier,
+    sessions,
+    hard: sessions.filter((s) => s.hard).length,
+    totals: sessions.reduce(
+      (t, s) => ({ mins: t.mins + (s.mins ?? 0), km: Math.round((t.km + (s.km ?? 0)) * 10) / 10 }),
+      { mins: 0, km: 0 },
+    ),
+  };
+}
 /** Easy sessions take the chosen activities in turn (classes aside), for variety. */
 function easyAct(plan: CardioPlan, act: Exclude<Activity, 'class'>, i: number): Exclude<Activity, 'class'> {
   const list = plan.acts.filter((a): a is Exclude<Activity, 'class'> => a !== 'class');
@@ -775,7 +860,7 @@ export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: stri
  *  habit), any-day ones go (the suggestions take their place), and "keep the same" goes with the list. */
 export function toSuggested(plan: CardioPlan): CardioPlan {
   // The starting question's answer stays (asked once; review of batch 2), the ladder goes with the run/walk sessions.
-  const { own: _o, shorter: _s, grown: _g, rw: _r, ...rest } = structuredClone(plan),
+  const { own: _o, shorter: _s, grown: _g, rw: _r, goal: _go, ...rest } = structuredClone(plan),
     fixed = rest.fixed.filter((x) => !x.any && !x.rw).map(({ keep: _k, ...x }) => x);
   return { ...rest, fixed, perWeek: Math.max(rest.perWeek, fixed.length, 1) };
 }
@@ -839,7 +924,8 @@ export function longestBefore(
   const by: Partial<Record<Activity, { mins?: number; km?: number }>> = {};
   for (let i = 1; i <= days; i++)
     for (const l of logsOn(addD(d, -i)) ?? []) {
-      if (l.act === 'class') continue;
+      // A race isn't your longest run (running batch 2 #18): the plan's after-race weeks govern instead.
+      if (l.act === 'class' || l.id === 'race') continue;
       mins = Math.max(mins, l.mins ?? 0);
       km = Math.max(km, l.km ?? 0);
       const a = (by[l.act] ??= {});
@@ -977,6 +1063,8 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   const rw = cleanRunWalk(r.rw);
   if (rw) out.rw = rw;
   if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
+  const goal = cleanGoal(r.goal);
+  if (goal) out.goal = goal;
   if (Array.isArray(r.shorter)) {
     const ids = new Set(fixed.map((x) => x.id)),
       sh = [
