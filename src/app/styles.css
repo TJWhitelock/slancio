@@ -1653,3 +1653,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .switchnote{margin-top:var(--s2)}
 .switchnote .btns.eq{display:flex;gap:var(--s2)}
 .switchnote .btns.eq .btn{flex:1}
+/* Set-up rework C13: a note on the row it concerns, one line and one text-button fix (approved mockup, screen 8). */
+.rownote{display:flex;flex-direction:column;align-items:flex-start}
+.rownote small{display:block;color:var(--warn);font-size:var(--t-sub)}
+.rownote .btn.text{padding-left:0;padding-right:0}
+.fgroup > .rownote{border-top:0;padding-top:0}
+.subjrow.hasnote{flex-wrap:wrap}
+.subjrow > .rownote{flex-basis:100%;padding:0 var(--s1) var(--s2)}

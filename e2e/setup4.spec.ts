@@ -87,6 +87,7 @@ test('C12: the suggested week, read-only under the questions, then Edit as my ow
   const edit = page.getByRole('button', { name: 'Edit as my own week' });
   expect((await edit.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await expect(sheet(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
   await week.screenshot({ path: 'test-results/c12-preview.png' });
   await edit.click();
   await expect(plan(page, 'My own week')).toHaveAttribute('aria-checked', 'true');
@@ -124,5 +125,38 @@ test('C12: switching My own week to Suggest says what goes first; Keep my own we
   await expect(plan(page, 'Suggest a week for me')).toHaveAttribute('aria-checked', 'true');
   // The set-day long run stays, as a fixed session.
   await expect(page.getByRole('button', { name: /^Run 10 km/ })).toContainText('Saturday');
+  await page.context().close();
+});
+
+test('C13: a note on the row it concerns, with one fix; Next still works', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'rownote@example.com');
+  await start(page);
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await plan(page, 'My own week').click();
+  await longRun(page, true);
+  // Hard effort on Sunday, the day after the long run.
+  await page.getByRole('button', { name: '+ Add another session' }).click();
+  const ss = sheet(page);
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).click();
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Sunday' }).click();
+  await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Time' }).click();
+  await ss.getByLabel('Minutes').fill('40');
+  await ss.getByRole('radiogroup', { name: 'How it’s done' }).getByRole('radio', { name: 'Hard effort' }).click();
+  await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Build' }).click();
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+  const note = page.getByText('Tempo run the day after your long run.');
+  await expect(note).toBeVisible();
+  const fix = page.getByRole('button', { name: 'Move to Wednesday' });
+  expect((await fix.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/c13-note.png', fullPage: true });
+  await fix.click();
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Run 40 min/ })).toContainText('Wednesday');
+  // Notes never block Next.
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();
 });

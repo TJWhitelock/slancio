@@ -138,3 +138,74 @@ describe('C12: switching My own week to Suggest a week', () => {
     expect(src('app/views/train/Cardio.tsx')).toMatch(/const own = toOwn\(/);
   });
 });
+
+describe('C13: notes on rows, each with one fix that changes only the draft', () => {
+  beforeEach(() => fresh());
+  const ownWeek = (list: CardioSession[], p: Partial<F.ExDraft> = {}): F.ExDraft =>
+    cardioDraft({ cardioWay: 'own', cardioList: list, cardioRun: '30', cardioRunFor: '3to12', ...p });
+  it('Your workouts: a legs clash the chosen days keep, with a move to a free day', () => {
+    const d = ownWeek([long], gym({ lifts: 2, split: 'fb2', gymDays: [4, 5] })),
+      n = F.setupNotes(d);
+    expect(n.gym?.text).toBe('Legs on Friday, long run on Saturday.');
+    expect(n.gym?.fix?.label).toBe('Move Friday’s workout to Tuesday');
+    expect(n.gym?.fix?.to.gymDays).toEqual([4, 2]);
+    // The fix changes only the draft: nothing is saved, and the note goes once it's taken.
+    expect(exerciseOf(cfg()).plan?.split).toBeFalsy();
+    expect(F.setupNotes(n.gym?.fix?.to as F.ExDraft).gym).toBeNull();
+    // On screen, under the gym days; Next still works.
+    const t = exercise(d);
+    expect(t).toContain('Legs on Friday, long run on Saturday.');
+    expect(t).toContain('Move Friday’s workout to Tuesday');
+    expect(F.exProblem(d)).toBeNull();
+    expect(F.saveArea('exercise', d)).toBeNull();
+  });
+  it('a session: two key sessions on days in a row; the hard one moves, never the long run', () => {
+    const iv: CardioSession = { id: 'c2', day: 0, act: 'run', type: 'intervals', fmt: 'i4x4' },
+      d = ownWeek([long, iv]),
+      n = F.setupNotes(d);
+    expect(n.sessions.c1).toBeUndefined();
+    expect(n.sessions.c2?.text).toBe('Intervals the day after your long run.');
+    expect(n.sessions.c2?.fix?.label).toBe('Move to Wednesday');
+    expect(n.sessions.c2?.fix?.to.cardioList?.find((x) => x.id === 'c2')?.day).toBe(3);
+    expect(exercise(d)).toContain('Intervals the day after your long run.');
+    expect(F.exProblem(d)).toBeNull();
+  });
+  it('a session: a hard run for a new runner in the first six weeks, made easy with its distance kept', () => {
+    const tempo: CardioSession = { id: 'c2', day: 3, act: 'run', type: 'tempo', km: 6 },
+      d = ownWeek([tempo], { cardioRun: '5', cardioRunFor: null }),
+      n = F.setupNotes(d);
+    expect(n.sessions.c2?.text).toBe('New runners usually keep every run easy for the first 6 weeks.');
+    expect(n.sessions.c2?.fix?.to.cardioList?.[0]).toMatchObject({ type: 'easy', km: 6 });
+    expect(F.setupNotes(ownWeek([tempo])).sessions.c2).toBeUndefined();
+  });
+  it('a session: legs on the same day as a long run', () => {
+    const d = ownWeek([long], gym({ lifts: 2, split: 'fb2', gymDays: [3, 6] }));
+    expect(F.setupNotes(d).sessions.c1?.text).toBe('Legs the same day as this long run.');
+  });
+  it('sessions a week: one day on; an activity left with no session; more fixed than picked', () => {
+    let n = F.setupNotes(suggest({ cardioDays: [6] }));
+    expect(n.perWeek?.text).toBe('1 day is on, so 1 session is suggested.');
+    expect(n.perWeek?.fix?.label).toBe('Turn every day on');
+    expect(n.perWeek?.fix?.to.cardioDays).toBeNull();
+    n = F.setupNotes(
+      suggest({ cardioActs: ['run', 'swim'], cardioPer: 1, cardioUsual: { run: { km: 5 }, swim: { mins: 30 } } }),
+    );
+    expect(n.perWeek?.text).toMatch(/^No swim this week/);
+    expect(n.perWeek?.fix).toMatchObject({ label: 'Make it 2' });
+    const two: CardioSession = { id: 'c2', day: 2, act: 'run', type: 'easy', mins: 30 };
+    n = F.setupNotes(suggest({ cardioPer: 1, cardioList: [long, two] }));
+    expect(n.perWeek?.text).toBe('2 fixed sessions, all kept.');
+    expect(n.perWeek?.fix?.to.cardioPer).toBe(2);
+  });
+  it('six gym days and cardio on the seventh: no clear day, a note only, never blocked', () => {
+    const sun: CardioSession = { id: 'c1', day: 0, act: 'swim', type: 'easy', mins: 30 },
+      d = ownWeek([sun], gym({ lifts: 6, split: 'ppl6' })),
+      n = F.setupNotes(d);
+    expect(n.gym).toEqual({ text: 'No clear day in your week.' });
+    expect(F.exProblem(d)).toBeNull();
+  });
+  it('the cards still come after set-up', () => {
+    expect(src('app/lib/flow.ts')).not.toMatch(/setupNotes\([^)]*\)[^\n]*exProblem/);
+    expect(src('shared/model/cardiocards.ts')).toContain('export function cardioCards');
+  });
+});

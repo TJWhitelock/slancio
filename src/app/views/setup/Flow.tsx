@@ -145,6 +145,8 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
     offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer),
     // C12: the suggested week, read-only, once its questions are answered.
     preview = F.suggestPreview(d),
+    // C13 (Fable's Q1): what doesn't fit, one line with one fix on the row it concerns; never a block on Next.
+    rn = F.setupNotes(d),
     // C12 (Fable's M10): switching My own week to Suggest says what goes, before anything changes.
     [asking, setAsking] = useState(false);
   return (
@@ -257,10 +259,11 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
               days={F.gymDaysOf(d)}
               n={d.lifts}
               words={F.gymWords(d)}
-              {...(pl?.reason || pl?.note ? { hint: pl.reason ?? pl.note ?? '' } : {})}
+              {...(pl?.reason || (pl?.note && !rn.gym) ? { hint: pl.reason ?? pl.note ?? '' } : {})}
               onChange={(v) => set({ ...d, gymDays: v })}
             />
           ) : null}
+          <RowNote n={rn.gym} set={set} />
         </Grp>
       ) : null}
       {cardioOn ? (
@@ -325,6 +328,8 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                 })
               }
               ans={d.cardioRun ?? null}
+              notes={rn.sessions}
+              setDraft={set}
             />
           ) : d.cardioWay === 'suggest' ? (
             <>
@@ -377,6 +382,8 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                 extra={d.cardioExtra ?? []}
                 suggest
                 set={(cardioList, cardioExtra) => set({ ...d, cardioList, cardioExtra })}
+                notes={rn.sessions}
+                setDraft={set}
               />
               <ChoiceField
                 label="Sessions a week"
@@ -387,9 +394,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                 {...(notes.sub ? { sub: notes.sub } : {})}
                 onChange={(v) => set({ ...d, cardioPer: Math.min(6, Number(v)) })}
               />
-              {notes.capped || notes.missing ? (
-                <small className="fhint">{[notes.capped, notes.missing].filter(Boolean).join('. ')}</small>
-              ) : null}
+              <RowNote n={rn.perWeek} set={set} />
               {/* C11 (Fable's D8): each activity's usual session, by time or distance, in place of one length. */}
               {(d.cardioActs ?? []).filter(isSport).map((a) => (
                 <ChoiceField
@@ -449,8 +454,13 @@ function OwnCardioList({
   set,
   ans,
   suggest = false,
+  notes = {},
+  setDraft,
 }: {
   list: CardioSession[];
+  /** C13: a note on a session's row, with its fix (a whole draft). */
+  notes?: Record<string, F.RowNote>;
+  setDraft?: (d: F.ExDraft) => void;
   extra: CardioExtra[];
   /** C10: Suggest a week's fixed sessions: set days only (an any-day or run/walk one from My own week isn't shown). */
   suggest?: boolean;
@@ -530,7 +540,7 @@ function OwnCardioList({
     <div className="list group">
       {list.map((x, i) =>
         suggest && (x.any || x.rw) ? null : (
-          <div key={x.id} className="row subjrow">
+          <div key={x.id} className={`row subjrow${notes[x.id] ? ' hasnote' : ''}`}>
             <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('f', i)}>
               <span className="lbl">
                 <span className="what">{ownTitle(x)}</span>
@@ -550,6 +560,7 @@ function OwnCardioList({
             >
               ×
             </button>
+            {notes[x.id] && setDraft ? <RowNote n={notes[x.id] ?? null} set={setDraft} /> : null}
           </div>
         ),
       )}
@@ -586,6 +597,21 @@ function OwnCardioList({
           <span className="lbl">
             <span className="what accent">+ {any ? 'Add another session' : 'Add a session'}</span>
           </span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** C13 (the approved mockup, screen 8): a note under a row, one line, with one text-button fix (44px). */
+function RowNote({ n, set }: { n: F.RowNote | null; set: (d: F.ExDraft) => void }): ReactNode {
+  if (!n) return null;
+  return (
+    <div className="rownote">
+      <small role="status">{n.text}</small>
+      {n.fix ? (
+        <button type="button" className="btn text sm" onClick={() => set(n.fix?.to as F.ExDraft)}>
+          {n.fix.label}
         </button>
       ) : null}
     </div>
