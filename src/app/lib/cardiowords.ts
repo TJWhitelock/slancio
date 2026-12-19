@@ -5,6 +5,7 @@ import {
   type CardioExtra,
   type CardioPlan,
   type CardioSession,
+  type Planned,
   sessionName,
 } from '../../shared/model/cardio.ts';
 import { DN, dayFull, hm } from '../../shared/model/dates.ts';
@@ -15,6 +16,8 @@ import { fmtDist } from './units.ts';
 export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name'>): string {
   if (s.act === 'class' || s.act === 'walk' || s.act === 'other') return sessionName(s);
   if (s.rw) return 'Run/walk';
+  // C12: a suggested week's intervals kept in your own week say what they are.
+  if (s.type === 'intervals' || s.type === 'hills') return sessionName(s);
   const noun = { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act],
     amount = s.km
       ? s.act === 'swim' || s.act === 'row'
@@ -30,7 +33,11 @@ export function ownMeta(s: Pick<CardioSession, 'day' | 'any' | 'keep' | 'type' |
   if (s.rw) return [s.any ? 'Any day' : dayFull(s.day), 'your stage'].join(' · ');
   return [
     s.any ? 'Any day' : dayFull(s.day),
-    s.act !== 'class' && s.type === 'tempo' ? 'hard effort' : s.act !== 'class' && s.type === 'long' ? 'long' : '',
+    s.act !== 'class' && (s.type === 'tempo' || s.type === 'intervals' || s.type === 'hills')
+      ? 'hard effort'
+      : s.act !== 'class' && s.type === 'long'
+        ? 'long'
+        : '',
     s.keep ? 'keep the same' : 'build',
   ]
     .filter(Boolean)
@@ -48,6 +55,17 @@ export function extraMeta(x: Pick<CardioExtra, 'act' | 'type' | 'days'>): string
     when =
       days.length === 7 ? 'Every day' : days.length === 1 ? dayFull(days[0] ?? 0) : days.map((d) => DN[d]).join(', ');
   return [when, x.act === 'other' ? (x.type === 'tempo' ? 'hard' : 'easy') : ''].filter(Boolean).join(' · ');
+}
+/** C12: a suggested session in set-up's read-only week: "Run 5 km · easy", "Long run 10 km", "Intervals · 6 × 400 m,
+ *  90 s rest", "Run/walk · Stage 2". */
+export function previewText(s: Pick<Planned, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name' | 'desc'>): string {
+  if (s.rw) return `Run/walk · ${s.desc.split(':')[0] ?? ''}`.trim();
+  const t = ownTitle(s);
+  if (s.act === 'class' || s.act === 'walk' || s.act === 'other') return t;
+  if (s.type === 'intervals' || s.type === 'hills') return `${sessionName(s)} · ${s.desc}`;
+  if (s.type === 'long') return `Long ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+  if (s.type === 'tempo') return s.mins ? `${sessionName(s)} ${hm(s.mins)}` : sessionName(s);
+  return `${t} · ${s.type === 'recovery' ? 'very easy' : 'easy'}`;
 }
 /** C11 (R3): the week's totals in words, one line per activity: "Run · 15 km", "Ride · 1 h", "Swim · 1200 m". */
 export function totalsLines(t: readonly { act: Activity; km: number; mins: number }[]): string[] {

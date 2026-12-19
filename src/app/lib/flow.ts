@@ -94,6 +94,7 @@ import {
   runForOf,
   runLevelFor,
   setRunAnswer,
+  toOwn,
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
@@ -101,7 +102,7 @@ import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor } from '../../shared/
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
-import { totalsLines } from './cardiowords.ts';
+import { previewText, totalsLines } from './cardiowords.ts';
 export { durOf, durWords } from './durwords.ts';
 import { studyPlans } from './studyplans.ts';
 import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
@@ -916,6 +917,41 @@ export function cardioFromDraft(d: ExDraft, from: CardioPlan, t: string): Cardio
   if (acts.includes('run') && d.cardioRun) c = setRunAnswer(c, d.cardioRun, d.cardioRunFor, t);
   return c;
 }
+/** The cardio plan Suggest a week's answers make now, from the saved plan if there is one (C12: the one place the
+ *  step's rows, its preview, "Edit as my own week" and saving get it from, so they can't drift apart). */
+export function draftCardio(d: ExDraft, t = todayNow()): CardioPlan {
+  const cur = exerciseOf(cfg()).plan?.cardio ?? null;
+  return cardioFromDraft(d, cur ?? { ...defaultCardio(t), acts: [...(d.cardioActs ?? [])] }, t);
+}
+/** Whether Suggest a week's answers are all given (the activities, the running question, how many, each usual one). */
+const suggestReady = (d: ExDraft): boolean =>
+  d.cardio === 'yes' && d.cardioWay === 'suggest' && exProblem({ ...d, gym: false }) == null;
+/** C12 (Fable's Q2): the suggested week, read-only under the questions, Monday to Sunday: each day's gym workout (from
+ *  the gym days placed) and cardio sessions, or nothing (Rest). Null until the questions are answered. */
+export function suggestPreview(d: ExDraft, t = todayNow()): { day: number; items: string[] }[] | null {
+  if (!suggestReady(d)) return null;
+  const w = weekPlan({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d) }),
+    gd = d.gym && d.lifts && d.split ? gymDaysOf(d) : [],
+    words = gymWords(d);
+  return [1, 2, 3, 4, 5, 6, 0].map((day) => {
+    const i = gd.indexOf(day);
+    return {
+      day,
+      items: [
+        ...(i >= 0 && words[i] ? [words[i] as string] : []),
+        ...w.sessions.filter((s) => s.day === day).map(previewText),
+      ],
+    };
+  });
+}
+/** C12: "Edit as my own week": this week's suggested sessions become My own week's list, each one editable (toOwn). */
+export function editAsOwn(d: ExDraft, t = todayNow()): ExDraft {
+  const own = toOwn({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d) });
+  return { ...d, cardioWay: 'own', cardioList: own.fixed };
+}
+/** C12 (Fable's M9, M10): what goes when My own week switches to Suggest a week: any-day and run/walk sessions, and
+ *  every "keep the same". True when something would. */
+export const switchLoses = (d: ExDraft): boolean => (d.cardioList ?? []).some((x) => x.any || x.rw || x.keep);
 /** C11: the usual-session choices for an activity, by time and by distance (runs and rides in the person's unit,
  *  swims and rows in metres), as "m30" (minutes) or "k5" (km). The one stored stays a choice whatever the unit. */
 export function usualChoices(a: Sport, cur?: { mins?: number; km?: number }): { v: string; l: string }[] {
@@ -994,7 +1030,7 @@ export function suggestNotes(d: ExDraft): {
     totals: TotalLine[] = [];
   if (d.cardioActs?.length && shown) {
     const t = todayNow(),
-      p = cardioFromDraft(d, { ...defaultCardio(t), acts: [...d.cardioActs] }, t),
+      p = draftCardio(d, t),
       w = weekPlan({ plan: p, date: t, legs: draftLegsDays(d) }),
       gone = missingActs(p, w)[0],
       main = w.sessions.filter((s) => !s.id.startsWith('e')),
@@ -1068,9 +1104,7 @@ function saveExercise(d: ExDraft): Outcome {
   const ownList =
     d.cardio === 'yes' && d.cardioWay === 'own' && (d.cardioList?.length || extra.length) ? (d.cardioList ?? []) : null;
   const want =
-    d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer
-      ? cardioFromDraft(d, cur ?? defaultCardio(t), t)
-      : null;
+    d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer ? draftCardio(d, t) : null;
   // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).
   const same = ownList
     ? !!cur?.own &&

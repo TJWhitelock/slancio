@@ -18,6 +18,7 @@ import {
   type Planned,
   type Sport,
   sessionName,
+  toOwn,
   toSuggested,
   totalsBy,
 } from '../../../shared/model/cardio.ts';
@@ -31,8 +32,10 @@ import {
   EXERCISE_READ_ONLY,
   exercisePlan,
   exercisePlanOn,
+  longestFor,
   runWalkDays,
 } from '../../lib/exercise.ts';
+import { legsDays } from '../../../shared/model/exerciseplan.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -632,9 +635,16 @@ export function CardioPlanPage(): ReactNode {
           <RowBtn
             title="Make your own week"
             meta="List your sessions instead"
-            onClick={() =>
-              save({ ...p, own: true, perWeek: Math.max(1, p.fixed.length) }, 'Your own week: your sessions as listed')
-            }
+            onClick={() => {
+              // C12 (owner, 19 Dec): your own week starts with this week's sessions, each one to change.
+              const own = toOwn({
+                plan: cal ?? p,
+                date: t,
+                legs: legsDays(plan ?? null),
+                longest: longestFor(t),
+              });
+              save({ ...own, from: p.from, cadence: p.cadence }, 'Your own week: this week’s sessions, to change');
+            }}
           />
           <SwitchRow
             on={p.noHardBeforeLegs}

@@ -1,0 +1,128 @@
+// Exercise set-up rework, chunk 4 (19 Dec; the approved mockups, screens 6, 8, 9, 11 and 13). On a touch phone.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { firstRun } from './shell.ts';
+import { pickChoice, pickSplit } from './pick.ts';
+
+async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  return page;
+}
+/** About you with Exercise only, staying in the flow. */
+async function start(page: Page): Promise<void> {
+  await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
+  await expect(page.locator('#fl-h')).toHaveText('Exercise');
+}
+const sheet = (page: Page) => page.locator('#sheet');
+const plan = (page: Page, way: 'My own week' | 'Suggest a week for me') =>
+  page.getByRole('radiogroup', { name: 'How you’ll plan it' }).getByRole('radio', { name: way });
+/** Gym: Push, pull, legs, three days at the gym, at a level. */
+async function gym(page: Page, level = 'Some'): Promise<void> {
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await pickChoice(page, 'Workouts a week', '3');
+  await pickChoice(page, 'Where', 'Gym');
+  await pickChoice(page, 'Experience', level);
+  await pickChoice(page, 'Aim', 'General fitness');
+  await pickSplit(page, /^Push, pull, legs/);
+}
+/** A fixed 10 km long run on Saturday, from the list (My own week or Suggest a week's fixed sessions). */
+async function longRun(page: Page, own: boolean): Promise<void> {
+  await page.getByRole('button', { name: /^\+ Add (a|another) session/ }).click();
+  const ss = sheet(page);
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).click();
+  if (own) {
+    await ss
+      .getByRole('radiogroup', { name: 'How long can you run without stopping, at a pace where you could chat?' })
+      .getByRole('radio', { name: '30 minutes or more' })
+      .click();
+    await ss
+      .getByRole('radiogroup', { name: 'Running regularly for' })
+      .getByRole('radio', { name: '3–12 months' })
+      .click();
+  }
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
+  await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Distance' }).click();
+  await ss.getByLabel('Distance in km').fill('10');
+  await ss.getByRole('radiogroup', { name: 'How it’s done' }).getByRole('radio', { name: 'Long' }).click();
+  if (own)
+    await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Keep the same' }).click();
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+}
+/** Suggest a week: runs, 30 minutes or more for 3–12 months, a fixed Saturday long run, 3 a week, usually 5 km. */
+async function suggestRuns(page: Page): Promise<void> {
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await plan(page, 'Suggest a week for me').click();
+  await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
+  await pickChoice(page, 'How long can you run without stopping?', '30 minutes or more');
+  await pickChoice(page, 'Running regularly for', '3–12 months');
+  await longRun(page, false);
+  await pickChoice(page, 'Sessions a week', '3');
+  await pickChoice(page, 'A run, usually', '5 km');
+}
+
+test('C12: the suggested week, read-only under the questions, then Edit as my own week', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'preview@example.com');
+  await start(page);
+  await gym(page);
+  await suggestRuns(page);
+  const week = page.getByRole('list').filter({ hasText: 'Mon' }).last();
+  await expect(page.getByRole('heading', { name: 'Suggested week' })).toBeVisible();
+  // Legs moved to Monday round the Saturday long run; the long run and the easy runs on their days.
+  await expect(week.getByRole('listitem').first()).toHaveText(/^Mon\s*Legs/);
+  await expect(week.getByRole('listitem').filter({ hasText: 'Sat' })).toContainText('Long run 10 km');
+  await expect(week).toContainText('Run 5 km · easy');
+  // Read-only: changed by changing the answers above it.
+  await expect(week.getByRole('button')).toHaveCount(0);
+  const three = await week.innerText();
+  await pickChoice(page, 'Sessions a week', '2');
+  await expect(week).not.toHaveText(three);
+  await pickChoice(page, 'Sessions a week', '3');
+  const edit = page.getByRole('button', { name: 'Edit as my own week' });
+  expect((await edit.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await expect(sheet(page)).toHaveCount(0);
+  await week.screenshot({ path: 'test-results/c12-preview.png' });
+  await edit.click();
+  await expect(plan(page, 'My own week')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('heading', { name: 'Suggested week' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Run 10 km/ })).toContainText('Saturday');
+  await expect(page.getByRole('button', { name: /^Run 5 km/ })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Intervals/ })).toContainText('hard effort');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
+  await page.context().close();
+});
+
+test('C12: switching My own week to Suggest says what goes first; Keep my own week changes nothing', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'switchnote@example.com');
+  await start(page);
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await plan(page, 'My own week').click();
+  await longRun(page, true);
+  await plan(page, 'Suggest a week for me').click();
+  const note = page.getByRole('group', { name: 'Switch to a suggested week' });
+  await expect(note).toContainText('Any-day sessions and ‘keep the same’ go when you switch.');
+  await expect(plan(page, 'My own week')).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: 'test-results/c12-switch.png', fullPage: true });
+  for (const b of await note.getByRole('button').all())
+    expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await note.getByRole('button', { name: 'Keep my own week' }).click();
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Run 10 km/ })).toContainText('keep the same');
+  await plan(page, 'Suggest a week for me').click();
+  await note.getByRole('button', { name: 'Switch' }).click();
+  await expect(plan(page, 'Suggest a week for me')).toHaveAttribute('aria-checked', 'true');
+  // The set-day long run stays, as a fixed session.
+  await expect(page.getByRole('button', { name: /^Run 10 km/ })).toContainText('Saturday');
+  await page.context().close();
+});

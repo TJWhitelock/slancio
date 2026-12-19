@@ -1644,3 +1644,12 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .goalweeks .row.now .what{font-weight:700}
 .fgroup div.f > span small.fsub{display:block;color:var(--ink2);font-size:var(--t-cap);margin-top:2px}
 .spsheet{display:flex;flex-direction:column;gap:var(--s3)}
+/* Set-up rework C12: the suggested week, read-only, and the switch note (approved mockups, screens 6 and 9). */
+.prevwk{list-style:none;margin:0;padding:0}
+.prevwk li{display:grid;grid-template-columns:3em 1fr;gap:var(--s2);padding:var(--s2) 0;font-size:var(--t-sub)}
+.prevwk li + li{border-top:.5px solid var(--line)}
+.prevwk li > span{color:var(--ink2)}
+.fgroup > .prevedit{align-self:flex-start;padding-left:0;border-top:0}
+.switchnote{margin-top:var(--s2)}
+.switchnote .btns.eq{display:flex;gap:var(--s2)}
+.switchnote .btns.eq .btn{flex:1}

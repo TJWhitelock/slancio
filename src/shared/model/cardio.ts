@@ -1095,6 +1095,58 @@ export function toSuggested(plan: CardioPlan): CardioPlan {
   return { ...rest, fixed, perWeek: Math.max(rest.perWeek, fixed.length, 1) };
 }
 
+/**
+ * A suggested week to your own week (C12, Fable's M10; owner, 19 Dec): this week's sessions become the list, each on
+ * its day with its kind and its distance or time (a fixed session as it was set; run/walk sessions stay run/walk),
+ * ready to change. Walks and Others stay as they are. In an easier week the build week before it is read, so the list
+ * keeps the full lengths.
+ */
+export function toOwn(input: WeekInput): CardioPlan {
+  const plan = input.plan;
+  if (plan.own && !plan.goal) return structuredClone(plan);
+  const { goal: _g0, ...noGoal } = plan,
+    at = { plan: noGoal, date: input.date, ...(input.legs ? { legs: input.legs } : {}) },
+    first = weekPlan({ ...at, longest: input.longest ?? null }),
+    w = first.easier ? weekPlan({ ...at, date: addD(first.monday, -7), longest: input.longest ?? null }) : first,
+    extraIds = new Set((plan.extra ?? []).map((x) => x.id));
+  let n = 0;
+  const fixed = w.sessions
+    .filter((s) => !extraIds.has(s.id))
+    .slice(0, MAX_FIXED)
+    .map((s): CardioSession => {
+      const id = `c${++n}`,
+        set = s.fixed ? plan.fixed.find((x) => x.id === s.id) : undefined;
+      if (set) {
+        const { any: _a, ...rest } = structuredClone(set);
+        return { ...rest, id, day: s.day };
+      }
+      const hard = s.type === 'intervals' || s.type === 'hills';
+      return {
+        id,
+        day: s.day,
+        act: s.act,
+        type: s.type,
+        ...(s.cls ? { cls: s.cls } : {}),
+        ...(s.rw
+          ? { rw: true as const }
+          : s.km != null
+            ? { km: s.km }
+            : s.mins != null && !hard
+              ? { mins: s.mins }
+              : {}),
+        ...(s.fmt ? { fmt: s.fmt } : {}),
+      };
+    });
+  const { shorter: _s, grown: _g, goal: _go, own: _o, ...rest } = structuredClone(plan);
+  return {
+    ...rest,
+    own: true,
+    fixed,
+    perWeek: Math.max(1, fixed.length),
+    acts: fixed.length ? [...new Set(fixed.map((x) => x.act))] : rest.acts,
+  };
+}
+
 /* ---------- the long session growing (an accepted card) ---------- */
 /**
  * After each block (the first week of a new one), a nudge for the long session: about 10% more, never past 1.1 × the

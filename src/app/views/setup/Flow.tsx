@@ -142,7 +142,11 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
     pl = F.gymPlacement(d),
     // C10: what Suggest a week's rows say.
     notes = F.suggestNotes(d),
-    offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer);
+    offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer),
+    // C12: the suggested week, read-only, once its questions are answered.
+    preview = F.suggestPreview(d),
+    // C12 (Fable's M10): switching My own week to Suggest says what goes, before anything changes.
+    [asking, setAsking] = useState(false);
   return (
     <>
       <Grp>
@@ -272,13 +276,40 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                 { v: 'suggest', l: 'Suggest a week for me' },
               ]}
               value={d.cardioWay ?? null}
-              onPick={(v: 'own' | 'suggest') => set({ ...d, cardioWay: v })}
+              onPick={(v: 'own' | 'suggest') => {
+                if (v === 'suggest' && d.cardioWay === 'own' && F.switchLoses(d)) {
+                  setAsking(true);
+                  return;
+                }
+                setAsking(false);
+                set({ ...d, cardioWay: v });
+              }}
             />
             {d.cardioWay ? null : (
               <small className="fhint" id="fl-cardio-way">
                 Pick one
               </small>
             )}
+            {asking && d.cardioWay === 'own' ? (
+              <div className="callout switchnote" role="group" aria-label="Switch to a suggested week">
+                <p className="m0">Any-day sessions and ‘keep the same’ go when you switch.</p>
+                <div className="btns eq">
+                  <button
+                    type="button"
+                    className="btn tonal sm"
+                    onClick={() => {
+                      setAsking(false);
+                      set({ ...d, cardioWay: 'suggest' });
+                    }}
+                  >
+                    Switch
+                  </button>
+                  <button type="button" className="btn tonal sm" onClick={() => setAsking(false)}>
+                    Keep my own week
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
           {d.cardioWay === 'own' ? (
             <OwnCardioList
@@ -384,6 +415,23 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
               ) : null}
             </>
           ) : null}
+        </Grp>
+      ) : null}
+      {cardioOn && d.cardioWay === 'suggest' && preview ? (
+        <Grp title="Suggested week">
+          {/* C12 (Fable's Q2): read-only, changed by changing the answers above; "Edit as my own week" makes it a list. */}
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+          <ul className="prevwk" role="list">
+            {preview.map((r) => (
+              <li key={r.day}>
+                <b>{DN[r.day]}</b>
+                <span>{r.items.length ? r.items.join(', ') : 'Rest'}</span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn text sm prevedit" onClick={() => set(F.editAsOwn(d))}>
+            Edit as my own week
+          </button>
         </Grp>
       ) : null}
     </>
