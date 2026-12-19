@@ -63,7 +63,9 @@ describe('routines', () => {
     }
   });
   it('a two-sided position is done right then left; a hold is 30 seconds unless set', () => {
-    const { steps } = stepsOf(routineFor('standing') ?? ROUTINES[0]!);
+    const r = routineFor('standing');
+    if (!r) throw new Error('no standing');
+    const { steps } = stepsOf(r);
     const sb = steps.filter((s) => s.pose === 'sidebend');
     expect(sb.map((s) => s.side)).toEqual(['right', 'left']);
     expect(steps[0]).toEqual({ pose: 'standtall', secs: 30 });
