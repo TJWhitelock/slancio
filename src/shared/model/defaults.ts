@@ -434,6 +434,14 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
   slrdl: { rest: SM, cue: 'Hinge on one leg with the other leg straight behind you. Keep your hips square.' },
   calf: { rest: SM, cue: 'Full stretch at the bottom, pause at the top, no bouncing.' },
   slcalf: { rest: SM, cue: 'On a step, one foot. Lower your heel all the way, then rise as high as you can.' },
+  seatedcalf: {
+    rest: SM,
+    cue: 'Pad snug on your thighs. Lower your heels all the way, then rise and pause at the top.',
+  },
+  bentcalf: {
+    rest: SM,
+    cue: 'Sit with your knees bent and dumbbells on your knees. Lower your heels fully, then rise as high as you can.',
+  },
   pushdown: { rest: SM, cue: 'Elbows at your sides. Push down until your arms are straight and control the return.' },
   ohext: { rest: SM, cue: 'Elbows pointing up and close in. Lower behind your head and extend.' },
   reardelt: { rest: SM, cue: 'Hinge forward with a flat back. Lift the dumbbells out to the sides with soft elbows.' },

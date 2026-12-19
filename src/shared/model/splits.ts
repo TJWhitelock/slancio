@@ -78,6 +78,8 @@ const WORKS: Record<string, { primary: Muscle[]; secondary: Muscle[] }> = {
   towelcurl: M(['hamstrings']),
   calf: M(['calves']),
   slcalf: M(['calves']),
+  seatedcalf: M(['calves']),
+  bentcalf: M(['calves']),
   bench: M(['chest'], ['triceps', 'shoulders']),
   dbbench: M(['chest'], ['triceps', 'shoulders']),
   inclinedb: M(['chest'], ['shoulders', 'triceps']),

@@ -859,6 +859,7 @@ const ACCESSORY: ReadonlySet<string> = new Set([
   'biceps',
   'triceps',
   'calf',
+  'calfbent',
   'fly',
   'kneeext',
   'kneeflex',

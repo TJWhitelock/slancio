@@ -24,6 +24,7 @@ export type Pattern =
   | 'kneeflex'
   | 'abduct'
   | 'calf'
+  | 'calfbent'
   | 'hpush'
   | 'fly'
   | 'vpush'
@@ -43,6 +44,7 @@ export const PATTERNS: readonly Pattern[] = [
   'kneeflex',
   'abduct',
   'calf',
+  'calfbent',
   'hpush',
   'fly',
   'vpush',
@@ -81,6 +83,10 @@ const EX: Record<string, Ex> = {
   hammer: { n: 'Dumbbell hammer curl', step: 1, kit: 'free', pattern: 'biceps' },
   calf: { n: 'Standing calf raise', step: 2.5, home: 'slcalf', kit: 'machine', pattern: 'calf' },
   slcalf: { n: 'Single-leg dumbbell calf raise (per leg)', step: 2, kit: 'free', pattern: 'calf' },
+  // The bent-knee calf raise (19 Dec, the strength-for-runners research: both straight- and bent-knee raises). A bent
+  // knee trains the calf differently, so it has a pattern of its own and never stands in for a straight-knee raise.
+  seatedcalf: { n: 'Seated calf raise', step: 5, home: 'bentcalf', kit: 'machine', pattern: 'calfbent' },
+  bentcalf: { n: 'Seated dumbbell calf raise', step: 2, kit: 'free', pattern: 'calfbent' },
   legpress: { n: 'Leg press', step: 5, home: 'bulgarian', kit: 'machine', pattern: 'squat' },
   bulgarian: { n: 'Dumbbell Bulgarian split squat (per leg)', step: 2, kit: 'free', pattern: 'single' },
   latpull: { n: 'Lat pulldown', step: 2.5, home: 'csrow', kit: 'machine', pattern: 'vpull' },

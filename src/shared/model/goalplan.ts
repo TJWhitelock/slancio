@@ -341,7 +341,8 @@ export function legsBefore(g: Goal, date: string, legs: readonly number[]): numb
 /** The last three weeks to race day, race day included (#26: lifting near the race). */
 export const nearRace = (g: Goal | undefined | null, d: string): boolean =>
   !!g?.date && d >= addD(g.date, -20) && d <= g.date;
-/** Leg lifts (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves. */
+/** Leg lifts (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves (straight and bent
+ *  knee). */
 export const LEG_PATTERNS: ReadonlySet<string> = new Set([
   'squat',
   'hinge',
@@ -351,6 +352,7 @@ export const LEG_PATTERNS: ReadonlySet<string> = new Set([
   'kneeflex',
   'abduct',
   'calf',
+  'calfbent',
 ]);
 
 /** What the date check says (§2.13), and the choices when it's short (nothing picked). */
