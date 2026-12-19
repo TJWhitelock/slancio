@@ -80,10 +80,11 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     [part, setPart] = useState(!!l || extra || !planned),
     [xact, setXact] = useState<Activity | null>(null),
     // Running batch 2: a run/walk session shows the whole session in words first, with the timer if wanted (Q2).
-    rwPlan = planned && exercisePlan().plan?.cardio?.own ? exercisePlanOn(d)?.cardio : undefined,
+    dated = exercisePlanOn(d)?.cardio,
+    rwPlan = planned && dated?.own ? dated : undefined,
     rwSess = rwPlan?.fixed.find((x) => x.id === id && x.rw),
     rw = rwSess ? rwPlan?.rw : undefined,
-    [timing, setTiming] = useState(false);
+    [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null);
   if (!planned && !l && !extra) return <Gone />;
   const s = {
       id,
@@ -139,8 +140,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       ) : !part && planned && rw && timing ? (
         <RunWalkTimer
           stage={rw.stage}
-          beeps={!!rw.beeps}
-          stop={() => setTiming(false)}
+          ctx={timing.ctx}
+          stop={() => setTiming(null)}
           done={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: null, at: null })}
         />
       ) : !part && planned ? (
@@ -152,7 +153,11 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               </p>
               <p className="m0">{sessionWords(rw.stage)}</p>
               {d === today() ? (
-                <button type="button" className="btn tonal wide" onClick={() => setTiming(true)}>
+                <button
+                  type="button"
+                  className="btn tonal wide"
+                  onClick={() => setTiming({ ctx: rw.beeps ? soundOn() : null })}
+                >
                   Start the timer
                 </button>
               ) : null}
@@ -219,20 +224,28 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
   );
 }
 
-/** A short tone at each change (Q2: only when "Beeps at each change" is on). Phones without Web Audio stay quiet. */
-function beep(): void {
+/** Sound for the beeps, made on the tap that starts the timer: phones only play sound started by a tap (review #3). */
+function soundOn(): AudioContext | null {
   try {
     const W = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!W) return;
-    const ctx = new W(),
-      o = ctx.createOscillator(),
+    if (!W) return null;
+    const ctx = new W();
+    void ctx.resume().catch(() => undefined);
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+/** A short tone at each change (Q2: only when "Beeps at each change" is on). Phones without Web Audio stay quiet. */
+function beep(ctx: AudioContext): void {
+  try {
+    const o = ctx.createOscillator(),
       g = ctx.createGain();
     o.frequency.value = 880;
     g.gain.value = 0.2;
     o.connect(g).connect(ctx.destination);
     o.start();
     o.stop(ctx.currentTime + 0.25);
-    o.onended = () => void ctx.close().catch(() => undefined);
   } catch {
     // no sound: the screen still says what to do
   }
@@ -245,12 +258,13 @@ const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60
  */
 function RunWalkTimer({
   stage,
-  beeps,
+  ctx,
   stop,
   done,
 }: {
   stage: number;
-  beeps: boolean;
+  /** Sound for the beeps, or null when they're off. */
+  ctx: AudioContext | null;
   stop: () => void;
   done: () => void;
 }): ReactNode {
@@ -259,6 +273,7 @@ function RunWalkTimer({
     [now, setNow] = useState(() => Date.now()),
     last = useRef(0);
   useEffect(() => holdScreen(), []);
+  useEffect(() => () => void ctx?.close().catch(() => undefined), [ctx]);
   useEffect(() => {
     if (paused != null) return;
     const h = setInterval(() => setNow(Date.now()), 500);
@@ -271,9 +286,9 @@ function RunWalkTimer({
   useEffect(() => {
     if (w.at !== last.current) {
       last.current = w.at;
-      if (beeps) beep();
+      if (ctx) beep(ctx);
     }
-  }, [w.at, beeps]);
+  }, [w.at, ctx]);
   if (w.done)
     return (
       <div className="btns col rwtimer">
@@ -288,8 +303,12 @@ function RunWalkTimer({
     );
   const word = w.part?.k === 'run' ? 'Run' : 'Walk';
   return (
-    <div className="btns col rwtimer" aria-live="polite">
-      <p className="rwnow">{word}</p>
+    <div className="btns col rwtimer">
+      {/* Read out when the part changes, and at halfway; never the seconds (review #4). */}
+      <p className="rwnow" aria-live="polite">
+        {word}
+        {w.half ? <span className="sr">, halfway</span> : null}
+      </p>
       <p className="rwleft">
         {mmss(w.left)}
         <span className="sr"> left</span>
@@ -375,7 +394,9 @@ export function SessionEditor({
     // Running batch 2: the starting question the first time running is added (Q4), and run/walk sessions while on the
     // ladder: the stage says what to do, so there's nothing to measure or build.
     askRun = act === 'run' && !run?.ans,
-    ladder = act === 'run' && (run?.onLadder || (ans != null && stageFor(ans) != null));
+    answered = askRun && ans != null && stageFor(ans) != null,
+    // A run already in the week stays as it is unless it's a run/walk one (review #2); a new run joins the ladder.
+    ladder = act === 'run' && (answered || (cur ? !!cur.rw : !!run?.onLadder));
   pick.current = () => {
     if (askRun && !ans) return { ok: false, problem: 'Choose how long you can run without stopping.' };
     if (ladder) {

@@ -167,7 +167,7 @@ describe('in the plan', () => {
     expect(c?.runAns).toBe('1');
     const s = toSuggested(raw);
     expect(s.rw).toBeUndefined();
-    expect(s.runAns).toBeUndefined();
+    expect(s.runAns).toBe('1'); // asked once
     expect(s.fixed.some((x) => x.rw)).toBe(false);
   });
   it('setFixed takes a run/walk session', () => {
@@ -178,13 +178,13 @@ describe('in the plan', () => {
 
 describe('the cards', () => {
   const plan = (rw: RunWalk) => withPlan(own([RW()], { rw }));
-  it('three sessions on a stage: "Nice run", the next stage and "Stay" as equals; Stay brings it back after three more', () => {
+  it('three sessions on a stage: "Next stage?", the next stage and "Stay" as equals; Stay brings it back after three more', () => {
     const c = plan({ stage: 3, since: MON }),
       t = addD(MON, 6),
       days = [MON, addD(MON, 2), addD(MON, 4)];
     expect(cards(c, t, days.slice(0, 2))).toHaveLength(0);
     const card = cards(c, t, days)[0];
-    expect(card).toMatchObject({ id: 'cardio:rw:next', title: 'Nice run', label: 'Go to stage 4' });
+    expect(card).toMatchObject({ id: 'cardio:rw:next', title: 'Next stage?', label: 'Go to stage 4' });
     expect(card?.alt?.label).toBe('Stay on stage 3');
     if (!card?.alt) throw new Error('no card');
     const go = card.accept({ cfg: c, store: emptyStore(), today: t, record: (_a, b) => b });
@@ -196,11 +196,21 @@ describe('the cards', () => {
     expect((c2.exercise as { cardio: CardioPlan }).cardio.rw).toMatchObject({ stage: 3, stayed: 3 });
     expect(cards(c2, t, days)).toHaveLength(0);
   });
-  it('after a gap: "Welcome back" and a stage back', () => {
+  it('after a gap: "Back a stage?" and a stage back', () => {
     const c = plan({ stage: 6, since: MON }),
       t = addD(MON, 30),
       card = cards(c, t, [addD(MON, 2), addD(MON, 9)])[0];
-    expect(card).toMatchObject({ id: 'cardio:rw:gap', title: 'Welcome back', label: 'Start at stage 4' });
+    expect(card).toMatchObject({ id: 'cardio:rw:gap', title: 'Back a stage?', label: 'Start at stage 4' });
+  });
+  it('moving back answers the gap: no new card counts from before the move', () => {
+    const c = plan({ stage: 6, since: MON }),
+      t = addD(MON, 30),
+      days = [addD(MON, 2), addD(MON, 9)],
+      card = cards(c, t, days)[0];
+    const r = card?.accept({ cfg: c, store: emptyStore(), today: t, record: (_a, b) => b });
+    if (!r?.ok) throw new Error('refused');
+    expect((r.cfg.exercise as { cardio: CardioPlan }).cardio.rw).toEqual({ stage: 4, since: t });
+    expect(cards(r.cfg, addD(t, 1), days)).toHaveLength(0);
   });
   it('stage 12 done three times: keep 30-minute runs, or build one', () => {
     const c = plan({ stage: LAST_STAGE, since: MON }),

@@ -329,14 +329,15 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
     done = doneOnStage(rw, days, i.today),
     seen = JSON.stringify(c),
     out: Card[] = [];
+  // The gap counts from the last session on this stage: moving stage (the card, or by hand) answers it (review #1).
   const last = [...days].sort().at(-1) ?? null,
-    back = gapOffer(rw.stage, last && last < i.today ? last : null, i.today);
+    back = gapOffer(rw.stage, last && last < i.today && last >= rw.since ? last : null, i.today);
   if (back != null && last) {
     const weeks = Math.round(diffD(i.today, last) / 7);
     out.push({
       id: 'cardio:rw:gap',
       kind: 'cardio',
-      title: 'Welcome back',
+      title: 'Back a stage?',
       body: `It’s been about ${weeks <= 1 ? 'a week' : `${numWord(weeks)} weeks`} since your last run. Start back at stage ${back}?`,
       sig: `gap:${last}:${back}`,
       label: `Start at stage ${back}`,
@@ -380,7 +381,7 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
     out.push({
       id: 'cardio:rw:next',
       kind: 'cardio',
-      title: 'Nice run',
+      title: 'Next stage?',
       body: `You’ve done ${stageName(rw.stage).toLowerCase()} ${timesWord(done)}. What next?`,
       sig: `next:${rw.stage}:${rw.since}:${rw.stayed ?? 0}`,
       label: `Go to stage ${next}`,
