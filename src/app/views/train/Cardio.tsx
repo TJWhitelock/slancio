@@ -14,6 +14,7 @@ import {
   defaultCardio,
   type Planned,
   sessionName,
+  toSuggested,
 } from '../../../shared/model/cardio.ts';
 import { BIG_JUMP } from '../../../shared/model/cardiocards.ts';
 import {
@@ -24,6 +25,7 @@ import {
   cardioWeekOf,
   EXERCISE_READ_ONLY,
   exercisePlan,
+  exercisePlanOn,
 } from '../../lib/exercise.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
@@ -118,7 +120,8 @@ function WeekList({ sessions, own = false }: { sessions: Planned[]; own?: boolea
               <span className="sr">{`${dayFull(s.day)}: `}</span>
               <span className="what">{own ? ownTitle(s) : sessionTitle(s)}</span>
               <small>{sessionSub(s, done, own)}</small>
-              {s.over ? <small>{BIG_JUMP}</small> : null}
+              {/* Your own week says it in a card, size only (Q11). */}
+              {s.over && !own ? <small>{BIG_JUMP}</small> : null}
             </span>
             {s.fixed && !own ? (
               <span className="pin" role="img" aria-label="Fixed">
@@ -273,11 +276,8 @@ export function CardioPlanPage(): ReactNode {
             />
             <RowBtn
               title="Suggest a week for me"
-              meta="Sessions a week and lengths instead of your list"
-              onClick={() => {
-                const { own: _o, shorter: _s, ...rest } = p;
-                save({ ...rest, perWeek: Math.max(rest.perWeek, rest.fixed.length, 1) }, 'The app suggests your week');
-              }}
+              meta="Sessions a week and lengths; your set-day sessions stay"
+              onClick={() => save(toSuggested(p), 'The app suggests your week')}
             />
           </div>
           <small className="foot">
@@ -447,11 +447,12 @@ const nextExtraId = (logs: readonly { id: string }[]): string => {
  */
 export function CardioTicks({ d }: { d: string }): ReactNode {
   const planned = cardioPlannedOn(d),
-    own = !!exercisePlan().plan?.cardio?.own,
+    own = !!exercisePlanOn(d)?.cardio?.own,
     logs = readDay(d).cardio ?? [],
     frozen = isFrozen(d),
     later = d > today();
-  if (!planned.length && !logs.length) return null;
+  // With nothing planned or logged, only "Log something else", and only where there's a cardio plan (batch 1 review).
+  if (!planned.length && !logs.length && (frozen || later || !exercisePlanOn(d)?.cardio)) return null;
   // Logged sessions not in the plan (an older plan's, or one added another way) show too.
   const extra = logs.filter((l) => !planned.some((s) => s.id === l.id));
   // What was logged: minutes, distance and when it was done (as Today shows it). Never the Planner's suggested time:
@@ -494,14 +495,30 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
             />
           );
         })}
-        {extra.map((l) => (
-          <li key={`${d}:${l.id}`} className="row done">
-            <span className="lbl">
-              <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
-              <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
-            </span>
-          </li>
-        ))}
+        {extra.map((l) =>
+          frozen ? (
+            <li key={`${d}:${l.id}`} className="row done">
+              <span className="lbl">
+                <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
+              </span>
+            </li>
+          ) : (
+            <li key={`${d}:${l.id}`} className="row done">
+              <button
+                type="button"
+                className="rowbtn"
+                aria-haspopup="dialog"
+                onClick={() => openSheet({ k: 'cardioLog', d, id: l.id })}
+              >
+                <span className="lbl">
+                  <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                  <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
+                </span>
+              </button>
+            </li>
+          ),
+        )}
       </ul>
       {/* Running batch 1, item 6: something done that wasn't planned. */}
       {frozen || later || logs.length >= 6 ? null : (

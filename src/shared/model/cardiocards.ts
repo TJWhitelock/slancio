@@ -5,6 +5,7 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName } from './dates.ts';
+import { blockWeek } from './cadence.ts';
 import {
   type CardioPlan,
   type CardioSession,
@@ -31,6 +32,8 @@ const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const noun = (s: Pick<CardioSession, 'act'>): string =>
   ({ run: 'run', cycle: 'ride', swim: 'swim', row: 'row', class: 'session' })[s.act];
 
+/** The Monday of the week a date is in, on the plan's own cycle. */
+const blockMonday = (p: CardioPlan, d: string): string => blockWeek(p.from, d, p.cadence).monday;
 /** "10 km run", "Ride", "1500 m swim": a session by its activity and distance (running batch 1). */
 const sessionTitleOf = (s: Pick<CardioSession, 'act' | 'km' | 'type' | 'cls'>): string =>
   s.act === 'class' ? sessionName(s) : `${s.km ? `${distText(s.act, s.km)} ` : ''}${noun(s)}`;
@@ -209,7 +212,7 @@ export function cardioCards(i: CardioCardInput): Card[] {
         if (!s) return '';
         const was = s.km ? distText(s.act, s.km) : `${s.mins} min`,
           to = g.km != null ? distText(s.act, g.km) : `${g.mins} min`;
-        return `${lower(sessionTitleOf({ ...s, km: undefined }))} ${was} to ${to}`;
+        return `${s.any ? '' : `${dayFull(s.day)}’s `}${lower(sessionTitleOf({ ...s, km: undefined }))} ${was} to ${to}`;
       });
     out.push({
       id: 'cardio:grow',
@@ -221,12 +224,14 @@ export function cardioCards(i: CardioCardInput): Card[] {
       accept: (s: State): Accepted | Refused => {
         const c = cardioIn(s.cfg);
         if (!c || JSON.stringify(c.cardio.fixed) !== seen) return changed;
-        let next = c.cardio;
+        let next: CardioPlan = c.cardio;
         for (const g of grow) {
           const n = stepDown(next, g.id, g.km != null ? { km: g.km } : { mins: g.mins });
           if (!n) return changed;
           next = n;
         }
+        // Taken this block: not offered again until the next.
+        next = { ...next, grown: blockMonday(c.cardio, s.today) };
         const after = structuredClone(s.cfg);
         after.exercise = { ...structuredClone(c.plan), cardio: next };
         const before = s.cfg as Cfg & { history?: unknown };

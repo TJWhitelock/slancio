@@ -256,7 +256,7 @@ export function SessionEditor({
                 : null
               : kmFrom(unitsNow().d, n)
           : null;
-    if ((m != null && (m < 5 || m > 300)) || (!cls_ && measure === 'dist' && (k == null || k <= 0 || k > 100)))
+    if ((m != null && (m < 5 || m > 300)) || (!cls_ && measure === 'dist' && (k == null || k < 0.1 || k > 100)))
       return {
         ok: false,
         problem: !cls_ && measure === 'dist' ? `Enter a distance in ${unit}.` : 'Enter minutes from 5 to 300.',

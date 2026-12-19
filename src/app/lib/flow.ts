@@ -47,7 +47,7 @@ import {
 import { go } from './ui.ts';
 import { ageFrom } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
-import { type Activity, type CardioSession, defaultCardio } from '../../shared/model/cardio.ts';
+import { type Activity, type CardioSession, defaultCardio, toSuggested } from '../../shared/model/cardio.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
@@ -590,14 +590,7 @@ function saveExercise(d: ExDraft): Outcome {
         )
       : want
         ? // The long session is never shorter than a usual one.
-          exCh.saveCardio(
-            (({ own: _o, shorter: _s, ...rest }) => ({
-              ...rest,
-              ...want,
-              longMins: Math.max(from.longMins, want.easyMins),
-            }))(from),
-            t,
-          )
+          exCh.saveCardio({ ...toSuggested(from), ...want, longMins: Math.max(from.longMins, want.easyMins) }, t)
         : cur
           ? exCh.saveCardio(null, t)
           : null;
