@@ -191,9 +191,9 @@ describe('C2: answers survive the app closing part-way through a step', () => {
   });
   it('each change is kept on the phone, and a reload opens the step with it', () => {
     F.keepDraft('exercise', half());
-    expect(stored()).toEqual({ v: 1, exercise: half() });
+    expect(stored()).toEqual({ v: 1, at: expect.any(Number), exercise: half() });
     F.keepDraft('diet', { ...F.dietDraft(), diet: 'vegan' });
-    expect(Object.keys(stored() as object).sort()).toEqual(['diet', 'exercise', 'v']);
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'exercise', 'v']);
     F._resetFlowForTest(); // the app closed: what was in memory has gone
     expect(F.draftOf('exercise')).toEqual(half());
     expect(F.draftOf('diet').diet).toBe('vegan');
@@ -204,10 +204,10 @@ describe('C2: answers survive the app closing part-way through a step', () => {
       '[]',
       JSON.stringify({ v: 2, exercise: half() }),
       JSON.stringify({ exercise: half() }),
-      JSON.stringify({ v: 1, exercise: { lifts: 3 } }),
-      JSON.stringify({ v: 1, exercise: { ...half(), cardioList: 'x' } }),
-      JSON.stringify({ v: 1, exercise: { ...half(), lifts: { n: 3 } } }),
-      JSON.stringify({ v: 1, exercise: null }),
+      JSON.stringify({ v: 1, at: Date.now(), exercise: { lifts: 3 } }),
+      JSON.stringify({ v: 1, at: Date.now(), exercise: { ...half(), cardioList: 'x' } }),
+      JSON.stringify({ v: 1, at: Date.now(), exercise: { ...half(), lifts: { n: 3 } } }),
+      JSON.stringify({ v: 1, at: Date.now(), exercise: null }),
     ]) {
       ls.m.set(SETUP_DRAFT, bad);
       F._resetFlowForTest();
@@ -221,10 +221,10 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     d.split = F.suggested(d);
     F.keepDraft('exercise', d);
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect(Object.keys(stored() as object).sort()).toEqual(['diet', 'v']);
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'v']);
     F.keepDraft('study', { subjects: [{ ...F.subjectDraft(), name: 'Maths' }], gone: [] });
     F.dropArea('diet');
-    expect(Object.keys(stored() as object).sort()).toEqual(['study', 'v']);
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'study', 'v']);
     F.finishFlow();
     expect(ls.m.has(SETUP_DRAFT)).toBe(false);
   });
@@ -236,9 +236,100 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     F.keepDraft('exercise', { ...d, lifts: 4 });
     expect(ls.m.has(SETUP_DRAFT)).toBe(false);
     // Even a value left from before is not read for it.
-    ls.m.set(SETUP_DRAFT, JSON.stringify({ v: 1, exercise: { ...d, lifts: 5 } }));
+    ls.m.set(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now(), exercise: { ...d, lifts: 5 } }));
     F._resetFlowForTest();
     expect(F.draftOf('exercise').lifts).toBe(3);
+  });
+  it('an answer the step doesn’t offer comes back unanswered; the rest are kept (review of C2)', () => {
+    const at = Date.now();
+    ls.m.set(
+      SETUP_DRAFT,
+      JSON.stringify({
+        v: 1,
+        at,
+        exercise: {
+          ...half(),
+          lifts: 9,
+          place: 'moon',
+          level: 'guru',
+          aim: 'fly',
+          equip: 'laser',
+          split: 'fb9',
+          gymDays: [1, 3, 'x', 9],
+          cardio: 'maybe',
+          cardioWay: 'other',
+          cardioList: [
+            { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 },
+            { id: 'c2', act: 'fly' },
+          ],
+          cardioRun: '99',
+          cardioActs: ['run', 'fly'],
+          cardioPer: 12,
+          cardioMins: 33,
+        },
+        diet: {
+          ...F.dietDraft(),
+          diet: 'meat',
+          allergens: ['celery', 'rocks'],
+          food: 'x',
+          targets: 'y',
+          day: 'z',
+          sessions: 9,
+          aim: 'w',
+          height: -3,
+          weight: 'heavy',
+        },
+        planner: { ...F.weekDraft(), wake: '25:99', bed: '22:30', works: 'yes', gymTime: 'soon', gymMins: 9999 },
+      }),
+    );
+    F._resetFlowForTest();
+    const ex = F.draftOf('exercise');
+    expect(ex).toMatchObject({
+      gym: true,
+      lifts: null,
+      place: null,
+      level: null,
+      aim: null,
+      equip: null,
+      split: null,
+      gymDays: [1, 3],
+      cardio: null,
+      cardioWay: null,
+      cardioRun: null,
+      cardioActs: ['run'],
+      cardioPer: null,
+      cardioMins: null,
+    });
+    expect(ex.cardioList).toHaveLength(1);
+    const diet = F.draftOf('diet');
+    expect(diet).toMatchObject({
+      diet: null,
+      food: null,
+      targets: null,
+      day: null,
+      sessions: null,
+      aim: null,
+      height: null,
+      weight: null,
+    });
+    expect(diet.allergens).toEqual(['celery']);
+    expect(F.draftOf('planner')).toMatchObject({ wake: '', bed: '22:30', works: null, gymTime: '', gymMins: null });
+  });
+  it('answers kept more than a week are taken away, not opened (review of C2)', () => {
+    const day = 864e5;
+    ls.m.set(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now() - 8 * day, exercise: half() }));
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise')).toEqual(F.exDraft());
+    expect(ls.m.has(SETUP_DRAFT)).toBe(false);
+    // No time kept (from before this change): the same.
+    ls.m.set(SETUP_DRAFT, JSON.stringify({ v: 1, exercise: half() }));
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise')).toEqual(F.exDraft());
+    expect(ls.m.has(SETUP_DRAFT)).toBe(false);
+    // Six days: kept.
+    ls.m.set(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now() - 6 * day, exercise: half() }));
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise')).toEqual(half());
   });
   it('storage that is full or switched off changes nothing on screen', () => {
     vi.stubGlobal('localStorage', {

@@ -211,6 +211,79 @@ describe('C4: the runner check across the week', () => {
   });
 });
 
+describe('C1–C4 review fixes: the runner check stays inside legs sessions and the aim', () => {
+  const pick = (e: { id: string; lo: number; hi: number; sets: number; rest?: number }) => ({
+    id: e.id,
+    lo: e.lo,
+    hi: e.hi,
+    sets: e.sets,
+    rest: e.rest,
+  });
+  it('every non-legs session is exactly the General build: ids, reps, sets and rest (gym and home, each level)', () => {
+    for (const { id, o } of combos()) {
+      const run = buildSplit(id, o),
+        gen = buildSplit(id, { ...o, aim: 'general' });
+      if (!run || !gen) throw new Error(id);
+      for (const k of gen.order) {
+        if (heavyLegs(gen.workouts[k]?.items ?? [])) continue;
+        expect((run.workouts[k]?.items ?? []).map(pick), `${id} ${JSON.stringify(o)} ${k}`).toEqual(
+          (gen.workouts[k]?.items ?? []).map(pick),
+        );
+      }
+    }
+  });
+  it('the heavier 5–8 sets only on a legs session’s lifts', () => {
+    for (const { id, o } of combos()) {
+      const b = buildSplit(id, o);
+      if (!b) throw new Error(id);
+      for (const k of b.order)
+        for (const e of b.workouts[k]?.items ?? [])
+          if (e.lo === 5 && e.hi === 8) expect(heavyLegs(b.workouts[k]?.items ?? []), `${id} ${k} ${e.id}`).toBe(true);
+    }
+  });
+  it('the heavier lifts rest as the strength scheme’s main lifts do', () => {
+    for (const { id, o } of combos()) {
+      if (o.level === 'new' || o.level === 'back') continue;
+      const b = buildSplit(id, o);
+      if (!b) throw new Error(id);
+      for (const k of b.order)
+        for (const e of b.workouts[k]?.items ?? [])
+          if (e.lo === 5 && e.hi === 8)
+            expect(e.rest, `${id} ${k} ${e.id}`).toBe(
+              scheme('main', e.sets, 'strength', o.level ?? 'some', false, e.id).rest,
+            );
+    }
+    const ppl = buildSplit('ppl3', { aim: 'run', level: 'some', place: 'gym' });
+    expect(ppl?.workouts.legs?.items.find((e) => e.id === 'squat')?.rest).toBe(180);
+  });
+  it('the 20-set trim for "Help my running" never touches another aim (the baseline can’t change)', () => {
+    expect(src('shared/model/splits.ts')).toMatch(
+      /if \(o\.aim === 'run'\)\s*\n\s*for \(const k of order\)\s*\n\s*for \(let guard = 0; guard < 40/,
+    );
+  });
+  it('the shortest session asked for: past it, no accessory is left but the lifts the runner check needs most', () => {
+    let trimmed = 0;
+    for (const { id, o } of combos()) {
+      const b = buildSplit(id, { ...o, length: 30 }),
+        full = buildSplit(id, o);
+      if (!b || !full) throw new Error(id);
+      for (const k of b.order) {
+        const w = b.workouts[k];
+        if (!w || w.mins <= 30 || w.items.length <= 4) continue;
+        // Still longer than asked: no calf raise is left in it (a run-added one goes last, after the accessories).
+        const calves = w.items.filter((e) => /^calf/.test(PATTERN_OF(e.id)));
+        expect(
+          calves.map((e) => e.id),
+          `${id} ${JSON.stringify(o)} ${k} ${w.mins}`,
+        ).toEqual([]);
+      }
+      for (const k of full.order)
+        if ((full.workouts[k]?.items.length ?? 0) > (b.workouts[k]?.items.length ?? 0)) trimmed++;
+    }
+    expect(trimmed).toBeGreaterThan(0);
+  });
+});
+
 /* ----- the screens ----- */
 type Screen = FunctionComponent<Record<string, unknown>>;
 const V: Record<string, Screen> = {};

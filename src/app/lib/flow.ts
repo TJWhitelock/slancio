@@ -6,11 +6,18 @@
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { unitsNow } from './units.ts';
-import type { Allergen } from '../../shared/model/meals.ts';
+import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
 import type { Equip } from '../../shared/model/library.ts';
-import { liftLevel, splitForDays, SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
+import {
+  liftLevel,
+  SPLIT_KEYS,
+  splitForDays,
+  SPLITS,
+  type SplitKey,
+  splitsForDays,
+} from '../../shared/model/splits.ts';
 import {
   type GymOffer,
   keyDays,
@@ -44,11 +51,15 @@ import { emit } from './events.ts';
 import { freshIdeas } from './ideas.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, saveIdeaPrefs } from './mealweek.ts';
 import {
+  AIM,
   type Aim,
+  DAY,
   type DayKind,
   keptOf,
+  PACE,
   type Pace,
   pacesFor,
+  SESSIONS,
   type Sessions,
   sessionsOf,
   type Suggested,
@@ -61,17 +72,18 @@ import { today as todayNow } from '../../shared/model/dates.ts';
 import {
   type Activity,
   type CardioSession,
+  cleanSession,
   defaultCardio,
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
-import type { RunAnswer } from '../../shared/model/runwalk.ts';
+import { RUN_ANSWERS, type RunAnswer } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
 export { durOf, durWords } from './durwords.ts';
 import { studyPlans } from './studyplans.ts';
-import { monthOf } from '../../shared/model/studyplans.ts';
+import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
 
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
  *  the areas before it chose. */
@@ -494,16 +506,151 @@ function savedDraft(k: SetupArea): AnyDraft {
 }
 const blankDraft = (k: SetupArea): AnyDraft =>
   k === 'exercise' ? exDraft() : k === 'diet' ? dietDraft() : k === 'study' ? studyDraft() : weekDraft();
-/** The drafts kept on this phone, by area: {} when there are none, or the value is damaged or from another version. */
+/** How long answers are kept on this phone (review of C2): a week. The Nutrition step holds the month and year of
+ *  birth, height, weight and allergies, so older answers are taken away rather than kept. */
+export const DRAFT_DAYS = 7;
+/** The drafts kept on this phone, by area: {} when there are none, the value is damaged or from another version, or
+ *  it was last written more than a week ago (then it is taken away). */
 function storedDrafts(): Drafts {
   try {
     const o = JSON.parse(lsGet(SETUP_DRAFT) ?? 'null') as unknown;
     if (!o || typeof o !== 'object' || Array.isArray(o) || (o as { v?: unknown }).v !== 1) return {};
-    const { v: _v, ...rest } = o as Record<string, unknown>;
+    const { v: _v, at, ...rest } = o as Record<string, unknown>;
+    const now = Date.now();
+    if (typeof at !== 'number' || !Number.isFinite(at) || at > now + 864e5 || now - at > DRAFT_DAYS * 864e5) {
+      lsDel(SETUP_DRAFT);
+      return {};
+    }
     return Object.fromEntries(Object.entries(rest).filter(([k]) => (FLOW as readonly string[]).includes(k))) as Drafts;
   } catch {
     return {};
   }
+}
+/** One of a set of values, else null (unanswered). */
+const oneOf = <T>(v: unknown, xs: readonly T[]): T | null => (xs.includes(v as T) ? (v as T) : null);
+const whole = (v: unknown, lo: number, hi: number): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+const positive = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+const weekdaysOf = (v: unknown): number[] | null =>
+  Array.isArray(v) ? [...new Set(v.filter((d): d is number => whole(d, 0, 6) != null))] : null;
+const hhmm = (v: unknown): string => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '');
+/**
+ * A kept draft's answers made safe (review of C2), as the trainer's answers are (cleanAnswers): each answer one the step
+ * offers, else unanswered. Shapes were checked already (storedDraft); this checks the values.
+ */
+function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
+  if (k === 'exercise') {
+    const split = oneOf(o.split, [...SPLIT_KEYS, 'own'] as const),
+      offer = o.gymOffer as Record<string, unknown> | null | undefined,
+      acts = Array.isArray(o.cardioActs)
+        ? o.cardioActs.filter((a): a is Activity => (['run', 'cycle', 'swim', 'row'] as unknown[]).includes(a))
+        : [];
+    return {
+      ...exDraft(),
+      ...(typeof o.gym === 'boolean' ? { gym: o.gym } : {}),
+      lifts: whole(o.lifts, 1, 6),
+      place: oneOf(o.place, ['gym', 'home'] as const),
+      level: oneOf(o.level, ['new', 'back', 'some', 'experienced'] as const),
+      aim: oneOf(o.aim, ['strength', 'muscle', 'general', 'run'] as const),
+      ...(o.equip === undefined ? {} : { equip: oneOf(o.equip, ['mix', 'free', 'machine'] as const) }),
+      split,
+      ...(o.gymDays == null ? {} : { gymDays: weekdaysOf(o.gymDays) }),
+      ...(o.gymOffer == null
+        ? {}
+        : {
+            gymOffer:
+              offer && typeof offer === 'object' && oneOf(offer.pick, ['ppl3', 'fb3', 'fb2'] as const)
+                ? {
+                    pick: offer.pick as string,
+                    was: oneOf(offer.was, [...SPLIT_KEYS, 'own'] as const) ?? 'fb3',
+                    lifts: whole(offer.lifts, 1, 6) ?? 3,
+                  }
+                : null,
+          }),
+      cardio: oneOf(o.cardio, ['yes', 'no'] as const),
+      cardioWay: oneOf(o.cardioWay, ['own', 'suggest'] as const),
+      cardioList: Array.isArray(o.cardioList)
+        ? o.cardioList
+            .map(cleanSession)
+            .filter((x): x is CardioSession => !!x)
+            .slice(0, 7)
+        : [],
+      ...(o.cardioRun === undefined
+        ? {}
+        : {
+            cardioRun: oneOf(
+              o.cardioRun,
+              RUN_ANSWERS.map((r) => r.v),
+            ),
+          }),
+      cardioActs: [...new Set(acts)],
+      cardioPer: whole(o.cardioPer, 1, 5),
+      cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
+    };
+  }
+  if (k === 'diet') {
+    const al = Array.isArray(o.allergens) ? o.allergens.filter((a): a is Allergen => ALLERGENS.includes(a)) : null;
+    return {
+      ...dietDraft(),
+      diet: oneOf(o.diet, ['any', 'pescatarian', 'vegetarian', 'vegan'] as const),
+      allergens: al,
+      food: oneOf(o.food, ['meals', 'mfp'] as const),
+      targets: oneOf(o.targets, ['calc', 'own', 'none'] as const),
+      born: typeof o.born === 'string' && /^\d{4}-\d{2}$/.test(o.born) ? o.born : null,
+      age: whole(o.age, 1, 120),
+      height: positive(o.height),
+      weight: positive(o.weight),
+      ...(oneOf(o.hUnit, ['cm', 'ft'] as const) ? { hUnit: o.hUnit as 'cm' | 'ft' } : {}),
+      ...(oneOf(o.wUnit, ['kg', 'st'] as const) ? { wUnit: o.wUnit as 'kg' | 'st' } : {}),
+      ...(o.ft === undefined ? {} : { ft: positive(o.ft) }),
+      ...(o.inch === undefined
+        ? {}
+        : { inch: typeof o.inch === 'number' && o.inch >= 0 && o.inch < 12 ? o.inch : null }),
+      ...(o.st === undefined ? {} : { st: positive(o.st) }),
+      ...(o.lb === undefined ? {} : { lb: typeof o.lb === 'number' && o.lb >= 0 && o.lb < 14 ? o.lb : null }),
+      day: oneOf(o.day, Object.keys(DAY) as DayKind[]),
+      sessions: oneOf(
+        o.sessions,
+        SESSIONS.map((x) => x.v),
+      ),
+      aim: oneOf(o.aim, Object.keys(AIM) as Aim[]),
+      ...(o.pace === undefined ? {} : { pace: oneOf(o.pace, Object.keys(PACE) as Pace[]) }),
+      ...(typeof o.keep === 'boolean' ? { keep: o.keep } : {}),
+      kcal: positive(o.kcal),
+      ...(typeof o.kcalOk === 'number' && o.kcalOk > 0 ? { kcalOk: o.kcalOk } : {}),
+      protein: positive(o.protein),
+      ...(o.weigh === undefined ? {} : { weigh: oneOf(o.weigh, ['daily', 'weekly', 'never'] as const) }),
+      ...(o.weighDays === undefined ? {} : { weighDays: weekdaysOf(o.weighDays) ?? [] }),
+    };
+  }
+  if (k === 'study') {
+    const subs = Array.isArray(o.subjects) ? o.subjects : [];
+    return {
+      subjects: subs
+        .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x))
+        .slice(0, MAX_PLANS)
+        .map((x) => ({
+          ...(typeof x.id === 'string' ? { id: x.id } : {}),
+          name: typeof x.name === 'string' ? x.name.slice(0, 80) : '',
+          target: oneOf(x.target, ['daily', 'weekly', 'monthly'] as const),
+          mins: typeof x.mins === 'number' && Number.isFinite(x.mins) && x.mins >= 0 ? x.mins : 0,
+          preset: oneOf(x.preset, ['every', 'weekdays', 'weekends', 'custom'] as const),
+          days: weekdaysOf(x.days) ?? [],
+          exam: typeof x.exam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.exam) ? x.exam : '',
+        })),
+      gone: Array.isArray(o.gone) ? o.gone.filter((x): x is string => typeof x === 'string') : [],
+    };
+  }
+  return {
+    ...weekDraft(),
+    wake: hhmm(o.wake),
+    bed: hhmm(o.bed),
+    works: typeof o.works === 'boolean' ? o.works : null,
+    work: cleanWork(o.work) ?? fromBlocks({}),
+    gymDays: weekdaysOf(o.gymDays) ?? [],
+    gymTime: hhmm(o.gymTime),
+    gymMins: whole(o.gymMins, 1, 240),
+  };
 }
 const kind = (x: unknown): string => (Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x);
 /** A kept draft read back, if it has every answer a blank one has, each of the same kind (an empty answer is fine). */
@@ -516,14 +663,15 @@ function storedDraft(k: SetupArea): AnyDraft | null {
     if (!(key in o)) return null;
     const v = o[key];
     if (v === null) continue;
-    if (b === null ? !['string', 'number', 'boolean'].includes(kind(v)) : kind(v) !== kind(b)) return null;
+    // An answer unanswered in a blank step may be a list once answered (allergies); cleanDraft checks the values.
+    if (b === null ? !['string', 'number', 'boolean', 'array'].includes(kind(v)) : kind(v) !== kind(b)) return null;
   }
-  return o as unknown as AnyDraft;
+  return cleanDraft(k, o);
 }
 /** Writes the phone's drafts, or takes the key away when none is left. */
 function storeDrafts(all: Drafts): void {
   if (!Object.keys(all).length) lsDel(SETUP_DRAFT);
-  else lsPut(SETUP_DRAFT, JSON.stringify({ v: 1, ...all }));
+  else lsPut(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now(), ...all }));
 }
 /** An area saved or dropped: its kept draft goes. */
 function dropStored(k: SetupArea): void {

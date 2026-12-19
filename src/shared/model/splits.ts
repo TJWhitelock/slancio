@@ -922,24 +922,31 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
   }
   // "Help my running": a legs session past 20 sets with what the runner check added loses sets from its biggest
   // muscle-building lifts, then its main lifts (never below 2), so the added lifts stay and the session keeps to the cap.
-  for (const k of order)
-    for (let guard = 0; guard < 40 && sessionSets(k) > SESSION_SET_CAP; guard++) {
-      const pick = (role: Role): Tuned | undefined =>
-          items(k)
-            .filter((x) => !x.run && x.role === role && x.sets > 2)
-            .reduce<Tuned | undefined>((m, x) => (!m || x.sets >= m.sets ? x : m), undefined),
-        e = pick('hyp') ?? pick('main');
-      if (!e) break;
-      e.sets--;
-    }
+  // Only for that aim (review of C4): every other aim's splits stay exactly as they were.
+  if (o.aim === 'run')
+    for (const k of order)
+      for (let guard = 0; guard < 40 && sessionSets(k) > SESSION_SET_CAP; guard++) {
+        const pick = (role: Role): Tuned | undefined =>
+            items(k)
+              .filter((x) => !x.run && x.role === role && x.sets > 2)
+              .reduce<Tuned | undefined>((m, x) => (!m || x.sets >= m.sets ? x : m), undefined),
+          e = pick('hyp') ?? pick('main');
+        if (!e) break;
+        e.sets--;
+      }
   for (const k of order) {
     const w = workouts[k];
     if (!w) continue;
     if (o.length)
       while (sessionMins(sessionSets(k)) > o.length && w.items.length > 4) {
-        const at = (w.items as Tuned[]).map((x) => x.role === 'acc' && !x.run).lastIndexOf(true);
-        if (at < 0) break;
-        w.items.splice(at, 1);
+        const t = w.items as Tuned[],
+          // Accessories from the end; a calf raise the runner check added goes last (review of C4), the rest it added
+          // stay.
+          at = t.map((x) => x.role === 'acc' && !x.run).lastIndexOf(true),
+          calf = t.map((x) => !!x.run && /^calf/.test(EXERCISES[x.id]?.pattern ?? '')).lastIndexOf(true),
+          cut = at >= 0 ? at : calf;
+        if (cut < 0) break;
+        w.items.splice(cut, 1);
       }
     w.mins = sessionMins(sessionSets(k));
     for (const e of w.items) {
@@ -988,15 +995,19 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
     w.items.push({ ...add, role: 'acc', run: true } as Tuned);
   }
   if (level !== 'some' && level !== 'experienced') return;
-  const heavy: string[] = [];
+  // Only the legs sessions' lifts (review of C4): a session without heavy legs stays the general one.
+  const inLegs = (): Tuned[] => legs.flatMap((k) => (workouts[k]?.items ?? []) as Tuned[]),
+    heavy: string[] = [];
   for (const p of ['squat', 'hinge']) {
-    const e = all().find((x) => x.role === 'main' && EXERCISES[x.id]?.pattern === p);
+    const e = inLegs().find((x) => x.role === 'main' && EXERCISES[x.id]?.pattern === p);
     if (e && !heavy.includes(e.id)) heavy.push(e.id);
   }
-  for (const e of all())
+  for (const e of inLegs())
     if (e.role === 'main' && heavy.includes(e.id)) {
       e.lo = 5;
       e.hi = 8;
+      // The rest the strength scheme gives its main lifts (review of C4), not the general one.
+      e.rest = scheme('main', e.sets, 'strength', level, false, e.id).rest;
     }
 }
 export interface BuiltSplit {
