@@ -231,3 +231,18 @@ describe('the cards', () => {
     expect(cards(c, addD(MON, 6), [MON, addD(MON, 2), addD(MON, 4)])).toHaveLength(0);
   });
 });
+
+describe('easy-session lines (#19, #23)', () => {
+  it('easy and long sessions say the effort and to start slower; long runs and rides add the after line', async () => {
+    const { easyLines } = await import('../../src/app/lib/cardiowords.ts');
+    expect(easyLines({ act: 'run', type: 'easy' })).toEqual([
+      'You can chat in full sentences.',
+      'Start slower for the first 5 minutes.',
+    ]);
+    expect(easyLines({ act: 'run', type: 'long' }).at(-1)).toBe('Keep walking for a few minutes after.');
+    expect(easyLines({ act: 'cycle', type: 'long' }).at(-1)).toBe('Spin easily for a few minutes after.');
+    expect(easyLines({ act: 'run', type: 'tempo' })).toEqual([]);
+    expect(easyLines({ act: 'class', type: 'easy' })).toEqual([]);
+    expect(easyLines({ act: 'run', type: 'easy', rw: true })).toEqual([]);
+  });
+});
