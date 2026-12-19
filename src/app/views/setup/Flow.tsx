@@ -226,6 +226,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           <div className="f">
             <span aria-hidden="true">How you’ll plan it</span>
             <RadioGrid
+              describedBy={d.cardioWay ? undefined : 'fl-cardio-way'}
               label="How you’ll plan it"
               items={[
                 { v: 'own', l: 'My own week' },
@@ -234,7 +235,11 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
               value={d.cardioWay ?? null}
               onPick={(v: 'own' | 'suggest') => set({ ...d, cardioWay: v })}
             />
-            {d.cardioWay ? null : <small className="fhint">Pick one</small>}
+            {d.cardioWay ? null : (
+              <small className="fhint" id="fl-cardio-way">
+                Pick one
+              </small>
+            )}
           </div>
           {d.cardioWay === 'own' ? (
             <OwnCardioList list={d.cardioList ?? []} set={(cardioList) => set({ ...d, cardioList })} />

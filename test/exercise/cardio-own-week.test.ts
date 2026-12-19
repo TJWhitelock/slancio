@@ -15,6 +15,8 @@ import {
   setFixed,
   shorterIn,
   shorterText,
+  removeFixed,
+  toSuggested,
   weekPlan,
 } from '../../src/shared/model/cardio.ts';
 import { activityLine, ownMeta, ownTitle } from '../../src/app/lib/cardiowords.ts';
@@ -198,5 +200,43 @@ describe('the cards', () => {
       }).find((x) => x.id === 'cardio:grow');
     expect(card?.body).toMatch(/ride 45 min to 50 min, ride 45 min to 50 min\.$/);
     expect(card?.label).toBe('Build');
+  });
+});
+
+describe('review fixes (batch 1)', () => {
+  it('classes are never offered shorter; swims and rows step down by 50 m, never up', () => {
+    expect(shorterText({ act: 'class', mins: 45 })).toBeNull();
+    expect(shorterText({ act: 'swim', km: 0.4 })).toBe('300 m');
+    expect(shorterText({ act: 'swim', km: 1.5 })).toBe('1100 m');
+    const w = weekPlan({ plan: own([S({ id: 'c1', act: 'row', day: 1, km: 2 })]), date: EASIER });
+    expect(w.sessions[0]?.km).toBe(1.5);
+  });
+  it('a hard effort that is just a tick stays a tick: no minutes made up', () => {
+    const w = weekPlan({ plan: own([S({ id: 'c1', act: 'run', type: 'tempo', day: 2 })]), date: MON });
+    expect(w.sessions[0]?.mins).toBeUndefined();
+    expect(w.sessions[0]?.desc).toBe('hard effort');
+  });
+  it('build steps: none for an activity with no log of its own, small sessions not by 20%, once a block', () => {
+    const p = own([
+      S({ id: 'c1', act: 'swim', day: 1, km: 1.5 }),
+      S({ id: 'c2', act: 'cycle', day: 2, mins: 25 }),
+      S({ id: 'c3', act: 'cycle', day: 4, mins: 60 }),
+    ]);
+    const longest = { by: { cycle: { mins: 90 } } },
+      steps = buildSteps(p, BLOCK2, longest);
+    expect(steps).toEqual([{ id: 'c3', mins: 65 }]);
+    expect(buildSteps({ ...p, grown: BLOCK2 }, BLOCK2, longest)).toEqual([]);
+    expect(buildSteps({ ...p, grown: MON }, BLOCK2, longest)).toEqual([{ id: 'c3', mins: 65 }]);
+  });
+  it('to a suggested week: set-day sessions stay as fixed ones, any-day ones go, keep goes', () => {
+    const q = toSuggested(tom());
+    expect(q.own).toBeUndefined();
+    expect(q.fixed).toEqual([{ id: 'c1', act: 'run', type: 'long', day: 6, km: 10 }]);
+    expect(q.perWeek).toBeGreaterThanOrEqual(1);
+  });
+  it('a removed session takes its accepted "shorter" with it, so a new one with its id starts clean', () => {
+    const p = shorterIn(tom(), EASIER, 'c1'),
+      r = p && removeFixed(p, 'c1');
+    expect(r?.shorter).toBeUndefined();
   });
 });
