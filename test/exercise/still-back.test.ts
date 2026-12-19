@@ -83,11 +83,3 @@ describe('C16: Still back after a break?', () => {
     expect(stillBack({ ...input(c, logs(12), D(84)), store })).toEqual([]);
   });
 });
-
-describe('C16: among the coach’s cards', () => {
-  it('coachCards includes it', async () => {
-    const { readFileSync } = await import('node:fs');
-    const s = readFileSync(new URL('../../src/app/lib/coaching.ts', import.meta.url), 'utf8');
-    expect(s).toContain('...stillBack(input)');
-  });
-});

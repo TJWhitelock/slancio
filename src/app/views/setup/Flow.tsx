@@ -294,7 +294,10 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             )}
             {asking && d.cardioWay === 'own' ? (
               <div className="callout switchnote" role="group" aria-label="Switch to a suggested week">
-                <p className="m0">Any-day sessions and ‘keep the same’ go when you switch.</p>
+                {/* Review of C12–C16: heard as it appears, naming each thing that goes. */}
+                <p className="m0" role="status">
+                  {F.switchNote(d)}
+                </p>
                 <div className="btns eq">
                   <button
                     type="button"
@@ -564,7 +567,7 @@ function OwnCardioList({
         ),
       )}
       {extra.map((x, i) => (
-        <div key={x.id} className="row subjrow">
+        <div key={x.id} className={`row subjrow${notes[x.id] ? ' hasnote' : ''}`}>
           <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('x', i)}>
             <span className="lbl">
               <span className="what">{extraTitle(x)}</span>
@@ -584,6 +587,7 @@ function OwnCardioList({
           >
             ×
           </button>
+          {notes[x.id] && setDraft ? <RowNote n={notes[x.id] ?? null} set={setDraft} /> : null}
         </div>
       ))}
       {list.length < 7 || extra.length < MAX_EXTRA_SESSIONS ? (

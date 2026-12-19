@@ -18,6 +18,7 @@ import {
   type Planned,
   type Sport,
   sessionName,
+  startRunsNow,
   toOwn,
   toSuggested,
   totalsBy,
@@ -36,6 +37,7 @@ import {
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
+import { runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -417,6 +419,25 @@ function GoalPlanPage({
   );
 }
 
+/** Review of C12–C16: while running waits ("Start running in two weeks" on the last look), when it starts, with
+ *  Start now to undo it. On the cardio plan only, never on Today. */
+function RunsStart({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+  const line = runsStartText(p, today());
+  if (!line) return null;
+  return (
+    <div className="callout runsstart">
+      <p className="m0">{line}</p>
+      <button
+        type="button"
+        className="btn tonal sm self-start"
+        onClick={() => save(startRunsNow(p, today()), 'Runs start today')}
+      >
+        Start now
+      </button>
+    </div>
+  );
+}
+
 /** Exercise → Your plan → Cardio plan. */
 export function CardioPlanPage(): ReactNode {
   const { plan, readOnly } = exercisePlan(),
@@ -475,6 +496,7 @@ export function CardioPlanPage(): ReactNode {
             {week?.easier ? ' This is an easier week.' : ''}
           </p>
         </section>
+        <RunsStart p={p} save={save} />
         <section className="sgroup" aria-labelledby="cp-week">
           <h2 className="sect" id="cp-week">
             This week
@@ -588,6 +610,7 @@ export function CardioPlanPage(): ReactNode {
           {totals.length ? ` This week: ${totals.join(', ')}.` : ''}
         </p>
       </section>
+      <RunsStart p={p} save={save} />
       <section className="sgroup" aria-labelledby="cp-week">
         <h2 className="sect" id="cp-week">
           This week

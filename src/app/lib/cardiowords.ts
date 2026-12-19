@@ -8,7 +8,7 @@ import {
   type Planned,
   sessionName,
 } from '../../shared/model/cardio.ts';
-import { DN, dayFull, hm } from '../../shared/model/dates.ts';
+import { DN, dayFull, dow, fmtS, hm, today } from '../../shared/model/dates.ts';
 import { goalHm, type GoalWeek } from '../../shared/model/goalplan.ts';
 import { fmtDist } from './units.ts';
 
@@ -153,4 +153,8 @@ export function weekWords(w: GoalWeek): string {
     w.kind === 'easier' ? 'Easier week' : w.kind === 'taper' ? 'Easing off' : w.kind === 'base' ? 'Easy week' : '';
   const s = [lead, long].filter(Boolean).join(' · ');
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/** The cardio plan's line while running waits (review of C12–C16): "Runs start Monday 4 Jan", or null. */
+export function runsStartText(p: Pick<CardioPlan, 'runStart'>, t = today()): string | null {
+  return p.runStart && p.runStart > t ? `Runs start ${dayFull(dow(p.runStart))} ${fmtS(p.runStart)}` : null;
 }

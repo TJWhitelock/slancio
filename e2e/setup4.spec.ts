@@ -2,6 +2,9 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { firstRun, lastWeek, setupFlow, toTab } from './shell.ts';
 import { pickChoice, pickSplit } from './pick.ts';
+import { addD, wkStart } from '../src/shared/model/dates.ts';
+import { defaultCfg } from '../src/shared/model/defaults.ts';
+import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -112,7 +115,7 @@ test('C12: switching My own week to Suggest says what goes first; Keep my own we
   await longRun(page, true);
   await plan(page, 'Suggest a week for me').click();
   const note = page.getByRole('group', { name: 'Switch to a suggested week' });
-  await expect(note).toContainText('Any-day sessions and ‘keep the same’ go when you switch.');
+  await expect(note.getByRole('status')).toHaveText('‘Keep the same’ goes when you switch.');
   await expect(plan(page, 'My own week')).toHaveAttribute('aria-checked', 'true');
   await page.screenshot({ path: 'test-results/c12-switch.png', fullPage: true });
   for (const b of await note.getByRole('button').all())
@@ -240,6 +243,21 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await page.getByRole('button', { name: 'Training for an event?' }).click();
   await expect(page.locator('#sheet')).toBeVisible();
   await expect(page.locator('#fl-h')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  // Review of C12–C16: the cardio plan says when runs start (in 14 days), and Start now undoes it.
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  const when = page.getByText(/^Runs start \w+day \d+ \w{3}$/);
+  await expect(when).toBeVisible();
+  const want = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return `${d.toLocaleDateString('en-GB', { weekday: 'long' })} ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`;
+  });
+  await expect(when).toHaveText(`Runs start ${want}`);
+  await page.getByRole('button', { name: 'Start now' }).click();
+  await expect(when).toHaveCount(0);
   await page.context().close();
 });
 
@@ -265,4 +283,55 @@ test('Review of C8–C11: a day chip a fixed session holds says why; the last da
   await expect(page.getByText('Saturday stays on: your long run.')).toBeVisible();
   await expect(days.getByRole('button', { name: 'Saturday' })).toHaveAttribute('aria-pressed', 'true');
   await page.context().close();
+});
+
+test('C16: Still back after a break? after 8 weeks of workouts at Back; Some rebuilds, Keep equal', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: 'stillback@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const t = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  // A made-up plan: Push, pull, legs at Back after 3 months or more from nine weeks ago, a workout logged each week.
+  const from = addD(wkStart(t), -63);
+  let c = defaultCfg();
+  c.settings.start = from;
+  const r = chooseSplit(c, { id: 'ppl3', level: 'back', weekdays: [1, 3, 5] }, from);
+  if (!r.ok) throw new Error(r.problem);
+  c = r.cfg;
+  c.trainer = { days: 3, length: 60, level: 'back', aim: 'general', place: 'gym', avoid: [] };
+  const months: Record<string, { t: number; data: Record<string, unknown> }> = {};
+  for (let w = 0; w < 9; w++) {
+    const d = addD(from, w * 7);
+    (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = {
+      gym: { choice: c.order[0], done: true, sets: {} },
+    };
+  }
+  await page.getByText('I was sent a profile file').click();
+  await page.fill(
+    'textarea[aria-label="Profile text"]',
+    JSON.stringify({ app: 'plan-tracker', v: 1, exported: t, docs: { cfg: { t: 1, data: c }, ...months } }),
+  );
+  await page.click('text=Import and start');
+  await expect(page.locator('#tabs')).toBeVisible();
+  await toTab(page, 'Exercise');
+  const card = page.getByRole('article', { name: 'Still back after a break?' });
+  await expect(card).toContainText('weeks of workouts logged at Back after 3 months or more.');
+  await expect(card).toContainText('swaps you made go.');
+  const some = card.getByRole('button', { name: /^Some/ }),
+    keep = card.getByRole('button', { name: /^Keep/ });
+  await expect(some).toHaveClass(/tonal/);
+  await expect(keep).toHaveClass(/tonal/);
+  expect((await some.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(300);
+  await card.screenshot({ path: 'test-results/c16-card.png' });
+  await some.click();
+  await expect(card).toHaveCount(0);
+  await ctx.close();
 });

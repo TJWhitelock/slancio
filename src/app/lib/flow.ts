@@ -105,6 +105,7 @@ import {
 import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
+import { longestFor } from './exercise.ts';
 import { durWords } from './durwords.ts';
 import { previewText, totalsLines } from './cardiowords.ts';
 export { durOf, durWords } from './durwords.ts';
@@ -197,6 +198,7 @@ export function exerciseLine(t = todayNow()): string {
   }
   return [gym, cl].filter(Boolean).join(' · ') || 'Nothing planned';
 }
+export { runsStartText } from './cardiowords.ts';
 /** "Start both now" was picked on the last look (in memory, as the last look is). */
 let bothNow = false;
 /** C15 (Fable's M14): new to both lifting (level New) and running (New, or on the run/walk start), with runs planned
@@ -986,9 +988,14 @@ export function cardioFromDraft(d: ExDraft, from: CardioPlan, t: string): Cardio
   }
   if (Object.keys(usual).length) c.usual = usual;
   else delete c.usual;
-  // Review of C8–C11: a usual run by distance, the long run at least that far (never shorter than the usual one).
+  // Review of C8–C11 and C12–C16: a usual run by distance gives the long run a distance: the larger of the usual run
+  // and the plan's starting long run (a long distance set before, else its long and easy minutes' ratio applied to
+  // the usual run, to the half km). It grows from there by the build cards.
   const uk = usual.run?.km;
-  if (uk && acts.includes('run') && (c.longKm ?? 0) < uk) c.longKm = uk;
+  if (uk && acts.includes('run')) {
+    const start = from.longKm ?? Math.floor(((uk * from.longMins) / Math.max(1, from.easyMins)) * 2) / 2;
+    c.longKm = Math.max(uk, start);
+  }
   if (acts.includes('run') && d.cardioRun) c = setRunAnswer(c, d.cardioRun, d.cardioRunFor, t);
   return c;
 }
@@ -1005,7 +1012,7 @@ const suggestReady = (d: ExDraft): boolean =>
  *  the gym days placed) and cardio sessions, or nothing (Rest). Null until the questions are answered. */
 export function suggestPreview(d: ExDraft, t = todayNow()): { day: number; items: string[] }[] | null {
   if (!suggestReady(d)) return null;
-  const w = weekPlan({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d) }),
+  const w = weekPlan({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d), longest: longestFor(t) }),
     gd = d.gym && d.lifts && d.split ? gymDaysOf(d) : [],
     words = gymWords(d);
   return [1, 2, 3, 4, 5, 6, 0].map((day) => {
@@ -1021,12 +1028,24 @@ export function suggestPreview(d: ExDraft, t = todayNow()): { day: number; items
 }
 /** C12: "Edit as my own week": this week's suggested sessions become My own week's list, each one editable (toOwn). */
 export function editAsOwn(d: ExDraft, t = todayNow()): ExDraft {
-  const own = toOwn({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d) });
+  const own = toOwn({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d), longest: longestFor(t) });
   return { ...d, cardioWay: 'own', cardioList: own.fixed };
 }
 /** C12 (Fable's M9, M10): what goes when My own week switches to Suggest a week: any-day and run/walk sessions, and
  *  every "keep the same". True when something would. */
 export const switchLoses = (d: ExDraft): boolean => (d.cardioList ?? []).some((x) => x.any || x.rw || x.keep);
+/** The switch note's words (review of C12–C16): each thing that goes, named only when it's there. */
+export function switchNote(d: ExDraft): string | null {
+  const l = d.cardioList ?? [],
+    parts = [
+      l.some((x) => x.any) ? 'any-day sessions' : '',
+      l.some((x) => x.rw) ? 'run/walk sessions' : '',
+      l.some((x) => x.keep) ? '‘keep the same’' : '',
+    ].filter(Boolean);
+  if (!parts.length) return null;
+  const said = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return `${(said ?? '').replace(/[a-z]/, (c) => c.toUpperCase())} go${parts.length === 1 && !parts[0]?.endsWith('s') ? 'es' : ''} when you switch.`;
+}
 /**
  * A tap on a "Days you can train" chip (C10; review of C8–C11): the day off or on again (all seven on is none), or why
  * not: a fixed session's day stays on ("Saturday stays on: your long run."), and the last day on stays on (an empty
@@ -1159,6 +1178,8 @@ function listPlan(d: ExDraft): CardioPlan {
     own: true,
     fixed: d.cardioWay === 'suggest' ? suggestFixed(d) : (d.cardioList ?? []).filter((x) => !x.any),
     ...(d.cardioExtra?.length ? { extra: d.cardioExtra } : {}),
+    // Review of C12–C16: a move keeps to the days you can train.
+    ...(d.cardioWay === 'suggest' && d.cardioDays ? { days: [...d.cardioDays] } : {}),
     noHardBeforeLegs: saved?.noHardBeforeLegs ?? true,
     noHardAfterLegs: saved?.noHardAfterLegs ?? true,
   };
@@ -1185,6 +1206,8 @@ function gymFix(d: ExDraft, from: number, clear: number): RowNote['fix'] | undef
   }
   const blocked = [
       ...listPlan(d).fixed.map((x) => x.day),
+      // Review of C12–C16: never onto a day an Other takes.
+      ...(d.cardioExtra ?? []).filter((x) => x.act === 'other').flatMap((x) => x.days),
       ...(d.cardioWay === 'suggest' && d.cardioDays
         ? [0, 1, 2, 3, 4, 5, 6].filter((x) => !d.cardioDays?.includes(x))
         : []),
@@ -1239,8 +1262,21 @@ export function setupNotes(d: ExDraft): {
       legs = draftLegsDays(d),
       lvl = d.cardioRun ? runLevelFor(d.cardioRun, d.cardioRunFor) : null;
     for (const cl of clashes(p, legs)) {
-      const s = p.fixed.find((x) => x.id === cl.id);
+      // Review of C12–C16: a hard Other's clash is said on its row too, without a fix (it is never moved or eased).
+      const s =
+        p.fixed.find((x) => x.id === cl.id) ??
+        extraSessions(p.extra ?? []).find((x) => x.id === cl.id && x.day === cl.day);
       if (!s || out.sessions[s.id]) continue;
+      if (s.act === 'other') {
+        const o = p.fixed.find((x) => x.id === cl.otherId),
+          rel = (cl.day + 6) % 7 === cl.other ? 'the day after' : 'the day before';
+        if (cl.kind === 'back-to-back')
+          out.sessions[s.id] = {
+            text: `${sessionName(s)} ${rel} ${o ? `your ${lowerFirst(sessionName(o))}` : 'another hard session'}.`,
+          };
+        else if (cl.kind === 'legs-same-day') out.sessions[s.id] = { text: `Legs the same day as ${sessionName(s)}.` };
+        continue;
+      }
       if (cl.kind === 'back-to-back') {
         const o = p.fixed.find((x) => x.id === cl.otherId),
           rel = (cl.day + 6) % 7 === cl.other ? 'the day after' : 'the day before',
@@ -1654,6 +1690,8 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     emit();
     return null;
   }
+  // Review of C12–C16: a new save asks the last look's question again.
+  if (area === 'exercise') bothNow = false;
   const back = snapshot(['cfg']),
     o =
       area === 'exercise'

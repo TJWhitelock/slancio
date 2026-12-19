@@ -4,7 +4,7 @@
 // card says so). Never applied without a tap; once per split. Apart from coach.ts so it can rebuild the split.
 import type { Accepted, Card, CoachInput, Refused, State } from './coach.ts';
 import { wkStart } from './dates.ts';
-import { chooseSplit, exerciseOf } from './exerciseplan.ts';
+import { chooseSplit, exerciseOf, exerciseOn } from './exerciseplan.ts';
 import type { Cfg, Day } from './types.ts';
 
 /** Weeks with a logged workout before the card is shown. */
@@ -16,7 +16,8 @@ const logged = (d: Day | null | undefined): boolean =>
 
 /** "Still back after a break?" (C16), or nothing. */
 export function stillBack(i: Pick<CoachInput, 'cfg' | 'days' | 'dayOf' | 'today' | 'store'>): Card[] {
-  const sp = exerciseOf(i.cfg).plan?.split;
+  // The split in place today, as dated (review of C12–C16): a change from a later week leaves today's card as it was.
+  const sp = exerciseOn(i.cfg, i.today)?.split;
   // Ready-made splits only: "Your own" was picked by the person and isn't rebuilt by a level.
   if (!sp || sp.id === 'own' || sp.level !== 'back') return [];
   const weeks = new Set(i.days.filter((d) => d >= sp.from && d <= i.today && logged(i.dayOf(d))).map((d) => wkStart(d)))

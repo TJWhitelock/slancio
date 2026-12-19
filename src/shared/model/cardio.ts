@@ -662,6 +662,11 @@ export function weekPlan(input: WeekInput): CardioWeek {
     totals,
   };
 }
+/** "Start now" (review of C12–C16): running starts today after all; the six easy weeks count from today. */
+export function startRunsNow(plan: CardioPlan, today: string): CardioPlan {
+  const { runStart: _r, ...rest } = structuredClone(plan);
+  return { ...rest, ...(plan.runFrom ? { runFrom: today } : {}) };
+}
 /** C15: a run before the plan's runStart, left out of the week. */
 const beforeRuns = (plan: Pick<CardioPlan, 'runStart'>, x: Pick<Planned, 'act' | 'date'>): boolean =>
   !!plan.runStart && x.act === 'run' && x.date < plan.runStart;
@@ -949,9 +954,15 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
   const add = (s: CardioSession, kind: ClashKind, other: number, otherId?: string): void => {
     if (seen.has(s.id)) return;
     seen.add(s.id);
+    // Review of C12–C16: the rest of the week includes the Others (a match takes its day and is hard), and a move
+    // keeps to the days you can train.
     const other_ = s.act === 'other',
-      rest = fixed.filter((x) => x.id !== s.id),
-      moveTo = other_ ? null : (MOVE_ORDER.find((d) => keyAllowed(plan, rest, legSet, s, d, false)) ?? null);
+      rest = all.filter((x) => x !== s && x.id !== s.id),
+      moveTo = other_
+        ? null
+        : (MOVE_ORDER.find(
+            (d) => (!plan.days || plan.days.includes(d)) && keyAllowed(plan, rest, legSet, s, d, false),
+          ) ?? null);
     out.push({
       kind,
       id: s.id,
@@ -1142,7 +1153,9 @@ export function toSuggested(plan: CardioPlan): CardioPlan {
 export function toOwn(input: WeekInput): CardioPlan {
   const plan = input.plan;
   if (plan.own && !plan.goal) return structuredClone(plan);
-  const { goal: _g0, ...noGoal } = plan,
+  // Built as if running had started (review of C12–C16): in the weeks before runStart the week leaves its runs out,
+  // and the list must keep them; runStart goes back on the result.
+  const { goal: _g0, runStart: _rs, ...noGoal } = plan,
     at = { plan: noGoal, date: input.date, ...(input.legs ? { legs: input.legs } : {}) },
     first = weekPlan({ ...at, longest: input.longest ?? null }),
     w = first.easier ? weekPlan({ ...at, date: addD(first.monday, -7), longest: input.longest ?? null }) : first,
@@ -1175,6 +1188,8 @@ export function toOwn(input: WeekInput): CardioPlan {
         ...(s.fmt ? { fmt: s.fmt } : {}),
       };
     });
+  // Walks and Others are never in the list: they stay in `extra`, outside its seven (one set-day session a day keeps
+  // the list within seven, so nothing is cut).
   const { shorter: _s, grown: _g, goal: _go, own: _o, ...rest } = structuredClone(plan);
   return {
     ...rest,
