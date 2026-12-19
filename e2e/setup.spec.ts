@@ -126,7 +126,26 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('alert')).toHaveText('Choose how many workouts a week');
   await pickChoice(page, 'Workouts a week', '4');
   await expect(page.getByRole('button', { name: 'Workouts a week 4', exact: true })).toBeVisible();
-  await pickChoice(page, 'Where', 'Home');
+  // Where (19 Dec): Gym or Home; the sheet says what Home uses before the choice, and the row says it once picked.
+  await page.getByRole('button', { name: 'Where Choose', exact: true }).click();
+  await expect(page.locator('#sheet').getByText('Home uses dumbbells and a bench.')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Where', exact: true }).getByRole('radio')).toHaveText([
+    'Gym',
+    'Home',
+  ]);
+  await page.getByRole('radiogroup', { name: 'Where', exact: true }).getByRole('radio', { name: 'Home' }).click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Where Home', exact: true })).toHaveAccessibleDescription(
+    'Home uses dumbbells and a bench.',
+  );
+  await page.getByRole('button', { name: 'Experience Choose', exact: true }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Experience', exact: true }).getByRole('radio')).toHaveText([
+    'New',
+    'Back after 3 months or more',
+    'Some',
+    'Lots',
+  ]);
+  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
   await pickChoice(page, 'Experience', 'New');
   await pickChoice(page, 'Aim', 'Build muscle');
   // Owner, 19 Dec: "Your workouts" is a row like the others; its sheet has the choices, the sets line said once.

@@ -23,6 +23,8 @@ function FieldButton(p: {
   dialog?: boolean;
   /** Drawn as a chip ("Subject A ⌄"), with no label above it: the study timer's subject (Phase L1). */
   chip?: boolean;
+  /** A line under the label (caption size), read as the field's description. */
+  sub?: string;
   onClick: () => void;
 }): ReactNode {
   const id = useId();
@@ -41,12 +43,22 @@ function FieldButton(p: {
     );
   return (
     <div className="f">
-      <span id={`${id}l`}>{p.label}</span>
+      {p.sub ? (
+        <span>
+          <span id={`${id}l`}>{p.label}</span>
+          <small className="fsub" id={`${id}s`}>
+            {p.sub}
+          </small>
+        </span>
+      ) : (
+        <span id={`${id}l`}>{p.label}</span>
+      )}
       <button
         type="button"
         id={`${id}v`}
         className={`pickbtn${(p.unset ?? p.shown === 'Not set') ? ' unset' : ''}`}
         aria-labelledby={`${id}l ${id}v`}
+        aria-describedby={p.sub ? `${id}s` : undefined}
         aria-haspopup={p.dialog ? 'dialog' : undefined}
         onClick={p.onClick}
       >
@@ -688,6 +700,7 @@ function SheetChoices<T extends string>(p: {
   value: T;
   items: readonly { v: T; l: string; off?: boolean }[];
   onChange: (v: T) => void;
+  note?: string;
 }): ReactNode {
   const [v, setV] = useState(p.value),
     box = useRef<HTMLDivElement>(null);
@@ -711,6 +724,7 @@ function SheetChoices<T extends string>(p: {
         if ((e.target as Element).closest('[role="radio"]:not([aria-disabled="true"])')) closeSheet();
       }}
     >
+      {p.note ? <p className="m0 muted">{p.note}</p> : null}
       <RadioGrid
         items={p.items}
         value={v}
@@ -737,6 +751,10 @@ export function ChoiceField<T extends string>(p: {
   items: readonly { v: T; l: string; off?: boolean }[];
   onChange: (v: T) => void;
   chip?: boolean;
+  /** One line in the sheet, before the choices (set-up's Where: what Home uses). */
+  note?: string;
+  /** One line under the field's label on the page. */
+  sub?: string;
 }): ReactNode {
   const [open, setOpen] = useState(false),
     id = useId();
@@ -753,6 +771,7 @@ export function ChoiceField<T extends string>(p: {
         if ((e.target as Element).closest('[role="radio"]:not([aria-disabled="true"])')) setOpen(false);
       }}
     >
+      {p.note ? <p className="m0 muted">{p.note}</p> : null}
       <RadioGrid items={p.items} value={p.value} onPick={p.onChange} label={p.label} cols={1} className="optlist" />
     </div>
   );
@@ -760,6 +779,7 @@ export function ChoiceField<T extends string>(p: {
     <>
       <FieldButton
         label={p.label}
+        {...(p.sub ? { sub: p.sub } : {})}
         shown={p.items.find((x) => x.v === p.value)?.l ?? 'Choose'}
         unset={!p.items.some((x) => x.v === p.value)}
         dialog={!st.inSheet}

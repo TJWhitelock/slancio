@@ -1016,6 +1016,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .seg.tap button{min-height:var(--tap)}
 .seg.tap.thumb::before{top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--n))}
 .chip.tap{min-height:var(--tap)}
+.chips.tap .chip{min-height:var(--tap)}
 /* Phase L2: cardio sessions a week (None and 1 to 5): one row on a phone, two rows of three when that doesn't fit (a
    small phone with large text). */
 .cardiobox{container-type:inline-size}
@@ -1634,5 +1635,5 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rwleft{font-size:2rem;font-variant-numeric:tabular-nums;margin:0}
 .easylines{list-style:none;margin:0 0 var(--sp2);padding:0;display:flex;flex-direction:column;gap:4px}
 .goalweeks .row.now .what{font-weight:700}
-.fgroup div.f > span small.fsub{display:block;color:var(--ink2);font-size:var(--t5);margin-top:2px}
+.fgroup div.f > span small.fsub{display:block;color:var(--ink2);font-size:var(--t-cap);margin-top:2px}
 .spsheet{display:flex;flex-direction:column;gap:var(--s3)}

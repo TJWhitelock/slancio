@@ -30,6 +30,9 @@ import {
 } from './splits.ts';
 export { liftLevel, OLDER } from './splits.ts';
 
+/** What home training uses, said once in set-up's Where sheet, under its row and on the split card (Fable's review,
+ *  story 8: every home version needs dumbbells or a bench, and none a pull-up bar). */
+export const HOME_KIT = 'Home uses dumbbells and a bench.';
 /** A prebuilt split (splits.ts), or "Your own". */
 export type SplitId = SplitKey | 'own';
 export const SPLIT_IDS: readonly SplitId[] = [...SPLIT_KEYS, 'own'];
@@ -238,10 +241,7 @@ function card(id: SplitId, a: Answers): SplitCard {
   if (out.honest) out.notes.push(out.honest);
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
   if (extra) out.notes.push(`Plus ${dayWord(extra)} of brisk walking or cardio.`);
-  if (def && a.place === 'home')
-    out.notes.push(
-      'At home the split uses dumbbell and bodyweight versions. A doorway pull-up bar helps with pulling.',
-    );
+  if (def && a.place === 'home') out.notes.push(HOME_KIT);
   const seen = new Set<string>();
   for (const w of ws)
     for (const e of w.items) {

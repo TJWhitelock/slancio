@@ -23,7 +23,7 @@ import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.
 import { type RunAnswer, stageFor } from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import type { Equip } from '../../../shared/model/library.ts';
-import { EQUIPS } from '../../../shared/model/trainer.ts';
+import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
 import { SplitField } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
@@ -47,7 +47,7 @@ import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { Minus, Plus } from '../../components/icons.tsx';
 import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
 import { DN } from '../../../shared/model/dates.ts';
-import { ageFrom } from '../../lib/born.ts';
+import { ageFrom, ageNow } from '../../lib/born.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
@@ -128,7 +128,10 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
     // A new choice of workouts, place or experience can rule the split out: it's chosen again.
     reset = (p: Partial<F.ExDraft>): F.ExDraft => ({ ...d, ...p, split: d.split === 'own' ? 'own' : null }),
     gymOn = d.gym === true,
-    cardioOn = d.cardio === 'yes';
+    cardioOn = d.cardio === 'yes',
+    // At 65 and over (from the birth date) Some and Lots are built gentler: the row says so, only then (D9).
+    age = ageNow(),
+    older = age != null && age >= OLDER;
   return (
     <>
       <Grp>
@@ -170,12 +173,13 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             items={[
               { v: 'gym', l: 'Gym' },
               { v: 'home', l: 'Home' },
-              { v: 'both', l: 'Both' },
             ]}
+            note={HOME_KIT}
+            {...(d.place === 'home' ? { sub: HOME_KIT } : {})}
             value={d.place ?? ''}
             onChange={(v) => set(reset({ place: v as F.Place }))}
           />
-          {d.place && d.place !== 'home' ? (
+          {d.place === 'gym' ? (
             <ChoiceField
               label="Equipment"
               items={EQUIPS.map((x) => ({ v: x.v, l: x.l }))}
@@ -187,10 +191,11 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             label="Experience"
             items={[
               { v: 'new', l: 'New' },
-              { v: 'back', l: 'Back after a break' },
+              { v: 'back', l: 'Back after 3 months or more' },
               { v: 'some', l: 'Some' },
               { v: 'experienced', l: 'Lots' },
             ]}
+            {...(older ? { sub: 'Gentler start at 65 and over' } : {})}
             value={d.level ?? ''}
             onChange={(v) => set(reset({ level: v as NonNullable<F.ExDraft['level']> }))}
           />
@@ -242,7 +247,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                 <span className="flab" id="fl-cardio-acts">
                   Which? (pick any)
                 </span>
-                <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
+                <div className="chips tap" role="group" aria-labelledby="fl-cardio-acts">
                   {CARDIO_ACTS.map((x) => {
                     const on = !!d.cardioActs?.includes(x.v);
                     return (

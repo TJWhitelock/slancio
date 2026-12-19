@@ -810,11 +810,13 @@ export function moveFixed(plan: CardioPlan, id: string, day: number): CardioPlan
     fixed: plan.fixed.map((x) => (x.id === id ? { ...structuredClone(x), day } : structuredClone(x))),
   };
 }
-/** The plan with a fixed session made an easy one of the same activity (intervals' format and distance dropped). */
+/** The plan with a fixed session made an easy one of the same activity: only the intervals' format and the hard type
+ *  go; its distance, minutes and time of day stay (19 Dec: an eased 8 km is still 8 km). */
 export function easeFixed(plan: CardioPlan, id: string): CardioPlan | null {
   const s = plan.fixed.find((x) => x.id === id);
   if (!s || s.act === 'class') return null;
-  const eased: CardioSession = { id: s.id, day: s.day, act: s.act, type: 'easy', ...(s.at ? { at: s.at } : {}) };
+  const { fmt: _fmt, ...rest } = structuredClone(s),
+    eased: CardioSession = { ...rest, type: 'easy' };
   return { ...structuredClone(plan), fixed: plan.fixed.map((x) => (x.id === id ? eased : structuredClone(x))) };
 }
 /** The next free fixed-session id. */

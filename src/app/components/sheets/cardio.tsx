@@ -490,6 +490,7 @@ export function SessionEditor({
             setAct(a);
           }}
           wrap
+          className="chips tap"
         />
       </div>
       {cls_ ? (

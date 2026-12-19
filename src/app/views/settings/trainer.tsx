@@ -27,7 +27,7 @@ import { startOwn } from '../../lib/ownedit.ts';
 
 const LEVELS: { v: Level; l: string }[] = [
   { v: 'new', l: 'New to lifting' },
-  { v: 'back', l: 'Back after a break' },
+  { v: 'back', l: 'Back after 3 months or more' },
   { v: 'some', l: 'Some experience' },
   { v: 'experienced', l: 'Experienced' },
 ];

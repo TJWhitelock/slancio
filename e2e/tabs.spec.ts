@@ -468,7 +468,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await what.getByRole('button', { name: 'Gym' }).click();
       await what.getByRole('button', { name: 'Cardio' }).click();
       await pickChoice(page, 'Workouts a week', '3');
-      await pickChoice(page, 'Where', 'Both');
+      await pickChoice(page, 'Where', 'Gym');
       await pickChoice(page, 'Experience', 'Some');
       await pickChoice(page, 'Aim', 'General fitness');
       await pickSplit(page, /Suggested/);

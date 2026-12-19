@@ -214,7 +214,8 @@ export function skipHabits(): void {
 }
 
 /* ---------- drafts: the answers so far, kept while the app is open ---------- */
-export type Place = 'gym' | 'home' | 'both';
+/** Where you train (19 Dec: Gym or Home; "Both" trained exactly as Gym, so it went). */
+export type Place = 'gym' | 'home';
 export interface ExDraft {
   /** "What do you want to plan?" (owner, 18 Dec): Gym, Cardio or both, nothing picked until picked. */
   gym?: boolean;
@@ -384,7 +385,7 @@ const targetPart = (d: DietDraft) => [d.targets, d.kcal, d.protein];
 /**
  * An area already saved, as a draft (owner, 18 Dec: Back from any step, after a reload too, and the last look's rows,
  * open with the answers it was saved with rather than an empty form). What the plan can't say back exactly (the
- * calculator's working, Both for where you train) comes back as the nearest answer that saves the same.
+ * calculator's working) comes back as the nearest answer that saves the same.
  */
 function savedDraft(k: SetupArea): AnyDraft {
   const c = cfg(),
@@ -490,7 +491,6 @@ export const trainerOf = (d: ExDraft): Answers =>
     level: d.level ?? 'some',
     ...(d.aim ? { aim: d.aim } : {}),
     ...(d.equip && d.equip !== 'mix' ? { equip: d.equip } : { equip: undefined }),
-    // "Both" trains with the gym's equipment (the home versions are a swap away on each exercise).
     place: d.place === 'home' ? 'home' : 'gym',
   });
 /** The split suggested for the answers so far (null until workouts, place and experience are answered, or for one
