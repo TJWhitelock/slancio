@@ -1634,3 +1634,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rwleft{font-size:2rem;font-variant-numeric:tabular-nums;margin:0}
 .easylines{list-style:none;margin:0 0 var(--sp2);padding:0;display:flex;flex-direction:column;gap:4px}
 .goalweeks .row.now .what{font-weight:700}
+
+/* Yoga batch A: routines and the step player */
+.rtcount{font-size:3rem;font-weight:700;text-align:center;margin:0;font-variant-numeric:tabular-nums}
+.rtname{font-size:var(--t4)}
+.rtlist{list-style:none;padding:0;margin:0}
+.demo.sm svg{width:min(100%,160px)}

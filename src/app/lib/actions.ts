@@ -329,6 +329,8 @@ export function setStudySubject(sub: string): void {
 /** Adds a study subject (shows the problem beside the box called `at`). */
 export const addSubject = (n: string, at = 'subject'): boolean => finish(plan.addSubject(n), undefined, at);
 /** Adds a habit, or saves changes to one, from the habit sheet. */
+/** Yoga batch A: the kinds of position left out of routines. */
+export const setLeaveOut = (kinds: Parameters<typeof plan.setLeaveOut>[0]): void => plan.setLeaveOut(kinds);
 export const saveHabit = (k: string | null, f: plan.HabitForm): boolean =>
   finish(k ? plan.editHabit(k, f) : plan.addHabit(f), k ? 'Habit saved' : 'Habit added');
 /** Removes a habit, with Undo. Logged days keep their entries. */

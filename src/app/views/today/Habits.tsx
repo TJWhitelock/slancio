@@ -74,6 +74,10 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         label={shownLabel(h.label)}
         sub={[h.sub, week].filter(Boolean).join('. ')}
         at={at}
+        // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; a tap still ticks it.
+        {...(h.routine
+          ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${shownLabel(h.label)}` }
+          : {})}
       />
     );
   // Counted or timed: a number box, done once the day's goal is reached.
