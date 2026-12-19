@@ -256,6 +256,8 @@ export function cleanHabits(v: unknown): Habit[] {
       }
       const when = cleanWhen(h.when);
       if (when) out.when = when;
+      // Yoga batch A: a routine habit is a tick.
+      if (!out.t && (h.routine === 'yoga' || h.routine === 'stretch')) out.routine = h.routine;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))
@@ -342,6 +344,11 @@ export function cleanCfg(raw: unknown): Cfg {
   const born = cleanBorn(s.born);
   if (born) st.born = born;
   else delete st.born;
+  // Positions left out of routines (yoga batch A): the six kinds, each once.
+  const kinds = ['headdown', 'back', 'front', 'wrists', 'kneeling', 'balance'] as const,
+    leave = Array.isArray(s.leaveOut) ? kinds.filter((k) => (s.leaveOut as unknown[]).includes(k)) : [];
+  if (leave.length) st.leaveOut = leave;
+  else delete st.leaveOut;
   // The calculator's answers (17 Dec): kept whole and in range, or not at all.
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;

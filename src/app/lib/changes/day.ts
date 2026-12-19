@@ -173,6 +173,14 @@ export function toggleHabit(day: string, k: string): boolean {
   saveDay(day);
   return r.hab[k];
 }
+/** Ticks a habit for the day, or leaves it ticked (yoga batch A: finishing a routine never un-ticks). */
+export function tickHabit(day: string, k: string): void {
+  const r = editDay(day);
+  if (r.hab?.[k]) return;
+  r.hab ??= {};
+  r.hab[k] = true;
+  saveDay(day);
+}
 /** Sets a counted or timed habit's number for the day (blank or 0 clears it). */
 export function setHabitNum(day: string, k: string, v: number | null): void {
   const r = editDay(day);

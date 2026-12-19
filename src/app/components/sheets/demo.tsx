@@ -19,7 +19,7 @@ const reduced = (): boolean => {
   }
 };
 
-function Figure({ d, f }: { d: Demo; f: number }): ReactNode {
+export function Figure({ d, f }: { d: Demo; f: number }): ReactNode {
   const s = shapes(joints(blendPose(d.a, d.b, f), d.view), d.view, d.props);
   const draw = (x: Shape, i: number): ReactNode =>
     x.k === 'line' ? (

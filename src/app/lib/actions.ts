@@ -329,6 +329,8 @@ export function setStudySubject(sub: string): void {
 /** Adds a study subject (shows the problem beside the box called `at`). */
 export const addSubject = (n: string, at = 'subject'): boolean => finish(plan.addSubject(n), undefined, at);
 /** Adds a habit, or saves changes to one, from the habit sheet. */
+/** Yoga batch A: the kinds of position left out of routines. */
+export const setLeaveOut = (kinds: Parameters<typeof plan.setLeaveOut>[0]): void => plan.setLeaveOut(kinds);
 export const saveHabit = (k: string | null, f: plan.HabitForm): boolean =>
   finish(k ? plan.editHabit(k, f) : plan.addHabit(f), k ? 'Habit saved' : 'Habit added');
 /** Removes a habit, with Undo. Logged days keep their entries. */
@@ -423,6 +425,18 @@ export function removePeriodDays(): () => string | undefined {
 }
 /** Whether any day is marked (for "Remove period days" in Settings, even with the switch off). */
 export const anyPeriodDays = (): boolean => allDays().some((d) => readDay(d).period === true);
+/** Yoga batch A: a finished routine ticks its habit for today (never un-ticks); false when today can't change. */
+export const tickHabitToday = (k: string): boolean => {
+  const t = today();
+  if (frozen(t)) return false;
+  day.tickHabit(t, k);
+  return true;
+};
+/** The routines sheet's tick: today, whatever day the screen shows. */
+export const toggleHabitToday = (k: string): void => {
+  const t = today();
+  if (!frozen(t)) buzzIf(day.toggleHabit(t, k));
+};
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };
