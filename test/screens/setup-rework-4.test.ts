@@ -209,3 +209,49 @@ describe('C13: notes on rows, each with one fix that changes only the draft', ()
     expect(src('shared/model/cardiocards.ts')).toContain('export function cardioCards');
   });
 });
+
+describe('C15: the last look', () => {
+  beforeEach(() => fresh());
+  const last = (): string => text('SetupFlow', { view: 'last' });
+  it('the Exercise line includes the cardio: a suggested week, or your own week', () => {
+    expect(F.saveArea('exercise', suggest({ ...gym() }))).toBeNull();
+    expect(F.exerciseLine()).toBe('Push, pull, legs, 3 days · Cardio: 3 sessions a week');
+    expect(last()).toContain('Push, pull, legs, 3 days · Cardio: 3 sessions a week');
+    const two: CardioSession = { id: 'c2', day: 2, act: 'run', type: 'easy', mins: 30 };
+    const four = [long, two, { ...two, id: 'c3', day: 4 }, { ...two, id: 'c4', day: 1 }];
+    expect(
+      F.saveArea('exercise', cardioDraft({ cardioWay: 'own', cardioList: four, cardioRun: '30', cardioRunFor: '1y' })),
+    ).toBeNull();
+    expect(F.exerciseLine()).toBe('Cardio: your own week, 4 sessions');
+  });
+  it('one link, Training for an event?, opened after Go to Today', () => {
+    expect(F.saveArea('exercise', suggest())).toBeNull();
+    expect(last()).toContain('Training for an event?');
+    expect(src('app/lib/flow.ts')).toMatch(/finishFlow\(\);\n\s*openSheet\(\{ k: 'goal' \}\)/);
+  });
+  it('new to lifting and running: one line, two equal choices; running two weeks later leaves the runs out till then', () => {
+    const d = suggest({ ...gym({ level: 'new', split: 'fb3' }), cardioRun: '5', cardioRunFor: null });
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(F.newToBoth()).toBe(true);
+    const t = last();
+    expect(t).toContain('New to running and lifting: start lifting first and running two weeks later?');
+    expect(t).toContain('Start running in two weeks');
+    expect(t).toContain('Start both now');
+    expect(F.startRunsLater()).toBeNull();
+    const c = exerciseOf(cfg()).plan?.cardio;
+    expect(c?.runStart).toBeTruthy();
+    expect(F.newToBoth()).toBe(false);
+    expect(F.exerciseLine()).toMatch(/, runs from \w{3} \d+ \w{3}$/);
+    expect(weekPlan({ plan: c as never, date: today() }).sessions.some((s) => s.act === 'run')).toBe(false);
+  });
+  it('Start both now changes nothing; not asked when only one is new', () => {
+    expect(F.saveArea('exercise', suggest({ ...gym({ level: 'new', split: 'fb3' }), cardioRun: '5' }))).toBeNull();
+    const before = JSON.stringify(exerciseOf(cfg()).plan?.cardio);
+    F.startBothNow();
+    expect(F.newToBoth()).toBe(false);
+    expect(JSON.stringify(exerciseOf(cfg()).plan?.cardio)).toBe(before);
+    F._resetFlowForTest();
+    expect(F.saveArea('exercise', suggest({ ...gym({ level: 'new', split: 'fb3' }) }))).toBeNull();
+    expect(F.newToBoth()).toBe(false);
+  });
+});

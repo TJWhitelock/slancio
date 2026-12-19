@@ -67,10 +67,10 @@ import {
   type Suggested,
   suggestTargets,
 } from './setup.ts';
-import { go } from './ui.ts';
+import { go, openSheet } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
-import { dayFull, today as todayNow } from '../../shared/model/dates.ts';
+import { addD, dayFull, fmtD, today as todayNow } from '../../shared/model/dates.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -172,7 +172,73 @@ export function finishFlow(): void {
   go('today');
   emit();
 }
+/* ---------- C15: the last look ---------- */
+/** The last look's Exercise line (C15): the gym split, then the cardio ("Push, pull, legs, 3 days · Cardio: 3
+ *  sessions a week", "Cardio: your own week, 4 sessions"), and the day runs start when it's later. */
+export function exerciseLine(t = todayNow()): string {
+  const c = cfg(),
+    s = c.settings,
+    ex = exerciseOf(c).plan,
+    id = ex?.split?.id,
+    cardio = ex?.cardio,
+    gym =
+      s.lifts > 0
+        ? id && id !== 'own'
+          ? SPLITS[id].name
+          : `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · Your own`
+        : '';
+  let cl = '';
+  if (cardio) {
+    const n = cardio.own
+      ? cardio.fixed.length + (cardio.extra ?? []).reduce((k, x) => k + x.days.length, 0)
+      : cardio.perWeek;
+    cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
+    if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
+  }
+  return [gym, cl].filter(Boolean).join(' · ') || 'Nothing planned';
+}
+/** "Start both now" was picked on the last look (in memory, as the last look is). */
+let bothNow = false;
+/** C15 (Fable's M14): new to both lifting (level New) and running (New, or on the run/walk start), with runs planned
+ *  and no start chosen yet: the last look asks whether running should start two weeks after lifting. */
+export function newToBoth(): boolean {
+  const c = cfg(),
+    ex = exerciseOf(c).plan,
+    cardio = ex?.cardio,
+    lvl = c.trainer ? cleanAnswers(c.trainer).level : null,
+    runs = !!cardio && (cardio.own ? cardio.fixed.some((x) => x.act === 'run') : cardio.acts.includes('run'));
+  return (
+    !bothNow &&
+    c.settings.lifts > 0 &&
+    lvl === 'new' &&
+    runs &&
+    cardio?.runLevel === 'new' &&
+    !cardio.runStart &&
+    !cardio.goal
+  );
+}
+/** "Start running in two weeks": runs are left out of the week until then, and the six easy weeks count from then. */
+export function startRunsLater(t = todayNow()): string | null {
+  const cur = exerciseOf(cfg()).plan?.cardio;
+  if (!cur) return null;
+  const from = addD(t, 14),
+    o = exCh.saveCardio({ ...structuredClone(cur), runStart: from, ...(cur.runFrom ? { runFrom: from } : {}) }, t);
+  if (!o.ok) return o.problem;
+  emit();
+  return null;
+}
+/** "Start both now": nothing changes; the line goes. */
+export function startBothNow(): void {
+  bothNow = true;
+  emit();
+}
+/** "Training for an event?": Today, then Train for something. */
+export function trainForEvent(): void {
+  finishFlow();
+  openSheet({ k: 'goal' });
+}
 export function _resetFlowForTest(): void {
+  bothNow = false;
   editing = null;
   last = false;
   started = false;

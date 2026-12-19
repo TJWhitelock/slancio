@@ -197,3 +197,48 @@ test('C14: an easier week asks before shortening the fixed long run; Make it 7.5
   await expect(week).toContainText('Saturday: 7.5 km long run');
   await ctx.close();
 });
+
+test('C15: the last look: the cardio in the summary, new to both with two equal choices, then Training for an event?', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'lastlook@example.com');
+  await start(page);
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await pickChoice(page, 'Workouts a week', '2');
+  await pickChoice(page, 'Where', 'Gym');
+  await pickChoice(page, 'Experience', 'New');
+  await pickChoice(page, 'Aim', 'General fitness');
+  await pickSplit(page, /^Full body, 2 days/);
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await plan(page, 'Suggest a week for me').click();
+  await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
+  await pickChoice(page, 'How long can you run without stopping?', 'A minute or two');
+  await pickChoice(page, 'Sessions a week', '2');
+  await pickChoice(page, 'A run, usually', '20 min');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-h')).toHaveText('Habits');
+  await page.getByRole('button', { name: 'Not now', exact: true }).click();
+  await expect(page.locator('#fl-h')).toHaveText('Your plan');
+  await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText(
+    'Full body, 2 days · Cardio: 2 sessions a week',
+  );
+  const both = page.getByRole('group', { name: 'New to running and lifting' });
+  await expect(both).toContainText('New to running and lifting: start lifting first and running two weeks later?');
+  const later = both.getByRole('button', { name: 'Start running in two weeks' }),
+    now = both.getByRole('button', { name: 'Start both now' });
+  const [a, b] = [await later.boundingBox(), await now.boundingBox()];
+  expect(a?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(Math.abs((a?.height ?? 0) - (b?.height ?? 0))).toBeLessThan(1);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/c15-last.png', fullPage: true });
+  await later.click();
+  await expect(both).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText(', runs from ');
+  // One link: Train for something, opened once on Today.
+  await page.getByRole('button', { name: 'Training for an event?' }).click();
+  await expect(page.locator('#sheet')).toBeVisible();
+  await expect(page.locator('#fl-h')).toHaveCount(0);
+  await page.context().close();
+});

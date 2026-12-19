@@ -6,7 +6,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
-import { SPLITS } from '../../../shared/model/splits.ts';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { dayFull, wkStart, today } from '../../../shared/model/dates.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
@@ -1240,13 +1239,8 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
 /** What an area was set up with, in a line, for the last look. */
 function summary(area: SetupArea): string {
   const s = cfg().settings;
-  if (area === 'exercise') {
-    const id = exerciseOf(cfg()).plan?.split?.id;
-    // A ready-made split's name says its days ("Full body, 3 days").
-    return id && id !== 'own'
-      ? SPLITS[id].name
-      : `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · Your own`;
-  }
+  // C15: the split (its name says its days) and the cardio.
+  if (area === 'exercise') return F.exerciseLine();
   if (area === 'diet') {
     // A target under the floor is kept but not in use (calorie floors, 17 Dec), so it isn't shown as one.
     const kcal = kcalInUse(s.kcal, s.sex);
@@ -1261,7 +1255,8 @@ function summary(area: SetupArea): string {
 
 /** The last look: the week the answers made, a row per area that opens it again, then Today. */
 function LastLook(): ReactNode {
-  const ws = wkStart(today());
+  const ws = wkStart(today()),
+    [err, setErr] = useState<string | null>(null);
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
       <h1 id="fl-h" tabIndex={-1}>
@@ -1281,6 +1276,31 @@ function LastLook(): ReactNode {
           </button>
         ))}
       </div>
+      {/* C15 (Fable's Q3): Train for something stays out of set-up; one link, opened after Today. */}
+      {F.flowAreas().includes('exercise') ? (
+        <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
+          Training for an event?
+        </button>
+      ) : null}
+      {/* C15 (Fable's M14): new to both, running can start two weeks after lifting; both choices equal. */}
+      {F.newToBoth() ? (
+        <div className="callout" role="group" aria-label="New to running and lifting">
+          <p className="m0">New to running and lifting: start lifting first and running two weeks later?</p>
+          {err ? (
+            <p className="err m0" role="alert">
+              {err}
+            </p>
+          ) : null}
+          <div className="btns eq">
+            <button type="button" className="btn tonal sm" onClick={() => setErr(F.startRunsLater())}>
+              Start running in two weeks
+            </button>
+            <button type="button" className="btn tonal sm" onClick={F.startBothNow}>
+              Start both now
+            </button>
+          </div>
+        </div>
+      ) : null}
       <button type="button" className="btn" onClick={F.finishFlow}>
         Go to Today
       </button>

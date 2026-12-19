@@ -181,6 +181,9 @@ export interface CardioPlan {
   /** C11 (Fable's D8): each activity's usual session, by time or by distance ("A run, usually 5 km"), in place of one
    *  session length for all. An activity without one uses `easyMins`. */
   usual?: Usual;
+  /** C15 (Fable's M14): new to running and lifting, the day running starts (two weeks after lifting, when asked):
+   *  runs before it are left out of the week. */
+  runStart?: string;
 }
 export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
@@ -629,6 +632,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
       if (legs.has(s.day) && isKey(s) && loadsLegs(s)) x.sameDayLegs = true;
       return x;
     })
+    .filter((x) => !beforeRuns(plan, x))
     .sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day));
   const totals = sessions.reduce(
     (t, s) => ({ mins: t.mins + (s.mins ?? 0), km: Math.round((t.km + (s.km ?? 0)) * 10) / 10 }),
@@ -644,6 +648,9 @@ export function weekPlan(input: WeekInput): CardioWeek {
     totals,
   };
 }
+/** C15: a run before the plan's runStart, left out of the week. */
+const beforeRuns = (plan: Pick<CardioPlan, 'runStart'>, x: Pick<Planned, 'act' | 'date'>): boolean =>
+  !!plan.runStart && x.act === 'run' && x.date < plan.runStart;
 /** A kept session's easier-week length, as "7.5 km" or "45 min" (running batch 1, Q5), or null with no amount. */
 export function shorterText(s: Pick<CardioSession, 'act' | 'km' | 'mins'>): string | null {
   if (s.act === 'class') return null;
@@ -770,6 +777,7 @@ function ownWeek(input: WeekInput): CardioWeek {
       if (legs.has(s.day) && isKey(s) && loadsLegs(s)) x.sameDayLegs = true;
       return x;
     })
+    .filter((x) => !beforeRuns(plan, x))
     .sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day));
   const totals = sessions.reduce(
     (t, s) => ({ mins: t.mins + (s.mins ?? 0), km: Math.round((t.km + (s.km ?? 0)) * 10) / 10 }),
@@ -1409,6 +1417,7 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
   if (r.runLevel === 'new' || r.runLevel === 'some' || r.runLevel === 'lots') out.runLevel = r.runLevel;
   if (isDate(r.runFrom)) out.runFrom = r.runFrom;
+  if (isDate(r.runStart)) out.runStart = r.runStart;
   const usual = cleanUsual(r.usual);
   if (usual) out.usual = usual;
   if (Array.isArray(r.days)) {
