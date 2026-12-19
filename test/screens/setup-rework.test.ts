@@ -6,9 +6,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
+import { needsSetup } from '../../src/app/lib/areas.ts';
+import { BOOKKEEPING, LS, SETUP_DRAFT } from '../../src/app/lib/storage.ts';
 import { today } from '../../src/shared/model/dates.ts';
 import { type CardioPlan, defaultCardio, easeFixed } from '../../src/shared/model/cardio.ts';
 import { choose, cleanAnswers } from '../../src/shared/model/trainer.ts';
@@ -133,5 +135,120 @@ describe('C1: drawing fixes the mockups found', () => {
       /className="chips tap" role="group" aria-labelledby="fl-cardio-acts"/,
     );
     expect(src('app/components/sheets/cardio.tsx')).toMatch(/label="Activity"[\s\S]{0,800}className="chips tap"/);
+  });
+});
+
+/* ---------- C2: set-up drafts kept on the phone (owner, 19 Dec) ---------- */
+function fakeStorage(): Storage & { m: Map<string, string> } {
+  const m = new Map<string, string>();
+  return {
+    m,
+    get length() {
+      return m.size;
+    },
+    key: (i: number) => [...m.keys()][i] ?? null,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+    clear: () => m.clear(),
+  };
+}
+describe('C2: answers survive the app closing part-way through a step', () => {
+  let ls: ReturnType<typeof fakeStorage>;
+  const stored = (): unknown => JSON.parse(ls.m.get(SETUP_DRAFT) ?? 'null');
+  const ALL = { exercise: true, study: true, diet: true, planner: true };
+  async function freshAll(): Promise<void> {
+    docs();
+    F._resetFlowForTest();
+    const run: FirstRun = {
+      first: 'Sam',
+      last: 'Kerr',
+      handle: '',
+      sex: 'female',
+      born: '1996-03',
+      areas: ALL,
+      pic: null,
+    };
+    const deps = {
+      saveProfile: async () => true as const,
+      savePic: async () => true as const,
+      makePic: async () => null,
+    };
+    expect(await finishFirstRun(run, false, deps)).toBe(true);
+  }
+  beforeEach(async () => {
+    ls = fakeStorage();
+    vi.stubGlobal('localStorage', ls);
+    await freshAll();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const half = (): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, place: 'home' });
+
+  it('is this phone’s bookkeeping, never taken for a document', () => {
+    expect(SETUP_DRAFT).toBe(`${LS}setupdraft`);
+    expect(BOOKKEEPING.has(SETUP_DRAFT)).toBe(true);
+  });
+  it('each change is kept on the phone, and a reload opens the step with it', () => {
+    F.keepDraft('exercise', half());
+    expect(stored()).toEqual({ v: 1, exercise: half() });
+    F.keepDraft('diet', { ...F.dietDraft(), diet: 'vegan' });
+    expect(Object.keys(stored() as object).sort()).toEqual(['diet', 'exercise', 'v']);
+    F._resetFlowForTest(); // the app closed: what was in memory has gone
+    expect(F.draftOf('exercise')).toEqual(half());
+    expect(F.draftOf('diet').diet).toBe('vegan');
+  });
+  it('a damaged or older value opens a blank step', () => {
+    for (const bad of [
+      'not json',
+      '[]',
+      JSON.stringify({ v: 2, exercise: half() }),
+      JSON.stringify({ exercise: half() }),
+      JSON.stringify({ v: 1, exercise: { lifts: 3 } }),
+      JSON.stringify({ v: 1, exercise: { ...half(), cardioList: 'x' } }),
+      JSON.stringify({ v: 1, exercise: { ...half(), lifts: { n: 3 } } }),
+      JSON.stringify({ v: 1, exercise: null }),
+    ]) {
+      ls.m.set(SETUP_DRAFT, bad);
+      F._resetFlowForTest();
+      expect(F.draftOf('exercise'), bad).toEqual(F.exDraft());
+    }
+  });
+  it('Next clears that area’s draft (the others stay); Don’t plan clears it; the last look clears all', () => {
+    F.keepDraft('exercise', half());
+    F.keepDraft('diet', { ...F.dietDraft(), diet: 'vegan' });
+    const d = { ...half(), level: 'some' as const, aim: 'general' as const };
+    d.split = F.suggested(d);
+    F.keepDraft('exercise', d);
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(Object.keys(stored() as object).sort()).toEqual(['diet', 'v']);
+    F.keepDraft('study', { subjects: [{ ...F.subjectDraft(), name: 'Maths' }], gone: [] });
+    F.dropArea('diet');
+    expect(Object.keys(stored() as object).sort()).toEqual(['study', 'v']);
+    F.finishFlow();
+    expect(ls.m.has(SETUP_DRAFT)).toBe(false);
+  });
+  it('an area already set up is never kept as a draft (it opens with what was saved)', () => {
+    const d = { ...half(), level: 'some' as const, aim: 'general' as const };
+    d.split = F.suggested(d);
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(needsSetup('exercise')).toBe(false);
+    F.keepDraft('exercise', { ...d, lifts: 4 });
+    expect(ls.m.has(SETUP_DRAFT)).toBe(false);
+    // Even a value left from before is not read for it.
+    ls.m.set(SETUP_DRAFT, JSON.stringify({ v: 1, exercise: { ...d, lifts: 5 } }));
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise').lifts).toBe(3);
+  });
+  it('storage that is full or switched off changes nothing on screen', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('full');
+      },
+    });
+    expect(() => F.keepDraft('exercise', half())).not.toThrow();
+    expect(F.draftOf('exercise')).toEqual(half());
   });
 });

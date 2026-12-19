@@ -45,6 +45,7 @@ import {
   suggestTargets,
 } from './setup.ts';
 import { go } from './ui.ts';
+import { lsDel, lsGet, lsPut, SETUP_DRAFT } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
 import {
@@ -116,6 +117,7 @@ export function openArea(area: SetupArea): void {
 }
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
+  lsDel(SETUP_DRAFT);
   editing = null;
   last = false;
   started = false;
@@ -213,7 +215,7 @@ export function skipHabits(): void {
   emit();
 }
 
-/* ---------- drafts: the answers so far, kept while the app is open ---------- */
+/* ---------- drafts: the answers so far, kept on this phone until saved (owner, 19 Dec) ---------- */
 /** Where you train (19 Dec: Gym or Home; "Both" trained exactly as Gym, so it went). */
 export type Place = 'gym' | 'home';
 export interface ExDraft {
@@ -467,19 +469,56 @@ function savedDraft(k: SetupArea): AnyDraft {
     gymMins: a.gymMins || null,
   };
 }
+const blankDraft = (k: SetupArea): AnyDraft =>
+  k === 'exercise' ? exDraft() : k === 'diet' ? dietDraft() : k === 'study' ? studyDraft() : weekDraft();
+/** The drafts kept on this phone, by area: {} when there are none, or the value is damaged or from another version. */
+function storedDrafts(): Drafts {
+  try {
+    const o = JSON.parse(lsGet(SETUP_DRAFT) ?? 'null') as unknown;
+    if (!o || typeof o !== 'object' || Array.isArray(o) || (o as { v?: unknown }).v !== 1) return {};
+    const { v: _v, ...rest } = o as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(rest).filter(([k]) => (FLOW as readonly string[]).includes(k))) as Drafts;
+  } catch {
+    return {};
+  }
+}
+const kind = (x: unknown): string => (Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x);
+/** A kept draft read back, if it has every answer a blank one has, each of the same kind (an empty answer is fine). */
+function storedDraft(k: SetupArea): AnyDraft | null {
+  const d = (storedDrafts() as Record<string, unknown>)[k],
+    blank = blankDraft(k) as unknown as Record<string, unknown>;
+  if (!d || kind(d) !== 'object') return null;
+  const o = d as Record<string, unknown>;
+  for (const [key, b] of Object.entries(blank)) {
+    if (!(key in o)) return null;
+    const v = o[key];
+    if (v === null) continue;
+    if (b === null ? !['string', 'number', 'boolean'].includes(kind(v)) : kind(v) !== kind(b)) return null;
+  }
+  return o as unknown as AnyDraft;
+}
+/** Writes the phone's drafts, or takes the key away when none is left. */
+function storeDrafts(all: Drafts): void {
+  if (!Object.keys(all).length) lsDel(SETUP_DRAFT);
+  else lsPut(SETUP_DRAFT, JSON.stringify({ v: 1, ...all }));
+}
+/** An area saved or dropped: its kept draft goes. */
+function dropStored(k: SetupArea): void {
+  const all = storedDrafts() as Record<string, unknown>;
+  if (!(k in all)) return;
+  delete all[k];
+  storeDrafts(all as Drafts);
+}
 export const draftOf = <K extends SetupArea>(k: K): NonNullable<Drafts[K]> =>
   (drafts[k] ??
     (!needsSetup(k)
       ? (snaps[k] = savedDraft(k))
-      : k === 'exercise'
-        ? exDraft()
-        : k === 'diet'
-          ? dietDraft()
-          : k === 'study'
-            ? studyDraft()
-            : weekDraft())) as NonNullable<Drafts[K]>;
+      : // Closed part-way through the step: the answers kept on this phone, else a blank step.
+        (storedDraft(k) ?? blankDraft(k)))) as NonNullable<Drafts[K]>;
 export function keepDraft<K extends SetupArea>(k: K, d: NonNullable<Drafts[K]>): void {
   drafts = { ...drafts, [k]: d };
+  // Only an area still to set up: one already saved opens with what was saved.
+  if (needsSetup(k)) storeDrafts({ ...storedDrafts(), [k]: d });
 }
 
 /* ---------- Exercise ---------- */
@@ -856,6 +895,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   }
   // Study keeps its own draft, with the new plans' ids (saveStudy).
   if (area !== 'study') keepDraft(area, d as never);
+  dropStored(area);
   if (editing === area) editing = null;
   // The last area saved: the last look, before Today.
   settle();
@@ -869,6 +909,7 @@ export const canDrop = (): boolean => flowAreas().length > 1;
 export function dropArea(area: SetupArea): void {
   if (!canDrop()) return;
   A.setArea(area, false);
+  dropStored(area);
   if (editing === area) editing = null;
   settle();
   emit();

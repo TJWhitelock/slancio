@@ -559,3 +559,30 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText('Push, pull, legs, 3 days');
   await page.context().close();
 });
+
+test('answers in a set-up step survive a reload part-way through it (owner, 19 Dec)', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'flowreload@example.com');
+  await shellFirstRun(page, { areas: ['Exercise', 'Nutrition'], flow: 'stay' });
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await pickChoice(page, 'Workouts a week', '4');
+  await pickChoice(page, 'Where', 'Home');
+  await page.reload();
+  await expect(page.locator('#fl-h')).toHaveText('Exercise');
+  await expect(page.getByRole('button', { name: 'Workouts a week 4', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Where Home', exact: true })).toBeVisible();
+  await pickChoice(page, 'Experience', 'Some');
+  await pickChoice(page, 'Aim', 'General fitness');
+  await page
+    .getByRole('button', { name: /^Your workouts/ })
+    .first()
+    .click();
+  await page.locator('#sheet').getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
+  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.locator('#fl-h')).toHaveText('Nutrition');
+  // Saved: what is left on the phone is only Nutrition's, and nothing for Exercise.
+  const kept = await page.evaluate(() => localStorage.getItem('plantracker:setupdraft'));
+  expect(kept === null || !JSON.parse(kept).exercise).toBe(true);
+  await page.context().close();
+});
