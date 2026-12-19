@@ -237,6 +237,8 @@ export interface Undo {
     exercise?: unknown;
     /** C7: the weekly schedule as it was (a gym-days change moves the planner's gym blocks too). */
     schedule?: Cfg['schedule'];
+    /** C16: the trainer's answers as they were (a level change rebuilds the split); null when there were none. */
+    trainer?: unknown;
   };
   store: CoachStore;
 }
@@ -982,6 +984,10 @@ export function undoAccept(s: { cfg: Cfg; store: CoachStore }, undo: Undo): { cf
     else cfg.exercise = structuredClone(u.exercise);
   }
   if (u.schedule) cfg.schedule = structuredClone(u.schedule);
+  if (u.trainer !== undefined) {
+    if (u.trainer === null) delete cfg.trainer;
+    else cfg.trainer = structuredClone(u.trainer);
+  }
   return { cfg, store: structuredClone(undo.store) };
 }
 /** JSON with object keys in a fixed order, so the same value always gives the same text however it was built (as
@@ -1012,5 +1018,6 @@ export function undoKey(cfg: Cfg, store: CoachStore, undo: Undo): string {
     // Phase L4, last so the earlier parts read as before.
     ...('exercise' in u ? [cfg.exercise ?? null] : []),
     ...(u.schedule ? [cfg.schedule] : []),
+    ...('trainer' in u ? [cfg.trainer ?? null] : []),
   ]);
 }
