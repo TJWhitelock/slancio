@@ -23,6 +23,8 @@ import {
   laterFit,
   legsBefore,
   longSteps,
+  nearRace,
+  LEG_PATTERNS,
   shorterFit,
 } from '../../src/shared/model/goalplan.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
@@ -239,6 +241,19 @@ describe('pick-ups and legs (#20, #25)', () => {
     expect(legsBefore(g, build, [5])).toEqual([6]); // Friday legs, Saturday long run
     expect(legsBefore(g, build, [1])).toEqual([2]); // Monday legs, Tuesday hard run
     expect(legsBefore(g, build, [3])).toEqual([]); // Wednesday legs, Thursday easy
+  });
+});
+
+describe('lifting near the race (#26)', () => {
+  it('the last three weeks to race day, race day included; leg patterns only', () => {
+    const g = G({ date: sat(20) });
+    expect(nearRace(g, addD(sat(20), -20))).toBe(true);
+    expect(nearRace(g, addD(sat(20), -21))).toBe(false);
+    expect(nearRace(g, sat(20))).toBe(true);
+    expect(nearRace(g, addD(sat(20), 1))).toBe(false);
+    expect(nearRace(G(), sat(20))).toBe(false);
+    expect(['squat', 'hinge', 'calf'].every((p) => LEG_PATTERNS.has(p))).toBe(true);
+    expect(LEG_PATTERNS.has('hpush')).toBe(false);
   });
 });
 

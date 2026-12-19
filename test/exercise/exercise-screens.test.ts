@@ -278,3 +278,38 @@ describe('screen-reader names on the Exercise tab and its pages', () => {
     expect(h).toContain(`aria-label="Move ${ownDraft().own.days[0]?.items[0]?.n} up" disabled=""`);
   });
 });
+
+describe('lifting near a race (running batch 3 #26)', () => {
+  it('in the last three weeks, leg lifts at half the sets and the same weights; the rest unchanged', async () => {
+    const { EXERCISES } = await import('../../src/shared/model/library.ts');
+    const { LEG_PATTERNS } = await import('../../src/shared/model/goalplan.ts');
+    useDocs();
+    putPlan(ok(chooseSplit(cfg(), { id: 'fb3', cadence: 4 }, MON)));
+    // A 10k on D(47), a Saturday: D(37) is in its last three weeks, D(15) is not (neither is in an easier week).
+    putPlan(
+      ok(
+        saveCardio(
+          cfg(),
+          {
+            ...defaultCardio(MON),
+            own: true,
+            fixed: [],
+            goal: { dist: '10k', date: D(47), days: [2, 4, 6], longDay: 6, from: 50, start: MON },
+          },
+          MON,
+        ),
+      ),
+    );
+    const k = cfg().order[0] ?? '',
+      items = cfg().workouts[k]?.items ?? [],
+      isLeg = items.map((e) => LEG_PATTERNS.has(EXERCISES[e.id as keyof typeof EXERCISES]?.pattern ?? ''));
+    expect(isLeg.some(Boolean)).toBe(true);
+    const far = sets(k, D(15)),
+      near = sets(k, D(37));
+    items.forEach((e, i) => {
+      expect(far[i]).toBe(e.sets);
+      expect(near[i]).toBe(isLeg[i] ? easierSets(e.sets) : e.sets);
+    });
+    expect(exFor(k, D(37)).map((e) => e.w)).toEqual(exFor(k, D(15)).map((e) => e.w));
+  });
+});

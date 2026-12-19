@@ -10,6 +10,7 @@ import {
   fitWords,
   goalHm,
   laterFit,
+  legsBefore,
   MAX_AHEAD,
   GOAL_DISTS,
   GOAL_WORDS,
@@ -21,6 +22,7 @@ import {
 } from '../../../shared/model/goalplan.ts';
 import * as A from '../../lib/actions.ts';
 import { exercisePlan, runsNow } from '../../lib/exercise.ts';
+import { legsDays } from '../../../shared/model/exerciseplan.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
@@ -30,6 +32,13 @@ import { SheetPage } from './frame.tsx';
 
 type Choice = 'later' | 'shorter' | 'walk' | 'keep';
 const hm = goalHm;
+
+/** A build week of the plan (or its first week), to check the key runs' days against the gym. */
+function weeks0(g: Goal | null): string | null {
+  if (!g) return null;
+  const w = buildGoal(g).weeks;
+  return (w.find((x) => x.kind === 'build') ?? w[0])?.monday ?? null;
+}
 
 export function GoalSheet(): ReactNode {
   const t = today(),
@@ -125,6 +134,10 @@ export function GoalSheet(): ReactNode {
     }
     A.saveCardioPlan({ ...base, own: true, goal: g }, cur ? 'Plan changed' : 'Plan saved');
   };
+  // #24 (lite): your gym days against the plan's key runs, before you save.
+  const legs = legsDays(exercisePlan().plan).map((l) => l.day),
+    keyWeek = weeks0(goal),
+    clash = goal && keyWeek ? legsBefore(goal, keyWeek, legs) : [];
   const weeks = (() => {
     const g = final() ?? goal;
     return g ? buildGoal(g).weeks : [];
@@ -260,6 +273,11 @@ export function GoalSheet(): ReactNode {
                 </li>
               ))}
             </ul>
+          ) : null}
+          {clash.length ? (
+            <p className="m0">
+              {`Heavy legs the day before ${clash.map((d) => `${dayFull(d)}’s ${d === goal?.longDay ? 'long run' : 'hard run'}`).join(' and ')}. Move legs in Your split, or pick another long-run day.`}
+            </p>
           ) : null}
           <small className="foot">
             Long runs step up by about a tenth at most, with an easier week after every four. Runs on{' '}

@@ -29,6 +29,8 @@ import {
 } from './goals.ts';
 import { cleanAnswers, type Answers } from './trainer.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import { LEG_PATTERNS, nearRace } from '../../shared/model/goalplan.ts';
+import { EXERCISES } from '../../shared/model/library.ts';
 
 /** The goals as the plan holds them (cfg.goals), or, before they are stored, the plan's reading of its old settings.
  *  `readOnly` when another version of the app stored them: they are shown as ongoing and never saved over. */
@@ -139,7 +141,19 @@ export function coachCards(t: string, hurts: readonly string[] = []): Card[] {
   const all = suggestions(coachInput(t, st.store, hurts));
   // The weekly check (ranked list 6): after "A lot" or "Too much", or during a hold, nothing asks for more weight. The
   // days card stays: it follows the person's own days and can make the plan smaller (review).
-  return noStepUp(t) ? all.filter((c) => c.kind !== 'progression') : all;
+  // Running batch 3 #26: in the last three weeks to a race, no "go up" for the legs and nothing new (no freshen up).
+  const race = nearRace(exerciseOn(cfg(), t)?.cardio?.goal, t),
+    kept = race
+      ? all.filter(
+          (c) =>
+            c.id !== 'freshen' &&
+            !(
+              c.kind === 'progression' &&
+              LEG_PATTERNS.has(EXERCISES[c.id.slice('progression:'.length) as keyof typeof EXERCISES]?.pattern ?? '')
+            ),
+        )
+      : all;
+  return noStepUp(t) ? kept.filter((c) => c.kind !== 'progression') : kept;
 }
 /** Workout mode's "This hurts" for exercise `id`: the card to stop and swap it, shown even if a card like it was put
  *  off before ("Not now" is for the Train tab's cards, not for something that hurts now). Null when read-only. */

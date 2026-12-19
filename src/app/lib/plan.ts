@@ -24,7 +24,9 @@ import { CLASS_ID, SLOTS, blockIn, lighterIn, shapeFor, type Shape } from '../..
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
 import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
-import { easierOn } from '../../shared/model/exerciseplan.ts';
+import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import { LEG_PATTERNS, nearRace } from '../../shared/model/goalplan.ts';
+import { EXERCISES } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
 import { setsOn } from '../../shared/model/exercise.ts';
@@ -383,13 +385,16 @@ export function exFor(key: string, d: string): Exercise[] {
   const ph = phaseOn(d),
     light = !!ph.light || coachLighter(d),
     easier = easierWeek(d),
+    // Running batch 3 #26: in the last three weeks to a race, leg lifts at half the sets, the same weights.
+    race = nearRace(exerciseOn(cfg(), d)?.cardio?.goal, d),
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
   return asDone(w.items, g?.choice === key ? g : null)
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
     .map((e) => {
-      const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets;
-      return { ...e, sets: easier ? Math.min(one, setsOn(e.sets, true)) : one };
+      const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
+        legs = race && LEG_PATTERNS.has(EXERCISES[e.id as keyof typeof EXERCISES]?.pattern ?? '');
+      return { ...e, sets: easier || legs ? Math.min(one, setsOn(e.sets, true)) : one };
     });
 }
 
