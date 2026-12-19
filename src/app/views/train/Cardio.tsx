@@ -169,7 +169,7 @@ function RunWalkSection({ p, save }: { p: CardioPlan; save: (next: CardioPlan, m
         <p className="m0">
           <b>{rw.stage ? `Stage ${rw.stage} of ${LAST_STAGE}` : stageName(0)}</b>
         </p>
-        <small>{`${blockText(rw.stage).charAt(0).toUpperCase()}${blockText(rw.stage).slice(1)} · done ${done === 1 ? 'once' : done === 2 ? 'twice' : `${done} times`}`}</small>
+        <small>{`${blockText(rw.stage).charAt(0).toUpperCase()}${blockText(rw.stage).slice(1)} · ${done === 0 ? 'not done yet' : `done ${done === 1 ? 'once' : done === 2 ? 'twice' : `${done} times`}`}`}</small>
         <div className="btns fill mt">
           <button type="button" className="btn tonal sm" disabled={rw.stage <= 0} onClick={() => move(rw.stage - 1)}>
             Back a stage
@@ -260,7 +260,7 @@ export function CardioPlanPage(): ReactNode {
           {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
           <WeekList sessions={all} own />
         </section>
-        {p.rw ? <RunWalkSection p={p} save={save} /> : null}
+        {p.rw && p.fixed.some((x) => x.rw) ? <RunWalkSection p={p} save={save} /> : null}
         {cards.length ? (
           <section className="coach" aria-labelledby="cp-cards">
             <h2 className="sect" id="cp-cards">

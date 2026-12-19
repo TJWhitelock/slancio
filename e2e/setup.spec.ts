@@ -161,6 +161,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await ss.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(ss.getByRole('alert')).toContainText('Choose what it is');
   await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).click();
+  // Running batch 2: asked once, the first time running is added; 30 minutes or more is no run/walk start.
+  await ss
+    .getByRole('radiogroup', { name: 'How long can you run without stopping, at a pace where you could chat?' })
+    .getByRole('radio', { name: '30 minutes or more' })
+    .click();
   await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
   await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Distance' }).click();
   await ss.getByLabel('Distance in km').fill('10');

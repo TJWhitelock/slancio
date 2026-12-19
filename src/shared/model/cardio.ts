@@ -774,7 +774,8 @@ export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: stri
 /** Your own week to a suggested one (running batch 1): set-day sessions stay as fixed ones (a habit is still a
  *  habit), any-day ones go (the suggestions take their place), and "keep the same" goes with the list. */
 export function toSuggested(plan: CardioPlan): CardioPlan {
-  const { own: _o, shorter: _s, grown: _g, rw: _r, runAns: _a, ...rest } = structuredClone(plan),
+  // The starting question's answer stays (asked once; review of batch 2), the ladder goes with the run/walk sessions.
+  const { own: _o, shorter: _s, grown: _g, rw: _r, ...rest } = structuredClone(plan),
     fixed = rest.fixed.filter((x) => !x.any && !x.rw).map(({ keep: _k, ...x }) => x);
   return { ...rest, fixed, perWeek: Math.max(rest.perWeek, fixed.length, 1) };
 }
