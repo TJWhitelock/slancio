@@ -5,7 +5,8 @@ import { num } from '../../../shared/model/dates.ts';
 import type { HabitType, HabitWhen } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
-import { Input, RadioGrid } from '../ui.tsx';
+import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { openSheet } from '../../lib/ui.ts';
 import { DurationField } from '../pickers.tsx';
 import { durOf, durWords } from '../../lib/durwords.ts';
 import { SheetPage } from './frame.tsx';
@@ -26,10 +27,12 @@ const HELP: Record<HabitType, string> = {
  *  habit, never the special `steps` one (Fable's review). Nothing arrives with a number (ranked list 8, 17 Dec, the
  *  habits research): Steps and Water are counted with the goal left blank (Steps with a helper line), the rest are
  *  ticks, with minutes one tap away. */
-export const HABIT_STARTS: { l: string; t: HabitType; help?: string }[] = [
+export const HABIT_STARTS: { l: string; t: HabitType; help?: string; routine?: 'yoga' | 'stretch' }[] = [
   { l: 'Steps', t: 'count', help: 'Your usual day plus 500 to 1,000 is a good start.' },
   { l: 'Water', t: 'count' },
-  { l: 'Stretch', t: 'tick' },
+  // Yoga batch A (19 Dec): these two offer the ready-made routines; a plain tick still counts.
+  { l: 'Yoga', t: 'tick', routine: 'yoga' },
+  { l: 'Stretch', t: 'tick', routine: 'stretch' },
   { l: 'Read', t: 'tick' },
   { l: 'Meditate', t: 'tick' },
   { l: 'Walk', t: 'tick' },
@@ -73,7 +76,19 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
       title={h ? 'Change habit' : 'Add a habit'}
       save={{
         l: h ? 'Save' : 'Add',
-        on: () => A.saveHabit(k, { label, sub, t, goal: num(goal), when: whenOf(kind, days, times) }),
+        on: () => {
+          // A routine habit stays one while it's a tick (a new one from the Yoga or Stretch start; a changed one keeps
+          // what it was).
+          const routine = h ? h.routine : HABIT_STARTS.find((x) => x.l === start)?.routine;
+          return A.saveHabit(k, {
+            label,
+            sub,
+            t,
+            goal: num(goal),
+            when: whenOf(kind, days, times),
+            ...(routine && t === 'tick' ? { routine } : {}),
+          });
+        },
       }}
       size="full"
     >
@@ -98,6 +113,11 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
           />
         </div>
       )}
+      {h?.routine && t === 'tick' ? (
+        <div className="list group">
+          <RowBtn title="Routines" chevron onClick={() => openSheet({ k: 'routines', habit: h.k })} />
+        </div>
+      ) : null}
       <Input label="Name" value={label} onChange={setLabel} max={60} />
       <div className="q">
         <span className="ql" aria-hidden="true">
