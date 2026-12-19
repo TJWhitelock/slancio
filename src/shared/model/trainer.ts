@@ -36,7 +36,7 @@ export const HOME_KIT = 'Home uses dumbbells and a bench.';
 /** A prebuilt split (splits.ts), or "Your own". */
 export type SplitId = SplitKey | 'own';
 export const SPLIT_IDS: readonly SplitId[] = [...SPLIT_KEYS, 'own'];
-export type Aim = 'strength' | 'muscle' | 'general';
+export type Aim = 'strength' | 'muscle' | 'general' | 'run';
 export interface Answers {
   /** Days a week, 2 to 6. */
   days: number;
@@ -123,6 +123,8 @@ export interface SplitCard {
   honest: string | null;
   /** Exercises in the split that match the things to avoid, with a swap that works the same muscles, if any. */
   avoid: { n: string; swap: string | null }[];
+  /** "Help my running" (19 Dec): the lifts that take heavier sets, in one line. */
+  heavier?: string;
 }
 export interface Recommendation {
   pick: SplitId;
@@ -154,7 +156,7 @@ export function cleanAnswers(raw: unknown): Answers {
     days,
     length: r.length === 30 || r.length === 60 ? r.length : 45,
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
-    aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : DEFAULTS.aim,
+    aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : DEFAULTS.aim,
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
     avoid,
@@ -239,6 +241,8 @@ function card(id: SplitId, a: Answers): SplitCard {
     avoid: [],
   };
   if (out.honest) out.notes.push(out.honest);
+  const heavy = [...new Set(ws.flatMap((w) => w.items.filter((e) => e.lo === 5 && e.hi === 8).map((e) => e.n)))];
+  if (a.aim === 'run' && heavy.length) out.heavier = `Heavier sets of 5 to 8 reps: ${list(heavy)}.`;
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
   if (extra) out.notes.push(`Plus ${dayWord(extra)} of brisk walking or cardio.`);
   if (def && a.place === 'home') out.notes.push(HOME_KIT);

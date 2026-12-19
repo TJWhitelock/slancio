@@ -205,7 +205,9 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
               { v: 'strength', l: 'Get stronger' },
               { v: 'muscle', l: 'Build muscle' },
               { v: 'general', l: 'General fitness' },
+              { v: 'run', l: 'Help my running' },
             ]}
+            {...(d.aim === 'run' ? { sub: 'General fitness reps, heavier sets on one or two leg lifts' } : {})}
             value={d.aim ?? ''}
             onChange={(v) => set({ ...d, aim: v as NonNullable<F.ExDraft['aim']> })}
           />

@@ -84,6 +84,7 @@ export function SplitFacts({
         <li>Each muscle {c.perMuscle.toLowerCase()}</li>
         {c.sessionMins ? <li>About {c.sessionMins} min a session</li> : null}
       </ul>
+      {c.heavier ? <p className="m0">{c.heavier}</p> : null}
       {c.weekdays.length ? (
         <>
           {weekStrip(c)}

@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
 import { needsSetup } from '../../src/app/lib/areas.ts';
 import { BOOKKEEPING, LS, SETUP_DRAFT } from '../../src/app/lib/storage.ts';
 import { today } from '../../src/shared/model/dates.ts';
@@ -250,5 +251,20 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     });
     expect(() => F.keepDraft('exercise', half())).not.toThrow();
     expect(F.draftOf('exercise')).toEqual(half());
+  });
+});
+
+describe('C4: "Help my running" through set-up', () => {
+  beforeEach(() => fresh());
+  it('is saved as the aim, comes back when Exercise is opened again, and the row says what it sets', async () => {
+    const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
+    const d = gymDraft({ place: 'gym', level: 'some', aim: 'run' });
+    expect(exercise(d)).toContain('Aim General fitness reps, heavier sets on one or two leg lifts Help my running');
+    expect(exercise(gymDraft({ place: 'gym', level: 'some', aim: 'general' }))).not.toContain('heavier sets');
+    d.split = F.suggested(d);
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split?.aim).toBe('run');
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise').aim).toBe('run');
   });
 });

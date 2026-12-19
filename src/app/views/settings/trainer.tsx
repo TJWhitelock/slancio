@@ -35,6 +35,7 @@ const AIMS: { v: Aim; l: string }[] = [
   { v: 'strength', l: 'Get stronger' },
   { v: 'muscle', l: 'Build muscle' },
   { v: 'general', l: 'General fitness' },
+  { v: 'run', l: 'Help my running' },
 ];
 const PLACES: { v: Place; l: string }[] = [
   { v: 'gym', l: 'At a gym' },

@@ -150,7 +150,8 @@ export const heavyLegs = (items: readonly { id: string }[]): boolean => items.so
 /* ---------- how each exercise is prescribed ---------- */
 /** An exercise's job in the session: the main lift (first, heaviest), a muscle-building lift, or an accessory. */
 export type Role = 'main' | 'hyp' | 'acc';
-export type Aim = 'strength' | 'muscle' | 'general';
+/** "run" (19 Dec, "Help my running"): general fitness reps and sets, with the runner check (runnerCheck). */
+export type Aim = 'strength' | 'muscle' | 'general' | 'run';
 export interface Scheme {
   sets: number;
   lo: number;
@@ -809,7 +810,8 @@ const keepForStrength = (id: string): boolean => {
   const p = EXERCISES[id]?.pattern;
   return p === 'trunk' || p === 'reardelt' || p === 'kneeflex';
 };
-type Tuned = Exercise & { role?: Role };
+/** An exercise while the split is tuned: its job, and whether the runner check added it (never taken out again). */
+type Tuned = Exercise & { role?: Role; run?: true };
 /**
  * The split's weekly sets, tuned to the person (Agreed rules "Sets per muscle a week"; 16 Dec): new lifters 2 sets an
  * exercise; others raised a set at a time towards their level's aim (main and muscle-building lifts first, at most
@@ -824,6 +826,9 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
     items = (k: string): Tuned[] => (workouts[k]?.items ?? []) as Tuned[],
     week = (): Record<Muscle, number> => weeklySets(workouts, order, perWeek),
     sessionSets = (k: string): number => items(k).reduce((n, e) => n + e.sets, 0),
+    // Raising sets reads a session without what the runner check added, so the week is raised as general fitness
+    // raises it; a legs session it takes past the cap comes back down below.
+    ownSets = (k: string): number => items(k).reduce((n, e) => n + (e.run ? 0 : e.sets), 0),
     // Each workout's share of the week: done perWeek ÷ workouts times.
     each = perWeek / Math.max(1, order.length);
   if (level === 'new') for (const k of order) for (const e of items(k)) e.sets = Math.min(e.sets, band.perExercise);
@@ -835,7 +840,7 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
       let done = false;
       for (const role of ['main', 'hyp'] as const)
         for (const k of order) {
-          if (done || sessionSets(k) >= SESSION_SET_CAP) continue;
+          if (done || ownSets(k) >= SESSION_SET_CAP) continue;
           const e = items(k).find(
             (x) => x.role === role && x.sets < band.perExercise && worksOf(x.id).primary.includes(low),
           );
@@ -850,8 +855,8 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
     }
   // A general aim aims from the floor to the default (fix 6, 18 Dec: the audit found back, shoulders and glutes well
   // over it on the 4 to 6 day splits): big muscles more than 2 sets over the aim come down a set at a time, never
-  // below 2 sets an exercise. Nothing is removed for this.
-  if (level !== 'new' && (o.aim ?? 'general') === 'general')
+  // below 2 sets an exercise. Nothing is removed for this. "Help my running" is general fitness here too.
+  if (level !== 'new' && ((o.aim ?? 'general') === 'general' || o.aim === 'run'))
     for (let guard = 0; guard < 200; guard++) {
       const w = week(),
         over = MAJOR.filter((m) => w[m] > target + 2).sort((a, b) => w[b] - w[a])[0];
@@ -895,7 +900,7 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
         // New lifters' sessions may go down to three exercises: shorter suits them, and their cap is lower.
         if (done || !w || w.items.length <= (level === 'new' ? 3 : 4)) continue;
         const at = (w.items as Tuned[])
-          .map((x) => x.role === role && worksOf(x.id).primary.includes(over))
+          .map((x) => x.role === role && !x.run && worksOf(x.id).primary.includes(over))
           .lastIndexOf(true);
         if (at >= 0) {
           w.items.splice(at, 1);
@@ -904,18 +909,84 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
       }
     if (!done) break;
   }
+  // "Help my running": a legs session past 20 sets with what the runner check added loses sets from its biggest
+  // muscle-building lifts, then its main lifts (never below 2), so the added lifts stay and the session keeps to the cap.
+  for (const k of order)
+    for (let guard = 0; guard < 40 && sessionSets(k) > SESSION_SET_CAP; guard++) {
+      const pick = (role: Role): Tuned | undefined =>
+          items(k)
+            .filter((x) => !x.run && x.role === role && x.sets > 2)
+            .reduce<Tuned | undefined>((m, x) => (!m || x.sets >= m.sets ? x : m), undefined),
+        e = pick('hyp') ?? pick('main');
+      if (!e) break;
+      e.sets--;
+    }
   for (const k of order) {
     const w = workouts[k];
     if (!w) continue;
     if (o.length)
       while (sessionMins(sessionSets(k)) > o.length && w.items.length > 4) {
-        const at = w.items.map((x) => (x as Tuned).role).lastIndexOf('acc');
+        const at = (w.items as Tuned[]).map((x) => x.role === 'acc' && !x.run).lastIndexOf(true);
         if (at < 0) break;
         w.items.splice(at, 1);
       }
     w.mins = sessionMins(sessionSets(k));
-    for (const e of w.items) delete (e as Tuned).role;
+    for (const e of w.items) {
+      delete (e as Tuned).role;
+      delete (e as Tuned).run;
+    }
   }
+}
+/**
+ * "Help my running" (19 Dec; the strength-for-runners research S3 3.5.2, Fable's review D2): the same splits and
+ * exercises, with a check that the week has a squat or leg press, a hinge, a single-leg lift, and calf raises with a
+ * straight and with a bent knee. A missing one is added as an accessory to a session that already has heavy legs (the
+ * one with the fewest sets), never past 20 sets a session, and never to a session without legs. For Some and Lots,
+ * the main squat and hinge lifts (one or two) take heavier sets of 5 to 8 reps: the research's "the app can offer
+ * this", which choosing the aim asks for. No jumps.
+ */
+const RUN_NEEDS: readonly (readonly [string, string])[] = [
+  ['squat', 'gobletsquat'],
+  ['hinge', 'dbrdl'],
+  ['single', 'splitsquat'],
+  ['calf', 'calf'],
+  ['calfbent', 'seatedcalf'],
+];
+function runnerCheck(workouts: Record<string, Workout>, order: readonly string[], o: BuildOpts): void {
+  const level = o.level ?? 'some',
+    place = o.place ?? 'gym',
+    all = (): Tuned[] => order.flatMap((k) => (workouts[k]?.items ?? []) as Tuned[]),
+    sets = (k: string): number => (workouts[k]?.items ?? []).reduce((n, e) => n + e.sets, 0),
+    // Sets the session can give back: its muscle-building lifts down to 2 sets each (tuneSets takes them back so the
+    // session keeps to the cap; the main lifts keep theirs).
+    spare = (k: string): number =>
+      ((workouts[k]?.items ?? []) as Tuned[]).reduce((n, e) => n + (e.role === 'hyp' ? Math.max(0, e.sets - 2) : 0), 0),
+    legs = order.filter((k) => heavyLegs(workouts[k]?.items ?? []));
+  for (const [pattern, base] of RUN_NEEDS) {
+    if (all().some((e) => EXERCISES[e.id]?.pattern === pattern)) continue;
+    const id = atPlace(place === 'gym' ? inKit(base, o.equip) : base, place),
+      e = EXERCISES[id];
+    if (!e) continue;
+    const sc = scheme('acc', 2, 'run', level, !!e.sec, id),
+      k = legs
+        .filter((x) => sets(x) - spare(x) + sc.sets <= SESSION_SET_CAP && !workouts[x]?.items.some((y) => y.id === id))
+        .sort((a, b) => sets(a) - sets(b))[0],
+      w = k ? workouts[k] : undefined;
+    if (!w) continue;
+    const add: Tuned = { id, n: e.n, sets: sc.sets, lo: sc.lo, hi: sc.hi, w: null, step: e.step, rest: sc.rest };
+    w.items.push({ ...add, role: 'acc', run: true } as Tuned);
+  }
+  if (level !== 'some' && level !== 'experienced') return;
+  const heavy: string[] = [];
+  for (const p of ['squat', 'hinge']) {
+    const e = all().find((x) => x.role === 'main' && EXERCISES[x.id]?.pattern === p);
+    if (e && !heavy.includes(e.id)) heavy.push(e.id);
+  }
+  for (const e of all())
+    if (e.role === 'main' && heavy.includes(e.id)) {
+      e.lo = 5;
+      e.hi = 8;
+    }
 }
 export interface BuiltSplit {
   workouts: Record<string, Workout>;
@@ -932,6 +1003,7 @@ export function buildSplit(id: SplitKey, o: BuildOpts = {}): BuiltSplit | null {
   const workouts: Record<string, Workout> = {};
   for (const s of def.sessions) workouts[s.key] = sessionWorkout(s, o);
   const order = def.sessions.map((s) => s.key);
+  if (o.aim === 'run') runnerCheck(workouts, order, o);
   tuneSets(workouts, order, def.days, o);
   return { workouts, order, lifts: def.days, weekdays: [...def.weekdays] };
 }

@@ -54,7 +54,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
     : [];
   return {
     id,
-    aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : 'general',
+    aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : 'general',
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),

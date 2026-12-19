@@ -210,7 +210,8 @@ export function legsDays(plan: ExercisePlan | null): LegsDay[] {
   let sessions: (readonly { id: string }[])[] = [];
   if (s.id === 'own') sessions = (plan?.own?.days ?? []).map((d) => d.items);
   else {
-    const b = buildSplit(s.id, { place: s.place, ...(s.equip ? { equip: s.equip } : {}) });
+    // As built for the person (19 Dec): their aim and experience too.
+    const b = buildSplit(s.id, { aim: s.aim, level: s.level, place: s.place, ...(s.equip ? { equip: s.equip } : {}) });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
   if (!sessions.length) return [];

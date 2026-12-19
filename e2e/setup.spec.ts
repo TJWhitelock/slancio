@@ -572,13 +572,32 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await expect(page.getByRole('button', { name: 'Workouts a week 4', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Where Home', exact: true })).toBeVisible();
   await pickChoice(page, 'Experience', 'Some');
-  await pickChoice(page, 'Aim', 'General fitness');
+  // Help my running (19 Dec): a fourth aim; picked, the row says what it sets, and the split names the heavier lifts.
+  await page.getByRole('button', { name: 'Aim Choose', exact: true }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Aim', exact: true }).getByRole('radio')).toHaveText([
+    'Get stronger',
+    'Build muscle',
+    'General fitness',
+    'Help my running',
+  ]);
+  await page
+    .getByRole('radiogroup', { name: 'Aim', exact: true })
+    .getByRole('radio', { name: 'Help my running' })
+    .click();
+  await expect(page.getByRole('button', { name: 'Aim Help my running', exact: true })).toHaveAccessibleDescription(
+    'General fitness reps, heavier sets on one or two leg lifts',
+  );
   await page
     .getByRole('button', { name: /^Your workouts/ })
     .first()
     .click();
-  await page.locator('#sheet').getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
-  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
+  await sheet.getByRole('button', { name: /^See the workouts in / }).click();
+  await expect(sheet.getByText(/^Heavier sets of 5 to 8 reps: /)).toBeVisible();
+  await expect(sheet.getByText(/seated dumbbell calf raise/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Your workouts' }).click();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');
   // Saved: what is left on the phone is only Nutrition's, and nothing for Exercise.
