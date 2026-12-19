@@ -540,7 +540,8 @@ const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' :
  */
 function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, easier: boolean): Card[] {
   const rw = c.rw;
-  if (!rw || !c.fixed.some((x) => x.rw)) return [];
+  // C9: a suggested week's runs are all run/walk sessions while on the ladder.
+  if (!rw || !(c.fixed.some((x) => x.rw) || (!c.own && c.acts.includes('run')))) return [];
   const days = (i.rwDays ?? []).filter((d) => d <= i.today),
     done = doneOnStage(rw, days, i.today),
     seen = JSON.stringify(c),

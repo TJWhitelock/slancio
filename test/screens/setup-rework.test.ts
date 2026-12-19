@@ -428,6 +428,8 @@ describe('C5: one place for gym days', () => {
       cardio: 'yes' as const,
       cardioWay: 'suggest' as const,
       cardioActs: ['run' as const],
+      cardioRun: '30' as const,
+      cardioRunFor: '1y' as const,
       cardioPer: 3,
       cardioMins: 30,
     };

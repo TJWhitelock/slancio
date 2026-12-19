@@ -26,6 +26,11 @@ async function addRun(page: Page, day: string, first: boolean): Promise<void> {
       .getByRole('radiogroup', { name: 'How long can you run without stopping, at a pace where you could chat?' })
       .getByRole('radio', { name: '30 minutes or more' })
       .click();
+  if (first)
+    await ss
+      .getByRole('radiogroup', { name: 'Running regularly for' })
+      .getByRole('radio', { name: 'A year or more' })
+      .click();
   await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: day }).click();
   await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Time' }).click();
   await ss.getByLabel('Minutes').fill('30');
@@ -79,7 +84,10 @@ test('C8: a walk every day beside three runs, set up at once, and on Today as a 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await setupFlow(page);
   // Today: the walk is an ordinary session row, ticked like any other.
-  const row = page.locator('#app').getByRole('button', { name: /^(\d\d:\d\d )?Walk\b/ }).first();
+  const row = page
+    .locator('#app')
+    .getByRole('button', { name: /^(\d\d:\d\d )?Walk\b/ })
+    .first();
   await expect(row).toBeVisible();
   await page.context().close();
 });
@@ -116,5 +124,42 @@ test('C8: an Other done hard (a match) is named, Easy is the suggestion, and Har
     ss.getByRole('radiogroup', { name: 'How it’s done' }).getByRole('radio', { name: /^Hard/ }),
   ).toHaveAttribute('aria-checked', 'true');
   await expect(ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio')).toHaveText(['Walk', 'Other']);
+  await page.context().close();
+});
+
+test('C9: Suggest a week with Run asks how long you can run; 30 or more asks how long you have run regularly', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'suggestrun@example.com');
+  await start(page);
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'How you’ll plan it' })
+    .getByRole('radio', { name: 'Suggest a week for me' })
+    .click();
+  const q = page.getByRole('button', { name: /^How long can you run without stopping\? / });
+  await expect(q).toHaveCount(0);
+  await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
+  await expect(q).toContainText('Choose');
+  await page.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
+  await expect(page.getByRole('alert')).toHaveText('Choose how long you can run without stopping');
+  await q.click();
+  await expect(page.locator('#sheet').getByText('At a pace where you could chat.')).toBeVisible();
+  const list = page.getByRole('radiogroup', { name: 'How long can you run without stopping?', exact: true });
+  for (const r of await list.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+  await list.getByRole('radio', { name: '30 minutes or more' }).click();
+  const more = page.getByRole('button', { name: /^Running regularly for / });
+  await expect(more).toContainText('Choose');
+  await more.click();
+  await expect(
+    page.getByRole('radiogroup', { name: 'Running regularly for', exact: true }).getByRole('radio'),
+  ).toHaveText(['Under 3 months', '3–12 months', 'A year or more']);
+  await page
+    .getByRole('radiogroup', { name: 'Running regularly for', exact: true })
+    .getByRole('radio', { name: 'Under 3 months' })
+    .click();
+  await expect(more).toContainText('Under 3 months');
   await page.context().close();
 });

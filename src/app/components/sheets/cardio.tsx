@@ -35,14 +35,17 @@ import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
   parts,
   RUN_ANSWERS,
+  RUN_FOR,
+  RUN_FOR_QUESTION,
   RUN_QUESTION,
   type RunAnswer,
+  type RunFor,
   sessionWords,
   stageFor,
   stageName,
   whereAt,
 } from '../../../shared/model/runwalk.ts';
-import { DurationField, TimeField } from '../pickers.tsx';
+import { ChoiceField, DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
 
@@ -88,9 +91,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     [xact, setXact] = useState<Activity | null>(null),
     // Running batch 2: a run/walk session shows the whole session in words first, with the timer if wanted (Q2).
     dated = exercisePlanOn(d)?.cardio,
-    rwPlan = planned && dated?.own ? dated : undefined,
-    rwSess = rwPlan?.fixed.find((x) => x.id === id && x.rw),
-    rw = rwSess ? rwPlan?.rw : undefined,
+    // A run/walk session, in your own week or (C9) a suggested one.
+    rw = planned?.rw ? dated?.rw : undefined,
     [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null);
   if (!planned && !l && !extra) return <Gone />;
   const s = {
@@ -377,7 +379,7 @@ const metres = (a: Activity | null): boolean => a === 'swim' || a === 'row';
 /** What the session editor hands back: the session to store (its id, if any, kept), a walk or an Other (C8), or
  *  what's missing. */
 export type SessionPick = () =>
-  | { ok: true; s: Omit<CardioSession, 'id'> & { id?: string }; ans?: RunAnswer }
+  | { ok: true; s: Omit<CardioSession, 'id'> & { id?: string }; ans?: RunAnswer; rf?: RunFor }
   | { ok: true; x: Omit<CardioExtra, 'id'> & { id?: string } }
   | { ok: false; problem: string };
 /** C8: "Hard" as an Other's choice says what it means. */
@@ -414,6 +416,7 @@ export function SessionEditor({
 }): ReactNode {
   const cur = start,
     [ans, setAns] = useState<RunAnswer | null>(run?.ans ?? null),
+    [rf, setRf] = useState<RunFor | null>(null),
     [act, setAct] = useState<Activity | null>(cur?.act ?? startExtra?.act ?? null),
     // C8: a walk's or an Other's days (several, or every day), name, Easy or Hard, and minutes.
     [xdays, setXdays] = useState<number[]>(startExtra?.days ?? []),
@@ -477,6 +480,7 @@ export function SessionEditor({
       };
     }
     if (askRun && !ans) return { ok: false, problem: 'Choose how long you can run without stopping.' };
+    if (askRun && ans === '30' && !rf) return { ok: false, problem: 'Choose how long you’ve been running regularly.' };
     if (ladder) {
       if (day == null) return { ok: false, problem: 'Choose the day.' };
       const usual = day === ANY ? (cur?.any ? cur.day : (WEEK.find((d) => !taken.has(d)) ?? 6)) : day;
@@ -493,6 +497,7 @@ export function SessionEditor({
           ...(day === ANY ? { any: true as const } : {}),
         },
         ...(ans && askRun ? { ans } : {}),
+        ...(rf && askRun && ans === '30' ? { rf } : {}),
       };
     }
     const missing = [
@@ -543,6 +548,7 @@ export function SessionEditor({
         ...(cur?.at ? { at: cur.at } : {}),
       },
       ...(ans && askRun ? { ans } : {}),
+      ...(rf && askRun && ans === '30' ? { rf } : {}),
     };
   };
   return (
@@ -581,16 +587,7 @@ export function SessionEditor({
           <RadioGrid label="Class" items={CLASSES} value={cls} onPick={setCls} wrap />
         </div>
       ) : null}
-      {askRun ? (
-        <div className="f">
-          <span aria-hidden="true">{RUN_QUESTION}</span>
-          <ChoiceRows label={RUN_QUESTION}>
-            {RUN_ANSWERS.map((x) => (
-              <RowBtn key={x.v} title={x.l} checked={ans === x.v} onClick={() => setAns(x.v)} />
-            ))}
-          </ChoiceRows>
-        </div>
-      ) : null}
+      {askRun ? <RunQuestion ans={ans} setAns={setAns} rf={rf} setRf={setRf} /> : null}
       {ladder ? (
         <small className="fhint">
           A run/walk session: your stage says what to do, and you move on when you choose.
@@ -662,6 +659,57 @@ export function SessionEditor({
           />
         </div>
       )}
+    </>
+  );
+}
+/**
+ * The running question (running batch 2, R9), asked once when running is added, with its one follow-up for "30
+ * minutes or more" (C9, owner 19 Dec: "Running regularly for"). As choices in a sheet (the session editor), or as two
+ * rows on a page (set-up's Suggest a week, the approved mockup, screen 6). Nothing picked until picked.
+ */
+export function RunQuestion(p: {
+  ans: RunAnswer | null;
+  setAns: (a: RunAnswer) => void;
+  rf: RunFor | null;
+  setRf: (v: RunFor) => void;
+  /** Rows that open their lists, for a page. */
+  rows?: boolean;
+}): ReactNode {
+  if (p.rows)
+    return (
+      <>
+        <ChoiceField
+          label="How long can you run without stopping?"
+          note="At a pace where you could chat."
+          items={RUN_ANSWERS}
+          value={p.ans ?? ('' as RunAnswer)}
+          onChange={p.setAns}
+        />
+        {p.ans === '30' ? (
+          <ChoiceField label={RUN_FOR_QUESTION} items={RUN_FOR} value={p.rf ?? ('' as RunFor)} onChange={p.setRf} />
+        ) : null}
+      </>
+    );
+  return (
+    <>
+      <div className="f">
+        <span aria-hidden="true">{RUN_QUESTION}</span>
+        <ChoiceRows label={RUN_QUESTION}>
+          {RUN_ANSWERS.map((x) => (
+            <RowBtn key={x.v} title={x.l} checked={p.ans === x.v} onClick={() => p.setAns(x.v)} />
+          ))}
+        </ChoiceRows>
+      </div>
+      {p.ans === '30' ? (
+        <div className="f">
+          <span aria-hidden="true">{RUN_FOR_QUESTION}</span>
+          <ChoiceRows label={RUN_FOR_QUESTION}>
+            {RUN_FOR.map((x) => (
+              <RowBtn key={x.v} title={x.l} checked={p.rf === x.v} onClick={() => p.setRf(x.v)} />
+            ))}
+          </ChoiceRows>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -759,7 +807,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
       A.saveCardioPlan(x.plan, curX ? 'Session saved' : 'Session added');
       return;
     }
-    const r = setFixed(withRunAnswer(p, got.ans, today()), got.s);
+    const r = setFixed(withRunAnswer(p, got.ans, today(), got.rf), got.s);
     if (!r.ok) {
       fail(r.reason === 'too-many' ? 'Up to seven sessions a week.' : 'Check the session.');
       return;

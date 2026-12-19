@@ -22,8 +22,8 @@ import {
   setExtra,
   setFixed,
 } from '../../../shared/model/cardio.ts';
-import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
-import { type RunAnswer, stageFor } from '../../../shared/model/runwalk.ts';
+import { RunQuestion, SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
+import { type RunAnswer, type RunFor, stageFor } from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
 import type { Equip } from '../../../shared/model/library.ts';
@@ -281,8 +281,14 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             <OwnCardioList
               list={d.cardioList ?? []}
               extra={d.cardioExtra ?? []}
-              set={(cardioList, cardioExtra, a) =>
-                set({ ...d, cardioList, cardioExtra, ...(a ? { cardioRun: a } : {}) })
+              set={(cardioList, cardioExtra, a, rf) =>
+                set({
+                  ...d,
+                  cardioList,
+                  cardioExtra,
+                  ...(a ? { cardioRun: a } : {}),
+                  ...(rf ? { cardioRunFor: rf } : {}),
+                })
               }
               ans={d.cardioRun ?? null}
             />
@@ -316,6 +322,16 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                   })}
                 </div>
               </div>
+              {/* C9: the running question, when Run is picked (Fable's finding 3). */}
+              {d.cardioActs?.includes('run') ? (
+                <RunQuestion
+                  rows
+                  ans={d.cardioRun ?? null}
+                  setAns={(a) => set({ ...d, cardioRun: a })}
+                  rf={d.cardioRunFor ?? null}
+                  setRf={(v) => set({ ...d, cardioRunFor: v })}
+                />
+              ) : null}
               <ChoiceField
                 label="Sessions a week"
                 items={nums([1, 2, 3, 4, 5])}
@@ -349,8 +365,8 @@ function OwnCardioList({
 }: {
   list: CardioSession[];
   extra: CardioExtra[];
-  /** The list and the walks and Others, with the starting question's answer when it was given just now. */
-  set: (l: CardioSession[], x: CardioExtra[], ans?: RunAnswer) => void;
+  /** The list and the walks and Others, with the starting question's answers when they were given just now. */
+  set: (l: CardioSession[], x: CardioExtra[], ans?: RunAnswer, rf?: RunFor) => void;
   ans?: RunAnswer | null;
 }): ReactNode {
   const id = useId(),
@@ -407,7 +423,7 @@ function OwnCardioList({
       if (!made) return;
       if (cur) next[at.i] = made;
       else next.push(made);
-      set(next, extra, got.ans);
+      set(next, extra, got.ans, got.rf);
       closeSheet();
     },
     setLabel: cur || curX ? 'Done' : 'Add',

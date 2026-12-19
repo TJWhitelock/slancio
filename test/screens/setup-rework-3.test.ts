@@ -30,11 +30,10 @@ const strip = (h: string): string =>
     .replace(/\s+/g, ' ');
 const text = (name: string, props: Record<string, unknown> = {}): string =>
   strip(renderToStaticMarkup(createElement(V[name] as Screen, props)));
-export const src = (p: string): string =>
-  readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
+const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
 
 async function fresh(born = '1996-03'): Promise<void> {
-  useDocs();
+  docs();
   F._resetFlowForTest();
   const run: FirstRun = {
     first: 'Sam',
@@ -52,6 +51,7 @@ async function fresh(born = '1996-03'): Promise<void> {
   };
   expect(await finishFirstRun(run, false, deps)).toBe(true);
 }
+const docs = useDocs;
 const EVERY = [0, 1, 2, 3, 4, 5, 6];
 const run = (id: string, day: number): CardioSession => ({ id, day, act: 'run', type: 'easy', mins: 30 });
 const walk: CardioExtra = { id: 'e1', act: 'walk', type: 'easy', days: EVERY };
@@ -185,5 +185,54 @@ describe('C8: on Today and the cardio plan', () => {
     const d = cardioDraft({ cardioWay: 'own', cardioList: [run('c1', 1)], cardioExtra: [walk, match] });
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(src('app/views/train/Cardio.tsx')).toContain('<ExtraRows p={p} />');
+  });
+});
+
+describe('C9: the running question in Suggest a week', () => {
+  beforeEach(() => fresh());
+  const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
+    cardioDraft({ cardioWay: 'suggest', cardioActs: ['run'], cardioPer: 3, cardioMins: 30, ...p });
+  it('asked when Run is picked, and only then; required', () => {
+    expect(exercise(suggest())).toContain('How long can you run without stopping?');
+    expect(exercise(suggest({ cardioActs: ['cycle'] }))).not.toContain('How long can you run');
+    expect(F.exProblem(suggest())).toBe('Choose how long you can run without stopping');
+    expect(F.exProblem(suggest({ cardioActs: ['cycle'] }))).toBeNull();
+  });
+  it('"30 minutes or more" asks one follow-up: Running regularly for', () => {
+    expect(exercise(suggest({ cardioRun: '20' }))).not.toContain('Running regularly for');
+    const t = exercise(suggest({ cardioRun: '30' }));
+    expect(t).toContain('Running regularly for');
+    expect(F.exProblem(suggest({ cardioRun: '30' }))).toBe('Choose how long you’ve been running regularly');
+    expect(F.exProblem(suggest({ cardioRun: '30', cardioRunFor: '3to12' }))).toBeNull();
+  });
+  it('saves the level and the day; under 30 minutes starts the run/walk ladder; it reads back', () => {
+    expect(F.saveArea('exercise', suggest({ cardioRun: '5' }))).toBeNull();
+    let c = exerciseOf(cfg()).plan?.cardio;
+    expect(c).toMatchObject({ runAns: '5', runLevel: 'new', runFrom: today(), rw: { stage: 5, since: today() } });
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise').cardioRun).toBe('5');
+    expect(F.saveArea('exercise', { ...F.draftOf('exercise'), cardioRun: '30', cardioRunFor: '1y' })).toBeNull();
+    c = exerciseOf(cfg()).plan?.cardio;
+    expect(c?.rw).toBeUndefined();
+    expect(c?.runLevel).toBe('lots');
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise').cardioRunFor).toBe('1y');
+  });
+  it('the editor asks the follow-up too, and hands it back', () => {
+    const pick = { current: (() => ({ ok: false, problem: '' })) as () => unknown };
+    const html = renderToStaticMarkup(
+      createElement(V.SessionEditor as Screen, {
+        taken: new Set(),
+        pick,
+        run: { onLadder: false },
+        start: { id: 'c1', day: 6, act: 'run', type: 'long', km: 10, keep: true },
+      }),
+    );
+    expect(strip(html)).toContain('How long can you run without stopping');
+    expect(strip(html)).not.toContain('Running regularly for');
+  });
+  it('one RunQuestion shared by the editor and set-up', () => {
+    expect(src('app/views/setup/Flow.tsx')).toContain('<RunQuestion');
+    expect(src('app/components/sheets/cardio.tsx')).toContain('<RunQuestion');
   });
 });

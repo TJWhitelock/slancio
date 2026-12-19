@@ -576,6 +576,7 @@ export function CardioPlanPage(): ReactNode {
         {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
         <WeekList sessions={week?.sessions ?? []} />
       </section>
+      {p.rw && p.acts.includes('run') ? <RunWalkSection p={p} save={save} /> : null}
       {cards.length ? (
         <section className="coach" aria-labelledby="cp-cards">
           <h2 className="sect" id="cp-cards">

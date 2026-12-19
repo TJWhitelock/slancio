@@ -191,6 +191,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
     .getByRole('radiogroup', { name: 'How long can you run without stopping, at a pace where you could chat?' })
     .getByRole('radio', { name: '30 minutes or more' })
     .click();
+  // C9: one follow-up for 30 minutes or more.
+  await ss
+    .getByRole('radiogroup', { name: 'Running regularly for' })
+    .getByRole('radio', { name: 'A year or more' })
+    .click();
   await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
   await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Distance' }).click();
   await ss.getByLabel('Distance in km').fill('10');
@@ -657,6 +662,9 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
     .getByRole('radio', { name: 'Suggest a week for me' })
     .click();
   await p2.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
+  // C9: Suggest a week asks the running question when Run is picked.
+  await pickChoice(p2, 'How long can you run without stopping?', '30 minutes or more');
+  await pickChoice(p2, 'Running regularly for', 'A year or more');
   await pickChoice(p2, 'Sessions a week', '3');
   await pickChoice(p2, 'Session length', '30 min');
   await p2.getByRole('button', { name: 'Next', exact: true }).click();
@@ -732,6 +740,11 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   await ss
     .getByRole('radiogroup', { name: 'How long can you run without stopping, at a pace where you could chat?' })
     .getByRole('radio', { name: '30 minutes or more' })
+    .click();
+  // C9: one follow-up for 30 minutes or more.
+  await ss
+    .getByRole('radiogroup', { name: 'Running regularly for' })
+    .getByRole('radio', { name: 'A year or more' })
     .click();
   await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
   await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Distance' }).click();

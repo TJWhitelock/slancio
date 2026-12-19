@@ -5,11 +5,20 @@
 // the person accepts or keeps their own (cardiocards.ts turns clashes into the coach's cards). Cardio is logged by a
 // tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
 // and longest recent session always give the same week, and nothing given is changed.
-import { addD, dayFull, dow, wkStart } from './dates.ts';
+import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
 import { cleanGoal, type Goal, goalRuns, goalWeekAt } from './goalplan.ts';
-import { blockText, cleanRunWalk, type RunAnswer, type RunWalk, stageFor, stageMins, stageName } from './runwalk.ts';
+import {
+  blockText,
+  cleanRunWalk,
+  type RunAnswer,
+  type RunFor,
+  type RunWalk,
+  stageFor,
+  stageMins,
+  stageName,
+} from './runwalk.ts';
 
 export type Activity = 'run' | 'cycle' | 'swim' | 'row' | 'class' | 'walk' | 'other';
 /** C8 (Fable's D4, M6): a walk, or something else ("Football"), kept outside the fixed list and its limits. */
@@ -164,7 +173,23 @@ export interface CardioPlan {
   goal?: Goal;
   /** C8: walks and Others, outside the fixed list (at most ten). */
   extra?: CardioExtra[];
+  /** C9 (R9): the running level from the answers, and the day it was given (New: no hard session for six weeks). */
+  runLevel?: RunLevel;
+  runFrom?: string;
 }
+/** C9 (R9): New (on the ladder, or under 3 months of regular running), Some (3 to 12 months), Lots (a year or more). */
+export type RunLevel = 'new' | 'some' | 'lots';
+/** EX: no hard session in a new runner's first six weeks. */
+export const NEW_NO_HARD_DAYS = 42;
+/** The level the answers give: any answer under 30 minutes is New; 30 or more goes by the follow-up (null until it's
+ *  answered). */
+export function runLevelFor(ans: RunAnswer, rf?: RunFor | null): RunLevel | null {
+  if (stageFor(ans) != null) return 'new';
+  return rf === 'lt3' ? 'new' : rf === '3to12' ? 'some' : rf === '1y' ? 'lots' : null;
+}
+/** The follow-up answer a stored level stands for (for "30 minutes or more"). */
+export const runForOf = (l: RunLevel | undefined): RunFor | null =>
+  l === 'new' ? 'lt3' : l === 'some' ? '3to12' : l === 'lots' ? '1y' : null;
 export const MAX_FIXED = 7;
 /** A new plan: running, three sessions a week, nothing fixed, a 30-minute easy session and a 45-minute long one. */
 export function defaultCardio(today: string): CardioPlan {
@@ -440,13 +465,19 @@ export function weekPlan(input: WeekInput): CardioWeek {
   const week: CardioSession[] = [...locked, ...fixed.map((s) => ({ ...s }))];
   const rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
-  const act = primary(plan);
+  const act = primary(plan),
+    // C9 (R11, EX): on the run/walk start every suggested run is a run/walk session, with no long run and no hard
+    // session; a new runner has no hard session for the first six weeks. Only for a week with runs.
+    runs = plan.acts.includes('run'),
+    onLadder = runs && !!plan.rw,
+    newRunner = runs && plan.runLevel === 'new' && !!plan.runFrom && diffD(monday, plan.runFrom) < NEW_NO_HARD_DAYS;
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
-    const budget = hardBudget(n),
+    const budget = onLadder || newRunner ? 0 : hardBudget(n),
       fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
-    if (free > 0 && n >= 2 && !week.some((s) => s.act !== 'class' && s.type === 'long')) slots.push('long');
+    if (free > 0 && n >= 2 && !(onLadder && act === 'run') && !week.some((s) => s.act !== 'class' && s.type === 'long'))
+      slots.push('long');
     for (let h = fixedHard; h < budget && slots.length < free; h++) slots.push(h === 0 ? 'hard1' : 'hard2');
     while (slots.length < free) slots.push('easy');
     let easyNo = 0;
@@ -482,6 +513,10 @@ export function weekPlan(input: WeekInput): CardioWeek {
         delete s.fmt;
       }
       if (s.type === 'easy') easyNo++;
+      if (onLadder && s.act === 'run') {
+        s.type = 'easy';
+        s.rw = true;
+      }
       week.push(s);
       free--;
     }
@@ -921,10 +956,33 @@ export function removeFixed(plan: CardioPlan, id: string): CardioPlan | null {
   return out;
 }
 /** The plan with the starting question's answer (running batch 2): a ladder answer puts it on that stage from today. */
-export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: string): CardioPlan {
+export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: string, rf?: RunFor | null): CardioPlan {
   if (!ans || p.runAns) return p;
-  const st = stageFor(ans);
-  return { ...p, runAns: ans, ...(st != null && !p.rw ? { rw: { stage: st, since: t } } : {}) };
+  const st = stageFor(ans),
+    lvl = runLevelFor(ans, rf);
+  return {
+    ...p,
+    runAns: ans,
+    ...(lvl ? { runLevel: lvl, runFrom: t } : {}),
+    ...(st != null && !p.rw ? { rw: { stage: st, since: t } } : {}),
+  };
+}
+/**
+ * C9: the running answers as given in set-up's Suggest a week (they replace any before): the level and the day, and
+ * the run/walk ladder for an answer under 30 minutes (none for 30 or more). The same answers keep the day first given
+ * and the stage reached.
+ */
+export function setRunAnswer(p: CardioPlan, ans: RunAnswer, rf: RunFor | null | undefined, t: string): CardioPlan {
+  const lvl = runLevelFor(ans, rf),
+    st = stageFor(ans),
+    same = p.runAns === ans && (p.runLevel ?? null) === lvl,
+    { rw: _r, runLevel: _l, runFrom: _f, ...rest } = structuredClone(p);
+  return {
+    ...rest,
+    runAns: ans,
+    ...(lvl ? { runLevel: lvl, runFrom: same && p.runFrom ? p.runFrom : t } : {}),
+    ...(st != null ? { rw: same && p.rw ? structuredClone(p.rw) : { stage: st, since: t } } : {}),
+  };
 }
 /** The next free id for a walk or an Other (C8): "e1", "e2"… */
 export const nextExtraSessionId = (plan: CardioPlan): string =>
@@ -961,8 +1019,9 @@ export function removeExtra(plan: CardioPlan, id: string): CardioPlan | null {
 /** Your own week to a suggested one (running batch 1): set-day sessions stay as fixed ones (a habit is still a
  *  habit), any-day ones go (the suggestions take their place), and "keep the same" goes with the list. */
 export function toSuggested(plan: CardioPlan): CardioPlan {
-  // The starting question's answer stays (asked once; review of batch 2), the ladder goes with the run/walk sessions.
-  const { own: _o, shorter: _s, grown: _g, rw: _r, goal: _go, ...rest } = structuredClone(plan),
+  // The starting question's answer stays (asked once; review of batch 2), and the ladder too: a suggested week's runs
+  // follow it (C9).
+  const { own: _o, shorter: _s, grown: _g, goal: _go, ...rest } = structuredClone(plan),
     fixed = rest.fixed.filter((x) => !x.any && !x.rw).map(({ keep: _k, ...x }) => x);
   return { ...rest, fixed, perWeek: Math.max(rest.perWeek, fixed.length, 1) };
 }
@@ -1215,6 +1274,8 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   const rw = cleanRunWalk(r.rw);
   if (rw) out.rw = rw;
   if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
+  if (r.runLevel === 'new' || r.runLevel === 'some' || r.runLevel === 'lots') out.runLevel = r.runLevel;
+  if (isDate(r.runFrom)) out.runFrom = r.runFrom;
   const goal = cleanGoal(r.goal);
   if (goal) out.goal = goal;
   const extra: CardioExtra[] = [];

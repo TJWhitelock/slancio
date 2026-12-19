@@ -72,16 +72,20 @@ import { today as todayNow } from '../../shared/model/dates.ts';
 import {
   type Activity,
   type CardioExtra,
+  type CardioPlan,
   type CardioSession,
   cleanExtra,
   cleanSession,
   defaultCardio,
   extraSessions,
   MAX_EXTRA_SESSIONS,
+  runForOf,
+  runLevelFor,
+  setRunAnswer,
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
-import { RUN_ANSWERS, type RunAnswer } from '../../shared/model/runwalk.ts';
+import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
@@ -270,6 +274,8 @@ export interface ExDraft {
   cardioList?: CardioSession[];
   /** Running batch 2: the answer to "How long can you run without stopping?", asked once when running is added. */
   cardioRun?: RunAnswer | null;
+  /** C9: the follow-up for "30 minutes or more" ("Running regularly for"). */
+  cardioRunFor?: RunFor | null;
   cardioActs?: Activity[];
   cardioPer?: number | null;
   /** A usual session's minutes (18 Dec: asked in set-up, as Gym asks its length). */
@@ -458,6 +464,7 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioWay: cardio.own ? ('own' as const) : ('suggest' as const),
             cardioList: cardio.own ? structuredClone(cardio.fixed) : [],
             cardioRun: cardio.runAns ?? null,
+            ...(cardio.runAns === '30' && runForOf(cardio.runLevel) ? { cardioRunFor: runForOf(cardio.runLevel) } : {}),
             cardioActs: cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
             cardioPer: cardio.perWeek <= 5 ? cardio.perWeek : null,
             cardioMins: (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
@@ -588,6 +595,14 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
             cardioRun: oneOf(
               o.cardioRun,
               RUN_ANSWERS.map((r) => r.v),
+            ),
+          }),
+      ...(o.cardioRunFor === undefined
+        ? {}
+        : {
+            cardioRunFor: oneOf(
+              o.cardioRunFor,
+              RUN_FOR.map((r) => r.v),
             ),
           }),
       cardioActs: [...new Set(acts)],
@@ -745,6 +760,11 @@ export function exProblem(d: ExDraft): string | null {
     if (!d.cardioWay) return 'Choose how to plan your cardio';
     if (d.cardioWay === 'own') return d.cardioList?.length || d.cardioExtra?.length ? null : 'Add a cardio session';
     if (!d.cardioActs?.length) return 'Choose at least one kind of cardio';
+    // C9: the running question, when Run is picked.
+    if (d.cardioActs.includes('run')) {
+      if (!d.cardioRun) return 'Choose how long you can run without stopping';
+      if (d.cardioRun === '30' && !d.cardioRunFor) return 'Choose how long you’ve been running regularly';
+    }
     if (!d.cardioPer) return 'Choose cardio sessions a week';
     if (!d.cardioMins) return 'Choose a session length';
   }
@@ -877,6 +897,9 @@ function saveExercise(d: ExDraft): Outcome {
       const { extra: _e, ...rest } = c as T & { extra?: CardioExtra[] };
       return { ...(rest as T), ...(extra.length ? { extra: structuredClone(extra) } : {}) };
     };
+  // C9: with Run picked, the running answers as given (the level, the day, and the ladder under 30 minutes).
+  const withRun = (c: CardioPlan): CardioPlan =>
+    d.cardioActs?.includes('run') && d.cardioRun ? setRunAnswer(c, d.cardioRun, d.cardioRunFor, t) : c;
   const ownList =
     d.cardio === 'yes' && d.cardioWay === 'own' && (d.cardioList?.length || extra.length) ? (d.cardioList ?? []) : null;
   const want =
@@ -890,6 +913,9 @@ function saveExercise(d: ExDraft): Outcome {
       (cur.runAns ?? null) === (d.cardioRun ?? null) &&
       sameExtra(cur)
     : !!want &&
+      (!want.acts.includes('run') ||
+        ((cur?.runAns ?? null) === (d.cardioRun ?? null) &&
+          (cur?.runLevel ?? null) === (d.cardioRun ? runLevelFor(d.cardioRun, d.cardioRunFor) : null))) &&
       !!cur &&
       !cur.own &&
       cur.perWeek === want.perWeek &&
@@ -902,7 +928,7 @@ function saveExercise(d: ExDraft): Outcome {
     : ownList
       ? exCh.saveCardio(
           withExtra({
-            ...withRunAnswer(from, d.cardioRun ?? undefined, t),
+            ...withRunAnswer(from, d.cardioRun ?? undefined, t, d.cardioRunFor),
             own: true as const,
             fixed: structuredClone(ownList),
             perWeek: Math.max(1, ownList.length),
@@ -913,7 +939,7 @@ function saveExercise(d: ExDraft): Outcome {
       : want
         ? // The long session is never shorter than a usual one.
           exCh.saveCardio(
-            withExtra({ ...toSuggested(from), ...want, longMins: Math.max(from.longMins, want.easyMins) }),
+            withRun(withExtra({ ...toSuggested(from), ...want, longMins: Math.max(from.longMins, want.easyMins) })),
             t,
           )
         : cur
