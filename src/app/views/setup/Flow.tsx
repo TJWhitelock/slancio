@@ -33,7 +33,7 @@ import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../..
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
-import { RadioGrid, Input } from '../../components/ui.tsx';
+import { ChoiceRows, Input, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import {
   BornField,
   ChoiceField,
@@ -132,7 +132,10 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
     cardioOn = d.cardio === 'yes',
     // At 65 and over (from the birth date) Some and Lots are built gentler: the row says so, only then (D9).
     age = ageNow(),
-    older = age != null && age >= OLDER;
+    older = age != null && age >= OLDER,
+    // C6: worked out on every look, so a fixed session added below places the gym days again.
+    pl = F.gymPlacement(d),
+    offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer);
   return (
     <>
       <Grp>
@@ -213,14 +216,37 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             onChange={(v) => set({ ...d, aim: v as NonNullable<F.ExDraft['aim']> })}
           />
           {d.lifts && d.place && d.level && d.aim ? (
-            <SplitField a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
+            <SplitField
+              a={F.trainerOf(d)}
+              options={choices}
+              value={d.split}
+              onPick={(v) => set({ ...d, split: v, gymOffer: null })}
+            />
           ) : null}
-          {d.lifts && d.split ? (
+          {/* C6: nothing fits round a fixed long or hard session: the layouts as equal rows, none picked. */}
+          {offering && pl ? (
+            <div className="f gymoffers">
+              <p className="m0 muted">{pl.offerNote}</p>
+              <ChoiceRows label="Ways to fit your gym days">
+                {pl.offers.map((o) => (
+                  <RowBtn
+                    key={o.key}
+                    title={o.title}
+                    meta={o.line}
+                    checked={d.gymOffer?.pick === o.key}
+                    onClick={() => set(F.pickOffer(d, o))}
+                  />
+                ))}
+              </ChoiceRows>
+            </div>
+          ) : null}
+          {d.lifts && d.split && (!offering || d.gymOffer) ? (
             <GymDays
               label="Gym days"
               days={F.gymDaysOf(d)}
               n={d.lifts}
               words={F.gymWords(d)}
+              {...(pl?.reason || pl?.note ? { hint: pl.reason ?? pl.note ?? '' } : {})}
               onChange={(v) => set({ ...d, gymDays: v })}
             />
           ) : null}

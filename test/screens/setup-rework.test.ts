@@ -351,3 +351,71 @@ describe('C5: one place for gym days', () => {
     expect(html).not.toContain('Gym');
   });
 });
+
+describe('C6: gym days placed round a fixed long or hard session', () => {
+  beforeEach(() => fresh());
+  const TEN = { id: 'c1', day: 6, act: 'run' as const, type: 'long' as const, km: 10, keep: true as const };
+  const withRun = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
+    gymDraft({
+      place: 'gym',
+      level: 'some',
+      aim: 'general',
+      split: 'ppl3',
+      cardio: 'yes',
+      cardioWay: 'own',
+      cardioList: [TEN],
+      ...p,
+    });
+  it('turns Push, pull, legs round a Saturday long run, and says so on the row', () => {
+    const d = withRun();
+    expect(F.gymDaysOf(d)).toEqual([3, 5, 1]);
+    const t = exercise(d);
+    expect(t).toContain('Legs moved to Monday: long run on Saturday');
+    // Before the run is added: the usual days, no line.
+    expect(F.gymDaysOf(withRun({ cardioList: [] }))).toEqual([1, 3, 5]);
+  });
+  it('the owner’s Mon, Fri and Sat: Legs Monday, Push Friday, Pull Saturday', async () => {
+    const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
+    const d = withRun({ gymDays: [1, 5, 6] });
+    expect(F.gymDaysOf(d)).toEqual([5, 6, 1]);
+    expect(F.gymWords(d)).toEqual(['Push', 'Pull', 'Legs']);
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([5, 6, 1]);
+  });
+  it('Full body 3 and a Saturday 10 km: three equal offers, none picked; no pick keeps the split with its note', async () => {
+    const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
+    const d = withRun({ split: 'fb3' });
+    const pl = F.gymPlacement(d);
+    expect(pl?.fits).toBe(false);
+    expect(pl?.offers.map((o) => o.title)).toEqual(['Push, pull, legs', 'Full body', 'Full body 2 days']);
+    F.keepDraft('exercise', d);
+    const t = text('SetupFlow', { view: 'exercise' });
+    expect(t).toContain('Three full-body days leave no clear day before your long run.');
+    expect(t).toContain('Push, pull, legs Mon, Wed, Fri · legs on Monday');
+    expect(t).toContain('Full body Sun, Tue, Thu · Sunday follows the long run');
+    expect(t).toContain('Full body 2 days Mon and Thu');
+    const offers = renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' })).split(
+      'Ways to fit your gym days',
+    )[1];
+    expect(offers?.split('</div>')[0]).toContain('aria-checked="false"');
+    expect(offers?.split('</div>')[0]).not.toContain('aria-checked="true"');
+    // While nothing is picked the day chips wait: the offers come first (the mockup).
+    expect(t).not.toContain('Gym days');
+    expect(F.exProblem(d)).toBeNull();
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split).toMatchObject({ id: 'fb3', weekdays: [1, 3, 5] });
+  });
+  it('picking Push, pull, legs puts legs on Monday, and the offers stay to change', async () => {
+    const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
+    const d = withRun({ split: 'fb3' });
+    const ppl = F.gymPlacement(d)?.offers[0];
+    if (!ppl) throw new Error('no offer');
+    const picked = F.pickOffer(d, ppl);
+    expect(picked).toMatchObject({ split: 'ppl3', lifts: 3, gymDays: [3, 5, 1] });
+    expect(F.gymPlacement(picked)?.offers).toHaveLength(3);
+    const two = F.pickOffer(picked, F.gymPlacement(picked)?.offers[2] as never);
+    expect(two).toMatchObject({ split: 'fb2', lifts: 2, gymDays: [1, 4], gymOffer: { was: 'fb3', lifts: 3 } });
+    expect(F.saveArea('exercise', picked)).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split).toMatchObject({ id: 'ppl3', weekdays: [3, 5, 1] });
+  });
+});

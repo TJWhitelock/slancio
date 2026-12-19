@@ -146,6 +146,17 @@ const HEAVY_LEGS = new Set([
 ]);
 /** Whether a session has heavy lower-body work: a squat, hinge, leg press or lunge pattern. */
 export const heavyLegs = (items: readonly { id: string }[]): boolean => items.some((e) => HEAVY_LEGS.has(e.id));
+/** For each of `n` days in session order, whether its session can be a heavy legs one (C6, shared with legsDays). With
+ *  fewer sessions than days (Full body 3), the sessions take turns, so over enough weeks each day takes every session
+ *  the rotation brings to it, and a day counts when any of them is. */
+export function legsPositions(sessions: readonly (readonly { id: string }[])[], n: number): boolean[] {
+  const k = sessions.length;
+  if (!k) return Array.from({ length: n }, () => false);
+  return Array.from({ length: n }, (_, i) => {
+    for (let w = 0; w < k; w++) if (heavyLegs(sessions[(w * n + i) % k] ?? [])) return true;
+    return false;
+  });
+}
 
 /* ---------- how each exercise is prescribed ---------- */
 /** An exercise's job in the session: the main lift (first, heaviest), a muscle-building lift, or an accessory. */

@@ -28,7 +28,7 @@ import {
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, Level, Place } from './library.ts';
-import { type Aim, buildSplit, heavyLegs, liftLevel, type SplitKey, SPLITS, splitForDays } from './splits.ts';
+import { type Aim, buildSplit, legsPositions, liftLevel, type SplitKey, SPLITS, splitForDays } from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
 export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
@@ -215,16 +215,9 @@ export function legsDays(plan: ExercisePlan | null): LegsDay[] {
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
   if (!sessions.length) return [];
-  const n = sessions.length,
-    days = s.weekdays,
-    out: LegsDay[] = [];
-  days.forEach((day, i) => {
-    // Over enough weeks each position takes every session that the rotation brings to it.
-    const can = new Set<number>();
-    for (let w = 0; w < n; w++) can.add((w * days.length + i) % n);
-    if ([...can].some((k) => heavyLegs(sessions[k] ?? []))) out.push({ day });
-  });
-  return out;
+  // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).
+  const legs = legsPositions(sessions, s.weekdays.length);
+  return s.weekdays.filter((_, i) => legs[i]).map((day) => ({ day }));
 }
 /** The cardio plan on its calendar: with a gym split, the split's start and easier-week cadence, so the gym and
  *  cardio share one set of easier weeks (r1 #9). */

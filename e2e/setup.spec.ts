@@ -700,3 +700,65 @@ test('gym-day chips at 320px with large text: each 44px or more, nothing spills 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await ctx.close();
 });
+
+test('gym days round a Saturday long run (C6): Full body 3 gets three equal offers, none picked; Push, pull, legs puts legs on Monday', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'gymfit@example.com');
+  await shellFirstRun(page, { areas: ['Exercise'], flow: 'stay' });
+  const what = page.getByRole('group', { name: 'What do you want to plan?' });
+  await what.getByRole('button', { name: 'Gym' }).click();
+  await pickChoice(page, 'Workouts a week', '3');
+  await pickChoice(page, 'Where', 'Gym');
+  await pickChoice(page, 'Experience', 'Some');
+  await pickChoice(page, 'Aim', 'General fitness');
+  await pickSplit(page, /^Full body, 3 days/);
+  await expect(page.getByRole('group', { name: 'Gym days' }).getByRole('button', { pressed: true })).toHaveText([
+    'MonFull',
+    'WedFull',
+    'FriFull',
+  ]);
+  // A 10 km long run every Saturday, in your own week, below.
+  await what.getByRole('button', { name: 'Cardio' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'How you’ll plan it' })
+    .getByRole('radio', { name: 'My own week' })
+    .click();
+  await page.getByRole('button', { name: '+ Add a session' }).click();
+  const ss = page.locator('#sheet');
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).click();
+  await ss
+    .getByRole('radiogroup', { name: 'How long can you run without stopping, at a pace where you could chat?' })
+    .getByRole('radio', { name: '30 minutes or more' })
+    .click();
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
+  await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Distance' }).click();
+  await ss.getByLabel('Distance in km').fill('10');
+  await ss.getByRole('radiogroup', { name: 'How it’s done' }).getByRole('radio', { name: 'Long' }).click();
+  await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Keep the same' }).click();
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+  // Up above, the Gym rows place themselves again: nothing fits, so three equal rows, none picked.
+  await expect(page.getByText('Three full-body days leave no clear day before your long run.')).toBeVisible();
+  const offers = page.getByRole('radiogroup', { name: 'Ways to fit your gym days' });
+  await expect(offers.getByRole('radio')).toHaveCount(3);
+  for (const r of await offers.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+  await expect(offers.getByRole('radio').nth(0)).toHaveAccessibleName(
+    /^Push, pull, legs ?Mon, Wed, Fri · legs on Monday/,
+  );
+  await expect(offers.getByRole('radio').nth(1)).toHaveAccessibleName(
+    /^Full body ?Sun, Tue, Thu · Sunday follows the long run/,
+  );
+  await expect(offers.getByRole('radio').nth(2)).toHaveAccessibleName(/^Full body 2 days ?Mon and Thu/);
+  await offers.getByRole('radio', { name: /^Push, pull, legs/ }).click();
+  await expect(offers.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Push, pull, legs/);
+  await expect(page.getByRole('button', { name: /^Your workouts/ })).toContainText('Push, pull, legs');
+  const chips = page.getByRole('group', { name: 'Gym days' });
+  await expect(chips.getByRole('button', { name: 'Monday, Legs' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['MonLegs', 'WedPush', 'FriPull']);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
+  await page.context().close();
+});

@@ -11,7 +11,16 @@ import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
 import type { Equip } from '../../shared/model/library.ts';
 import { liftLevel, splitForDays, SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
-import { lengthChoice, shortWord } from '../../shared/model/gymdays.ts';
+import {
+  type GymOffer,
+  keyDays,
+  lengthChoice,
+  nothingFitsOffers,
+  type Placed,
+  placeGym,
+  shortWord,
+  splitLegs,
+} from '../../shared/model/gymdays.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
@@ -588,8 +597,54 @@ export function usualGymDays(d: ExDraft): number[] {
   const k = d.split === 'own' ? splitForDays(d.lifts) : d.split;
   return [...(SPLITS[k]?.weekdays ?? [])].slice(0, d.lifts);
 }
-/** The gym days as they stand (C5): the ones picked, else the usual ones. */
-export const gymDaysOf = (d: ExDraft): number[] => d.gymDays ?? usualGymDays(d);
+/** The fixed key days set-up knows of (C6): your own week's set-day long and hard sessions that load the legs. */
+const draftKeys = (d: ExDraft) => (d.cardio === 'yes' && d.cardioWay === 'own' ? keyDays(d.cardioList ?? []) : []);
+/** Which of a split's days are legs days, built as it would be for these answers. */
+function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
+  const tr = trainerOf(d);
+  return splitLegs(
+    k,
+    { aim: tr.aim, level: liftLevel(tr.level, ageNow()), place: tr.place, ...(tr.equip ? { equip: tr.equip } : {}) },
+    n,
+    own,
+  );
+}
+/** C6: the gym days placed round your own week's fixed long and hard sessions, worked out on every look (so it follows
+ *  a session added below), with the layouts offered when nothing fits. Days the person picked are only turned round.
+ *  Null until a split is picked. */
+export function gymPlacement(d: ExDraft): (Placed & { offers: GymOffer[]; offerNote: string | null }) | null {
+  if (!d.gym || !d.lifts || !d.split) return null;
+  const days = d.gymDays ?? usualGymDays(d),
+    keys = draftKeys(d),
+    k = d.split === 'own' ? ownBase(d) : d.split,
+    p: Placed =
+      days.length === d.lifts
+        ? placeGym(draftLegs(d, k, days.length, d.split === 'own'), days, keys, !!d.gymDays)
+        : { days, fits: true, changed: 'none', soft: [], reason: null, note: null };
+  // Offered only for three days the app laid out (never over days the person chose), or once one was picked.
+  const was = d.gymOffer?.was,
+    wasKey = was === 'own' ? ownBase(d) : was,
+    offerNote = wasKey
+      ? placeGym(draftLegs(d, wasKey, SPLITS[wasKey].days), [...SPLITS[wasKey].weekdays], keys, false).note
+      : p.note,
+    offers =
+      (!p.fits && !d.gymDays && d.lifts === 3) || d.gymOffer
+        ? nothingFitsOffers(keys, (x, n) => draftLegs(d, x, n))
+        : [];
+  return { ...p, offers, offerNote };
+}
+/** The gym days as they stand (C5, C6): placed round the fixed sessions, from the ones picked or the usual ones. */
+export const gymDaysOf = (d: ExDraft): number[] => gymPlacement(d)?.days ?? d.gymDays ?? usualGymDays(d);
+/** A layout offered when nothing fits, picked (C6): its split, days and workouts a week, remembering what it replaced. */
+export function pickOffer(d: ExDraft, o: GymOffer): ExDraft {
+  return {
+    ...d,
+    split: o.split,
+    lifts: o.days.length,
+    gymDays: [...o.days],
+    gymOffer: { pick: o.key, was: d.gymOffer?.was ?? d.split ?? o.split, lifts: d.gymOffer?.lifts ?? d.lifts ?? 3 },
+  };
+}
 /** The short word for the workout on each of the split's days, in session order (Push, Pull, Legs, Full, Upper,
  *  Lower): the sessions come round in turn, so day i has session i of the split (or of the one it starts from). */
 export function gymWords(d: ExDraft): string[] {
