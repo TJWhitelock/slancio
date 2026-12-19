@@ -357,3 +357,42 @@ export function nothingFitsOffers(keys: readonly KeyDay[], legsOf: (k: SplitKey,
     out.push({ key: 'fb2', split: 'fb2', days: two.days, title: 'Full body 2 days', line: listDays(two.days) });
   return out;
 }
+
+/* ---------- C7: the legs clash cards' choices ---------- */
+/** For a legs clash card (C7): the workouts turned round on the days they have so `clear` is no legs day and no rule
+ *  breaks (the fewest soft notes first, then as near the order as it was). Null when no turn does. */
+export function swapFor(
+  legs: readonly boolean[],
+  days: readonly number[],
+  keys: readonly KeyDay[],
+  clear: number,
+): number[] | null {
+  if (days.length !== legs.length || days.length < 2) return null;
+  const ok = rotations(days)
+    .slice(1)
+    .map((r) => judge(legs, r, keys))
+    .filter((j) => !j.hard && !j.legs.includes(clear))
+    .sort((a, b) => a.soft.length - b.soft.length || a.adj - b.adj);
+  return ok[0]?.days ?? null;
+}
+/** For a legs clash card (C7): a day free of the gym that the workout on `from` can move to so `clear` is no legs day
+ *  and every rule holds (no soft note, no legs days in a row): the nearest, the day before first. Null when none. */
+export function moveFor(
+  legs: readonly boolean[],
+  days: readonly number[],
+  keys: readonly KeyDay[],
+  from: number,
+  clear: number,
+): number | null {
+  const i = days.indexOf(from);
+  if (i < 0 || days.length !== legs.length) return null;
+  const free = [0, 1, 2, 3, 4, 5, 6]
+    .filter((d) => !days.includes(d))
+    .sort((a, b) => cyc(a, from) - cyc(b, from) || ((from - a + 7) % 7) - ((from - b + 7) % 7));
+  for (const d of free) {
+    const next = days.map((x, j) => (j === i ? d : x)),
+      j = judge(legs, next, keys);
+    if (!j.hard && !j.soft.length && !j.adj && !j.legs.includes(clear)) return d;
+  }
+  return null;
+}

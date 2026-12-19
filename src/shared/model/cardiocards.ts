@@ -24,10 +24,12 @@ import {
   stepDown,
   distText,
   buildSteps,
+  isHard,
 } from './cardio.ts';
 import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
-import { cardioCalendar, cardioWeek, legsDays } from './exerciseplan.ts';
+import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan.ts';
+import { applyGymDays, keyDays, moveFor, shortWord, swapFor } from './gymdays.ts';
 import type { Cfg } from './types.ts';
 
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
@@ -73,7 +75,7 @@ function acceptWith(id: string, seen: string, change: (c: CardioPlan) => CardioP
   };
 }
 
-/** The words for a clash. */
+/** The words for a back-to-back clash. */
 function words(cl: Clash, s: CardioSession, other: CardioSession | undefined): { title: string; body: string } {
   const name = sessionName(s),
     day = dayFull(s.day),
@@ -96,19 +98,110 @@ function words(cl: Clash, s: CardioSession, other: CardioSession | undefined): {
       body: `${name} ${rel} ${/^[aeiou]/.test(o) ? 'an' : 'a'} ${o} is tough to recover from. ${ask}`.trim(),
     };
   }
-  if (cl.kind === 'before-legs')
-    return {
-      title: `${name} the day before legs`,
-      body: `A hard session the day before heavy legs makes both harder to recover from. ${ask}`.trim(),
+  // Clashes with legs have cards of their own (legsCard).
+  return { title: `${name} on ${day}`, body: ask };
+}
+
+/**
+ * C7 (Fable's D3; owner, 19 Dec): a fixed long or hard session next to legs, or on a legs day. The card offers, as
+ * equal buttons: the workouts turned round on the same days ("Swap workouts: legs Monday, push Friday, pull
+ * Saturday"), then the legs day's workout moved to a free day that keeps every rule, then "Keep it". Never moves or
+ * eases the fixed session. Each accept changes the gym days through applyGymDays (the split and the planner together),
+ * with an Undo putting both back.
+ */
+function legsCard(
+  i: CardioCardInput,
+  plan: ExercisePlan,
+  cardio: CardioPlan,
+  cl: Clash,
+  s: CardioSession,
+): Card | null {
+  const split = plan.split;
+  if (!split) return null;
+  const legs = legsOfPlan(plan),
+    days = split.weekdays,
+    keys = keyDays(cardio.fixed),
+    legsDay = cl.other,
+    clear = cl.kind === 'before-legs' ? (s.day + 1) % 7 : cl.kind === 'after-legs' ? (s.day + 6) % 7 : s.day,
+    swap = swapFor(legs, days, keys, clear),
+    to = moveFor(legs, days, keys, legsDay, clear),
+    what = lower(sessionName(s)),
+    title = s.km && s.act !== 'class' ? `${distText(s.act, s.km)} ${what}` : what,
+    seen = JSON.stringify([days, cardio.fixed]);
+  const accept =
+    (next: number[]) =>
+    (st: State): Accepted | Refused => {
+      const now = loadExercise(st.cfg.exercise).plan;
+      if (!now?.split || !now.cardio || JSON.stringify([now.split.weekdays, now.cardio.fixed]) !== seen) return changed;
+      const r = applyGymDays(st.cfg, next, st.today);
+      if (!r.ok) return changed;
+      const before = st.cfg as Cfg & { history?: unknown };
+      return {
+        ok: true,
+        cfg: r.cfg,
+        store: st.store,
+        undo: {
+          cfg: {
+            exercise: structuredClone(before.exercise ?? null),
+            history: structuredClone(before.history ?? null),
+            schedule: structuredClone(before.schedule),
+          },
+          store: structuredClone(st.store),
+        },
+        touches: { cfg: true, store: false },
+      };
     };
-  if (cl.kind === 'after-legs')
-    return {
-      title: `${name} the day after legs`,
-      body: `Your legs are still tired the day after heavy legs, so ${lower(name)} on ${day} is harder than it needs to be. ${ask}`.trim(),
-    };
+  const W = (k: number): string => {
+    const key = i.cfg.order[k % Math.max(1, i.cfg.order.length)] ?? '';
+    return shortWord(i.cfg.workouts[key]?.name ?? '').toLowerCase();
+  };
+  const swapLabel = swap
+    ? `Swap workouts: ${[...swap]
+        .map((d, k) => ({ d, w: W(k) }))
+        .sort((a, b) => ((a.d + 6) % 7) - ((b.d + 6) % 7))
+        .map((x) => `${x.w} ${dayFull(x.d)}`)
+        .join(', ')}`
+    : '';
+  const moveLabel = to != null ? `Move ${dayFull(legsDay)}’s workout to ${dayFull(to)}` : '';
+  const level = split.level,
+    t =
+      cl.kind === 'after-legs'
+        ? {
+            title: `Legs the day before your ${what}`,
+            body: `${dayFull(legsDay)} is legs and ${dayFull(s.day)} is your ${title}.`,
+          }
+        : cl.kind === 'before-legs'
+          ? {
+              title: `Legs the day after your ${what}`,
+              body: `${dayFull(s.day)} is your ${title} and ${dayFull(legsDay)} is legs, which makes both harder to recover from.`,
+            }
+          : {
+              title: `Legs on the same day as your ${what}`,
+              body: `${dayFull(s.day)} has legs and your ${title}. ${
+                level === 'new'
+                  ? 'Both on one day is not suggested while you’re new to lifting.'
+                  : `If you keep both: ${noun(s)} first, lift later, 6 hours apart.`
+              }`,
+            };
+  const base = {
+    id: `cardio:${cl.kind}:${s.id}`,
+    kind: 'cardio' as const,
+    title: t.title,
+    body: t.body,
+    sig: `${cl.kind}:${s.day}:${s.act}:${s.type}:${s.cls ?? ''}:${days.join('')}:${swap?.join('') ?? ''}:${to ?? ''}`,
+  };
+  if (!swap && to == null) return { ...base, accept: () => changed, note: true };
+  const moved = to != null ? days.map((d) => (d === legsDay ? to : d)) : null;
+  const first = swap
+    ? { label: swapLabel, accept: accept(swap) }
+    : { label: moveLabel, accept: accept(moved as number[]) };
   return {
-    title: `Keep 3 hours between ${lower(name)} and legs`,
-    body: `${name} and heavy legs on ${day} are less than 3 hours apart. A common approach is at least 3 hours apart, or different days.`,
+    ...base,
+    label: first.label,
+    accept: first.accept,
+    done: 'Gym days changed',
+    ...(swap && moved ? { alt: { label: moveLabel, accept: accept(moved), done: 'Gym days changed' } } : {}),
+    keep: 'Keep it',
   };
 }
 
@@ -137,11 +230,20 @@ export function cardioCards(i: CardioCardInput): Card[] {
   for (const cl of clashes(cur.cardio, legsDays(cur.plan))) {
     const s = cur.cardio.fixed.find((x) => x.id === cl.id);
     if (!s) continue;
-    const other = cl.otherId ? cur.cardio.fixed.find((x) => x.id === cl.otherId) : undefined,
+    // C7: a clash with legs is answered on the gym side; the fixed session is the person's and is never moved or eased.
+    if (cl.kind !== 'back-to-back') {
+      const c = legsCard(i, cur.plan, cur.cardio, cl, s);
+      if (c) out.push(c);
+      continue;
+    }
+    // Back to back (owner, 19 Dec): the hard one may move or be eased, its distance kept; a long one never is.
+    const longOne = !isHard(s),
+      other = cl.otherId ? cur.cardio.fixed.find((x) => x.id === cl.otherId) : undefined,
       seen = JSON.stringify(s),
-      w = words(cl, s, other),
-      move = cl.moveTo != null ? acceptWith(s.id, seen, (c) => moveFixed(c, s.id, cl.moveTo as number)) : null,
-      ease = cl.canEase ? acceptWith(s.id, seen, (c) => easeFixed(c, s.id)) : null;
+      w = words(longOne ? { ...cl, moveTo: null, canEase: false } : cl, s, other),
+      move =
+        cl.moveTo != null && !longOne ? acceptWith(s.id, seen, (c) => moveFixed(c, s.id, cl.moveTo as number)) : null,
+      ease = cl.canEase && !longOne ? acceptWith(s.id, seen, (c) => easeFixed(c, s.id)) : null;
     const base = {
       id: `cardio:${cl.kind}:${s.id}`,
       kind: 'cardio' as const,
@@ -149,7 +251,7 @@ export function cardioCards(i: CardioCardInput): Card[] {
       body: w.body,
       sig: `${cl.kind}:${s.day}:${s.act}:${s.type}:${s.cls ?? ''}:${cl.other}:${cl.moveTo ?? ''}`,
     };
-    if (cl.kind === 'too-close' || (!move && !ease)) out.push({ ...base, accept: () => changed, note: true });
+    if (!move && !ease) out.push({ ...base, accept: () => changed, note: true });
     else if (move)
       out.push({
         ...base,

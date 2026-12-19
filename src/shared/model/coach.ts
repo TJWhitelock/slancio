@@ -235,6 +235,8 @@ export interface Undo {
     history?: unknown;
     /** Phase L4's exercise plan (cfg.exercise) as it was, whole; null when there was none. */
     exercise?: unknown;
+    /** C7: the weekly schedule as it was (a gym-days change moves the planner's gym blocks too). */
+    schedule?: Cfg['schedule'];
   };
   store: CoachStore;
 }
@@ -264,8 +266,13 @@ export interface Card {
   /** Phase L4: the accept button's words when they say what it does ("Move to Wed"). */
   label?: string;
   /** Phase L4: a second way to accept ("Make it easy"), with its own words. "Not now" (dismiss) stays the way to keep
-   *  things as they are. */
-  alt?: { label: string; accept: (s: State) => Accepted | Refused };
+   *  things as they are. `done`: what the message says once it is done. */
+  alt?: { label: string; accept: (s: State) => Accepted | Refused; done?: string };
+  /** C7: keeping things as they are is a choice of its own, worded ("Keep it") and shown equal to the others, in place
+   *  of "Not now"; it puts the card off as "Not now" does. */
+  keep?: string;
+  /** What the message says once accepted, when the kind's usual words don't fit ("Gym days changed"). */
+  done?: string;
 }
 export interface CoachInput {
   cfg: Cfg;
@@ -974,6 +981,7 @@ export function undoAccept(s: { cfg: Cfg; store: CoachStore }, undo: Undo): { cf
     if (u.exercise === null) delete cfg.exercise;
     else cfg.exercise = structuredClone(u.exercise);
   }
+  if (u.schedule) cfg.schedule = structuredClone(u.schedule);
   return { cfg, store: structuredClone(undo.store) };
 }
 /** JSON with object keys in a fixed order, so the same value always gives the same text however it was built (as
@@ -1003,5 +1011,6 @@ export function undoKey(cfg: Cfg, store: CoachStore, undo: Undo): string {
     store,
     // Phase L4, last so the earlier parts read as before.
     ...('exercise' in u ? [cfg.exercise ?? null] : []),
+    ...(u.schedule ? [cfg.schedule] : []),
   ]);
 }

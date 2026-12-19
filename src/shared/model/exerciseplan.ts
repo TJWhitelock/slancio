@@ -205,6 +205,12 @@ export function saveCardio(cfg: Cfg, cardio: CardioPlan | null, today: string): 
 /** The heavy legs days of a split: the weekdays whose session can be one with a squat, hinge, leg press or lunge. With
  *  two sessions taking turns over three days (Full body 3), a weekday counts when either session can fall on it. */
 export function legsDays(plan: ExercisePlan | null): LegsDay[] {
+  const s = plan?.split,
+    legs = legsOfPlan(plan);
+  return s ? s.weekdays.filter((_, i) => legs[i]).map((day) => ({ day })) : [];
+}
+/** Which of the split's days, in session order, are heavy legs days (C6, C7: the same rule legsDays reads). */
+export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
   const s = plan?.split;
   if (!s?.weekdays.length) return [];
   let sessions: (readonly { id: string }[])[] = [];
@@ -214,10 +220,8 @@ export function legsDays(plan: ExercisePlan | null): LegsDay[] {
     const b = buildSplit(s.id, { aim: s.aim, level: s.level, place: s.place, ...(s.equip ? { equip: s.equip } : {}) });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
-  if (!sessions.length) return [];
   // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).
-  const legs = legsPositions(sessions, s.weekdays.length);
-  return s.weekdays.filter((_, i) => legs[i]).map((day) => ({ day }));
+  return sessions.length ? legsPositions(sessions, s.weekdays.length) : s.weekdays.map(() => false);
 }
 /** The cardio plan on its calendar: with a gym split, the split's start and easier-week cadence, so the gym and
  *  cardio share one set of easier weeks (r1 #9). */

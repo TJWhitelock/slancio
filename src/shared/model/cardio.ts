@@ -276,7 +276,9 @@ function keyAllowed(
   return true;
 }
 /** The rules a key session on a day breaks, as clashes (for fixed sessions, which are never moved by themselves). */
-export type ClashKind = 'back-to-back' | 'before-legs' | 'after-legs' | 'too-close';
+/** C7: 'legs-same-day' is a legs day on a fixed key day that loads the legs, whatever the times ('too-close', the
+ *  same with both times under 3 hours apart, is no longer made; kept so an older card still reads). */
+export type ClashKind = 'back-to-back' | 'before-legs' | 'after-legs' | 'too-close' | 'legs-same-day';
 export interface Clash {
   kind: ClashKind;
   /** The session to change, and the other session or legs day it clashes with. */
@@ -290,14 +292,6 @@ export interface Clash {
   canEase: boolean;
 }
 
-/** Minutes between two "HH:MM" times, or null. */
-const apart = (a?: string, b?: string): number | null => {
-  const m = (t?: string): number | null =>
-    t && /^\d\d:\d\d$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
-  const x = m(a),
-    y = m(b);
-  return x == null || y == null ? null : Math.abs(x - y);
-};
 /** Hard runs and heavy legs on the same day at least 3 hours apart (research §2.8: more than 2 hours, plus a margin). */
 export const SAME_DAY_GAP_MINS = 180;
 
@@ -775,10 +769,8 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
     if (!s || !isKey(s) || !loadsLegs(s)) continue;
     if (plan.noHardBeforeLegs && legSet.has(next(d))) add(s, 'before-legs', next(d));
     else if (plan.noHardAfterLegs && legSet.has(prev(d))) add(s, 'after-legs', prev(d));
-    else if (legSet.has(d)) {
-      const gap = apart(s.at, legs.find((l) => l.day === d)?.at);
-      if (gap != null && gap < SAME_DAY_GAP_MINS) add(s, 'too-close', d);
-    }
+    // C7 (Fable's D3): legs and a leg-heavy key session on one day, whatever the times.
+    else if (legSet.has(d)) add(s, 'legs-same-day', d);
   }
   return out;
 }
