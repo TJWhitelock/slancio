@@ -149,6 +149,9 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   await expect(app(page).getByRole('button', { name: 'Time and distance: 10 km long run' })).toBeVisible();
   const row = app(page).locator('li.row', { hasText: '10 km long run' });
   await app(page).getByRole('button', { name: 'Time and distance: 10 km long run' }).tap();
+  // Running batch 1: "Done as planned" or "Did part of it" first.
+  await expect(sheet(page).getByRole('button', { name: 'Done as planned' })).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Did part of it' }).tap();
   // Nothing logged yet: the box is empty, the plan's time only a hint.
   await expect(timeField(sheet(page), 'When did you go?', 'Not set')).toBeVisible();
   await expect(sheet(page)).toContainText(/Planned for \d\d:\d\d\. Leave it blank to keep it there\./);
