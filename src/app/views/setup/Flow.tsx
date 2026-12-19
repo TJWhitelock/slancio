@@ -25,7 +25,7 @@ import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import type { Equip } from '../../../shared/model/library.ts';
 import { EQUIPS } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
-import { ChosenSplit, SplitPicker } from './SplitPicker.tsx';
+import { SplitField } from './SplitPicker.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
@@ -125,9 +125,7 @@ const nums = (xs: readonly number[], l: (n: number) => string = String): { v: st
  */
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
   const choices = F.splitChoices(d),
-    // The list shows until a split is tapped, then folds to it; Change opens it again.
-    [listOpen, setListOpen] = useState(!d.split),
-    // A new choice of workouts, place or experience can rule the split out: the list opens again.
+    // A new choice of workouts, place or experience can rule the split out: it's chosen again.
     reset = (p: Partial<F.ExDraft>): F.ExDraft => ({ ...d, ...p, split: d.split === 'own' ? 'own' : null }),
     gymOn = d.gym === true,
     cardioOn = d.cardio === 'yes';
@@ -206,20 +204,10 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             value={d.aim ?? ''}
             onChange={(v) => set({ ...d, aim: v as NonNullable<F.ExDraft['aim']> })}
           />
+          {d.lifts && d.place && d.level && d.aim ? (
+            <SplitField a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
+          ) : null}
         </Grp>
-      ) : null}
-      {gymOn && d.lifts && d.place && d.level && d.aim ? (
-        d.split && !listOpen ? (
-          <ChosenSplit a={F.trainerOf(d)} id={d.split} first={choices[0]} onChange={() => setListOpen(true)} />
-        ) : (
-          <SplitPicker
-            a={F.trainerOf(d)}
-            options={choices}
-            value={d.split}
-            onPick={(v) => set({ ...d, split: v })}
-            onChosen={() => setListOpen(false)}
-          />
-        )
       ) : null}
       {cardioOn ? (
         <Grp title="Cardio" area="move">

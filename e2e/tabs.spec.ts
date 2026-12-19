@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, exerciseSessions, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
+import { addSubject, exerciseSessions, logFood, pickBorn, pickChoice, pickSplit, pickTicks, pickTime } from './pick.ts';
 
 /** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
 function withMacroBy(backup: string, macros: boolean): string {
@@ -471,7 +471,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await pickChoice(page, 'Where', 'Both');
       await pickChoice(page, 'Experience', 'Some');
       await pickChoice(page, 'Aim', 'General fitness');
-      await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
+      await pickSplit(page, /Suggested/);
       await page
         .getByRole('radiogroup', { name: 'How you’ll plan it' })
         .getByRole('radio', { name: 'Suggest a week for me' })

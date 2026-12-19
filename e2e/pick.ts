@@ -106,6 +106,17 @@ export async function pickChoice(page: Page, label: string, option: string | Reg
   await list.getByRole('radio', { name: option, exact: typeof option === 'string' }).click();
   await expect(list).toHaveCount(0);
 }
+/** "Your workouts" in set-up (owner, 19 Dec): the row opens a sheet of choices; a tap picks, Done closes it. */
+export async function pickSplit(page: Page, option: string | RegExp): Promise<void> {
+  await page
+    .getByRole('button', { name: /^Your workouts/ })
+    .first()
+    .click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio', { name: option }).click();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+}
 /** Sets a length of time on its field (owner, 18 Dec: hours and minutes wheels): opens it, taps the hours and the
  *  minutes, and taps Set. */
 export async function pickDuration(page: Page, label: string, h: number, m: number): Promise<void> {

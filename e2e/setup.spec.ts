@@ -129,17 +129,22 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await pickChoice(page, 'Where', 'Home');
   await pickChoice(page, 'Experience', 'New');
   await pickChoice(page, 'Aim', 'Build muscle');
-  // The suggested split for 4 days, new, at home, open as a card; or your own. Once tapped, it folds to one card.
-  const yours = page.getByRole('radiogroup', { name: 'Your workouts' });
+  // Owner, 19 Dec: "Your workouts" is a row like the others; its sheet has the choices, the sets line said once.
+  const field = page.getByRole('button', { name: /^Your workouts/ });
+  await expect(field).toContainText('Choose');
+  await field.click();
+  const yours = page.locator('#sheet').getByRole('radiogroup', { name: 'Your workouts' });
   await expect(yours.getByRole('radio', { name: /^I’ll build my own/ })).toBeVisible();
-  await expect(page.getByText(/^About 6 hard sets for each main muscle a week at your level/)).toBeVisible();
+  await expect(
+    page.locator('#sheet').getByText(/^About 6 hard sets for each main muscle a week at your level/),
+  ).toBeVisible();
   await yours.getByRole('radio', { name: /Suggested/ }).click();
-  await expect(yours).toHaveCount(0);
-  const chosen = page.getByRole('group', { name: 'Your workouts' });
-  await expect(chosen).toContainText('Suggested');
-  await chosen.getByRole('button', { name: 'Change your workouts' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await expect(field).not.toContainText('Choose');
+  await field.click();
   await expect(yours.getByRole('radio', { checked: true })).toHaveAccessibleName(/Suggested/);
-  await yours.getByRole('radio', { checked: true }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
   // Steps moved to Habits and Extra glute work is gone (18 Dec).
   await expect(page.getByRole('radiogroup', { name: 'Track a daily step goal?' })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
@@ -481,8 +486,9 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await pickChoice(page, 'Where', 'Gym');
   await pickChoice(page, 'Experience', 'Some');
   await pickChoice(page, 'Aim', 'Build muscle');
-  // One row per split: how often each muscle is trained and about how long a session is.
-  const yours = page.getByRole('radiogroup', { name: 'Your workouts' });
+  // One choice per split in the sheet: how often each muscle is trained and about how long a session is.
+  await page.getByRole('button', { name: /^Your workouts/ }).click();
+  const yours = page.locator('#sheet').getByRole('radiogroup', { name: 'Your workouts' });
   await expect(yours.getByRole('radio')).toHaveCount(4);
   await expect(yours.getByRole('radio').nth(0)).toHaveAccessibleName(/^Full body, 3 days ?Suggested/);
   await expect(yours.getByRole('radio').nth(1)).toHaveAccessibleName(
@@ -492,17 +498,17 @@ test('the flow offers every split for the days, takes feet and inches, stone and
     /^Push, pull, legs, 3 days ?Each lift once a week/,
   );
   await expect(yours.getByRole('radio').nth(3)).toHaveAccessibleName(/^I’ll build my own/);
-  // Owner, 18 Dec: nothing open at first; the arrow opens a short version and closes it again, one at a time.
+  // Owner, 19 Dec: nothing to expand; "See the workouts" for the one chosen is a step in the sheet.
   await expect(yours).not.toContainText('If you skip a day:');
-  const more = page.getByRole('button', { name: 'Show details, Push, pull, legs, 3 days' });
-  await more.click();
-  await expect(page.locator('#spfacts-ppl3')).toContainText('If you skip a day:');
-  await expect(page.locator('#spfacts-ppl3')).not.toContainText('Room for cardio:');
-  await page.getByRole('button', { name: 'Show details, Full body, 3 days' }).click();
-  await expect(page.locator('#spfacts-ppl3')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Hide details, Full body, 3 days' }).click();
-  await expect(yours).not.toContainText('If you skip a day:');
-  await pick('Your workouts', /^Push, pull, legs/);
+  await yours.getByRole('radio', { name: /^Push, pull, legs/ }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'See the workouts in Push, pull, legs, 3 days' }).click();
+  await expect(page.locator('#sheet')).toContainText('If you skip a day:');
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /Your workouts/ })
+    .click();
+  await expect(yours.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Push, pull, legs/);
+  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
   // Extra glute work was removed (18 Dec).
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
