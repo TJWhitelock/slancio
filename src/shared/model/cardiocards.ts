@@ -5,7 +5,7 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName, diffD, wkStart } from './dates.ts';
-import { buildGoal, fitWords, type Goal, MIN_FROM } from './goalplan.ts';
+import { buildGoal, fitWords, type Goal, goalRuns, legsBefore, MIN_FROM } from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -132,7 +132,7 @@ export function cardioCards(i: CardioCardInput): Card[] {
   const cur = cardioIn(i.cfg);
   if (!cur) return [];
   if (cur.cardio.goal)
-    return goalCards(i, cur.cardio, cur.cardio.goal).filter((c) => i.store.dismissed[c.id] !== c.sig);
+    return goalCards(i, cur.plan, cur.cardio, cur.cardio.goal).filter((c) => i.store.dismissed[c.id] !== c.sig);
   const out: Card[] = [];
   for (const cl of clashes(cur.cardio, legsDays(cur.plan))) {
     const s = cur.cardio.fixed.find((x) => x.id === cl.id);
@@ -327,7 +327,7 @@ function acceptPlan(seen: string, change: (c: CardioPlan) => CardioPlan | null) 
  * pre-plan level, or stop the plan; a new goal starts from Train for something). After two weeks with no run logged,
  * the plan rebuilt from your runs since, from this week, with the date check run again (shown once, as a card).
  */
-function goalCards(i: CardioCardInput, c: CardioPlan, g: Goal): Card[] {
+function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
   const seen = JSON.stringify(c),
     others = c.fixed.filter((x) => x.act !== 'run');
   if (g.date && i.today > g.date) {
@@ -370,8 +370,27 @@ function goalCards(i: CardioCardInput, c: CardioPlan, g: Goal): Card[] {
       },
     ];
   }
+  // Heavy legs the day before the long run, the hard session or the race (#25): a note, as the split's days are yours.
+  const before = legsBefore(
+      g,
+      i.today,
+      legsDays(plan).map((l) => l.day),
+    ),
+    notes: Card[] = before.map((d) => {
+      const r = goalRuns(g, i.today).find((x) => x.day === d),
+        what = r?.kind === 'race' ? 'race' : r?.kind === 'hard' ? 'hard run' : 'long run';
+      return {
+        id: `cardio:goal:legs:${d}`,
+        kind: 'cardio',
+        title: `Legs the day before your ${what}`,
+        body: `Heavy legs on ${dayFull((d + 6) % 7)} slows ${dayFull(d)}’s ${what}. Move legs to another day in Your split, or change the long-run day in Train for something.`,
+        sig: `legs:${d}:${(d + 6) % 7}`,
+        accept: () => changed,
+        note: true,
+      };
+    });
   const runs = i.runs;
-  if (!runs || diffD(i.today, g.start) < 14 || (runs.last && diffD(i.today, runs.last) <= 14)) return [];
+  if (!runs || diffD(i.today, g.start) < 14 || (runs.last && diffD(i.today, runs.last) <= 14)) return notes;
   const from = Math.max(MIN_FROM, runs.longest ?? MIN_FROM),
     next: Goal = { ...g, from, start: wkStart(i.today) },
     b = buildGoal(next),
@@ -384,6 +403,7 @@ function goalCards(i: CardioCardInput, c: CardioPlan, g: Goal): Card[] {
   };
   if (b.fit === 'far')
     return [
+      ...notes,
       {
         ...base,
         body: `No runs logged in the last two weeks. ${fit ?? ''} Open Train for something to choose.`.replace(
@@ -395,6 +415,7 @@ function goalCards(i: CardioCardInput, c: CardioPlan, g: Goal): Card[] {
       },
     ];
   return [
+    ...notes,
     {
       ...base,
       body: `No runs logged in the last two weeks. Rebuilt from this week, your long runs start at ${from} min.${fit ? ` ${fit}` : ''}`,

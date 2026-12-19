@@ -686,7 +686,14 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             key: true,
             desc: g.walk ? `${hm(m)}: run 9 min, walk 1 min, chatty pace` : `${hm(m)}, chatty pace`,
           }
-        : { ...base, type: 'easy', mins: m, hard: false, key: false, desc: `${hm(m)}, chatty pace` };
+        : {
+            ...base,
+            type: 'easy',
+            mins: m,
+            hard: false,
+            key: false,
+            desc: `${hm(m)}, chatty pace${r.pickups ? ', then 3 × 20 s pick-ups' : ''}`,
+          };
     });
   // Your other sessions, placed round the runs as your own week does.
   const others = plan.fixed.filter((s) => s.act !== 'run'),

@@ -331,6 +331,21 @@ function GoalPlanPage({
           Add a ride, swim, row or class
         </button>
       </section>
+      {weeks.some((w) => w.hard) ? null : (
+        <div className="list group">
+          <SwitchRow
+            on={!!g.pickups}
+            title="Pick-ups"
+            flip={() => {
+              const { pickups: _p, ...rest } = g;
+              save(
+                { ...p, goal: g.pickups ? rest : { ...rest, pickups: true } },
+                g.pickups ? 'Pick-ups off' : 'Pick-ups on: 3 short, relaxed bursts after one easy run a week',
+              );
+            }}
+          />
+        </div>
+      )}
       <div className="list group">
         <RowBtn title="Change the plan" chevron haspopup onClick={() => openSheet({ k: 'goal' })} />
         <RowBtn

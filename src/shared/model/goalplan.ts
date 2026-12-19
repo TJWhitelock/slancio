@@ -37,6 +37,8 @@ export interface Goal {
   walk?: true;
   /** Marathon taper: two weeks on request (three by default, Q7). */
   taper2?: true;
+  /** Pick-ups (Q9): in a plan with no hard session, only when you switch them on. */
+  pickups?: true;
 }
 
 /** The long run each plan aims for, and the lower end of its band (§2.6.2; minutes). */
@@ -244,6 +246,8 @@ export interface GoalRun {
   mins?: number;
   km?: number;
   hard?: 'tempo' | 'intervals';
+  /** 3 relaxed pick-ups of about 20 seconds at the end (§2.7): not a hard session. */
+  pickups?: true;
 }
 /** The runs of a week, Monday to Sunday: the long run on its day, easy runs on your other days, the hard session on
  *  the easy day furthest from the long run, the race on race day with nothing after it or the day before. */
@@ -273,7 +277,21 @@ export function goalRuns(g: Goal, date: string): GoalRun[] {
       pick.hard = w.hard;
     }
   }
+  // Pick-ups (§2.15.1 #7, Q9): on one easy run a week, in plans with a hard session or when switched on; never in
+  // the weeks after the race. In race week, on the first easy run.
+  if ((w.hard || g.pickups) && w.kind !== 'after' && w.kind !== 'base') {
+    const easy = out.filter((r) => r.kind === 'easy').sort((a, b) => ord(a.day) - ord(b.day));
+    const pick = w.kind === 'race' ? easy[0] : easy.at(-1);
+    if (pick) pick.pickups = true;
+  }
   return out.sort((a, b) => ord(a.day) - ord(b.day));
+}
+/** Heavy legs the day before the long run, the hard session or the race (#25): the days of those runs. */
+export function legsBefore(g: Goal, date: string, legs: readonly number[]): number[] {
+  const set = new Set(legs);
+  return goalRuns(g, date)
+    .filter((r) => r.kind !== 'easy' && set.has((r.day + 6) % 7))
+    .map((r) => r.day);
 }
 
 /** What the date check says (§2.13), and the choices when it's short (nothing picked). */
@@ -326,5 +344,6 @@ export function cleanGoal(raw: unknown): Goal | undefined {
   if (r.newer === true) out.newer = true;
   if (r.walk === true) out.walk = true;
   if (r.taper2 === true && out.dist === 'marathon') out.taper2 = true;
+  if (r.pickups === true) out.pickups = true;
   return out;
 }

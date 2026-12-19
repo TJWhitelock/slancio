@@ -19,6 +19,7 @@ import {
   type Goal,
   goalRuns,
   goalWeekAt,
+  legsBefore,
   longSteps,
   shorterFit,
 } from '../../src/shared/model/goalplan.ts';
@@ -172,6 +173,29 @@ describe('weeks and runs', () => {
       [addD(MON, 1)]: [{ id: 'g2', act: 'run', mins: 40 }],
     };
     expect(longestBefore(addD(MON, 6), (d) => logs[d])?.by?.run?.mins).toBe(40);
+  });
+});
+
+describe('pick-ups and legs (#20, #25)', () => {
+  it('pick-ups on one easy run a week with a hard session, or when switched on; not in base or after weeks', () => {
+    const g = G({ date: sat(20) }),
+      build = buildGoal(g).weeks.find((w) => w.kind === 'build');
+    expect(goalRuns(g, build?.monday ?? MON).filter((r) => r.pickups)).toHaveLength(1);
+    const walk = { ...g, walk: true as const };
+    expect(goalRuns(walk, build?.monday ?? MON).some((r) => r.pickups)).toBe(false);
+    expect(goalRuns({ ...walk, pickups: true }, build?.monday ?? MON).filter((r) => r.pickups)).toHaveLength(1);
+    expect(goalRuns({ ...walk, pickups: true }, MON).some((r) => r.pickups)).toBe(false); // a base week
+    const plan: CardioPlan = { ...defaultCardio(MON), own: true, fixed: [], goal: { ...walk, pickups: true } };
+    expect(weekPlan({ plan, date: build?.monday ?? MON }).sessions.find((s) => s.desc.includes('pick-ups'))?.desc).toBe(
+      '40 min, chatty pace, then 3 × 20 s pick-ups',
+    );
+  });
+  it('heavy legs the day before the long run or the hard session are named', () => {
+    const g = G({ date: sat(20) }),
+      build = buildGoal(g).weeks.find((w) => w.kind === 'build')?.monday ?? MON;
+    expect(legsBefore(g, build, [5])).toEqual([6]); // Friday legs, Saturday long run
+    expect(legsBefore(g, build, [1])).toEqual([2]); // Monday legs, Tuesday hard run
+    expect(legsBefore(g, build, [3])).toEqual([]); // Wednesday legs, Thursday easy
   });
 });
 

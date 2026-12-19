@@ -70,6 +70,7 @@ export function GoalSheet(): ReactNode {
           ...(newer === 'newer' ? { newer: true as const } : {}),
           ...(choice === 'walk' ? { walk: true as const } : {}),
           ...(dist === 'marathon' && taper2 === 'two' ? { taper2: true as const } : {}),
+          ...(cur?.pickups ? { pickups: true as const } : {}),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
