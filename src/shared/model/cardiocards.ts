@@ -5,7 +5,7 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName, diffD, wkStart } from './dates.ts';
-import { buildGoal, fitWords, type Goal, goalRuns, legsBefore, MIN_FROM } from './goalplan.ts';
+import { buildGoal, finishedFrom, fitWords, type Goal, goalRuns, legsBefore, MIN_FROM } from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -330,7 +330,8 @@ function acceptPlan(seen: string, change: (c: CardioPlan) => CardioPlan | null) 
 function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
   const seen = JSON.stringify(c),
     others = c.fixed.filter((x) => x.act !== 'run');
-  if (g.date && i.today > g.date) {
+  const doneFrom = finishedFrom(g);
+  if (doneFrom && i.today >= doneFrom) {
     const keep = (x: CardioPlan): CardioPlan => {
       const { goal: _g, ...rest } = x;
       let n = others.length;
@@ -401,7 +402,8 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
     title: 'Rebuild your plan?',
     sig: `gap:${runs.last ?? ''}:${wkStart(i.today)}`,
   };
-  if (b.fit === 'far')
+  // Short or far: the choices are in Train for something, so the card points there (review #8).
+  if (b.fit === 'far' || b.fit === 'short')
     return [
       ...notes,
       {

@@ -43,11 +43,11 @@ export function runWalkDays(t: string): string[] {
   }
   return out;
 }
-/** Running batch 2, goal plans: the last day a run was logged (the 60 days before today) and the longest run in
+/** Running batch 2, goal plans: the last day a run was logged (today and the 60 days before) and the longest run in
  *  minutes in the 30 days before today (a race left out). */
 export function runsNow(t: string): { last: string | null; longest: number | null } {
   let last: string | null = null;
-  for (let i = 1; i <= 60 && !last; i++)
+  for (let i = 0; i <= 60 && !last; i++)
     if ((logsOn(addD(t, -i)) ?? []).some((l) => l.act === 'run')) last = addD(t, -i);
   return { last, longest: longestBefore(t, logsOn)?.by?.run?.mins ?? null };
 }

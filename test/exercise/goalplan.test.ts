@@ -18,7 +18,9 @@ import {
   fitWords,
   type Goal,
   goalRuns,
+  finishedFrom,
   goalWeekAt,
+  laterFit,
   legsBefore,
   longSteps,
   shorterFit,
@@ -176,6 +178,47 @@ describe('weeks and runs', () => {
   });
 });
 
+describe('review fixes', () => {
+  it('a later date always builds; a marathon under 10 weeks offers one 10 weeks out at least', () => {
+    const g = G({ dist: 'marathon', from: 150, date: sat(9) });
+    expect(buildGoal(g).fit).toBe('far');
+    const d = laterFit(g);
+    expect(d && d > sat(9)).toBe(true);
+    expect(buildGoal({ ...g, date: d ?? '' }).fit).toMatch(/ok|little/);
+    expect(laterFit(G({ newer: true, date: sat(12) }))).toBeNull();
+  });
+  it('a newer runner’s half with no date isn’t built either, and says why', () => {
+    const g = G({ newer: true }),
+      b = buildGoal(g);
+    expect(b.fit).toBe('far');
+    expect(fitWords(g, b)).toContain('first six months');
+  });
+  it('a Monday race: nothing the Sunday before', () => {
+    const mon = addD(MON, 7 * 9), // Monday of week 10
+      g = G({ dist: '10k', from: 40, days: [1, 3, 0], longDay: 0, date: mon });
+    expect(goalRuns(g, addD(mon, -7)).some((r) => r.day === 0)).toBe(false);
+    expect(goalRuns(g, mon).find((r) => r.kind === 'race')?.day).toBe(1);
+  });
+  it('"What next?" waits for the easy weeks after the race', () => {
+    expect(finishedFrom(G({ dist: 'marathon', date: sat(16) }))).toBe(addD(MON, 7 * 19));
+    expect(finishedFrom(G({ dist: '5k', date: sat(16) }))).toBe(addD(MON, 7 * 16));
+  });
+  it('no date: the easier week counts on from the build weeks since the last one', () => {
+    const g = G({ dist: '10k', from: 30 }),
+      seq = longSteps(30, 65),
+      kinds = Array.from({ length: seq.length + 10 }, (_, k) => goalWeekAt(g, addD(MON, 7 * k))?.kind);
+    let run = 0;
+    for (const k of kinds) {
+      run = k === 'easier' ? 0 : run + 1;
+      expect(run).toBeLessThanOrEqual(4);
+    }
+  });
+  it('stored goals need enough run days and a date within two years', () => {
+    expect(cleanGoal({ ...G(), days: [2, 6] })).toBeUndefined();
+    expect(cleanGoal({ ...G(), date: addD(MON, 900) })?.date).toBeUndefined();
+  });
+});
+
 describe('pick-ups and legs (#20, #25)', () => {
   it('pick-ups on one easy run a week with a hard session, or when switched on; not in base or after weeks', () => {
     const g = G({ date: sat(20) }),
@@ -201,8 +244,8 @@ describe('pick-ups and legs (#20, #25)', () => {
 
 describe('stored', () => {
   it('a goal is made safe', () => {
-    expect(cleanGoal({ dist: 'half', days: [6, 2, 2, 9], longDay: 6, from: 5, start: addD(MON, 2), x: 1 })).toEqual({
-      dist: 'half',
+    expect(cleanGoal({ dist: '10k', days: [6, 2, 2, 9], longDay: 6, from: 5, start: addD(MON, 2), x: 1 })).toEqual({
+      dist: '10k',
       days: [2, 6],
       longDay: 6,
       from: 20,
@@ -236,7 +279,7 @@ describe('the cards', () => {
   it('after race day: "Plan finished. What next?" — keep running at the pre-plan level, or stop the plan', () => {
     const g = G({ date: sat(20) }),
       c = withPlan(plan(g)),
-      t = addD(sat(20), 1),
+      t = finishedFrom(g) ?? '',
       card = cardioCards({ cfg: c, store: emptyStore(), today: t, longest: null })[0];
     expect(card).toMatchObject({ id: 'cardio:goal:done', title: 'Plan finished. What next?', label: 'Keep running' });
     expect(card?.alt?.label).toBe('Stop the plan');
@@ -272,11 +315,21 @@ describe('the cards', () => {
       store: emptyStore(),
       today: t,
       longest: null,
-      runs: { last: addD(t, -20), longest: 45 },
+      runs: { last: addD(t, -20), longest: 90 },
     })[0];
     expect(card).toMatchObject({ id: 'cardio:goal:gap', title: 'Rebuild your plan?', label: 'Rebuild the plan' });
     const r = card?.accept({ cfg: c, store: emptyStore(), today: t, record: (_a, b) => b });
     if (!r?.ok) throw new Error('refused');
-    expect((r.cfg.exercise as { cardio: CardioPlan }).cardio.goal).toMatchObject({ from: 45, start: wkStart(t) });
+    expect((r.cfg.exercise as { cardio: CardioPlan }).cardio.goal).toMatchObject({ from: 90, start: wkStart(t) });
+    // Short now: the choices are in Train for something, so only a note.
+    const short = cardioCards({
+      cfg: c,
+      store: emptyStore(),
+      today: t,
+      longest: null,
+      runs: { last: addD(t, -20), longest: 45 },
+    })[0];
+    expect(short).toMatchObject({ id: 'cardio:goal:gap', note: true });
+    expect(short?.body).toContain('Open Train for something to choose.');
   });
 });

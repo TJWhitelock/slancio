@@ -128,13 +128,40 @@ export const weeksTo = (start: string, date: string): number =>
   Math.floor(diffD(wkStart(date), wkStart(start)) / 7) + 1;
 /** The earliest race day the whole plan fits: the race-day weekday, that many weeks on. */
 export function earliestDate(g: Goal): string {
-  const need = longSteps(g.from, targetOf(g)).length + taperWeeks(g),
+  const need = Math.max(longSteps(g.from, targetOf(g)).length + taperWeeks(g), MIN_WEEKS[g.dist]),
     wd = g.date ? dow(g.date) : g.longDay;
   return addD(wkStart(g.start), (need - 1) * 7 + ((wd + 6) % 7));
 }
+/** The earliest later race day whose plan fits (review: a "later date" must build), or null (a newer runner's half
+ *  or marathon fits no date yet). */
+export function laterFit(g: Goal): string | null {
+  if (!g.date) return null;
+  const d = earliestDate(g),
+    f = buildGoal({ ...g, date: d, walk: undefined }).fit;
+  return d > g.date && (f === 'ok' || f === 'little') ? d : null;
+}
+/** Two years ahead at most (review: a far-off date would build thousands of weeks). */
+export const MAX_AHEAD = 730;
+/** Hours and minutes as the plan says them: "45 min", "1 hour", "1 h 35 min", "2 hours". */
+export const goalHm = (m: number): string =>
+  m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} hour${m === 60 ? '' : 's'}`;
+/** The day the plan asks what next: after race week and its easy weeks (§2.12.2; review). */
+export const finishedFrom = (g: Goal): string | null =>
+  g.date ? addD(wkStart(g.date), 7 * (1 + AFTER[g.dist])) : null;
 
-/** The plan laid out: long runs counted back from race day (taper, peak, steps, then spare weeks as the base). */
+const built = new Map<string, Built>();
+/** The plan laid out: long runs counted back from race day (taper, peak, steps, then spare weeks as the base).
+ *  Kept for the last few goals asked about: every day of a week reads it. */
 export function buildGoal(g: Goal): Built {
+  const key = JSON.stringify(g),
+    hit = built.get(key);
+  if (hit) return hit;
+  const out = layOut(g);
+  if (built.size > 40) built.clear();
+  built.set(key, out);
+  return out;
+}
+function layOut(g: Goal): Built {
   const target = targetOf(g),
     seq = longSteps(g.from, target),
     tw = taperWeeks(g),
@@ -153,10 +180,19 @@ export function buildGoal(g: Goal): Built {
   });
   const e = EASY[g.dist];
   if (!g.date) {
-    // No date: build to the distance, then hold there.
-    const weeks = seq.map((s, i) => wk(i, s.easier ? 'easier' : 'build', s.long, s.easier ? e * 0.7 : e));
-    weeks.push(wk(seq.length, 'hold', Math.max(target, g.from), e));
-    return { weeks, reach: Math.max(target, g.from), fit: 'ok', need: seq.length, spare: 0 };
+    // No date: build to the distance, then hold there (shown as its first week). A newer runner's half or marathon
+    // isn't built, with or without a date (Q8).
+    const weeks = seq.map((s, i) => wk(i, s.easier ? 'easier' : 'build', s.long, s.easier ? e * 0.7 : e)),
+      reach = Math.max(target, g.from),
+      h = holdAt(g, seq, seq.length);
+    weeks.push(wk(seq.length, h.kind, h.long, h.easy));
+    return {
+      weeks,
+      reach,
+      fit: g.newer && target < LOW[g.dist] ? 'far' : 'ok',
+      need: seq.length,
+      spare: 0,
+    };
   }
   const have = weeksTo(start, g.date),
     room = Math.max(0, have - tw);
@@ -176,10 +212,11 @@ export function buildGoal(g: Goal): Built {
             ? 'far'
             : 'short';
   const weeks: GoalWeek[] = [];
-  // Spare weeks first: easy running at your current long run, with the easier week in its place.
+  // Spare weeks first: easy running at your current long run, with the easier week in its place (never the week
+  // before the taper).
   for (let i = 0; i < spare; i++)
     weeks.push(
-      (i + 1) % (CADENCE + 1) === 0
+      (i + 1) % (CADENCE + 1) === 0 && (steps.length || i < spare - 1)
         ? wk(i, 'easier', round5((g.from * 2) / 3), e * 0.7, have)
         : wk(i, 'base', g.from, e, have),
     );
@@ -218,25 +255,28 @@ export function goalWeekAt(g: Goal, date: string): GoalWeek | null {
   const b = buildGoal(g),
     w = b.weeks[i];
   if (w) return w;
-  const e = EASY[g.dist];
   if (!g.date) {
-    // Holding: the target long run, with the easier week in its place.
-    const held = i - b.need,
-      long = Math.max(targetOf(g), g.from);
-    return held % (CADENCE + 1) === CADENCE
-      ? { monday, kind: 'easier', long: round5((long * 2) / 3), easy: Math.max(20, round5(e * 0.7)), no: i + 1 }
-      : {
-          monday,
-          kind: 'hold',
-          long,
-          easy: e,
-          no: i + 1,
-          ...(b.weeks.at(-1)?.hard ? { hard: b.weeks.at(-1)?.hard } : {}),
-        };
+    const h = holdAt(g, longSteps(g.from, targetOf(g)), i),
+      hard = b.weeks.find((x) => x.hard)?.hard ?? (!g.newer && !g.walk && g.days.length >= 3 ? hardOf(g) : undefined);
+    return { monday, ...h, no: i + 1, ...(h.kind === 'hold' && hard ? { hard } : {}) };
   }
   // After the race: short easy runs only (§2.12.2), the marathon's first week from the Thursday.
   const after = i - b.weeks.length;
-  return { monday, kind: 'after', easy: after < AFTER[g.dist] ? 20 : 30, no: i + 1 };
+  return { monday, kind: 'after', easy: after < AFTER[g.dist] ? 20 : EASY[g.dist], no: i + 1 };
+}
+
+const hardOf = (g: Goal): 'tempo' | 'intervals' => (g.dist === '5k' ? 'intervals' : 'tempo');
+/** A no-date plan's week `i` once the steps are done: the target, with an easier week after every four, counted on
+ *  from the build weeks since the last easier one (review #7). */
+function holdAt(g: Goal, seq: readonly Step[], i: number): { kind: 'hold' | 'easier'; long: number; easy: number } {
+  const lastEasy = seq.map((s) => !!s.easier).lastIndexOf(true),
+    since = seq.length - 1 - lastEasy,
+    k = i - seq.length,
+    long = Math.max(targetOf(g), g.from),
+    e = EASY[g.dist];
+  return (since + k) % (CADENCE + 1) === CADENCE
+    ? { kind: 'easier', long: round5((long * 2) / 3), easy: Math.max(20, round5(e * 0.7)) }
+    : { kind: 'hold', long, easy: e };
 }
 
 export interface GoalRun {
@@ -257,10 +297,13 @@ export function goalRuns(g: Goal, date: string): GoalRun[] {
   const days = [...new Set(g.days)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)),
     raceDay = g.date && wkStart(g.date) === w.monday ? dow(g.date) : null,
     ord = (d: number): number => (d + 6) % 7,
-    afterFrom = w.kind === 'after' && g.date && Math.floor(diffD(w.monday, wkStart(g.date)) / 7) === 1 ? 3 : 0;
+    afterFrom = w.kind === 'after' && g.date && Math.floor(diffD(w.monday, wkStart(g.date)) / 7) === 1 ? 3 : 0,
+    // A Monday race: nothing the Sunday before (review #3).
+    mondayRace = !!g.date && dow(g.date) === 1 && wkStart(g.date) === addD(w.monday, 7);
   const out: GoalRun[] = [];
   for (const d of days) {
     if (raceDay != null && ord(d) >= ord(raceDay) - 1) continue;
+    if (mondayRace && d === 0) continue;
     if (w.kind === 'after' && g.dist === 'marathon' && ord(d) < afterFrom) continue;
     if (d === g.longDay && w.long != null) out.push({ day: d, kind: 'long', mins: w.long });
     else out.push({ day: d, kind: 'easy', mins: w.easy });
@@ -296,8 +339,9 @@ export function legsBefore(g: Goal, date: string, legs: readonly number[]): numb
 
 /** What the date check says (§2.13), and the choices when it's short (nothing picked). */
 export function fitWords(g: Goal, b: Built): string | null {
-  const hm = (m: number): string =>
-    m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} hour${m === 60 ? '' : 's'}`;
+  const hm = goalHm;
+  if (b.fit === 'far' && g.newer && targetOf(g) < LOW[g.dist])
+    return `Long runs stay at an hour in your first six months of running, so I can’t build a ${GOAL_WORDS[g.dist].toLowerCase()} plan yet. Here is what I can build.`;
   if (!g.date || b.have == null) return null;
   if (b.fit === 'ok')
     return b.spare
@@ -306,9 +350,7 @@ export function fitWords(g: Goal, b: Built): string | null {
   if (b.fit === 'little') return `Your longest run reaches ${hm(b.reach)} before the taper.`;
   if (b.fit === 'short')
     return `There are ${b.have} weeks to go. Stepping up from your ${hm(g.from)} run gets to about ${hm(b.reach)} by then.`;
-  return g.newer && targetOf(g) < LOW[g.dist]
-    ? `Long runs stay at an hour in your first six months of running, so I can’t build a ${GOAL_WORDS[g.dist].toLowerCase()} plan yet. Here is what I can build.`
-    : `I can’t build a ${GOAL_WORDS[g.dist].toLowerCase()} plan for that date within the app’s limits. Here is what I can build.`;
+  return `I can’t build a ${GOAL_WORDS[g.dist].toLowerCase()} plan for that date within the app’s limits. Here is what I can build.`;
 }
 /** The next shorter distance whose plan fits the same date, if any. */
 export function shorterFit(g: Goal): GoalDist | null {
@@ -340,7 +382,8 @@ export function cleanGoal(raw: unknown): Goal | undefined {
     from: Math.min(240, Math.max(MIN_FROM, Math.round(r.from))),
     start: wkStart(r.start),
   };
-  if (isDate(r.date) && r.date >= out.start) out.date = r.date;
+  if (out.days.length < MIN_RUNS[out.dist]) return undefined;
+  if (isDate(r.date) && r.date >= out.start && r.date <= addD(out.start, MAX_AHEAD + 7)) out.date = r.date;
   if (r.newer === true) out.newer = true;
   if (r.walk === true) out.walk = true;
   if (r.taper2 === true && out.dist === 'marathon') out.taper2 = true;

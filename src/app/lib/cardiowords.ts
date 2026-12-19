@@ -2,6 +2,7 @@
 // one line per activity.
 import { type Activity, type CardioPlan, type CardioSession, sessionName } from '../../shared/model/cardio.ts';
 import { dayFull, hm } from '../../shared/model/dates.ts';
+import { goalHm, type GoalWeek } from '../../shared/model/goalplan.ts';
 import { fmtDist } from './units.ts';
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
@@ -52,7 +53,19 @@ export function activityLine(p: CardioPlan, done?: { n: number; of: number }): s
  * slower for the first 5 minutes", and "Keep walking for a few minutes" after a long run. None for hard sessions (they
  * carry their own steps), classes, or run/walk (its words say it all).
  */
-export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'>): string[] {
+export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?: string; km?: number }): string[] {
+  // Race day (running #27, §2.11): the warm-up and the start, by distance.
+  if (s.id === 'race')
+    return (s.km ?? 0) <= 10
+      ? [
+          'Jog easily for 10 minutes first, with a few short pick-ups.',
+          'Hold back for the first km; build from halfway.',
+        ]
+      : [
+          'A few easy minutes first is enough.',
+          'Start at an effort where you can speak in sentences. If the first few km feel easy, that is right.',
+          'Drink when you’re thirsty. More than that isn’t better.',
+        ];
   if (s.act === 'class' || s.rw || !['easy', 'long', 'recovery'].includes(s.type ?? 'easy')) return [];
   return [
     'You can chat in full sentences.',
@@ -61,4 +74,15 @@ export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'>): string
       ? [s.act === 'run' ? 'Keep walking for a few minutes after.' : 'Spin easily for a few minutes after.']
       : []),
   ];
+}
+
+/** A week of the plan in a few words: "Long run 70 min", "Easier week · long run 45 min", "Race day". */
+export function weekWords(w: GoalWeek): string {
+  if (w.kind === 'race') return 'Race week';
+  if (w.kind === 'after') return 'Easy runs after the race';
+  const long = w.long != null ? `long run ${goalHm(w.long)}` : '';
+  const lead =
+    w.kind === 'easier' ? 'Easier week' : w.kind === 'taper' ? 'Easing off' : w.kind === 'base' ? 'Easy week' : '';
+  const s = [lead, long].filter(Boolean).join(' · ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }

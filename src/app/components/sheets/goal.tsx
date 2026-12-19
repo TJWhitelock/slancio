@@ -4,22 +4,24 @@
 // reaches and four equal choices, nothing picked; far too short, the plan isn't built for that distance and date.
 import { type ReactNode, useState } from 'react';
 import { type CardioPlan, defaultCardio } from '../../../shared/model/cardio.ts';
-import { DN, dayFull, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
+import { addD, DN, dayFull, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
 import {
   buildGoal,
-  earliestDate,
   fitWords,
+  goalHm,
+  laterFit,
+  MAX_AHEAD,
   GOAL_DISTS,
   GOAL_WORDS,
   type Goal,
   type GoalDist,
-  type GoalWeek,
   MIN_FROM,
   MIN_RUNS,
   shorterFit,
 } from '../../../shared/model/goalplan.ts';
 import * as A from '../../lib/actions.ts';
 import { exercisePlan, runsNow } from '../../lib/exercise.ts';
+import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
@@ -27,34 +29,37 @@ import { DayPicker } from '../../views/onboarding/fields.tsx';
 import { SheetPage } from './frame.tsx';
 
 type Choice = 'later' | 'shorter' | 'walk' | 'keep';
-const hm = (m: number): string =>
-  m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
-
-/** A week of the plan in a few words: "Long run 70 min", "Easier week · long run 45 min", "Race day". */
-export function weekWords(w: GoalWeek): string {
-  if (w.kind === 'race') return 'Race week';
-  if (w.kind === 'after') return 'Easy runs after the race';
-  const long = w.long != null ? `long run ${hm(w.long)}` : '';
-  const lead =
-    w.kind === 'easier' ? 'Easier week' : w.kind === 'taper' ? 'Easing off' : w.kind === 'base' ? 'Easy week' : '';
-  const s = [lead, long].filter(Boolean).join(' · ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+const hm = goalHm;
 
 export function GoalSheet(): ReactNode {
   const t = today(),
     base: CardioPlan = exercisePlan().plan?.cardio ?? { ...defaultCardio(t), own: true },
     cur = base.goal,
     logged = runsNow(t).longest,
-    [dist, setDist] = useState<GoalDist | null>(cur?.dist ?? null),
-    [dated, setDated] = useState<'date' | 'none' | null>(cur ? (cur.date ? 'date' : 'none') : null),
-    [date, setDate] = useState(cur?.date ?? ''),
-    [from, setFrom] = useState(cur ? String(cur.from) : logged ? String(logged) : ''),
-    [newer, setNewer] = useState<'newer' | 'longer' | null>(cur ? (cur.newer ? 'newer' : 'longer') : null),
-    [days, setDays] = useState<number[]>(cur?.days ?? []),
-    [longDay, setLongDay] = useState<number | null>(cur?.longDay ?? null),
-    [taper2, setTaper2] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
-    [choice, setChoice] = useState<Choice | null>(cur?.walk ? 'walk' : null);
+    [choice, setChoice] = useState<Choice | null>(cur?.walk ? 'walk' : null),
+    // Any change to the answers clears the choice: it was made for another plan (review #4).
+    reset =
+      <T,>(set: (v: T) => void) =>
+      (v: T): void => {
+        set(v);
+        setChoice(null);
+      },
+    [dist, setDistRaw] = useState<GoalDist | null>(cur?.dist ?? null),
+    [dated, setDatedRaw] = useState<'date' | 'none' | null>(cur ? (cur.date ? 'date' : 'none') : null),
+    [date, setDateRaw] = useState(cur?.date ?? ''),
+    [from, setFromRaw] = useState(cur ? String(cur.from) : logged ? String(logged) : ''),
+    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(cur ? (cur.newer ? 'newer' : 'longer') : null),
+    [days, setDaysRaw] = useState<number[]>(cur?.days ?? []),
+    [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
+    [taper2, setTaper2Raw] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
+    setDist = reset(setDistRaw),
+    setDated = reset(setDatedRaw),
+    setDate = reset(setDateRaw),
+    setFrom = reset(setFromRaw),
+    setNewer = reset(setNewerRaw),
+    setDays = reset(setDaysRaw),
+    setLongDay = reset(setLongDayRaw),
+    setTaper2 = reset(setTaper2Raw);
   const mins = Number(from),
     fromOk = from.trim() !== '' && Number.isFinite(mins) && mins >= MIN_FROM && mins <= 240,
     ld = longDay != null && days.includes(longDay) ? longDay : null,
@@ -68,14 +73,13 @@ export function GoalSheet(): ReactNode {
           from: Math.round(mins),
           start: wkStart(t),
           ...(newer === 'newer' ? { newer: true as const } : {}),
-          ...(choice === 'walk' ? { walk: true as const } : {}),
           ...(dist === 'marathon' && taper2 === 'two' ? { taper2: true as const } : {}),
           ...(cur?.pickups ? { pickups: true as const } : {}),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
     short = built?.fit === 'short' || built?.fit === 'far',
-    later = goal && short ? earliestDate(goal) : null,
+    later = goal && short ? laterFit(goal) : null,
     shorter = goal && short ? shorterFit(goal) : null;
   // What saving builds: the goal with the choice made.
   const final = (): Goal | null => {
@@ -83,7 +87,8 @@ export function GoalSheet(): ReactNode {
     if (!short) return goal;
     if (choice === 'later' && later) return { ...goal, date: later };
     if (choice === 'shorter' && shorter) return { ...goal, dist: shorter };
-    if (built.fit === 'short' && (choice === 'walk' || choice === 'keep')) return goal;
+    if (built.fit === 'short' && choice === 'walk') return { ...goal, walk: true };
+    if (built.fit === 'short' && choice === 'keep') return goal;
     return null;
   };
   const save = (): void => {
@@ -109,7 +114,7 @@ export function GoalSheet(): ReactNode {
     }
     if (dist && days.length < MIN_RUNS[dist]) {
       fail(
-        `A ${GOAL_WORDS[dist].toLowerCase()} plan needs ${MIN_RUNS[dist]} runs a week. With ${days.length}, I can build a 10k plan.`,
+        `A ${GOAL_WORDS[dist].toLowerCase()} plan needs ${MIN_RUNS[dist]} run days a week.${days.length >= MIN_RUNS['10k'] ? ` With ${days.length}, I can build a 10k plan.` : ''}`,
       );
       return;
     }
@@ -148,7 +153,9 @@ export function GoalSheet(): ReactNode {
           onPick={setDated}
         />
       </div>
-      {dated === 'date' ? <DateField label="The date" value={date} onChange={setDate} min={t} /> : null}
+      {dated === 'date' ? (
+        <DateField label="The date" value={date} onChange={setDate} min={t} max={addD(t, MAX_AHEAD)} />
+      ) : null}
       {dated === 'none' ? <small className="fhint">The plan builds to the distance, then holds there.</small> : null}
       <Input
         type="number"
@@ -204,6 +211,9 @@ export function GoalSheet(): ReactNode {
             Your plan
           </h2>
           {fitWords(goal, built) ? <p className="m0">{fitWords(goal, built)}</p> : null}
+          {built.fit === 'far' && !later && !shorter ? (
+            <p className="m0">Choose a date further off, or a shorter goal.</p>
+          ) : null}
           {short ? (
             <ChoiceRows label="Choose one">
               {later ? (

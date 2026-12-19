@@ -37,9 +37,8 @@ import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
-import { activityLine, ownMeta, ownTitle } from '../../lib/cardiowords.ts';
+import { activityLine, ownMeta, ownTitle, weekWords } from '../../lib/cardiowords.ts';
 import { buildGoal, GOAL_WORDS, type Goal, goalWeekAt } from '../../../shared/model/goalplan.ts';
-import { weekWords } from '../../components/sheets/goal.tsx';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
 export { activityLine, ownMeta, ownTitle };

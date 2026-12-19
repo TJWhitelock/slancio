@@ -244,5 +244,9 @@ describe('easy-session lines (#19, #23)', () => {
     expect(easyLines({ act: 'run', type: 'tempo' })).toEqual([]);
     expect(easyLines({ act: 'class', type: 'easy' })).toEqual([]);
     expect(easyLines({ act: 'run', type: 'easy', rw: true })).toEqual([]);
+    expect(easyLines({ id: 'race', act: 'run', type: 'long', km: 5 })[1]).toBe(
+      'Hold back for the first km; build from halfway.',
+    );
+    expect(easyLines({ id: 'race', act: 'run', type: 'long', km: 42.2 })).toHaveLength(3);
   });
 });
