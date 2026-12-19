@@ -178,6 +178,44 @@ export interface CardioPlan {
   runFrom?: string;
   /** C10 (Fable's D7): "Days you can train" for suggestions (absent: all seven). A fixed session's day is always on. */
   days?: number[];
+  /** C11 (Fable's D8): each activity's usual session, by time or by distance ("A run, usually 5 km"), in place of one
+   *  session length for all. An activity without one uses `easyMins`. */
+  usual?: Usual;
+}
+export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
+/** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
+ *  distance, and minutes from the sessions with a time and no distance. */
+export function totalsBy(
+  sessions: readonly Pick<CardioSession, 'act' | 'km' | 'mins'>[],
+): { act: Activity; km: number; mins: number }[] {
+  const out: { act: Activity; km: number; mins: number }[] = [];
+  for (const s of sessions) {
+    let t = out.find((x) => x.act === s.act);
+    if (!t) {
+      t = { act: s.act, km: 0, mins: 0 };
+      out.push(t);
+    }
+    if (s.km) t.km = Math.round((t.km + s.km) * 100) / 100;
+    else if (s.mins) t.mins += s.mins;
+  }
+  return out;
+}
+/** A usual session made safe: one of minutes (5 to 300) or km (0.1 to 100), distance first. */
+export function cleanUsual(raw: unknown): Usual | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>,
+    out: Usual = {};
+  for (const a of ['run', 'cycle', 'swim', 'row'] as const) {
+    const v = r[a];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    const o = v as Record<string, unknown>,
+      km = num(o.km, 0.1, 100),
+      mins = num(o.mins, 5, 300);
+    if (km != null)
+      out[a] = { km: a === 'swim' || a === 'row' ? Math.round(km * 100) / 100 : Math.round(km * 10) / 10 };
+    else if (mins != null) out[a] = { mins: Math.round(mins) };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 /** The days a suggested week can use (C10): the days on, and every set-day fixed session's day. */
 export function daysOn(p: Pick<CardioPlan, 'days' | 'fixed'>): number[] {
@@ -431,17 +469,19 @@ function detail(
     out.desc = `${t} min steady but hard, short phrases only`;
     return out;
   }
-  // Your own week (running batch 1): only what the session says; a session with neither is just a tick.
+  // Your own week (running batch 1): only what the session says; a session with neither is just a tick. C11: a
+  // suggested easy session is the activity's usual one, and the long one never shorter than it.
+  const u = !fixed && isSport(s.act) ? plan.usual?.[s.act] : undefined,
+    longKm = s.type === 'long' && !fixed && s.act === 'run' && plan.longKm ? Math.max(plan.longKm, u?.km ?? 0) : null,
+    easyKm = s.type === 'easy' && u?.km ? u.km : null;
   const base = o.own
     ? s.mins
     : s.type === 'long'
-      ? (s.mins ?? (s.km ? undefined : plan.longMins))
+      ? (s.mins ?? (s.km || longKm ? undefined : Math.max(plan.longMins, u?.mins ?? 0)))
       : s.type === 'recovery'
-        ? (s.mins ?? Math.min(20, plan.easyMins))
-        : (s.mins ?? plan.easyMins);
-  const km = o.own
-    ? s.km
-    : (s.km ?? (s.type === 'long' && !fixed && s.act === 'run' && plan.longKm ? plan.longKm : undefined));
+        ? (s.mins ?? Math.min(20, u?.mins ?? plan.easyMins))
+        : (s.mins ?? (easyKm ? undefined : (u?.mins ?? plan.easyMins)));
+  const km = o.own ? s.km : (s.km ?? longKm ?? easyKm ?? undefined);
   if (base != null) {
     const m = scale(base);
     out.mins = fixed ? m : Math.min(m, capMins(cap.mins));
@@ -1305,6 +1345,8 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
   if (r.runLevel === 'new' || r.runLevel === 'some' || r.runLevel === 'lots') out.runLevel = r.runLevel;
   if (isDate(r.runFrom)) out.runFrom = r.runFrom;
+  const usual = cleanUsual(r.usual);
+  if (usual) out.usual = usual;
   if (Array.isArray(r.days)) {
     const days = [
       ...new Set(r.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),

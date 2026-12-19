@@ -52,6 +52,8 @@ async function fresh(born = '1996-03'): Promise<void> {
   expect(await finishFirstRun(run, false, deps)).toBe(true);
 }
 const docs = useDocs;
+/** C11: a usual session for each activity (only those picked are kept). */
+const USUAL = { run: { mins: 30 }, cycle: { mins: 30 }, swim: { mins: 30 }, row: { mins: 30 } };
 const EVERY = [0, 1, 2, 3, 4, 5, 6];
 const run = (id: string, day: number): CardioSession => ({ id, day, act: 'run', type: 'easy', mins: 30 });
 const walk: CardioExtra = { id: 'e1', act: 'walk', type: 'easy', days: EVERY };
@@ -191,7 +193,7 @@ describe('C8: on Today and the cardio plan', () => {
 describe('C9: the running question in Suggest a week', () => {
   beforeEach(() => fresh());
   const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
-    cardioDraft({ cardioWay: 'suggest', cardioActs: ['run'], cardioPer: 3, cardioMins: 30, ...p });
+    cardioDraft({ cardioWay: 'suggest', cardioActs: ['run'], cardioPer: 3, cardioUsual: USUAL, ...p });
   it('asked when Run is picked, and only then; required', () => {
     expect(exercise(suggest())).toContain('How long can you run without stopping?');
     expect(exercise(suggest({ cardioActs: ['cycle'] }))).not.toContain('How long can you run');
@@ -246,7 +248,7 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
       cardioRun: '30',
       cardioRunFor: '3to12',
       cardioPer: 3,
-      cardioMins: 30,
+      cardioUsual: USUAL,
       ...p,
     });
   const long: CardioSession = { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 };
@@ -323,5 +325,54 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
       split: 'ppl3' as const,
     };
     expect(F.gymPlacement(d)?.reason).toMatch(/long run on Saturday/);
+  });
+});
+
+describe('C11: each activity’s usual session and the totals', () => {
+  beforeEach(() => fresh());
+  const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
+    cardioDraft({
+      cardioWay: 'suggest',
+      cardioActs: ['run', 'cycle'],
+      cardioRun: '30',
+      cardioRunFor: '3to12',
+      cardioPer: 3,
+      ...p,
+    });
+  it('a row per activity in place of Session length; each needed', () => {
+    const t = exercise(suggest());
+    expect(t).toContain('A run, usually');
+    expect(t).toContain('A ride, usually');
+    expect(t).not.toContain('Session length');
+    expect(F.exProblem(suggest())).toBe('Choose how long a run usually is');
+    expect(F.exProblem(suggest({ cardioUsual: { run: { km: 5 } } }))).toBe('Choose how long a ride usually is');
+    expect(F.exProblem(suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }))).toBeNull();
+    expect(F.usualChoices('run').map((x) => x.l)).toEqual([
+      '20 min',
+      '30 min',
+      '45 min',
+      '1 h',
+      '3 km',
+      '5 km',
+      '8 km',
+      '10 km',
+    ]);
+    expect(F.usualChoices('swim').map((x) => x.l)).toEqual(['20 min', '30 min', '45 min', '500 m', '1000 m', '1500 m']);
+  });
+  it('saved as the plan’s usual sessions, read back, and the week’s runs use them', async () => {
+    const d = suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } });
+    expect(exercise(d)).toContain('A run, usually 5 km');
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const c = exerciseOf(cfg()).plan?.cardio;
+    expect(c?.usual).toEqual({ run: { km: 5 }, cycle: { mins: 60 } });
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise').cardioUsual).toEqual({ run: { km: 5 }, cycle: { mins: 60 } });
+  });
+  it('Each week: one line per activity, never added across', () => {
+    const n = F.suggestNotes(suggest({ cardioPer: 4, cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }));
+    expect(n.totals.length).toBeGreaterThan(0);
+    for (const l of n.totals) expect(l).toMatch(/^(Run|Ride) · /);
+    expect(new Set(n.totals.map((l) => l.split(' ')[0])).size).toBe(n.totals.length);
+    expect(exercise(suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }))).toContain('Each week Run · ');
   });
 });

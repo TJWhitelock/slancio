@@ -107,8 +107,9 @@ describe('Exercise', () => {
     d.cardioRunFor = '1y';
     expect(F.exProblem(d)).toBe('Choose cardio sessions a week');
     d.cardioPer = 2;
-    expect(F.exProblem(d)).toBe('Choose a session length');
-    d.cardioMins = 45;
+    // C11: each activity's usual session, in place of one length.
+    expect(F.exProblem(d)).toBe('Choose how long a run usually is');
+    d.cardioUsual = { run: { mins: 45 } };
     expect(F.exProblem(d)).toBeNull();
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(cfg().settings.lifts).toBe(0);
@@ -558,7 +559,7 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     );
     expect(
       F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], cardioPer: 2, ...ran }),
-    ).toBe('Choose a session length');
+    ).toBe('Choose how long a run usually is');
     expect(
       F.saveArea('exercise', {
         ...d,
@@ -567,7 +568,7 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
         cardioActs: ['run', 'swim'],
         ...ran,
         cardioPer: 2,
-        cardioMins: 30,
+        cardioUsual: { run: { mins: 30 }, swim: { km: 1 } },
       }),
     ).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ acts: ['run', 'swim'], perWeek: 2, easyMins: 30 });
@@ -697,7 +698,7 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
         cardioRun: '30',
         cardioRunFor: '1y',
         cardioPer: 2,
-        cardioMins: 30,
+        cardioUsual: { run: { mins: 30 } },
       }),
     ).toBeNull();
     expect(JSON.stringify(cfg().workouts)).toBe(before);

@@ -478,7 +478,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         .click();
       await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
       await pickChoice(page, 'Sessions a week', '2');
-      await pickChoice(page, 'Session length', '45 min');
+      await pickChoice(page, 'A ride, usually', '45 min');
       await fits('Exercise');
     },
     nutrition: async () => {

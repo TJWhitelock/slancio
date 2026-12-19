@@ -5,7 +5,7 @@
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
-import { unitsNow } from './units.ts';
+import { fmtDist, kmFrom, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
@@ -77,15 +77,19 @@ import {
   cleanCardio,
   cleanExtra,
   cleanSession,
+  cleanUsual,
   defaultCardio,
   daysOn,
   extraSessions,
+  isSport,
   type LegsDay,
   MAX_EXTRA_SESSIONS,
   missingActs,
   runsLine,
   sessionName,
   type Sport,
+  totalsBy,
+  type Usual,
   weekPlan,
   runForOf,
   runLevelFor,
@@ -97,6 +101,7 @@ import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor } from '../../shared/
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
+import { totalsLines } from './cardiowords.ts';
 export { durOf, durWords } from './durwords.ts';
 import { studyPlans } from './studyplans.ts';
 import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
@@ -292,6 +297,8 @@ export interface ExDraft {
   cardioExtra?: CardioExtra[];
   /** C10: "Days you can train" in Suggest a week (null: all seven on). */
   cardioDays?: number[] | null;
+  /** C11: each activity's usual session, by time or distance, in place of one session length. */
+  cardioUsual?: Usual;
 }
 /** A usual cardio session's lengths in set-up, in minutes. */
 export const CARDIO_MINS = [20, 30, 45, 60] as const;
@@ -475,6 +482,7 @@ function savedDraft(k: SetupArea): AnyDraft {
             // C10: a suggested week's set-day sessions are its fixed sessions, as your own week's are its list.
             cardioList: structuredClone(cardio.fixed),
             ...(cardio.days ? { cardioDays: [...cardio.days] } : {}),
+            ...(cardio.usual ? { cardioUsual: structuredClone(cardio.usual) } : {}),
             cardioRun: cardio.runAns ?? null,
             ...(cardio.runAns === '30' && runForOf(cardio.runLevel) ? { cardioRunFor: runForOf(cardio.runLevel) } : {}),
             cardioActs: cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
@@ -620,6 +628,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       cardioActs: [...new Set(acts)],
       cardioPer: whole(o.cardioPer, 1, 6),
       ...(o.cardioDays == null ? {} : { cardioDays: weekdaysOf(o.cardioDays) }),
+      ...(o.cardioUsual == null ? {} : { cardioUsual: cleanUsual(o.cardioUsual) ?? {} }),
       cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
       ...(Array.isArray(o.cardioExtra)
         ? {
@@ -779,7 +788,9 @@ export function exProblem(d: ExDraft): string | null {
       if (d.cardioRun === '30' && !d.cardioRunFor) return 'Choose how long you’ve been running regularly';
     }
     if (!d.cardioPer) return 'Choose cardio sessions a week';
-    if (!d.cardioMins) return 'Choose a session length';
+    // C11: each activity's usual session, in place of one session length.
+    for (const a of d.cardioActs.filter(isSport))
+      if (!d.cardioUsual?.[a]) return `Choose how long a ${NOUN[a][0]} usually is`;
   }
   return null;
 }
@@ -878,8 +889,9 @@ export function draftLegsDays(d: ExDraft): LegsDay[] {
 export function cardioFromDraft(d: ExDraft, from: CardioPlan, t: string): CardioPlan {
   const fixed = suggestFixed(d),
     acts = d.cardioActs?.length ? [...d.cardioActs] : from.acts,
-    mins = d.cardioMins ?? from.easyMins,
-    { days: _d, extra: _x, ...base } = toSuggested(from),
+    // C11: the plan's easy minutes (the fallback) from the first activity's usual time, when it's by time.
+    mins = d.cardioUsual?.[acts.find(isSport) ?? 'run']?.mins ?? d.cardioMins ?? from.easyMins,
+    { days: _d, extra: _x, usual: _u, ...base } = toSuggested(from),
     days = d.cardioDays && d.cardioDays.length < 7 ? [...d.cardioDays].sort() : null;
   let c: CardioPlan = {
     ...base,
@@ -891,9 +903,54 @@ export function cardioFromDraft(d: ExDraft, from: CardioPlan, t: string): Cardio
     ...(days ? { days } : {}),
     ...(d.cardioExtra?.length ? { extra: structuredClone(d.cardioExtra) } : {}),
   };
+  const usual: Usual = {};
+  for (const a of acts.filter(isSport)) {
+    const u = d.cardioUsual?.[a];
+    if (u) usual[a] = { ...u };
+  }
+  if (Object.keys(usual).length) c.usual = usual;
+  else delete c.usual;
   if (acts.includes('run') && d.cardioRun) c = setRunAnswer(c, d.cardioRun, d.cardioRunFor, t);
   return c;
 }
+/** C11: the usual-session choices for an activity, by time and by distance (runs and rides in the person's unit,
+ *  swims and rows in metres), as "m30" (minutes) or "k5" (km). The one stored stays a choice whatever the unit. */
+export function usualChoices(a: Sport, cur?: { mins?: number; km?: number }): { v: string; l: string }[] {
+  const u = unitsNow().d,
+    mins = { run: [20, 30, 45, 60], cycle: [30, 45, 60, 90], swim: [20, 30, 45], row: [20, 30, 45] }[a],
+    dist =
+      a === 'swim'
+        ? [0.5, 1, 1.5]
+        : a === 'row'
+          ? [2, 5]
+          : a === 'run'
+            ? u === 'mi'
+              ? [2, 3, 5, 6].map((n) => kmFrom('mi', n) ?? n)
+              : [3, 5, 8, 10]
+            : u === 'mi'
+              ? [6, 12, 20].map((n) => kmFrom('mi', n) ?? n)
+              : [10, 20, 30],
+    out = [
+      ...mins.map((n) => ({ v: `m${n}`, l: durWords(n) })),
+      ...dist.map((k) => ({ v: `k${k}`, l: usualDist(a, k) })),
+    ],
+    v = usualValue(cur);
+  if (v && cur && !out.some((x) => x.v === v)) out.push({ v, l: usualText(a, cur) });
+  return out;
+}
+const usualDist = (a: Sport, km: number): string =>
+  a === 'swim' || a === 'row' ? `${Math.round(km * 1000)} m` : fmtDist(km);
+/** "5 km", "1 h", "1000 m". */
+export const usualText = (a: Sport, x: { mins?: number; km?: number }): string =>
+  x.km ? usualDist(a, x.km) : x.mins ? durWords(x.mins) : '';
+export const usualValue = (x?: { mins?: number; km?: number }): string =>
+  x?.km ? `k${x.km}` : x?.mins ? `m${x.mins}` : '';
+/** A choice's value as a usual session. */
+export const usualFrom = (v: string): { mins?: number; km?: number } =>
+  v[0] === 'k' ? { km: Number(v.slice(1)) } : { mins: Number(v.slice(1)) };
+/** "A run, usually". */
+export const usualLabel = (a: Sport): string => `A ${NOUN[a][0]}, usually`;
+type TotalLine = ReturnType<typeof totalsBy>[number];
 const NOUN: Record<Sport, [string, string]> = {
   run: ['run', 'runs'],
   cycle: ['ride', 'rides'],
@@ -908,6 +965,8 @@ export function suggestNotes(d: ExDraft): {
   daysReason: string | null;
   capped: string | null;
   missing: string | null;
+  /** C11 (R3): the suggested week's totals, one line per activity. */
+  totals: string[];
 } {
   const fixed = suggestFixed(d),
     picked = d.cardioPer ?? null,
@@ -928,7 +987,8 @@ export function suggestNotes(d: ExDraft): {
       shown && shown > on
         ? `${on} ${on === 1 ? 'day is' : 'days are'} on, so ${on} ${on === 1 ? 'session is' : 'sessions are'} suggested`
         : null;
-  let missing: string | null = null;
+  let missing: string | null = null,
+    totals: TotalLine[] = [];
   if (d.cardioActs?.length && shown) {
     const t = todayNow(),
       p = cardioFromDraft(d, { ...defaultCardio(t), acts: [...d.cardioActs] }, t),
@@ -941,8 +1001,9 @@ export function suggestNotes(d: ExDraft): {
       missing = alike
         ? `No ${NOUN[gone][0]} this week: your ${main.length === 1 ? 'session is a' : `${main.length} sessions are ${main.length === 2 ? 'both' : 'all'}`} ${main.length === 1 ? NOUN[one as Sport][0] : NOUN[one as Sport][1]}.`
         : `No ${NOUN[gone][0]} this week: no session is left for it.`;
+    totals = totalsBy(main);
   }
-  return { shown, sub, daysReason, capped, missing };
+  return { shown, sub, daysReason, capped, missing, totals: totalsLines(totals) };
 }
 /** As many days as workouts asked for (review, 15 Dec): cut, or made up by repeating the split's days in turn ("Full
  *  body 3" alternates two sessions over three days, so a third day is "Full body A (2)"), each with a key of its own. */
@@ -1004,7 +1065,7 @@ function saveExercise(d: ExDraft): Outcome {
   const ownList =
     d.cardio === 'yes' && d.cardioWay === 'own' && (d.cardioList?.length || extra.length) ? (d.cardioList ?? []) : null;
   const want =
-    d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer && d.cardioMins
+    d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer
       ? cardioFromDraft(d, cur ?? defaultCardio(t), t)
       : null;
   // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).

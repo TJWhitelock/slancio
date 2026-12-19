@@ -6,7 +6,7 @@
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
-import { dayFull, DN, dow, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import { dayFull, DN, dow, fmtD, today } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
   type Activity,
@@ -19,6 +19,7 @@ import {
   type Sport,
   sessionName,
   toSuggested,
+  totalsBy,
 } from '../../../shared/model/cardio.ts';
 import { BIG_JUMP } from '../../../shared/model/cardiocards.ts';
 import {
@@ -40,7 +41,15 @@ import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
-import { activityLine, extraMeta, extraTitle, ownMeta, ownTitle, weekWords } from '../../lib/cardiowords.ts';
+import {
+  activityLine,
+  extraMeta,
+  extraTitle,
+  ownMeta,
+  ownTitle,
+  totalsLines,
+  weekWords,
+} from '../../lib/cardiowords.ts';
 import { buildGoal, GOAL_WORDS, type Goal, goalWeekAt } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
@@ -435,8 +444,7 @@ export function CardioPlanPage(): ReactNode {
   const cal = plan ? cardioCalendar(plan) : null,
     week = cardioWeekOf(t),
     cards = cardioCardsNow(t),
-    km = week?.totals.km ?? 0,
-    mins = week?.totals.mins ?? 0;
+    totals = totalsLines(totalsBy(week?.sessions ?? []));
   const save = (next: CardioPlan, msg: string): void => {
     A.saveCardioPlan(next, msg);
   };
@@ -566,7 +574,8 @@ export function CardioPlanPage(): ReactNode {
         <p className="hsub">
           {`${cal?.cadence ?? p.cadence} weeks building, then 1 easier week, and repeat.`}
           {week?.easier ? ' This is an easier week.' : ''}
-          {km >= 0.5 ? ` About ${fmtDist(km)} this week.` : mins ? ` About ${hm(mins)} this week.` : ''}
+          {/* C11 (R3): one figure per activity, never added across activities. */}
+          {totals.length ? ` This week: ${totals.join(', ')}.` : ''}
         </p>
       </section>
       <section className="sgroup" aria-labelledby="cp-week">

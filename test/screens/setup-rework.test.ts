@@ -431,7 +431,7 @@ describe('C5: one place for gym days', () => {
       cardioRun: '30' as const,
       cardioRunFor: '1y' as const,
       cardioPer: 3,
-      cardioMins: 30,
+      cardioUsual: { run: { mins: 30 } },
     };
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(F.liftsNow()).toBe(false);

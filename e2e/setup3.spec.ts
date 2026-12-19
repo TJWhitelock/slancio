@@ -229,5 +229,12 @@ test('C10: days you can train, a fixed long run on a day turned off, and the cou
   await expect(ss).toHaveCount(0);
   await expect(row).toHaveAccessibleDescription('From your fixed sessions');
   await expect(row).toContainText('2');
+  // C11: the usual run in place of a session length, and the week's totals, one line per activity.
+  await expect(page.getByRole('button', { name: /^Session length/ })).toHaveCount(0);
+  await pickChoice(page, 'A run, usually', '5 km');
+  await expect(page.getByRole('button', { name: /^A run, usually/ })).toContainText('5 km');
+  await expect(page.getByText(/^Run · \d+(\.\d+)? km$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();
 });

@@ -18,6 +18,7 @@ import {
   type CardioPlan,
   type CardioSession,
   defaultCardio,
+  isSport,
   MAX_EXTRA_SESSIONS,
   setExtra,
   setFixed,
@@ -358,12 +359,29 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
               {notes.capped || notes.missing ? (
                 <small className="fhint">{[notes.capped, notes.missing].filter(Boolean).join('. ')}</small>
               ) : null}
-              <ChoiceField
-                label="Session length"
-                items={nums(F.CARDIO_MINS, (n) => `${n} min`)}
-                value={d.cardioMins ? String(d.cardioMins) : ''}
-                onChange={(v) => set({ ...d, cardioMins: Number(v) })}
-              />
+              {/* C11 (Fable's D8): each activity's usual session, by time or distance, in place of one length. */}
+              {(d.cardioActs ?? []).filter(isSport).map((a) => (
+                <ChoiceField
+                  key={a}
+                  label={F.usualLabel(a)}
+                  items={F.usualChoices(a, d.cardioUsual?.[a])}
+                  value={F.usualValue(d.cardioUsual?.[a])}
+                  onChange={(v) => set({ ...d, cardioUsual: { ...(d.cardioUsual ?? {}), [a]: F.usualFrom(v) } })}
+                />
+              ))}
+              {/* C11 (R3): the suggested week's totals, one line per activity, never added across them. */}
+              {notes.totals.length ? (
+                <div className="f">
+                  <span className="flab">
+                    Each week
+                    {notes.totals.map((x) => (
+                      <small key={x} className="fsub">
+                        {x}
+                      </small>
+                    ))}
+                  </span>
+                </div>
+              ) : null}
             </>
           ) : null}
         </Grp>

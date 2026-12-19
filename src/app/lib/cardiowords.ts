@@ -49,6 +49,29 @@ export function extraMeta(x: Pick<CardioExtra, 'act' | 'type' | 'days'>): string
       days.length === 7 ? 'Every day' : days.length === 1 ? dayFull(days[0] ?? 0) : days.map((d) => DN[d]).join(', ');
   return [when, x.act === 'other' ? (x.type === 'tempo' ? 'hard' : 'easy') : ''].filter(Boolean).join(' · ');
 }
+/** C11 (R3): the week's totals in words, one line per activity: "Run · 15 km", "Ride · 1 h", "Swim · 1200 m". */
+export function totalsLines(t: readonly { act: Activity; km: number; mins: number }[]): string[] {
+  const NAME: Record<Activity, string> = {
+    run: 'Run',
+    cycle: 'Ride',
+    swim: 'Swim',
+    row: 'Row',
+    class: 'Classes',
+    walk: 'Walk',
+    other: 'Other',
+  };
+  return t
+    .filter((x) => x.km > 0 || x.mins > 0)
+    .map((x) =>
+      [
+        NAME[x.act],
+        x.km > 0 ? (x.act === 'swim' || x.act === 'row' ? `${Math.round(x.km * 1000)} m` : fmtDist(x.km)) : '',
+        x.mins > 0 ? hm(x.mins) : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    );
+}
 /**
  * Your own week in one line (running batch 1, item 5): each activity once, its sessions added up only within that
  * activity and only when they're measured alike ("Run 10 km · Ride 1 h 30 min · 2 of 3 done"). Kilometres are never

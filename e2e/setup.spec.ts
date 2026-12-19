@@ -666,7 +666,7 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   await pickChoice(p2, 'How long can you run without stopping?', '30 minutes or more');
   await pickChoice(p2, 'Running regularly for', 'A year or more');
   await pickChoice(p2, 'Sessions a week', '3');
-  await pickChoice(p2, 'Session length', '30 min');
+  await pickChoice(p2, 'A run, usually', '30 min');
   await p2.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(p2.locator('#fl-h')).toHaveText('Your week');
   await expect(p2.getByRole('heading', { name: 'Gym' })).toHaveCount(0);
