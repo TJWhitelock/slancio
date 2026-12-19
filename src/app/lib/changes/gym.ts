@@ -15,7 +15,9 @@ export function train(day: string, choice: string, now?: string): void {
     const keep = r.gym?.choice === choice;
     const feel = keep ? r.gym?.feel : undefined,
       s = keep ? r.gym?.s : undefined,
-      e = keep ? r.gym?.e : undefined;
+      e = keep ? r.gym?.e : undefined,
+      swap = keep ? r.gym?.swap : undefined,
+      home = keep ? r.gym?.home : undefined;
     r.gym = {
       choice,
       done: keep ? !!r.gym?.done : false,
@@ -23,9 +25,35 @@ export function train(day: string, choice: string, now?: string): void {
       ...(feel ? { feel } : {}),
       ...(s ? { s } : now ? { s: now } : {}),
       ...(s && e ? { e } : {}),
+      ...(swap ? { swap } : {}),
+      ...(home ? { home } : {}),
     };
   }
   saveDay(day);
+}
+/** This day only (18 Dec): an exercise swapped for another (`to` null puts it back). False with no workout chosen. */
+export function swapToday(day: string, from: string, to: string | null): boolean {
+  const r = editDay(day);
+  if (!r.gym || r.gym.choice === 'none') return false;
+  const swap = { ...(r.gym.swap ?? {}) };
+  if (to && to !== from) swap[from] = to;
+  else delete swap[from];
+  if (Object.keys(swap).length) r.gym.swap = swap;
+  else delete r.gym.swap;
+  saveDay(day);
+  return true;
+}
+/** "Home workout today" on or off for the day's workout. False with no workout chosen. */
+export function homeToday(day: string, on: boolean): boolean {
+  const r = editDay(day);
+  if (!r.gym || r.gym.choice === 'none') return false;
+  // The home version replaces the day's own swaps (a swapped gym lift would stay at the gym).
+  if (on) {
+    r.gym.home = true;
+    delete r.gym.swap;
+  } else delete r.gym.home;
+  saveDay(day);
+  return true;
 }
 /** How the workout felt; the same answer again clears it. */
 export function setFeel(day: string, feel: Feel): void {

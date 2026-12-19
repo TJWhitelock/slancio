@@ -9,6 +9,7 @@ import { unitsNow } from './units.ts';
 import type { Allergen } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
+import type { Equip } from '../../shared/model/library.ts';
 import { SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
@@ -46,7 +47,14 @@ import {
 import { go } from './ui.ts';
 import { ageFrom } from './born.ts';
 import { today as todayNow } from '../../shared/model/dates.ts';
-import { type Activity, defaultCardio } from '../../shared/model/cardio.ts';
+import {
+  type Activity,
+  type CardioSession,
+  defaultCardio,
+  toSuggested,
+  withRunAnswer,
+} from '../../shared/model/cardio.ts';
+import type { RunAnswer } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
@@ -215,10 +223,18 @@ export interface ExDraft {
   level: Answers['level'] | null;
   /** What the person wants from lifting (16 Dec: asked in set-up, as Train asks it): it sets reps and weekly sets. */
   aim?: Answers['aim'] | null;
+  /** The kit wanted at the gym (owner, 18 Dec 23:08); a mix until picked. */
+  equip?: Equip | null;
   split: SplitKey | 'own' | null;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
    *  Habits (owner, 18 Dec). */
   cardio?: 'yes' | 'no' | null;
+  /** Running batch 1 (owner, 18 Dec): your own week (a list of sessions) or a suggested one. Nothing until picked. */
+  cardioWay?: 'own' | 'suggest' | null;
+  /** Your own week's sessions, as the cardio plan keeps them. */
+  cardioList?: CardioSession[];
+  /** Running batch 2: the answer to "How long can you run without stopping?", asked once when running is added. */
+  cardioRun?: RunAnswer | null;
   cardioActs?: Activity[];
   cardioPer?: number | null;
   /** A usual session's minutes (18 Dec: asked in set-up, as Gym asks its length). */
@@ -308,6 +324,8 @@ export const exDraft = (): ExDraft => ({
   aim: null,
   split: null,
   cardio: null,
+  cardioWay: null,
+  cardioList: [],
   cardioActs: [],
   cardioPer: null,
   cardioMins: null,
@@ -360,7 +378,7 @@ let drafts: Drafts = {};
 let snaps: Partial<Record<SetupArea, AnyDraft>> = {};
 const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** The parts of an Exercise draft that build the workouts. */
-const gymPart = (d: ExDraft) => [d.gym === true, d.lifts, d.place, d.level, d.aim, d.split];
+const gymPart = (d: ExDraft) => [d.gym === true, d.lifts, d.place, d.level, d.aim, d.equip ?? 'mix', d.split];
 /** The parts of a Nutrition draft that set the targets. */
 const targetPart = (d: DietDraft) => [d.targets, d.kcal, d.protein];
 /**
@@ -386,12 +404,16 @@ function savedDraft(k: SetupArea): AnyDraft {
             place: tr?.place ?? 'gym',
             level: tr?.level ?? 'some',
             aim: tr?.aim ?? 'general',
+            equip: tr?.equip ?? 'mix',
             split: ex?.split?.id ?? null,
           }
         : {}),
       ...(cardio
         ? {
             cardio: 'yes' as const,
+            cardioWay: cardio.own ? ('own' as const) : ('suggest' as const),
+            cardioList: cardio.own ? structuredClone(cardio.fixed) : [],
+            cardioRun: cardio.runAns ?? null,
             cardioActs: cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
             cardioPer: cardio.perWeek <= 5 ? cardio.perWeek : null,
             cardioMins: (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
@@ -467,6 +489,7 @@ export const trainerOf = (d: ExDraft): Answers =>
     days: d.lifts ?? 3,
     level: d.level ?? 'some',
     ...(d.aim ? { aim: d.aim } : {}),
+    ...(d.equip && d.equip !== 'mix' ? { equip: d.equip } : { equip: undefined }),
     // "Both" trains with the gym's equipment (the home versions are a swap away on each exercise).
     place: d.place === 'home' ? 'home' : 'gym',
   });
@@ -493,6 +516,8 @@ export function exProblem(d: ExDraft): string | null {
       return 'Choose a split or build your own';
   }
   if (d.cardio === 'yes') {
+    if (!d.cardioWay) return 'Choose how to plan your cardio';
+    if (d.cardioWay === 'own') return d.cardioList?.length ? null : 'Add a cardio session';
     if (!d.cardioActs?.length) return 'Choose at least one kind of cardio';
     if (!d.cardioPer) return 'Choose cardio sessions a week';
     if (!d.cardioMins) return 'Choose a session length';
@@ -544,31 +569,53 @@ function saveExercise(d: ExDraft): Outcome {
   // on Exercise › Cardio plan); "Not now" leaves no cardio plan.
   const t = todayNow(),
     cur = exerciseOf(cfg()).plan?.cardio ?? null;
+  // Running batch 1: your own week is the list as given (its activities from the list).
+  const ownList = d.cardio === 'yes' && d.cardioWay === 'own' && d.cardioList?.length ? d.cardioList : null;
   const want =
-    d.cardio === 'yes' && d.cardioActs?.length && d.cardioPer && d.cardioMins
+    d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer && d.cardioMins
       ? { acts: [...d.cardioActs], perWeek: d.cardioPer, easyMins: d.cardioMins }
       : null;
   // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).
-  const same =
-    !!want &&
-    !!cur &&
-    cur.perWeek === want.perWeek &&
-    cur.acts.join() === want.acts.join() &&
-    cur.easyMins === want.easyMins;
+  const same = ownList
+    ? !!cur?.own &&
+      JSON.stringify(cur.fixed) === JSON.stringify(ownList) &&
+      (cur.runAns ?? null) === (d.cardioRun ?? null)
+    : !!want &&
+      !!cur &&
+      !cur.own &&
+      cur.perWeek === want.perWeek &&
+      cur.acts.join() === want.acts.join() &&
+      cur.easyMins === want.easyMins;
   const from = cur ?? defaultCardio(t);
   const c = same
     ? null
-    : want
-      ? // The long session is never shorter than a usual one.
-        exCh.saveCardio({ ...from, ...want, longMins: Math.max(from.longMins, want.easyMins) }, t)
-      : cur
-        ? exCh.saveCardio(null, t)
-        : null;
+    : ownList
+      ? exCh.saveCardio(
+          {
+            ...withRunAnswer(from, d.cardioRun ?? undefined, t),
+            own: true,
+            fixed: structuredClone(ownList),
+            perWeek: ownList.length,
+            acts: [...new Set(ownList.map((x) => x.act))],
+          },
+          t,
+        )
+      : want
+        ? // The long session is never shorter than a usual one.
+          exCh.saveCardio({ ...toSuggested(from), ...want, longMins: Math.max(from.longMins, want.easyMins) }, t)
+        : cur
+          ? exCh.saveCardio(null, t)
+          : null;
   if (c && !c.ok) return c;
   if (keepGym || !gym || d.split !== 'own' || !split) return o;
   // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
   // Exercise (the own-split editor always starts from a ready-made split).
-  const own = fromSplit(split, { aim: tr.aim, level: tr.level, place: tr.place });
+  const own = fromSplit(split, {
+    aim: tr.aim,
+    level: tr.level,
+    place: tr.place,
+    ...(tr.equip ? { equip: tr.equip } : {}),
+  });
   return exCh.chooseSplit({ id: 'own', own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) } });
 }
 

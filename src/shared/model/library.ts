@@ -6,6 +6,10 @@
 /** New to lifting, back after a break of three months or more (or 65 and over), some experience, or plenty. */
 export type Level = 'new' | 'back' | 'some' | 'experienced';
 export type Place = 'gym' | 'home';
+/** The kit a person would rather use at the gym (owner, 18 Dec 23:08): free weights, machines and cables, or a mix
+ *  (the split as built). */
+export type Equip = 'free' | 'machine' | 'mix';
+export const isEquip = (v: unknown): v is Equip => v === 'free' || v === 'machine' || v === 'mix';
 /** Minutes a session, when asked. */
 export type Length = 30 | 45 | 60;
 /** Free weights (barbells, dumbbells, kettlebells), a machine or cable, or the body alone. */

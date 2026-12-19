@@ -234,7 +234,7 @@ describe('never longer than 1.1 × the longest session in the last 30 days (rese
       [addD(MON, -2)]: [{ id: 'x', act: 'class', mins: 90 }],
       [MON]: [{ id: 's1', act: 'run', mins: 200 }],
     };
-    expect(longestBefore(MON, (d) => logs[d])).toEqual({ mins: 70, km: 8 });
+    expect(longestBefore(MON, (d) => logs[d])).toMatchObject({ mins: 70, km: 8 });
     expect(longestBefore(MON, () => undefined)).toBeNull();
   });
   it('after each block the long session can grow by about 10%, within the cap and any ceiling', () => {
@@ -322,8 +322,10 @@ describe('fixed sessions and logs', () => {
     expect(intervalText('i4x4')).toBe('4 × 4 min, 3 min easy');
     expect(intervalText('i1k', 3)).toBe('3 × 1 km, 2 min rest');
     expect(intervalText('hills')).toBe('8 × 45 s uphill, walk or jog down');
+    // Running batch 3: 10 easy minutes before, 5 after (it was 10 and 10).
+    expect(intervalMins('i4x4')).toBe(40);
     for (const k of Object.keys(INTERVALS) as IntervalKey[]) {
-      expect(intervalMins(k)).toBeGreaterThan(25);
+      expect(intervalMins(k)).toBeGreaterThanOrEqual(25);
       expect(intervalMins(k)).toBeLessThanOrEqual(60);
     }
   });

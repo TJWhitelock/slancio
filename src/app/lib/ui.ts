@@ -105,6 +105,8 @@ export type Sheet =
   /** Phase L4: a fixed cardio session (null: a new one), and the cardio plan's activities and sessions a week. */
   | { k: 'cardioFixed'; id: string | null }
   | { k: 'cardioActs' | 'cardioCount' }
+  /** Running batch 2: "Train for something", a goal plan for the cardio plan. */
+  | { k: 'goal' }
   /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }

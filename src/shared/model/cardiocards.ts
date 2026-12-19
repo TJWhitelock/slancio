@@ -4,7 +4,11 @@
 // Each accept hands back the plan changed from today through Phase I's dated history (state.record), with an Undo that
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
-import { dayFull, dayName } from './dates.ts';
+import { dayFull, dayName, diffD, wkStart } from './dates.ts';
+import { buildGoal, finishedFrom, fitWords, type Goal, goalRuns, legsBefore, MIN_FROM } from './goalplan.ts';
+import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
+import { numWord } from './trainer.ts';
+import { blockWeek } from './cadence.ts';
 import {
   type CardioPlan,
   type CardioSession,
@@ -15,6 +19,11 @@ import {
   longStep,
   moveFixed,
   sessionName,
+  shorterIn,
+  shorterText,
+  stepDown,
+  distText,
+  buildSteps,
 } from './cardio.ts';
 import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
@@ -26,6 +35,11 @@ const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const noun = (s: Pick<CardioSession, 'act'>): string =>
   ({ run: 'run', cycle: 'ride', swim: 'swim', row: 'row', class: 'session' })[s.act];
 
+/** The Monday of the week a date is in, on the plan's own cycle. */
+const blockMonday = (p: CardioPlan, d: string): string => blockWeek(p.from, d, p.cadence).monday;
+/** "10 km run", "Ride", "1500 m swim": a session by its activity and distance (running batch 1). */
+const sessionTitleOf = (s: Pick<CardioSession, 'act' | 'km' | 'type' | 'cls'>): string =>
+  s.act === 'class' ? sessionName(s) : `${s.km ? `${distText(s.act, s.km)} ` : ''}${noun(s)}`;
 /** The cardio plan in a state, or null. */
 const cardioIn = (c: Cfg): { plan: ExercisePlan; cardio: CardioPlan } | null => {
   const p = loadExercise(c.exercise).plan;
@@ -106,12 +120,19 @@ export interface CardioCardInput {
   longest: Longest | null;
   /** A ceiling the person set for the long session, if any. */
   ceiling?: Longest;
+  /** Running batch 2: the days a run/walk session was logged, the last 120 days, today included. */
+  rwDays?: readonly string[];
+  /** Running batch 2, goal plans: the last day a run was logged (the last 60 days, before today), and the longest
+   *  run in minutes in the 30 days before today. */
+  runs?: { last: string | null; longest: number | null };
 }
 /** The cardio plan's cards now: a clash for each fixed session that breaks a rule, and the long session's step after
  *  each block. Dismissed cards stay away while what they were worked out from is the same. */
 export function cardioCards(i: CardioCardInput): Card[] {
   const cur = cardioIn(i.cfg);
   if (!cur) return [];
+  if (cur.cardio.goal)
+    return goalCards(i, cur.plan, cur.cardio, cur.cardio.goal).filter((c) => i.store.dismissed[c.id] !== c.sig);
   const out: Card[] = [];
   for (const cl of clashes(cur.cardio, legsDays(cur.plan))) {
     const s = cur.cardio.fixed.find((x) => x.id === cl.id);
@@ -155,8 +176,95 @@ export function cardioCards(i: CardioCardInput): Card[] {
       note: true,
     });
   }
+  // Your own week (running batch 1): a kept session in an easier week is offered shorter (Q5), and a run more than
+  // double the longest run in the last 30 days says so, with the usual next step as its button (Q11).
+  if (cur.cardio.own && week) {
+    for (const s of week.sessions) {
+      if (s.date < i.today) continue;
+      const sess = cur.cardio.fixed.find((x) => x.id === s.id);
+      if (!sess) continue;
+      const seen = JSON.stringify(sess),
+        name = lower(sessionTitleOf(sess));
+      const short = week.easier && sess.keep && !s.easier ? shorterText(sess) : null;
+      if (short)
+        out.push({
+          id: `cardio:shorter:${week.monday}:${s.id}`,
+          kind: 'cardio',
+          title: 'Easier week',
+          body: `Make ${dayFull(s.day)}’s ${name} ${short} this week?`,
+          sig: `shorter:${week.monday}:${short}`,
+          label: 'Make it shorter',
+          accept: acceptWith(s.id, seen, (c) => shorterIn(c, week.monday, s.id)),
+        });
+      if (s.double) {
+        const unit = (n: number): string => (s.double?.unit === 'km' ? distText(s.act, n) : `${n} min`),
+          next = s.double.next;
+        out.push({
+          id: `cardio:double:${s.id}`,
+          kind: 'cardio',
+          title: `${dayFull(s.day)} ${noun(s)}`,
+          body: `More than double your longest ${noun(s)} in the last 30 days (${unit(s.double.longest)}). ${unit(next)} is the usual next step.`,
+          sig: `double:${s.double.unit}:${s.km ?? s.mins ?? ''}:${s.double.longest}`,
+          label: `Make it ${unit(next)}`,
+          accept: acceptWith(s.id, seen, (c) =>
+            stepDown(c, s.id, s.double?.unit === 'km' ? { km: next } : { mins: next }),
+          ),
+        });
+      }
+    }
+  }
+  // Build sessions grow at a new block (item 7): one card for all of them, each about 10% within its longest.
+  const grow = cur.cardio.own ? buildSteps(cardioCalendar(cur.plan) ?? cur.cardio, i.today, i.longest) : [];
+  if (grow.length) {
+    const seen = JSON.stringify(cur.cardio.fixed),
+      said = grow.map((g) => {
+        const s = cur.cardio.fixed.find((x) => x.id === g.id);
+        if (!s) return '';
+        const was = s.km ? distText(s.act, s.km) : `${s.mins} min`,
+          to = g.km != null ? distText(s.act, g.km) : `${g.mins} min`;
+        return `${s.any ? '' : `${dayFull(s.day)}’s `}${lower(sessionTitleOf({ ...s, km: undefined }))} ${was} to ${to}`;
+      });
+    out.push({
+      id: 'cardio:grow',
+      kind: 'cardio',
+      title: 'Build a little?',
+      body: `A new block starts this week. About 10% more on your build sessions, within your longest in the last month: ${said.filter(Boolean).join(', ')}.`,
+      sig: `grow:${JSON.stringify(grow)}`,
+      label: 'Build',
+      accept: (s: State): Accepted | Refused => {
+        const c = cardioIn(s.cfg);
+        if (!c || JSON.stringify(c.cardio.fixed) !== seen) return changed;
+        let next: CardioPlan = c.cardio;
+        for (const g of grow) {
+          const n = stepDown(next, g.id, g.km != null ? { km: g.km } : { mins: g.mins });
+          if (!n) return changed;
+          next = n;
+        }
+        // Taken this block: not offered again until the next.
+        next = { ...next, grown: blockMonday(c.cardio, s.today) };
+        const after = structuredClone(s.cfg);
+        after.exercise = { ...structuredClone(c.plan), cardio: next };
+        const before = s.cfg as Cfg & { history?: unknown };
+        return {
+          ok: true,
+          cfg: s.record(before, after, s.today),
+          store: s.store,
+          undo: {
+            cfg: {
+              exercise: structuredClone(before.exercise ?? null),
+              history: structuredClone(before.history ?? null),
+            },
+            store: structuredClone(s.store),
+          },
+          touches: { cfg: true, store: false },
+        };
+      },
+    });
+  }
+  out.push(...runWalkCards(i, cur.plan, cur.cardio, week?.easier ?? false));
   // On the plan's calendar (the gym split's, when there is one), as the week reads it (r1 #9).
-  const step = longStep(cardioCalendar(cur.plan) ?? cur.cardio, i.today, i.longest, i.ceiling);
+  // Not for your own week: its sessions say their own lengths, and "build" ones grow by the card above.
+  const step = cur.cardio.own ? null : longStep(cardioCalendar(cur.plan) ?? cur.cardio, i.today, i.longest, i.ceiling);
   if (step) {
     const was = cur.cardio.longKm != null ? `${cur.cardio.longKm} km` : `${cur.cardio.longMins} min`,
       to = step.longKm != null ? `${step.longKm} km` : `${step.longMins} min`,
@@ -191,6 +299,212 @@ export function cardioCards(i: CardioCardInput): Card[] {
     });
   }
   return out.filter((c) => i.store.dismissed[c.id] !== c.sig);
+}
+/** An accept that replaces the cardio plan with one worked out from it, if the plan is still as the card saw it. */
+function acceptPlan(seen: string, change: (c: CardioPlan) => CardioPlan | null) {
+  return (s: State): Accepted | Refused => {
+    const cur = cardioIn(s.cfg);
+    if (!cur || JSON.stringify(cur.cardio) !== seen) return changed;
+    const nextCardio = change(cur.cardio);
+    if (!nextCardio) return changed;
+    const next = structuredClone(s.cfg);
+    next.exercise = { ...structuredClone(cur.plan), cardio: nextCardio };
+    const before = s.cfg as Cfg & { history?: unknown };
+    return {
+      ok: true,
+      cfg: s.record(before, next, s.today),
+      store: s.store,
+      undo: {
+        cfg: { exercise: structuredClone(before.exercise ?? null), history: structuredClone(before.history ?? null) },
+        store: structuredClone(s.store),
+      },
+      touches: { cfg: true, store: false },
+    };
+  };
+}
+/**
+ * Running batch 2 (#16–#18): a goal plan's cards. After race day, "Plan finished. What next?" (keep running at the
+ * pre-plan level, or stop the plan; a new goal starts from Train for something). After two weeks with no run logged,
+ * the plan rebuilt from your runs since, from this week, with the date check run again (shown once, as a card).
+ */
+function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
+  const seen = JSON.stringify(c),
+    others = c.fixed.filter((x) => x.act !== 'run');
+  const doneFrom = finishedFrom(g);
+  if (doneFrom && i.today >= doneFrom) {
+    const keep = (x: CardioPlan): CardioPlan => {
+      const { goal: _g, ...rest } = x;
+      let n = others.length;
+      const runs: CardioSession[] = [...g.days]
+        .filter((d) => !others.some((o) => !o.any && o.day === d))
+        .map((d) => ({
+          id: `c${++n}`,
+          day: d,
+          act: 'run',
+          type: d === g.longDay ? 'long' : 'easy',
+          mins: d === g.longDay ? g.from : 30,
+          keep: true,
+        }));
+      return {
+        ...rest,
+        own: true,
+        fixed: [...structuredClone(others), ...runs].slice(0, 7),
+        perWeek: Math.max(1, others.length + runs.length),
+      };
+    };
+    return [
+      {
+        id: 'cardio:goal:done',
+        kind: 'cardio',
+        title: 'Plan finished. What next?',
+        body: 'Keep running at your level before the plan, or stop the plan. Another goal starts from Train for something.',
+        sig: `done:${g.date}`,
+        label: 'Keep running',
+        accept: acceptPlan(seen, keep),
+        alt: {
+          label: 'Stop the plan',
+          accept: acceptPlan(seen, (x) => {
+            const { goal: _g, ...rest } = x;
+            return { ...rest, own: true, fixed: structuredClone(others), perWeek: Math.max(1, others.length) };
+          }),
+        },
+      },
+    ];
+  }
+  // Heavy legs the day before the long run, the hard session or the race (#25): a note, as the split's days are yours.
+  const before = legsBefore(
+      g,
+      i.today,
+      legsDays(plan).map((l) => l.day),
+    ),
+    notes: Card[] = before.map((d) => {
+      const r = goalRuns(g, i.today).find((x) => x.day === d),
+        what = r?.kind === 'race' ? 'race' : r?.kind === 'hard' ? 'hard run' : 'long run';
+      return {
+        id: `cardio:goal:legs:${d}`,
+        kind: 'cardio',
+        title: `Legs the day before your ${what}`,
+        body: `Heavy legs on ${dayFull((d + 6) % 7)} slows ${dayFull(d)}’s ${what}. Move legs to another day in Your split, or change the long-run day in Train for something.`,
+        sig: `legs:${d}:${(d + 6) % 7}`,
+        accept: () => changed,
+        note: true,
+      };
+    });
+  const runs = i.runs;
+  // A race day gone by: nothing to rebuild towards (review); "What next?" follows after the easy weeks.
+  if (g.date && g.date < wkStart(i.today)) return notes;
+  if (!runs || diffD(i.today, g.start) < 14 || (runs.last && diffD(i.today, runs.last) <= 14)) return notes;
+  const from = Math.max(MIN_FROM, runs.longest ?? MIN_FROM),
+    next: Goal = { ...g, from, start: wkStart(i.today) },
+    b = buildGoal(next),
+    fit = fitWords(next, b);
+  const base = {
+    id: 'cardio:goal:gap',
+    kind: 'cardio' as const,
+    title: 'Rebuild your plan?',
+    sig: `gap:${runs.last ?? ''}:${wkStart(i.today)}`,
+  };
+  // Short or far: the choices are in Train for something, so the card points there (review #8).
+  if (b.fit === 'far' || b.fit === 'short')
+    return [
+      ...notes,
+      {
+        ...base,
+        body: `No runs logged in the last two weeks. ${fit ?? ''} Open Train for something to choose.`.replace(
+          /\s+/g,
+          ' ',
+        ),
+        accept: () => changed,
+        note: true,
+      },
+    ];
+  return [
+    ...notes,
+    {
+      ...base,
+      body: `No runs logged in the last two weeks. Rebuilt from this week, your long runs start at ${from} min.${fit ? ` ${fit}` : ''}`,
+      label: 'Rebuild the plan',
+      accept: acceptPlan(seen, (x) => ({ ...x, goal: next })),
+    },
+  ];
+}
+const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${numWord(n)} times`);
+/**
+ * Running batch 2: the run/walk ladder's cards. After three sessions on a stage (three more after a "Stay"), "Stay on
+ * stage N" and the next stage as equal buttons (Q1); in an easier week the ladder holds its stage, so nothing is
+ * offered. After a gap, a stage back (the stay-put option is "Not now"). After three sessions on stage 12, what next.
+ */
+function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, easier: boolean): Card[] {
+  const rw = c.rw;
+  if (!rw || !c.fixed.some((x) => x.rw)) return [];
+  const days = (i.rwDays ?? []).filter((d) => d <= i.today),
+    done = doneOnStage(rw, days, i.today),
+    seen = JSON.stringify(c),
+    out: Card[] = [];
+  // The gap counts from the last session on this stage: moving stage (the card, or by hand) answers it (review #1).
+  const last = [...days].sort().at(-1) ?? null,
+    back = gapOffer(rw.stage, last && last < i.today && last >= rw.since ? last : null, i.today);
+  if (back != null && last) {
+    const weeks = Math.round(diffD(i.today, last) / 7);
+    out.push({
+      id: 'cardio:rw:gap',
+      kind: 'cardio',
+      title: 'Back a stage?',
+      body: `It’s been about ${weeks <= 1 ? 'a week' : `${numWord(weeks)} weeks`} since your last run. Start back at stage ${back}?`,
+      sig: `gap:${last}:${back}`,
+      label: `Start at stage ${back}`,
+      accept: acceptPlan(seen, (x) => (x.rw ? { ...x, rw: toStage(x.rw, back, i.today) } : null)),
+    });
+  } else if (finished(rw, done)) {
+    const as30 = (x: CardioSession, keep: boolean): CardioSession => {
+      const { rw: _r, ...rest } = x;
+      return { ...rest, type: 'easy', mins: 30, ...(keep ? { keep: true as const } : {}) };
+    };
+    out.push({
+      id: 'cardio:rw:done',
+      kind: 'cardio',
+      title: 'Stage 12 done',
+      body: 'You’ve run 30 minutes three times. What next? Keep your 30-minute runs, or let one build towards 5 km.',
+      sig: `done:${rw.since}`,
+      label: 'Keep 30-minute runs',
+      accept: acceptPlan(seen, (x) => {
+        const { rw: _r, ...rest } = x;
+        return { ...rest, fixed: x.fixed.map((s) => (s.rw ? as30(s, true) : structuredClone(s))) };
+      }),
+      alt: {
+        label: 'Build one run',
+        accept: acceptPlan(seen, (x) => {
+          const { rw: _r, ...rest } = x;
+          let first = true;
+          return {
+            ...rest,
+            fixed: x.fixed.map((s) => {
+              if (!s.rw) return structuredClone(s);
+              const out = as30(s, !first);
+              first = false;
+              return out;
+            }),
+          };
+        }),
+      },
+    });
+  } else if (offerNext(rw, done, easier)) {
+    const next = rw.stage + 1;
+    out.push({
+      id: 'cardio:rw:next',
+      kind: 'cardio',
+      title: 'Next stage?',
+      body: `You’ve done ${stageName(rw.stage).toLowerCase()} ${timesWord(done)}. What next?`,
+      sig: `next:${rw.stage}:${rw.since}:${rw.stayed ?? 0}`,
+      label: `Go to stage ${next}`,
+      accept: acceptPlan(seen, (x) => (x.rw ? { ...x, rw: toStage(x.rw, next, i.today) } : null)),
+      alt: {
+        label: rw.stage ? `Stay on stage ${rw.stage}` : 'Keep walking',
+        accept: acceptPlan(seen, (x) => (x.rw ? { ...x, rw: { ...x.rw, stayed: done } } : null)),
+      },
+    });
+  }
+  return out.filter((x) => i.store.dismissed[x.id] !== x.sig);
 }
 /** The words for a fixed session more than 10% longer than the longest in the last 30 days (research §6, [17]). */
 export const BIG_JUMP = 'This is a big jump from your longest recent session. A smaller step is usually safer.';

@@ -668,7 +668,7 @@ export function BodyLog(): ReactNode {
               <input
                 type="text"
                 maxLength={300}
-                placeholder="GP advice, supplement dose"
+                placeholder="Supplement dose, anything to remember"
                 value={bl.n}
                 onChange={(e) => setBl({ ...bl, n: e.target.value })}
               />

@@ -64,6 +64,8 @@ import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet, FoodTag } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
+import { swapFromNow as swapFromNowCard } from '../../shared/model/coach.ts';
+import { EXERCISES } from '../../shared/model/library.ts';
 import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
 import {
@@ -1226,6 +1228,34 @@ export function skipExercise(id: string): void {
     order = [...exs.keys()].map((k) => (at + 1 + k) % exs.length),
     next = order.find((k) => k !== at && !exDone(exs[k] as Exercise, g));
   if (next !== undefined) setUi({ gymStep: next });
+}
+/** Swap an exercise in today's workout for another (owner, 18 Dec 23:08): today only, with Undo. */
+export function swapToday(id: string, to: string): boolean {
+  const d = date(),
+    names: DocName[] = [monthDoc(d)],
+    back = snapshot(names, d);
+  if (!gym.swapToday(d, id, to)) return false;
+  closeSheet();
+  toast(`Swapped for ${EXERCISES[to]?.n ?? 'another'} today`, guarded(back, names, d));
+  return true;
+}
+/** The same swap from now on: the plan changes from today (the coach's swap), and today's own swap goes. */
+export function swapFromNow(id: string, to: string): boolean {
+  const card = swapFromNowCard(id, to);
+  if (!card || !acceptCard(card)) return false;
+  // The plan has it now, so today's own swap goes.
+  gym.swapToday(date(), id, null);
+  return true;
+}
+/** "Home workout today": the day's workout in its home version, or back to the gym's, with Undo. */
+export function homeToday(on: boolean): boolean {
+  const d = date(),
+    names: DocName[] = [monthDoc(d)],
+    back = snapshot(names, d);
+  if (!gym.homeToday(d, on)) return false;
+  closeSheet();
+  toast(on ? 'Home version today' : 'Gym version today', guarded(back, names, d));
+  return true;
 }
 /** Workout mode's "This hurts": remembered for this visit, so Train offers a swap for it too. */
 export function hurts(id: string): void {

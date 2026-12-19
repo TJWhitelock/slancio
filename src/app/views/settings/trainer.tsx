@@ -10,6 +10,7 @@ import { RadioGrid } from '../../components/ui.tsx';
 import { Choices } from './parts.tsx';
 import { SplitFacts } from '../setup/SplitPicker.tsx';
 import type { Level, Place } from '../../../shared/model/library.ts';
+import { EQUIPS } from '../../../shared/model/trainer.ts';
 import {
   cleanAnswers,
   numWord,
@@ -99,6 +100,16 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
       <Q label="Where you train">
         <Choices label="Where you train" items={PLACES} value={a.place} onPick={(place) => put({ place })} />
       </Q>
+      {a.place === 'gym' ? (
+        <Q label="Equipment">
+          <Choices
+            label="Equipment"
+            items={EQUIPS}
+            value={a.equip ?? 'mix'}
+            onPick={(equip) => put({ equip: equip === 'mix' ? undefined : equip })}
+          />
+        </Q>
+      ) : null}
       <fieldset className="q avoid">
         <legend className="ql">Anything to avoid</legend>
         <div className="list">

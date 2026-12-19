@@ -349,6 +349,7 @@ html.moving{overflow-x:clip}
    very large text a label wraps inside its button instead of pushing out of the card. (fit-content is the label's
    width up to the row's; min(100%,max-content) is not valid CSS, as max-content cannot go inside min().) */
 .btns.fill > *{flex:1 1 0;min-width:fit-content}
+.btns.col{flex-direction:column}
 /* Add links, steppers and back links are ink, not berry: berry marks only the main action, the selection and now. */
 
 .grid2{display:grid;gap:var(--s3);min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));grid-auto-flow:row dense}
@@ -1626,3 +1627,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 
 /* How you'll log food (18 Dec): one line under the two-way choice. */
 .fhint{display:block;color:var(--ink2);font-size:var(--t-sub);margin:var(--s2) var(--s1) 0}
+
+/* Run/walk timer (running batch 2) */
+.rwtimer{align-items:stretch;text-align:center}
+.rwnow{font-size:2.6rem;font-weight:700;margin:0}
+.rwleft{font-size:2rem;font-variant-numeric:tabular-nums;margin:0}
+.easylines{list-style:none;margin:0 0 var(--sp2);padding:0;display:flex;flex-direction:column;gap:4px}
+.goalweeks .row.now .what{font-weight:700}

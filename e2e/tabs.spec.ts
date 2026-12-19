@@ -472,6 +472,10 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await pickChoice(page, 'Experience', 'Some');
       await pickChoice(page, 'Aim', 'General fitness');
       await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
+      await page
+        .getByRole('radiogroup', { name: 'How you’ll plan it' })
+        .getByRole('radio', { name: 'Suggest a week for me' })
+        .click();
       await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
       await pickChoice(page, 'Sessions a week', '2');
       await pickChoice(page, 'Session length', '45 min');

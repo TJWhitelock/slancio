@@ -6,7 +6,8 @@
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
-import { dayFull, DN, dow, hm, today } from '../../../shared/model/dates.ts';
+import { dayFull, DN, dow, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import type { Card } from '../../../shared/model/coach.ts';
 import {
   type Activity,
   type CardioPlan,
@@ -14,6 +15,7 @@ import {
   defaultCardio,
   type Planned,
   sessionName,
+  toSuggested,
 } from '../../../shared/model/cardio.ts';
 import { BIG_JUMP } from '../../../shared/model/cardiocards.ts';
 import {
@@ -24,6 +26,8 @@ import {
   cardioWeekOf,
   EXERCISE_READ_ONLY,
   exercisePlan,
+  exercisePlanOn,
+  runWalkDays,
 } from '../../lib/exercise.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
@@ -33,6 +37,11 @@ import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
+import { activityLine, ownMeta, ownTitle, weekWords } from '../../lib/cardiowords.ts';
+import { buildGoal, GOAL_WORDS, type Goal, goalWeekAt } from '../../../shared/model/goalplan.ts';
+import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
+
+export { activityLine, ownMeta, ownTitle };
 
 /** What each activity is called, as a noun ("Running") and its sessions ("runs"). */
 export const ACT_WORDS: Record<Exclude<Activity, 'class'>, { n: string; one: string; many: string }> = {
@@ -61,8 +70,20 @@ export function sessionTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km
   const n = sessionName(s);
   return s.km && s.act !== 'class' ? `${fmtDist(s.km)} ${lower(n)}` : n;
 }
+/** A planned session's name: the race is "Race day"; a goal plan's runs ("g" ids) and suggested sessions by their
+ *  kind ("Long run"); your own week's by what they are ("Run 10 km"). */
+export function plannedTitle(
+  s: Pick<CardioSession, 'id' | 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw'>,
+  own: boolean,
+): string {
+  if (s.id === 'race') return 'Race day';
+  return own && s.id[0] !== 'g' ? ownTitle(s) : sessionTitle(s);
+}
 /** "3 runs a week, plus spin": the plan in one line (fixed classes said apart). */
 export function planTitle(p: CardioPlan): string {
+  if (p.goal) return [GOAL_WORDS[p.goal.dist], goalLine(p.goal, today())].filter(Boolean).join(' · ');
+  // Your own week: each activity in one line (running batch 1).
+  if (p.own) return p.fixed.length ? activityLine(p) : 'No sessions yet';
   const cls = p.fixed.filter((x) => x.act === 'class'),
     n = Math.max(0, p.perWeek - cls.length),
     plus = cls.map((x) => (x.cls === 'hiit' ? 'HIIT' : x.cls && x.cls !== 'other' ? x.cls : 'a class'));
@@ -81,11 +102,12 @@ export function fixedText(p: CardioPlan): string {
     .join(', ');
 }
 
-/** A planned session's second line: what to do, then fixed or suggested, the big-jump and same-day notes. */
-function sessionSub(s: Planned, done: boolean): string {
+/** A planned session's second line: what to do, then fixed or suggested, the big-jump and same-day notes. In your own
+ *  week: any day or not, and the rest. */
+function sessionSub(s: Planned, done: boolean, own = false, goal = false): string {
   return [
     inDist(s.desc),
-    s.fixed ? 'your fixed day' : 'suggested',
+    goal ? '' : own ? (s.any ? 'any day' : '') : s.fixed ? 'your fixed day' : 'suggested',
     s.easier ? 'easier week' : '',
     done ? 'done' : '',
     s.sameDayLegs ? 'keep 3 hours from legs' : '',
@@ -95,7 +117,16 @@ function sessionSub(s: Planned, done: boolean): string {
 }
 
 /** This week's sessions, Monday to Sunday, keyed by date and id (ids can repeat across a mid-week change). */
-function WeekList({ sessions }: { sessions: Planned[] }): ReactNode {
+function WeekList({
+  sessions,
+  own = false,
+  goal = false,
+}: {
+  sessions: Planned[];
+  own?: boolean;
+  /** A goal plan's week: the plan's runs need no "fixed" mark, and your other sessions read as your own week's. */
+  goal?: boolean;
+}): ReactNode {
   if (!sessions.length) return <p className="m0 hsub">No sessions planned this week.</p>;
   return (
     // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
@@ -110,11 +141,12 @@ function WeekList({ sessions }: { sessions: Planned[] }): ReactNode {
             <span className="dot a-move" aria-hidden="true" />
             <span className="lbl">
               <span className="sr">{`${dayFull(s.day)}: `}</span>
-              <span className="what">{sessionTitle(s)}</span>
-              <small>{sessionSub(s, done)}</small>
-              {s.over ? <small>{BIG_JUMP}</small> : null}
+              <span className="what">{plannedTitle(s, own || goal)}</span>
+              <small>{sessionSub(s, done, own, goal)}</small>
+              {/* Your own week says it in a card, size only (Q11). */}
+              {s.over && !own ? <small>{BIG_JUMP}</small> : null}
             </span>
-            {s.fixed ? (
+            {s.fixed && !own && !goal ? (
               <span className="pin" role="img" aria-label="Fixed">
                 <Pin />
               </span>
@@ -135,6 +167,196 @@ function SwitchRow({ on, title, flip }: { on: boolean; title: string; flip: () =
       </span>
       <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
     </button>
+  );
+}
+
+/**
+ * Running batch 2: the run/walk start on the cardio plan. The stage, what it is and how many times it's been done,
+ * with a move either way at any time (the stage menu; Q1), and "Beeps at each change" (Q2: off until switched on).
+ */
+function RunWalkSection({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+  const rw = p.rw;
+  if (!rw) return null;
+  const t = today(),
+    done = doneOnStage(rw, runWalkDays(t), t),
+    move = (to: number): void =>
+      save({ ...p, rw: toStage(rw, to, t) }, to === 0 ? 'Back to brisk walking' : `Now on stage ${to}`);
+  return (
+    <section className="sgroup" aria-labelledby="cp-rw">
+      <h2 className="sect" id="cp-rw">
+        Run/walk start
+      </h2>
+      <div className="group rwcard">
+        <p className="m0">
+          <b>{rw.stage ? `Stage ${rw.stage} of ${LAST_STAGE}` : stageName(0)}</b>
+        </p>
+        <small>{`${blockText(rw.stage).charAt(0).toUpperCase()}${blockText(rw.stage).slice(1)} · ${done === 0 ? 'not done yet' : `done ${done === 1 ? 'once' : done === 2 ? 'twice' : `${done} times`}`}`}</small>
+        <div className="btns fill mt">
+          <button type="button" className="btn tonal sm" disabled={rw.stage <= 0} onClick={() => move(rw.stage - 1)}>
+            Back a stage
+          </button>
+          <button
+            type="button"
+            className="btn tonal sm"
+            disabled={rw.stage >= LAST_STAGE}
+            onClick={() => move(rw.stage + 1)}
+          >
+            Next stage
+          </button>
+        </div>
+      </div>
+      <div className="list group">
+        <SwitchRow
+          on={!!rw.beeps}
+          title="Beeps at each change"
+          flip={() => {
+            const { beeps: _b, ...rest } = rw;
+            save({ ...p, rw: rw.beeps ? rest : { ...rest, beeps: true } }, rw.beeps ? 'Beeps off' : 'Beeps on');
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** "Week 6 of 14 · 2 of 3 done", or "Week 6 · 2 of 3 done" with no date. */
+export function goalLine(g: Goal, d: string, n?: { n: number; of: number }): string {
+  const w = goalWeekAt(g, d);
+  return [
+    w && w.kind !== 'after' ? (w.of ? `Week ${w.no} of ${w.of}` : `Week ${w.no}`) : '',
+    n?.of ? `${n.n} of ${n.of} done` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * Running batch 2, #17: a goal plan on the cardio plan page. What for and when, the week of the plan and what's done,
+ * this week, the trainer's cards, the whole plan as a list, your other sessions, and changing or stopping the plan.
+ */
+function GoalPlanPage({
+  p,
+  g,
+  save,
+  cards,
+}: {
+  p: CardioPlan;
+  g: Goal;
+  save: (next: CardioPlan, msg: string) => void;
+  cards: Card[];
+}): ReactNode {
+  const t = today(),
+    week = cardioWeekOf(t),
+    all = week?.sessions ?? [],
+    done = all.filter((s) => cardioDone(s.date, s.id)).length,
+    gw = goalWeekAt(g, t),
+    weeks = buildGoal(g).weeks,
+    others = p.fixed.filter((x) => x.act !== 'run');
+  return (
+    <>
+      <NavBar title="Cardio plan" />
+      <section className="card hero cphero" aria-labelledby="cp-h">
+        <p className="over hl-move">Training for</p>
+        <h2 id="cp-h" className="exn">
+          {`${GOAL_WORDS[g.dist]} · ${g.date ? fmtD(g.date) : 'no date'}`}
+        </h2>
+        <p className="hsub">
+          {goalLine(g, t, { n: done, of: all.length })}
+          {gw?.kind === 'easier' ? ' This is an easier week.' : ''}
+          {gw?.kind === 'taper' || gw?.kind === 'race'
+            ? ' Running eases off before the day. That is part of the plan.'
+            : ''}
+          {gw?.kind === 'after' ? ' Easy running after the race.' : ''}
+        </p>
+      </section>
+      <section className="sgroup" aria-labelledby="cp-week">
+        <h2 className="sect" id="cp-week">
+          This week
+        </h2>
+        {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
+        <WeekList sessions={all} goal />
+      </section>
+      {cards.length ? (
+        <section className="coach" aria-labelledby="cp-cards">
+          <h2 className="sect" id="cp-cards">
+            From your trainer
+          </h2>
+          <CardList all={cards} first={3} after="cp-plan" />
+        </section>
+      ) : null}
+      <section className="sgroup" aria-labelledby="cp-plan">
+        <h2 className="sect" id="cp-plan">
+          The whole plan
+        </h2>
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ul className="rows group goalweeks" role="list">
+          {weeks.map((w) => (
+            <li key={w.monday} className={`row${gw?.monday === w.monday ? ' now' : ''}`}>
+              <span className="lbl">
+                <span className="what">{`Week ${w.no} · ${fmtD(w.monday)}`}</span>
+                <small>{weekWords(w)}</small>
+              </span>
+              {gw?.monday === w.monday ? <span className="sr">, this week</span> : null}
+            </li>
+          ))}
+        </ul>
+        {!g.date ? <small>After that, the plan holds there, with an easier week after every four.</small> : null}
+      </section>
+      <section className="sgroup" aria-labelledby="cp-others">
+        <h2 className="sect" id="cp-others">
+          Your other sessions
+        </h2>
+        {others.length ? (
+          <div className="list group">
+            {others.map((s) => (
+              <RowBtn
+                key={s.id}
+                title={ownTitle(s)}
+                meta={ownMeta(s)}
+                chevron
+                haspopup
+                onClick={() => openSheet({ k: 'cardioFixed', id: s.id })}
+              />
+            ))}
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className="btn tonal"
+          aria-haspopup="dialog"
+          disabled={p.fixed.length >= 7}
+          onClick={() => openSheet({ k: 'cardioFixed', id: null })}
+        >
+          Add a ride, swim, row or class
+        </button>
+      </section>
+      {weeks.some((w) => w.hard) ? null : (
+        <div className="list group">
+          <SwitchRow
+            on={!!g.pickups}
+            title="Pick-ups"
+            flip={() => {
+              const { pickups: _p, ...rest } = g;
+              save(
+                { ...p, goal: g.pickups ? rest : { ...rest, pickups: true } },
+                g.pickups ? 'Pick-ups off' : 'Pick-ups on: 3 short, relaxed bursts after one easy run a week',
+              );
+            }}
+          />
+        </div>
+      )}
+      <div className="list group">
+        <RowBtn title="Change the plan" chevron haspopup onClick={() => openSheet({ k: 'goal' })} />
+        <RowBtn
+          title="Stop training for this"
+          bad
+          onClick={() => {
+            const { goal: _g, ...rest } = p;
+            save({ ...rest, own: true, perWeek: Math.max(1, p.fixed.length) }, 'Plan stopped: your own week');
+          }}
+        />
+      </div>
+    </>
   );
 }
 
@@ -166,6 +388,9 @@ export function CardioPlanPage(): ReactNode {
           >
             Start a cardio plan
           </button>
+          <button type="button" className="btn tonal" aria-haspopup="dialog" onClick={() => openSheet({ k: 'goal' })}>
+            Train for something
+          </button>
         </section>
       </>
     );
@@ -177,6 +402,120 @@ export function CardioPlanPage(): ReactNode {
   const save = (next: CardioPlan, msg: string): void => {
     A.saveCardioPlan(next, msg);
   };
+  if (p.goal) return <GoalPlanPage p={p} g={p.goal} save={save} cards={cards} />;
+  if (p.own) {
+    const all = week?.sessions ?? [],
+      done = all.filter((s) => cardioDone(s.date, s.id)).length;
+    return (
+      <>
+        <NavBar title="Cardio plan" />
+        <section className="card hero cphero" aria-labelledby="cp-h">
+          <p className="over hl-move">Your own week · ongoing</p>
+          <h2 id="cp-h" className="exn">
+            {p.fixed.length ? activityLine(p, { n: done, of: all.length }) : 'No sessions yet'}
+          </h2>
+          <p className="hsub">
+            {`${cal?.cadence ?? p.cadence} weeks building, then 1 easier week, and repeat.`}
+            {week?.easier ? ' This is an easier week.' : ''}
+          </p>
+        </section>
+        <section className="sgroup" aria-labelledby="cp-week">
+          <h2 className="sect" id="cp-week">
+            This week
+          </h2>
+          {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
+          <WeekList sessions={all} own />
+        </section>
+        {p.rw && p.fixed.some((x) => x.rw) ? <RunWalkSection p={p} save={save} /> : null}
+        {cards.length ? (
+          <section className="coach" aria-labelledby="cp-cards">
+            <h2 className="sect" id="cp-cards">
+              From your trainer
+            </h2>
+            <CardList all={cards} first={3} after="cp-list" />
+          </section>
+        ) : null}
+        <section className="sgroup" aria-labelledby="cp-list">
+          <h2 className="sect" id="cp-list">
+            Your cardio week
+          </h2>
+          {p.fixed.length ? (
+            <div className="list group">
+              {[...p.fixed]
+                .sort((a, b) => (a.any ? 7 : (a.day + 6) % 7) - (b.any ? 7 : (b.day + 6) % 7))
+                .map((s) => (
+                  <RowBtn
+                    key={s.id}
+                    title={ownTitle(s)}
+                    meta={ownMeta(s)}
+                    chevron
+                    haspopup
+                    onClick={() => openSheet({ k: 'cardioFixed', id: s.id })}
+                  />
+                ))}
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="btn tonal"
+            aria-haspopup="dialog"
+            disabled={p.fixed.length >= 7}
+            onClick={() => openSheet({ k: 'cardioFixed', id: null })}
+          >
+            Add a session
+          </button>
+        </section>
+        <section className="sgroup" aria-labelledby="cp-setup">
+          <h2 className="sect" id="cp-setup">
+            Set-up
+          </h2>
+          <div className="list group">
+            <SwitchRow
+              on={p.noHardBeforeLegs}
+              title="No hard session the day before legs"
+              flip={() =>
+                save(
+                  { ...p, noHardBeforeLegs: !p.noHardBeforeLegs },
+                  p.noHardBeforeLegs
+                    ? 'Hard sessions the day before legs allowed'
+                    : 'No hard session the day before legs',
+                )
+              }
+            />
+            <SwitchRow
+              on={p.noHardAfterLegs}
+              title="No hard session the day after legs"
+              flip={() =>
+                save(
+                  { ...p, noHardAfterLegs: !p.noHardAfterLegs },
+                  p.noHardAfterLegs ? 'Hard sessions the day after legs allowed' : 'No hard session the day after legs',
+                )
+              }
+            />
+            <RowBtn
+              title="Train for something"
+              meta="A 5k, 10k, half or marathon, with or without a date"
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'goal' })}
+            />
+            <RowBtn
+              title="Suggest a week for me"
+              meta="Sessions a week and lengths; your set-day sessions stay"
+              onClick={() => save(toSuggested(p), 'The app suggests your week')}
+            />
+          </div>
+          <small className="foot">
+            Any-day sessions go where they break no rule: no two hard days in a row, nor next to heavy legs. Build
+            sessions grow by about a tenth after each block. General guidance, not medical advice.
+          </small>
+        </section>
+        <div className="list group">
+          <RowBtn title="Stop the cardio plan" bad onClick={() => A.saveCardioPlan(null, 'Cardio plan stopped')} />
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <NavBar title="Cardio plan" />
@@ -233,6 +572,20 @@ export function CardioPlanPage(): ReactNode {
             chevron
             opener="page-cardiofixed"
             onClick={() => go('more', 'cardiofixed')}
+          />
+          <RowBtn
+            title="Train for something"
+            meta="A 5k, 10k, half or marathon, with or without a date"
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'goal' })}
+          />
+          <RowBtn
+            title="Make your own week"
+            meta="List your sessions instead"
+            onClick={() =>
+              save({ ...p, own: true, perWeek: Math.max(1, p.fixed.length) }, 'Your own week: your sessions as listed')
+            }
           />
           <SwitchRow
             on={p.noHardBeforeLegs}
@@ -314,16 +667,24 @@ export function CardioFixedPage(): ReactNode {
   );
 }
 
+/** The next id for a session logged that wasn't planned: "x1", "x2"… */
+const nextExtraId = (logs: readonly { id: string }[]): string => {
+  let n = 1;
+  while (logs.some((l) => l.id === `x${n}`)) n++;
+  return `x${n}`;
+};
 /**
  * The cardio sessions planned on a day, each ticked off with one tap (Day.cardio), with "···" for its time and
  * distance. Ticked on the day or after it, never before; a day saved as it was only shows what was ticked.
  */
 export function CardioTicks({ d }: { d: string }): ReactNode {
   const planned = cardioPlannedOn(d),
+    own = !!exercisePlanOn(d)?.cardio?.own,
     logs = readDay(d).cardio ?? [],
     frozen = isFrozen(d),
     later = d > today();
-  if (!planned.length && !logs.length) return null;
+  // With nothing planned or logged, only "Log something else", and only where there's a cardio plan (batch 1 review).
+  if (!planned.length && !logs.length && (frozen || later || !exercisePlanOn(d)?.cardio)) return null;
   // Logged sessions not in the plan (an older plan's, or one added another way) show too.
   const extra = logs.filter((l) => !planned.some((s) => s.id === l.id));
   // What was logged: minutes, distance and when it was done (as Today shows it). Never the Planner's suggested time:
@@ -344,7 +705,7 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
         {planned.map((s) => {
           const on = logs.some((l) => l.id === s.id),
             got = logText(s.id),
-            name = sessionTitle(s);
+            name = plannedTitle(s, own);
           return frozen || later ? (
             <li key={`${s.date}:${s.id}`} className={`row${on ? ' done' : ''}`}>
               <span className="lbl">
@@ -366,15 +727,42 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
             />
           );
         })}
-        {extra.map((l) => (
-          <li key={`${d}:${l.id}`} className="row done">
-            <span className="lbl">
-              <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
-              <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
-            </span>
-          </li>
-        ))}
+        {extra.map((l) =>
+          frozen ? (
+            <li key={`${d}:${l.id}`} className="row done">
+              <span className="lbl">
+                <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
+              </span>
+            </li>
+          ) : (
+            <li key={`${d}:${l.id}`} className="row done">
+              <button
+                type="button"
+                className="rowbtn"
+                aria-haspopup="dialog"
+                onClick={() => openSheet({ k: 'cardioLog', d, id: l.id })}
+              >
+                <span className="lbl">
+                  <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                  <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
+                </span>
+              </button>
+            </li>
+          ),
+        )}
       </ul>
+      {/* Running batch 1, item 6: something done that wasn't planned. */}
+      {frozen || later || logs.length >= 6 ? null : (
+        <button
+          type="button"
+          className="btn text self-start"
+          aria-haspopup="dialog"
+          onClick={() => openSheet({ k: 'cardioLog', d, id: nextExtraId(logs) })}
+        >
+          Log something else
+        </button>
+      )}
     </section>
   );
 }
