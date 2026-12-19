@@ -143,19 +143,32 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Steps moved to Habits and Extra glute work is gone (18 Dec).
   await expect(page.getByRole('radiogroup', { name: 'Track a daily step goal?' })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
-  // Cardio: which, sessions a week and a session length.
+  // Cardio (running batch 1): your own week as a list of sessions, or a suggested week; nothing picked until picked.
   await what.getByRole('button', { name: 'Cardio' }).click();
   await expect(page.locator('h2.over.a-move')).toHaveText('Cardio');
-  const kinds = page.getByRole('group', { name: 'Which? (pick any)' });
-  await expect(kinds.getByRole('button')).toHaveText(['Run', 'Cycle', 'Swim', 'Row']);
+  const way = page.getByRole('radiogroup', { name: 'How you’ll plan it' });
+  for (const r of await way.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Pick one', { exact: true })).toBeVisible();
   await next.click({ force: true });
-  await expect(page.getByRole('alert')).toHaveText('Choose at least one kind of cardio');
-  await kinds.getByRole('button', { name: 'Run' }).click();
-  await kinds.getByRole('button', { name: 'Swim' }).click();
-  await pickChoice(page, 'Sessions a week', '2');
+  await expect(page.getByRole('alert')).toHaveText('Choose how to plan your cardio');
+  await way.getByRole('radio', { name: 'My own week' }).click();
   await next.click({ force: true });
-  await expect(page.getByRole('alert')).toHaveText('Choose a session length');
-  await pickChoice(page, 'Session length', '30 min');
+  await expect(page.getByRole('alert')).toHaveText('Add a cardio session');
+  // A 10 km run every Saturday, kept the same.
+  await page.getByRole('button', { name: '+ Add a session' }).click();
+  const ss = page.locator('#sheet');
+  await expect(ss.locator('.shead h2')).toHaveText('Add a session');
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss.getByRole('alert')).toContainText('Choose what it is');
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).click();
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
+  await ss.getByRole('radiogroup', { name: 'How it’s measured' }).getByRole('radio', { name: 'Distance' }).click();
+  await ss.getByLabel('Distance in km').fill('10');
+  await ss.getByRole('radiogroup', { name: 'How it’s done' }).getByRole('radio', { name: 'Long' }).click();
+  await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Keep the same' }).click();
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Run 10 km/ })).toContainText('Saturday · long · keep the same');
   await next.click();
 
   // Nutrition: the diet (Everything first), allergies, how food is logged and the targets, worked out from About you.
