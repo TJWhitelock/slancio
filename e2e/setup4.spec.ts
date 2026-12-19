@@ -242,3 +242,27 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await expect(page.locator('#fl-h')).toHaveCount(0);
   await page.context().close();
 });
+
+test('Review of C8–C11: a day chip a fixed session holds says why; the last day on stays on', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'daychips@example.com');
+  await start(page);
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await plan(page, 'Suggest a week for me').click();
+  await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
+  const days = page.getByRole('group', { name: 'Days you can train' });
+  for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
+    await days.getByRole('button', { name: d }).click();
+  await days.getByRole('button', { name: 'Sunday' }).click();
+  await expect(page.getByText('At least one day stays on.')).toBeVisible();
+  await expect(days.getByRole('button', { name: 'Sunday' })).toHaveAttribute('aria-pressed', 'true');
+  await days.getByRole('button', { name: 'Saturday' }).click();
+  await longRun(page, false);
+  await days.getByRole('button', { name: 'Saturday' }).click();
+  await expect(page.getByText('Saturday stays on: your long run.')).toBeVisible();
+  await expect(days.getByRole('button', { name: 'Saturday' })).toHaveAttribute('aria-pressed', 'true');
+  await page.context().close();
+});

@@ -625,7 +625,9 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): R
   const id = useId(),
     fixedDays = new Set(F.suggestFixed(d).map((x) => x.day)),
     on = new Set(d.cardioDays ?? [0, 1, 2, 3, 4, 5, 6]),
-    reason = F.suggestNotes(d).daysReason;
+    // Review of C8–C11: why a chip didn't change (a fixed session's day, or the last day on).
+    [msg, setMsg] = useState<string | null>(null),
+    reason = msg ?? F.suggestNotes(d).daysReason;
   return (
     <div className="f">
       <span className="flab" id={`${id}l`}>
@@ -642,8 +644,12 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): R
               aria-pressed={pressed}
               aria-label={dayFull(day)}
               onClick={() => {
-                const next = on.has(day) ? [...on].filter((x) => x !== day) : [...on, day];
-                set({ ...d, cardioDays: next.length === 7 ? null : next.sort() });
+                const r = F.toggleTrainDay(d, day);
+                if ('msg' in r) setMsg(r.msg);
+                else {
+                  setMsg(null);
+                  set(r.d);
+                }
               }}
             >
               {DN[day]}

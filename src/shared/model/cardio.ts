@@ -189,13 +189,23 @@ export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
  *  distance, and minutes from the sessions with a time and no distance. */
 export function totalsBy(
-  sessions: readonly Pick<CardioSession, 'act' | 'km' | 'mins'>[],
-): { act: Activity; km: number; mins: number }[] {
-  const out: { act: Activity; km: number; mins: number }[] = [];
+  sessions: readonly (Pick<CardioSession, 'act' | 'km' | 'mins'> & Partial<Pick<CardioSession, 'name' | 'cls'>>)[],
+): { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] {
+  const out: { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] = [];
+  // Review of C8–C11: each Other by its name and each class by its kind, never added together.
+  const same = (x: (typeof out)[number], s: (typeof sessions)[number]): boolean =>
+    x.act === s.act &&
+    (s.act === 'other' ? (x.name ?? '') === (s.name ?? '') : s.act === 'class' ? x.cls === (s.cls ?? 'other') : true);
   for (const s of sessions) {
-    let t = out.find((x) => x.act === s.act);
+    let t = out.find((x) => same(x, s));
     if (!t) {
-      t = { act: s.act, km: 0, mins: 0 };
+      t = {
+        act: s.act,
+        km: 0,
+        mins: 0,
+        ...(s.act === 'other' && s.name ? { name: s.name } : {}),
+        ...(s.act === 'class' ? { cls: s.cls ?? 'other' } : {}),
+      };
       out.push(t);
     }
     if (s.km) t.km = Math.round((t.km + s.km) * 100) / 100;
@@ -214,8 +224,8 @@ export function cleanUsual(raw: unknown): Usual | undefined {
     const o = v as Record<string, unknown>,
       km = num(o.km, 0.1, 100),
       mins = num(o.mins, 5, 300);
-    if (km != null)
-      out[a] = { km: a === 'swim' || a === 'row' ? Math.round(km * 100) / 100 : Math.round(km * 10) / 10 };
+    // To 0.01 km, as a distance typed in miles is kept (kmFrom), so it reopens as the same choice.
+    if (km != null) out[a] = { km: Math.round(km * 100) / 100 };
     else if (mins != null) out[a] = { mins: Math.round(mins) };
   }
   return Object.keys(out).length ? out : undefined;
@@ -483,7 +493,11 @@ function detail(
   // Your own week (running batch 1): only what the session says; a session with neither is just a tick. C11: a
   // suggested easy session is the activity's usual one, and the long one never shorter than it.
   const u = !fixed && isSport(s.act) ? plan.usual?.[s.act] : undefined,
-    longKm = s.type === 'long' && !fixed && s.act === 'run' && plan.longKm ? Math.max(plan.longKm, u?.km ?? 0) : null,
+    // Review of C8–C11: by distance too, the long session is never shorter than the usual one (none set before).
+    longKm =
+      s.type === 'long' && !fixed && ((s.act === 'run' && plan.longKm) || u?.km)
+        ? Math.max(s.act === 'run' ? (plan.longKm ?? 0) : 0, u?.km ?? 0)
+        : null,
     easyKm = s.type === 'easy' && u?.km ? u.km : null;
   const base = o.own
     ? s.mins

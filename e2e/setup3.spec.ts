@@ -144,7 +144,9 @@ test('C9: Suggest a week with Run asks how long you can run; 30 or more asks how
   await expect(q).toHaveCount(0);
   await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
   await expect(q).toContainText('Choose');
-  await page.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
+  // Next says what's missing (aria-disabled, never disabled): pressed from the keyboard, as a person can.
+  await page.getByRole('button', { name: 'Next', exact: true }).focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText('Choose how long you can run without stopping');
   await q.click();
   await expect(page.locator('#sheet').getByText('At a pace where you could chat.')).toBeVisible();

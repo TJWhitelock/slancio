@@ -26,7 +26,7 @@ import * as A from '../../lib/actions.ts';
 import { readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
 import { holdScreen } from '../../lib/wake.ts';
-import { closeSheet, fail } from '../../lib/ui.ts';
+import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
@@ -920,9 +920,16 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
           items={[
             ...SPORTS.map((a) => ({ v: a as Activity, l: ACT_WORDS[a].n })),
             { v: 'class' as Activity, l: 'A class' },
+            // Review of C8–C11: a suggested week's Add a session can add a walk or an Other too (their own sheet).
+            ...(cur
+              ? []
+              : [
+                  { v: 'walk' as Activity, l: 'Walk' },
+                  { v: 'other' as Activity, l: 'Other' },
+                ]),
           ]}
           value={act}
-          onPick={setAct}
+          onPick={(a: Activity) => (isExtraAct(a) ? openSheet({ k: 'cardioFixed', id: 'e' }) : setAct(a))}
           wrap
         />
       </div>

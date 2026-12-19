@@ -68,7 +68,9 @@ export function previewText(s: Pick<Planned, 'act' | 'type' | 'cls' | 'km' | 'mi
   return `${t} · ${s.type === 'recovery' ? 'very easy' : 'easy'}`;
 }
 /** C11 (R3): the week's totals in words, one line per activity: "Run · 15 km", "Ride · 1 h", "Swim · 1200 m". */
-export function totalsLines(t: readonly { act: Activity; km: number; mins: number }[]): string[] {
+export function totalsLines(
+  t: readonly { act: Activity; km: number; mins: number; name?: string; cls?: CardioSession['cls'] }[],
+): string[] {
   const NAME: Record<Activity, string> = {
     run: 'Run',
     cycle: 'Ride',
@@ -82,7 +84,12 @@ export function totalsLines(t: readonly { act: Activity; km: number; mins: numbe
     .filter((x) => x.km > 0 || x.mins > 0)
     .map((x) =>
       [
-        NAME[x.act],
+        // Review of C8–C11: an Other by its name, a class by its kind.
+        x.act === 'other' && x.name
+          ? x.name
+          : x.act === 'class'
+            ? sessionName({ act: 'class', type: 'easy', ...(x.cls ? { cls: x.cls } : {}) })
+            : NAME[x.act],
         x.km > 0 ? (x.act === 'swim' || x.act === 'row' ? `${Math.round(x.km * 1000)} m` : fmtDist(x.km)) : '',
         x.mins > 0 ? hm(x.mins) : '',
       ]

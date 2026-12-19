@@ -102,7 +102,7 @@ import {
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
-import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor } from '../../shared/model/runwalk.ts';
+import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { durWords } from './durwords.ts';
@@ -861,8 +861,10 @@ export function exProblem(d: ExDraft): string | null {
     }
     if (!d.cardioPer) return 'Choose cardio sessions a week';
     // C11: each activity's usual session, in place of one session length.
+    // Review of C8–C11: on the run/walk start the stage says how long a run is, so none is asked.
+    const ladder = !!d.cardioRun && stageFor(d.cardioRun) != null;
     for (const a of d.cardioActs.filter(isSport))
-      if (!d.cardioUsual?.[a]) return `Choose how long a ${NOUN[a][0]} usually is`;
+      if (!(a === 'run' && ladder) && !d.cardioUsual?.[a]) return `Choose how long a ${NOUN[a][0]} usually is`;
   }
   return null;
 }
@@ -984,6 +986,9 @@ export function cardioFromDraft(d: ExDraft, from: CardioPlan, t: string): Cardio
   }
   if (Object.keys(usual).length) c.usual = usual;
   else delete c.usual;
+  // Review of C8–C11: a usual run by distance, the long run at least that far (never shorter than the usual one).
+  const uk = usual.run?.km;
+  if (uk && acts.includes('run') && (c.longKm ?? 0) < uk) c.longKm = uk;
   if (acts.includes('run') && d.cardioRun) c = setRunAnswer(c, d.cardioRun, d.cardioRunFor, t);
   return c;
 }
@@ -1022,6 +1027,20 @@ export function editAsOwn(d: ExDraft, t = todayNow()): ExDraft {
 /** C12 (Fable's M9, M10): what goes when My own week switches to Suggest a week: any-day and run/walk sessions, and
  *  every "keep the same". True when something would. */
 export const switchLoses = (d: ExDraft): boolean => (d.cardioList ?? []).some((x) => x.any || x.rw || x.keep);
+/**
+ * A tap on a "Days you can train" chip (C10; review of C8–C11): the day off or on again (all seven on is none), or why
+ * not: a fixed session's day stays on ("Saturday stays on: your long run."), and the last day on stays on (an empty
+ * list would read as all seven).
+ */
+export function toggleTrainDay(d: ExDraft, day: number): { d: ExDraft } | { msg: string } {
+  const held = suggestFixed(d).find((x) => x.day === day);
+  if (held) return { msg: `${dayFull(day)} stays on: your ${sessionName(held).toLowerCase()}.` };
+  const on = new Set(d.cardioDays ?? [0, 1, 2, 3, 4, 5, 6]);
+  if (on.has(day)) on.delete(day);
+  else on.add(day);
+  if (!on.size) return { msg: 'At least one day stays on.' };
+  return { d: { ...d, cardioDays: on.size === 7 ? null : [...on].sort() } };
+}
 /** C11: the usual-session choices for an activity, by time and by distance (runs and rides in the person's unit,
  *  swims and rows in metres), as "m30" (minutes) or "k5" (km). The one stored stays a choice whatever the unit. */
 export function usualChoices(a: Sport, cur?: { mins?: number; km?: number }): { v: string; l: string }[] {
@@ -1091,10 +1110,18 @@ export function suggestNotes(d: ExDraft): {
       : names.length === 1 && offFixed.length === 1
         ? `${names[0]} is on for your fixed ${sessionName(offFixed[0] as CardioSession).toLowerCase()}.`
         : `${names.join(' and ')} ${names.length === 1 ? 'is' : 'are'} on for your fixed sessions.`;
-  const on = daysOn({ days: d.cardioDays ?? undefined, fixed }).length,
+  // Review of C8–C11: a day an Other takes (a match) takes no suggestion either.
+  const onDays = daysOn({ days: d.cardioDays ?? undefined, fixed }),
+    taken = new Set(
+      (d.cardioExtra ?? [])
+        .filter((x) => x.act === 'other')
+        .flatMap((x) => x.days.filter((y) => !fixed.some((f) => f.day === y))),
+    ),
+    on = onDays.filter((x) => !taken.has(x)).length,
+    word = taken.size && onDays.some((x) => taken.has(x)) ? 'free' : 'on',
     capped =
       shown && shown > on
-        ? `${on} ${on === 1 ? 'day is' : 'days are'} on, so ${on} ${on === 1 ? 'session is' : 'sessions are'} suggested`
+        ? `${on} ${on === 1 ? 'day is' : 'days are'} ${word}, so ${on} ${on === 1 ? 'session is' : 'sessions are'} suggested`
         : null;
   let missing: string | null = null,
     totals: TotalLine[] = [];
