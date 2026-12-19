@@ -46,3 +46,19 @@ export function activityLine(p: CardioPlan, done?: { n: number; of: number }): s
   });
   return [...parts, done?.of ? `${done.n} of ${done.of} done` : ''].filter(Boolean).join(' · ');
 }
+
+/**
+ * Running batch 2 #19 and batch 3 #23: the lines on an easy or long session's screen. The effort (talk test), "Start
+ * slower for the first 5 minutes", and "Keep walking for a few minutes" after a long run. None for hard sessions (they
+ * carry their own steps), classes, or run/walk (its words say it all).
+ */
+export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'>): string[] {
+  if (s.act === 'class' || s.rw || !['easy', 'long', 'recovery'].includes(s.type ?? 'easy')) return [];
+  return [
+    'You can chat in full sentences.',
+    'Start slower for the first 5 minutes.',
+    ...(s.type === 'long' && (s.act === 'run' || s.act === 'cycle')
+      ? [s.act === 'run' ? 'Keep walking for a few minutes after.' : 'Spin easily for a few minutes after.']
+      : []),
+  ];
+}
