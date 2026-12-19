@@ -78,6 +78,8 @@ test('train for a half marathon: the date check, the walk-break plan, the plan p
   const wk = app(page).getByRole('region', { name: 'This week' });
   await expect(wk).toContainText('65 min: run 9 min, walk 1 min, chatty pace');
   await expect(app(page).getByRole('region', { name: 'The whole plan' }).locator('li')).toHaveCount(10);
+  // Let the sheet's closing animation finish before the picture.
+  await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/goal-page.png', fullPage: true });
   // Other sessions: running isn't offered (the plan has the runs).
   await app(page).getByRole('button', { name: 'Add a ride, swim, row or class' }).tap();
