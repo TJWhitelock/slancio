@@ -235,6 +235,18 @@ describe('pick-ups and legs (#20, #25)', () => {
       '40 min, chatty pace, then 3 × 20 s pick-ups',
     );
   });
+  it('a plan with a hard session has pick-ups in taper and race week too', () => {
+    const g = G({ dist: '10k', from: 50, date: sat(12) }),
+      wk = buildGoal(g).weeks;
+    expect(wk.some((w) => w.hard)).toBe(true);
+    expect(
+      goalRuns(g, sat(12))
+        .filter((r) => r.pickups)
+        .map((r) => r.day),
+    ).toEqual([2]);
+    const easier = wk.find((w) => w.kind === 'easier');
+    if (easier) expect(goalRuns(g, easier.monday).some((r) => r.pickups)).toBe(true);
+  });
   it('heavy legs the day before the long run or the hard session are named', () => {
     const g = G({ date: sat(20) }),
       build = buildGoal(g).weeks.find((w) => w.kind === 'build')?.monday ?? MON;
@@ -312,6 +324,16 @@ describe('the cards', () => {
     const s2 = card.alt.accept({ cfg: c, store: emptyStore(), today: t, record: (_a, b) => b });
     if (!s2.ok) throw new Error('refused');
     expect((s2.cfg.exercise as { cardio: CardioPlan }).cardio.fixed.map((s) => s.act)).toEqual(['cycle']);
+  });
+  it('no rebuild once race day has gone by', () => {
+    const g = G({ dist: '10k', from: 50, date: sat(8) }),
+      c = withPlan(plan(g)),
+      t = addD(sat(8), 3);
+    expect(
+      cardioCards({ cfg: c, store: emptyStore(), today: t, longest: null, runs: { last: null, longest: 70 } }).map(
+        (x) => x.id,
+      ),
+    ).not.toContain('cardio:goal:gap');
   });
   it('two weeks with no run: rebuild from this week, from your runs since, the date checked again', () => {
     const g = G({ date: sat(20) }),

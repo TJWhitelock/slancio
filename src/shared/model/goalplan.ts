@@ -138,7 +138,7 @@ export function laterFit(g: Goal): string | null {
   if (!g.date) return null;
   const d = earliestDate(g),
     f = buildGoal({ ...g, date: d, walk: undefined }).fit;
-  return d > g.date && (f === 'ok' || f === 'little') ? d : null;
+  return d > g.date && d <= addD(wkStart(g.start), MAX_AHEAD) && (f === 'ok' || f === 'little') ? d : null;
 }
 /** Two years ahead at most (review: a far-off date would build thousands of weeks). */
 export const MAX_AHEAD = 730;
@@ -322,7 +322,8 @@ export function goalRuns(g: Goal, date: string): GoalRun[] {
   }
   // Pick-ups (§2.15.1 #7, Q9): on one easy run a week, in plans with a hard session or when switched on; never in
   // the weeks after the race. In race week, on the first easy run.
-  if ((w.hard || g.pickups) && w.kind !== 'after' && w.kind !== 'base') {
+  // A plan with a hard session has them every week but base and after weeks (review: taper and race week too).
+  if ((g.pickups || buildGoal(g).weeks.some((x) => x.hard)) && w.kind !== 'after' && w.kind !== 'base') {
     const easy = out.filter((r) => r.kind === 'easy').sort((a, b) => ord(a.day) - ord(b.day));
     const pick = w.kind === 'race' ? easy[0] : easy.at(-1);
     if (pick) pick.pickups = true;

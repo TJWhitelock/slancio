@@ -391,6 +391,8 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
       };
     });
   const runs = i.runs;
+  // A race day gone by: nothing to rebuild towards (review); "What next?" follows after the easy weeks.
+  if (g.date && g.date < wkStart(i.today)) return notes;
   if (!runs || diffD(i.today, g.start) < 14 || (runs.last && diffD(i.today, runs.last) <= 14)) return notes;
   const from = Math.max(MIN_FROM, runs.longest ?? MIN_FROM),
     next: Goal = { ...g, from, start: wkStart(i.today) },

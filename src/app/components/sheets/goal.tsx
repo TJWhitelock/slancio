@@ -136,8 +136,9 @@ export function GoalSheet(): ReactNode {
   };
   // #24 (lite): your gym days against the plan's key runs, before you save.
   const legs = legsDays(exercisePlan().plan).map((l) => l.day),
-    keyWeek = weeks0(goal),
-    clash = goal && keyWeek ? legsBefore(goal, keyWeek, legs) : [];
+    chosen = final() ?? goal,
+    keyWeek = weeks0(chosen),
+    clash = chosen && keyWeek ? legsBefore(chosen, keyWeek, legs) : [];
   const weeks = (() => {
     const g = final() ?? goal;
     return g ? buildGoal(g).weeks : [];
@@ -276,7 +277,7 @@ export function GoalSheet(): ReactNode {
           ) : null}
           {clash.length ? (
             <p className="m0">
-              {`Heavy legs the day before ${clash.map((d) => `${dayFull(d)}’s ${d === goal?.longDay ? 'long run' : 'hard run'}`).join(' and ')}. Move legs in Your split, or pick another long-run day.`}
+              {`Heavy legs the day before ${clash.map((d) => `${dayFull(d)}’s ${d === chosen?.longDay ? 'long run' : 'hard run'}`).join(' and ')}. Move legs in Your split, or pick another long-run day.`}
             </p>
           ) : null}
           <small className="foot">
