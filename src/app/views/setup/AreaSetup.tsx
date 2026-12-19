@@ -15,7 +15,7 @@ import { liftLevel, SPLITS, type SplitKey, splitsForDays } from '../../../shared
 import { ageNow } from '../../lib/born.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
-import { AREA_NAME } from '../../lib/areas.ts';
+import { AREA_NAME, liftsNow } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
@@ -389,7 +389,7 @@ function DietSetup(): ReactNode {
 /** Planner: waking and bedtime, work, and the gym's days and times when Exercise is on, with the week they make. */
 function PlannerSetup(): ReactNode {
   // C5: with a gym split, the gym days are the split's (one place for them), in session order.
-  const split = cfg().settings.lifts > 0 ? exerciseOf(cfg()).plan?.split : undefined,
+  const split = liftsNow() ? exerciseOf(cfg()).plan?.split : undefined,
     [p, setP] = useState<PlannerAnswers>(() => {
       const from = plannerFrom(cfg().schedule);
       return split ? { ...from, gymDays: [...split.weekdays] } : from;
@@ -397,7 +397,7 @@ function PlannerSetup(): ReactNode {
     // Phase L3: work as its own hours (the same each week, a rota, or changing every week), pre-filled from the plan.
     [w, setW] = useState<WorkHours>(() => workNow(cfg())),
     set = <K extends keyof PlannerAnswers>(k: K, v: PlannerAnswers[K]): void => setP((o) => ({ ...o, [k]: v })),
-    gym = cfg().settings.track.train && cfg().settings.lifts > 0,
+    gym = liftsNow(),
     ws = wkStart(today());
   return (
     <SetupCard area="planner" onDone={() => A.finishSetup('planner', { ...p, work: w })}>

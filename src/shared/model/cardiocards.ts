@@ -125,8 +125,15 @@ function legsCard(
     keys = keyDays([...cardio.fixed, ...extraSessions(cardio.extra ?? [])]),
     legsDay = cl.other,
     clear = cl.kind === 'before-legs' ? (s.day + 1) % 7 : cl.kind === 'after-legs' ? (s.day + 6) % 7 : s.day,
-    swap = swapFor(legs, days, keys, clear),
-    to = moveFor(legs, days, keys, legsDay, clear),
+    // Owner, 19 Dec: the person's "No hard session the day before legs" wins while it's on.
+    afterHard = cardio.noHardBeforeLegs,
+    swap = swapFor(legs, days, keys, clear, afterHard),
+    // Review of C5–C7: never onto a set-day cardio session's day, or a day turned off in Days you can train.
+    blocked = [
+      ...cardio.fixed.filter((x) => !x.any).map((x) => x.day),
+      ...(cardio.days ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !cardio.days?.includes(d)) : []),
+    ],
+    to = moveFor(legs, days, keys, legsDay, clear, blocked, afterHard),
     what = lower(sessionName(s)),
     title = s.km && s.act !== 'class' ? `${distText(s.act, s.km)} ${what}` : what,
     seen = JSON.stringify([days, cardio.fixed]);

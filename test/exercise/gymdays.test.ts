@@ -89,7 +89,10 @@ describe('applyGymDays', () => {
   it('never touches anything but gym blocks (random days)', () => {
     const c0 = ok(chooseSplit(base(), { id: 'ul4' }, D(0)));
     fc.assert(
-      fc.property(fc.shuffledSubarray([0, 1, 2, 3, 4, 5, 6], { minLength: 4, maxLength: 4 }), (days) => {
+      fc.property(fc.shuffledSubarray([0, 1, 2, 3, 4, 5, 6], { minLength: 4, maxLength: 4 }), (picked) => {
+        // Review of C5–C7: only an order the floating rotation keeps (a turn of the days, Monday first).
+        const days = inSessionOrder(picked, picked);
+        if (days.join() !== picked.join()) expect(applyGymDays(c0, picked, D(0)).ok).toBe(false);
         const c = ok(applyGymDays(c0, days, D(0)));
         expect(gymDaysOf(c)).toEqual([...days].sort());
         for (const d of [0, 1, 2, 3, 4, 5, 6])

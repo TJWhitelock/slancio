@@ -33,7 +33,7 @@ import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared
 import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
-import { areaOn, needsSetup, setupOf } from './areas.ts';
+import { areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import {
@@ -699,7 +699,8 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
     bed: hhmm(o.bed),
     works: typeof o.works === 'boolean' ? o.works : null,
     work: cleanWork(o.work) ?? fromBlocks({}),
-    gymDays: weekdaysOf(o.gymDays) ?? [],
+    // Review of C5–C7: while lifting, the split's days as they are now, so a stale kept draft can't change them.
+    gymDays: liftsNow() && splitGymDays().length ? splitGymDays() : (weekdaysOf(o.gymDays) ?? []),
     gymTime: hhmm(o.gymTime),
     gymMins: whole(o.gymMins, 1, 240),
   };
@@ -830,20 +831,22 @@ export function gymPlacement(d: ExDraft): (Placed & { offers: GymOffer[]; offerN
   if (!d.gym || !d.lifts || !d.split) return null;
   const days = d.gymDays ?? usualGymDays(d),
     keys = draftKeys(d),
+    // Owner, 19 Dec: "No hard session the day before legs" (on unless the saved plan turned it off) wins.
+    afterHard = exerciseOf(cfg()).plan?.cardio?.noHardBeforeLegs ?? true,
     k = d.split === 'own' ? ownBase(d) : d.split,
     p: Placed =
       days.length === d.lifts
-        ? placeGym(draftLegs(d, k, days.length, d.split === 'own'), days, keys, !!d.gymDays)
+        ? placeGym(draftLegs(d, k, days.length, d.split === 'own'), days, keys, !!d.gymDays, afterHard)
         : { days, fits: true, changed: 'none', soft: [], reason: null, note: null };
   // Offered only for three days the app laid out (never over days the person chose), or once one was picked.
   const was = d.gymOffer?.was,
     wasKey = was === 'own' ? ownBase(d) : was,
     offerNote = wasKey
-      ? placeGym(draftLegs(d, wasKey, SPLITS[wasKey].days), [...SPLITS[wasKey].weekdays], keys, false).note
+      ? placeGym(draftLegs(d, wasKey, SPLITS[wasKey].days), [...SPLITS[wasKey].weekdays], keys, false, afterHard).note
       : p.note,
     offers =
       (!p.fits && !d.gymDays && d.lifts === 3) || d.gymOffer
-        ? nothingFitsOffers(keys, (x, n) => draftLegs(d, x, n))
+        ? nothingFitsOffers(keys, (x, n) => draftLegs(d, x, n), afterHard)
         : [];
   return { ...p, offers, offerNote };
 }
@@ -1128,7 +1131,7 @@ export function planSessions(): { n: number; s: Sessions } | null {
   return n > 0 ? { n, s: sessionsOf(n) } : null;
 }
 /** Whether the person lifts weights, for protein: workouts a week in the plan (Exercise is set up first). */
-export const liftsNow = (): boolean => areaOn('exercise') && cfg().settings.lifts > 0;
+export const liftsNow = (): boolean => liftsOn();
 export function calcResult(d: DietDraft): Suggested | null {
   const sex = cfg().settings.sex;
   if (!sex || !d.age || !d.height || !d.weight || !d.day || d.sessions == null || !d.aim) return null;

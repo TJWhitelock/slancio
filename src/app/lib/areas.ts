@@ -24,6 +24,9 @@ export const areaOfTab = (tab: TabName): SetupArea | null =>
 /** The set-up state of a plan (cleaned, so a plan held before it was ever cleaned reads as set up). */
 export const setupOf = (c: Cfg = cfg()): Setup => cleanSetup(c.settings.setup);
 /** Whether an area is on: Exercise, Study and Diet by what is tracked, Planner by its own switch. */
+/** Whether the person lifts (Exercise on, with workouts a week): the one test for gym questions and gym blocks
+ *  (review of C5–C7: Your week's set-up and its card read the same). */
+export const liftsNow = (c: Cfg = cfg()): boolean => areaOn('exercise', c) && c.settings.lifts > 0;
 export function areaOn(area: SetupArea, c: Cfg = cfg()): boolean {
   const t = c.settings.track;
   if (area === 'exercise') return t.train;

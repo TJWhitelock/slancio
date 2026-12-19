@@ -28,6 +28,10 @@ export function inSessionOrder(days: readonly number[], was: readonly number[]):
   return [...sorted.slice(i), ...sorted.slice(0, i)];
 }
 
+/** Whether days in session order are in the calendar's cyclic order (review of C5–C7): the rotation floats by the
+ *  calendar, so the workouts come round in this order only when it is a turn of the days taken Monday first. */
+export const isCyclic = (days: readonly number[]): boolean => inSessionOrder(days, days).join() === days.join();
+
 /** The session the first week starts on (C5): the one whose weekday is `day` or the next to come. With more days than
  *  sessions (Full body 3), the first week takes them in turn, so position i is session i % sessions. */
 export function firstSession(weekdays: readonly number[], sessions: number, day: number): number {
@@ -67,25 +71,35 @@ function insertTimed(day: Block[], b: Block): Block[] {
 
 /**
  * The weekly schedule with its gym blocks on `days` (C5): blocks on days no longer gym days move to the new ones
- * (the dropped days first, Monday first), keeping their id, time and length; a new day with none to take gets one at
+ * (each to the nearest, weekday to weekday and weekend to weekend where it can), keeping their id, time and length; a new day with none to take gets one at
  * the usual gym time (weekday or weekend) for the usual length; gym blocks left over go. A schedule with no gym block
  * at all (Your week not set up) is left as it is. Nothing but gym blocks changes.
  */
 export function gymSchedule(
   schedule: Record<number, Block[]>,
   days: readonly number[],
-  was: readonly number[],
+  _was: readonly number[],
   newId: () => string = uid,
 ): Record<number, Block[]> {
   const has = (d: number): boolean => (schedule[d] ?? []).some((b) => b.kind === 'gym'),
     all = MON_FIRST.filter(has);
   if (!all.length) return schedule;
   const want = new Set(days),
-    from = [
-      ...all.filter((d) => !want.has(d) && was.includes(d)),
-      ...all.filter((d) => !want.has(d) && !was.includes(d)),
-    ],
+    gone = all.filter((d) => !want.has(d)),
     to = MON_FIRST.filter((d) => want.has(d) && !has(d));
+  // Review of C5–C7: each new day takes the block of the nearest dropped day, a weekday's for a weekday and a
+  // weekend's for a weekend where it can (its time kept), paired closest first.
+  const pairs = to
+      .flatMap((t) => gone.map((g) => ({ t, g, cost: (weekend(t) === weekend(g) ? 0 : 10) + cyc(t, g) })))
+      .sort((a, b) => a.cost - b.cost || monPos(a.t) - monPos(b.t) || monPos(a.g) - monPos(b.g)),
+    srcOf = new Map<number, number>(),
+    used = new Set<number>();
+  for (const x of pairs)
+    if (!srcOf.has(x.t) && !used.has(x.g)) {
+      srcOf.set(x.t, x.g);
+      used.add(x.g);
+    }
+  const from = gone;
   const usual = (we: boolean): { s: string; len: number } => {
     const pick = all.find((d) => weekend(d) === we) ?? all[0] ?? 1,
       b = (schedule[pick] ?? []).find((x) => x.kind === 'gym' && !!x.s);
@@ -93,8 +107,8 @@ export function gymSchedule(
     return { s: b?.s || (we ? '10:00' : '18:00'), len };
   };
   const out: Record<number, Block[]> = clone(schedule);
-  to.forEach((d, i) => {
-    const src = from[i];
+  to.forEach((d) => {
+    const src = srcOf.get(d);
     let day = (out[d] ?? []).slice();
     if (src != null) {
       const moving = (out[src] ?? []).filter((b) => b.kind === 'gym');
@@ -106,8 +120,34 @@ export function gymSchedule(
     }
     out[d] = day;
   });
-  for (const src of from.slice(to.length)) out[src] = (out[src] ?? []).filter((b) => b.kind !== 'gym');
+  for (const src of from.filter((g) => !used.has(g))) out[src] = (out[src] ?? []).filter((b) => b.kind !== 'gym');
   return out;
+}
+/**
+ * The gym days whose gym block overlaps another timed block that day, or the busy times given (work hours), for a
+ * one-line note on Your week (review of C5–C7): a moved block keeps its time, so it may now meet something. Never
+ * a block.
+ */
+export function gymOverlaps(
+  schedule: Record<number, Block[]>,
+  busy: (day: number) => readonly { s: string; e: string }[] = () => [],
+): number[] {
+  const toM = (t: string): number => {
+    const [h = 0, m = 0] = t.split(':').map(Number);
+    return h * 60 + m;
+  };
+  const meets = (a: { s: string; e: string }, b: { s: string; e: string }): boolean =>
+    !!a.s && !!a.e && !!b.s && !!b.e && toM(a.s) < toM(b.e) && toM(b.s) < toM(a.e);
+  return MON_FIRST.filter((d) => {
+    const day = schedule[d] ?? [];
+    return day
+      .filter((b) => b.kind === 'gym' && b.s && b.e)
+      .some(
+        (g) =>
+          day.some((o) => o !== g && o.kind !== 'gym' && o.kind !== 'note' && meets(g, o)) ||
+          busy(d).some((w) => meets(g, w)),
+      );
+  });
 }
 
 /**
@@ -132,6 +172,8 @@ export function applyGymDays(
     weekdays.some((d) => !Number.isInteger(d) || d < 0 || d > 6)
   )
     return { ok: false, problem: `Pick ${n} different days.` };
+  // Review of C5–C7: an order the floating rotation can't keep would put workouts on other days than shown.
+  if (!isCyclic(weekdays)) return { ok: false, problem: 'Those days are out of order.' };
   const schedule = gymSchedule(cfg.schedule, weekdays, s.weekdays, newId),
     sameDays = s.weekdays.join() === weekdays.join();
   if (sameDays && schedule === cfg.schedule) return { ok: true, cfg };
@@ -199,9 +241,15 @@ interface Judged {
   soft: number[];
   adj: number;
 }
-function judge(legs: readonly boolean[], days: readonly number[], keys: readonly KeyDay[]): Judged {
+/** `afterHard` (owner, 19 Dec): with "No hard session the day before legs" on, legs the day after a fixed hard
+ *  session breaks the person's setting, so it counts as a clash (the research's preferred slot only when it's off). */
+function judge(legs: readonly boolean[], days: readonly number[], keys: readonly KeyDay[], afterHard = false): Judged {
   const l = days.filter((_, i) => legs[i]),
-    hard = l.some((d) => keys.some((k) => k.day === d || k.day === (d + 1) % 7)),
+    hard = l.some(
+      (d) =>
+        keys.some((k) => k.day === d || k.day === (d + 1) % 7) ||
+        (afterHard && keys.some((k) => !k.long && k.day === (d + 6) % 7)),
+    ),
     soft = l.filter((d) => keys.some((k) => k.long && k.day === (d + 6) % 7)),
     adj = l.filter((d) => l.includes((d + 1) % 7)).length;
   return { days: [...days], legs: l, hard, soft, adj };
@@ -235,25 +283,37 @@ export function placeGym(
   days: readonly number[],
   keys: readonly KeyDay[],
   chosen: boolean,
+  /** The person's "No hard session the day before legs" (owner, 19 Dec: it wins while it is on). */
+  afterHard = false,
 ): Placed {
-  const start = judge(legs, days, keys);
+  const judged = (d: readonly number[]): Judged => judge(legs, d, keys, afterHard),
+    start = judged(days);
   const out = (j: Judged, changed: Placed['changed']): Placed => {
     const moved = j.legs.filter((d) => !start.legs.includes(d)).sort((a, b) => monPos(a) - monPos(b)),
       causes = keys
         .filter((k) =>
-          start.legs.some((d) => k.day === d || k.day === (d + 1) % 7 || (k.long && k.day === (d + 6) % 7)),
+          start.legs.some(
+            (d) => k.day === d || k.day === (d + 1) % 7 || ((k.long || afterHard) && k.day === (d + 6) % 7),
+          ),
         )
         .map((k) => `${k.name} on ${dayFull(k.day)}`),
       reason =
         changed === 'none' || !moved.length || !causes.length
           ? null
           : `Legs moved to ${and(moved.map(dayFull))}: ${and(causes)}`;
-    return { days: j.days, fits: !j.hard, changed, soft: j.soft, reason, note: noteOf(j, keys, legs, chosen) };
+    return {
+      days: j.days,
+      fits: !j.hard,
+      changed,
+      soft: j.soft,
+      reason,
+      note: noteOf(j, keys, legs, chosen, afterHard),
+    };
   };
   // Nothing to place round, or nothing the key days break: as it is.
   if (!keys.length || days.length !== legs.length || !days.length || (!start.hard && !start.soft.length))
     return out(start, 'none');
-  const turns = rotations(days).map((r) => judge(legs, r, keys));
+  const turns = rotations(days).map((r) => judged(r));
   const first = turns.find(clean);
   if (first) return out(first, first === turns[0] ? 'none' : 'rotated');
   if (!chosen) {
@@ -266,7 +326,7 @@ export function placeGym(
       if (!added.length) continue;
       const order = inSessionOrder(set, days);
       rotations(order).forEach((r, k) => {
-        const j = judge(legs, r, keys);
+        const j = judged(r);
         if (!clean(j)) return;
         // Fewest days moved; then moved the least far; then nearer midweek; then the order as it was.
         const cost =
@@ -285,7 +345,13 @@ export function placeGym(
   return out(start, 'none');
 }
 /** What still breaks a rule on a layout, or its soft note, in one line. */
-function noteOf(j: Judged, keys: readonly KeyDay[], legs: readonly boolean[], chosen = false): string | null {
+function noteOf(
+  j: Judged,
+  keys: readonly KeyDay[],
+  legs: readonly boolean[],
+  chosen = false,
+  afterHard = false,
+): string | null {
   if (j.hard) {
     // Days the person chose: what falls where (M5); else why no layout of the split keeps the rules.
     if (!chosen && legs.length > 1 && legs.every(Boolean)) {
@@ -297,6 +363,8 @@ function noteOf(j: Judged, keys: readonly KeyDay[], legs: readonly boolean[], ch
       if (same) return `Legs on ${dayFull(d)}, the same day as your ${same.name}`;
       const next = keys.find((k) => k.day === (d + 1) % 7);
       if (next) return `Legs on ${dayFull(d)}, ${next.name} on ${dayFull(next.day)}`;
+      const before = afterHard ? keys.find((k) => !k.long && k.day === (d + 6) % 7) : undefined;
+      if (before) return `Legs on ${dayFull(d)}, the day after your ${before.name}`;
     }
   }
   const d = j.soft[0];
@@ -322,9 +390,13 @@ const listDays = (days: readonly number[]): string => {
  * Saturday long run); Full body on three days with no legs days in a row, the fewest soft notes; and two full-body
  * days placed. Each only when it keeps the rules.
  */
-export function nothingFitsOffers(keys: readonly KeyDay[], legsOf: (k: SplitKey, n: number) => boolean[]): GymOffer[] {
+export function nothingFitsOffers(
+  keys: readonly KeyDay[],
+  legsOf: (k: SplitKey, n: number) => boolean[],
+  afterHard = false,
+): GymOffer[] {
   const out: GymOffer[] = [];
-  const ppl = placeGym(legsOf('ppl3', 3), [1, 3, 5], keys, false);
+  const ppl = placeGym(legsOf('ppl3', 3), [1, 3, 5], keys, false, afterHard);
   if (ppl.fits && !ppl.soft.length) {
     const legs = ppl.days.filter((_, i) => legsOf('ppl3', 3)[i]);
     out.push({
@@ -338,12 +410,12 @@ export function nothingFitsOffers(keys: readonly KeyDay[], legsOf: (k: SplitKey,
   const fl = legsOf('fb3', 3);
   let fb: Judged | null = null;
   for (const set of subsets(3)) {
-    const j = judge(fl, inSessionOrder(set, [0, 1, 2, 3, 4, 5, 6]), keys);
+    const j = judge(fl, inSessionOrder(set, [0, 1, 2, 3, 4, 5, 6]), keys, afterHard);
     if (j.hard || j.adj) continue;
     if (!fb || j.soft.length < fb.soft.length) fb = j;
   }
   if (fb) {
-    const note = noteOf(fb, keys, fl);
+    const note = noteOf(fb, keys, fl, false, afterHard);
     out.push({
       key: 'fb3',
       split: 'fb3',
@@ -352,7 +424,7 @@ export function nothingFitsOffers(keys: readonly KeyDay[], legsOf: (k: SplitKey,
       line: `${listDays(fb.days)}${note ? ` · ${note}` : ''}`,
     });
   }
-  const two = placeGym(legsOf('fb2', 2), [1, 4], keys, false);
+  const two = placeGym(legsOf('fb2', 2), [1, 4], keys, false, afterHard);
   if (two.fits && !two.soft.length)
     out.push({ key: 'fb2', split: 'fb2', days: two.days, title: 'Full body 2 days', line: listDays(two.days) });
   return out;
@@ -366,32 +438,41 @@ export function swapFor(
   days: readonly number[],
   keys: readonly KeyDay[],
   clear: number,
+  afterHard = false,
 ): number[] | null {
   if (days.length !== legs.length || days.length < 2) return null;
   const ok = rotations(days)
     .slice(1)
-    .map((r) => judge(legs, r, keys))
+    .map((r) => judge(legs, r, keys, afterHard))
     .filter((j) => !j.hard && !j.legs.includes(clear))
     .sort((a, b) => a.soft.length - b.soft.length || a.adj - b.adj);
   return ok[0]?.days ?? null;
 }
-/** For a legs clash card (C7): a day free of the gym that the workout on `from` can move to so `clear` is no legs day
- *  and every rule holds (no soft note, no legs days in a row): the nearest, the day before first. Null when none. */
+/**
+ * For a legs clash card (C7): a day free of the gym that the workout on `from` can move to so `clear` is no legs day
+ * and every rule holds (no soft note, no legs days in a row): the nearest, the day before first. Null when none.
+ * Review of C5–C7: only a move that keeps the workouts' order round the week (the rotation floats by the calendar, so
+ * an order out of turn puts another workout on the day), and only to a day with no set-day cardio session and inside
+ * the days you can train (`blocked` lists the rest).
+ */
 export function moveFor(
   legs: readonly boolean[],
   days: readonly number[],
   keys: readonly KeyDay[],
   from: number,
   clear: number,
+  blocked: readonly number[] = [],
+  afterHard = false,
 ): number | null {
   const i = days.indexOf(from);
   if (i < 0 || days.length !== legs.length) return null;
   const free = [0, 1, 2, 3, 4, 5, 6]
-    .filter((d) => !days.includes(d))
+    .filter((d) => !days.includes(d) && !blocked.includes(d))
     .sort((a, b) => cyc(a, from) - cyc(b, from) || ((from - a + 7) % 7) - ((from - b + 7) % 7));
   for (const d of free) {
-    const next = days.map((x, j) => (j === i ? d : x)),
-      j = judge(legs, next, keys);
+    const next = days.map((x, j) => (j === i ? d : x));
+    if (!isCyclic(next)) continue;
+    const j = judge(legs, next, keys, afterHard);
     if (!j.hard && !j.soft.length && !j.adj && !j.legs.includes(clear)) return d;
   }
   return null;

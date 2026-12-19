@@ -376,3 +376,66 @@ describe('C11: each activity’s usual session and the totals', () => {
     expect(exercise(suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }))).toContain('Each week Run · ');
   });
 });
+
+describe('Review fixes for C5–C7 in set-up', () => {
+  beforeEach(() => fresh());
+  const gymDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
+    ...F.exDraft(),
+    gym: true,
+    lifts: 3,
+    place: 'gym',
+    level: 'some',
+    aim: 'general',
+    split: 'ulfb3',
+    ...p,
+  });
+  it('2. with a Tuesday spin class, set-up never puts legs on Wednesday (the setting is on unless turned off)', () => {
+    const spin: CardioSession = { id: 'c1', day: 2, act: 'class', type: 'easy', cls: 'spin' };
+    // Upper, lower, full body on Mon, Wed, Fri has lower on Wednesday.
+    const d = { ...gymDraft(), cardio: 'yes' as const, cardioWay: 'own' as const, cardioList: [spin] };
+    const pl = F.gymPlacement(d);
+    expect(pl?.fits).toBe(true);
+    const days = F.gymDaysOf(d),
+      words = F.gymWords(d);
+    expect(words[days.indexOf(3)] ?? 'none').not.toMatch(/Lower|Full/);
+  });
+  it('3. a kept Your week draft takes the split’s days as they are now', async () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    });
+    // A first run with Your week too.
+    docs();
+    F._resetFlowForTest();
+    const deps = {
+      saveProfile: async () => true as const,
+      savePic: async () => true as const,
+      makePic: async () => null,
+    };
+    expect(
+      await finishFirstRun(
+        {
+          first: 'Sam',
+          last: 'Kerr',
+          handle: '',
+          sex: 'female',
+          born: '1996-03',
+          areas: { exercise: true, study: false, diet: false, planner: true },
+          pic: null,
+        },
+        false,
+        deps,
+      ),
+    ).toBe(true);
+    expect(F.saveArea('exercise', gymDraft({ split: 'ppl3', gymDays: [1, 3, 5] }))).toBeNull();
+    F.keepDraft('planner', { ...F.weekDraft(), gymDays: [2, 4, 6] });
+    F._resetFlowForTest();
+    expect(F.draftOf('planner').gymDays).toEqual([1, 3, 5]);
+  });
+  it('7. one test for lifting everywhere Your week asks about the gym', () => {
+    for (const f of ['app/views/setup/AreaSetup.tsx', 'app/lib/changes/setup.ts'])
+      expect(src(f)).not.toMatch(/settings\.lifts > 0/);
+  });
+});

@@ -92,9 +92,11 @@ describe('legs on the day of the long run (the owner’s Mon, Fri, Sat)', () => 
       title: 'Legs on the same day as your long run',
       body: 'Saturday has legs and your 10 km long run. If you keep both: run first, lift later, 6 hours apart.',
       label: 'Swap workouts: legs Monday, push Friday, pull Saturday',
-      alt: { label: 'Move Saturday’s workout to Thursday' },
       keep: 'Keep it',
     });
+    // Review of C5–C7: moving Saturday's workout to Thursday gives Mon, Fri, Thu, out of turn: the rotation floats by
+    // the calendar (push Monday, pull Thursday, legs Friday: legs the day before the run), so it isn't offered.
+    expect(card?.alt).toBeUndefined();
   });
   it('says not suggested to someone new to lifting', () => {
     const [card] = cards(plan([1, 5, 6], [LONG], 'new'));

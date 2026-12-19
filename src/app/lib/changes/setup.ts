@@ -15,7 +15,7 @@ import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
 import { freshIdeas } from '../ideas.ts';
 import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
-import { areaOn } from '../areas.ts';
+import { areaOn, liftsNow } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
 import { workNow } from '../workplan.ts';
@@ -359,7 +359,7 @@ export function setUpPlanner(p: PlannerAnswers, t = todayNow()): Outcome {
   if (problem) return refuse(problem);
   // C5, one place for gym days: with a gym split they are the split's days, so a change here changes the split's
   // weekdays (in session order) and its gym blocks together. Cardio only: no gym days asked or written.
-  const gym = c.settings.track.train && c.settings.lifts > 0,
+  const gym = liftsNow(c),
     split = gym ? exerciseOf(c).plan?.split : undefined;
   if (split) {
     const n = split.weekdays.length,
