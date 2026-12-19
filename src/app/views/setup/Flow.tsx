@@ -12,7 +12,15 @@ import { wkStart, today } from '../../../shared/model/dates.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
-import type { Activity } from '../../../shared/model/cardio.ts';
+import {
+  type Activity,
+  type CardioPlan,
+  type CardioSession,
+  defaultCardio,
+  setFixed,
+} from '../../../shared/model/cardio.ts';
+import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
+import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import type { Equip } from '../../../shared/model/library.ts';
 import { EQUIPS } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
@@ -34,7 +42,7 @@ import {
   TimeField,
   usePageSheet,
 } from '../../components/pickers.tsx';
-import { closeSheet, openSheet } from '../../lib/ui.ts';
+import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { Minus, Plus } from '../../components/icons.tsx';
 import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
 import { DN } from '../../../shared/model/dates.ts';
@@ -214,47 +222,143 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
       ) : null}
       {cardioOn ? (
         <Grp title="Cardio" area="move">
+          {/* Running batch 1 (owner, 18 Dec): your own week as a list of sessions, or a week suggested for you. */}
           <div className="f">
-            <span className="flab" id="fl-cardio-acts">
-              Which? (pick any)
-            </span>
-            <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
-              {CARDIO_ACTS.map((x) => {
-                const on = !!d.cardioActs?.includes(x.v);
-                return (
-                  <button
-                    key={x.v}
-                    type="button"
-                    className={`chip${on ? ' on' : ''}`}
-                    aria-pressed={on}
-                    onClick={() =>
-                      set({
-                        ...d,
-                        cardioActs: on ? (d.cardioActs ?? []).filter((a) => a !== x.v) : [...(d.cardioActs ?? []), x.v],
-                      })
-                    }
-                  >
-                    {x.l}
-                  </button>
-                );
-              })}
-            </div>
+            <span aria-hidden="true">How you’ll plan it</span>
+            <RadioGrid
+              label="How you’ll plan it"
+              items={[
+                { v: 'own', l: 'My own week' },
+                { v: 'suggest', l: 'Suggest a week for me' },
+              ]}
+              value={d.cardioWay ?? null}
+              onPick={(v: 'own' | 'suggest') => set({ ...d, cardioWay: v })}
+            />
+            {d.cardioWay ? null : <small className="fhint">Pick one</small>}
           </div>
-          <ChoiceField
-            label="Sessions a week"
-            items={nums([1, 2, 3, 4, 5])}
-            value={d.cardioPer ? String(d.cardioPer) : ''}
-            onChange={(v) => set({ ...d, cardioPer: Number(v) })}
-          />
-          <ChoiceField
-            label="Session length"
-            items={nums(F.CARDIO_MINS, (n) => `${n} min`)}
-            value={d.cardioMins ? String(d.cardioMins) : ''}
-            onChange={(v) => set({ ...d, cardioMins: Number(v) })}
-          />
+          {d.cardioWay === 'own' ? (
+            <OwnCardioList list={d.cardioList ?? []} set={(cardioList) => set({ ...d, cardioList })} />
+          ) : d.cardioWay === 'suggest' ? (
+            <>
+              <div className="f">
+                <span className="flab" id="fl-cardio-acts">
+                  Which? (pick any)
+                </span>
+                <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
+                  {CARDIO_ACTS.map((x) => {
+                    const on = !!d.cardioActs?.includes(x.v);
+                    return (
+                      <button
+                        key={x.v}
+                        type="button"
+                        className={`chip${on ? ' on' : ''}`}
+                        aria-pressed={on}
+                        onClick={() =>
+                          set({
+                            ...d,
+                            cardioActs: on
+                              ? (d.cardioActs ?? []).filter((a) => a !== x.v)
+                              : [...(d.cardioActs ?? []), x.v],
+                          })
+                        }
+                      >
+                        {x.l}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <ChoiceField
+                label="Sessions a week"
+                items={nums([1, 2, 3, 4, 5])}
+                value={d.cardioPer ? String(d.cardioPer) : ''}
+                onChange={(v) => set({ ...d, cardioPer: Number(v) })}
+              />
+              <ChoiceField
+                label="Session length"
+                items={nums(F.CARDIO_MINS, (n) => `${n} min`)}
+                value={d.cardioMins ? String(d.cardioMins) : ''}
+                onChange={(v) => set({ ...d, cardioMins: Number(v) })}
+              />
+            </>
+          ) : null}
         </Grp>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Your own cardio week in set-up (running batch 1): each session a row ("Run 10 km", "Saturday · keep the same") that
+ * opens the session editor, with remove, and "Add a session". Up to seven.
+ */
+function OwnCardioList({ list, set }: { list: CardioSession[]; set: (l: CardioSession[]) => void }): ReactNode {
+  const id = useId(),
+    [at, setAt] = useState(-1),
+    [opened, setOpened] = useState(0),
+    pick = useRef<SessionPick>(() => ({ ok: false, problem: '' })),
+    cur = at >= 0 ? list[at] : undefined,
+    taken = new Set(list.filter((x, i) => i !== at && !x.any).map((x) => x.day));
+  usePageSheet(id, {
+    title: cur ? ownTitle(cur) : 'Add a session',
+    body: <SessionEditor key={opened} start={cur} taken={taken} pick={pick} />,
+    set: () => {
+      const got = pick.current();
+      if (!got.ok) {
+        fail(got.problem);
+        return;
+      }
+      const base: CardioPlan = { ...defaultCardio(today()), own: true, fixed: list.filter((_, i) => i !== at) },
+        r = setFixed(base, { ...got.s, ...(cur ? { id: cur.id } : {}) });
+      if (!r.ok) {
+        fail(r.reason === 'too-many' ? 'Up to seven sessions a week.' : 'Check the session.');
+        return;
+      }
+      const next = [...list];
+      const made = r.plan.fixed.find((x) => !list.some((y, i) => i !== at && y.id === x.id)) ?? r.plan.fixed.at(-1);
+      if (!made) return;
+      if (cur) next[at] = made;
+      else next.push(made);
+      set(next);
+      closeSheet();
+    },
+    setLabel: cur ? 'Done' : 'Add',
+  });
+  useEffect(() => {
+    if (opened) openSheet({ k: 'pick', id });
+  }, [opened, id]);
+  const open = (i: number): void => {
+    setAt(i);
+    setOpened((n) => n + 1);
+  };
+  return (
+    <div className="list group">
+      {list.map((x, i) => (
+        <div key={x.id} className="row subjrow">
+          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open(i)}>
+            <span className="lbl">
+              <span className="what">{ownTitle(x)}</span>
+              <small>{ownMeta(x)}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="iconbtn x"
+            aria-label={`Remove ${ownTitle(x)}`}
+            onClick={() => set(list.filter((_, j) => j !== i))}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      {list.length < 7 ? (
+        <button type="button" className="row rowb subjadd" aria-haspopup="dialog" onClick={() => open(list.length)}>
+          <span className="lbl">
+            <span className="what accent">+ {list.length ? 'Add another session' : 'Add a session'}</span>
+          </span>
+        </button>
+      ) : null}
+    </div>
   );
 }
 

@@ -181,6 +181,11 @@ describe('S6: the cardio sheet’s "When did you go?" is what happened, never th
   };
   it('the time starts not set, with the planned time only as a hint', () => {
     const { id, s } = setUp();
+    // Running batch 1: a planned session not yet logged offers "Done as planned" and "Did part of it" first.
+    const first = html('CardioLogSheet', { d: DAY, id });
+    expect(first).toContain('Done as planned');
+    expect(first).toContain('Did part of it');
+    expect(A.logCardio(DAY, { id, act: 'run' }, { mins: 30, km: null, at: null })).toBe(true);
     const h = html('CardioLogSheet', { d: DAY, id });
     expect(h).toMatch(/class="pickbtn unset"[^>]*>.*?Not set/);
     expect(h).toContain(`Planned for ${s}`);

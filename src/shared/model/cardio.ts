@@ -465,6 +465,56 @@ export function weekPlan(input: WeekInput): CardioWeek {
     totals,
   };
 }
+/** A kept session's easier-week length, as "7.5 km" or "45 min" (running batch 1, Q5), or null with no amount. */
+export function shorterText(s: Pick<CardioSession, 'act' | 'km' | 'mins'>): string | null {
+  if (s.km) return distText(s.act, roundKm(s.km * EASIER_VOLUME));
+  if (s.mins) return `${round5(s.mins * EASIER_VOLUME)} min`;
+  return null;
+}
+/** The plan with a kept session shorter in one easier week (the accepted offer). Null when it isn't there. */
+export function shorterIn(plan: CardioPlan, monday: string, id: string): CardioPlan | null {
+  if (!plan.fixed.some((x) => x.id === id)) return null;
+  const key = `${monday}:${id}`,
+    out = structuredClone(plan);
+  out.shorter = [...new Set([...(plan.shorter ?? []), key])].sort().slice(-20);
+  return out;
+}
+/** The plan with a session's distance or time set to a smaller step (the "more than double" card's button). */
+export function stepDown(plan: CardioPlan, id: string, to: { km?: number; mins?: number }): CardioPlan | null {
+  const s = plan.fixed.find((x) => x.id === id);
+  if (!s) return null;
+  const next: CardioSession = { ...structuredClone(s) };
+  if (to.km != null) next.km = to.km;
+  if (to.mins != null) next.mins = to.mins;
+  return { ...structuredClone(plan), fixed: plan.fixed.map((x) => (x.id === id ? next : structuredClone(x))) };
+}
+/**
+ * "Build" sessions in your own week (running batch 1, item 7): in the first week of each new block, about 10% more
+ * for each one with a time or distance, never past 1.1 × that activity's longest in the last 30 days (none without a
+ * log to check against). Kept sessions never grow by themselves. Each step, or nothing.
+ */
+export function buildSteps(
+  plan: CardioPlan,
+  date: string,
+  longest: Longest | null | undefined,
+): { id: string; km?: number; mins?: number }[] {
+  const bw = blockWeek(plan.from, date, plan.cadence);
+  if (!plan.own || bw.block < 2 || bw.week !== 1 || !longest) return [];
+  const out: { id: string; km?: number; mins?: number }[] = [];
+  for (const s of plan.fixed) {
+    if (s.keep || s.act === 'class') continue;
+    const cap = capFor(longest, s.act);
+    if (s.km) {
+      const want = Math.min(Math.floor(s.km * 11) / 10, cap.km);
+      if (want > s.km) out.push({ id: s.id, km: Math.floor(want * 10) / 10 });
+    } else if (s.mins) {
+      // To the nearest 5 minutes (45 becomes 50), never past the cap.
+      const want = Math.min(Math.round((s.mins * 1.1) / 5) * 5, capMins(cap.mins));
+      if (want > s.mins) out.push({ id: s.id, mins: want });
+    }
+  }
+  return out;
+}
 /** The cap for one activity: its own longest when known (running batch 1), else the longest of any. */
 const capFor = (longest: Longest | null | undefined, act: Activity) =>
   capOf(longest?.by ? (longest.by[act] ?? null) : longest);
@@ -821,7 +871,8 @@ export function cleanSession(raw: unknown): CardioSession | null {
   const mins = num(r.mins, 5, 300),
     km = num(r.km, 0.1, 100);
   if (mins != null) s.mins = Math.round(mins);
-  if (km != null) s.km = Math.round(km * 10) / 10;
+  // Swims and rows to 10 metres (running batch 1), the rest to 100 metres.
+  if (km != null) s.km = s.act === 'swim' || s.act === 'row' ? Math.round(km * 100) / 100 : Math.round(km * 10) / 10;
   if (typeof r.fmt === 'string' && Object.hasOwn(INTERVALS, r.fmt) && s.type === 'intervals') {
     const f = r.fmt as IntervalKey,
       only = INTERVALS[f].only;
