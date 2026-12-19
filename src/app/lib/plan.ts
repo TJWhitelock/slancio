@@ -30,6 +30,7 @@ import { EXERCISES } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
 import { setsOn } from '../../shared/model/exercise.ts';
+import { firstSession } from '../../shared/model/gymdays.ts';
 import { asDone } from '../../shared/model/swaps.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
@@ -330,15 +331,22 @@ export function suggestion(d: string): { choice: string; warn: string } {
   if (named && (W[named] || named === CLASS_ID)) return { choice: named, warn: '' };
   if (st.lifts >= st.liftTarget && st.classes < st.classTarget) return { choice: CLASS_ID, warn: '' };
   const ds = allDays();
-  let last: string | null = null;
+  let last: string | null = null,
+    lastOn = '';
   for (let i = ds.length - 1; i >= 0; i--) {
     const x = ds[i] as string;
     if (x < d && liftDone(x)) {
       last = readDay(x).gym?.choice ?? null;
+      lastOn = x;
       break;
     }
   }
   let next = order[(order.indexOf(last ?? '') + 1) % order.length] ?? order[0] ?? '';
+  // Set-up rework C5: nothing done since the split started, so its first week starts on the session whose weekday is
+  // today or the next to come (the split's days are in session order). After that the workouts float as before.
+  const split = exerciseOn(cfg(), d)?.split;
+  if (split?.weekdays.length && order.length && (!lastOn || lastOn < split.from))
+    next = order[firstSession(split.weekdays, order.length, dow(d))] ?? next;
   const y = readDay(addD(d, -1)).gym;
   let warn = '';
   if (W[next]?.lower && y?.done && W[y.choice]?.lower) {

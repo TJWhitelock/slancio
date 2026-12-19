@@ -5,6 +5,7 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { exFor, phase, suggestion, target, weekNo, weekStats, dayCounts } from '../../src/app/lib/plan.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { standardPhases } from '../../src/app/lib/goals.ts';
+import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
 
 const START = '2026-11-16'; // a Monday
 function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
@@ -95,6 +96,22 @@ describe('plan logic', () => {
     const s = suggestion('2026-11-18');
     expect(s.choice).toBe('upper');
     expect(s.warn).toMatch(/legs yesterday/);
+  });
+  it('starts a new split’s first week on the session for today or the next day to come, then floats (C5)', () => {
+    // Push, pull, legs with legs Monday: Push Wed, Pull Fri, Legs Mon. Nothing has been done since it started.
+    const withSplit = (c: Cfg): void => {
+      for (const d of [0, 1, 2, 3, 4, 5, 6]) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
+      const r = chooseSplit(c, { id: 'ppl3', weekdays: [3, 5, 1] }, START);
+      if (!r.ok) throw new Error(r.problem);
+      Object.assign(c, r.cfg);
+    };
+    setup({}, withSplit);
+    expect(suggestion('2026-11-16').choice).toBe('legs');
+    expect(suggestion('2026-11-17').choice).toBe('push');
+    expect(suggestion('2026-11-20').choice).toBe('pull');
+    // Once a workout is done since, the order floats on from it (the agreed rule).
+    setup({ '2026-11-16': { gym: { choice: 'push', done: true } } }, withSplit);
+    expect(suggestion('2026-11-18').choice).toBe('pull');
   });
   it('shrinks weekly targets on days off', () => {
     setup({ '2026-11-16': { off: 'Holiday' }, '2026-11-17': { off: 'Holiday' } }, (c) => {

@@ -506,10 +506,8 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await pickTime(page, 'Wake up', '07:00');
       await pickTime(page, 'Go to bed', '23:00');
       await pick('Do you work set hours?', 'Yes');
-      await page
-        .getByRole('group', { name: 'Days you could go to the gym' })
-        .getByRole('button', { name: /^Mon/ })
-        .click();
+      // C5: the gym days are the split's, filled in.
+      await expect(page.getByRole('group', { name: 'Gym days' }).getByRole('button', { pressed: true })).toHaveCount(3);
       await pickTime(page, 'Gym time', '18:00');
       await pick('Session length', '60 min');
       await fits('Your week');

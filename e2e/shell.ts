@@ -290,7 +290,7 @@ export async function firstRun(
 
 /** First run phase 1 (15 Dec): answers each set-up screen as a plan from before had it (3 workouts of your own, no
  *  diet restriction, 2,000 kcal and 100 g protein, 5 h of study a week, up at 07:00 and to bed at 22:30, the gym on
- *  Mondays, Wednesdays, Fridays and Saturdays at 18:00 for an hour), then Go to Today. `own` answers a screen another way
+ *  Mondays, Wednesdays and Fridays, the split's days, at 18:00 for an hour), then Go to Today. `own` answers a screen another way
  *  (exercise, nutrition, study or week). */
 export async function setupFlow(page: Page, own: Record<string, () => Promise<void>> = {}): Promise<void> {
   const h = page.locator('#fl-h'),
@@ -333,10 +333,13 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
       await pickTime(page, 'Wake up', '07:00');
       await pickTime(page, 'Go to bed', '22:30');
       await pick('Do you work set hours?', 'No');
-      const gym = page.getByRole('group', { name: 'Days you could go to the gym' });
-      if (await gym.isVisible()) {
+      // C5: with a split the gym days are its days (Mon, Wed, Fri), filled in; without one, picked here.
+      const gym = page.getByRole('group', { name: 'Days you could go to the gym' }),
+        split = page.getByRole('group', { name: 'Gym days' });
+      if (await gym.isVisible())
         for (const d of ['Mon', 'Wed', 'Fri', 'Sat'])
           await gym.getByRole('button', { name: new RegExp(`^${d}`) }).click();
+      if ((await gym.isVisible()) || (await split.isVisible())) {
         await pickTime(page, 'Gym time', '18:00');
         await pick('Session length', '60 min');
       }

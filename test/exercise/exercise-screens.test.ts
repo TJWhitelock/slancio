@@ -123,6 +123,20 @@ describe('“Your own” split', () => {
     expect(ownDraft().problem).toBe('Pick 4 different days.');
     expect(exercisePlan().plan?.split).toBeUndefined();
   });
+  it('keeps the session order of the days already picked (C5)', () => {
+    useDocs();
+    putPlan(ok(chooseSplit(cfg(), { id: 'ppl3' }, MON)));
+    setOwnDays([3, 5, 1]);
+    expect(ownDraft().weekdays).toEqual([1, 3, 5]);
+    dropOwn();
+    putPlan(ok(chooseSplit(cfg(), { id: 'own', own: ownDraft().own, weekdays: [3, 5, 1] }, MON)));
+    dropOwn();
+    expect(ownDraft().weekdays).toEqual([3, 5, 1]);
+    setOwnDays([5, 1, 3]);
+    expect(ownDraft().weekdays).toEqual([3, 5, 1]);
+    setOwnDays([1, 3, 4]);
+    expect(ownDraft().weekdays).toEqual([3, 4, 1]);
+  });
   it('“Use this split” stores it from today on its weekdays, with Undo', () => {
     useDocs();
     putPlan(ok(chooseSplit(cfg(), { id: 'fb2' }, MON)));

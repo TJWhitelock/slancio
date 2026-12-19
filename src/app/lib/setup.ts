@@ -34,6 +34,8 @@ export interface SetupAnswers {
   /** The personal trainer's answers and the split chosen, when the trainer was used on the training step. */
   trainer: Answers | null;
   split: SplitId | null;
+  /** C5: the split's weekdays in session order, when set-up's gym-day chips give them; else the usual ones. */
+  weekdays?: number[];
   /** The exam date and name, when there is one. */
   exam: string;
   examName: string;

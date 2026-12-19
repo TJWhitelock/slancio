@@ -12,6 +12,7 @@ import {
   pickChoice,
   pickDate,
   pickDuration,
+  pickSplit,
   pickTicks,
   pickTime,
 } from './pick.ts';
@@ -281,8 +282,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await pickTime(page, 'Wake up', '06:30');
   await pickTime(page, 'Go to bed', '23:00');
   await pick('Do you work set hours?', 'No');
-  const gym = page.getByRole('group', { name: 'Days you could go to the gym' });
-  for (const d of ['Mon', 'Tue', 'Thu', 'Sat']) await gym.getByRole('button', { name: new RegExp(`^${d}`) }).click();
+  // C5: the gym days are the split's, the same days as Your workouts in Exercise; a change here changes them there.
+  const gym = page.getByRole('group', { name: 'Gym days' });
+  await expect(gym.getByRole('button', { pressed: true })).toHaveCount(3);
+  await expect(page.getByText('Same days as Your workouts in Exercise.')).toBeVisible();
   await pickTime(page, 'Gym time', '18:00');
   await pick('Session length', '60 min');
   await next.click();
@@ -604,4 +607,96 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   const kept = await page.evaluate(() => localStorage.getItem('plantracker:setupdraft'));
   expect(kept === null || !JSON.parse(kept).exercise).toBe(true);
   await page.context().close();
+});
+
+test('gym days (C5): seven chips under Your workouts with the right number on, a further one refused; Your week reads the same days; cardio only has no Gym group', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'gymdays@example.com');
+  await shellFirstRun(page, { areas: ['Exercise', 'Your week'], flow: 'stay' });
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await pickChoice(page, 'Workouts a week', '3');
+  await pickChoice(page, 'Where', 'Gym');
+  await pickChoice(page, 'Experience', 'Some');
+  await pickChoice(page, 'Aim', 'General fitness');
+  await expect(page.getByRole('group', { name: 'Gym days' })).toHaveCount(0);
+  await pickSplit(page, /^Push, pull, legs/);
+  const chips = page.getByRole('group', { name: 'Gym days' });
+  await expect(chips.getByRole('button')).toHaveCount(7);
+  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['MonPush', 'WedPull', 'FriLegs']);
+  await expect(chips.getByRole('button', { name: 'Friday, Legs' })).toBeVisible();
+  // A fourth is refused, with what to do instead; nothing changes.
+  await chips.getByRole('button', { name: 'Thursday', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Turn a day off first' })).toBeVisible();
+  await expect(chips.getByRole('button', { pressed: true })).toHaveCount(3);
+  // Friday off, Thursday on: the workouts keep their order.
+  await chips.getByRole('button', { name: 'Friday, Legs' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
+  await expect(page.getByRole('alert')).toHaveText('Pick 3 gym days');
+  await chips.getByRole('button', { name: 'Thursday', exact: true }).click();
+  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['MonPush', 'WedPull', 'ThuLegs']);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Your week: the same days, filled in, and a session length from the split.
+  await expect(page.locator('#fl-h')).toHaveText('Your week');
+  const week = page.getByRole('group', { name: 'Gym days' });
+  await expect(week.getByRole('button', { pressed: true })).toHaveText(['Mon', 'Wed', 'Thu']);
+  await expect(page.getByText('Same days as Your workouts in Exercise.')).toBeVisible();
+  await expect(
+    page.getByRole('radiogroup', { name: 'Session length' }).getByRole('radio', { checked: true }),
+  ).toHaveCount(1);
+  await page.context().close();
+
+  // Cardio only: Your week asks nothing about the gym.
+  const p2 = await phone(browser, baseURL, 'cardioweek@example.com');
+  await shellFirstRun(p2, { areas: ['Exercise', 'Your week'], flow: 'stay' });
+  await p2.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await p2
+    .getByRole('radiogroup', { name: 'How you’ll plan it' })
+    .getByRole('radio', { name: 'Suggest a week for me' })
+    .click();
+  await p2.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
+  await pickChoice(p2, 'Sessions a week', '3');
+  await pickChoice(p2, 'Session length', '30 min');
+  await p2.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(p2.locator('#fl-h')).toHaveText('Your week');
+  await expect(p2.getByRole('heading', { name: 'Gym' })).toHaveCount(0);
+  await expect(p2.getByText('Gym time')).toHaveCount(0);
+  await pickTime(p2, 'Wake up', '07:00');
+  await pickTime(p2, 'Go to bed', '22:30');
+  await p2.getByRole('radiogroup', { name: 'Do you work set hours?' }).getByRole('radio', { name: 'No' }).click();
+  await p2.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(p2.locator('#fl-h')).not.toHaveText('Your week');
+  await p2.context().close();
+});
+
+test('gym-day chips at 320px with large text: each 44px or more, nothing spills sideways', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: 'gymnarrow@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await shellFirstRun(page, { areas: ['Exercise'], flow: 'stay' });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '150%';
+  });
+  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await pickChoice(page, 'Workouts a week', '3');
+  await pickChoice(page, 'Where', 'Gym');
+  await pickChoice(page, 'Experience', 'Some');
+  await pickChoice(page, 'Aim', 'General fitness');
+  await pickSplit(page, /^Push, pull, legs/);
+  const chips = page.getByRole('group', { name: 'Gym days' }).getByRole('button');
+  await expect(chips).toHaveCount(7);
+  for (let i = 0; i < 7; i++) {
+    const b = await chips.nth(i).boundingBox();
+    expect(b?.height ?? 0, `chip ${i}`).toBeGreaterThanOrEqual(44);
+    expect(b?.width ?? 0, `chip ${i}`).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await ctx.close();
 });

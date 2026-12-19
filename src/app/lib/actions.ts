@@ -1334,6 +1334,17 @@ export function applyOwnSplit(): boolean {
   toast('Your own split is in use. Your past workouts are kept.', guarded(back, ['cfg']));
   return true;
 }
+/** The gym days (C5), from today, with Undo putting back both the split's days and the planner's gym blocks. */
+export function setGymDays(days: readonly number[]): boolean {
+  const back = snapshot(['cfg']),
+    o = exCh.setGymDays(days);
+  if (!o.ok) {
+    toast(o.problem);
+    return false;
+  }
+  toast('Gym days changed', guarded(back, ['cfg']));
+  return true;
+}
 /** The gym split's easier week: every 4th, 5th or 6th week, from today, with Undo. */
 export function setGymCadence(c: Cadence): void {
   const back = snapshot(['cfg']),

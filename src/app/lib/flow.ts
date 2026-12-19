@@ -10,7 +10,8 @@ import type { Allergen } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
 import type { Equip } from '../../shared/model/library.ts';
-import { liftLevel, SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
+import { liftLevel, splitForDays, SPLITS, type SplitKey, splitsForDays } from '../../shared/model/splits.ts';
+import { lengthChoice, shortWord } from '../../shared/model/gymdays.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
@@ -229,6 +230,12 @@ export interface ExDraft {
   /** The kit wanted at the gym (owner, 18 Dec 23:08); a mix until picked. */
   equip?: Equip | null;
   split: SplitKey | 'own' | null;
+  /** C5: the gym days the person picked on the chips under Your workouts, in session order (the session on each).
+   *  Left out until they pick: the split's days (C6: placed round a fixed long or hard session) are shown. */
+  gymDays?: number[] | null;
+  /** C6: a layout offered when the split can't be placed (nothing fits), as picked: which offer, and the split and
+   *  workouts a week it replaced, so the offers stay on screen and can be changed. */
+  gymOffer?: { pick: string; was: SplitKey | 'own'; lifts: number } | null;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
    *  Habits (owner, 18 Dec). */
   cardio?: 'yes' | 'no' | null;
@@ -365,10 +372,15 @@ export const weekDraft = (): WeekDraft => ({
   bed: '',
   works: null,
   work: fromBlocks({}),
-  gymDays: [],
+  // C5: the split's days (Exercise is set up first), and its average session rounded up to 45, 60, 75 or 90.
+  gymDays: splitGymDays(),
   gymTime: '',
-  gymMins: null,
+  gymMins: liftsNow() ? lengthChoice(cfg().order.map((k) => cfg().workouts[k]?.mins ?? 0)) : null,
 });
+/** The gym split's days, in session order, while the person lifts (C5: Your week reads and edits the same days). */
+function splitGymDays(): number[] {
+  return liftsNow() ? [...(exerciseOf(cfg()).plan?.split?.weekdays ?? [])] : [];
+}
 interface Drafts {
   exercise?: ExDraft;
   diet?: DietDraft;
@@ -409,6 +421,8 @@ function savedDraft(k: SetupArea): AnyDraft {
             aim: tr?.aim ?? 'general',
             equip: tr?.equip ?? 'mix',
             split: ex?.split?.id ?? null,
+            // C5: the days as saved (in session order): the person's, so set-up never moves them by itself.
+            ...(ex?.split?.weekdays.length === s.lifts ? { gymDays: [...ex.split.weekdays] } : {}),
           }
         : {}),
       ...(cardio
@@ -464,7 +478,7 @@ function savedDraft(k: SetupArea): AnyDraft {
     bed: a.bed,
     works: (cleanWork(work)?.week ?? []).some(Boolean) || work.mode !== 'same',
     work,
-    gymDays: [...a.gymDays],
+    gymDays: splitGymDays().length ? splitGymDays() : [...a.gymDays],
     gymTime: a.gymWeekday,
     gymMins: a.gymMins || null,
   };
@@ -553,6 +567,7 @@ export function exProblem(d: ExDraft): string | null {
     if (!d.aim) return 'Choose what you want from training';
     if (!d.split || (d.split !== 'own' && !splitChoices(d).includes(d.split)))
       return 'Choose a split or build your own';
+    if (d.gymDays && d.gymDays.length !== d.lifts) return `Pick ${d.lifts} gym ${d.lifts === 1 ? 'day' : 'days'}`;
   }
   if (d.cardio === 'yes') {
     if (!d.cardioWay) return 'Choose how to plan your cardio';
@@ -566,6 +581,23 @@ export function exProblem(d: ExDraft): string | null {
 /** The ready-made split "I'll build my own" starts from (owner, 15 Dec: start from the suggestion): the suggested one
  *  (Full body 1 for one workout a week, 16 Dec). */
 const ownBase = (d: ExDraft): SplitKey => suggested(d) ?? 'fb3';
+/** The split's usual days for the answers so far (C5), in session order: a ready-made split's, or for "I'll build my
+ *  own" the usual ones for that many days (as chooseSplit gives "Your own"). [] until a split is picked. */
+export function usualGymDays(d: ExDraft): number[] {
+  if (!d.gym || !d.lifts || !d.split) return [];
+  const k = d.split === 'own' ? splitForDays(d.lifts) : d.split;
+  return [...(SPLITS[k]?.weekdays ?? [])].slice(0, d.lifts);
+}
+/** The gym days as they stand (C5): the ones picked, else the usual ones. */
+export const gymDaysOf = (d: ExDraft): number[] => d.gymDays ?? usualGymDays(d);
+/** The short word for the workout on each of the split's days, in session order (Push, Pull, Legs, Full, Upper,
+ *  Lower): the sessions come round in turn, so day i has session i of the split (or of the one it starts from). */
+export function gymWords(d: ExDraft): string[] {
+  if (!d.split || !d.lifts) return [];
+  const k = d.split === 'own' ? ownBase(d) : d.split,
+    names = (SPLITS[k]?.sessions ?? []).map((x) => x.name);
+  return names.length ? Array.from({ length: d.lifts }, (_, i) => shortWord(names[i % names.length] ?? '')) : [];
+}
 /** As many days as workouts asked for (review, 15 Dec): cut, or made up by repeating the split's days in turn ("Full
  *  body 3" alternates two sessions over three days, so a third day is "Full body A (2)"), each with a key of its own. */
 export function ownDays(days: readonly OwnDay[], n: number): OwnDay[] {
@@ -589,14 +621,21 @@ function saveExercise(d: ExDraft): Outcome {
     snap = snaps.exercise as ExDraft | undefined,
     // The workouts as saved are kept when the gym answers are as they came back (review: a rebuild would drop the
     // person's swaps and their own split).
-    keepGym = !!snap && alike(gymPart(snap), gymPart(d));
+    keepGym = !!snap && alike(gymPart(snap), gymPart(d)),
+    // C5: the gym days, in session order (one a workout).
+    days = gym && d.lifts ? gymDaysOf(d) : [],
+    weekdays = days.length === d.lifts ? days : undefined;
   const o = keepGym
-    ? done
+    ? // Only the days changed: the split keeps its workouts (and swaps), its days and gym blocks move together.
+      weekdays && exerciseOf(cfg()).plan?.split?.weekdays.join() !== weekdays.join()
+      ? exCh.setGymDays(weekdays)
+      : done
     : setUpExercise({
         ...base,
         lifts: gym ? (d.lifts ?? 0) : 0,
         ...(gym ? { trainer: tr } : {}),
         split,
+        ...(weekdays && d.split !== 'own' ? { weekdays } : {}),
         // Steps are picked in Habits now (owner, 18 Dec), which comes after every area: the first save leaves them off
         // until then (the defaults have them on); Exercise opened again from the last look leaves them as they are.
         steps: needsSetup('exercise') ? 0 : base.steps,
@@ -646,7 +685,7 @@ function saveExercise(d: ExDraft): Outcome {
           ? exCh.saveCardio(null, t)
           : null;
   if (c && !c.ok) return c;
-  if (keepGym || !gym || d.split !== 'own' || !split) return o;
+  if (keepGym || !gym || d.split !== 'own' || !split) return gym && !keepGym && weekdays ? syncGym(weekdays) : o;
   // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
   // Exercise (the own-split editor always starts from a ready-made split).
   const own = fromSplit(split, {
@@ -655,8 +694,16 @@ function saveExercise(d: ExDraft): Outcome {
     place: tr.place,
     ...(tr.equip ? { equip: tr.equip } : {}),
   });
-  return exCh.chooseSplit({ id: 'own', own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) } });
+  const so = exCh.chooseSplit({
+    id: 'own',
+    own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) },
+    ...(weekdays ? { weekdays } : {}),
+  });
+  return so.ok && weekdays ? syncGym(weekdays) : so;
 }
+/** The planner's gym blocks onto the split's days just saved (C5; nothing when they match or Your week has none). */
+const syncGym = (weekdays: number[]): Outcome =>
+  exerciseOf(cfg()).plan?.split?.weekdays.length === weekdays.length ? exCh.setGymDays(weekdays) : done;
 
 /* ---------- Nutrition ---------- */
 /** The calculator's result for the answers so far, from the sex given in About you; null until it can work it out. */
@@ -836,6 +883,8 @@ export function weekProblem(d: WeekDraft, gym: boolean): string | null {
     if (p) return p;
   }
   if (gym) {
+    const n = exerciseOf(cfg()).plan?.split?.weekdays.length;
+    if (n && d.gymDays.length !== n) return `Pick ${n} gym ${n === 1 ? 'day' : 'days'}`;
     if (!d.gymDays.length) return 'Choose the days you could go to the gym';
     if (!d.gymTime) return 'Choose your gym times';
     if (!d.gymMins) return 'Choose how long a session is';
@@ -864,7 +913,8 @@ export function problemOf(area: SetupArea, d: AnyDraft): string | null {
   if (area === 'exercise') return exProblem(d as ExDraft);
   if (area === 'diet') return dietProblem(d as DietDraft);
   if (area === 'study') return studyProblem(d as StudyDraft);
-  return weekProblem(d as WeekDraft, areaOn('exercise'));
+  // C5: the gym questions only for someone who lifts (cardio only: no Gym group).
+  return weekProblem(d as WeekDraft, liftsNow());
 }
 /** Next: saves an area's answers (all of it, or none if a part is refused) and moves on. Returns what is missing or
  *  why it couldn't be saved, or null. */

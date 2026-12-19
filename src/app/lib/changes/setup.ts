@@ -12,6 +12,7 @@ import { goalsState } from '../coaching.ts';
 import { cfg, save } from '../docs.ts';
 import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { inSessionOrder } from '../../../shared/model/gymdays.ts';
 import { freshIdeas } from '../ideas.ts';
 import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
 import { areaOn } from '../areas.ts';
@@ -103,7 +104,7 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const weeks = a.dated ? a.weeks : 0;
   let programme = false;
   if (a.trainer && a.split) {
-    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t);
+    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t, a.weekdays);
     if (!o.ok) return o;
     // Phase L4: every split writes its workouts a week itself.
     programme = true;
@@ -356,10 +357,23 @@ export function setUpPlanner(p: PlannerAnswers, t = todayNow()): Outcome {
     work = same ? null : given,
     problem = p.work && !same ? (work ? workProblem(work) : 'Those work hours don’t look right.') : null;
   if (problem) return refuse(problem);
-  const next = plannerNext(c.schedule, work ? { ...p, workDays: [] } : p, c.settings.track.train),
+  // C5, one place for gym days: with a gym split they are the split's days, so a change here changes the split's
+  // weekdays (in session order) and its gym blocks together. Cardio only: no gym days asked or written.
+  const gym = c.settings.track.train && c.settings.lifts > 0,
+    split = gym ? exerciseOf(c).plan?.split : undefined;
+  if (split) {
+    const n = split.weekdays.length,
+      days = [...new Set(p.gymDays)];
+    if (days.length !== n) return refuse(`Pick ${n} gym ${n === 1 ? 'day' : 'days'}`);
+    if ([...days].sort().join() !== [...split.weekdays].sort().join()) {
+      const o = exCh.setGymDays(inSessionOrder(days, split.weekdays), t);
+      if (!o.ok) return o;
+    }
+  }
+  const next = plannerNext(cfg().schedule, work ? { ...p, workDays: [] } : p, gym),
     hours = work ? tidyWork(work, t) : null;
   if (
-    JSON.stringify(next) !== JSON.stringify(c.schedule) ||
+    JSON.stringify(next) !== JSON.stringify(cfg().schedule) ||
     (hours && JSON.stringify(hours) !== JSON.stringify(c.settings.work))
   ) {
     dated(() => {

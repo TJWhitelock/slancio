@@ -268,3 +268,86 @@ describe('C4: "Help my running" through set-up', () => {
     expect(F.draftOf('exercise').aim).toBe('run');
   });
 });
+
+describe('C5: one place for gym days', () => {
+  beforeEach(() => fresh());
+  const ready = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
+    gymDraft({ place: 'gym', level: 'some', aim: 'general', split: 'ppl3', ...p });
+  it('shows seven day chips under Your workouts, the split’s days on, each with its workout’s short word', () => {
+    const t = exercise(ready());
+    expect(t).toContain('Gym days');
+    expect(F.gymDaysOf(ready())).toEqual([1, 3, 5]);
+    expect(F.gymWords(ready())).toEqual(['Push', 'Pull', 'Legs']);
+    expect(F.gymWords(ready({ split: 'fb3' }))).toEqual(['Full', 'Full', 'Full']);
+    expect(F.gymWords(ready({ split: 'ulfb3' }))).toEqual(['Upper', 'Lower', 'Full']);
+    const html = renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' }));
+    expect(html).toContain('aria-label="Monday, Push"');
+    expect(html).toContain('aria-label="Friday, Legs"');
+    expect(html).toContain('aria-label="Tuesday"');
+  });
+  it('asks for as many days as workouts', () => {
+    expect(F.exProblem(ready({ gymDays: [1, 3] }))).toBe('Pick 3 gym days');
+    expect(F.exProblem(ready({ gymDays: [1, 3, 4] }))).toBeNull();
+  });
+  it('saves the days picked in session order, and only the days when nothing else changed (swaps kept)', async () => {
+    const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
+    expect(F.saveArea('exercise', ready({ gymDays: [3, 5, 1] }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([3, 5, 1]);
+    F._resetFlowForTest();
+    const d = F.draftOf('exercise');
+    expect(d.gymDays).toEqual([3, 5, 1]);
+    // A swap the person made since: kept when only the days change.
+    const push = cfg().workouts.push;
+    if (push) cfg().workouts.push = { ...push, name: 'Push (mine)' };
+    expect(F.saveArea('exercise', { ...d, gymDays: [3, 4, 1] })).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([3, 4, 1]);
+    expect(cfg().workouts.push?.name).toBe('Push (mine)');
+  });
+  it('Your week opens with the split’s days and a session length from the split, and edits the same days', async () => {
+    const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
+    const { lengthChoice } = await import('../../src/shared/model/gymdays.ts');
+    expect(F.saveArea('exercise', ready({ gymDays: [3, 5, 1] }))).toBeNull();
+    const w = F.weekDraft();
+    expect(w.gymDays).toEqual([3, 5, 1]);
+    expect(w.gymMins).toBe(lengthChoice(cfg().order.map((k) => cfg().workouts[k]?.mins ?? 0)));
+    const filled = { ...w, wake: '07:00', bed: '22:30', works: false, gymTime: '18:00' };
+    expect(F.weekProblem({ ...filled, gymDays: [3, 5, 1, 2] }, true)).toBe('Pick 3 gym days');
+    expect(F.weekProblem(filled, true)).toBeNull();
+    const { setUpPlanner } = await import('../../src/app/lib/changes/setup.ts');
+    expect(
+      setUpPlanner({
+        wake: '07:00',
+        bed: '22:30',
+        workDays: [],
+        workStart: '',
+        workEnd: '',
+        gymDays: [1, 3, 4],
+        gymWeekday: '18:00',
+        gymWeekend: '10:00',
+        gymMins: 60,
+      }).ok,
+    ).toBe(true);
+    expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([3, 4, 1]);
+    const gym = [0, 1, 2, 3, 4, 5, 6].filter((d) => (cfg().schedule[d] ?? []).some((b) => b.kind === 'gym'));
+    expect(gym).toEqual([1, 3, 4]);
+  });
+  it('cardio only: Your week has no Gym group and asks nothing about the gym', () => {
+    const d = {
+      ...F.exDraft(),
+      cardio: 'yes' as const,
+      cardioWay: 'suggest' as const,
+      cardioActs: ['run' as const],
+      cardioPer: 3,
+      cardioMins: 30,
+    };
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(F.liftsNow()).toBe(false);
+    const w = { ...F.weekDraft(), wake: '07:00', bed: '22:30', works: false };
+    expect(w.gymDays).toEqual([]);
+    expect(F.problemOf('planner', w)).toBeNull();
+    F.keepDraft('planner', w);
+    const html = text('SetupFlow', { view: 'planner' });
+    expect(html).toContain('Wake up');
+    expect(html).not.toContain('Gym');
+  });
+});

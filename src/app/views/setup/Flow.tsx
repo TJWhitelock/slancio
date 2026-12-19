@@ -26,6 +26,7 @@ import type { Equip } from '../../../shared/model/library.ts';
 import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
 import { SplitField } from './SplitPicker.tsx';
+import { GymDays } from './GymDays.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
@@ -166,7 +167,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             label="Workouts a week"
             items={nums([1, 2, 3, 4, 5, 6])}
             value={d.lifts ? String(d.lifts) : ''}
-            onChange={(v) => set(reset({ lifts: Number(v) }))}
+            onChange={(v) => set(reset({ lifts: Number(v), gymDays: null, gymOffer: null }))}
           />
           <ChoiceField
             label="Where"
@@ -213,6 +214,15 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           />
           {d.lifts && d.place && d.level && d.aim ? (
             <SplitField a={F.trainerOf(d)} options={choices} value={d.split} onPick={(v) => set({ ...d, split: v })} />
+          ) : null}
+          {d.lifts && d.split ? (
+            <GymDays
+              label="Gym days"
+              days={F.gymDaysOf(d)}
+              n={d.lifts}
+              words={F.gymWords(d)}
+              onChange={(v) => set({ ...d, gymDays: v })}
+            />
           ) : null}
         </Grp>
       ) : null}
@@ -841,7 +851,9 @@ function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void
 }
 
 function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void }): ReactNode {
-  const gym = cfg().settings.track.train;
+  // C5: the Gym group only for someone who lifts; its days are the split's (one place for them).
+  const gym = F.liftsNow(),
+    n = exerciseOf(cfg()).plan?.split?.weekdays.length ?? 0;
   return (
     <>
       {/* The time picker used everywhere, nothing preset (owner, 17 Dec: in place of chips and Other). */}
@@ -864,11 +876,21 @@ function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void })
       </Grp>
       {gym ? (
         <Grp title="Gym">
-          <DayPicker
-            label="Days you could go to the gym"
-            value={d.gymDays}
-            onChange={(v) => set({ ...d, gymDays: v })}
-          />
+          {n ? (
+            <GymDays
+              label="Gym days"
+              days={d.gymDays}
+              n={n}
+              hint="Same days as Your workouts in Exercise."
+              onChange={(v) => set({ ...d, gymDays: v })}
+            />
+          ) : (
+            <DayPicker
+              label="Days you could go to the gym"
+              value={d.gymDays}
+              onChange={(v) => set({ ...d, gymDays: v })}
+            />
+          )}
           <TimeField label="Gym time" value={d.gymTime} onChange={(v) => set({ ...d, gymTime: v })} />
           <Seg
             label="Session length"
