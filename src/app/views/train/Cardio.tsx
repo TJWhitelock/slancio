@@ -22,7 +22,7 @@ import {
   toSuggested,
   totalsBy,
 } from '../../../shared/model/cardio.ts';
-import { BIG_JUMP } from '../../../shared/model/cardiocards.ts';
+import { bigJump } from '../../../shared/model/cardiocards.ts';
 import {
   cardioCalendar,
   cardioCardsNow,
@@ -118,6 +118,13 @@ export function fixedText(p: CardioPlan): string {
     .join(', ');
 }
 
+/** The usual next step for a fixed session past the cap: its distance (runs and rides in the person's unit), else
+ *  its minutes. */
+function overText(s: Planned): string {
+  const o = s.over ?? {};
+  if (o.km != null) return s.act === 'swim' || s.act === 'row' ? `${Math.round(o.km * 1000)} m` : fmtDist(o.km);
+  return `${o.mins ?? 0} min`;
+}
 /** A planned session's second line: what to do, then fixed or suggested, the big-jump and same-day notes. In your own
  *  week: any day or not, and the rest. */
 function sessionSub(s: Planned, done: boolean, own = false, goal = false): string {
@@ -160,7 +167,7 @@ function WeekList({
               <span className="what">{plannedTitle(s, own || goal)}</span>
               <small>{sessionSub(s, done, own, goal)}</small>
               {/* Your own week says it in a card, size only (Q11). */}
-              {s.over && !own ? <small>{BIG_JUMP}</small> : null}
+              {s.over && !own ? <small>{bigJump(overText(s))}</small> : null}
             </span>
             {s.fixed && !own && !goal ? (
               <span className="pin" role="img" aria-label="Fixed">

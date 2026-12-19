@@ -475,17 +475,19 @@ describe('C6: gym days placed round a fixed long or hard session', () => {
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([5, 6, 1]);
   });
-  it('Full body 3 and a Saturday 10 km: three equal offers, none picked; no pick keeps the split with its note', async () => {
+  it('Full body 3 and a Saturday 10 km: equal offers, none picked; no pick keeps the split with its note', async () => {
     const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
     const d = withRun({ split: 'fb3' });
     const pl = F.gymPlacement(d);
     expect(pl?.fits).toBe(false);
-    expect(pl?.offers.map((o) => o.title)).toEqual(['Push, pull, legs', 'Full body', 'Full body 2 days']);
+    // Owner, 19 Dec: with No hard session the day before legs on, the setting wins and a long run counts for it, so
+    // Full body on Sunday (the day after the long run) isn't offered.
+    expect(pl?.offers.map((o) => o.title)).toEqual(['Push, pull, legs', 'Full body 2 days']);
     F.keepDraft('exercise', d);
     const t = text('SetupFlow', { view: 'exercise' });
     expect(t).toContain('Three full-body days leave no clear day before your long run.');
     expect(t).toContain('Push, pull, legs Mon, Wed, Fri · legs on Monday');
-    expect(t).toContain('Full body Sun, Tue, Thu · Sunday follows the long run');
+    expect(t).not.toContain('Full body Sun, Tue, Thu');
     expect(t).toContain('Full body 2 days Mon and Thu');
     const offers = renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' })).split(
       'Ways to fit your gym days',
@@ -505,8 +507,8 @@ describe('C6: gym days placed round a fixed long or hard session', () => {
     if (!ppl) throw new Error('no offer');
     const picked = F.pickOffer(d, ppl);
     expect(picked).toMatchObject({ split: 'ppl3', lifts: 3, gymDays: [3, 5, 1] });
-    expect(F.gymPlacement(picked)?.offers).toHaveLength(3);
-    const two = F.pickOffer(picked, F.gymPlacement(picked)?.offers[2] as never);
+    expect(F.gymPlacement(picked)?.offers).toHaveLength(2);
+    const two = F.pickOffer(picked, F.gymPlacement(picked)?.offers[1] as never);
     expect(two).toMatchObject({ split: 'fb2', lifts: 2, gymDays: [1, 4], gymOffer: { was: 'fb3', lifts: 3 } });
     expect(F.saveArea('exercise', picked)).toBeNull();
     expect(exerciseOf(cfg()).plan?.split).toMatchObject({ id: 'ppl3', weekdays: [3, 5, 1] });

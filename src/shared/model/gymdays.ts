@@ -241,14 +241,16 @@ interface Judged {
   soft: number[];
   adj: number;
 }
-/** `afterHard` (owner, 19 Dec): with "No hard session the day before legs" on, legs the day after a fixed hard
- *  session breaks the person's setting, so it counts as a clash (the research's preferred slot only when it's off). */
+/** `afterHard` (owner, 19 Dec): with "No hard session the day before legs" on, legs the day after a fixed hard or long
+ *  session breaks the person's setting, so it counts as a clash (a long run counts as a key session for it; the soft
+ *  note, and the research's preferred slot after a hard one, only when it's off). */
 function judge(legs: readonly boolean[], days: readonly number[], keys: readonly KeyDay[], afterHard = false): Judged {
   const l = days.filter((_, i) => legs[i]),
     hard = l.some(
       (d) =>
         keys.some((k) => k.day === d || k.day === (d + 1) % 7) ||
-        (afterHard && keys.some((k) => !k.long && k.day === (d + 6) % 7)),
+        // Owner, 19 Dec: the setting wins, and a long run counts as a key session for it.
+        (afterHard && keys.some((k) => k.day === (d + 6) % 7)),
     ),
     soft = l.filter((d) => keys.some((k) => k.long && k.day === (d + 6) % 7)),
     adj = l.filter((d) => l.includes((d + 1) % 7)).length;
@@ -363,7 +365,7 @@ function noteOf(
       if (same) return `Legs on ${dayFull(d)}, the same day as your ${same.name}`;
       const next = keys.find((k) => k.day === (d + 1) % 7);
       if (next) return `Legs on ${dayFull(d)}, ${next.name} on ${dayFull(next.day)}`;
-      const before = afterHard ? keys.find((k) => !k.long && k.day === (d + 6) % 7) : undefined;
+      const before = afterHard ? keys.find((k) => k.day === (d + 6) % 7) : undefined;
       if (before) return `Legs on ${dayFull(d)}, the day after your ${before.name}`;
     }
   }

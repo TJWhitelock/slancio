@@ -924,16 +924,20 @@ const MOVE_ORDER: readonly number[] = [3, 2, 4, 1, 5, 6, 0];
  * that breaks nothing, when there is one, and making it easy. The person decides; nothing changes by itself.
  */
 export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[] {
-  // Any-day sessions are placed by the rules each week, so only set-day ones can clash (running batch 1).
+  // Any-day sessions are placed by the rules each week, so only set-day ones can clash (running batch 1). A hard
+  // Other (C8: a match) counts too, on each of its days; it is the person's and is never moved or eased.
   const fixed = plan.fixed.slice(0, MAX_FIXED).filter((s) => !s.any),
+    others = extraSessions(plan.extra ?? []).filter((x) => x.act === 'other' && isHard(x)),
+    all = [...fixed, ...others],
     legSet = new Set(legs.map((l) => l.day)),
     out: Clash[] = [],
     seen = new Set<string>();
   const add = (s: CardioSession, kind: ClashKind, other: number, otherId?: string): void => {
     if (seen.has(s.id)) return;
     seen.add(s.id);
-    const rest = fixed.filter((x) => x.id !== s.id),
-      moveTo = MOVE_ORDER.find((d) => keyAllowed(plan, rest, legSet, s, d, false)) ?? null;
+    const other_ = s.act === 'other',
+      rest = fixed.filter((x) => x.id !== s.id),
+      moveTo = other_ ? null : (MOVE_ORDER.find((d) => keyAllowed(plan, rest, legSet, s, d, false)) ?? null);
     out.push({
       kind,
       id: s.id,
@@ -941,28 +945,28 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
       other,
       ...(otherId ? { otherId } : {}),
       moveTo,
-      canEase: s.act !== 'class',
+      canEase: s.act !== 'class' && !other_,
     });
   };
-  for (const d of WEEK_ORDER) {
-    const s = fixed.find((x) => x.day === d);
-    if (!s || !isKey(s)) continue;
-    const after = fixed.find((x) => x.day === next(d));
-    if (after && isKey(after)) {
-      // The one to change: the hard one rather than the long one; with two of a kind, the later.
-      const change = isHard(after) || !isHard(s) ? after : s,
-        keep = change === after ? s : after;
-      add(change, 'back-to-back', keep.day, keep.id);
+  const on = (d: number): CardioSession[] => all.filter((x) => x.day === d && isKey(x));
+  for (const d of WEEK_ORDER)
+    for (const s of on(d))
+      for (const after of on(next(d))) {
+        // The one to change: the hard one rather than the long one; with two of a kind, the later; a session of the
+        // plan rather than an Other.
+        let change = isHard(after) || !isHard(s) ? after : s,
+          keep = change === after ? s : after;
+        if (change.act === 'other' && keep.act !== 'other' && isHard(keep)) [change, keep] = [keep, change];
+        add(change, 'back-to-back', keep.day, keep.id);
+      }
+  for (const d of WEEK_ORDER)
+    for (const s of on(d)) {
+      if (!loadsLegs(s)) continue;
+      if (plan.noHardBeforeLegs && legSet.has(next(d))) add(s, 'before-legs', next(d));
+      else if (plan.noHardAfterLegs && legSet.has(prev(d))) add(s, 'after-legs', prev(d));
+      // C7 (Fable's D3): legs and a leg-heavy key session on one day, whatever the times.
+      else if (legSet.has(d)) add(s, 'legs-same-day', d);
     }
-  }
-  for (const d of WEEK_ORDER) {
-    const s = fixed.find((x) => x.day === d);
-    if (!s || !isKey(s) || !loadsLegs(s)) continue;
-    if (plan.noHardBeforeLegs && legSet.has(next(d))) add(s, 'before-legs', next(d));
-    else if (plan.noHardAfterLegs && legSet.has(prev(d))) add(s, 'after-legs', prev(d));
-    // C7 (Fable's D3): legs and a leg-heavy key session on one day, whatever the times.
-    else if (legSet.has(d)) add(s, 'legs-same-day', d);
-  }
   return out;
 }
 

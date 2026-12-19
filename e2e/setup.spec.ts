@@ -753,18 +753,16 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Keep the same' }).click();
   await ss.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(ss).toHaveCount(0);
-  // Up above, the Gym rows place themselves again: nothing fits, so three equal rows, none picked.
+  // Up above, the Gym rows place themselves again: nothing fits, so equal rows, none picked. Owner, 19 Dec: with No
+  // hard session the day before legs on, Full body on Sunday (the day after the long run) isn't offered.
   await expect(page.getByText('Three full-body days leave no clear day before your long run.')).toBeVisible();
   const offers = page.getByRole('radiogroup', { name: 'Ways to fit your gym days' });
-  await expect(offers.getByRole('radio')).toHaveCount(3);
+  await expect(offers.getByRole('radio')).toHaveCount(2);
   for (const r of await offers.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
   await expect(offers.getByRole('radio').nth(0)).toHaveAccessibleName(
     /^Push, pull, legs ?Mon, Wed, Fri · legs on Monday/,
   );
-  await expect(offers.getByRole('radio').nth(1)).toHaveAccessibleName(
-    /^Full body ?Sun, Tue, Thu · Sunday follows the long run/,
-  );
-  await expect(offers.getByRole('radio').nth(2)).toHaveAccessibleName(/^Full body 2 days ?Mon and Thu/);
+  await expect(offers.getByRole('radio').nth(1)).toHaveAccessibleName(/^Full body 2 days ?Mon and Thu/);
   await offers.getByRole('radio', { name: /^Push, pull, legs/ }).click();
   await expect(offers.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Push, pull, legs/);
   await expect(page.getByRole('button', { name: /^Your workouts/ })).toContainText('Push, pull, legs');

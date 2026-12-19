@@ -239,7 +239,10 @@ export function cardioCards(i: CardioCardInput): Card[] {
     return goalCards(i, cur.plan, cur.cardio, cur.cardio.goal).filter((c) => i.store.dismissed[c.id] !== c.sig);
   const out: Card[] = [];
   for (const cl of clashes(cur.cardio, legsDays(cur.plan))) {
-    const s = cur.cardio.fixed.find((x) => x.id === cl.id);
+    // A hard Other (a match) has the cards a hard class has, and is never moved or eased (its clash offers neither).
+    const s =
+      cur.cardio.fixed.find((x) => x.id === cl.id) ??
+      extraSessions(cur.cardio.extra ?? []).find((x) => x.id === cl.id && x.day === cl.day);
     if (!s) continue;
     // C7: a clash with legs is answered on the gym side; the fixed session is the person's and is never moved or eased.
     if (cl.kind !== 'back-to-back') {
@@ -249,7 +252,10 @@ export function cardioCards(i: CardioCardInput): Card[] {
     }
     // Back to back (owner, 19 Dec): the hard one may move or be eased, its distance kept; a long one never is.
     const longOne = !isHard(s),
-      other = cl.otherId ? cur.cardio.fixed.find((x) => x.id === cl.otherId) : undefined,
+      other = cl.otherId
+        ? (cur.cardio.fixed.find((x) => x.id === cl.otherId) ??
+          extraSessions(cur.cardio.extra ?? []).find((x) => x.id === cl.otherId))
+        : undefined,
       seen = JSON.stringify(s),
       w = words(longOne ? { ...cl, moveTo: null, canEase: false } : cl, s, other),
       move =
@@ -642,5 +648,7 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
   }
   return out.filter((x) => i.store.dismissed[x.id] !== x.sig);
 }
-/** The words for a fixed session more than 10% longer than the longest in the last 30 days (research §6, [17]). */
-export const BIG_JUMP = 'This is a big jump from your longest recent session. A smaller step is usually safer.';
+/** The words for a fixed session more than 10% longer than the longest in the last 30 days (research §6, [17]), with
+ *  the usual next step (R36: never "safe" or "safer"). */
+export const bigJump = (next: string): string =>
+  `This is a big jump from your longest recent session. The usual next step is ${next}.`;
