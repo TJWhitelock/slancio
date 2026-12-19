@@ -184,15 +184,26 @@ export function stepsOf(r: Routine, leave: readonly PoseKind[] = []): { steps: S
       const p = positionFor(id);
       return !!p && !p.kinds.some((k) => leave.includes(k)) && (!r.floorOnly || p.place === 'floor');
     };
-  for (const st of r.steps) {
+  // A swap stays in the routine's own places (a floor routine never stands you up) and never repeats a position the
+  // routine already has, except as the closing rest (review).
+  const places = new Set(r.steps.map((x) => positionFor(x.pose)?.place)),
+    used = new Set<string>();
+  for (const [n, st] of r.steps.entries()) {
     const p = positionFor(st.pose);
     if (!p) continue;
     let id: string | null = st.pose;
     if (!ok(id)) {
-      id = (SWAPS[st.pose] ?? []).find(ok) ?? null;
-      const name = p.name;
-      notes.push(id ? `${name} is swapped for ${positionFor(id)?.name ?? ''}.` : `${name} is left out.`);
+      // The closing rest may repeat an earlier position (Sit tall for Rest on your back).
+      const closing = n === r.steps.length - 1,
+        later = new Set(r.steps.slice(n + 1).map((x) => x.pose));
+      id =
+        (SWAPS[st.pose] ?? []).find(
+          (x) => ok(x) && places.has(positionFor(x)?.place) && (closing || (!used.has(x) && !later.has(x))),
+        ) ?? null;
+      const line = id ? `${p.name} is swapped for ${positionFor(id)?.name ?? ''}.` : `${p.name} is left out.`;
+      if (!notes.includes(line)) notes.push(line);
     }
+    if (id) used.add(id);
     if (!id) continue;
     const q = positionFor(id);
     const secs = st.secs ?? HOLD;

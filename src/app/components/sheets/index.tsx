@@ -113,7 +113,7 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'routines':
       return <RoutinesSheet habit={sh.habit} />;
     case 'routine':
-      return <RoutineSheet key={sh.id} id={sh.id} habit={sh.habit} />;
+      return <RoutineSheet key={`${sh.id}-${sh.habit}`} id={sh.id} habit={sh.habit} />;
     case 'pose':
       return <PoseSheet key={sh.id} id={sh.id} {...(sh.back ? { back: sh.back } : {})} />;
     case 'addItem':

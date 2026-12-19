@@ -39,7 +39,7 @@ describe('positions', () => {
     });
   }
   it('says nothing about stress, sleep, backs, posture, recovery, soreness, prevention or detox', () => {
-    const words = /stress|sleep|posture|recover|sore|prevent|detox|cure|heal|anxiety|tone up/i;
+    const words = /stress|sleep|posture|recover|sore|prevent|detox|cure|heal|anxiety|tone up|lower back|pain/i;
     for (const p of Object.values(POSITIONS))
       for (const t of [p.name, p.cue, p.feel, ...p.points]) expect(t).not.toMatch(words);
     for (const r of ROUTINES) for (const t of [r.name, r.when]) expect(t).not.toMatch(words);
@@ -81,9 +81,10 @@ describe('routines', () => {
     }
   });
   it('leaving a kind out swaps it for a fixed easier position, or leaves it out, and says so', () => {
-    const floor = routineFor('floor');
-    if (!floor) throw new Error('no floor');
-    const r = stepsOf(floor, ['headdown', 'wrists']);
+    const floor = routineFor('floor'),
+      run = routineFor('afterrun');
+    if (!floor || !run) throw new Error('no routine');
+    const r = stepsOf(run, ['headdown', 'wrists']);
     expect(r.steps.some((s) => s.pose === 'dog')).toBe(false);
     expect(r.notes).toContain('Downward dog is swapped for Half forward bend.');
     const back = stepsOf(floor, ['back']);
@@ -91,6 +92,14 @@ describe('routines', () => {
     expect(back.notes).toContain('Rest on your back is swapped for Sit tall.');
     for (const s of back.steps) expect(positionFor(s.pose)?.kinds).not.toContain('back');
     expect(stepsOf(floor).notes).toEqual([]);
+  });
+  it('a swap never stands you up in a floor routine, and never repeats a position the routine has', () => {
+    const floor = routineFor('floor');
+    if (!floor) throw new Error('no floor');
+    const r = stepsOf(floor, ['kneeling', 'headdown']);
+    for (const s of r.steps) expect(positionFor(s.pose)?.place, s.pose).toBe('floor');
+    expect(r.steps.filter((s) => s.pose === 'seatfold')).toHaveLength(1);
+    expect(r.notes).toEqual(['Child’s pose is left out.', 'Kneeling lunge is left out.', 'Downward dog is left out.']);
   });
   it('no routine leaves out a kind someone ticked, whatever they tick', () => {
     const all = LEAVE_KINDS.map((x) => x.v);

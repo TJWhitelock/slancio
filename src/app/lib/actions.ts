@@ -425,6 +425,18 @@ export function removePeriodDays(): () => string | undefined {
 }
 /** Whether any day is marked (for "Remove period days" in Settings, even with the switch off). */
 export const anyPeriodDays = (): boolean => allDays().some((d) => readDay(d).period === true);
+/** Yoga batch A: a finished routine ticks its habit for today (never un-ticks); false when today can't change. */
+export const tickHabitToday = (k: string): boolean => {
+  const t = today();
+  if (frozen(t)) return false;
+  day.tickHabit(t, k);
+  return true;
+};
+/** The routines sheet's tick: today, whatever day the screen shows. */
+export const toggleHabitToday = (k: string): void => {
+  const t = today();
+  if (!frozen(t)) buzzIf(day.toggleHabit(t, k));
+};
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };

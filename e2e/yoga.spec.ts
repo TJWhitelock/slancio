@@ -40,12 +40,13 @@ test('a Yoga habit: routines from its menu, the list first, leave-outs, the play
   await toTab(page, 'Today');
   await page.getByRole('button', { name: 'Routines for Yoga' }).tap();
   await expect(sheet.locator('.shead h2')).toHaveText('Yoga');
-  const chips = sheet.getByRole('radiogroup', { name: 'How long' });
-  for (const r of await chips.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+  const chips = sheet.getByRole('group', { name: 'How long' });
+  for (const r of await chips.getByRole('button').all()) await expect(r).toHaveAttribute('aria-pressed', 'false');
   await expect(sheet.locator('.rowb .what')).toHaveCount(7);
-  await chips.getByRole('radio', { name: '20 min' }).tap();
+  await chips.getByRole('button', { name: '20 min' }).tap();
   await expect(sheet.locator('.rowb .what')).toHaveText(['Whole body']);
-  await chips.getByRole('radio', { name: '20 min' }).tap();
+  await chips.getByRole('button', { name: '20 min' }).tap();
+  await expect(sheet.locator('.rowb .what')).toHaveCount(7);
   await sheet.screenshot({ path: 'test-results/yoga-routines.png' });
   await sheet.getByRole('button', { name: /^On the floor/ }).tap();
 
@@ -67,18 +68,18 @@ test('a Yoga habit: routines from its menu, the list first, leave-outs, the play
   for (const b of await boxes.all()) await expect(b).toHaveAttribute('aria-checked', 'false');
   await sheet.getByRole('checkbox', { name: 'Weight on your wrists' }).tap();
   await sheet.getByRole('button', { name: 'Back to the routine' }).tap();
-  await expect(sheet).toContainText('Downward dog is swapped for Half forward bend.');
+  await expect(sheet).toContainText('Downward dog is left out.');
   await sheet.screenshot({ path: 'test-results/yoga-list.png' });
 
   // At my own pace: Next through it; finishing ticks Yoga.
   await sheet.getByRole('button', { name: 'At my own pace' }).tap();
-  await expect(sheet.locator('.shead h2')).toHaveText('On the floor · 1 of 13');
+  await expect(sheet.locator('.shead h2')).toHaveText('On the floor · 1 of 12');
   await expect(sheet.locator('.rtname')).toContainText('Sit tall');
   await expect(sheet.locator('.rtcount')).toHaveCount(0);
   await sheet.getByRole('button', { name: 'How to do it' }).tap();
   await expect(sheet).toContainText('Where you feel it:');
-  for (let i = 1; i < 13; i++) await sheet.getByRole('button', { name: 'Next' }).tap();
-  await expect(sheet.locator('.shead h2')).toHaveText('On the floor · 13 of 13');
+  for (let i = 1; i < 12; i++) await sheet.getByRole('button', { name: 'Next' }).tap();
+  await expect(sheet.locator('.shead h2')).toHaveText('On the floor · 12 of 12');
   await sheet.getByRole('button', { name: 'Finish' }).tap();
   await expect(sheet).toContainText('Yoga is ticked for today.');
   await sheet.getByRole('button', { name: 'Done' }).tap();

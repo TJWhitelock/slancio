@@ -14,7 +14,7 @@ import { cfg, readDay } from '../../lib/docs.ts';
 import { openSheet, type Sheet } from '../../lib/ui.ts';
 import { holdScreen } from '../../lib/wake.ts';
 import { ChevronLeft } from '../icons.tsx';
-import { Check, RadioGrid, RowBtn } from '../ui.tsx';
+import { Check, RowBtn } from '../ui.tsx';
 import { Figure } from './demo.tsx';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
@@ -104,12 +104,20 @@ export function RoutinesSheet({ habit }: { habit: string }): ReactNode {
     on = !!readDay(today()).hab?.[habit];
   return (
     <SheetPage title={h.label} done size="full">
-      <RadioGrid
-        label="How long"
-        items={[5, 10, 20].map((v) => ({ v, l: `${v} min` }))}
-        value={len}
-        onPick={(v) => setLen(len === v ? null : v)}
-      />
+      {/* Length chips, none chosen; a second tap clears one (toggle buttons, not radios: review). */}
+      <div className="chips" role="group" aria-label="How long">
+        {[5, 10, 20].map((v) => (
+          <button
+            key={v}
+            type="button"
+            className={`chip${len === v ? ' on' : ''}`}
+            aria-pressed={len === v}
+            onClick={() => setLen(len === v ? null : v)}
+          >
+            {`${v} min`}
+          </button>
+        ))}
+      </div>
       <h2 className="sect">Routines</h2>
       <div className="list group">
         {list.map((r) => (
@@ -122,7 +130,7 @@ export function RoutinesSheet({ habit }: { habit: string }): ReactNode {
           />
         ))}
       </div>
-      <button type="button" className="btn tonal" aria-pressed={on} onClick={() => A.toggleHabit(habit)}>
+      <button type="button" className="btn tonal" aria-pressed={on} onClick={() => A.toggleHabitToday(habit)}>
         {on ? `${h.label}: ticked for today` : `Tick ${h.label} for today`}
       </button>
     </SheetPage>
@@ -134,7 +142,8 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
   const r = routineFor(id),
     h = cfg().habits.find((x) => x.k === habit),
     [leave, setLeave] = useState<PoseKind[]>(leaveNow),
-    [mode, setMode] = useState<'list' | 'leave' | 'timed' | 'own' | 'end'>('list');
+    [mode, setMode] = useState<'list' | 'leave' | 'timed' | 'own' | 'end'>('list'),
+    [ticked, setTicked] = useState(false);
   if (!r || !h) return <Gone />;
   const { steps, notes } = stepsOf(r, leave),
     back: Sheet = { k: 'routine', id, habit };
@@ -146,7 +155,8 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
         timed={mode === 'timed'}
         stop={() => setMode('list')}
         done={() => {
-          if (!readDay(today()).hab?.[habit]) A.toggleHabit(habit);
+          // Always today, and never un-ticked (review): a frozen day says so and stays as it was.
+          setTicked(A.tickHabitToday(habit));
           setMode('end');
         }}
       />
@@ -155,8 +165,12 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
     return (
       <SheetPage title={r.name} done size="full">
         <p className="m0">
-          <b>Done.</b> {h.label} is ticked for today.
+          <b>Done.</b>
+          {ticked ? ` ${h.label} is ticked for today.` : ''}
         </p>
+        <button type="button" className="btn tonal" onClick={() => openSheet({ k: 'routines', habit })}>
+          Another routine
+        </button>
       </SheetPage>
     );
   if (mode === 'leave')
@@ -286,6 +300,7 @@ function Player({
       done();
       return;
     }
+    last.current = -1;
     const k = Math.max(0, n);
     setI(k);
     setLeft(steps[k]?.secs ?? 30);
@@ -293,7 +308,7 @@ function Player({
   };
   useEffect(() => {
     if (!timed || paused) return;
-    const t = setInterval(() => setLeft((s) => s - 1), 1000);
+    const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, [timed, paused]);
   // At zero, on to the next position.
@@ -327,7 +342,7 @@ function Player({
           {mmss(Math.max(0, left))}
         </p>
       ) : null}
-      <small>About 5 slow breaths</small>
+      <small>{st.secs === 30 ? 'About 5 slow breaths' : 'Breathe easily'}</small>
       <div className="btns fill">
         <button type="button" className="btn tonal" disabled={i === 0} onClick={() => go(i - 1)}>
           Back
@@ -342,7 +357,14 @@ function Player({
         </button>
       </div>
       {timed ? (
-        <button type="button" className="btn text sm self-start" onClick={() => setLeft((s) => s + 15)}>
+        <button
+          type="button"
+          className="btn text sm self-start"
+          onClick={() => {
+            last.current = -1;
+            setLeft((s) => Math.max(0, s) + 15);
+          }}
+        >
           +15 s
         </button>
       ) : null}

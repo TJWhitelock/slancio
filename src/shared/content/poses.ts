@@ -103,7 +103,7 @@ const P: Record<string, Position> = {
     hold: true,
     kinds: ['headdown'],
     place: 'stand',
-    feel: 'The backs of your legs and your lower back.',
+    feel: 'The backs of your legs.',
     easier: 'halffold',
     cue: 'Fold from your hips; let your head and arms hang.',
     points: [
@@ -306,7 +306,7 @@ const P: Record<string, Position> = {
     points: [
       'Heel on a low step, toes up, leg straight.',
       'Lean forward from your hips with your back long.',
-      'Stop at a gentle stretch, not pain.',
+      'Stop at a gentle stretch.',
     ],
   },
   highlunge: {
@@ -374,7 +374,7 @@ const P: Record<string, Position> = {
     feel: 'The front of the back leg’s hip and your side.',
     easier: 'lowlunge',
     cue: 'Back knee down, arms up, ribs down.',
-    points: ['Front knee over the ankle.', 'Reach both arms up without arching your back.', 'Ease your hips forward.'],
+    points: ['Front knee over the ankle.', 'Reach both arms up, ribs down.', 'Ease your hips forward.'],
   },
   dog: {
     name: 'Downward dog',
@@ -408,7 +408,7 @@ const P: Record<string, Position> = {
     hold: true,
     kinds: ['kneeling'],
     place: 'floor',
-    feel: 'Your lower back and hips.',
+    feel: 'Your hips and the tops of your thighs.',
     cue: 'Sit back towards your heels, arms forward, forehead down.',
     points: [
       'Knees as wide as is comfortable.',
@@ -424,7 +424,7 @@ const P: Record<string, Position> = {
     hold: true,
     kinds: ['front'],
     place: 'floor',
-    feel: 'The front of your body and your lower back, gently.',
+    feel: 'The front of your body, gently.',
     harder: 'cobra',
     cue: 'On your forearms, elbows under shoulders, legs long.',
     points: [
@@ -441,7 +441,7 @@ const P: Record<string, Position> = {
     hold: true,
     kinds: ['front', 'wrists'],
     place: 'floor',
-    feel: 'The front of your body and your lower back.',
+    feel: 'The front of your body.',
     easier: 'sphinx',
     cue: 'Hands under shoulders; lift your chest a little, elbows bent.',
     points: [
@@ -474,7 +474,7 @@ const P: Record<string, Position> = {
     hold: true,
     kinds: ['back'],
     place: 'floor',
-    feel: 'Your lower back and buttocks.',
+    feel: 'Your buttocks and hips.',
     cue: 'On your back, hug both knees in.',
     points: [
       'Hold behind your knees or on your shins.',
@@ -633,7 +633,7 @@ const P: Record<string, Position> = {
     points: [
       'Clasp your hands behind you, or hold a towel.',
       'Draw your shoulders back and down.',
-      'Lift your chest without arching your lower back.',
+      'Lift your chest, keeping your ribs down.',
     ],
   },
   kneehug: {
@@ -652,7 +652,7 @@ const P: Record<string, Position> = {
     sides: true,
     kinds: [],
     place: 'chair',
-    feel: 'Your buttock and lower back, on the lifted side.',
+    feel: 'Your buttock, on the lifted side.',
     cue: 'Sit tall, hug one knee towards your chest.',
     points: ['Sit tall near the front of the chair.', 'Hug one knee towards your chest.', 'Keep the other foot flat.'],
   },
