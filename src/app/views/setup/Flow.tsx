@@ -150,7 +150,33 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
     // C13 (Fable's Q1): what doesn't fit, one line with one fix on the row it concerns; never a block on Next.
     rn = F.setupNotes(d),
     // C12 (Fable's M10): switching My own week to Suggest says what goes, before anything changes.
-    [asking, setAsking] = useState(false);
+    [asking, setAsking] = useState(false),
+    // Health answers (20 Dec, Mockup 3): under a stop, the stop line and your own week only.
+    g = gatesNow();
+  if (g.stop)
+    return (
+      <>
+        <p className="callout m0">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p>
+        <Grp title="Your own week" area="move">
+          <OwnCardioList
+            list={d.cardioList ?? []}
+            extra={d.cardioExtra ?? []}
+            set={(cardioList, cardioExtra, a, rf) =>
+              set({
+                ...d,
+                cardioList,
+                cardioExtra,
+                ...(a ? { cardioRun: a } : {}),
+                ...(rf ? { cardioRunFor: rf } : {}),
+              })
+            }
+            ans={d.cardioRun ?? null}
+            notes={rn.sessions}
+            setDraft={set}
+          />
+        </Grp>
+      </>
+    );
   return (
     <>
       <Grp>
@@ -209,11 +235,12 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           <ChoiceField
             label="Experience"
             items={[
-              { v: 'new', l: 'New' },
-              { v: 'back', l: 'Back after 3 months or more' },
-              { v: 'some', l: 'Some' },
-              { v: 'experienced', l: 'Lots' },
-            ]}
+              { v: 'new' as const, l: 'New' },
+              { v: 'back' as const, l: 'Back after 3 months or more' },
+              { v: 'some' as const, l: 'Some' },
+              { v: 'experienced' as const, l: 'Lots' },
+            ].filter((x) => F.levelsOffered().includes(x.v))}
+            {...(g.noRun ? { note: HW.levelsFrom(g.noRun) } : {})}
             {...(older ? { sub: 'Gentler start at 65 and over' } : {})}
             value={d.level ?? ''}
             onChange={(v) => set(reset({ level: v as NonNullable<F.ExDraft['level']> }))}
@@ -343,7 +370,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                   Which? (pick any)
                 </span>
                 <div className="chips tap" role="group" aria-labelledby="fl-cardio-acts">
-                  {CARDIO_ACTS.map((x) => {
+                  {CARDIO_ACTS.filter((x) => !(g.noRun && x.v === 'run')).map((x) => {
                     const on = !!d.cardioActs?.includes(x.v);
                     return (
                       <button

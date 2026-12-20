@@ -1,6 +1,8 @@
 // Workout mode: the day's workout full screen, over the tabs (design review mockup 2). One exercise at a time, with
 // its set table (last session's numbers to carry forward, a tick per set), the rest of the workout under it, and a
 // dock at the bottom with the rest timer and the way on. The chevron minimises it to the "Workout in progress" bar.
+import { gatesNow } from '../../lib/health.ts';
+import * as HW from '../../lib/healthwords.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { fmtS, num, today } from '../../../shared/model/dates.ts';
 import { meta } from '../../../shared/model/defaults.ts';
@@ -206,6 +208,8 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
             {e.sets} {e.sets === 1 ? 'set' : 'sets'} · {range(e)}
             {e.u === 'sec' ? '' : ' reps'} · rest {meta(e).rest}
           </p>
+          {/* Health answers (20 Dec): the hypermobility cue, on lifts done for reps. */}
+          {e.u !== 'sec' && gatesNow().hyper ? <p className="wsub">{HW.LOCK_CUE}</p> : null}
         </div>
         <div className="exact">
           <button

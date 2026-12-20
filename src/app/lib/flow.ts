@@ -5,7 +5,7 @@
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
-import { calcHealth, gatesNow, kcalRuleNow, saveHealth, type Switches } from './health.ts';
+import { applyTraining, calcHealth, gatesNow, kcalRuleNow, saveHealth, type Switches } from './health.ts';
 import type { Health } from '../../shared/model/healthanswers.ts';
 import { fmtDist, kmFrom, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
@@ -879,8 +879,19 @@ export function splitChoices(d: ExDraft): SplitKey[] {
   const all = splitsForDays(d.lifts, liftLevel(d.level, ageNow()));
   return all.filter((k, i) => i === 0 || !(d.level === 'new' && SPLITS[k].notNew));
 }
-export function exProblem(d: ExDraft): string | null {
+/** Health answers (20 Dec): under a stop the Exercise step plans only your own week of cardio (no split, nothing
+ *  suggested); the rest of the draft is kept, for when the answers change. */
+export const exUnderGates = (d: ExDraft): ExDraft =>
+  gatesNow().stop ? { ...d, gym: false, cardio: 'yes', cardioWay: 'own' } : d;
+/** 6 to 12 weeks after the birth: gym Experience New or Back only, and Run not suggested. */
+export const levelsOffered = (): NonNullable<ExDraft['level']>[] =>
+  gatesNow().noRun ? ['new', 'back'] : ['new', 'back', 'some', 'experienced'];
+export function exProblem(d0: ExDraft): string | null {
+  const d = exUnderGates(d0);
   if (!d.gym && d.cardio !== 'yes') return 'Choose Gym, Cardio or both';
+  if (d.gym && d.level && !levelsOffered().includes(d.level)) return 'Choose your experience';
+  if (d.cardio === 'yes' && d.cardioWay === 'suggest' && gatesNow().noRun && d.cardioActs?.includes('run'))
+    return 'Choose at least one kind of cardio';
   if (d.gym) {
     if (!d.lifts) return 'Choose how many workouts a week';
     if (!d.place) return 'Choose where you train';
@@ -1736,7 +1747,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   const back = snapshot(['cfg']),
     o =
       area === 'exercise'
-        ? saveExercise(d as ExDraft)
+        ? saveExercise(exUnderGates(d as ExDraft))
         : area === 'diet'
           ? saveDiet(d as DietDraft)
           : area === 'study'
@@ -1746,6 +1757,8 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     back();
     return o.problem;
   }
+  // Health answers (20 Dec): the cardio plan just made follows them (nothing hard suggested, say), from today.
+  if (area === 'exercise') applyTraining(gatesNow());
   // Study keeps its own draft, with the new plans' ids (saveStudy).
   if (area !== 'study') keepDraft(area, d as never);
   dropStored(area);

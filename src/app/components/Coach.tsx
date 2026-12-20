@@ -8,7 +8,11 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import * as A from '../lib/actions.ts';
 import { markShownToday } from '../lib/changes/goals.ts';
-import { coachCards, goalsState } from '../lib/coaching.ts';
+import { coachCards, coachState, goalsState } from '../lib/coaching.ts';
+import { cardsAllowed, gatesNow } from '../lib/health.ts';
+import * as HW from '../lib/healthwords.ts';
+import { easyCards } from '../../shared/model/cardiocards.ts';
+import { cfg } from '../lib/docs.ts';
 import { finishCard, oldPlanNote, type Area, type Where } from '../lib/goals.ts';
 import { go, isOpen, toggleOpen, ui } from '../lib/ui.ts';
 import { cardioCardsNow } from '../lib/exercise.ts';
@@ -234,7 +238,18 @@ export function CardList({ all, first, after }: { all: Card[]; first: number; af
 const FIRST = 2;
 export function CoachCards(): ReactNode {
   const t = today(),
-    all = ui.date === t ? [...coachCards(t, ui.hurts), ...cardioCardsNow(t)] : [];
+    // Health answers (20 Dec): none under a stop, no "go up" while those cards are off, and "Make it easy / Keep" on a
+    // hard session the person set while nothing hard is suggested.
+    g = gatesNow(t),
+    st = coachState(),
+    easy =
+      g.easy && !st.readOnly
+        ? easyCards(
+            { cfg: cfg(), store: st.store },
+            { title: HW.easyCard, body: HW.EASY_CARD_BODY, make: HW.EASY_DO, keep: HW.EASY_KEEP },
+          )
+        : [],
+    all = ui.date === t ? cardsAllowed([...coachCards(t, ui.hurts), ...cardioCardsNow(t)], g, easy) : [];
   if (!all.length) return null;
   return (
     <section className="coach" aria-labelledby="coach-h">

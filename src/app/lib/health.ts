@@ -24,6 +24,10 @@ import { addD, ageFrom, today as todayNow } from '../../shared/model/dates.ts';
 import { cleanHealth, type Health } from '../../shared/model/healthanswers.ts';
 import type { CalcAnswers, Settings } from '../../shared/model/types.ts';
 import { dated } from './changes/dated.ts';
+import * as exCh from './changes/exercise.ts';
+import { exerciseOf } from '../../shared/model/exerciseplan.ts';
+import type { CardioPlan } from '../../shared/model/cardio.ts';
+import type { Card } from '../../shared/model/coach.ts';
 import { cfg, save } from './docs.ts';
 import { kcalCheck, kcalFloor, type KcalRule } from './kcalfloor.ts';
 import * as w from './healthwords.ts';
@@ -284,5 +288,51 @@ export function saveHealth(h: Health, sw: Switches, t = todayNow()): void {
     dated(() => {
       Object.assign(cfg().settings.track, want);
     });
+  applyTraining(g, t);
   save('cfg');
+}
+
+/* ---------- training, from today ---------- */
+/** The cardio plan these gates want, from the one the plan has (null: it stays as it is):
+ * - a stop: your own week only (the sessions the person set, and walks and Others), no "Train for something", no
+ *   run/walk start and no running start date;
+ * - 6 to 12 weeks after the birth: no runs suggested (a suggested week without Run, your own week when nothing else is
+ *   left; a running goal goes);
+ * - nothing hard suggested (easyOnly) while easy, and again once it isn't. */
+export function cardioWanted(c: CardioPlan, g: Gates): CardioPlan | null {
+  const n: CardioPlan = structuredClone(c);
+  if (g.stop) {
+    n.own = true;
+    delete n.goal;
+    delete n.rw;
+    delete n.runStart;
+  } else if (g.noRun) {
+    if (n.goal) delete n.goal;
+    delete n.rw;
+    if (!n.own) {
+      n.acts = n.acts.filter((a) => a !== 'run');
+      if (!n.acts.length) n.own = true;
+    }
+  }
+  if (g.easy && !g.stop) n.easyOnly = true;
+  else delete n.easyOnly;
+  return JSON.stringify(n) === JSON.stringify(c) ? null : n;
+}
+/** Makes what the gates change in training, from today, through the exercise plan's dated setters: a split the app
+ *  suggested goes under a stop (one the person built stays: sessions they add still work), and the cardio plan as
+ *  cardioWanted says. */
+export function applyTraining(g: Gates, t = todayNow()): void {
+  const { plan, readOnly } = exerciseOf(cfg());
+  if (!plan || readOnly) return;
+  if (g.stop && plan.split && plan.split.id !== 'own') exCh.clearSplitNow(t);
+  const cur = exerciseOf(cfg()).plan?.cardio,
+    next = cur ? cardioWanted(cur, g) : null;
+  if (next) exCh.saveCardio(next, t);
+}
+/** The coach's cards as the gates allow: none under a stop; no "go up" (more weight, or a longer long session) while
+ *  "go up" cards are off; and the "Make it easy / Keep" cards first while nothing hard is suggested. */
+export function cardsAllowed(cards: Card[], g: Gates, easy: Card[] = []): Card[] {
+  if (g.stop) return [];
+  const kept = g.noGoUp ? cards.filter((c) => c.kind !== 'progression' && c.id !== 'cardio:long') : cards;
+  return g.easy ? [...easy, ...kept] : kept;
 }

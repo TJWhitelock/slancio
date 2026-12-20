@@ -107,7 +107,8 @@ export const DIET_HIDDEN = 'Calories, weigh-ins, measurements and photos are off
 /** The gym's Experience list, 6 to 12 weeks after the birth. */
 export const levelsFrom = (d: string): string => `Some and Lots open again from ${fmtD(d)}.`;
 /** The "Make it easy" card on a hard session the person set. */
-export const easyCard = (name: string): string => `${name} is a hard session. Make it easy?`;
+export const easyCard = (name: string): string => `${name} is a hard session`;
+export const EASY_CARD_BODY = 'Slancio isn’t suggesting hard cardio. Make it easy, or keep it as you set it.';
 export const EASY_DO = 'Make it easy';
 export const EASY_KEEP = 'Keep';
 /** The workout cue under hypermobility. */
