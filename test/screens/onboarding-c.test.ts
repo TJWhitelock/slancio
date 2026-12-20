@@ -13,7 +13,7 @@ import { aboutProgress } from '../../src/app/lib/pages.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { socialName } from '../../src/shared/social.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as docs } from '../fixtures.ts';
 import * as LL from '../../src/app/lib/lastlook.ts';
 import { splitDay, timeline } from '../../src/app/lib/today.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -142,7 +142,7 @@ describe('9: About you in two pages', () => {
 describe('10: Your week', () => {
   const ALL = { exercise: true, study: false, diet: false, planner: true };
   async function fresh(areas = ALL): Promise<void> {
-    useDocs();
+    docs();
     F._resetFlowForTest();
     expect(
       await finishFirstRun(run({ handle: '', areas }), false, {
@@ -201,7 +201,7 @@ describe('10: Your week', () => {
 
 describe('12: the last look, the whole week and Your Monday (and capture 098)', () => {
   const WALK = { id: 'e1', act: 'walk' as const, type: 'easy' as const, days: [0, 1, 2, 3, 4, 5, 6] };
-  const SUBJ = (days = [1, 2, 3, 4, 5]): F.SubjectDraft => ({
+  const subj = (days = [1, 2, 3, 4, 5]): F.SubjectDraft => ({
     ...F.subjectDraft(),
     name: 'Spanish',
     target: 'daily',
@@ -210,7 +210,7 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     days,
   });
   async function plan(): Promise<string> {
-    useDocs();
+    docs();
     F._resetFlowForTest();
     expect(
       await finishFirstRun(
@@ -235,7 +235,7 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
       cardioExtra: [WALK],
     };
     expect(F.saveArea('exercise', { ...d0, split: F.suggested(d0), gymTime: '18:00' })).toBeNull();
-    expect(F.saveArea('study', { subjects: [SUBJ()], gone: [] })).toBeNull();
+    expect(F.saveArea('study', { subjects: [subj()], gone: [] })).toBeNull();
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
     return LL.lookMonday();
   }
@@ -330,7 +330,7 @@ describe('small items', () => {
 describe('fixes from the screenshots (20 Dec)', () => {
   const css = (): string => src('app/styles.css');
   it('Your week (Cardio) names the workouts whole, as mockup 14 does ("Full body A", not "Full")', async () => {
-    useDocs();
+    docs();
     F._resetFlowForTest();
     const d0 = {
       ...F.exDraft(),
