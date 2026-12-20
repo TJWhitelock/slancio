@@ -49,6 +49,7 @@ test('C8: a walk every day beside three runs, set up at once, and on Today as a 
   const page = await phone(browser, baseURL, 'dailywalk@example.com');
   await start(page);
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'How you’ll plan it' })
     .getByRole('radio', { name: 'My own week' })
@@ -101,6 +102,7 @@ test('C8: an Other done hard (a match) is named, Easy is the suggestion, and Har
   const page = await phone(browser, baseURL, 'otherhard@example.com');
   await start(page);
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'How you’ll plan it' })
     .getByRole('radio', { name: 'My own week' })
@@ -136,6 +138,7 @@ test('C9: Suggest a week with Run asks how long you can run; 30 or more asks how
   const page = await phone(browser, baseURL, 'suggestrun@example.com');
   await start(page);
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'How you’ll plan it' })
     .getByRole('radio', { name: 'Suggest a week for me' })
@@ -176,6 +179,7 @@ test('C10: days you can train, a fixed long run on a day turned off, and the cou
   const page = await phone(browser, baseURL, 'suggestdays@example.com');
   await start(page);
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'How you’ll plan it' })
     .getByRole('radio', { name: 'Suggest a week for me' })

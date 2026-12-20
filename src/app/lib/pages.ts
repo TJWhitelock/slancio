@@ -16,14 +16,12 @@ export interface Ctx {
   stop: boolean;
   /** 6 to 12 weeks after the birth: no running suggested. */
   noRun: boolean;
-  /** Your week is planned too. */
+  /** Your week is planned too (the gym days page asks the time). */
   planner: boolean;
-  /** Exercise has gym workouts saved (Your week asks the gym's days and time). */
-  gym: boolean;
 }
 export const ctxNow = (): Ctx => {
   const g = gatesNow();
-  return { stop: !!g.stop, noRun: !!g.noRun, planner: areaOn('planner'), gym: F.liftsNow() };
+  return { stop: !!g.stop, noRun: !!g.noRun, planner: areaOn('planner') };
 };
 export interface DraftOf {
   exercise: F.ExDraft;
@@ -33,11 +31,11 @@ export interface DraftOf {
 }
 export interface Page<D = never> {
   key: string;
-  /** The words under the title, before " · 3 of 7". */
+  /** The words under the title, before " · 3 of 7": the pages with the same words are counted together. */
   sub: string;
   kind: PageKind;
   /** The page's question, as its heading (focused when the page opens). None: the area's title is the heading. */
-  q?: string;
+  q?: string | ((d: D, x: Ctx) => string);
   when: (d: D, x: Ctx) => boolean;
   gaps: (d: D, x: Ctx) => Gap[];
   /** A one-question page whose answer opens a follow-up on the same page: it stays, and shows Next. */
@@ -45,12 +43,44 @@ export interface Page<D = never> {
 }
 type Registry = { [K in SetupArea]: readonly Page<DraftOf[K]>[] };
 const always = (): boolean => true;
-/** Each area's pages, in order. Each area is one page for now (part A); Exercise and Nutrition split next. */
+const gymOn = (d: F.ExDraft, x: Ctx): boolean => !x.stop && d.gym === true;
+const gym = (
+  key: F.GymPage,
+  q: Page<F.ExDraft>['q'],
+  kind: PageKind = 'one',
+  when: (d: F.ExDraft, x: Ctx) => boolean = gymOn,
+): Page<F.ExDraft> => ({ key, sub: 'Exercise', kind, q, when, gaps: (d, x) => F.gymGaps(key, d, x.planner) });
+/** Each area's pages, in order. */
 const PAGES: Registry = {
-  exercise: [{ key: 'exercise', sub: 'Exercise', kind: 'form', when: always, gaps: (d) => F.exGaps(d) }],
+  exercise: [
+    // A health stop: your own cardio week, on one page.
+    { key: 'ex-own', sub: 'Exercise', kind: 'form', when: (_, x) => x.stop, gaps: (d) => F.cardioGaps(d) },
+    {
+      key: 'ex-what',
+      sub: 'Exercise',
+      kind: 'form',
+      q: 'What do you want to plan?',
+      when: (_, x) => !x.stop,
+      gaps: (d) => F.exWhatGaps(d),
+    },
+    gym('gym-where', 'Where do you train?'),
+    gym('gym-equip', 'What does your gym have?', 'one', (d, x) => gymOn(d, x) && d.place === 'gym'),
+    gym('gym-level', 'How much lifting have you done?'),
+    gym('gym-aim', 'What’s your aim?'),
+    gym('gym-lifts', 'How many workouts a week?'),
+    gym('gym-split', 'Your workouts'),
+    gym('gym-days', (_, x) => (x.planner ? 'Which days, and what time?' : 'Which days?'), 'form'),
+    {
+      key: 'cardio',
+      sub: 'Cardio',
+      kind: 'form',
+      when: (d, x) => !x.stop && d.cardio === 'yes',
+      gaps: (d) => F.cardioGaps(d),
+    },
+  ],
   diet: [{ key: 'diet', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps(d) }],
   study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
-  planner: [{ key: 'week', sub: 'Your week', kind: 'form', when: always, gaps: (d, x) => F.weekGaps(d, x.gym) }],
+  planner: [{ key: 'week', sub: 'Your week', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
 };
 type AnyPage = Page<F.ExDraft & F.DietDraft & F.StudyDraft & F.WeekDraft>;
 /** Every page an area has, shown or not, in order. */
@@ -58,6 +88,15 @@ export const registryOf = (area: SetupArea): readonly AnyPage[] => PAGES[area] a
 /** The pages an area shows for these answers, in order. */
 export function pagesOf(area: SetupArea, d: unknown, x: Ctx = ctxNow()): AnyPage[] {
   return registryOf(area).filter((p) => p.when(d as never, x));
+}
+/** A page's question, for these answers. */
+export const qOf = (p: AnyPage, d: unknown, x: Ctx = ctxNow()): string | undefined =>
+  typeof p.q === 'function' ? p.q(d as never, x) : p.q;
+/** "Cardio · 2 of 6": where a page is among the area's pages with the same words under the title. */
+export function subOf(ps: readonly AnyPage[], key: string): { sub: string; at: number; of: number } {
+  const p = ps.find((x) => x.key === key),
+    same = ps.filter((x) => x.sub === p?.sub);
+  return { sub: p?.sub ?? '', at: same.findIndex((x) => x.key === key) + 1, of: same.length };
 }
 /** What a page is missing. */
 export const pageGaps = (p: AnyPage, d: unknown, x: Ctx = ctxNow()): Gap[] => p.gaps(d as never, x);

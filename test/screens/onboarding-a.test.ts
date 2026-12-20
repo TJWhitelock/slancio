@@ -135,31 +135,40 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(await finishFirstRun(run, false, deps)).toBe(true);
     F.skipHealth();
   }
-  const gym: Partial<F.ExDraft> = { gym: true, lifts: 3, place: 'gym', level: 'some', aim: 'general' };
+  const gym: Partial<F.ExDraft> = {
+    gym: true,
+    lifts: 3,
+    place: 'gym',
+    equip: 'mix',
+    level: 'some',
+    aim: 'general',
+    gymTime: '18:00',
+  };
   const ready = (): F.ExDraft => {
     const d = { ...F.exDraft(), ...gym };
     return { ...d, split: F.suggested(d) };
   };
   beforeEach(() => fresh());
-  it('each area is one page for now, and what it is missing is its pages’ gaps in order', () => {
+  it('each area’s pages, and what it is missing is its pages’ gaps in order', () => {
     expect(F.FLOW.map((a) => pagesOf(a, F.draftOf(a)).map((p) => p.key))).toEqual([
-      ['exercise'],
+      ['ex-what'],
       ['diet'],
       ['study'],
       ['week'],
     ]);
     const d = { ...F.exDraft(), gym: true };
+    // Part B: the gym's pages in the order asked (where first).
     expect(areaGaps('exercise', d).map((g) => g.label)).toEqual([
-      'Workouts a week',
       'Where',
       'Experience',
       'Aim',
+      'Workouts a week',
       'Your workouts',
     ]);
     // Next says the first gap, as before.
-    expect(problemOf('exercise', d)).toBe('Choose how many workouts a week');
+    expect(problemOf('exercise', d)).toBe('Choose where you train');
     expect(F.problemOf('exercise', d)).toBe(problemOf('exercise', d));
-    expect(F.exProblem(d)).toBe('Choose how many workouts a week');
+    expect(F.exProblem(d)).toBe('Choose where you train');
     expect(problemOf('diet', F.dietDraft())).toBe('Choose what you eat');
     expect(leftLine(areaGaps('diet', F.dietDraft()))).toBe(
       '4 left: What do you eat?, Allergies, How you’ll log food, Weigh-ins',
@@ -169,12 +178,19 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
   });
   it('Next: on a page with gaps nothing moves and the first is said; on the last page the area is saved', () => {
     F.flowView();
-    expect(F.pageOf('exercise', F.exDraft())).toBe('exercise');
+    expect(F.pageOf('exercise', F.exDraft())).toBe('ex-what');
+    expect(F.nextFrom('exercise', F.exDraft())).toMatchObject({ q: 'ex-what', problem: 'Choose Gym, Cardio or both' });
+    // The page shown is held while it is answered (the screen pins it).
+    F.pinPage('exercise', 'ex-what');
+    expect(F.pageOf('exercise', { ...F.exDraft(), gym: true })).toBe('ex-what');
+    expect(F.nextFrom('exercise', { ...F.exDraft(), gym: true })).toBeNull();
+    expect(F.pageOf('exercise', { ...F.exDraft(), gym: true })).toBe('gym-where');
     expect(F.nextFrom('exercise', { ...F.exDraft(), gym: true })).toMatchObject({
-      q: 'lifts',
-      problem: 'Choose how many workouts a week',
+      q: 'place',
+      problem: 'Choose where you train',
     });
     expect(F.flowView()).toBe('exercise');
+    F.goPage('exercise', 'gym-days');
     expect(F.nextFrom('exercise', ready())).toBeNull();
     expect(F.flowView()).toBe('diet');
   });
@@ -185,12 +201,12 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(F.nextFrom('exercise', ready())).toBeNull();
     // In the first run an area gone back to is not "from the last look".
     F.openArea('exercise', 'last');
-    expect(F.pageOf('exercise', ready())).toBe('exercise');
+    expect(F.pageOf('exercise', ready())).toBe('gym-days');
     expect(F.fromLast('exercise')).toBe(false);
   });
   it('the page: no "of 1", what is left above Next, Next never switched off', () => {
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'exercise' }));
-    expect(h).toContain('data-page="exercise"');
+    expect(h).toContain('data-page="ex-what"');
     expect(h).not.toContain('id="fl-prog"');
     expect(h).toContain('<p id="fl-left" class="left">1 left: What do you want to plan?</p>');
     expect(h).toMatch(/<button type="button" class="btn" aria-describedby="fl-left">Next<\/button>/);

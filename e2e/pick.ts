@@ -106,16 +106,33 @@ export async function pickChoice(page: Page, label: string, option: string | Reg
   await list.getByRole('radio', { name: option, exact: typeof option === 'string' }).click();
   await expect(list).toHaveCount(0);
 }
-/** "Your workouts" in set-up (owner, 19 Dec): the row opens a sheet of choices; a tap picks, Done closes it. */
-export async function pickSplit(page: Page, option: string | RegExp): Promise<void> {
+/** An answer on a one-question page of set-up (onboarding redesign, 20 Dec): its button in the group the page's
+ *  question names (pressed or not; a tap moves the page on). */
+export async function pickOption(page: Page, question: string, name: string | RegExp): Promise<void> {
   await page
-    .getByRole('button', { name: /^Your workouts/ })
-    .first()
+    .getByRole('group', { name: question, exact: true })
+    .getByRole('button', { name, exact: typeof name === 'string' })
     .click();
-  const sheet = page.locator('#sheet');
-  await sheet.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio', { name: option }).click();
-  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(sheet).toHaveCount(0);
+}
+/** A chip in a group of chips (pick any, or one of a few). */
+export async function pickChip(group: Locator, name: string | RegExp): Promise<void> {
+  await group.getByRole('button', { name, exact: typeof name === 'string' }).click();
+}
+/** "Your workouts" (onboarding redesign, 20 Dec: a page): "Use {the suggestion}" (for "suggested", or when it is the
+ *  one named), else one of the others ("I'll build my own") under See others. Either moves the page on. */
+export async function pickSplit(page: Page, option: 'suggested' | string | RegExp): Promise<void> {
+  const app = page.locator('#app');
+  // The page may still be on its way (a tap on the page before moves on a moment later).
+  await expect(page.locator('#fl-q')).toHaveText('Your workouts');
+  const use = app.getByRole('button', { name: /^Use / }),
+    name = ((await use.textContent()) ?? '').replace(/^Use /, '');
+  if (option === 'suggested' || (typeof option === 'string' ? name === option : option.test(name))) {
+    await use.click();
+    return;
+  }
+  const more = app.getByRole('button', { name: 'See others' });
+  if (await more.isVisible()) await more.click();
+  await app.getByRole('group', { name: 'Others', exact: true }).getByRole('button', { name: option }).click();
 }
 /** Sets a length of time on its field (owner, 18 Dec: hours and minutes wheels): opens it, taps the hours and the
  *  minutes, and taps Set. */

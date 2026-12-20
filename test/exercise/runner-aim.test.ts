@@ -306,9 +306,9 @@ beforeAll(async () => {
 });
 const RUN = (level: Level) => cleanAnswers({ days: 3, aim: 'run', level, place: 'gym' });
 describe('C4: what the screens say', () => {
-  it('set-up offers four aims; picked, the row says what it sets', () => {
+  it('set-up offers four aims, Help my running saying what it sets', () => {
     const f = src('app/views/setup/ExerciseStep.tsx');
-    expect(f).toMatch(/\{ v: 'run', l: 'Help my running' \}/);
+    expect(f).toMatch(/\{ v: 'run', l: 'Help my running', meta: 'General fitness reps/);
     expect(f).toContain('General fitness reps, heavier sets on one or two leg lifts');
   });
   it('Settings offers it too', () => {

@@ -1,16 +1,14 @@
-// "Your workouts" (19 Dec, the owner's choice of the recommended layout): one row in set-up's Gym list that opens the
-// choices in a sheet, the weekly sets said once there, one line each, "I'll build my own", and "See the workouts". The card is the same
-// facts Train shows (trainer.ts): how it works, how often each muscle is trained, about how long a session takes, the
-// usual days, what skipping a day costs, room for cardio, and the workouts. Facts only: never which split is better
-// (research §1.8, H).
+// "Your workouts" (19 Dec; a page of its own, onboarding redesign, 20 Dec): the suggested split in one tap, the others
+// and "I'll build my own" one line each, and "See the workouts". The card is the same facts Train shows (trainer.ts):
+// how it works, how often each muscle is trained, about how long a session takes, the usual days, what skipping a day
+// costs, room for cardio, and the workouts. Facts only: never which split is better (research §1.8, H).
 import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import { type Answers, recommend, type SplitCard, weeklySetsLine } from '../../lib/trainer.ts';
 import { ageNow } from '../../lib/born.ts';
-import { ChevronLeft, ChevronRight } from '../../components/icons.tsx';
 import { usePageSheet } from '../../components/pickers.tsx';
-import { ChoiceRows, RowBtn } from '../../components/ui.tsx';
+import { OptionList } from '../../components/ui.tsx';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -118,107 +116,88 @@ const lineOf = (c: SplitCard): string =>
   c.honest ?? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min`;
 
 /**
- * The sheet "Your workouts" opens (owner, 19 Dec: the recommended mockup): the weekly sets said once, the choices one
- * line each with nothing to expand, and "See the workouts" for the one chosen, as a step in the sheet. A tap picks; Done
- * closes.
+ * "Your workouts" as a page of set-up (onboarding redesign, 20 Dec; mockup 7, Fable's S4): the weekly sets said once,
+ * the suggested split with "Use {it}" in one tap and "See the workouts" (a sheet of its facts), then "See others": the
+ * other splits and "I'll build my own", one line each, a tap picking one. Nothing is picked until tapped.
  */
-function SplitChoices(p: {
+export function SplitPage(p: {
   a: Answers;
   options: readonly SplitKey[];
   value: SplitKey | 'own' | null;
+  /** A split picked (its tick shows), then the page moves on. */
   onPick: (v: SplitKey | 'own') => void;
-}): ReactNode {
-  const r = recommend(p.a, ageNow()),
-    by = (id: SplitKey | 'own'): SplitCard | undefined => r.cards.find((c) => c.id === id),
-    first = p.options[0],
-    [v, setV] = useState(p.value),
-    [facts, setFacts] = useState(false),
-    base = v === 'own' ? first : v,
-    shown = base ? by(base) : undefined;
-  if (facts && shown)
-    return (
-      <div className="spsheet">
-        <button type="button" className="btn text sm self-start" onClick={() => setFacts(false)}>
-          <ChevronLeft /> Your workouts
-        </button>
-        <h3 className="m0">{shown.name}</h3>
-        <SplitFacts c={shown} suggested={base === first} />
-      </div>
-    );
-  return (
-    <div className="spsheet">
-      <p className="m0 muted">{weeklySetsLine(p.a, ageNow())}</p>
-      <ChoiceRows label="Your workouts">
-        {[...p.options, 'own' as const].map((id, i) => {
-          const c = by(id);
-          if (!c) return null;
-          return (
-            <RowBtn
-              key={id}
-              title={
-                <>
-                  {id === 'own' ? 'I’ll build my own' : c.name}
-                  {i === 0 && id !== 'own' ? <span className="badge accent">Suggested</span> : null}
-                </>
-              }
-              meta={id === 'own' ? `Starts from ${first ? (by(first)?.name ?? '') : 'a ready-made split'}` : lineOf(c)}
-              checked={v === id}
-              onClick={() => {
-                setV(id);
-                p.onPick(id);
-              }}
-            />
-          );
-        })}
-      </ChoiceRows>
-      {shown ? (
-        <div className="list group">
-          <RowBtn title={`See the workouts in ${shown.name}`} chevron onClick={() => setFacts(true)} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * "Your workouts" in set-up's Gym list (owner, 19 Dec: the recommended mockup): one row like the others, showing the
- * pick and its line; it opens the choices in a sheet.
- */
-export function SplitField(p: {
-  a: Answers;
-  options: readonly SplitKey[];
-  value: SplitKey | 'own' | null;
-  onPick: (v: SplitKey | 'own') => void;
+  onDone: (v: SplitKey | 'own') => void;
 }): ReactNode {
   const id = useId(),
     r = recommend(p.a, ageNow()),
+    by = (k: SplitKey | 'own'): SplitCard | undefined => r.cards.find((c) => c.id === k),
     first = p.options[0],
-    base = p.value === 'own' ? first : p.value,
-    c = base ? r.cards.find((x) => x.id === base) : undefined,
-    name = p.value === 'own' ? 'I’ll build my own' : c?.name;
+    fc = first ? by(first) : undefined,
+    [others, setOthers] = useState(p.value != null && p.value !== first),
+    base = p.value === 'own' || p.value == null ? first : p.value,
+    shown = base ? by(base) : undefined;
   usePageSheet(id, {
-    title: 'Your workouts',
-    body: <SplitChoices {...p} />,
+    title: shown?.name ?? 'Your workouts',
+    body: shown ? <SplitFacts c={shown} suggested={base === first} /> : null,
     set: () => closeSheet(),
     setLabel: 'Done',
   });
+  const rest = [...p.options.slice(1), 'own' as const].flatMap((k) => {
+    const c = by(k);
+    return c
+      ? [
+          {
+            v: k,
+            l: k === 'own' ? 'I’ll build my own' : c.name,
+            meta: k === 'own' ? `Starts from ${fc?.name ?? 'a ready-made split'}` : lineOf(c),
+          },
+        ]
+      : [];
+  });
   return (
-    <div className="f">
-      <span id={`${id}l`}>
-        Your workouts
-        {c ? <small className="fsub">{p.value === 'own' ? `Starts from ${c.name}` : lineOf(c)}</small> : null}
-      </span>
-      <button
-        type="button"
-        id={`${id}v`}
-        className={`pickbtn${name ? '' : ' unset'}`}
-        aria-labelledby={`${id}l ${id}v`}
-        aria-haspopup="dialog"
-        onClick={() => openSheet({ k: 'pick', id })}
-      >
-        <span className="num">{name ?? 'Choose'}</span>
-        <ChevronRight />
-      </button>
-    </div>
+    <>
+      <p className="m0 muted qlead">{weeklySetsLine(p.a, ageNow())}</p>
+      {fc && first ? (
+        <div className="card spsugg">
+          <p className="m0">
+            <span className="badge accent">Suggested</span>
+          </p>
+          <p className="m0">
+            <b>{fc.name}</b>
+          </p>
+          <p className="m0 muted">{lineOf(fc)}</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              p.onPick(first);
+              p.onDone(first);
+            }}
+          >
+            Use {fc.name}
+          </button>
+          <button
+            type="button"
+            className="btn text sm self-start"
+            aria-haspopup="dialog"
+            onClick={() => openSheet({ k: 'pick', id })}
+          >
+            See the workouts
+          </button>
+        </div>
+      ) : null}
+      {others ? (
+        <>
+          <h3 className="over" id={`${id}o`}>
+            Others
+          </h3>
+          <OptionList labelledBy={`${id}o`} items={rest} value={p.value} onPick={p.onPick} onDone={p.onDone} />
+        </>
+      ) : (
+        <button type="button" className="btn text sm self-start" aria-expanded={false} onClick={() => setOthers(true)}>
+          See others
+        </button>
+      )}
+    </>
   );
 }

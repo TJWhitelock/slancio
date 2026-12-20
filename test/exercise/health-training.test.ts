@@ -214,8 +214,8 @@ describe('the Exercise step (Mockup 3)', () => {
     expect(await finishFirstRun(run(), false, deps)).toBe(true);
     F.saveHealthStep({ v: 1, baby: 'had', ago: 'w6', agoOn: today() }, OFF);
     expect(F.levelsOffered()).toEqual(['new', 'back']);
-    expect(F.exProblem({ ...F.exDraft(), gym: true, lifts: 3, place: 'gym', level: 'some', aim: 'general' })).toBe(
-      'Choose your experience',
-    );
+    expect(
+      F.exProblem({ ...F.exDraft(), gym: true, lifts: 3, place: 'gym', equip: 'mix', level: 'some', aim: 'general' }),
+    ).toBe('Choose your experience');
   });
 });

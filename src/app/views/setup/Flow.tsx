@@ -19,40 +19,47 @@ import { kcalInUse } from '../../lib/kcalfloor.ts';
 import * as HW from '../../lib/healthwords.ts';
 import { HealthStep } from './Health.tsx';
 import { PageFrame, Progress } from './Page.tsx';
-import { type Gap, pageGaps, pagesOf, progressOf } from '../../lib/pages.ts';
+import { ctxNow, type Gap, pageGaps, pagesOf, progressOf, qOf, subOf } from '../../lib/pages.ts';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
 
-/** One page of an area (lib/pages.ts): its questions, what is missing, Next, and "Don't plan {area}" on its first
- *  page. Each area is one page for now; Exercise and Nutrition become pages of one question next. */
+/** One page of an area (lib/pages.ts): its question, what is missing, Next (none on a one-question page not answered
+ *  yet: a tap moves on), and "Don't plan {area}" on its first page. */
 function AreaStep({ area }: { area: SetupArea }): ReactNode {
   const [d, setD] = useState(() => F.draftOf(area)),
     [said, setSaid] = useState<Gap | null>(null),
     [tries, setTries] = useState(0),
-    ps = pagesOf(area, d),
+    x = ctxNow(),
+    ps = pagesOf(area, d, x),
     key = F.pageOf(area, d),
     at = Math.max(
       0,
-      ps.findIndex((x) => x.key === key),
+      ps.findIndex((p) => p.key === key),
     ),
     page = ps[at],
+    gaps = page ? pageGaps(page, d, x) : [],
+    sub = subOf(ps, key),
     to = F.backOf(area, d),
-    set = (x: typeof d): void => {
+    set = (n: typeof d): void => {
       setSaid(null);
-      setD(x);
-      F.keepDraft(area, x as never);
+      setD(n);
+      F.keepDraft(area, n as never);
     },
     tap = (g: Gap | null): void => {
       setTries((n) => n + 1);
       setSaid(g);
-    };
+    },
+    // A one-question page answered: on to the next page, from the new answers.
+    advance = (n: typeof d): void => tap(F.nextFrom(area, n));
+  useEffect(() => F.pinPage(area, key), [area, key]);
   return (
     <PageFrame
       area={area}
       page={key}
       at={at + 1}
       of={ps.length}
-      q={page?.q}
+      line={sub.of > 1 ? `${sub.sub} · ${sub.at} of ${sub.of}` : null}
+      q={page ? qOf(page, d, x) : undefined}
       back={
         !to
           ? null
@@ -64,9 +71,10 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
                 { label: `Back to ${HW.TITLE}`, go: F.openHealth }
       }
       progress={<Progress p={progressOf(area, { i: at + 1, n: ps.length })} />}
-      gaps={page ? pageGaps(page, d) : []}
+      gaps={gaps}
       said={said}
       tries={tries}
+      noNext={page?.kind === 'one' && gaps.length > 0 && !page.follow?.(d as never)}
       next={() => tap(F.nextFrom(area, d))}
       saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
       foot={
@@ -77,7 +85,9 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
         ) : null
       }
     >
-      {area === 'exercise' ? <ExerciseStep d={d as F.ExDraft} set={set as never} /> : null}
+      {area === 'exercise' ? (
+        <ExerciseStep page={key} d={d as F.ExDraft} set={set as never} advance={advance as never} />
+      ) : null}
       {area === 'diet' ? <DietStep d={d as F.DietDraft} set={set as never} /> : null}
       {area === 'study' ? <StudyStep d={d as F.StudyDraft} set={set as never} /> : null}
       {area === 'planner' ? <WeekStep d={d as F.WeekDraft} set={set as never} /> : null}

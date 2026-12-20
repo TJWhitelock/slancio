@@ -54,9 +54,17 @@ async function fresh(born = '1996-03'): Promise<void> {
   };
   expect(await finishFirstRun(run, false, deps)).toBe(true);
 }
-const gymDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, ...p });
-const exercise = (d: F.ExDraft): string => {
+const gymDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
+  ...F.exDraft(),
+  gym: true,
+  lifts: 3,
+  ...(p.place === 'gym' ? { equip: 'mix' as const } : {}),
+  ...p,
+});
+/** The Exercise step at one of its pages (onboarding redesign, 20 Dec: a page a question). */
+const exercise = (d: F.ExDraft, page?: string): string => {
   F.keepDraft('exercise', d);
+  if (page) F.goPage('exercise', page);
   return text('SetupFlow', { view: 'exercise' });
 };
 const KIT = 'Home uses dumbbells and a bench.';
@@ -76,15 +84,11 @@ describe('C1: Where is Gym or Home', () => {
     expect(F.trainerOf(gymDraft({ place: 'gym' })).place).toBe('gym');
     expect(src('app/views/setup/ExerciseStep.tsx')).not.toMatch(/l: 'Both'/);
   });
-  it('the home-kit line shows under the Where row once Home is picked, and not for Gym', () => {
-    expect(exercise(gymDraft({ place: 'home' }))).toContain(`Where ${KIT} Home`);
-    expect(exercise(gymDraft({ place: 'gym' }))).not.toContain(KIT);
-    expect(exercise(gymDraft())).not.toContain(KIT);
-  });
-  it('the Where sheet carries the same line before the choice', () => {
-    // The sheet's body is drawn in the browser (e2e/setup.spec.ts); here: the field passes it as its note.
-    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/note=\{HOME_KIT\}/);
-    expect(src('app/components/pickers.tsx')).toMatch(/note\?: string/);
+  it('the home-kit line is under Home on the Where page, before and after the choice, and on no other page', () => {
+    expect(exercise(gymDraft(), 'gym-where')).toContain(`Home ${KIT}`);
+    expect(exercise(gymDraft({ place: 'home' }), 'gym-where')).toContain(`Home ${KIT}`);
+    expect(exercise(gymDraft({ place: 'home' }), 'gym-level')).not.toContain(KIT);
+    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/l: 'Home', meta: HOME_KIT/);
   });
   it('the split card says the same line for home, and no pull-up bar', () => {
     const notes = choose(cleanAnswers({ days: 3, place: 'home', level: 'some', aim: 'general' }), 'fb3').card.notes;
@@ -97,18 +101,20 @@ describe('C1: Where is Gym or Home', () => {
 describe('C1: Experience', () => {
   it('"Back after 3 months or more" in set-up and in Settings', async () => {
     await fresh();
-    expect(exercise(gymDraft({ place: 'gym', level: 'back' }))).toContain('Experience Back after 3 months or more');
+    expect(exercise(gymDraft({ place: 'gym', level: 'back' }), 'gym-level')).toContain(
+      'How much lifting have you done? New Back after 3 months or more',
+    );
     const s = text('TrainerQuestions', { a: cleanAnswers({ days: 3 }), set: () => {} });
     expect(s).toContain('Back after 3 months or more');
     expect(s).not.toMatch(/Back after a break/);
   });
   it('"Gentler start at 65 and over" under the row only for someone 65 or over', async () => {
     await fresh(`${year - 70}-01`);
-    expect(exercise(gymDraft({ place: 'gym', level: 'some' }))).toContain(
-      'Experience Gentler start at 65 and over Some',
+    expect(exercise(gymDraft({ place: 'gym', level: 'some' }), 'gym-level')).toContain(
+      'Lots Gentler start at 65 and over',
     );
     await fresh(`${year - 40}-01`);
-    expect(exercise(gymDraft({ place: 'gym', level: 'some' }))).not.toContain('Gentler start');
+    expect(exercise(gymDraft({ place: 'gym', level: 'some' }), 'gym-level')).not.toContain('Gentler start');
   });
 });
 
@@ -183,7 +189,7 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     await freshAll();
   });
   afterEach(() => vi.unstubAllGlobals());
-  const half = (): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, place: 'home' });
+  const half = (): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, place: 'home', gymTime: '18:00' });
 
   it('is this phone’s bookkeeping, never taken for a document', () => {
     expect(SETUP_DRAFT).toBe(`${LS}setupdraft`);
@@ -221,10 +227,11 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     d.split = F.suggested(d);
     F.keepDraft('exercise', d);
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'v']);
+    // The gym time waits for Your week in its answers (onboarding redesign, 20 Dec).
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'planner', 'v']);
     F.keepDraft('study', { subjects: [{ ...F.subjectDraft(), name: 'Maths' }], gone: [] });
     F.dropArea('diet');
-    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'study', 'v']);
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'planner', 'study', 'v']);
     F.finishFlow();
     expect(ls.m.has(SETUP_DRAFT)).toBe(false);
   });
@@ -234,7 +241,7 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(needsSetup('exercise')).toBe(false);
     F.keepDraft('exercise', { ...d, lifts: 4 });
-    expect(ls.m.has(SETUP_DRAFT)).toBe(false);
+    expect(Object.keys((stored() as object | null) ?? {})).not.toContain('exercise');
     // Even a value left from before is not read for it.
     ls.m.set(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now(), exercise: { ...d, lifts: 5 } }));
     F._resetFlowForTest();
@@ -347,11 +354,12 @@ describe('C2: answers survive the app closing part-way through a step', () => {
 
 describe('C4: "Help my running" through set-up', () => {
   beforeEach(() => fresh());
-  it('is saved as the aim, comes back when Exercise is opened again, and the row says what it sets', async () => {
+  it('is saved as the aim, comes back when Exercise is opened again, and the answer says what it sets', async () => {
     const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
     const d = gymDraft({ place: 'gym', level: 'some', aim: 'run' });
-    expect(exercise(d)).toContain('Aim General fitness reps, heavier sets on one or two leg lifts Help my running');
-    expect(exercise(gymDraft({ place: 'gym', level: 'some', aim: 'general' }))).not.toContain('heavier sets');
+    expect(exercise(d, 'gym-aim')).toContain(
+      'Help my running General fitness reps, heavier sets on one or two leg lifts',
+    );
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(exerciseOf(cfg()).plan?.split?.aim).toBe('run');
@@ -365,7 +373,7 @@ describe('C5: one place for gym days', () => {
   const ready = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
     gymDraft({ place: 'gym', level: 'some', aim: 'general', split: 'ppl3', ...p });
   it('shows seven day chips under Your workouts, the split’s days on, each with its workout’s short word', () => {
-    const t = exercise(ready());
+    const t = exercise(ready(), 'gym-days');
     expect(t).toContain('Gym days');
     expect(F.gymDaysOf(ready())).toEqual([1, 3, 5]);
     expect(F.gymWords(ready())).toEqual(['Push', 'Pull', 'Legs']);
@@ -402,8 +410,8 @@ describe('C5: one place for gym days', () => {
     expect(w.gymDays).toEqual([3, 5, 1]);
     expect(w.gymMins).toBe(lengthChoice(cfg().order.map((k) => cfg().workouts[k]?.mins ?? 0)));
     const filled = { ...w, wake: '07:00', bed: '22:30', works: false, gymTime: '18:00' };
-    expect(F.weekProblem({ ...filled, gymDays: [3, 5, 1, 2] }, true)).toBe('Pick 3 gym days');
-    expect(F.weekProblem(filled, true)).toBeNull();
+    // The gym's days are set in Exercise (onboarding redesign, 20 Dec): Your week doesn't ask them.
+    expect(F.weekProblem(filled)).toBeNull();
     const { setUpPlanner } = await import('../../src/app/lib/changes/setup.ts');
     expect(
       setUpPlanner({
@@ -462,7 +470,7 @@ describe('C6: gym days placed round a fixed long or hard session', () => {
   it('turns Push, pull, legs round a Saturday long run, and says so on the row', () => {
     const d = withRun();
     expect(F.gymDaysOf(d)).toEqual([3, 5, 1]);
-    const t = exercise(d);
+    const t = exercise(d, 'gym-days');
     expect(t).toContain('Legs moved to Monday: long run on Saturday');
     // Before the run is added: the usual days, no line.
     expect(F.gymDaysOf(withRun({ cardioList: [] }))).toEqual([1, 3, 5]);
@@ -484,6 +492,7 @@ describe('C6: gym days placed round a fixed long or hard session', () => {
     // Full body on Sunday (the day after the long run) isn't offered.
     expect(pl?.offers.map((o) => o.title)).toEqual(['Push, pull, legs', 'Full body 2 days']);
     F.keepDraft('exercise', d);
+    F.goPage('exercise', 'gym-days');
     const t = text('SetupFlow', { view: 'exercise' });
     expect(t).toContain('Three full-body days leave no clear day before your long run.');
     expect(t).toContain('Push, pull, legs Mon, Wed, Fri · legs on Monday');

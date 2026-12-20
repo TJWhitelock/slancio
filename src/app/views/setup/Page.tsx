@@ -24,8 +24,12 @@ export function PageFrame(p: {
   /** Its place in the area, from 1, and the area's pages. */
   at: number;
   of: number;
+  /** The words under the title ("Cardio · 2 of 6"); left out: the area's name and the page's place in it. */
+  line?: string | null;
   /** The page's question; none: the area's title is the heading. */
   q?: string | undefined;
+  /** A one-question page not answered yet: a tap on an answer moves on, so there is no Next (and nothing "left"). */
+  noNext?: boolean;
   back: { label: string; go: () => void } | null;
   /** The progress, read out (lib/pages.ts progressOf). */
   progress?: ReactNode;
@@ -43,8 +47,8 @@ export function PageFrame(p: {
   children: ReactNode;
 }): ReactNode {
   const ref = useRef<HTMLElement>(null),
-    left = leftLine(p.gaps),
-    prog = p.of > 1 ? `${NAME[p.area]} · ${p.at} of ${p.of}` : null;
+    left = p.noNext ? null : leftLine(p.gaps),
+    prog = p.line !== undefined ? p.line : p.of > 1 ? `${NAME[p.area]} · ${p.at} of ${p.of}` : null;
   // A new page in the same area: back to the top, the focus on its question (or the title), as a new screen does.
   const shown = useRef(p.page);
   useEffect(() => {
@@ -97,9 +101,11 @@ export function PageFrame(p: {
           {left}
         </p>
       ) : null}
-      <button type="button" className="btn" {...(left ? { 'aria-describedby': 'fl-left' } : {})} onClick={p.next}>
-        {p.nextLabel ?? 'Next'}
-      </button>
+      {p.noNext ? null : (
+        <button type="button" className="btn" {...(left ? { 'aria-describedby': 'fl-left' } : {})} onClick={p.next}>
+          {p.nextLabel ?? 'Next'}
+        </button>
+      )}
       {p.saveAndSee ? (
         <button type="button" className="btn tonal" onClick={p.saveAndSee}>
           Save and see your plan

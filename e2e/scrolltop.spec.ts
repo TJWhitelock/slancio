@@ -2,7 +2,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { goTab, firstRun, skipHealth, switchOn } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
-import { pickBorn } from './pick.ts';
+import { pickBorn, pickOption } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 320, height: 568 } });
@@ -38,10 +38,30 @@ test('Create my plan opens the set-up flow at the top, however far down the butt
   await skipHealth(page);
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
   await atTop(page);
-  await expect(page.locator('#fl-h')).toBeFocused();
-  // Gym chosen, so the screen is long enough to scroll.
+  // A page a question (onboarding redesign, 20 Dec): the focus on the page's question.
+  await expect(page.locator('#fl-q')).toBeFocused();
+  // Gym chosen: each page of the area from its top too, the long one (Your workouts with the others) included.
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await pickOption(page, 'Where do you train?', 'Gym');
+  await pickOption(page, 'What does your gym have?', 'Mix');
+  await pickOption(page, 'How much lifting have you done?', 'Some');
+  await pickOption(page, 'What’s your aim?', 'General fitness');
+  await pickOption(page, 'How many workouts a week?', '3');
+  await page.getByRole('button', { name: 'See others' }).click();
   await scrolledDown(page);
+  await page
+    .getByRole('group', { name: 'Others' })
+    .getByRole('button', { name: /^I’ll build my own/ })
+    .click();
+  await expect(page.locator('#fl-q')).toHaveText('Which days?');
+  await atTop(page);
+  await expect(page.locator('#fl-q')).toBeFocused();
+  // Back to the first page, then Don't plan Exercise.
+  for (let i = 0; i < 7; i++) {
+    if (await page.getByRole('button', { name: 'Don’t plan Exercise' }).isVisible()) break;
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');
   await atTop(page);

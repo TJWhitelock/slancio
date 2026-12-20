@@ -1,6 +1,6 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
-import { addSubject, logFood, pickBorn, pickChoice, pickSplit, pickTicks, pickTime } from './pick.ts';
+import { addSubject, logFood, pickBorn, pickChip, pickOption, pickSplit, pickTicks, pickTime } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
  *  waits for the tab bar. */
@@ -266,19 +266,11 @@ export async function hadIdea(page: Page, slot = 'Breakfast'): Promise<void> {
   await goTab(page, 'Today');
 }
 
-/** The first run (14 Dec): Get started, About you (names and a username), the areas (all four unless given), and
- *  Create my plan, landing on Today. */
-export async function firstRun(
+/** About you (14 Dec): Get started, names, sex, born and a username, the areas (all four unless given), and Create
+ *  my plan. */
+export async function aboutYou(
   page: Page,
-  o: {
-    first?: string;
-    last?: string;
-    handle?: string;
-    areas?: string[];
-    flow?: 'finish' | 'stay';
-    /** 'stay': stop on Your health (with flow 'stay'); otherwise it is skipped. */
-    health?: 'stay';
-  } = {},
+  o: { first?: string; last?: string; handle?: string; areas?: string[] } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
@@ -291,6 +283,22 @@ export async function firstRun(
   for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
+}
+
+/** The first run (14 Dec): About you, then the set-up flow, landing on Today. */
+export async function firstRun(
+  page: Page,
+  o: {
+    first?: string;
+    last?: string;
+    handle?: string;
+    areas?: string[];
+    flow?: 'finish' | 'stay';
+    /** 'stay': stop on Your health (with flow 'stay'); otherwise it is skipped. */
+    health?: 'stay';
+  } = {},
+): Promise<void> {
+  await aboutYou(page, o);
   if (o.flow === 'stay') {
     if (o.health !== 'stay') await skipHealth(page);
     return;
@@ -308,72 +316,143 @@ export async function skipHealth(page: Page): Promise<void> {
   await expect(h).not.toHaveText('Your health');
 }
 
-/** First run phase 1 (15 Dec): answers each set-up screen as a plan from before had it (3 workouts of your own, no
- *  diet restriction, 2,000 kcal and 100 g protein, 5 h of study a week, up at 07:00 and to bed at 22:30, the gym on
- *  Mondays, Wednesdays and Fridays, the split's days, at 18:00 for an hour), then Go to Today. `own` answers a screen another way
- *  (health, exercise, nutrition, study or week). Your health is skipped unless `own.health` answers it. */
-export async function setupFlow(page: Page, own: Record<string, () => Promise<void>> = {}): Promise<void> {
-  const h = page.locator('#fl-h'),
-    pick = (group: string, name: string | RegExp) =>
-      page
-        .getByRole('radiogroup', { name: group })
-        .getByRole('radio', { name, exact: typeof name === 'string' })
-        .click();
-  for (let i = 0; i < 7; i++) {
-    await expect(h).toBeVisible();
-    const t = (await h.textContent()) ?? '';
-    if (t === 'Your plan') break;
+/** An answer to one page of the set-up flow, by its key (data-page): a page's default takes it from here. */
+export type FlowAnswers = Record<string, string | readonly string[]>;
+type PageDo = (page: Page, a: FlowAnswers) => Promise<void>;
+const radio = (page: Page, group: string, name: string | RegExp) =>
+  page
+    .getByRole('radiogroup', { name: group })
+    .getByRole('radio', { name, exact: typeof name === 'string' })
+    .click();
+const one =
+  (q: string, key: string, dflt: string): PageDo =>
+  async (page, a) =>
+    pickOption(page, q, String(a[key] ?? dflt));
+/**
+ * Each page's answer as a plan from before had it (onboarding redesign, 20 Dec: a page a question): the gym, 3 of your
+ * own workouts on the split's days at 18:00; no diet restriction, 2,000 kcal and 100 g protein; 5 h of study a week; up
+ * at 07:00 and to bed at 22:30, no set work hours. `answers` changes a simple page's answer by its key.
+ */
+export const DEFAULTS: Record<string, PageDo> = {
+  'ex-what': async (page, a) => {
+    const what = page.getByRole('group', { name: 'What do you want to plan?' });
+    for (const w of [a['ex-what'] ?? ['Gym']].flat()) await pickChip(what, w);
+  },
+  'gym-where': one('Where do you train?', 'gym-where', 'Gym'),
+  'gym-equip': one('What does your gym have?', 'gym-equip', 'Mix'),
+  'gym-level': one('How much lifting have you done?', 'gym-level', 'Some'),
+  'gym-aim': one('What’s your aim?', 'gym-aim', 'General fitness'),
+  'gym-lifts': one('How many workouts a week?', 'gym-lifts', '3'),
+  'gym-split': async (page, a) => pickSplit(page, String(a['gym-split'] ?? 'I’ll build my own')),
+  'gym-days': async (page, a) => {
+    const t = page.getByRole('button', { name: /^What time do you usually go\? / });
+    if (await t.count()) await pickTime(page, 'What time do you usually go?', String(a['gym-time'] ?? '18:00'));
+  },
+  diet: async (page) => {
+    await radio(page, 'What do you eat?', 'Everything');
+    await pickTicks(page, 'Allergies', ['None']);
+    await logFood(page, 'Track macros');
+    await radio(page, 'A daily goal for calories and protein', 'I know my numbers');
+    await page.getByLabel('Calories', { exact: true }).fill('2000');
+    await page.getByLabel('Protein (g)').fill('100');
+    await radio(page, 'How often you weigh in', 'Never');
+  },
+  study: async (page) => addSubject(page, 'Study', 'Week', 5, 0),
+  week: async (page) => {
+    await pickTime(page, 'Wake up', '07:00');
+    await pickTime(page, 'Go to bed', '22:30');
+    await radio(page, 'Do you work set hours?', 'No');
+  },
+};
+/** The old area names hooks were given by (one page each before 20 Dec): they run on the area's first page. */
+const LEGACY: Record<string, string> = {
+  exercise: 'ex-what',
+  nutrition: 'diet',
+  study: 'study',
+  week: 'week',
+};
+export interface FlowOptions {
+  /** A page's own steps, by its key (or 'health'), in place of its default; the page is then moved on with its main
+   *  button unless the steps moved it on (a one-question page). */
+  on?: Record<string, (page: Page) => Promise<void>>;
+  answers?: FlowAnswers;
+  /** Stop when this page shows, before answering it. */
+  until?: string;
+}
+/** The page of the set-up flow on screen (its data-page), or the heading's text for Your health, Habits and Your
+ *  plan. */
+async function pageNow(page: Page): Promise<string> {
+  const h = page.locator('#fl-h');
+  await expect(h).toBeVisible();
+  const key = await page
+    .locator('section.flowstep[data-page]')
+    .getAttribute('data-page', { timeout: 500 })
+    .catch(() => null);
+  return key ?? (await h.textContent()) ?? '';
+}
+/**
+ * The set-up flow (first run phase 1, 15 Dec; a page a question, 20 Dec): answers each page by its key with
+ * `on[key]`, else its default (DEFAULTS, with `answers`), and moves on, to Go to Today. Your health is skipped unless
+ * `on.health` answers it; Habits: Not now. The old form (hooks by area: health, exercise, nutrition, study, week)
+ * still works: each runs on the area's first page.
+ */
+export async function setupFlow(
+  page: Page,
+  given: FlowOptions | Record<string, () => Promise<void>> = {},
+): Promise<void> {
+  const o: FlowOptions =
+    'on' in given || 'answers' in given || 'until' in given
+      ? (given as FlowOptions)
+      : {
+          on: Object.fromEntries(
+            Object.entries(given as Record<string, () => Promise<void>>).map(([k, f]) => [LEGACY[k] ?? k, f]),
+          ),
+        };
+  const on = o.on ?? {},
+    answers = o.answers ?? {};
+  for (let i = 0; i < 60; i++) {
+    const key = await pageNow(page);
+    if (key === o.until) return;
+    if (key === 'Your plan') break;
     // Your health (20 Dec): straight after About you with Exercise or Nutrition; skipped unless a test answers it.
-    if (t === 'Your health' && !own.health) {
+    if (key === 'Your health' && !on.health) {
       await page.getByRole('button', { name: 'Skip', exact: true }).click();
-      await expect(h).not.toHaveText(t);
+      await expect(page.locator('#fl-h')).not.toHaveText(key);
       continue;
     }
     // Habits (17 Dec): the step before the last look; none picked here.
-    if (t === 'Habits') {
+    if (key === 'Habits') {
       await page.getByRole('button', { name: 'Not now', exact: true }).click();
-      await expect(h).not.toHaveText(t);
+      await expect(page.locator('#fl-h')).not.toHaveText(key);
       continue;
     }
-    const mine = own[t === 'Your week' ? 'week' : t === 'Your health' ? 'health' : t.toLowerCase()];
-    if (mine) await mine();
-    else if (t === 'Exercise') {
-      // What do you want to plan? (18 Dec), then the Gym rows, each a list.
-      await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-      await pickChoice(page, 'Workouts a week', '3');
-      await pickChoice(page, 'Where', 'Gym');
-      await pickChoice(page, 'Experience', 'Some');
-      await pickChoice(page, 'Aim', 'General fitness');
-      await pickSplit(page, /^I’ll build my own/);
-    } else if (t === 'Nutrition') {
-      await pick('What do you eat?', 'Everything');
-      await pickTicks(page, 'Allergies', ['None']);
-      await logFood(page, 'Track macros');
-      await pick('A daily goal for calories and protein', 'I know my numbers');
-      await page.getByLabel('Calories', { exact: true }).fill('2000');
-      await page.getByLabel('Protein (g)').fill('100');
-      await pick('How often you weigh in', 'Never');
-    } else if (t === 'Study') {
-      await addSubject(page, 'Study', 'Week', 5, 0);
-    } else if (t === 'Your week') {
-      await pickTime(page, 'Wake up', '07:00');
-      await pickTime(page, 'Go to bed', '22:30');
-      await pick('Do you work set hours?', 'No');
-      // C5: with a split the gym days are its days (Mon, Wed, Fri), filled in; without one, picked here.
-      const gym = page.getByRole('group', { name: 'Days you could go to the gym' }),
-        split = page.getByRole('group', { name: 'Gym days' });
-      if (await gym.isVisible())
-        for (const d of ['Mon', 'Wed', 'Fri', 'Sat'])
-          await gym.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-      if ((await gym.isVisible()) || (await split.isVisible())) {
-        await pickTime(page, 'Gym time', '18:00');
-        await pick('Session length', '60 min');
-      }
-    }
-    await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(h).not.toHaveText(t);
+    const mine = on[key] ?? (key === 'Your health' ? on.health : undefined),
+      dflt = DEFAULTS[key];
+    if (mine) await mine(page);
+    else if (dflt) await dflt(page, answers);
+    else throw new Error(`setupFlow: no answer for the page "${key}"`);
+    // A one-question page moves on by itself once answered; any other is moved on with its main button.
+    const here =
+      key === 'Your health'
+        ? page.locator('#fl-h', { hasText: /^Your health$/ })
+        : page.locator(`section.flowstep[data-page="${key}"]`);
+    const moved = await here
+      .waitFor({ state: 'detached', timeout: 700 })
+      .then(() => true)
+      .catch(() => false);
+    if (moved) continue;
+    await (key === 'Your health'
+      ? page.getByRole('button', { name: 'Next', exact: true })
+      : page.locator('section.flowstep > button.btn:not(.tonal):not(.text)')
+    ).click();
+    await expect(here, `the page "${key}" didn't move on`).toHaveCount(0);
   }
   await page.getByRole('button', { name: 'Go to Today' }).click();
+}
+/** The set-up flow up to a page (its default answers, or `answers`), stopping on it. */
+export async function toPage(page: Page, key: string, answers: FlowAnswers = {}): Promise<void> {
+  await setupFlow(page, { answers, until: key });
+  await expect(page.locator(`section.flowstep[data-page="${key}"]`)).toBeVisible();
 }
 
 /** Switches areas on in Settings → What you track (each then has its set-up card), and goes back to Today. */

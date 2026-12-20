@@ -67,13 +67,15 @@ const gym = (p: Partial<F.ExDraft> = {}): Partial<F.ExDraft> => ({
   gym: true,
   lifts: 3,
   place: 'gym',
+  equip: 'mix',
   level: 'some',
   aim: 'general',
   split: 'ppl3',
   ...p,
 });
-const exercise = (d: F.ExDraft): string => {
+const exercise = (d: F.ExDraft, page?: string): string => {
   F.keepDraft('exercise', d);
+  if (page) F.goPage('exercise', page);
   return text('SetupFlow', { view: 'exercise' });
 };
 
@@ -156,7 +158,7 @@ describe('C13: notes on rows, each with one fix that changes only the draft', ()
     expect(exerciseOf(cfg()).plan?.split).toBeFalsy();
     expect(F.setupNotes(n.gym?.fix?.to as F.ExDraft).gym).toBeNull();
     // On screen, under the gym days; Next still works.
-    const t = exercise(d);
+    const t = exercise(d, 'gym-days');
     expect(t).toContain('Legs on Friday, long run on Saturday.');
     expect(t).toContain('Move Friday’s workout to Tuesday');
     expect(F.exProblem(d)).toBeNull();

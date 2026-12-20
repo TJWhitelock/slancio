@@ -137,6 +137,8 @@ export function OptionList<T extends string | number>(p: {
   onDone?: (v: T) => void;
   /** The id of the question's heading. */
   labelledBy?: string;
+  /** Short answers (numbers, Yes and No) as round chips in a row, 44px each (mockup 4). */
+  chips?: boolean;
 }): ReactNode {
   const busy = useRef(false);
   useEffect(
@@ -145,27 +147,41 @@ export function OptionList<T extends string | number>(p: {
     },
     [],
   );
+  const tap = (v: T): void => {
+    if (busy.current) return;
+    busy.current = true;
+    p.onPick(v);
+    window.setTimeout(() => {
+      if (!busy.current) return;
+      busy.current = false;
+      p.onDone?.(v);
+    }, OPTION_DELAY);
+  };
+  if (p.chips)
+    return (
+      <div className="chips optchips" role="group" aria-labelledby={p.labelledBy ?? 'fl-q'}>
+        {p.items.map((it) => {
+          const on = it.v === p.value;
+          return (
+            <button
+              key={String(it.v)}
+              type="button"
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() => tap(it.v)}
+            >
+              {it.l}
+            </button>
+          );
+        })}
+      </div>
+    );
   return (
     <div className="list group optlist" role="group" aria-labelledby={p.labelledBy ?? 'fl-q'}>
       {p.items.map((it) => {
         const on = it.v === p.value;
         return (
-          <button
-            key={String(it.v)}
-            type="button"
-            className="row rowb"
-            aria-pressed={on}
-            onClick={() => {
-              if (busy.current) return;
-              busy.current = true;
-              p.onPick(it.v);
-              window.setTimeout(() => {
-                if (!busy.current) return;
-                busy.current = false;
-                p.onDone?.(it.v);
-              }, OPTION_DELAY);
-            }}
-          >
+          <button key={String(it.v)} type="button" className="row rowb" aria-pressed={on} onClick={() => tap(it.v)}>
             <span className="lbl">
               <span className="what">{it.l}</span>
               {it.meta ? <small>{it.meta}</small> : null}

@@ -1,7 +1,7 @@
 // Exercise set-up rework, chunk 4 (19 Dec; the approved mockups, screens 6, 8, 9, 11 and 13). On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { firstRun, lastWeek, setupFlow, toTab } from './shell.ts';
-import { pickChoice, pickSplit } from './pick.ts';
+import { pickChoice, pickOption, pickSplit } from './pick.ts';
 import { addD, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
@@ -21,14 +21,23 @@ async function start(page: Page): Promise<void> {
 const sheet = (page: Page) => page.locator('#sheet');
 const plan = (page: Page, way: 'My own week' | 'Suggest a week for me') =>
   page.getByRole('radiogroup', { name: 'How you’ll plan it' }).getByRole('radio', { name: way });
-/** Gym: Push, pull, legs, three days at the gym, at a level. */
-async function gym(page: Page, level = 'Some'): Promise<void> {
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '3');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', level);
-  await pickChoice(page, 'Aim', 'General fitness');
-  await pickSplit(page, /^Push, pull, legs/);
+/** What do you want to plan? (the first page), then Next. */
+async function what(page: Page, ...names: string[]): Promise<void> {
+  const g = page.getByRole('group', { name: 'What do you want to plan?' });
+  for (const n of names) await g.getByRole('button', { name: n }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+}
+/** The gym's pages (onboarding redesign, 20 Dec): at the gym, a mix, a level, general fitness, workouts a week and a
+ *  split, then the days as they come (Next). */
+async function gym(page: Page, level = 'Some', n = '3', split: string | RegExp = /^Push, pull, legs/): Promise<void> {
+  await pickOption(page, 'Where do you train?', 'Gym');
+  await pickOption(page, 'What does your gym have?', 'Mix');
+  await pickOption(page, 'How much lifting have you done?', level);
+  await pickOption(page, 'What’s your aim?', 'General fitness');
+  await pickOption(page, 'How many workouts a week?', n);
+  await pickSplit(page, split);
+  await expect(page.locator('#fl-q')).toHaveText('Which days?');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
 }
 /** A fixed 10 km long run on Saturday, from the list (My own week or Suggest a week's fixed sessions). */
 async function longRun(page: Page, own: boolean): Promise<void> {
@@ -56,7 +65,6 @@ async function longRun(page: Page, own: boolean): Promise<void> {
 }
 /** Suggest a week: runs, 30 minutes or more for 3–12 months, a fixed Saturday long run, 3 a week, usually 5 km. */
 async function suggestRuns(page: Page): Promise<void> {
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
   await plan(page, 'Suggest a week for me').click();
   await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
   await pickChoice(page, 'How long can you run without stopping?', '30 minutes or more');
@@ -73,6 +81,7 @@ test('C12: the suggested week, read-only under the questions, then Edit as my ow
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'preview@example.com');
   await start(page);
+  await what(page, 'Gym', 'Cardio');
   await gym(page);
   await suggestRuns(page);
   const week = page.getByRole('list').filter({ hasText: 'Mon' }).last();
@@ -110,7 +119,7 @@ test('C12: switching My own week to Suggest says what goes first; Keep my own we
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'switchnote@example.com');
   await start(page);
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await what(page, 'Cardio');
   await plan(page, 'My own week').click();
   await longRun(page, true);
   await plan(page, 'Suggest a week for me').click();
@@ -135,7 +144,7 @@ test('C13: a note on the row it concerns, with one fix; Next still works', async
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'rownote@example.com');
   await start(page);
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await what(page, 'Cardio');
   await plan(page, 'My own week').click();
   await longRun(page, true);
   // Hard effort on Sunday, the day after the long run.
@@ -176,6 +185,7 @@ test('C14: an easier week asks before shortening the fixed long run; Make it 7.5
   await page.clock.setFixedTime(lastWeek(-27, 9));
   await page.goto('/');
   await start(page);
+  await what(page, 'Cardio');
   await suggestRuns(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await setupFlow(page);
@@ -208,13 +218,8 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'lastlook@example.com');
   await start(page);
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '2');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', 'New');
-  await pickChoice(page, 'Aim', 'General fitness');
-  await pickSplit(page, /^Full body, 2 days/);
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await what(page, 'Gym', 'Cardio');
+  await gym(page, 'New', '2', 'suggested');
   await plan(page, 'Suggest a week for me').click();
   await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
   await pickChoice(page, 'How long can you run without stopping?', 'A minute or two');
@@ -268,7 +273,7 @@ test('Review of C8–C11: a day chip a fixed session holds says why; the last da
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'daychips@example.com');
   await start(page);
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await what(page, 'Cardio');
   await plan(page, 'Suggest a week for me').click();
   await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
   const days = page.getByRole('group', { name: 'Days you can train' });

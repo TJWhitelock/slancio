@@ -102,6 +102,7 @@ describe('C8: Walk and Other in set-up', () => {
       gym: true,
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
       split: 'ppl3' as const,
@@ -321,6 +322,7 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
       gym: true,
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
       split: 'ppl3' as const,
@@ -385,6 +387,7 @@ describe('Review fixes for C5–C7 in set-up', () => {
     gym: true,
     lifts: 3,
     place: 'gym',
+    equip: 'mix',
     level: 'some',
     aim: 'general',
     split: 'ulfb3',
@@ -430,7 +433,7 @@ describe('Review fixes for C5–C7 in set-up', () => {
         deps,
       ),
     ).toBe(true);
-    expect(F.saveArea('exercise', gymDraft({ split: 'ppl3', gymDays: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', gymDraft({ split: 'ppl3', gymDays: [1, 3, 5], gymTime: '18:00' }))).toBeNull();
     F.keepDraft('planner', { ...F.weekDraft(), gymDays: [2, 4, 6] });
     F._resetFlowForTest();
     expect(F.draftOf('planner').gymDays).toEqual([1, 3, 5]);

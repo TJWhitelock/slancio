@@ -12,6 +12,7 @@ import {
   pickChoice,
   pickDate,
   pickDuration,
+  pickOption,
   pickSplit,
   pickTicks,
   pickTime,
@@ -38,6 +39,31 @@ async function firstRun(page: Page, name: string, off: string[] = []): Promise<v
     first: name || 'Robin',
     areas: ['Exercise', 'Nutrition', 'Study', 'Your week'].filter((a) => !off.includes(a)),
   });
+}
+/** The gym's pages (onboarding redesign, 20 Dec), a tap each, ending on the days (a split of `split`: "suggested",
+ *  or one of the others). `check` runs on each page before its answer. */
+async function gymPages(
+  page: Page,
+  o: { where?: string; level?: string; aim?: string; n?: string; split?: string | RegExp } = {},
+  check: (where: string) => Promise<void> = async () => {},
+): Promise<void> {
+  const steps: [string, string][] = [
+    ['Where do you train?', o.where ?? 'Gym'],
+    ...((o.where ?? 'Gym') === 'Gym' ? ([['What does your gym have?', 'Mix']] as [string, string][]) : []),
+    ['How much lifting have you done?', o.level ?? 'Some'],
+    ['What’s your aim?', o.aim ?? 'General fitness'],
+    ['How many workouts a week?', o.n ?? '3'],
+  ];
+  for (const [q, a] of steps) {
+    await expect(page.locator('#fl-q')).toHaveText(q);
+    await check(q);
+    // By how its name starts: an answer can carry a line under it (Help my running).
+    await pickOption(page, q, new RegExp(`^${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  }
+  await expect(page.locator('#fl-q')).toHaveText('Your workouts');
+  await check('Your workouts');
+  await pickSplit(page, o.split ?? 'suggested');
+  await expect(page.locator('#fl-q')).toHaveText(/^Which days/);
 }
 const isoIn = (page: Page, days: number): Promise<string> =>
   page.evaluate((n) => {
@@ -113,15 +139,17 @@ test('first run for a new person: About you and the areas, then each tab’s own
     pick = (group: string, name: string) =>
       page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).click();
   await expect(step).toHaveText('Exercise');
-  await expect(step).toBeFocused();
+  // A page a question (onboarding redesign, 20 Dec): the focus on the page's question.
+  const q = page.locator('#fl-q'),
+    back = page.getByRole('button', { name: 'Back', exact: true });
+  await expect(q).toHaveText('What do you want to plan?');
+  await expect(q).toBeFocused();
   await expect(page.locator('#tabs')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0);
-  // What do you want to plan? (18 Dec): nothing picked; Gym and Cardio each open their own section, marked with the
-  // Exercise tab's colours, every answer a row that opens its list.
+  // What do you want to plan? (18 Dec): nothing picked.
   const what = page.getByRole('group', { name: 'What do you want to plan?' });
   await expect(what.getByRole('button')).toHaveText(['Gym', 'Cardio']);
   for (const b of await what.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('button', { name: /^Workouts a week / })).toHaveCount(0);
   // Next in full colour (Fable's review M5, 20 Dec), with what is left above it.
   await expect(next).not.toHaveAttribute('aria-disabled');
   await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
@@ -133,56 +161,53 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose Gym, Cardio or both');
   await what.getByRole('button', { name: 'Gym' }).click();
-  await expect(page.locator('h2.over.a-gym')).toHaveText('Gym');
-  for (const l of ['Workouts a week', 'Where', 'Experience', 'Aim'])
-    await expect(page.getByRole('button', { name: `${l} Choose`, exact: true })).toBeVisible();
-  await next.click({ force: true });
-  await expect(page.getByRole('alert')).toHaveText('Choose how many workouts a week');
-  await pickChoice(page, 'Workouts a week', '4');
-  await expect(page.getByRole('button', { name: 'Workouts a week 4', exact: true })).toBeVisible();
-  // Where (19 Dec): Gym or Home; the sheet says what Home uses before the choice, and the row says it once picked.
-  await page.getByRole('button', { name: 'Where Choose', exact: true }).click();
-  await expect(page.locator('#sheet').getByText('Home uses dumbbells and a bench.')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Where', exact: true }).getByRole('radio')).toHaveText([
-    'Gym',
-    'Home',
-  ]);
-  await page.getByRole('radiogroup', { name: 'Where', exact: true }).getByRole('radio', { name: 'Home' }).click();
-  await expect(page.locator('#sheet')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Where Home', exact: true })).toHaveAccessibleDescription(
-    'Home uses dumbbells and a bench.',
+  await what.getByRole('button', { name: 'Cardio' }).click();
+  await next.click();
+  // Where (19 Dec), a page of its own: Gym or Home, Home saying what it uses before the choice; a tap moves on, so no
+  // Next until it holds an answer.
+  await expect(q).toHaveText('Where do you train?');
+  await expect(page.locator('#fl-prog')).toHaveText('Exercise · 2 of 7');
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
+    'aria-valuetext',
+    'Exercise, page 2 of 8. Part 3 of 8.',
   );
-  await page.getByRole('button', { name: 'Experience Choose', exact: true }).click();
-  await expect(page.getByRole('radiogroup', { name: 'Experience', exact: true }).getByRole('radio')).toHaveText([
+  await expect(next).toHaveCount(0);
+  const where = page.getByRole('group', { name: 'Where do you train?' });
+  await expect(where.getByRole('button')).toHaveText(['Gym', /^Home\s*Home uses dumbbells and a bench\.$/]);
+  await pickOption(page, 'Where do you train?', /^Home/);
+  // Experience: the four, nothing picked. Back keeps the answer given, then Next carries on.
+  await expect(q).toHaveText('How much lifting have you done?');
+  await expect(page.getByRole('group', { name: 'How much lifting have you done?' }).getByRole('button')).toHaveText([
     'New',
     'Back after 3 months or more',
     'Some',
     'Lots',
   ]);
-  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  await pickChoice(page, 'Experience', 'New');
-  await pickChoice(page, 'Aim', 'Build muscle');
-  // Owner, 19 Dec: "Your workouts" is a row like the others; its sheet has the choices, the sets line said once.
-  const field = page.getByRole('button', { name: /^Your workouts/ });
-  await expect(field).toContainText('Choose');
-  await field.click();
-  const yours = page.locator('#sheet').getByRole('radiogroup', { name: 'Your workouts' });
-  await expect(yours.getByRole('radio', { name: /^I’ll build my own/ })).toBeVisible();
+  await back.click();
+  await expect(q).toHaveText('Where do you train?');
+  await expect(where.getByRole('button', { name: /^Home/ })).toHaveAttribute('aria-pressed', 'true');
+  await next.click();
+  await pickOption(page, 'How much lifting have you done?', 'New');
+  await pickOption(page, 'What’s your aim?', 'Build muscle');
+  await pickOption(page, 'How many workouts a week?', '4');
+  // Your workouts (a page, 20 Dec): the sets line said once, the suggestion in one tap, the others a tap away.
+  await expect(q).toHaveText('Your workouts');
+  await expect(page.getByText(/^About 6 hard sets for each main muscle a week at your level/)).toBeVisible();
+  await page.getByRole('button', { name: 'See others' }).click();
   await expect(
-    page.locator('#sheet').getByText(/^About 6 hard sets for each main muscle a week at your level/),
+    page.getByRole('group', { name: 'Others' }).getByRole('button', { name: /^I’ll build my own/ }),
   ).toBeVisible();
-  await yours.getByRole('radio', { name: /Suggested/ }).click();
-  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.locator('#sheet')).toHaveCount(0);
-  await expect(field).not.toContainText('Choose');
-  await field.click();
-  await expect(yours.getByRole('radio', { checked: true })).toHaveAccessibleName(/Suggested/);
-  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
+  await pickSplit(page, 'suggested');
+  // Days and time: the gym time asked here, where the gym is (owner, 20 Dec), as Your week is planned too.
+  await expect(q).toHaveText('Which days, and what time?');
+  await next.click();
+  await expect(page.getByRole('alert')).toHaveText('Choose your gym time');
+  await pickTime(page, 'What time do you usually go?', '18:00');
+  await next.click();
   // Steps moved to Habits and Extra glute work is gone (18 Dec).
   await expect(page.getByRole('radiogroup', { name: 'Track a daily step goal?' })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
   // Cardio (running batch 1): your own week as a list of sessions, or a suggested week; nothing picked until picked.
-  await what.getByRole('button', { name: 'Cardio' }).click();
   await expect(page.locator('h2.over.a-move')).toHaveText('Cardio');
   const way = page.getByRole('radiogroup', { name: 'How you’ll plan it' });
   for (const r of await way.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
@@ -293,19 +318,16 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   await expect(step).toHaveText('Your week');
   // The time picker, nothing preset (owner, 17 Dec): no chips of set times and no "Other".
-  for (const t of ['Wake up', 'Go to bed', 'Gym time']) {
+  for (const t of ['Wake up', 'Go to bed']) {
     await expect(page.getByRole('radiogroup', { name: t }), t).toHaveCount(0);
     await expect(page.getByRole('button', { name: `${t} Not set` }), t).toBeVisible();
   }
   await pickTime(page, 'Wake up', '06:30');
   await pickTime(page, 'Go to bed', '23:00');
   await pick('Do you work set hours?', 'No');
-  // C5: the gym days are the split's, the same days as Your workouts in Exercise; a change here changes them there.
-  const gym = page.getByRole('group', { name: 'Gym days' });
-  await expect(gym.getByRole('button', { pressed: true })).toHaveCount(3);
-  await expect(page.getByText('Same days as Your workouts in Exercise.')).toBeVisible();
-  await pickTime(page, 'Gym time', '18:00');
-  await pick('Session length', '60 min');
+  // The gym's days and time are asked in Exercise, and a session's length comes from the workouts (owner, 20 Dec).
+  await expect(page.getByRole('group', { name: 'Gym days' })).toHaveCount(0);
+  await expect(page.getByText('Session length')).toHaveCount(0);
   await next.click();
 
   // Habits (18 Dec): nothing picked; each pick comes with a suggestion to change, and no time of day. Steps are asked
@@ -335,8 +357,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('button', { name: /^Nutrition/ })).toContainText('Vegan');
   await page.getByRole('button', { name: /^Exercise/ }).click();
   await expect(step).toHaveText('Exercise');
-  await expect(page.getByRole('button', { name: 'Workouts a week 4', exact: true })).toBeVisible();
-  await next.click();
+  await expect(what.getByRole('button', { name: 'Gym' })).toHaveAttribute('aria-pressed', 'true');
+  // Opened from the last look: saved from any page, nothing changed.
+  await page.getByRole('button', { name: 'Save and see your plan' }).click();
   await expect(step).toHaveText('Your plan');
   await page.getByRole('button', { name: 'Go to Today' }).click();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -490,12 +513,14 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   };
   const pick = (group: string, name: string) =>
     page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).click();
+  // Exercise, a page a question (20 Dec): each page checked, then back to the first and Don't plan.
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '3');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', 'Some');
-  await pickChoice(page, 'Aim', 'General fitness');
   await check('Exercise');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await gymPages(page, {}, check);
+  await check('Which days');
+  for (let i = 0; i < 8 && !(await page.getByRole('button', { name: 'Don’t plan Exercise' }).isVisible()); i++)
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
   await logFood(page, 'Track macros');
   await pick('A daily goal for calories and protein', 'Work them out for me');
@@ -521,21 +546,30 @@ test('at 320px with large text: the day letters are 44px and wrap, and no row pu
   const what = page.getByRole('group', { name: 'What do you want to plan?' });
   await what.getByRole('button', { name: 'Gym' }).click();
   await what.getByRole('button', { name: 'Cardio' }).click();
-  await pickChoice(page, 'Workouts a week', '4');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', 'Back after 3 months or more');
-  await pickChoice(page, 'Aim', 'Help my running');
-  await pickSplit(page, /^Upper\/lower/);
-  await page
-    .getByRole('radiogroup', { name: 'How you’ll plan it' })
-    .getByRole('radio', { name: 'Suggest a week for me' })
-    .click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '150%';
   });
   // The capture's 324px page (shot 122): Experience's long answer pushed its row past the edge.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const narrow = async (): Promise<void> =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await gymPages(
+    page,
+    { level: 'Back after 3 months or more', aim: 'Help my running', n: '4', split: /^Upper\/lower/ },
+    narrow,
+  );
   for (const g of ['Gym days', 'Days you can train']) {
+    await narrow();
+    if (g === 'Days you can train') {
+      // The gym time (Your week is planned too), then Cardio's page.
+      await pickTime(page, 'What time do you usually go?', '18:00');
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page
+        .getByRole('radiogroup', { name: 'How you’ll plan it' })
+        .getByRole('radio', { name: 'Suggest a week for me' })
+        .click();
+      await narrow();
+    }
     const chips = page.getByRole('group', { name: g }).getByRole('button');
     await expect(chips).toHaveCount(7);
     const boxes = await chips.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
@@ -568,33 +602,38 @@ test('the flow offers every split for the days, takes feet and inches, stone and
       .click();
   // Owner, 16 Dec: at 3 a week, Push, pull, legs as well as Full body, 3 days.
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '3');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', 'Some');
-  await pickChoice(page, 'Aim', 'Build muscle');
-  // One choice per split in the sheet: how often each muscle is trained and about how long a session is.
-  await page.getByRole('button', { name: /^Your workouts/ }).click();
-  const yours = page.locator('#sheet').getByRole('radiogroup', { name: 'Your workouts' });
-  await expect(yours.getByRole('radio')).toHaveCount(4);
-  await expect(yours.getByRole('radio').nth(0)).toHaveAccessibleName(/^Full body, 3 days ?Suggested/);
-  await expect(yours.getByRole('radio').nth(1)).toHaveAccessibleName(
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await pickOption(page, 'Where do you train?', 'Gym');
+  await pickOption(page, 'What does your gym have?', 'Mix');
+  await pickOption(page, 'How much lifting have you done?', 'Some');
+  await pickOption(page, 'What’s your aim?', 'Build muscle');
+  await pickOption(page, 'How many workouts a week?', '3');
+  // Your workouts (a page, 20 Dec): the suggestion, then the others, one line each: how often each muscle is trained
+  // and about how long a session is.
+  await expect(page.getByRole('button', { name: 'Use Full body, 3 days' })).toBeVisible();
+  await page.getByRole('button', { name: 'See others' }).click();
+  const yours = page.getByRole('group', { name: 'Others' });
+  await expect(yours.getByRole('button')).toHaveCount(3);
+  await expect(yours.getByRole('button').nth(0)).toHaveAccessibleName(
     /^Upper, lower, full body ?Each muscle twice a week/,
   );
-  await expect(yours.getByRole('radio').nth(2)).toHaveAccessibleName(
+  await expect(yours.getByRole('button').nth(1)).toHaveAccessibleName(
     /^Push, pull, legs, 3 days ?Each lift once a week/,
   );
-  await expect(yours.getByRole('radio').nth(3)).toHaveAccessibleName(/^I’ll build my own/);
-  // Owner, 19 Dec: nothing to expand; "See the workouts" for the one chosen is a step in the sheet.
-  await expect(yours).not.toContainText('If you skip a day:');
-  await yours.getByRole('radio', { name: /^Push, pull, legs/ }).click();
-  await page.locator('#sheet').getByRole('button', { name: 'See the workouts in Push, pull, legs, 3 days' }).click();
+  await expect(yours.getByRole('button').nth(2)).toHaveAccessibleName(/^I’ll build my own/);
+  // Nothing to expand; "See the workouts" is a sheet.
+  await expect(page.locator('#app')).not.toContainText('If you skip a day:');
+  await yours.getByRole('button', { name: /^Push, pull, legs/ }).click();
+  await expect(page.locator('#fl-q')).toHaveText('Which days?');
+  // Back: the pick kept, its workouts a sheet away.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(yours.getByRole('button', { pressed: true })).toHaveAccessibleName(/^Push, pull, legs/);
+  await page.getByRole('button', { name: 'See the workouts' }).click();
+  await expect(page.locator('#sheet .shead h2')).toHaveText('Push, pull, legs, 3 days');
   await expect(page.locator('#sheet')).toContainText('If you skip a day:');
-  await page
-    .locator('#sheet')
-    .getByRole('button', { name: /Your workouts/ })
-    .click();
-  await expect(yours.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Push, pull, legs/);
   await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Extra glute work was removed (18 Dec).
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
@@ -632,39 +671,34 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   const page = await phone(browser, baseURL, 'flowreload@example.com');
   await shellFirstRun(page, { areas: ['Exercise', 'Nutrition'], flow: 'stay' });
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '4');
-  await pickChoice(page, 'Where', 'Home');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await pickOption(page, 'Where do you train?', /^Home/);
+  await pickOption(page, 'How much lifting have you done?', 'Some');
+  // Closed part-way: the answers come back, and the flow resumes at the first page still to answer.
   await page.reload();
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
-  await expect(page.getByRole('button', { name: 'Workouts a week 4', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Where Home', exact: true })).toBeVisible();
-  await pickChoice(page, 'Experience', 'Some');
-  // Help my running (19 Dec): a fourth aim; picked, the row says what it sets, and the split names the heavier lifts.
-  await page.getByRole('button', { name: 'Aim Choose', exact: true }).click();
-  await expect(page.getByRole('radiogroup', { name: 'Aim', exact: true }).getByRole('radio')).toHaveText([
+  await expect(page.locator('#fl-q')).toHaveText('What’s your aim?');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(
+    page.getByRole('group', { name: 'How much lifting have you done?' }).getByRole('button', { name: 'Some' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Help my running (19 Dec): a fourth aim, saying what it sets; the split names the heavier lifts.
+  const aims = page.getByRole('group', { name: 'What’s your aim?' });
+  await expect(aims.getByRole('button')).toHaveText([
     'Get stronger',
     'Build muscle',
     'General fitness',
-    'Help my running',
+    /^Help my running\s*General fitness reps, heavier sets on one or two leg lifts$/,
   ]);
-  await page
-    .getByRole('radiogroup', { name: 'Aim', exact: true })
-    .getByRole('radio', { name: 'Help my running' })
-    .click();
-  await expect(page.getByRole('button', { name: 'Aim Help my running', exact: true })).toHaveAccessibleDescription(
-    'General fitness reps, heavier sets on one or two leg lifts',
-  );
-  await page
-    .getByRole('button', { name: /^Your workouts/ })
-    .first()
-    .click();
+  await pickOption(page, 'What’s your aim?', /^Help my running/);
+  await pickOption(page, 'How many workouts a week?', '4');
+  await page.getByRole('button', { name: 'See the workouts' }).click();
   const sheet = page.locator('#sheet');
-  await sheet.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
-  await sheet.getByRole('button', { name: /^See the workouts in / }).click();
   await expect(sheet.getByText(/^Heavier sets of 5 to 8 reps: /)).toBeVisible();
   await expect(sheet.getByText(/seated dumbbell calf raise/)).toBeVisible();
-  await sheet.getByRole('button', { name: 'Your workouts' }).click();
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await pickSplit(page, 'suggested');
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');
   // Saved: what is left on the phone is only Nutrition's, and nothing for Exercise.
@@ -681,12 +715,8 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   const page = await phone(browser, baseURL, 'gymdays@example.com');
   await shellFirstRun(page, { areas: ['Exercise', 'Your week'], flow: 'stay' });
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '3');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', 'Some');
-  await pickChoice(page, 'Aim', 'General fitness');
-  await expect(page.getByRole('group', { name: 'Gym days' })).toHaveCount(0);
-  await pickSplit(page, /^Push, pull, legs/);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await gymPages(page, { split: /^Push, pull, legs/ });
   const chips = page.getByRole('group', { name: 'Gym days' });
   await expect(chips.getByRole('button')).toHaveCount(7);
   await expect(chips.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'F']);
@@ -703,21 +733,20 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   await chips.getByRole('button', { name: 'Thursday', exact: true }).click();
   await expect(chips.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'T']);
   await expect(chips.getByRole('button', { name: 'Thursday, Legs' })).toBeVisible();
+  // The gym time on the same page (Your week is planned too).
+  await pickTime(page, 'What time do you usually go?', '18:00');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // Your week: the same days, filled in, and a session length from the split.
+  // Your week: sleep and work only (owner, 20 Dec); the gym's days and time are Exercise's.
   await expect(page.locator('#fl-h')).toHaveText('Your week');
-  const week = page.getByRole('group', { name: 'Gym days' });
-  await expect(week.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'T']);
-  await expect(page.getByText('Same days as Your workouts in Exercise.')).toBeVisible();
-  await expect(
-    page.getByRole('radiogroup', { name: 'Session length' }).getByRole('radio', { checked: true }),
-  ).toHaveCount(1);
+  await expect(page.getByRole('group', { name: 'Gym days' })).toHaveCount(0);
+  await expect(page.getByText('Session length')).toHaveCount(0);
   await page.context().close();
 
   // Cardio only: Your week asks nothing about the gym.
   const p2 = await phone(browser, baseURL, 'cardioweek@example.com');
   await shellFirstRun(p2, { areas: ['Exercise', 'Your week'], flow: 'stay' });
   await p2.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Cardio' }).click();
+  await p2.getByRole('button', { name: 'Next', exact: true }).click();
   await p2
     .getByRole('radiogroup', { name: 'How you’ll plan it' })
     .getByRole('radio', { name: 'Suggest a week for me' })
@@ -754,11 +783,8 @@ test('gym-day chips at 320px with large text: each 44px or more, nothing spills 
     document.documentElement.style.fontSize = '150%';
   });
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '3');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', 'Some');
-  await pickChoice(page, 'Aim', 'General fitness');
-  await pickSplit(page, /^Push, pull, legs/);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await gymPages(page, { split: /^Push, pull, legs/ });
   const chips = page.getByRole('group', { name: 'Gym days' }).getByRole('button');
   await expect(chips).toHaveCount(7);
   for (let i = 0; i < 7; i++) {
@@ -779,11 +805,9 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   await shellFirstRun(page, { areas: ['Exercise'], flow: 'stay' });
   const what = page.getByRole('group', { name: 'What do you want to plan?' });
   await what.getByRole('button', { name: 'Gym' }).click();
-  await pickChoice(page, 'Workouts a week', '3');
-  await pickChoice(page, 'Where', 'Gym');
-  await pickChoice(page, 'Experience', 'Some');
-  await pickChoice(page, 'Aim', 'General fitness');
-  await pickSplit(page, /^Full body, 3 days/);
+  await what.getByRole('button', { name: 'Cardio' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await gymPages(page);
   // Letters, each read out with its workout.
   const on = page.getByRole('group', { name: 'Gym days' }).getByRole('button', { pressed: true });
   await expect(on).toHaveText(['M', 'W', 'F']);
@@ -792,8 +816,8 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
     'Wednesday, Full',
     'Friday, Full',
   ]);
-  // A 10 km long run every Saturday, in your own week, below.
-  await what.getByRole('button', { name: 'Cardio' }).click();
+  // A 10 km long run every Saturday, in your own week, on the next page.
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'How you’ll plan it' })
     .getByRole('radio', { name: 'My own week' })
@@ -817,8 +841,9 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Keep the same' }).click();
   await ss.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(ss).toHaveCount(0);
-  // Up above, the Gym rows place themselves again: nothing fits, so equal rows, none picked. Owner, 19 Dec: with No
-  // hard session the day before legs on, Full body on Sunday (the day after the long run) isn't offered.
+  // Back on the days page, the gym days place themselves again: nothing fits, so equal rows, none picked. Owner, 19
+  // Dec: with No hard session the day before legs on, Full body on Sunday (the day after the long run) isn't offered.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByText('Three full-body days leave no clear day before your long run.')).toBeVisible();
   const offers = page.getByRole('radiogroup', { name: 'Ways to fit your gym days' });
   await expect(offers.getByRole('radio')).toHaveCount(2);
@@ -829,12 +854,12 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   await expect(offers.getByRole('radio').nth(1)).toHaveAccessibleName(/^Full body 2 days ?Mon and Thu/);
   await offers.getByRole('radio', { name: /^Push, pull, legs/ }).click();
   await expect(offers.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Push, pull, legs/);
-  await expect(page.getByRole('button', { name: /^Your workouts/ })).toContainText('Push, pull, legs');
   const chips = page.getByRole('group', { name: 'Gym days' });
   await expect(chips.getByRole('button', { name: 'Monday, Legs' })).toHaveAttribute('aria-pressed', 'true');
   await expect(chips.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'F']);
   for (const n of ['Wednesday, Push', 'Friday, Pull'])
     await expect(chips.getByRole('button', { name: n })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();
