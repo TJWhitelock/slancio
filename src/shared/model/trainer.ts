@@ -18,6 +18,7 @@ import {
   type BuildOpts,
   buildSplit,
   MAJOR,
+  liftLevel,
   SET_BANDS,
   SPLIT_KEYS,
   SPLITS as PREBUILT,
@@ -27,11 +28,15 @@ import {
   weeklySets,
   worksOf,
 } from './splits.ts';
+export { liftLevel, OLDER } from './splits.ts';
 
+/** What home training uses, said once in set-up's Where sheet, under its row and on the split card (Fable's review,
+ *  story 8: every home version needs dumbbells or a bench, and none a pull-up bar). */
+export const HOME_KIT = 'Home uses dumbbells and a bench.';
 /** A prebuilt split (splits.ts), or "Your own". */
 export type SplitId = SplitKey | 'own';
 export const SPLIT_IDS: readonly SplitId[] = [...SPLIT_KEYS, 'own'];
-export type Aim = 'strength' | 'muscle' | 'general';
+export type Aim = 'strength' | 'muscle' | 'general' | 'run';
 export interface Answers {
   /** Days a week, 2 to 6. */
   days: number;
@@ -118,6 +123,8 @@ export interface SplitCard {
   honest: string | null;
   /** Exercises in the split that match the things to avoid, with a swap that works the same muscles, if any. */
   avoid: { n: string; swap: string | null }[];
+  /** "Help my running" (19 Dec): the lifts that take heavier sets, in one line. */
+  heavier?: string;
 }
 export interface Recommendation {
   pick: SplitId;
@@ -149,7 +156,7 @@ export function cleanAnswers(raw: unknown): Answers {
     days,
     length: r.length === 30 || r.length === 60 ? r.length : 45,
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
-    aim: r.aim === 'strength' || r.aim === 'muscle' ? r.aim : DEFAULTS.aim,
+    aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : DEFAULTS.aim,
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
     avoid,
@@ -234,12 +241,11 @@ function card(id: SplitId, a: Answers): SplitCard {
     avoid: [],
   };
   if (out.honest) out.notes.push(out.honest);
+  const heavy = [...new Set(ws.flatMap((w) => w.items.filter((e) => e.lo === 5 && e.hi === 8).map((e) => e.n)))];
+  if (a.aim === 'run' && heavy.length) out.heavier = `Heavier sets of 5 to 8 reps: ${list(heavy)}.`;
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
   if (extra) out.notes.push(`Plus ${dayWord(extra)} of brisk walking or cardio.`);
-  if (def && a.place === 'home')
-    out.notes.push(
-      'At home the split uses dumbbell and bodyweight versions. A doorway pull-up bar helps with pulling.',
-    );
+  if (def && a.place === 'home') out.notes.push(HOME_KIT);
   const seen = new Set<string>();
   for (const w of ws)
     for (const e of w.items) {
@@ -345,8 +351,9 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
 }
 
 /** The recommended split (splits.ts splitForDays), the others for the same days, why, and every card. */
-export function recommend(answers: Answers): Recommendation {
-  const a = cleanAnswers(answers),
+export function recommend(answers: Answers, age?: number | null): Recommendation {
+  const c = cleanAnswers(answers),
+    a = { ...c, level: liftLevel(c.level, age) },
     pick = splitForDays(a.days, a.level),
     extra = Math.max(0, a.days - PREBUILT[pick].days);
   return {
@@ -403,7 +410,8 @@ const opts = (a: Answers): BuildOpts => ({
 });
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */
-export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>): string {
-  const b = SET_BANDS[a.level];
-  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week at your level, whichever you pick.`;
+export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>, age?: number | null): string {
+  const lv = liftLevel(a.level, age),
+    b = SET_BANDS[lv];
+  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week ${lv !== a.level ? 'at 65 and over' : 'at your level'}, whichever you pick.`;
 }

@@ -757,6 +757,9 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .coach{display:flex;flex-direction:column;gap:var(--s3)}
 .coachcard h3,.finish h2{margin:0}
 .goalnote .btns,.coachcard .btns{margin:0}
+/* C7: equal choices on a card (Swap workouts, a free day, Keep it), one under another, full width. */
+.coachcard .btns.eq{flex-direction:column;align-items:stretch}
+.coachcard .btns.eq .btn{width:100%;white-space:normal}
 
 /* The week view. */
 .weeknav{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1016,6 +1019,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .seg.tap button{min-height:var(--tap)}
 .seg.tap.thumb::before{top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--n))}
 .chip.tap{min-height:var(--tap)}
+.chips.tap .chip{min-height:var(--tap)}
 /* Phase L2: cardio sessions a week (None and 1 to 5): one row on a phone, two rows of three when that doesn't fit (a
    small phone with large text). */
 .cardiobox{container-type:inline-size}
@@ -1568,6 +1572,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .hsq i.on{background:var(--accent);border-color:var(--accent)}
 .chips.days{gap:var(--s1)}
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
+/* C5: gym-day chips, the workout's short word under the day on an on-chip. */
+.chips.gymdays button.chip{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
+.chips.gymdays button.chip small{font-size:var(--t-cap);font-weight:400;color:inherit}
+.gymhint:empty{margin:0}
 /* Your workouts in set-up (16 Dec): a short list, the suggestion open as a card. */
 .spsets{margin:0;padding:var(--s2) var(--s3);background:var(--fill);border-radius:var(--r-ctl);font-weight:600}
 .spick{display:flex;flex-direction:column;gap:var(--s2)}
@@ -1634,6 +1642,27 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rwleft{font-size:2rem;font-variant-numeric:tabular-nums;margin:0}
 .easylines{list-style:none;margin:0 0 var(--sp2);padding:0;display:flex;flex-direction:column;gap:4px}
 .goalweeks .row.now .what{font-weight:700}
+.fgroup div.f > span small.fsub{display:block;color:var(--ink2);font-size:var(--t-cap);margin-top:2px}
+.spsheet{display:flex;flex-direction:column;gap:var(--s3)}
+/* Set-up rework C12: the suggested week, read-only, and the switch note (approved mockups, screens 6 and 9). */
+.prevwk{list-style:none;margin:0;padding:0}
+.prevwk li{display:grid;grid-template-columns:3em 1fr;gap:var(--s2);padding:var(--s2) 0;font-size:var(--t-sub)}
+.prevwk li + li{border-top:.5px solid var(--line)}
+.prevwk li > span{color:var(--ink2)}
+.fgroup > .prevedit{align-self:flex-start;padding-left:0;border-top:0}
+.switchnote{margin-top:var(--s2)}
+.switchnote .btns.eq{display:flex;gap:var(--s2)}
+.switchnote .btns.eq .btn{flex:1}
+/* Set-up rework C13: a note on the row it concerns, one line and one text-button fix (approved mockup, screen 8). */
+.rownote{display:flex;flex-direction:column;align-items:flex-start}
+.rownote small{display:block;color:var(--warn);font-size:var(--t-sub)}
+.rownote .btn.text{padding-left:0;padding-right:0}
+.fgroup > .rownote{border-top:0;padding-top:0}
+.subjrow.hasnote{flex-wrap:wrap}
+.subjrow > .rownote{flex-basis:100%;padding:0 var(--s1) var(--s2)}
+/* Set-up rework C15: the last look's two equal choices (approved mockup, screen 11). */
+.callout .btns.eq{display:flex;gap:var(--s2);flex-wrap:wrap}
+.callout .btns.eq .btn{flex:1 1 0;background:var(--card)}
 
 /* Yoga batch A: routines and the step player */
 .rtcount{font-size:3rem;font-weight:700;text-align:center;margin:0;font-variant-numeric:tabular-nums}

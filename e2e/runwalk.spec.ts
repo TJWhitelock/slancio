@@ -34,6 +34,13 @@ test('the run/walk start: asked once, stage 1, moves either way, the session in 
   await app(page)
     .getByRole('button', { name: /^Make your own week/ })
     .tap();
+  // C12: your own week starts with this week's sessions; Tuesday's goes, to add a run/walk there.
+  await app(page)
+    .getByRole('button', { name: /Tuesday/ })
+    .first()
+    .tap();
+  await sheet(page).getByRole('button', { name: 'Remove this session' }).tap();
+  await expect(sheet(page)).toHaveCount(0);
   await app(page).getByRole('button', { name: 'Add a session' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).tap();
   const q = sheet(page).getByRole('radiogroup', { name: Q });

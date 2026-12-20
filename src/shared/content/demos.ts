@@ -393,6 +393,54 @@ const DEMOS: Record<string, Demo> = {
       'Lower slowly all the way, do all your reps, then swap legs.',
     ],
   },
+  // Bent-knee calf raises (19 Dec): seated, thighs level, the hips stay on the seat; the toes stay put while the heels
+  // lift and the knees rise with them.
+  seatedcalf: {
+    view: 'side',
+    a: { hip: [33, 70], t: 15, hand: [9.8, 22], foot: [52, 90], toe: [58.5, 90], toe2: [58.5, 90], kneeDir: [1, -1] },
+    b: {
+      hip: [33, 70],
+      t: 15,
+      hand: [9.55, 18.4],
+      foot: [53.7, 85.6],
+      toe: [58.5, 90],
+      toe2: [58.5, 90],
+      kneeDir: [1, -1],
+    },
+    props: [
+      { k: 'box', x: 14, y: 70, w: 24, h: 20 },
+      { k: 'pad', at: 'hand', w: 10, h: 3 },
+    ],
+    feel: 'Your calves, low down near the heel.',
+    points: [
+      'Sit with the pad snug on your thighs and the balls of your feet on the step.',
+      'Lower your heels as far as they go, then rise as high as you can.',
+      'Pause at the top; no bouncing at the bottom.',
+    ],
+  },
+  bentcalf: {
+    view: 'side',
+    a: { hip: [33, 70], t: 15, hand: [9.8, 19.5], foot: [52, 90], toe: [58.5, 90], toe2: [58.5, 90], kneeDir: [1, -1] },
+    b: {
+      hip: [33, 70],
+      t: 15,
+      hand: [9.55, 15.9],
+      foot: [53.7, 85.6],
+      toe: [58.5, 90],
+      toe2: [58.5, 90],
+      kneeDir: [1, -1],
+    },
+    props: [
+      { k: 'box', x: 14, y: 70, w: 24, h: 20 },
+      { k: 'weight', at: 'hand', r: 4 },
+    ],
+    feel: 'Your calves, low down near the heel.',
+    points: [
+      'Sit on a bench with your knees bent and a dumbbell resting on each knee.',
+      'Rise onto the balls of your feet as high as you can and pause.',
+      'Lower slowly until your heels are back on the floor.',
+    ],
+  },
 };
 /** Exercises that use another's demo. */
 const SAME: Record<string, string> = { hipthrustlight: 'hipthrust' };

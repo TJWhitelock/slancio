@@ -1,14 +1,23 @@
 // Your own cardio week in words (running batch 1, owner 18 Dec): a session's name and second line, and the week in
 // one line per activity.
-import { type Activity, type CardioPlan, type CardioSession, sessionName } from '../../shared/model/cardio.ts';
-import { dayFull, hm } from '../../shared/model/dates.ts';
+import {
+  type Activity,
+  type CardioExtra,
+  type CardioPlan,
+  type CardioSession,
+  type Planned,
+  sessionName,
+} from '../../shared/model/cardio.ts';
+import { DN, dayFull, dow, fmtS, hm, today } from '../../shared/model/dates.ts';
 import { goalHm, type GoalWeek } from '../../shared/model/goalplan.ts';
 import { fmtDist } from './units.ts';
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
-export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw'>): string {
-  if (s.act === 'class') return sessionName(s);
+export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name'>): string {
+  if (s.act === 'class' || s.act === 'walk' || s.act === 'other') return sessionName(s);
   if (s.rw) return 'Run/walk';
+  // C12: a suggested week's intervals kept in your own week say what they are.
+  if (s.type === 'intervals' || s.type === 'hills') return sessionName(s);
   const noun = { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act],
     amount = s.km
       ? s.act === 'swim' || s.act === 'row'
@@ -24,11 +33,69 @@ export function ownMeta(s: Pick<CardioSession, 'day' | 'any' | 'keep' | 'type' |
   if (s.rw) return [s.any ? 'Any day' : dayFull(s.day), 'your stage'].join(' · ');
   return [
     s.any ? 'Any day' : dayFull(s.day),
-    s.act !== 'class' && s.type === 'tempo' ? 'hard effort' : s.act !== 'class' && s.type === 'long' ? 'long' : '',
+    s.act !== 'class' && (s.type === 'tempo' || s.type === 'intervals' || s.type === 'hills')
+      ? 'hard effort'
+      : s.act !== 'class' && s.type === 'long'
+        ? 'long'
+        : '',
     s.keep ? 'keep the same' : 'build',
   ]
     .filter(Boolean)
     .join(' · ');
+}
+/** C8: a walk's or an Other's name, with its time when it has one: "Walk 30 min", "Football". */
+export function extraTitle(x: Pick<CardioExtra, 'act' | 'name' | 'mins'>): string {
+  const n = sessionName({ act: x.act, type: 'easy', ...(x.name ? { name: x.name } : {}) });
+  return x.mins ? `${n} ${hm(x.mins)}` : n;
+}
+/** C8: its days and, for an Other, how hard: "Every day", "Sunday · hard", "Mon, Wed, Fri · easy". */
+export function extraMeta(x: Pick<CardioExtra, 'act' | 'type' | 'days'>): string {
+  const order = (d: number): number => (d + 6) % 7,
+    days = [...x.days].sort((a, b) => order(a) - order(b)),
+    when =
+      days.length === 7 ? 'Every day' : days.length === 1 ? dayFull(days[0] ?? 0) : days.map((d) => DN[d]).join(', ');
+  return [when, x.act === 'other' ? (x.type === 'tempo' ? 'hard' : 'easy') : ''].filter(Boolean).join(' · ');
+}
+/** C12: a suggested session in set-up's read-only week: "Run 5 km · easy", "Long run 10 km", "Intervals · 6 × 400 m,
+ *  90 s rest", "Run/walk · Stage 2". */
+export function previewText(s: Pick<Planned, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name' | 'desc'>): string {
+  if (s.rw) return `Run/walk · ${s.desc.split(':')[0] ?? ''}`.trim();
+  const t = ownTitle(s);
+  if (s.act === 'class' || s.act === 'walk' || s.act === 'other') return t;
+  if (s.type === 'intervals' || s.type === 'hills') return `${sessionName(s)} · ${s.desc}`;
+  if (s.type === 'long') return `Long ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+  if (s.type === 'tempo') return s.mins ? `${sessionName(s)} ${hm(s.mins)}` : sessionName(s);
+  return `${t} · ${s.type === 'recovery' ? 'very easy' : 'easy'}`;
+}
+/** C11 (R3): the week's totals in words, one line per activity: "Run · 15 km", "Ride · 1 h", "Swim · 1200 m". */
+export function totalsLines(
+  t: readonly { act: Activity; km: number; mins: number; name?: string; cls?: CardioSession['cls'] }[],
+): string[] {
+  const NAME: Record<Activity, string> = {
+    run: 'Run',
+    cycle: 'Ride',
+    swim: 'Swim',
+    row: 'Row',
+    class: 'Classes',
+    walk: 'Walk',
+    other: 'Other',
+  };
+  return t
+    .filter((x) => x.km > 0 || x.mins > 0)
+    .map((x) =>
+      [
+        // Review of C8–C11: an Other by its name, a class by its kind.
+        x.act === 'other' && x.name
+          ? x.name
+          : x.act === 'class'
+            ? sessionName({ act: 'class', type: 'easy', ...(x.cls ? { cls: x.cls } : {}) })
+            : NAME[x.act],
+        x.km > 0 ? (x.act === 'swim' || x.act === 'row' ? `${Math.round(x.km * 1000)} m` : fmtDist(x.km)) : '',
+        x.mins > 0 ? hm(x.mins) : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    );
 }
 /**
  * Your own week in one line (running batch 1, item 5): each activity once, its sessions added up only within that
@@ -66,7 +133,8 @@ export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?:
           'Start at an effort where you can speak in sentences. If the first few km feel easy, that is right.',
           'Drink when you’re thirsty. More than that isn’t better.',
         ];
-  if (s.act === 'class' || s.rw || !['easy', 'long', 'recovery'].includes(s.type ?? 'easy')) return [];
+  if (s.act === 'class' || s.act === 'walk' || s.act === 'other' || s.rw) return [];
+  if (!['easy', 'long', 'recovery'].includes(s.type ?? 'easy')) return [];
   return [
     'You can chat in full sentences.',
     'Start slower for the first 5 minutes.',
@@ -85,4 +153,8 @@ export function weekWords(w: GoalWeek): string {
     w.kind === 'easier' ? 'Easier week' : w.kind === 'taper' ? 'Easing off' : w.kind === 'base' ? 'Easy week' : '';
   const s = [lead, long].filter(Boolean).join(' · ');
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/** The cardio plan's line while running waits (review of C12–C16): "Runs start Monday 4 Jan", or null. */
+export function runsStartText(p: Pick<CardioPlan, 'runStart'>, t = today()): string | null {
+  return p.runStart && p.runStart > t ? `Runs start ${dayFull(dow(p.runStart))} ${fmtS(p.runStart)}` : null;
 }

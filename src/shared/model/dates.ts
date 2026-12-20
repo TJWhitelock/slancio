@@ -54,3 +54,11 @@ export const stlb = (kg: number): string => {
     st = Math.floor(lb / 14);
   return `${st} st ${Math.round(lb - st * 14)} lb`;
 };
+
+/** Whole years on a day ("YYYY-MM-DD") from a month of birth ("YYYY-MM"): a birthday counts from the first of its
+ *  month. */
+export function ageFrom(born: string, day: string): number {
+  const [by, bm] = born.split('-').map(Number) as [number, number],
+    [y, m] = day.split('-').map(Number) as [number, number];
+  return y - by - (m < bm ? 1 : 0);
+}

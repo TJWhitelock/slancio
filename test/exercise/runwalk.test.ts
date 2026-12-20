@@ -153,7 +153,7 @@ describe('in the plan', () => {
     expect(s?.mins).toBe(stageMins(4));
     expect(s?.desc).toContain('Stage 4');
   });
-  it('kept as stored: run only, no amounts; the ladder and answer made safe; dropped by "Suggest a week"', () => {
+  it('kept as stored: run only, no amounts; the ladder and answer made safe; kept by "Suggest a week" (C9)', () => {
     const raw = own([RW({ km: 5, mins: 20 }), { id: 'c2', act: 'cycle', day: 4, type: 'easy', rw: true }], {
       rw: { stage: 2, since: MON },
       runAns: '1',
@@ -166,7 +166,8 @@ describe('in the plan', () => {
     expect(c?.rw).toEqual({ stage: 2, since: MON });
     expect(c?.runAns).toBe('1');
     const s = toSuggested(raw);
-    expect(s.rw).toBeUndefined();
+    // C9: a suggested week's runs follow the ladder, so it stays; the run/walk sessions go with the list.
+    expect(s.rw).toEqual({ stage: 2, since: MON });
     expect(s.runAns).toBe('1'); // asked once
     expect(s.fixed.some((x) => x.rw)).toBe(false);
   });

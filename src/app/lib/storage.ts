@@ -40,6 +40,9 @@ export const HELD = `${LS}held`;
 export const MYPIC = `${LS}mypic`;
 /** Track macros (owner, 18 Dec): whether this phone last logged the day's total or meal by meal ('day' or 'meal').
  *  Not a document and never synced: only which way the meals card opens. */
+/** Set-up answers not yet saved (owner, 19 Dec): `{v:1, exercise: {...}}`, so closing the app part-way through a
+ *  set-up step keeps them. On this phone only, never synced; gone once the area is saved or dropped, or set-up ends. */
+export const SETUP_DRAFT = `${LS}setupdraft`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,
   WHO,
@@ -56,6 +59,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   CARRY,
   HELD,
   MYPIC,
+  SETUP_DRAFT,
 ]);
 
 export function lsGet(k: string): string | null {

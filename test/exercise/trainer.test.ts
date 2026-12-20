@@ -155,11 +155,12 @@ describe('the split cards', () => {
     expect(by.ppl3?.sessions).toEqual(['Push', 'Pull', 'Legs']);
     expect(by.ul4?.sessions).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
   });
-  it('says at home that it uses home versions', () => {
+  it('says at home what the home versions use (19 Dec: dumbbells and a bench, no pull-up bar)', () => {
     const home = recommend(A({ days: 4, place: 'home' })).cards.find((c) => c.id === 'ul4');
-    expect(home?.notes.join(' ')).toMatch(/doorway pull-up bar/);
+    expect(home?.notes).toContain('Home uses dumbbells and a bench.');
+    expect(home?.notes.join(' ')).not.toMatch(/pull-up bar/);
     const gym = recommend(A({ days: 4 })).cards.find((c) => c.id === 'ul4');
-    expect(gym?.notes.join(' ')).not.toMatch(/At home/);
+    expect(gym?.notes.join(' ')).not.toMatch(/Home uses/);
   });
   it('lists exercises to avoid in each split, with a swap that works the same muscles when there is one', () => {
     const r = recommend(A({ avoid: ['lat pulldown'] }));

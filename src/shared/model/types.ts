@@ -423,7 +423,7 @@ export interface Day {
  *  activity and kind of session, and the minutes or km if given. */
 export interface CardioLog {
   id: string;
-  act: 'run' | 'cycle' | 'swim' | 'row' | 'class';
+  act: 'run' | 'cycle' | 'swim' | 'row' | 'class' | 'walk' | 'other';
   type?: 'easy' | 'long' | 'recovery' | 'tempo' | 'intervals' | 'hills';
   mins?: number;
   km?: number;

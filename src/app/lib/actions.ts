@@ -1229,7 +1229,7 @@ export function acceptCard(card: Card): boolean {
     return false;
   }
   closeSheet();
-  toast(ACCEPTED[card.kind], r.undo);
+  toast(card.done ?? ACCEPTED[card.kind], r.undo);
   return true;
 }
 /** A card's second way to accept (a cardio clash's "Make it easy"), with Undo. */
@@ -1240,10 +1240,12 @@ export function acceptAlt(card: Card): boolean {
     return false;
   }
   closeSheet();
-  toast(card.kind === 'cardio' ? 'Made it an easy session' : ACCEPTED[card.kind], r.undo);
+  toast(card.alt?.done ?? (card.kind === 'cardio' ? 'Made it an easy session' : ACCEPTED[card.kind]), r.undo);
   return true;
 }
 export const notNowCard = (card: Card): boolean => goalChange('Hidden for now', () => goalsCh.dismissCard(card));
+/** C7: a card's own "Keep it": put off as "Not now" is, while what it was worked out from is the same. */
+export const keepCard = (card: Card): boolean => goalChange('Kept as it is', () => goalsCh.dismissCard(card));
 /** A note card's "Got it": put off as "Not now" is, but it says it was noted (K-int r2 #8). */
 export const gotItCard = (card: Card): boolean => goalChange('OK, noted', () => goalsCh.dismissCard(card));
 /** Workout mode's "Skip it today" (after "This hurts"): the sheet closes and the workout moves on to the next exercise
@@ -1361,6 +1363,17 @@ export function applyOwnSplit(): boolean {
   }
   own.dropOwn();
   toast('Your own split is in use. Your past workouts are kept.', guarded(back, ['cfg']));
+  return true;
+}
+/** The gym days (C5), from today, with Undo putting back both the split's days and the planner's gym blocks. */
+export function setGymDays(days: readonly number[]): boolean {
+  const back = snapshot(['cfg']),
+    o = exCh.setGymDays(days);
+  if (!o.ok) {
+    toast(o.problem);
+    return false;
+  }
+  toast('Gym days changed', guarded(back, ['cfg']));
   return true;
 }
 /** The gym split's easier week: every 4th, 5th or 6th week, from today, with Undo. */

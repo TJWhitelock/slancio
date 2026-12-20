@@ -6,33 +6,38 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
-import { SPLITS } from '../../../shared/model/splits.ts';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { wkStart, today } from '../../../shared/model/dates.ts';
+import { dayFull, wkStart, today } from '../../../shared/model/dates.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import {
   type Activity,
+  type CardioExtra,
   type CardioPlan,
   type CardioSession,
   defaultCardio,
+  isSport,
+  MAX_EXTRA_SESSIONS,
+  setExtra,
   setFixed,
 } from '../../../shared/model/cardio.ts';
-import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
-import { type RunAnswer, stageFor } from '../../../shared/model/runwalk.ts';
+import { RunQuestion, SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
+import { type RunAnswer, type RunFor, stageFor } from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
+import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
 import type { Equip } from '../../../shared/model/library.ts';
-import { EQUIPS } from '../../../shared/model/trainer.ts';
+import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
-import { ChosenSplit, SplitPicker } from './SplitPicker.tsx';
+import { SplitField } from './SplitPicker.tsx';
+import { GymDays } from './GymDays.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
 import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
-import { RadioGrid, Input } from '../../components/ui.tsx';
+import { ChoiceRows, Input, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import {
   BornField,
   ChoiceField,
@@ -47,7 +52,7 @@ import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { Minus, Plus } from '../../components/icons.tsx';
 import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
 import { DN } from '../../../shared/model/dates.ts';
-import { ageFrom } from '../../lib/born.ts';
+import { ageFrom, ageNow } from '../../lib/born.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
@@ -125,12 +130,24 @@ const nums = (xs: readonly number[], l: (n: number) => string = String): { v: st
  */
 function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
   const choices = F.splitChoices(d),
-    // The list shows until a split is tapped, then folds to it; Change opens it again.
-    [listOpen, setListOpen] = useState(!d.split),
-    // A new choice of workouts, place or experience can rule the split out: the list opens again.
+    // A new choice of workouts, place or experience can rule the split out: it's chosen again.
     reset = (p: Partial<F.ExDraft>): F.ExDraft => ({ ...d, ...p, split: d.split === 'own' ? 'own' : null }),
     gymOn = d.gym === true,
-    cardioOn = d.cardio === 'yes';
+    cardioOn = d.cardio === 'yes',
+    // At 65 and over (from the birth date) Some and Lots are built gentler: the row says so, only then (D9).
+    age = ageNow(),
+    older = age != null && age >= OLDER,
+    // C6: worked out on every look, so a fixed session added below places the gym days again.
+    pl = F.gymPlacement(d),
+    // C10: what Suggest a week's rows say.
+    notes = F.suggestNotes(d),
+    offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer),
+    // C12: the suggested week, read-only, once its questions are answered.
+    preview = F.suggestPreview(d),
+    // C13 (Fable's Q1): what doesn't fit, one line with one fix on the row it concerns; never a block on Next.
+    rn = F.setupNotes(d),
+    // C12 (Fable's M10): switching My own week to Suggest says what goes, before anything changes.
+    [asking, setAsking] = useState(false);
   return (
     <>
       <Grp>
@@ -165,19 +182,20 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             label="Workouts a week"
             items={nums([1, 2, 3, 4, 5, 6])}
             value={d.lifts ? String(d.lifts) : ''}
-            onChange={(v) => set(reset({ lifts: Number(v) }))}
+            onChange={(v) => set(reset({ lifts: Number(v), gymDays: null, gymOffer: null }))}
           />
           <ChoiceField
             label="Where"
             items={[
               { v: 'gym', l: 'Gym' },
               { v: 'home', l: 'Home' },
-              { v: 'both', l: 'Both' },
             ]}
+            note={HOME_KIT}
+            {...(d.place === 'home' ? { sub: HOME_KIT } : {})}
             value={d.place ?? ''}
             onChange={(v) => set(reset({ place: v as F.Place }))}
           />
-          {d.place && d.place !== 'home' ? (
+          {d.place === 'gym' ? (
             <ChoiceField
               label="Equipment"
               items={EQUIPS.map((x) => ({ v: x.v, l: x.l }))}
@@ -189,10 +207,11 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
             label="Experience"
             items={[
               { v: 'new', l: 'New' },
-              { v: 'back', l: 'Back after a break, or 65+' },
+              { v: 'back', l: 'Back after 3 months or more' },
               { v: 'some', l: 'Some' },
               { v: 'experienced', l: 'Lots' },
             ]}
+            {...(older ? { sub: 'Gentler start at 65 and over' } : {})}
             value={d.level ?? ''}
             onChange={(v) => set(reset({ level: v as NonNullable<F.ExDraft['level']> }))}
           />
@@ -202,24 +221,49 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
               { v: 'strength', l: 'Get stronger' },
               { v: 'muscle', l: 'Build muscle' },
               { v: 'general', l: 'General fitness' },
+              { v: 'run', l: 'Help my running' },
             ]}
+            {...(d.aim === 'run' ? { sub: 'General fitness reps, heavier sets on one or two leg lifts' } : {})}
             value={d.aim ?? ''}
             onChange={(v) => set({ ...d, aim: v as NonNullable<F.ExDraft['aim']> })}
           />
+          {d.lifts && d.place && d.level && d.aim ? (
+            <SplitField
+              a={F.trainerOf(d)}
+              options={choices}
+              value={d.split}
+              onPick={(v) => set({ ...d, split: v, gymOffer: null })}
+            />
+          ) : null}
+          {/* C6: nothing fits round a fixed long or hard session: the layouts as equal rows, none picked. */}
+          {offering && pl ? (
+            <div className="f gymoffers">
+              <p className="m0 muted">{pl.offerNote}</p>
+              <ChoiceRows label="Ways to fit your gym days">
+                {pl.offers.map((o) => (
+                  <RowBtn
+                    key={o.key}
+                    title={o.title}
+                    meta={o.line}
+                    checked={d.gymOffer?.pick === o.key}
+                    onClick={() => set(F.pickOffer(d, o))}
+                  />
+                ))}
+              </ChoiceRows>
+            </div>
+          ) : null}
+          {d.lifts && d.split && (!offering || d.gymOffer) ? (
+            <GymDays
+              label="Gym days"
+              days={F.gymDaysOf(d)}
+              n={d.lifts}
+              words={F.gymWords(d)}
+              {...(pl?.reason || (pl?.note && !rn.gym) ? { hint: pl.reason ?? pl.note ?? '' } : {})}
+              onChange={(v) => set({ ...d, gymDays: v })}
+            />
+          ) : null}
+          <RowNote n={rn.gym} set={set} />
         </Grp>
-      ) : null}
-      {gymOn && d.lifts && d.place && d.level && d.aim ? (
-        d.split && !listOpen ? (
-          <ChosenSplit a={F.trainerOf(d)} id={d.split} first={choices[0]} onChange={() => setListOpen(true)} />
-        ) : (
-          <SplitPicker
-            a={F.trainerOf(d)}
-            options={choices}
-            value={d.split}
-            onPick={(v) => set({ ...d, split: v })}
-            onChosen={() => setListOpen(false)}
-          />
-        )
       ) : null}
       {cardioOn ? (
         <Grp title="Cardio" area="move">
@@ -234,19 +278,60 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                 { v: 'suggest', l: 'Suggest a week for me' },
               ]}
               value={d.cardioWay ?? null}
-              onPick={(v: 'own' | 'suggest') => set({ ...d, cardioWay: v })}
+              onPick={(v: 'own' | 'suggest') => {
+                if (v === 'suggest' && d.cardioWay === 'own' && F.switchLoses(d)) {
+                  setAsking(true);
+                  return;
+                }
+                setAsking(false);
+                set({ ...d, cardioWay: v });
+              }}
             />
             {d.cardioWay ? null : (
               <small className="fhint" id="fl-cardio-way">
                 Pick one
               </small>
             )}
+            {asking && d.cardioWay === 'own' ? (
+              <div className="callout switchnote" role="group" aria-label="Switch to a suggested week">
+                {/* Review of C12–C16: heard as it appears, naming each thing that goes. */}
+                <p className="m0" role="status">
+                  {F.switchNote(d)}
+                </p>
+                <div className="btns eq">
+                  <button
+                    type="button"
+                    className="btn tonal sm"
+                    onClick={() => {
+                      setAsking(false);
+                      set({ ...d, cardioWay: 'suggest' });
+                    }}
+                  >
+                    Switch
+                  </button>
+                  <button type="button" className="btn tonal sm" onClick={() => setAsking(false)}>
+                    Keep my own week
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
           {d.cardioWay === 'own' ? (
             <OwnCardioList
               list={d.cardioList ?? []}
-              set={(cardioList, a) => set({ ...d, cardioList, ...(a ? { cardioRun: a } : {}) })}
+              extra={d.cardioExtra ?? []}
+              set={(cardioList, cardioExtra, a, rf) =>
+                set({
+                  ...d,
+                  cardioList,
+                  cardioExtra,
+                  ...(a ? { cardioRun: a } : {}),
+                  ...(rf ? { cardioRunFor: rf } : {}),
+                })
+              }
               ans={d.cardioRun ?? null}
+              notes={rn.sessions}
+              setDraft={set}
             />
           ) : d.cardioWay === 'suggest' ? (
             <>
@@ -254,7 +339,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                 <span className="flab" id="fl-cardio-acts">
                   Which? (pick any)
                 </span>
-                <div className="chips" role="group" aria-labelledby="fl-cardio-acts">
+                <div className="chips tap" role="group" aria-labelledby="fl-cardio-acts">
                   {CARDIO_ACTS.map((x) => {
                     const on = !!d.cardioActs?.includes(x.v);
                     return (
@@ -278,20 +363,82 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                   })}
                 </div>
               </div>
+              {/* C9: the running question, when Run is picked (Fable's finding 3). */}
+              {d.cardioActs?.includes('run') ? (
+                <RunQuestion
+                  rows
+                  ans={d.cardioRun ?? null}
+                  setAns={(a) => set({ ...d, cardioRun: a })}
+                  rf={d.cardioRunFor ?? null}
+                  setRf={(v) => set({ ...d, cardioRunFor: v })}
+                />
+              ) : null}
+              {/* C10 (Fable's D7, M4): the days suggestions can use, all on; a fixed session's day stays on. */}
+              <TrainDays d={d} set={set} />
+              {/* C10 (Fable's D6): fixed sessions, placed first and counted (carried across from My own week). */}
+              <div className="f">
+                <span className="flab">Fixed sessions</span>
+              </div>
+              <OwnCardioList
+                list={d.cardioList ?? []}
+                extra={d.cardioExtra ?? []}
+                suggest
+                set={(cardioList, cardioExtra) => set({ ...d, cardioList, cardioExtra })}
+                notes={rn.sessions}
+                setDraft={set}
+              />
               <ChoiceField
                 label="Sessions a week"
-                items={nums([1, 2, 3, 4, 5])}
-                value={d.cardioPer ? String(d.cardioPer) : ''}
-                onChange={(v) => set({ ...d, cardioPer: Number(v) })}
+                items={nums(
+                  F.suggestFixed(d).length > 6 ? [1, 2, 3, 4, 5, 6, F.suggestFixed(d).length] : [1, 2, 3, 4, 5, 6],
+                )}
+                value={notes.shown ? String(notes.shown) : ''}
+                {...(notes.sub ? { sub: notes.sub } : {})}
+                onChange={(v) => set({ ...d, cardioPer: Math.min(6, Number(v)) })}
               />
-              <ChoiceField
-                label="Session length"
-                items={nums(F.CARDIO_MINS, (n) => `${n} min`)}
-                value={d.cardioMins ? String(d.cardioMins) : ''}
-                onChange={(v) => set({ ...d, cardioMins: Number(v) })}
-              />
+              <RowNote n={rn.perWeek} set={set} />
+              {/* C11 (Fable's D8): each activity's usual session, by time or distance, in place of one length. */}
+              {(d.cardioActs ?? []).filter(isSport).map((a) => (
+                <ChoiceField
+                  key={a}
+                  label={F.usualLabel(a)}
+                  items={F.usualChoices(a, d.cardioUsual?.[a])}
+                  value={F.usualValue(d.cardioUsual?.[a])}
+                  onChange={(v) => set({ ...d, cardioUsual: { ...(d.cardioUsual ?? {}), [a]: F.usualFrom(v) } })}
+                />
+              ))}
+              {/* C11 (R3): the suggested week's totals, one line per activity, never added across them. */}
+              {notes.totals.length ? (
+                <div className="f">
+                  <span className="flab">
+                    Each week
+                    {notes.totals.map((x) => (
+                      <small key={x} className="fsub">
+                        {x}
+                      </small>
+                    ))}
+                  </span>
+                </div>
+              ) : null}
             </>
           ) : null}
+        </Grp>
+      ) : null}
+      {cardioOn && d.cardioWay === 'suggest' && preview ? (
+        <Grp title="Suggested week">
+          {/* C12 (Fable's Q2): read-only, changed by changing the answers above; "Edit as my own week" makes it a list. */}
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+          <ul className="prevwk" role="list">
+            {preview.map((r) => (
+              <li key={r.day}>
+                <b>{DN[r.day]}</b>
+                <span>{r.items.length ? r.items.join(', ') : 'Rest'}</span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn text sm prevedit" onClick={() => set(F.editAsOwn(d))}>
+            Edit as my own week
+          </button>
         </Grp>
       ) : null}
     </>
@@ -300,30 +447,46 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
 
 /**
  * Your own cardio week in set-up (running batch 1): each session a row ("Run 10 km", "Saturday · keep the same") that
- * opens the session editor, with remove, and "Add a session". Up to seven.
+ * opens the session editor, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides
+ * (C8: on several days or every day, outside the seven).
  */
 function OwnCardioList({
   list,
+  extra,
   set,
   ans,
+  suggest = false,
+  notes = {},
+  setDraft,
 }: {
   list: CardioSession[];
-  /** The list, with the starting question's answer when it was given just now. */
-  set: (l: CardioSession[], ans?: RunAnswer) => void;
+  /** C13: a note on a session's row, with its fix (a whole draft). */
+  notes?: Record<string, F.RowNote>;
+  setDraft?: (d: F.ExDraft) => void;
+  extra: CardioExtra[];
+  /** C10: Suggest a week's fixed sessions: set days only (an any-day or run/walk one from My own week isn't shown). */
+  suggest?: boolean;
+  /** The list and the walks and Others, with the starting question's answers when they were given just now. */
+  set: (l: CardioSession[], x: CardioExtra[], ans?: RunAnswer, rf?: RunFor) => void;
   ans?: RunAnswer | null;
 }): ReactNode {
   const id = useId(),
-    [at, setAt] = useState(-1),
+    // What's open: a fixed session (f) or a walk or Other (x) by its place, or a new one (at the end).
+    [at, setAt] = useState<{ k: 'f' | 'x'; i: number }>({ k: 'f', i: -1 }),
     [opened, setOpened] = useState(0),
     pick = useRef<SessionPick>(() => ({ ok: false, problem: '' })),
-    cur = at >= 0 ? list[at] : undefined,
-    taken = new Set(list.filter((x, i) => i !== at && !x.any).map((x) => x.day));
+    cur = at.k === 'f' && at.i >= 0 ? list[at.i] : undefined,
+    curX = at.k === 'x' ? extra[at.i] : undefined,
+    taken = new Set(list.filter((x, i) => !(at.k === 'f' && i === at.i) && !x.any).map((x) => x.day));
   usePageSheet(id, {
-    title: cur ? ownTitle(cur) : 'Add a session',
+    title: cur ? ownTitle(cur) : curX ? extraTitle(curX) : 'Add a session',
     body: (
       <SessionEditor
         key={opened}
         start={cur}
+        {...(curX ? { startExtra: curX } : {})}
+        extras={list.length < 7 || extra.length < MAX_EXTRA_SESSIONS || !!curX}
+        fixedOnly={suggest}
         taken={taken}
         pick={pick}
         run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null }}
@@ -335,55 +498,173 @@ function OwnCardioList({
         fail(got.problem);
         return;
       }
-      const base: CardioPlan = { ...defaultCardio(today()), own: true, fixed: list.filter((_, i) => i !== at) },
+      if ('x' in got) {
+        const r = setExtra({ ...defaultCardio(today()), extra }, got.x);
+        if (!r.ok) {
+          fail(r.reason === 'too-many' ? 'Up to ten walks and others.' : 'Check the session.');
+          return;
+        }
+        set(list, r.plan.extra ?? []);
+        closeSheet();
+        return;
+      }
+      const base: CardioPlan = {
+          ...defaultCardio(today()),
+          own: true,
+          fixed: list.filter((_, i) => !(at.k === 'f' && i === at.i)),
+        },
         r = setFixed(base, { ...got.s, ...(cur ? { id: cur.id } : {}) });
       if (!r.ok) {
         fail(r.reason === 'too-many' ? 'Up to seven sessions a week.' : 'Check the session.');
         return;
       }
       const next = [...list];
-      const made = r.plan.fixed.find((x) => !list.some((y, i) => i !== at && y.id === x.id)) ?? r.plan.fixed.at(-1);
+      const made =
+        r.plan.fixed.find((x) => !list.some((y, i) => !(at.k === 'f' && i === at.i) && y.id === x.id)) ??
+        r.plan.fixed.at(-1);
       if (!made) return;
-      if (cur) next[at] = made;
+      if (cur) next[at.i] = made;
       else next.push(made);
-      set(next, got.ans);
+      set(next, extra, got.ans, got.rf);
       closeSheet();
     },
-    setLabel: cur ? 'Done' : 'Add',
+    setLabel: cur || curX ? 'Done' : 'Add',
   });
   useEffect(() => {
     if (opened) openSheet({ k: 'pick', id });
   }, [opened, id]);
-  const open = (i: number): void => {
-    setAt(i);
+  const open = (k: 'f' | 'x', i: number): void => {
+    setAt({ k, i });
     setOpened((n) => n + 1);
   };
+  const any = list.length + extra.length;
   return (
     <div className="list group">
-      {list.map((x, i) => (
-        <div key={x.id} className="row subjrow">
-          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open(i)}>
+      {list.map((x, i) =>
+        suggest && (x.any || x.rw) ? null : (
+          <div key={x.id} className={`row subjrow${notes[x.id] ? ' hasnote' : ''}`}>
+            <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('f', i)}>
+              <span className="lbl">
+                <span className="what">{ownTitle(x)}</span>
+                <small>{ownMeta(x)}</small>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="iconbtn x"
+              aria-label={`Remove ${ownTitle(x)}`}
+              onClick={() =>
+                set(
+                  list.filter((_, j) => j !== i),
+                  extra,
+                )
+              }
+            >
+              ×
+            </button>
+            {notes[x.id] && setDraft ? <RowNote n={notes[x.id] ?? null} set={setDraft} /> : null}
+          </div>
+        ),
+      )}
+      {extra.map((x, i) => (
+        <div key={x.id} className={`row subjrow${notes[x.id] ? ' hasnote' : ''}`}>
+          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('x', i)}>
             <span className="lbl">
-              <span className="what">{ownTitle(x)}</span>
-              <small>{ownMeta(x)}</small>
+              <span className="what">{extraTitle(x)}</span>
+              <small>{extraMeta(x)}</small>
             </span>
           </button>
           <button
             type="button"
             className="iconbtn x"
-            aria-label={`Remove ${ownTitle(x)}`}
-            onClick={() => set(list.filter((_, j) => j !== i))}
+            aria-label={`Remove ${extraTitle(x)}`}
+            onClick={() =>
+              set(
+                list,
+                extra.filter((_, j) => j !== i),
+              )
+            }
           >
             ×
           </button>
+          {notes[x.id] && setDraft ? <RowNote n={notes[x.id] ?? null} set={setDraft} /> : null}
         </div>
       ))}
-      {list.length < 7 ? (
-        <button type="button" className="row rowb subjadd" aria-haspopup="dialog" onClick={() => open(list.length)}>
+      {list.length < 7 || extra.length < MAX_EXTRA_SESSIONS ? (
+        <button
+          type="button"
+          className="row rowb subjadd"
+          aria-haspopup="dialog"
+          onClick={() => open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length)}
+        >
           <span className="lbl">
-            <span className="what accent">+ {list.length ? 'Add another session' : 'Add a session'}</span>
+            <span className="what accent">+ {any ? 'Add another session' : 'Add a session'}</span>
           </span>
         </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** C13 (the approved mockup, screen 8): a note under a row, one line, with one text-button fix (44px). */
+function RowNote({ n, set }: { n: F.RowNote | null; set: (d: F.ExDraft) => void }): ReactNode {
+  if (!n) return null;
+  return (
+    <div className="rownote">
+      <small role="status">{n.text}</small>
+      {n.fix ? (
+        <button type="button" className="btn text sm" onClick={() => set(n.fix?.to as F.ExDraft)}>
+          {n.fix.label}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * C10 (Fable's D7, M4; the approved mockup, screen 6): "Days you can train", seven chips, all on until turned off.
+ * Suggestions skip a day turned off; a fixed session's day stays on, and the line under the chips says why.
+ */
+function TrainDays({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): ReactNode {
+  const id = useId(),
+    fixedDays = new Set(F.suggestFixed(d).map((x) => x.day)),
+    on = new Set(d.cardioDays ?? [0, 1, 2, 3, 4, 5, 6]),
+    // Review of C8–C11: why a chip didn't change (a fixed session's day, or the last day on).
+    [msg, setMsg] = useState<string | null>(null),
+    reason = msg ?? F.suggestNotes(d).daysReason;
+  return (
+    <div className="f">
+      <span className="flab" id={`${id}l`}>
+        Days you can train
+      </span>
+      <div className="chips days" role="group" aria-labelledby={`${id}l`}>
+        {[1, 2, 3, 4, 5, 6, 0].map((day) => {
+          const pressed = on.has(day) || fixedDays.has(day);
+          return (
+            <button
+              key={day}
+              type="button"
+              className={`chip${pressed ? ' on' : ''}`}
+              aria-pressed={pressed}
+              aria-label={dayFull(day)}
+              onClick={() => {
+                const r = F.toggleTrainDay(d, day);
+                if ('msg' in r) setMsg(r.msg);
+                else {
+                  setMsg(null);
+                  set(r.d);
+                }
+              }}
+            >
+              {DN[day]}
+            </button>
+          );
+        })}
+      </div>
+      {reason ? (
+        <small className="fhint" role="status">
+          {reason}
+        </small>
       ) : null}
     </div>
   );
@@ -846,7 +1127,9 @@ function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void
 }
 
 function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void }): ReactNode {
-  const gym = cfg().settings.track.train;
+  // C5: the Gym group only for someone who lifts; its days are the split's (one place for them).
+  const gym = F.liftsNow(),
+    n = exerciseOf(cfg()).plan?.split?.weekdays.length ?? 0;
   return (
     <>
       {/* The time picker used everywhere, nothing preset (owner, 17 Dec: in place of chips and Other). */}
@@ -869,11 +1152,21 @@ function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => void })
       </Grp>
       {gym ? (
         <Grp title="Gym">
-          <DayPicker
-            label="Days you could go to the gym"
-            value={d.gymDays}
-            onChange={(v) => set({ ...d, gymDays: v })}
-          />
+          {n ? (
+            <GymDays
+              label="Gym days"
+              days={d.gymDays}
+              n={n}
+              hint="Same days as Your workouts in Exercise."
+              onChange={(v) => set({ ...d, gymDays: v })}
+            />
+          ) : (
+            <DayPicker
+              label="Days you could go to the gym"
+              value={d.gymDays}
+              onChange={(v) => set({ ...d, gymDays: v })}
+            />
+          )}
           <TimeField label="Gym time" value={d.gymTime} onChange={(v) => set({ ...d, gymTime: v })} />
           <Seg
             label="Session length"
@@ -956,13 +1249,8 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
 /** What an area was set up with, in a line, for the last look. */
 function summary(area: SetupArea): string {
   const s = cfg().settings;
-  if (area === 'exercise') {
-    const id = exerciseOf(cfg()).plan?.split?.id;
-    // A ready-made split's name says its days ("Full body, 3 days").
-    return id && id !== 'own'
-      ? SPLITS[id].name
-      : `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · Your own`;
-  }
+  // C15: the split (its name says its days) and the cardio.
+  if (area === 'exercise') return F.exerciseLine();
   if (area === 'diet') {
     // A target under the floor is kept but not in use (calorie floors, 17 Dec), so it isn't shown as one.
     const kcal = kcalInUse(s.kcal, s.sex);
@@ -977,7 +1265,8 @@ function summary(area: SetupArea): string {
 
 /** The last look: the week the answers made, a row per area that opens it again, then Today. */
 function LastLook(): ReactNode {
-  const ws = wkStart(today());
+  const ws = wkStart(today()),
+    [err, setErr] = useState<string | null>(null);
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
       <h1 id="fl-h" tabIndex={-1}>
@@ -997,6 +1286,31 @@ function LastLook(): ReactNode {
           </button>
         ))}
       </div>
+      {/* C15 (Fable's Q3): Train for something stays out of set-up; one link, opened after Today. */}
+      {F.flowAreas().includes('exercise') ? (
+        <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
+          Training for an event?
+        </button>
+      ) : null}
+      {/* C15 (Fable's M14): new to both, running can start two weeks after lifting; both choices equal. */}
+      {F.newToBoth() ? (
+        <div className="callout" role="group" aria-label="New to running and lifting">
+          <p className="m0">New to running and lifting: start lifting first and running two weeks later?</p>
+          {err ? (
+            <p className="err m0" role="alert">
+              {err}
+            </p>
+          ) : null}
+          <div className="btns eq">
+            <button type="button" className="btn tonal sm" onClick={() => setErr(F.startRunsLater())}>
+              Start running in two weeks
+            </button>
+            <button type="button" className="btn tonal sm" onClick={F.startBothNow}>
+              Start both now
+            </button>
+          </div>
+        </div>
+      ) : null}
       <button type="button" className="btn" onClick={F.finishFlow}>
         Go to Today
       </button>

@@ -146,11 +146,16 @@ describe('heavy legs (research §2.8)', () => {
     expect(loadsLegs({ act: 'class', type: 'easy', cls: 'yoga' })).toBe(false);
     expect(loadsLegs({ act: 'class', type: 'easy', cls: 'spin' })).toBe(true);
   });
-  it('a hard session less than 3 hours from heavy legs on the same day is flagged; 3 hours or more is fine', () => {
+  it('heavy legs on the day of a fixed long or hard session is flagged whatever the times (C7, Fable’s D3)', () => {
     const p = plan({ fixed: [{ id: 'c1', day: 2, act: 'run', type: 'intervals', at: '07:00' }] });
-    expect(clashes(p, [{ day: 2, at: '09:30' }, { day: 5 }])).toMatchObject([{ kind: 'too-close', id: 'c1' }]);
-    expect(clashes(p, [{ day: 2, at: '18:00' }, { day: 5 }])).toEqual([]);
-    expect(clashes(p, [{ day: 2 }, { day: 5 }])).toEqual([]);
+    expect(clashes(p, [{ day: 2, at: '09:30' }, { day: 5 }])).toMatchObject([{ kind: 'legs-same-day', id: 'c1' }]);
+    expect(clashes(p, [{ day: 2, at: '18:00' }, { day: 5 }])).toMatchObject([{ kind: 'legs-same-day', id: 'c1' }]);
+    expect(clashes(p, [{ day: 2 }, { day: 5 }])).toMatchObject([{ kind: 'legs-same-day', id: 'c1', other: 2 }]);
+    const long = plan({ fixed: [{ id: 'c1', day: 6, act: 'run', type: 'long', km: 10 }] });
+    expect(clashes(long, [{ day: 6 }])).toMatchObject([{ kind: 'legs-same-day', id: 'c1', other: 6 }]);
+    // An easy run, a swim or an easy class on a legs day: nothing.
+    expect(clashes(plan({ fixed: [{ id: 'c1', day: 6, act: 'run', type: 'easy' }] }), [{ day: 6 }])).toEqual([]);
+    expect(clashes(plan({ fixed: [{ id: 'c1', day: 6, act: 'swim', type: 'long' }] }), [{ day: 6 }])).toEqual([]);
   });
 });
 

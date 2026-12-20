@@ -101,10 +101,15 @@ describe('Exercise', () => {
     const d = { ...F.exDraft(), cardio: 'yes' as const, cardioWay: 'suggest' as const };
     expect(F.exProblem(d)).toBe('Choose at least one kind of cardio');
     d.cardioActs = ['run'];
+    // C9: Run asks the running question first.
+    expect(F.exProblem(d)).toBe('Choose how long you can run without stopping');
+    d.cardioRun = '30';
+    d.cardioRunFor = '1y';
     expect(F.exProblem(d)).toBe('Choose cardio sessions a week');
     d.cardioPer = 2;
-    expect(F.exProblem(d)).toBe('Choose a session length');
-    d.cardioMins = 45;
+    // C11: each activity's usual session, in place of one length.
+    expect(F.exProblem(d)).toBe('Choose how long a run usually is');
+    d.cardioUsual = { run: { mins: 45 } };
     expect(F.exProblem(d)).toBeNull();
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(cfg().settings.lifts).toBe(0);
@@ -543,24 +548,27 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
     const d = { ...F.exDraft(), gym: true, ...ex };
     d.split = F.suggested(d);
+    // C9: with Run picked, the running question is answered.
+    const ran = { cardioRun: '30' as const, cardioRunFor: '1y' as const };
     expect(d.cardio).toBeNull();
     expect(F.exProblem({ ...d, cardio: 'yes' })).toBe('Choose how to plan your cardio');
     expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'own' })).toBe('Add a cardio session');
     expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest' })).toBe('Choose at least one kind of cardio');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'] })).toBe(
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], ...ran })).toBe(
       'Choose cardio sessions a week',
     );
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], cardioPer: 2 })).toBe(
-      'Choose a session length',
-    );
+    expect(
+      F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], cardioPer: 2, ...ran }),
+    ).toBe('Choose how long a run usually is');
     expect(
       F.saveArea('exercise', {
         ...d,
         cardio: 'yes',
         cardioWay: 'suggest',
         cardioActs: ['run', 'swim'],
+        ...ran,
         cardioPer: 2,
-        cardioMins: 30,
+        cardioUsual: { run: { mins: 30 }, swim: { km: 1 } },
       }),
     ).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ acts: ['run', 'swim'], perWeek: 2, easyMins: 30 });
@@ -690,8 +698,10 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
         cardio: 'yes',
         cardioWay: 'suggest',
         cardioActs: ['run'],
+        cardioRun: '30',
+        cardioRunFor: '1y',
         cardioPer: 2,
-        cardioMins: 30,
+        cardioUsual: { run: { mins: 30 } },
       }),
     ).toBeNull();
     expect(JSON.stringify(cfg().workouts)).toBe(before);

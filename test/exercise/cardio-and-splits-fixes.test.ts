@@ -339,15 +339,21 @@ describe('nits', () => {
     expect(easierCardio).toEqual(easierGym);
     expect(easierGym).toEqual([false, false, true, false, false, false]);
   });
-  it('#10 an easier week shortens fixed sessions, behind one flag', async () => {
+  it('#10 C14 (owner, R5): an easier week no longer shortens fixed sessions by itself; accepted, that week only', async () => {
     const m = await import('../../src/shared/model/cardio.ts');
-    expect(m.EASIER_SHORTENS_FIXED).toBe(true);
+    expect(m.EASIER_SHORTENS_FIXED).toBe(false);
     const p = {
       ...defaultCardio(MON),
       fixed: [{ id: 'c1', day: 6, act: 'run' as const, type: 'long' as const, km: 10 }],
     };
     // 4 + 1 by default: the fifth week is the easier one.
-    expect(weekPlan({ plan: p, date: D(28) }).sessions.find((s) => s.id === 'c1')?.km).toBe(7.5);
+    expect(weekPlan({ plan: p, date: D(28) }).sessions.find((s) => s.id === 'c1')?.km).toBe(10);
+    const taken = m.shorterIn(p, D(28), 'c1');
+    expect(weekPlan({ plan: taken as never, date: D(28) }).sessions.find((s) => s.id === 'c1')).toMatchObject({
+      km: 7.5,
+      easier: true,
+    });
+    expect(weekPlan({ plan: taken as never, date: D(63) }).sessions.find((s) => s.id === 'c1')?.km).toBe(10);
   });
   it('#12 PPL 3 legs has a calf raise; five sessions: Monday recovery, Wednesday easy (research §2.4)', () => {
     expect(buildSplit('ppl3')?.workouts.legs?.items.map((e) => e.id)).toContain('calf');

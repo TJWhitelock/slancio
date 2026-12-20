@@ -1,11 +1,11 @@
 // Workout wording (18 Dec, the owner chose the recommended mockups): split names with their days, the honest figure
 // where a split can't reach the usual sets, the third-set card for new lifters on Full body, 1 day, and the "Back after
-// a break, or 65+" experience band. Made-up data only.
+// a break" experience band, and 65 and over from the birth date (owner, 19 Dec). Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { buildSplit, MAJOR, SET_BANDS, SPLITS, scheme, weeklySets } from '../../src/shared/model/splits.ts';
-import { cleanAnswers, choose, recommend, type Answers } from '../../src/shared/model/trainer.ts';
+import { buildSplit, liftLevel, MAJOR, SET_BANDS, SPLITS, scheme, weeklySets } from '../../src/shared/model/splits.ts';
+import { cleanAnswers, choose, recommend, type Answers, weeklySetsLine } from '../../src/shared/model/trainer.ts';
 import {
   dismiss,
   emptyStore,
@@ -92,7 +92,7 @@ describe('the honest figure', () => {
   });
 });
 
-describe('back after a break, or 65+', () => {
+describe('back after a break, and 65 and over', () => {
   it('is kept as an answer; anything unknown is still "some"', () => {
     expect(cleanAnswers({ level: 'back' }).level).toBe('back');
     expect(cleanAnswers({ level: 'older' }).level).toBe('some');
@@ -112,6 +112,20 @@ describe('back after a break, or 65+', () => {
     expect(scheme('main', 3, 'strength', 'back', false, 'squat')).toMatchObject({ lo: 5, hi: 8 });
     expect(scheme('main', 4, 'muscle', 'back')).toMatchObject({ sets: 3, lo: 8, hi: 12 });
     expect(scheme('main', 3, 'strength', 'some', false, 'squat')).toMatchObject({ lo: 3, hi: 6 });
+  });
+  it('65 and over, from the birth date: "Some" and "Lots" start gentler; "New" and the answer itself unchanged', () => {
+    expect(liftLevel('some', 65)).toBe('back');
+    expect(liftLevel('experienced', 71)).toBe('back');
+    expect(liftLevel('new', 70)).toBe('new');
+    expect(liftLevel('some', 64)).toBe('some');
+    expect(liftLevel('some', null)).toBe('some');
+    expect(weeklySetsLine({ level: 'some', aim: 'general' }, 66)).toBe(
+      'About 6 hard sets for each main muscle a week at 65 and over, whichever you pick.',
+    );
+    expect(weeklySetsLine({ level: 'some', aim: 'general' }, 40)).toBe(
+      'About 10 hard sets for each main muscle a week at your level, whichever you pick.',
+    );
+    expect(recommend(A({ days: 4, level: 'some' }), 70).reason).toContain('a gentler start');
   });
   it('keeps the gym lifts (the simpler swaps are for new lifters) and reads well in the reason', () => {
     const b = buildSplit('fb3', { level: 'back', aim: 'general', place: 'gym' });
@@ -200,5 +214,27 @@ describe('Ready for a third set?', () => {
     const { store } = dismiss(emptyStore(), cd);
     expect(thirdSet(input(c, dates, day(26), { store }))).toEqual([]);
     expect(thirdSet(input(c, [...dates, day(26), day(33)], day(33), { store })).map((x) => x.id)).toEqual(['sets']);
+  });
+});
+
+describe('65 and over when the split is built (owner, 19 Dec)', () => {
+  it('a 70-year-old with "Some" gets the gentler sets; the answer stays "Some"', async () => {
+    const { chooseSplit } = await import('../../src/shared/model/exerciseplan.ts');
+    const { loadExercise } = await import('../../src/shared/model/exercise.ts');
+    const at = (born?: string): Cfg => {
+      const c = defaultCfg();
+      c.settings.start = MON;
+      if (born) c.settings.born = born;
+      const r = chooseSplit(c, { id: 'fb3', level: 'some', aim: 'general', place: 'gym' }, MON);
+      if (!r.ok) throw new Error(r.problem);
+      return r.cfg;
+    };
+    const total = (c: Cfg): number =>
+      Object.values(c.workouts).reduce((n, w) => n + w.items.reduce((m, e) => m + e.sets, 0), 0);
+    const older = at(`${Number(MON.slice(0, 4)) - 70}-01`),
+      younger = at(`${Number(MON.slice(0, 4)) - 40}-01`);
+    expect(total(older)).toBeLessThan(total(younger));
+    expect(total(at(undefined))).toBe(total(younger)); // no birth date: as given
+    expect(loadExercise(older.exercise).plan?.split?.level).toBe('some');
   });
 });

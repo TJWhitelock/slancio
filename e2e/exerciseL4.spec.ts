@@ -1,7 +1,8 @@
 // Phase L4 screens on a touch phone: the split picker (days a week → the suggested split and the others, weekdays,
 // Pick a programme dropping the split with Undo), "Your own" split by a real touch drag (reorder, between days, out,
 // in from the library) and by its buttons (the keyboard and screen-reader way), the cardio plan (fixed sessions, the
-// clash card's Make it easy / Not now, the legs switch) and ticking a session off with its time on Exercise. Made-up
+// clash card's Make it easy / Not now, the legs switch), the legs clash card (C7: swap, a free day, Keep it) and
+// ticking a session off with its time on Exercise. Made-up
 // data only.
 import { type Browser, type CDPSession, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
@@ -346,5 +347,61 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
   await expect(row).toContainText('62 min');
   // The plan started today (Saturday), so this week has only today's and tomorrow's sessions: days gone by keep theirs.
   await expect(app(page).locator('.thisweek')).toContainText(/Cardio\s*1 of 2/);
+  await page.context().close();
+});
+
+test('the legs clash card (C7): swap workouts, a free day or Keep it, all equal; the long run never moves', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'legscard@example.com', day(2, 9));
+  await toTab(page, 'Exercise');
+  // Push, pull, legs on Mon, Wed and Fri: legs on Friday.
+  await app(page).getByRole('button', { name: 'Your programme, Your own · 3 days' }).click();
+  await app(page).getByRole('button', { name: 'Change programme' }).click();
+  await app(page).getByRole('button', { name: 'Choose Push, pull, legs, 3 days' }).click();
+  await sheet(page).getByRole('button', { name: 'Use Push, pull, legs, 3 days' }).click();
+  await expect(toast(page)).toContainText('Done. Your past workouts are kept.');
+  await expect(app(page).getByRole('button', { name: 'Your programme, Push, pull, legs, 3 days' })).toBeVisible();
+  // A 10 km long run every Saturday.
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await app(page).getByRole('button', { name: 'Start a cardio plan' }).click();
+  await app(page).getByRole('button', { name: 'Fixed sessions, None' }).click();
+  await app(page).getByRole('button', { name: 'Add a fixed session' }).click();
+  await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
+  await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).click();
+  await sheet(page).getByLabel('Distance in km (optional)').fill('10');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(toast(page)).toContainText('Fixed session added');
+  await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
+  const title = 'Legs the day before your long run';
+  const card = app(page).locator('.coachcard', { hasText: title });
+  await expect(card).toContainText('Friday is legs and Saturday is your 10 km long run.');
+  const btns = card.getByRole('button');
+  await expect(btns).toHaveText([
+    'Swap workouts: legs Monday, push Wednesday, pull Friday',
+    'Move Friday’s workout to Thursday',
+    'Keep it',
+  ]);
+  await expect(card.getByRole('button', { name: /^Not now/ })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /Make it easy|Move to / })).toHaveCount(0);
+  // Equal: the same look and the same width, each 44px or more to tap.
+  const boxes = await Promise.all((await btns.all()).map((b) => b.boundingBox()));
+  const classes = await Promise.all((await btns.all()).map((b) => b.getAttribute('class')));
+  expect(new Set(classes).size).toBe(1);
+  expect(new Set(boxes.map((b) => Math.round(b?.width ?? 0))).size).toBe(1);
+  for (const b of boxes) expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // Swap: the days stay, the workouts turn round; with Undo.
+  await card.getByRole('button', { name: /^Swap workouts/ }).click();
+  await expect(toast(page)).toContainText('Gym days changed');
+  await expect(card).toHaveCount(0);
+  await expect(app(page).locator('.cwk')).toContainText('10 km long run');
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(card).toBeVisible();
+  // Keep it: the card goes, the days as they are.
+  await card.getByRole('button', { name: `Keep it: ${title}` }).click();
+  await expect(toast(page)).toContainText('Kept as it is');
+  await expect(card).toHaveCount(0);
   await page.context().close();
 });

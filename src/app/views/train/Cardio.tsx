@@ -6,18 +6,24 @@
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
-import { dayFull, DN, dow, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import { dayFull, DN, dow, fmtD, today } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
   type Activity,
   type CardioPlan,
   type CardioSession,
   defaultCardio,
+  isSport,
+  MAX_EXTRA_SESSIONS,
   type Planned,
+  type Sport,
   sessionName,
+  startRunsNow,
+  toOwn,
   toSuggested,
+  totalsBy,
 } from '../../../shared/model/cardio.ts';
-import { BIG_JUMP } from '../../../shared/model/cardiocards.ts';
+import { bigJump } from '../../../shared/model/cardiocards.ts';
 import {
   cardioCalendar,
   cardioCardsNow,
@@ -27,8 +33,11 @@ import {
   EXERCISE_READ_ONLY,
   exercisePlan,
   exercisePlanOn,
+  longestFor,
   runWalkDays,
 } from '../../lib/exercise.ts';
+import { legsDays } from '../../../shared/model/exerciseplan.ts';
+import { runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -37,7 +46,15 @@ import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
-import { activityLine, ownMeta, ownTitle, weekWords } from '../../lib/cardiowords.ts';
+import {
+  activityLine,
+  extraMeta,
+  extraTitle,
+  ownMeta,
+  ownTitle,
+  totalsLines,
+  weekWords,
+} from '../../lib/cardiowords.ts';
 import { buildGoal, GOAL_WORDS, type Goal, goalWeekAt } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
@@ -49,11 +66,12 @@ export const ACT_WORDS: Record<Exclude<Activity, 'class'>, { n: string; one: str
   cycle: { n: 'Cycling', one: 'ride', many: 'rides' },
   swim: { n: 'Swimming', one: 'swim', many: 'swims' },
   row: { n: 'Rowing', one: 'row', many: 'rows' },
+  walk: { n: 'Walking', one: 'walk', many: 'walks' },
+  other: { n: 'Other', one: 'session', many: 'sessions' },
 };
 const lower = (s: string): string => (s === 'HIIT class' ? s : s.charAt(0).toLowerCase() + s.slice(1));
 /** The plan's own activities (classes come only from fixed sessions). */
-const actsOf = (p: CardioPlan): Exclude<Activity, 'class'>[] =>
-  p.acts.filter((a): a is Exclude<Activity, 'class'> => a !== 'class');
+const actsOf = (p: CardioPlan): Sport[] => p.acts.filter(isSport);
 /** "runs" for a running plan, "sessions" for a mix. */
 function sessionsWord(p: CardioPlan, n: number): string {
   const acts = actsOf(p),
@@ -102,6 +120,13 @@ export function fixedText(p: CardioPlan): string {
     .join(', ');
 }
 
+/** The usual next step for a fixed session past the cap: its distance (runs and rides in the person's unit), else
+ *  its minutes. */
+function overText(s: Planned): string {
+  const o = s.over ?? {};
+  if (o.km != null) return s.act === 'swim' || s.act === 'row' ? `${Math.round(o.km * 1000)} m` : fmtDist(o.km);
+  return `${o.mins ?? 0} min`;
+}
 /** A planned session's second line: what to do, then fixed or suggested, the big-jump and same-day notes. In your own
  *  week: any day or not, and the rest. */
 function sessionSub(s: Planned, done: boolean, own = false, goal = false): string {
@@ -144,7 +169,7 @@ function WeekList({
               <span className="what">{plannedTitle(s, own || goal)}</span>
               <small>{sessionSub(s, done, own, goal)}</small>
               {/* Your own week says it in a card, size only (Q11). */}
-              {s.over && !own ? <small>{BIG_JUMP}</small> : null}
+              {s.over && !own ? <small>{bigJump(overText(s))}</small> : null}
             </span>
             {s.fixed && !own && !goal ? (
               <span className="pin" role="img" aria-label="Fixed">
@@ -158,6 +183,38 @@ function WeekList({
   );
 }
 
+/** C8: the plan's walks and Others as rows, each opening its sheet. */
+function ExtraRows({ p }: { p: CardioPlan }): ReactNode {
+  if (!p.extra?.length) return null;
+  return (
+    <div className="list group">
+      {p.extra.map((x) => (
+        <RowBtn
+          key={x.id}
+          title={extraTitle(x)}
+          meta={extraMeta(x)}
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'cardioFixed', id: x.id })}
+        />
+      ))}
+    </div>
+  );
+}
+/** C8: adds a walk or an Other (outside the fixed sessions and their limits). */
+function AddExtra({ p }: { p: CardioPlan }): ReactNode {
+  return (
+    <button
+      type="button"
+      className="btn tonal"
+      aria-haspopup="dialog"
+      disabled={(p.extra?.length ?? 0) >= MAX_EXTRA_SESSIONS}
+      onClick={() => openSheet({ k: 'cardioFixed', id: 'e' })}
+    >
+      Add a walk or other
+    </button>
+  );
+}
 /** A switch row in the set-up group. */
 function SwitchRow({ on, title, flip }: { on: boolean; title: string; flip: () => void }): ReactNode {
   return (
@@ -320,6 +377,7 @@ function GoalPlanPage({
             ))}
           </div>
         ) : null}
+        <ExtraRows p={p} />
         <button
           type="button"
           className="btn tonal"
@@ -329,6 +387,7 @@ function GoalPlanPage({
         >
           Add a ride, swim, row or class
         </button>
+        <AddExtra p={p} />
       </section>
       {weeks.some((w) => w.hard) ? null : (
         <div className="list group">
@@ -357,6 +416,25 @@ function GoalPlanPage({
         />
       </div>
     </>
+  );
+}
+
+/** Review of C12–C16: while running waits ("Start running in two weeks" on the last look), when it starts, with
+ *  Start now to undo it. On the cardio plan only, never on Today. */
+function RunsStart({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+  const line = runsStartText(p, today());
+  if (!line) return null;
+  return (
+    <div className="callout runsstart">
+      <p className="m0">{line}</p>
+      <button
+        type="button"
+        className="btn tonal sm self-start"
+        onClick={() => save(startRunsNow(p, today()), 'Runs start today')}
+      >
+        Start now
+      </button>
+    </div>
   );
 }
 
@@ -397,8 +475,7 @@ export function CardioPlanPage(): ReactNode {
   const cal = plan ? cardioCalendar(plan) : null,
     week = cardioWeekOf(t),
     cards = cardioCardsNow(t),
-    km = week?.totals.km ?? 0,
-    mins = week?.totals.mins ?? 0;
+    totals = totalsLines(totalsBy(week?.sessions ?? []));
   const save = (next: CardioPlan, msg: string): void => {
     A.saveCardioPlan(next, msg);
   };
@@ -419,6 +496,7 @@ export function CardioPlanPage(): ReactNode {
             {week?.easier ? ' This is an easier week.' : ''}
           </p>
         </section>
+        <RunsStart p={p} save={save} />
         <section className="sgroup" aria-labelledby="cp-week">
           <h2 className="sect" id="cp-week">
             This week
@@ -455,11 +533,12 @@ export function CardioPlanPage(): ReactNode {
                 ))}
             </div>
           ) : null}
+          <ExtraRows p={p} />
           <button
             type="button"
             className="btn tonal"
             aria-haspopup="dialog"
-            disabled={p.fixed.length >= 7}
+            disabled={p.fixed.length >= 7 && (p.extra?.length ?? 0) >= MAX_EXTRA_SESSIONS}
             onClick={() => openSheet({ k: 'cardioFixed', id: null })}
           >
             Add a session
@@ -527,9 +606,11 @@ export function CardioPlanPage(): ReactNode {
         <p className="hsub">
           {`${cal?.cadence ?? p.cadence} weeks building, then 1 easier week, and repeat.`}
           {week?.easier ? ' This is an easier week.' : ''}
-          {km >= 0.5 ? ` About ${fmtDist(km)} this week.` : mins ? ` About ${hm(mins)} this week.` : ''}
+          {/* C11 (R3): one figure per activity, never added across activities. */}
+          {totals.length ? ` This week: ${totals.join(', ')}.` : ''}
         </p>
       </section>
+      <RunsStart p={p} save={save} />
       <section className="sgroup" aria-labelledby="cp-week">
         <h2 className="sect" id="cp-week">
           This week
@@ -537,6 +618,7 @@ export function CardioPlanPage(): ReactNode {
         {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
         <WeekList sessions={week?.sessions ?? []} />
       </section>
+      {p.rw && p.acts.includes('run') ? <RunWalkSection p={p} save={save} /> : null}
       {cards.length ? (
         <section className="coach" aria-labelledby="cp-cards">
           <h2 className="sect" id="cp-cards">
@@ -583,9 +665,16 @@ export function CardioPlanPage(): ReactNode {
           <RowBtn
             title="Make your own week"
             meta="List your sessions instead"
-            onClick={() =>
-              save({ ...p, own: true, perWeek: Math.max(1, p.fixed.length) }, 'Your own week: your sessions as listed')
-            }
+            onClick={() => {
+              // C12 (owner, 19 Dec): your own week starts with this week's sessions, each one to change.
+              const own = toOwn({
+                plan: cal ?? p,
+                date: t,
+                legs: legsDays(plan ?? null),
+                longest: longestFor(t),
+              });
+              save({ ...own, from: p.from, cadence: p.cadence }, 'Your own week: this week’s sessions, to change');
+            }}
           />
           <SwitchRow
             on={p.noHardBeforeLegs}
@@ -658,6 +747,8 @@ export function CardioFixedPage(): ReactNode {
           >
             Add a fixed session
           </button>
+          <ExtraRows p={p} />
+          <AddExtra p={p} />
         </>
       ) : !p && !readOnly ? (
         // Reached by its address with no cardio plan yet: never a blank page (combined review, 14 Dec).

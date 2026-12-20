@@ -13,6 +13,7 @@ import {
   type SplitSpec,
 } from '../../../shared/model/exerciseplan.ts';
 import { setFollow as setFollowPure, type Follower } from '../../../shared/model/goals.ts';
+import { applyGymDays } from '../../../shared/model/gymdays.ts';
 import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
 import { cfg, putDay, putPlan, readDay } from '../docs.ts';
 import { compactIfDue } from './dated.ts';
@@ -33,6 +34,15 @@ export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => 
 export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
 /** The gym split's easier week: every 4th (3 + 1), 5th (4 + 1, the default) or 6th week. */
 export const setGymCadence = (c: Cadence, t = today()): Outcome => put(() => setCadencePure(cfg(), c, t), t);
+/** The gym days from today (set-up rework C5: one place for them): the split's weekdays, in session order, and the
+ *  planner's gym blocks moved to match. Nothing is stored when nothing changes. */
+export function setGymDays(weekdays: readonly number[], t = today()): Outcome {
+  compactIfDue(t);
+  const r = applyGymDays(cfg(), weekdays, t);
+  if (!r.ok) return refuse(r.problem);
+  if (r.cfg !== cfg()) putPlan(r.cfg);
+  return done;
+}
 /** Saves the cardio plan from today, or stops it (null). */
 export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
   put(() => saveCardioPure(cfg(), plan, t), t);

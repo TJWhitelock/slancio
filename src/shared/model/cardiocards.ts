@@ -15,6 +15,7 @@ import {
   type Clash,
   clashes,
   easeFixed,
+  extraSessions,
   type Longest,
   longStep,
   moveFixed,
@@ -24,16 +25,20 @@ import {
   stepDown,
   distText,
   buildSteps,
+  isHard,
 } from './cardio.ts';
 import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
-import { cardioCalendar, cardioWeek, legsDays } from './exerciseplan.ts';
+import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan.ts';
+import { applyGymDays, keyDays, moveFor, shortWord, swapFor } from './gymdays.ts';
 import type { Cfg } from './types.ts';
 
+/** "fifth": the easier week's place in its block (4 + 1 by default). */
+const ORDINAL: Record<number, string> = { 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh' };
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const noun = (s: Pick<CardioSession, 'act'>): string =>
-  ({ run: 'run', cycle: 'ride', swim: 'swim', row: 'row', class: 'session' })[s.act];
+  ({ run: 'run', cycle: 'ride', swim: 'swim', row: 'row', class: 'session', walk: 'walk', other: 'session' })[s.act];
 
 /** The Monday of the week a date is in, on the plan's own cycle. */
 const blockMonday = (p: CardioPlan, d: string): string => blockWeek(p.from, d, p.cadence).monday;
@@ -73,7 +78,7 @@ function acceptWith(id: string, seen: string, change: (c: CardioPlan) => CardioP
   };
 }
 
-/** The words for a clash. */
+/** The words for a back-to-back clash. */
 function words(cl: Clash, s: CardioSession, other: CardioSession | undefined): { title: string; body: string } {
   const name = sessionName(s),
     day = dayFull(s.day),
@@ -96,19 +101,118 @@ function words(cl: Clash, s: CardioSession, other: CardioSession | undefined): {
       body: `${name} ${rel} ${/^[aeiou]/.test(o) ? 'an' : 'a'} ${o} is tough to recover from. ${ask}`.trim(),
     };
   }
-  if (cl.kind === 'before-legs')
-    return {
-      title: `${name} the day before legs`,
-      body: `A hard session the day before heavy legs makes both harder to recover from. ${ask}`.trim(),
+  // Clashes with legs have cards of their own (legsCard).
+  return { title: `${name} on ${day}`, body: ask };
+}
+
+/**
+ * C7 (Fable's D3; owner, 19 Dec): a fixed long or hard session next to legs, or on a legs day. The card offers, as
+ * equal buttons: the workouts turned round on the same days ("Swap workouts: legs Monday, push Friday, pull
+ * Saturday"), then the legs day's workout moved to a free day that keeps every rule, then "Keep it". Never moves or
+ * eases the fixed session. Each accept changes the gym days through applyGymDays (the split and the planner together),
+ * with an Undo putting both back.
+ */
+function legsCard(
+  i: CardioCardInput,
+  plan: ExercisePlan,
+  cardio: CardioPlan,
+  cl: Clash,
+  s: CardioSession,
+): Card | null {
+  const split = plan.split;
+  if (!split) return null;
+  const legs = legsOfPlan(plan),
+    days = split.weekdays,
+    // C8: a hard Other's days are key days too, so a swap or a move never lands next to a match.
+    keys = keyDays([...cardio.fixed, ...extraSessions(cardio.extra ?? [])]),
+    legsDay = cl.other,
+    clear = cl.kind === 'before-legs' ? (s.day + 1) % 7 : cl.kind === 'after-legs' ? (s.day + 6) % 7 : s.day,
+    // Owner, 19 Dec: the person's "No hard session the day before legs" wins while it's on.
+    afterHard = cardio.noHardBeforeLegs,
+    swap = swapFor(legs, days, keys, clear, afterHard),
+    // Review of C5–C7: never onto a set-day cardio session's day, or a day turned off in Days you can train.
+    blocked = [
+      ...cardio.fixed.filter((x) => !x.any).map((x) => x.day),
+      ...(cardio.days ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !cardio.days?.includes(d)) : []),
+    ],
+    to = moveFor(legs, days, keys, legsDay, clear, blocked, afterHard),
+    what = lower(sessionName(s)),
+    title = s.km && s.act !== 'class' ? `${distText(s.act, s.km)} ${what}` : what,
+    seen = JSON.stringify([days, cardio.fixed]);
+  const accept =
+    (next: number[]) =>
+    (st: State): Accepted | Refused => {
+      const now = loadExercise(st.cfg.exercise).plan;
+      if (!now?.split || !now.cardio || JSON.stringify([now.split.weekdays, now.cardio.fixed]) !== seen) return changed;
+      const r = applyGymDays(st.cfg, next, st.today);
+      if (!r.ok) return changed;
+      const before = st.cfg as Cfg & { history?: unknown };
+      return {
+        ok: true,
+        cfg: r.cfg,
+        store: st.store,
+        undo: {
+          cfg: {
+            exercise: structuredClone(before.exercise ?? null),
+            history: structuredClone(before.history ?? null),
+            schedule: structuredClone(before.schedule),
+          },
+          store: structuredClone(st.store),
+        },
+        touches: { cfg: true, store: false },
+      };
     };
-  if (cl.kind === 'after-legs')
-    return {
-      title: `${name} the day after legs`,
-      body: `Your legs are still tired the day after heavy legs, so ${lower(name)} on ${day} is harder than it needs to be. ${ask}`.trim(),
-    };
+  const wordAt = (k: number): string => {
+    const key = i.cfg.order[k % Math.max(1, i.cfg.order.length)] ?? '';
+    return shortWord(i.cfg.workouts[key]?.name ?? '').toLowerCase();
+  };
+  const swapLabel = swap
+    ? `Swap workouts: ${[...swap]
+        .map((d, k) => ({ d, w: wordAt(k) }))
+        .sort((a, b) => ((a.d + 6) % 7) - ((b.d + 6) % 7))
+        .map((x) => `${x.w} ${dayFull(x.d)}`)
+        .join(', ')}`
+    : '';
+  const moveLabel = to != null ? `Move ${dayFull(legsDay)}’s workout to ${dayFull(to)}` : '';
+  const level = split.level,
+    t =
+      cl.kind === 'after-legs'
+        ? {
+            title: `Legs the day before your ${what}`,
+            body: `${dayFull(legsDay)} is legs and ${dayFull(s.day)} is your ${title}.`,
+          }
+        : cl.kind === 'before-legs'
+          ? {
+              title: `Legs the day after your ${what}`,
+              body: `${dayFull(s.day)} is your ${title} and ${dayFull(legsDay)} is legs, which makes both harder to recover from.`,
+            }
+          : {
+              title: `Legs on the same day as your ${what}`,
+              body: `${dayFull(s.day)} has legs and your ${title}. ${
+                level === 'new'
+                  ? 'Both on one day is not suggested while you’re new to lifting.'
+                  : `If you keep both: ${noun(s)} first, lift later, 6 hours apart.`
+              }`,
+            };
+  const base = {
+    id: `cardio:${cl.kind}:${s.id}`,
+    kind: 'cardio' as const,
+    title: t.title,
+    body: t.body,
+    sig: `${cl.kind}:${s.day}:${s.act}:${s.type}:${s.cls ?? ''}:${days.join('')}:${swap?.join('') ?? ''}:${to ?? ''}`,
+  };
+  if (!swap && to == null) return { ...base, accept: () => changed, note: true };
+  const moved = to != null ? days.map((d) => (d === legsDay ? to : d)) : null;
+  const first = swap
+    ? { label: swapLabel, accept: accept(swap) }
+    : { label: moveLabel, accept: accept(moved as number[]) };
   return {
-    title: `Keep 3 hours between ${lower(name)} and legs`,
-    body: `${name} and heavy legs on ${day} are less than 3 hours apart. A common approach is at least 3 hours apart, or different days.`,
+    ...base,
+    label: first.label,
+    accept: first.accept,
+    done: 'Gym days changed',
+    ...(swap && moved ? { alt: { label: moveLabel, accept: accept(moved), done: 'Gym days changed' } } : {}),
+    keep: 'Keep it',
   };
 }
 
@@ -135,13 +239,28 @@ export function cardioCards(i: CardioCardInput): Card[] {
     return goalCards(i, cur.plan, cur.cardio, cur.cardio.goal).filter((c) => i.store.dismissed[c.id] !== c.sig);
   const out: Card[] = [];
   for (const cl of clashes(cur.cardio, legsDays(cur.plan))) {
-    const s = cur.cardio.fixed.find((x) => x.id === cl.id);
+    // A hard Other (a match) has the cards a hard class has, and is never moved or eased (its clash offers neither).
+    const s =
+      cur.cardio.fixed.find((x) => x.id === cl.id) ??
+      extraSessions(cur.cardio.extra ?? []).find((x) => x.id === cl.id && x.day === cl.day);
     if (!s) continue;
-    const other = cl.otherId ? cur.cardio.fixed.find((x) => x.id === cl.otherId) : undefined,
+    // C7: a clash with legs is answered on the gym side; the fixed session is the person's and is never moved or eased.
+    if (cl.kind !== 'back-to-back') {
+      const c = legsCard(i, cur.plan, cur.cardio, cl, s);
+      if (c) out.push(c);
+      continue;
+    }
+    // Back to back (owner, 19 Dec): the hard one may move or be eased, its distance kept; a long one never is.
+    const longOne = !isHard(s),
+      other = cl.otherId
+        ? (cur.cardio.fixed.find((x) => x.id === cl.otherId) ??
+          extraSessions(cur.cardio.extra ?? []).find((x) => x.id === cl.otherId))
+        : undefined,
       seen = JSON.stringify(s),
-      w = words(cl, s, other),
-      move = cl.moveTo != null ? acceptWith(s.id, seen, (c) => moveFixed(c, s.id, cl.moveTo as number)) : null,
-      ease = cl.canEase ? acceptWith(s.id, seen, (c) => easeFixed(c, s.id)) : null;
+      w = words(longOne ? { ...cl, moveTo: null, canEase: false } : cl, s, other),
+      move =
+        cl.moveTo != null && !longOne ? acceptWith(s.id, seen, (c) => moveFixed(c, s.id, cl.moveTo as number)) : null,
+      ease = cl.canEase && !longOne ? acceptWith(s.id, seen, (c) => easeFixed(c, s.id)) : null;
     const base = {
       id: `cardio:${cl.kind}:${s.id}`,
       kind: 'cardio' as const,
@@ -149,7 +268,7 @@ export function cardioCards(i: CardioCardInput): Card[] {
       body: w.body,
       sig: `${cl.kind}:${s.day}:${s.act}:${s.type}:${s.cls ?? ''}:${cl.other}:${cl.moveTo ?? ''}`,
     };
-    if (cl.kind === 'too-close' || (!move && !ease)) out.push({ ...base, accept: () => changed, note: true });
+    if (!move && !ease) out.push({ ...base, accept: () => changed, note: true });
     else if (move)
       out.push({
         ...base,
@@ -211,6 +330,28 @@ export function cardioCards(i: CardioCardInput): Card[] {
           ),
         });
       }
+    }
+  }
+  // C14 (owner, R5): a suggested week's fixed session with an amount, in an easier week, is offered shorter for that
+  // week ("Make it 7.5 km") with keeping it ("Keep 10 km") shown equal; never shortened by itself.
+  if (!cur.cardio.own && week?.easier) {
+    const cadence = (cardioCalendar(cur.plan) ?? cur.cardio).cadence;
+    for (const s of week.sessions) {
+      if (s.date < i.today || !s.fixed || s.easier || s.rw) continue;
+      const sess = cur.cardio.fixed.find((x) => x.id === s.id);
+      const short = sess && !sess.rw ? shorterText(sess) : null;
+      if (!sess || !short) continue;
+      const now = sess.km ? distText(sess.act, sess.km) : `${sess.mins} min`;
+      out.push({
+        id: `cardio:easier:${week.monday}:${s.id}`,
+        kind: 'cardio',
+        title: `Easier week: make ${dayFull(s.day)}’s ${lower(sessionName(sess))} ${short}?`,
+        body: `Every ${ORDINAL[cadence + 1] ?? 'fifth'} week is lighter. The rest of this week is already about a quarter shorter.`,
+        sig: `easier:${week.monday}:${now}:${short}`,
+        label: `Make it ${short}`,
+        accept: acceptWith(s.id, JSON.stringify(sess), (c) => shorterIn(c, week.monday, s.id)),
+        keep: `Keep ${now}`,
+      });
     }
   }
   // Build sessions grow at a new block (item 7): one card for all of them, each about 10% within its longest.
@@ -436,7 +577,8 @@ const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' :
  */
 function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, easier: boolean): Card[] {
   const rw = c.rw;
-  if (!rw || !c.fixed.some((x) => x.rw)) return [];
+  // C9: a suggested week's runs are all run/walk sessions while on the ladder.
+  if (!rw || !(c.fixed.some((x) => x.rw) || (!c.own && c.acts.includes('run')))) return [];
   const days = (i.rwDays ?? []).filter((d) => d <= i.today),
     done = doneOnStage(rw, days, i.today),
     seen = JSON.stringify(c),
@@ -506,5 +648,7 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
   }
   return out.filter((x) => i.store.dismissed[x.id] !== x.sig);
 }
-/** The words for a fixed session more than 10% longer than the longest in the last 30 days (research §6, [17]). */
-export const BIG_JUMP = 'This is a big jump from your longest recent session. A smaller step is usually safer.';
+/** The words for a fixed session more than 10% longer than the longest in the last 30 days (research §6, [17]), with
+ *  the usual next step (R36: never "safe" or "safer"). */
+export const bigJump = (next: string): string =>
+  `This is a big jump from your longest recent session. The usual next step is ${next}.`;

@@ -2,7 +2,7 @@
 // today, and hands back the new plan with its dated history recorded (history.ts withHistory), so the change applies
 // from today and the days before keep the split, "Your own" and cardio plan they had (the owner's rule: the past never
 // changes). The app stores the result (app/lib/exercise.ts).
-import { addD, clone, diffD, dow, wkStart } from './dates.ts';
+import { addD, ageFrom, clone, diffD, dow, wkStart } from './dates.ts';
 import { DEFAULT_CADENCE, type Cadence } from './cadence.ts';
 import {
   type CardioPlan,
@@ -28,7 +28,7 @@ import {
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, Level, Place } from './library.ts';
-import { type Aim, buildSplit, heavyLegs, type SplitKey, SPLITS, splitForDays } from './splits.ts';
+import { type Aim, buildSplit, legsPositions, liftLevel, type SplitKey, SPLITS, splitForDays } from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
 export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
@@ -128,7 +128,14 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       // As many weekdays as days: the usual ones of the prebuilt split for that many days (r1 #3).
       built = { ...w, weekdays: [...(SPLITS[splitForDays(w.lifts)]?.weekdays ?? [])].slice(0, w.lifts) };
     } else {
-      const b = buildSplit(spec.id, { aim, level, place, ...(equip && equip !== 'mix' ? { equip } : {}) });
+      // At 65 and over (from the birth date), "Some" and "Lots" are built gentler; the answer is kept as given.
+      const age = cfg.settings.born ? ageFrom(cfg.settings.born, today) : null,
+        b = buildSplit(spec.id, {
+          aim,
+          level: liftLevel(level, age),
+          place,
+          ...(equip && equip !== 'mix' ? { equip } : {}),
+        });
       if (!b) return 'That split is not available.';
       built = b;
     }
@@ -198,25 +205,23 @@ export function saveCardio(cfg: Cfg, cardio: CardioPlan | null, today: string): 
 /** The heavy legs days of a split: the weekdays whose session can be one with a squat, hinge, leg press or lunge. With
  *  two sessions taking turns over three days (Full body 3), a weekday counts when either session can fall on it. */
 export function legsDays(plan: ExercisePlan | null): LegsDay[] {
+  const s = plan?.split,
+    legs = legsOfPlan(plan);
+  return s ? s.weekdays.filter((_, i) => legs[i]).map((day) => ({ day })) : [];
+}
+/** Which of the split's days, in session order, are heavy legs days (C6, C7: the same rule legsDays reads). */
+export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
   const s = plan?.split;
   if (!s?.weekdays.length) return [];
   let sessions: (readonly { id: string }[])[] = [];
   if (s.id === 'own') sessions = (plan?.own?.days ?? []).map((d) => d.items);
   else {
-    const b = buildSplit(s.id, { place: s.place, ...(s.equip ? { equip: s.equip } : {}) });
+    // As built for the person (19 Dec): their aim and experience too.
+    const b = buildSplit(s.id, { aim: s.aim, level: s.level, place: s.place, ...(s.equip ? { equip: s.equip } : {}) });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
-  if (!sessions.length) return [];
-  const n = sessions.length,
-    days = s.weekdays,
-    out: LegsDay[] = [];
-  days.forEach((day, i) => {
-    // Over enough weeks each position takes every session that the rotation brings to it.
-    const can = new Set<number>();
-    for (let w = 0; w < n; w++) can.add((w * days.length + i) % n);
-    if ([...can].some((k) => heavyLegs(sessions[k] ?? []))) out.push({ day });
-  });
-  return out;
+  // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).
+  return sessions.length ? legsPositions(sessions, s.weekdays.length) : s.weekdays.map(() => false);
 }
 /** The cardio plan on its calendar: with a gym split, the split's start and easier-week cadence, so the gym and
  *  cardio share one set of easier weeks (r1 #9). */
