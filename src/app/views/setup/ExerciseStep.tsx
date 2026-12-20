@@ -1,7 +1,7 @@
 // The set-up flow's Exercise step (split from Flow.tsx, 20 Dec): Gym and Cardio, your own week and Suggest a week.
 import { Grp, nums } from './parts.tsx';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { dayFull, today } from '../../../shared/model/dates.ts';
+import { today } from '../../../shared/model/dates.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -22,6 +22,7 @@ import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
 import { SplitField } from './SplitPicker.tsx';
 import { GymDays } from './GymDays.tsx';
+import { DayChips } from '../../components/DayChips.tsx';
 import { ChoiceRows, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { ChoiceField, usePageSheet } from '../../components/pickers.tsx';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
@@ -578,30 +579,19 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void }): R
       <span className="flab" id={`${id}l`}>
         Days you can train
       </span>
-      <div className="chips days" role="group" aria-labelledby={`${id}l`}>
-        {[1, 2, 3, 4, 5, 6, 0].map((day) => {
-          const pressed = on.has(day) || fixedDays.has(day);
-          return (
-            <button
-              key={day}
-              type="button"
-              className={`chip${pressed ? ' on' : ''}`}
-              aria-pressed={pressed}
-              aria-label={dayFull(day)}
-              onClick={() => {
-                const r = F.toggleTrainDay(d, day);
-                if ('msg' in r) setMsg(r.msg);
-                else {
-                  setMsg(null);
-                  set(r.d);
-                }
-              }}
-            >
-              {DN[day]}
-            </button>
-          );
-        })}
-      </div>
+      <DayChips
+        label="Days you can train"
+        labelledBy={`${id}l`}
+        value={[0, 1, 2, 3, 4, 5, 6].filter((day) => on.has(day) || fixedDays.has(day))}
+        onTap={(day) => {
+          const r = F.toggleTrainDay(d, day);
+          if ('msg' in r) setMsg(r.msg);
+          else {
+            setMsg(null);
+            set(r.d);
+          }
+        }}
+      />
       {reason ? (
         <small className="fhint" role="status">
           {reason}

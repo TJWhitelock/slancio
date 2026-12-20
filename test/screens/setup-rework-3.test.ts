@@ -133,7 +133,8 @@ describe('C8: the session editor (screen 7)', () => {
   it('an Other: Name, the days with Every day, Easy (suggested) or Hard, Time (optional)', () => {
     const t = ed({ extras: true, startExtra: match });
     expect(t).toContain('Name');
-    expect(t).toMatch(/Mon Tue Wed Thu Fri Sat Sun Every day/);
+    // The one day control (20 Dec): letters, each read as its full name.
+    expect(t).toMatch(/M T W T F S S Every day/);
     expect(t).toContain('Easy Suggested');
     expect(t).toContain('Hard (a match, a hard class)');
     expect(t).toContain('Time (optional)');

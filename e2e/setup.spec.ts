@@ -497,6 +497,52 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   await ctx.close();
 });
 
+test('at 320px with large text: the day letters are 44px and wrap, and no row pushes the page sideways (M3)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true });
+  await ctx.addCookies([{ name: 'testuser', value: 'setuptapsnarrow@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await shellFirstRun(page, { areas: ['Exercise', 'Your week'], flow: 'stay' });
+  const what = page.getByRole('group', { name: 'What do you want to plan?' });
+  await what.getByRole('button', { name: 'Gym' }).click();
+  await what.getByRole('button', { name: 'Cardio' }).click();
+  await pickChoice(page, 'Workouts a week', '4');
+  await pickChoice(page, 'Where', 'Gym');
+  await pickChoice(page, 'Experience', 'Back after 3 months or more');
+  await pickChoice(page, 'Aim', 'Help my running');
+  await pickSplit(page, /^Upper\/lower/);
+  await page
+    .getByRole('radiogroup', { name: 'How you’ll plan it' })
+    .getByRole('radio', { name: 'Suggest a week for me' })
+    .click();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '150%';
+  });
+  // The capture's 324px page (shot 122): Experience's long answer pushed its row past the edge.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  for (const g of ['Gym days', 'Days you can train']) {
+    const chips = page.getByRole('group', { name: g }).getByRole('button');
+    await expect(chips).toHaveCount(7);
+    const boxes = await chips.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    for (const b of boxes) {
+      expect(b.width, g).toBeGreaterThanOrEqual(44);
+      expect(b.height, g).toBeGreaterThanOrEqual(44);
+      expect(b.right, g).toBeLessThanOrEqual(320);
+    }
+    // No two letters overlap.
+    for (let i = 1; i < boxes.length; i++) {
+      const a = boxes[i - 1],
+        b = boxes[i];
+      expect(a.top === b.top ? b.left >= a.right - 0.5 : b.top >= a.bottom - 0.5, `${g} ${i}`).toBe(true);
+    }
+  }
+  await ctx.close();
+});
+
 test('the flow offers every split for the days, takes feet and inches, stone and pounds, and study in hours and minutes', async ({
   browser,
   baseURL,
@@ -632,7 +678,8 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   await pickSplit(page, /^Push, pull, legs/);
   const chips = page.getByRole('group', { name: 'Gym days' });
   await expect(chips.getByRole('button')).toHaveCount(7);
-  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['MonPush', 'WedPull', 'FriLegs']);
+  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'F']);
+  // The workout word sits under its letter, read out with the day.
   await expect(chips.getByRole('button', { name: 'Friday, Legs' })).toBeVisible();
   // A fourth is refused, with what to do instead; nothing changes.
   await chips.getByRole('button', { name: 'Thursday', exact: true }).click();
@@ -643,12 +690,13 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   await page.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
   await expect(page.getByRole('alert')).toHaveText('Pick 3 gym days');
   await chips.getByRole('button', { name: 'Thursday', exact: true }).click();
-  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['MonPush', 'WedPull', 'ThuLegs']);
+  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'T']);
+  await expect(chips.getByRole('button', { name: 'Thursday, Legs' })).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Your week: the same days, filled in, and a session length from the split.
   await expect(page.locator('#fl-h')).toHaveText('Your week');
   const week = page.getByRole('group', { name: 'Gym days' });
-  await expect(week.getByRole('button', { pressed: true })).toHaveText(['Mon', 'Wed', 'Thu']);
+  await expect(week.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'T']);
   await expect(page.getByText('Same days as Your workouts in Exercise.')).toBeVisible();
   await expect(
     page.getByRole('radiogroup', { name: 'Session length' }).getByRole('radio', { checked: true }),
@@ -725,10 +773,13 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   await pickChoice(page, 'Experience', 'Some');
   await pickChoice(page, 'Aim', 'General fitness');
   await pickSplit(page, /^Full body, 3 days/);
-  await expect(page.getByRole('group', { name: 'Gym days' }).getByRole('button', { pressed: true })).toHaveText([
-    'MonFull',
-    'WedFull',
-    'FriFull',
+  // Letters, each read out with its workout.
+  const on = page.getByRole('group', { name: 'Gym days' }).getByRole('button', { pressed: true });
+  await expect(on).toHaveText(['M', 'W', 'F']);
+  expect(await on.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual([
+    'Monday, Full',
+    'Wednesday, Full',
+    'Friday, Full',
   ]);
   // A 10 km long run every Saturday, in your own week, below.
   await what.getByRole('button', { name: 'Cardio' }).click();
@@ -770,7 +821,9 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   await expect(page.getByRole('button', { name: /^Your workouts/ })).toContainText('Push, pull, legs');
   const chips = page.getByRole('group', { name: 'Gym days' });
   await expect(chips.getByRole('button', { name: 'Monday, Legs' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['MonLegs', 'WedPush', 'FriPull']);
+  await expect(chips.getByRole('button', { pressed: true })).toHaveText(['M', 'W', 'F']);
+  for (const n of ['Wednesday, Push', 'Friday, Pull'])
+    await expect(chips.getByRole('button', { name: n })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();

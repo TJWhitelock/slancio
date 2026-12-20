@@ -22,6 +22,7 @@ import {
   withRunAnswer,
 } from '../../../shared/model/cardio.ts';
 import { dayFull, DN, fmtD, num, today } from '../../../shared/model/dates.ts';
+import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
 import { readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
@@ -601,15 +602,12 @@ export function SessionEditor({
       {extraOn ? null : (
         <div className="f">
           <span aria-hidden="true">Day</span>
-          <RadioGrid
+          <DayChip
             label="Day"
-            items={[
-              ...WEEK.map((d) => ({ v: d, l: DN[d] ?? '', aria: dayFull(d), off: taken.has(d) })),
-              ...(fixedOnly ? [] : [{ v: ANY, l: 'Any day' }]),
-            ]}
+            off={taken}
+            {...(fixedOnly ? {} : { extra: { v: ANY, l: 'Any day' } })}
             value={day}
             onPick={setDay}
-            wrap
           />
         </div>
       )}
@@ -743,31 +741,13 @@ function ExtraFields(p: {
         <span className="flab" id="xs-days">
           Days
         </span>
-        <div className="chips tap" role="group" aria-labelledby="xs-days">
-          {WEEK.map((d) => {
-            const on = p.days.includes(d);
-            return (
-              <button
-                key={d}
-                type="button"
-                className={`chip${on ? ' on' : ''}`}
-                aria-pressed={on}
-                aria-label={dayFull(d)}
-                onClick={() => p.setDays(on ? p.days.filter((x) => x !== d) : [...p.days, d])}
-              >
-                {DN[d]}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className={`chip${all ? ' on' : ''}`}
-            aria-pressed={all}
-            onClick={() => p.setDays(all ? [] : [...WEEK])}
-          >
-            Every day
-          </button>
-        </div>
+        <DayChips
+          label="Days"
+          labelledBy="xs-days"
+          value={p.days}
+          onTap={(d, on) => p.setDays(on ? p.days.filter((x) => x !== d) : [...p.days, d])}
+          extra={{ l: 'Every day', on: all, onTap: () => p.setDays(all ? [] : [...WEEK]) }}
+        />
       </div>
       {p.act === 'other' ? (
         <div className="f">
