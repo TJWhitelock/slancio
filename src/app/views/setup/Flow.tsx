@@ -51,9 +51,11 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       setSaid(g);
     },
     // A one-question page answered: on to the next page, from the new answers (unless the answer opened a follow-up
-    // on the page: then it stays, with Next).
+    // on the page: then it stays, with Next). Only from this page: Back before the move on stays back.
     advance = (n: typeof d): void => {
-      if (!page?.follow?.(n as never)) tap(F.nextFrom(area, n));
+      if (page?.follow?.(n as never)) return;
+      const g = F.advanceFrom(area, key, n);
+      if (g !== undefined) tap(g);
     };
   useEffect(() => F.pinPage(area, key), [area, key]);
   return (
@@ -97,9 +99,9 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       }
     >
       {area === 'exercise' ? (
-        <ExerciseStep page={key} d={d as F.ExDraft} set={set as never} advance={advance as never} />
+        <ExerciseStep key={key} page={key} d={d as F.ExDraft} set={set as never} advance={advance as never} />
       ) : null}
-      {area === 'diet' ? <DietStep page={key} d={d as F.DietDraft} set={set as never} /> : null}
+      {area === 'diet' ? <DietStep key={key} page={key} d={d as F.DietDraft} set={set as never} /> : null}
       {area === 'study' ? <StudyStep d={d as F.StudyDraft} set={set as never} /> : null}
       {area === 'planner' ? <WeekStep d={d as F.WeekDraft} set={set as never} /> : null}
     </PageFrame>

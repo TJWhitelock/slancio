@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { ChevronRight, Minus, Plus } from './icons.tsx';
 import { stepTo } from '../lib/choice.ts';
+import { optionTap } from '../lib/optiontap.ts';
 import { errAt, errMsg, isOpen, toggleOpen } from '../lib/ui.ts';
 import { type SwipeSpec, useSwipe } from './swipe.tsx';
 
@@ -122,13 +123,12 @@ export function RowBtn(p: {
   );
 }
 
-/** How long a pick on a one-question page shows its tick before the page moves on (onboarding redesign, 20 Dec). */
-export const OPTION_DELAY = 180;
 /**
  * One question on a page of the set-up flow (onboarding redesign, 20 Dec): its answers as rows, each a button that is
  * pressed or not, named by the page's question. Not a radio group, so the arrow keys never change the answer (or
  * move the page on): a tap, Enter or Space picks. `onPick` keeps the answer at once, so its tick shows; `onDone`
- * follows about 180 ms later (the page moves on). A second tap while that runs does nothing.
+ * follows about 180 ms later (the page moves on). A second tap while that runs does nothing, and nothing moves on once
+ * the list has gone (lib/optiontap.ts).
  */
 export function OptionList<T extends string | number>(p: {
   items: readonly { v: T; l: string; meta?: string }[];
@@ -140,23 +140,9 @@ export function OptionList<T extends string | number>(p: {
   /** Short answers (numbers, Yes and No) as round chips in a row, 44px each (mockup 4). */
   chips?: boolean;
 }): ReactNode {
-  const busy = useRef(false);
-  useEffect(
-    () => () => {
-      busy.current = false;
-    },
-    [],
-  );
-  const tap = (v: T): void => {
-    if (busy.current) return;
-    busy.current = true;
-    p.onPick(v);
-    window.setTimeout(() => {
-      if (!busy.current) return;
-      busy.current = false;
-      p.onDone?.(v);
-    }, OPTION_DELAY);
-  };
+  const [t] = useState(optionTap);
+  useEffect(() => () => t.stop(), [t]);
+  const tap = (v: T): void => t.tap(v, p.onPick, p.onDone);
   if (p.chips)
     return (
       <div className="chips optchips" role="group" aria-labelledby={p.labelledBy ?? 'fl-q'}>

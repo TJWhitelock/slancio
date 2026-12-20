@@ -696,7 +696,7 @@ export function SessionEditor({
                   value={keepNow ? 'keep' : 'build'}
                   onPick={(v) => setKeep(v === 'keep')}
                 />
-                <small className="fhint">Build adds a little each week. Keep the same stays as it is.</small>
+                <small className="fhint">Build adds a little each week.</small>
               </div>
             </>
           ) : (

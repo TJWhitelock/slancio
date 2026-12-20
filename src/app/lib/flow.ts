@@ -270,6 +270,11 @@ export function nextFrom(area: SetupArea, d: unknown): Gap | null {
   }
   return saveFrom(area, d);
 }
+/** A one-question page's move on, about 180 ms after the tap (components/ui.tsx OptionList): Next from the page tapped
+ *  on, or undefined (nothing done) when another page shows by then (Back was pressed). */
+export function advanceFrom(area: SetupArea, at: string, d: unknown): Gap | null | undefined {
+  return pageOf(area, d) === at ? nextFrom(area, d) : undefined;
+}
 /** An area opened from the last look (the flow is over): "Save and see your plan" saves it from any page. */
 export const fromLast = (area: SetupArea): boolean => editing === area && !inFlow();
 export const saveAndSee = (area: SetupArea, d: unknown): Gap | null => saveFrom(area, d);
@@ -1131,9 +1136,8 @@ export function cardioGaps(page: CardioPage, d0: ExDraft): Gap[] {
   }
   return g;
 }
-/** What the Exercise step is missing: its pages' gaps in page order (lib/pages.ts). */
-export const exGaps = (d: ExDraft): Gap[] => areaGaps('exercise', d);
-export const exProblem = (d: ExDraft): string | null => exGaps(d)[0]?.problem ?? null;
+/** What the Exercise step is missing first: its pages' gaps in page order (lib/pages.ts). */
+export const exProblem = (d: ExDraft): string | null => areaGaps('exercise', d)[0]?.problem ?? null;
 /** The ready-made split "I'll build my own" starts from (owner, 15 Dec: start from the suggestion): the suggested one
  *  (Full body 1 for one workout a week, 16 Dec). */
 const ownBase = (d: ExDraft): SplitKey => suggested(d) ?? 'fb3';

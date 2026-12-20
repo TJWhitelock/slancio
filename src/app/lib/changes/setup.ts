@@ -16,7 +16,7 @@ import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
 import { freshIdeas } from '../ideas.ts';
 import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
-import { areaOn, liftsNow } from '../areas.ts';
+import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
 import { workNow } from '../workplan.ts';
@@ -168,7 +168,14 @@ export function setUpSubjects(
   gone: readonly string[],
   t = todayNow(),
 ): Outcome & { ids?: string[] } {
-  const ids: string[] = [];
+  const ids: string[] = [],
+    // Each plan's minutes on each day before this save (none on Study's first set-up): a day set-up put study on
+    // before is only put on again when its time changes, so a block the person deleted stays deleted.
+    was = new Map(
+      setupOf().todo.includes('study')
+        ? []
+        : studyPlans().map((p) => [p.id, p.target === 'daily' ? [...p.days] : []] as const),
+    );
   let followed = false;
   // The plan every plan starts with is taken by the first subject only on a first set-up (no subject is a plan yet,
   // and none was taken off), never by a new subject once others are plans (review, 18 Dec).
@@ -230,7 +237,7 @@ export function setUpSubjects(
     }
   // The study goal follows the exams, as when an exam changes in Settings (only when one changed).
   if (followed) goalsCh.followExam(t);
-  placeStudy();
+  placeStudy(was);
   plan.setUpDone('study');
   return { ...done, ids };
 }
@@ -238,14 +245,16 @@ export function setUpSubjects(
 /**
  * Each daily subject's time on each of its days, as a study block with no clock time (Fable's review M6, capture 098:
  * set-up made the study plans but never put study on the week, so Today, the week chart and Your Monday had none).
- * Set-up asks no study time, so none is made up: the block holds the minutes and its plan. A day where the person has a
- * study block of their own for that plan keeps it; set-up's own blocks follow the subject's days and minutes, and go
- * with it. Dated from today, so days gone by read as before.
+ * Set-up asks no study time, so none is made up: the block holds the minutes and its plan, marked as set-up's
+ * (`by`). Only those follow the subject's days and minutes, and go with it; every other block (the person's own, or
+ * one from an older app) is left exactly as it is. A day with a study block for the plan gets none; a day whose time
+ * is as it was (`was`, the minutes each plan had on each day) gets none either, so one deleted stays deleted. Dated
+ * from today, so days gone by read as before.
  */
-function placeStudy(): void {
+function placeStudy(was: ReadonlyMap<string, readonly number[]>): void {
   const plans = studyPlans(),
     first = plans[0]?.id,
-    mine = (b: Block): boolean => b.kind === 'study' && !b.s && !b.e && !!b.p,
+    mine = (b: Block): boolean => b.kind === 'study' && b.by === 'setup' && !b.s && !b.e && !!b.p,
     next: Record<number, Block[]> = {};
   for (let day = 0; day < 7; day++) {
     const list = cfg().schedule[day] ?? [],
@@ -263,8 +272,9 @@ function placeStudy(): void {
     }
     for (const p of plans) {
       const m = p.target === 'daily' ? (p.days[day] ?? 0) : 0;
-      if (!m || out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;
-      out.push({ id: uid(), s: '', e: '', label: p.name, kind: 'study', m, p: p.id });
+      if (!m || m === was.get(p.id)?.[day]) continue;
+      if (out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;
+      out.push({ id: uid(), s: '', e: '', label: p.name, kind: 'study', m, p: p.id, by: 'setup' });
     }
     next[day] = out;
   }

@@ -3,6 +3,8 @@
 // tapped; form: several questions, then Next), when it shows (a branch of the answers) and what it is missing. What an
 // area is missing is its pages' gaps in page order, so a page can never look complete while saving refuses: Next's
 // message is always the first gap. A later page (home kit, a sport) slots in as one entry.
+// flow.ts and this file import each other: no top-level use of `F.` here (only inside functions, called after both
+// have loaded), or whichever loads second would find it undefined.
 import type { SetupArea } from '../../shared/model/types.ts';
 import { areaOn } from './areas.ts';
 import * as F from './flow.ts';
