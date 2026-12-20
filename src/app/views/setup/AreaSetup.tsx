@@ -484,7 +484,17 @@ const keyOf = (x: Block): Key =>
   !x.e ? 'mark' : x.kind === 'free' ? 'note' : x.kind === 'optional' ? 'routine' : (x.kind as Key);
 /** The week as seven bars from 6am to midnight, one per day, with each block where it falls (it was set-up's "Check
  *  your plan"). Each day is also written out for screen readers. */
-export function WeekGrid({ schedule }: { schedule: Record<number, Block[]> }): ReactNode {
+export function WeekGrid({
+  schedule,
+  text,
+  train,
+}: {
+  schedule: Record<number, Block[]>;
+  /** Each day in words, in place of its timed blocks (the last look: untimed study is in the words only). */
+  text?: Record<number, string>;
+  /** The key's word for training ("Training, cardio and walks" when cardio is drawn with it). */
+  train?: string;
+}): ReactNode {
   // The key lists only what is in the week.
   const used = new Set<Key>();
   for (const d of WEEK) for (const x of schedule[d] ?? []) if (x.s) used.add(keyOf(x));
@@ -527,8 +537,8 @@ export function WeekGrid({ schedule }: { schedule: Record<number, Block[]> }): R
                 })}
               </span>
               <span className="sr">
-                {dayFull(d)}:{' '}
-                {list.length ? list.map((x) => `${timeOf(x, '')} ${x.label}`).join(', ') : 'nothing planned'}
+                {text?.[d] ??
+                  `${dayFull(d)}: ${list.length ? list.map((x) => `${timeOf(x, '')} ${x.label}`).join(', ') : 'nothing planned'}`}
               </span>
             </li>
           );
@@ -538,7 +548,7 @@ export function WeekGrid({ schedule }: { schedule: Record<number, Block[]> }): R
         {LEGEND.filter((x) => used.has(x.k)).map((x) => (
           <li key={x.k}>
             <i className={`wk-${x.k}`} />
-            {x.l}
+            {x.k === 'gym' && train ? train : x.l}
           </li>
         ))}
       </ul>

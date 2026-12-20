@@ -5,10 +5,10 @@
 import { kcalCheck, kcalCheckText, kcalStopText } from '../kcalfloor.ts';
 import { applyTraining, gatesNow, kcalRuleNow } from '../health.ts';
 import { defaultCardio } from '../../../shared/model/cardio.ts';
-import { today as todayNow, wkStart } from '../../../shared/model/dates.ts';
+import { today as todayNow, uid, wkStart } from '../../../shared/model/dates.ts';
 import { weeksOf } from '../../../shared/model/goals.ts';
 import { cleanName } from '../../../shared/model/validate.ts';
-import type { NumSetting, SetupArea } from '../../../shared/model/types.ts';
+import type { Block, NumSetting, SetupArea } from '../../../shared/model/types.ts';
 import { goalsState } from '../coaching.ts';
 import { cfg, save } from '../docs.ts';
 import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
@@ -230,8 +230,51 @@ export function setUpSubjects(
     }
   // The study goal follows the exams, as when an exam changes in Settings (only when one changed).
   if (followed) goalsCh.followExam(t);
+  placeStudy();
   plan.setUpDone('study');
   return { ...done, ids };
+}
+
+/**
+ * Each daily subject's time on each of its days, as a study block with no clock time (Fable's review M6, capture 098:
+ * set-up made the study plans but never put study on the week, so Today, the week chart and Your Monday had none).
+ * Set-up asks no study time, so none is made up: the block holds the minutes and its plan. A day where the person has a
+ * study block of their own for that plan keeps it; set-up's own blocks follow the subject's days and minutes, and go
+ * with it. Dated from today, so days gone by read as before.
+ */
+function placeStudy(): void {
+  const plans = studyPlans(),
+    first = plans[0]?.id,
+    mine = (b: Block): boolean => b.kind === 'study' && !b.s && !b.e && !!b.p,
+    next: Record<number, Block[]> = {};
+  for (let day = 0; day < 7; day++) {
+    const list = cfg().schedule[day] ?? [],
+      out: Block[] = [];
+    for (const b of list) {
+      if (!mine(b)) {
+        out.push(b);
+        continue;
+      }
+      const p = plans.find((x) => x.id === b.p),
+        m = p && p.target === 'daily' ? (p.days[day] ?? 0) : 0;
+      // Gone, weekly now, off this day or a second one for the same plan: it goes.
+      if (!p || !m || out.some((x) => mine(x) && x.p === b.p)) continue;
+      out.push(b.m === m && b.label === p.name ? b : { ...b, m, label: p.name });
+    }
+    for (const p of plans) {
+      const m = p.target === 'daily' ? (p.days[day] ?? 0) : 0;
+      if (!m || out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;
+      out.push({ id: uid(), s: '', e: '', label: p.name, kind: 'study', m, p: p.id });
+    }
+    next[day] = out;
+  }
+  const sc = cfg().schedule,
+    same = [0, 1, 2, 3, 4, 5, 6].every((d) => JSON.stringify(next[d]) === JSON.stringify(sc[d] ?? []));
+  if (same) return;
+  dated(() => {
+    cfg().schedule = { ...cfg().schedule, ...next };
+  });
+  save('cfg');
 }
 
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */

@@ -1448,6 +1448,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .exday .exhead{display:flex;align-items:center;gap:var(--s3)}
 .exday .exhead .miniring{width:48px;height:48px;flex:none}
 .exday .exhead b{display:block;font-size:var(--t-head)}
+.exday .exhead h2{margin:0;font-size:var(--t-head)}
+/* The last look's Your Monday (mockup 18): the example's card, in place on the page. */
+.exday.lastday{margin:0;box-shadow:none}
 .exday .exhead small{color:var(--ink2)}
 .exday .extag{position:absolute;top:var(--s2);right:var(--s3);font-size:var(--t-over);font-weight:700;color:var(--ink2);background:var(--fill);border-radius:var(--r-full);padding:2px 8px}
 .exday ul{list-style:none;margin:var(--s2) 0 0;padding:0}

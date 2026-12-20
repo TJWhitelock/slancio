@@ -7,7 +7,7 @@ import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { wkStart, today } from '../../../shared/model/dates.ts';
+import { dayFull, today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
@@ -20,8 +20,9 @@ import * as HW from '../../lib/healthwords.ts';
 import { HealthStep } from './Health.tsx';
 import { PageFrame, Progress } from './Page.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, progressOf, qOf, subOf } from '../../lib/pages.ts';
-import { WeekGrid, withWork } from './AreaSetup.tsx';
-import { workNow } from '../../lib/workplan.ts';
+import { WeekGrid } from './AreaSetup.tsx';
+import { DayCard } from '../../components/DayCard.tsx';
+import { dayRows, lookMonday, weekLook } from '../../lib/lastlook.ts';
 
 /** One page of an area (lib/pages.ts): its question, what is missing, Next (none on a one-question page not answered
  *  yet: a tap moves on), and "Don't plan {area}" on its first page. */
@@ -84,7 +85,8 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       foot={
         F.canDrop() && at === 0 ? (
           <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
-            Don’t plan {NAME[area]}
+            {/* Fable's review S10 (mockup 1, "Gym or cardio"): it says the area can come back. */}
+            Don’t plan {NAME[area]}. You can add it later in Settings.
           </button>
         ) : key === 'cardio-week' ? (
           // Your week (Fable's review section 5, page 6): back to Cardio's first page, the answers kept.
@@ -118,20 +120,33 @@ function summary(area: SetupArea): string {
     return studyPlans()
       .map((p) => `${p.name} · ${targetText(p)}`)
       .join('; ');
-  return 'Wake-up, bedtime, work and gym';
+  // The gym's days and time are Exercise's now (onboarding redesign, 20 Dec; mockup 18).
+  return 'Wake-up, bedtime and work';
 }
 
 /** The last look: the week the answers made, a row per area that opens it again, then Today. */
 function LastLook(): ReactNode {
-  const ws = wkStart(today()),
-    [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null),
+    // The coming week from the same timeline as Today (Fable's review M6): cardio, walks and study, not only the
+    // weekly blocks; and Your Monday (S9) in Welcome's card.
+    mon = lookMonday(),
+    wk = weekLook(mon),
+    drawn = Object.values(wk.schedule).some((l) => l.some((b) => !!b.e)),
+    rows = dayRows(mon);
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
       <h1 id="fl-h" tabIndex={-1}>
         Your plan
       </h1>
       <Progress p={progressOf('plan', null)} />
-      {F.flowAreas().includes('planner') ? <WeekGrid schedule={withWork(cfg().schedule, workNow(cfg()), ws)} /> : null}
+      {drawn ? (
+        <WeekGrid
+          schedule={wk.schedule}
+          text={wk.text}
+          {...(wk.cardio ? { train: wk.walk ? 'Training, cardio and walks' : 'Training and cardio' } : {})}
+        />
+      ) : null}
+      {rows.length ? <DayCard title={`Your ${dayFull(1)}`} rows={rows} className="lastday" /> : null}
       <div className="list group">
         {F.flowAreas().map((a) => (
           <button key={a} type="button" className="row rowb" onClick={() => F.openArea(a)}>

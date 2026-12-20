@@ -14,6 +14,9 @@ import { setUi } from '../../src/app/lib/ui.ts';
 import { socialName } from '../../src/shared/social.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { useDocs } from '../fixtures.ts';
+import * as LL from '../../src/app/lib/lastlook.ts';
+import { splitDay, timeline } from '../../src/app/lib/today.ts';
+import { addD } from '../../src/shared/model/dates.ts';
 
 type Mod = Record<string, unknown>;
 const M: Record<string, Mod> = {};
@@ -193,5 +196,133 @@ describe('10: Your week', () => {
     expect(new Set(gymAt())).toEqual(new Set(['07:15']));
     F._resetFlowForTest();
     expect([F.draftOf('planner').wake, F.draftOf('planner').bed]).toEqual(['06:30', '23:00']);
+  });
+});
+
+describe('12: the last look, the whole week and Your Monday (and capture 098)', () => {
+  const WALK = { id: 'e1', act: 'walk' as const, type: 'easy' as const, days: [0, 1, 2, 3, 4, 5, 6] };
+  const SUBJ = (days = [1, 2, 3, 4, 5]): F.SubjectDraft => ({
+    ...F.subjectDraft(),
+    name: 'Spanish',
+    target: 'daily',
+    mins: 90,
+    preset: 'weekdays',
+    days,
+  });
+  async function plan(): Promise<string> {
+    useDocs();
+    F._resetFlowForTest();
+    expect(
+      await finishFirstRun(
+        run({ handle: '', areas: { exercise: true, diet: false, study: true, planner: true } }),
+        false,
+        { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null },
+      ),
+    ).toBe(true);
+    F.skipHealth();
+    const d0 = {
+      ...F.exDraft(),
+      gym: true,
+      place: 'gym' as const,
+      equip: 'mix' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+      lifts: 3,
+      cardio: 'yes' as const,
+      cardioWay: 'own' as const,
+      cardioMore: ['walk' as const],
+      cardioSet: 'yes' as const,
+      cardioExtra: [WALK],
+    };
+    expect(F.saveArea('exercise', { ...d0, split: F.suggested(d0), gymTime: '18:00' })).toBeNull();
+    expect(F.saveArea('study', { subjects: [SUBJ()], gone: [] })).toBeNull();
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
+    return LL.lookMonday();
+  }
+  const rowsOf = (d: string) =>
+    splitDay(timeline(d)).schedule.map((x) =>
+      x.k === 'block' ? `${x.t} ${x.b.kind} ${x.b.label}` : x.k === 'cardio' ? `${x.t} cardio ${x.label}` : x.k,
+    );
+  it('098: a Monday on Today has the study set up in the first run (no time was asked, so none is made up) and the walk', async () => {
+    const mon = await plan();
+    const r = rowsOf(mon);
+    expect(r).toContain(' study Spanish');
+    expect(r.some((x) => /^\d\d:\d\d cardio Walk$/.test(x))).toBe(true);
+    expect(r).toContain('18:00 gym Gym session');
+    const b = Object.values(cfg().schedule)
+      .flat()
+      .filter((x) => x.kind === 'study');
+    // One block on each weekday, holding the minutes and its plan.
+    expect(b).toHaveLength(5);
+    expect(b.every((x) => x.m === 90 && !x.s && !x.e && !!x.p)).toBe(true);
+    // Saturday has no study.
+    expect(rowsOf(addD(mon, 5))).not.toContain(' study Spanish');
+  });
+  it('the study blocks follow the subject: other days and minutes, and none for a weekly target', async () => {
+    await plan();
+    F._resetFlowForTest();
+    const again = F.draftOf('study');
+    const one = again.subjects[0] as F.SubjectDraft;
+    expect(F.saveArea('study', { subjects: [{ ...one, mins: 60, days: [1, 3] }], gone: [] })).toBeNull();
+    const study = () =>
+      Object.entries(cfg().schedule).flatMap(([d, l]) =>
+        l.filter((x) => x.kind === 'study').map((x) => `${d}:${x.m ?? ''}:${x.s}`),
+      );
+    expect(study().sort()).toEqual(['1:60:', '3:60:']);
+    // Weekly: no days, so nothing on the week.
+    F._resetFlowForTest();
+    const w = F.draftOf('study').subjects[0] as F.SubjectDraft;
+    expect(F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [] }], gone: [] })).toBeNull();
+    expect(study()).toEqual([]);
+  });
+  it('the week chart and its words come from the timeline; the walk and the gym are drawn, untimed study is in the words', async () => {
+    const mon = await plan();
+    const wk = LL.weekLook(mon);
+    expect(wk.text[1]).toBe('Monday: Walk, Full body A, study');
+    expect(wk.text[6]).toBe('Saturday: Walk');
+    expect(wk.cardio && wk.walk).toBe(true);
+    const drawn = (wk.schedule[1] ?? []).map((b) => `${b.kind}${b.e ? '' : ' mark'}`);
+    expect(drawn.filter((x) => x === 'gym')).toHaveLength(2);
+    expect(drawn).not.toContain('study');
+  });
+  it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
+    const mon = await plan();
+    expect(LL.dayRows(mon)).toEqual([
+      { at: expect.stringMatching(/^\d\d:\d\d$/), label: 'Walk · 30 min', cls: 's-train' },
+      { at: '18:00', label: expect.stringMatching(/^.+ · about \d+ min$/), cls: 's-train' },
+      { at: '', label: 'Study · Spanish · 1 h 30 min', cls: 's-study' },
+    ]);
+    expect(LL.dayRows(mon, 2)).toHaveLength(2);
+  });
+  it('the last look shows the chart with its key, Your Monday in Welcome’s card, and the rows', async () => {
+    await plan();
+    F.skipHabits();
+    const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })),
+      t = text(h);
+    expect(h).toContain('class="wgrid"');
+    expect(t).toContain('Training, cardio and walks');
+    expect(t).toContain('Monday: Walk, Full body A, study');
+    expect(h).toMatch(
+      /<div class="exday lastday" role="group" aria-labelledby="[^"]+"><div class="exhead"><h2 id="[^"]+">Your Monday<\/h2>/,
+    );
+    expect(t).toContain('Study · Spanish · 1 h 30 min');
+    expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
+    expect(t).toContain('Wake-up, bedtime and work');
+    expect(t).not.toContain('Wake-up, bedtime, work and gym');
+  });
+  it('Your Monday is the next Monday, or today on a Monday', () => {
+    expect(LL.lookMonday('2026-12-20')).toBe('2026-12-21');
+    expect(LL.lookMonday('2026-12-21')).toBe('2026-12-21');
+    expect(LL.lookMonday('2026-12-22')).toBe('2026-12-28');
+  });
+  it('Welcome’s example is the same card', () => {
+    expect(src('app/views/onboarding/welcome.tsx')).toContain('<DayCard');
+    expect(src('app/views/onboarding/welcome.tsx')).not.toContain('className="exday"');
+  });
+});
+
+describe('small items', () => {
+  it('Don’t plan says the area can be added later in Settings (mockup 1), on an area’s first page only', () => {
+    expect(src('app/views/setup/Flow.tsx')).toContain('Don’t plan {NAME[area]}. You can add it later in Settings.');
   });
 });
