@@ -134,6 +134,51 @@ export async function pickSplit(page: Page, option: 'suggested' | string | RegEx
   if (await more.isVisible()) await more.click();
   await app.getByRole('group', { name: 'Others', exact: true }).getByRole('button', { name: option }).click();
 }
+/**
+ * A session in set-up's lighter sheet (onboarding redesign, 20 Dec): "+ Add a session" (or "+ Add another") unless the
+ * sheet is open already, what it is, the running question if asked, the day (or days for a walk or something else, with
+ * a name), how hard, and under More a time or distance and Build when given; then Add.
+ */
+export async function addSetSession(
+  page: Page,
+  o: {
+    act: 'Run' | 'Cycle' | 'Swim' | 'Row' | 'A class' | 'Walk' | 'Something else';
+    day?: string;
+    days?: string[];
+    name?: string;
+    how?: 'Easy' | 'Long' | 'Hard';
+    mins?: number;
+    km?: number;
+    build?: boolean;
+  },
+): Promise<void> {
+  const ss = page.locator('#sheet'),
+    // "Yes, add them" opens it a moment after the tap.
+    open = await ss
+      .getByRole('radiogroup', { name: 'Activity' })
+      .waitFor({ timeout: 1500 })
+      .then(() => true)
+      .catch(() => false);
+  if (!open) await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: o.act, exact: true }).click();
+  if (o.name) await ss.getByLabel('Name').fill(o.name);
+  if (o.day) await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: o.day }).click();
+  for (const d of o.days ?? []) await ss.getByRole('group', { name: 'Days' }).getByRole('button', { name: d }).click();
+  if (o.how) await ss.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: o.how }).click();
+  if (o.mins || o.km || o.build) {
+    await ss.getByRole('button', { name: 'More' }).click();
+    if (o.mins || o.km)
+      await ss
+        .getByRole('radiogroup', { name: 'Track by' })
+        .getByRole('radio', { name: o.km ? 'Distance' : 'Time' })
+        .click();
+    if (o.mins) await ss.getByLabel('Minutes').fill(String(o.mins));
+    if (o.km) await ss.getByLabel(/^Distance in /).fill(String(o.km));
+    if (o.build) await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Build' }).click();
+  }
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+}
 /** Sets a length of time on its field (owner, 18 Dec: hours and minutes wheels): opens it, taps the hours and the
  *  minutes, and taps Set. */
 export async function pickDuration(page: Page, label: string, h: number, m: number): Promise<void> {

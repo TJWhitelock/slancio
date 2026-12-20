@@ -7,6 +7,7 @@ import type { SetupArea } from '../../shared/model/types.ts';
 import { areaOn } from './areas.ts';
 import * as F from './flow.ts';
 import { gatesNow } from './health.ts';
+import { RUN_QUESTION } from '../../shared/model/runwalk.ts';
 
 export type PageKind = 'one' | 'form';
 export type Gap = F.Gap;
@@ -40,6 +41,8 @@ export interface Page<D = never> {
   gaps: (d: D, x: Ctx) => Gap[];
   /** A one-question page whose answer opens a follow-up on the same page: it stays, and shows Next. */
   follow?: (d: D) => boolean;
+  /** Next's words on this page ("See my week", "Looks right"). */
+  next?: string;
 }
 type Registry = { [K in SetupArea]: readonly Page<DraftOf[K]>[] };
 const always = (): boolean => true;
@@ -50,11 +53,18 @@ const gym = (
   kind: PageKind = 'one',
   when: (d: F.ExDraft, x: Ctx) => boolean = gymOn,
 ): Page<F.ExDraft> => ({ key, sub: 'Exercise', kind, q, when, gaps: (d, x) => F.gymGaps(key, d, x.planner) });
+const cardioOn = (d: F.ExDraft, x: Ctx): boolean => !x.stop && d.cardio === 'yes';
+const cardio = (
+  key: F.CardioPage,
+  q: Page<F.ExDraft>['q'],
+  kind: PageKind = 'one',
+  when: (d: F.ExDraft, x: Ctx) => boolean = cardioOn,
+): Page<F.ExDraft> => ({ key, sub: 'Cardio', kind, q, when, gaps: (d) => F.cardioGaps(key, d) });
 /** Each area's pages, in order. */
 const PAGES: Registry = {
   exercise: [
     // A health stop: your own cardio week, on one page.
-    { key: 'ex-own', sub: 'Exercise', kind: 'form', when: (_, x) => x.stop, gaps: (d) => F.cardioGaps(d) },
+    { key: 'ex-own', sub: 'Exercise', kind: 'form', when: (_, x) => x.stop, gaps: (d) => F.ownGaps(d) },
     {
       key: 'ex-what',
       sub: 'Exercise',
@@ -70,13 +80,34 @@ const PAGES: Registry = {
     gym('gym-lifts', 'How many workouts a week?'),
     gym('gym-split', 'Your workouts'),
     gym('gym-days', (_, x) => (x.planner ? 'Which days, and what time?' : 'Which days?'), 'form'),
+    cardio('cardio-acts', 'What cardio do you do, or want to do?', 'form'),
     {
-      key: 'cardio',
-      sub: 'Cardio',
-      kind: 'form',
-      when: (d, x) => !x.stop && d.cardio === 'yes',
-      gaps: (d) => F.cardioGaps(d),
+      ...cardio('cardio-run', RUN_QUESTION, 'one', (d, x) => cardioOn(d, x) && !!d.cardioActs?.includes('run')),
+      follow: (d) => d.cardioRun === '30' && !d.cardioRunFor,
     },
+    {
+      ...cardio('cardio-set', 'Do you have sessions on set days?'),
+      follow: (d) => d.cardioSet === 'yes' || F.sessionsIn(d) > 0 || !!d.cardioMore?.length,
+    },
+    {
+      ...cardio(
+        'cardio-way',
+        (d) => `Shall Slancio suggest ${F.sessionsIn(d) ? 'the rest of ' : ''}your week?`,
+        'one',
+        (d, x) => cardioOn(d, x) && F.suggestable(d),
+      ),
+      follow: (d) => d.cardioWay === 'own' && !F.sessionsIn(d),
+    },
+    {
+      ...cardio(
+        'cardio-days',
+        'Your days and sessions',
+        'form',
+        (d, x) => cardioOn(d, x) && F.suggestable(d) && d.cardioWay === 'suggest',
+      ),
+      next: 'See my week',
+    },
+    { ...cardio('cardio-week', 'Your week', 'form'), next: 'Looks right' },
   ],
   diet: [{ key: 'diet', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps(d) }],
   study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],

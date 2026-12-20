@@ -139,7 +139,7 @@ describe('C1: drawing fixes the mockups found', () => {
   it('activity chips in set-up and the session editor are 44px tall', () => {
     expect(css).toMatch(/\.chips\.tap \.chip\{min-height:var\(--tap\)\}/);
     expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(
-      /className="chips tap" role="group" aria-labelledby="fl-cardio-acts"/,
+      /className="chips tap" role="group" aria-labelledby="fl-q" data-q="cardio-acts"/,
     );
     expect(src('app/components/sheets/cardio.tsx')).toMatch(/label="Activity"[\s\S]{0,800}className="chips tap"/);
   });
@@ -435,6 +435,7 @@ describe('C5: one place for gym days', () => {
       ...F.exDraft(),
       cardio: 'yes' as const,
       cardioWay: 'suggest' as const,
+      cardioSet: 'no' as const,
       cardioActs: ['run' as const],
       cardioRun: '30' as const,
       cardioRunFor: '1y' as const,
@@ -491,8 +492,9 @@ describe('C6: gym days placed round a fixed long or hard session', () => {
     // Owner, 19 Dec: with No hard session the day before legs on, the setting wins and a long run counts for it, so
     // Full body on Sunday (the day after the long run) isn't offered.
     expect(pl?.offers.map((o) => o.title)).toEqual(['Push, pull, legs', 'Full body 2 days']);
+    // On Cardio's Your week, where the sessions are (onboarding redesign, 20 Dec).
     F.keepDraft('exercise', d);
-    F.goPage('exercise', 'gym-days');
+    F.goPage('exercise', 'cardio-week');
     const t = text('SetupFlow', { view: 'exercise' });
     expect(t).toContain('Three full-body days leave no clear day before your long run.');
     expect(t).toContain('Push, pull, legs Mon, Wed, Fri · legs on Monday');
@@ -503,8 +505,6 @@ describe('C6: gym days placed round a fixed long or hard session', () => {
     )[1];
     expect(offers?.split('</div>')[0]).toContain('aria-checked="false"');
     expect(offers?.split('</div>')[0]).not.toContain('aria-checked="true"');
-    // While nothing is picked the day chips wait: the offers come first (the mockup).
-    expect(t).not.toContain('Gym days');
     expect(F.exProblem(d)).toBeNull();
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(exerciseOf(cfg()).plan?.split).toMatchObject({ id: 'fb3', weekdays: [1, 3, 5] });

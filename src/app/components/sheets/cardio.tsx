@@ -46,7 +46,7 @@ import {
   stageName,
   whereAt,
 } from '../../../shared/model/runwalk.ts';
-import { ChoiceField, DurationField, TimeField } from '../pickers.tsx';
+import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
 import { gatesNow, runsOffered } from '../../lib/health.ts';
@@ -389,10 +389,26 @@ const OTHER_HOWS: { v: CardioExtra['type']; l: string; meta?: string }[] = [
   { v: 'easy', l: 'Easy', meta: 'Suggested' },
   { v: 'tempo', l: 'Hard (a match, a hard class)' },
 ];
+/** The set-up's lighter sheet (onboarding redesign, 20 Dec; Fable's review section 5): short activity names. */
+const LIGHT_ACTS: { v: Activity; l: string }[] = [
+  { v: 'run', l: 'Run' },
+  { v: 'cycle', l: 'Cycle' },
+  { v: 'swim', l: 'Swim' },
+  { v: 'row', l: 'Row' },
+  { v: 'class', l: 'A class' },
+];
+const LIGHT_HOWS: { v: How; l: string }[] = [
+  { v: 'easy', l: 'Easy' },
+  { v: 'long', l: 'Long' },
+  { v: 'tempo', l: 'Hard' },
+];
 /**
  * A session in your own week (running batch 1, owner 18 Dec): what it is, which day or any day, how it's measured
  * (time, distance, or just a tick), how much, how it's done, and "Keep the same" or "Build". Nothing is picked for a
  * new one; saving names what's missing. Shared by the cardio plan's sheet and set-up.
+ *
+ * `light` (set-up only, onboarding redesign 20 Dec; Fable's review section 5): what it is, the day (letters, no Any
+ * day) and how hard; "Track by" and "Each week" under More, which left closed is a tick, kept the same each week.
  */
 export function SessionEditor({
   start,
@@ -403,6 +419,8 @@ export function SessionEditor({
   taken,
   pick,
   run,
+  light = false,
+  day: startDay,
 }: {
   start?: CardioSession;
   /** C8: a walk or an Other to change. */
@@ -419,6 +437,10 @@ export function SessionEditor({
   pick: { current: SessionPick };
   /** Running batch 2: the answer to the starting question, if given before, and whether the plan is on the ladder. */
   run?: { ans?: RunAnswer; onLadder: boolean; noRun?: boolean };
+  /** The set-up's lighter sheet. */
+  light?: boolean;
+  /** A new session's day, when it was added from a day (set-up's week). */
+  day?: number;
 }): ReactNode {
   const cur = start,
     [ans, setAns] = useState<RunAnswer | null>(run?.ans ?? null),
@@ -430,7 +452,9 @@ export function SessionEditor({
     [xhow, setXhow] = useState<CardioExtra['type'] | null>(startExtra ? startExtra.type : null),
     [xmins, setXmins] = useState(startExtra?.mins ?? 0),
     [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
-    [day, setDay] = useState<number | null>(cur ? (cur.any ? ANY : cur.day) : null),
+    [day, setDay] = useState<number | null>(cur ? (cur.any ? ANY : cur.day) : (startDay ?? null)),
+    // Light: More opens by itself for a session that has an amount or builds (closed, it would lose them).
+    [more, setMore] = useState(!!cur && (cur.km != null || cur.mins != null || !cur.keep)),
     [measure, setMeasure] = useState<Measure | null>(cur ? (cur.km ? 'dist' : cur.mins ? 'time' : 'tick') : null),
     seed = cur?.km != null ? String(metres(cur.act) ? Math.round(cur.km * 1000) : distIn(cur.km)) : '',
     [amount, setAmount] = useState(cur?.km != null ? seed : cur?.mins != null ? String(cur.mins) : ''),
@@ -451,25 +475,31 @@ export function SessionEditor({
       // C8: a fixed session stays one; a walk or an Other stays one of those.
       ...(startExtra || onlyExtras
         ? []
-        : [
-            ...SPORTS.filter((a) => !(run?.noRun && a === 'run')).map((a) => ({
-              v: a as Activity,
-              l: ACT_WORDS[a].n,
-            })),
-            { v: 'class' as Activity, l: 'A class' },
-          ]),
+        : light
+          ? LIGHT_ACTS.filter((a) => !(run?.noRun && a.v === 'run'))
+          : [
+              ...SPORTS.filter((a) => !(run?.noRun && a === 'run')).map((a) => ({
+                v: a as Activity,
+                l: ACT_WORDS[a].n,
+              })),
+              { v: 'class' as Activity, l: 'A class' },
+            ]),
       ...(extras && !cur
         ? [
             { v: 'walk' as Activity, l: 'Walk' },
-            { v: 'other' as Activity, l: 'Other' },
+            { v: 'other' as Activity, l: light ? 'Something else' : 'Other' },
           ]
         : []),
-    ];
+    ],
+    // Light, More left closed: a tick when it's done, kept the same each week.
+    measureNow: Measure | null = light && !more ? 'tick' : light ? (measure ?? 'tick') : measure,
+    keepNow: boolean | null = light && !more ? true : light ? (keep ?? true) : keep;
   pick.current = () => {
     if (isExtraAct(act)) {
-      const missing = [!xdays.length ? 'the days' : '', act === 'other' && !xhow ? 'how it’s done' : ''].filter(
-        Boolean,
-      );
+      const missing = [
+        !xdays.length ? 'the days' : '',
+        act === 'other' && !xhow ? (light ? 'how hard' : 'how it’s done') : '',
+      ].filter(Boolean);
       if (missing.length) return { ok: false, problem: `Choose ${missing.join(', ')}.` };
       const name = xname.trim().slice(0, MAX_EXTRA_NAME);
       return {
@@ -509,20 +539,20 @@ export function SessionEditor({
     const missing = [
       !act ? 'what it is' : '',
       day == null ? 'the day' : '',
-      !cls_ && !measure ? 'how it’s measured' : '',
-      !cls_ && measure && measure !== 'tick' && !amount.trim()
-        ? measure === 'dist'
+      !cls_ && !measureNow ? 'how it’s measured' : '',
+      !cls_ && measureNow && measureNow !== 'tick' && !amount.trim()
+        ? measureNow === 'dist'
           ? 'the distance'
           : 'the minutes'
         : '',
-      !cls_ && !how ? 'how it’s done' : '',
-      keep == null && !fixedOnly ? 'keep the same or build' : '',
+      !cls_ && !how ? (light ? 'how hard' : 'how it’s done') : '',
+      keepNow == null && !fixedOnly ? 'keep the same or build' : '',
     ].filter(Boolean);
     if (missing.length) return { ok: false, problem: `Choose ${missing.join(', ')}.` };
     const n = optNum(amount),
-      m = cls_ || measure === 'time' ? n : null,
+      m = cls_ || measureNow === 'time' ? n : null,
       k =
-        !cls_ && measure === 'dist'
+        !cls_ && measureNow === 'dist'
           ? amount === seed && cur?.km != null
             ? cur.km
             : metres(act)
@@ -531,10 +561,10 @@ export function SessionEditor({
                 : null
               : kmFrom(unitsNow().d, n)
           : null;
-    if ((m != null && (m < 5 || m > 300)) || (!cls_ && measure === 'dist' && (k == null || k < 0.1 || k > 100)))
+    if ((m != null && (m < 5 || m > 300)) || (!cls_ && measureNow === 'dist' && (k == null || k < 0.1 || k > 100)))
       return {
         ok: false,
-        problem: !cls_ && measure === 'dist' ? `Enter a distance in ${unit}.` : 'Enter minutes from 5 to 300.',
+        problem: !cls_ && measureNow === 'dist' ? `Enter a distance in ${unit}.` : 'Enter minutes from 5 to 300.',
       };
     const usual = day === ANY ? (cur?.any ? cur.day : (WEEK.find((d) => !taken.has(d)) ?? 6)) : (day as number);
     if (day !== ANY && taken.has(usual))
@@ -550,7 +580,7 @@ export function SessionEditor({
         ...(m != null ? { mins: m } : {}),
         ...(k != null ? { km: Math.round(k * 1000) / 1000 } : {}),
         ...(day === ANY ? { any: true as const } : {}),
-        ...(keep ? { keep: true as const } : {}),
+        ...(keepNow ? { keep: true as const } : {}),
         ...(cur?.at ? { at: cur.at } : {}),
       },
       ...(ans && askRun ? { ans } : {}),
@@ -585,6 +615,7 @@ export function SessionEditor({
           setHow={setXhow}
           mins={xmins}
           setMins={setXmins}
+          light={light}
         />
       ) : null}
       {cls_ ? (
@@ -605,13 +636,75 @@ export function SessionEditor({
           <DayChip
             label="Day"
             off={taken}
-            {...(fixedOnly ? {} : { extra: { v: ANY, l: 'Any day' } })}
+            {...(fixedOnly || light ? {} : { extra: { v: ANY, l: 'Any day' } })}
             value={day}
             onPick={setDay}
           />
         </div>
       )}
-      {ladder || extraOn ? null : cls_ ? (
+      {light && !ladder && !extraOn && !cls_ ? (
+        <>
+          <div className="f">
+            <span aria-hidden="true">How hard</span>
+            <RadioGrid label="How hard" items={LIGHT_HOWS} value={how} onPick={setHow} className="chips tap" wrap />
+          </div>
+          <button
+            type="button"
+            className="btn text sm self-start more"
+            aria-expanded={more}
+            onClick={() => setMore(!more)}
+          >
+            More
+          </button>
+          {more ? (
+            <>
+              <div className="f">
+                <span aria-hidden="true">Track by</span>
+                <RadioGrid
+                  label="Track by"
+                  items={[
+                    { v: 'time' as Measure, l: 'Time' },
+                    { v: 'dist' as Measure, l: 'Distance' },
+                    { v: 'tick' as Measure, l: 'Just a tick' },
+                  ]}
+                  value={measureNow}
+                  onPick={(v) => {
+                    if (v !== measureNow) setAmount('');
+                    setMeasure(v);
+                  }}
+                />
+              </div>
+              {measureNow === 'time' ? (
+                <Input type="number" label="Minutes" value={amount} onChange={setAmount} mode="numeric" step="5" />
+              ) : measureNow === 'dist' ? (
+                <Input
+                  type="number"
+                  label={`Distance in ${unit}`}
+                  value={amount}
+                  onChange={setAmount}
+                  step={metres(act) ? '50' : '0.5'}
+                />
+              ) : null}
+              <div className="f">
+                <span aria-hidden="true">Each week</span>
+                <RadioGrid
+                  label="Each week"
+                  items={[
+                    { v: 'keep', l: 'Keep the same' },
+                    { v: 'build', l: 'Build' },
+                  ]}
+                  value={keepNow ? 'keep' : 'build'}
+                  onPick={(v) => setKeep(v === 'keep')}
+                />
+                <small className="fhint">Build adds a little each week. Keep the same stays as it is.</small>
+              </div>
+            </>
+          ) : (
+            <small className="fhint">Left closed: a tick when it’s done, kept the same each week.</small>
+          )}
+        </>
+      ) : null}
+      {light || ladder || extraOn ? null : cls_ ? (
         <Input type="number" label="Minutes (optional)" value={amount} onChange={setAmount} mode="numeric" step="1" />
       ) : (
         <>
@@ -648,7 +741,7 @@ export function SessionEditor({
           </div>
         </>
       )}
-      {extraOn || fixedOnly ? null : (
+      {extraOn || fixedOnly || light ? null : (
         <div className="f" hidden={ladder}>
           <span aria-hidden="true">Each week</span>
           <RadioGrid
@@ -667,32 +760,15 @@ export function SessionEditor({
 }
 /**
  * The running question (running batch 2, R9), asked once when running is added, with its one follow-up for "30
- * minutes or more" (C9, owner 19 Dec: "Running regularly for"). As choices in a sheet (the session editor), or as two
- * rows on a page (set-up's Suggest a week, the approved mockup, screen 6). Nothing picked until picked.
+ * minutes or more" (C9, owner 19 Dec: "Running regularly for"), as choices in the session editor. Set-up asks it on a
+ * page of its own (onboarding redesign, 20 Dec) with the same words. Nothing picked until picked.
  */
 export function RunQuestion(p: {
   ans: RunAnswer | null;
   setAns: (a: RunAnswer) => void;
   rf: RunFor | null;
   setRf: (v: RunFor) => void;
-  /** Rows that open their lists, for a page. */
-  rows?: boolean;
 }): ReactNode {
-  if (p.rows)
-    return (
-      <>
-        <ChoiceField
-          label="How long can you run without stopping?"
-          note="At a pace where you could chat."
-          items={RUN_ANSWERS}
-          value={p.ans ?? ('' as RunAnswer)}
-          onChange={p.setAns}
-        />
-        {p.ans === '30' ? (
-          <ChoiceField label={RUN_FOR_QUESTION} items={RUN_FOR} value={p.rf ?? ('' as RunFor)} onChange={p.setRf} />
-        ) : null}
-      </>
-    );
   return (
     <>
       <div className="f">
@@ -730,6 +806,8 @@ function ExtraFields(p: {
   setHow: (v: CardioExtra['type']) => void;
   mins: number;
   setMins: (m: number) => void;
+  /** Set-up's lighter sheet: Easy or Hard as chips. */
+  light?: boolean;
 }): ReactNode {
   const all = p.days.length === 7;
   return (
@@ -749,7 +827,22 @@ function ExtraFields(p: {
           extra={{ l: 'Every day', on: all, onTap: () => p.setDays(all ? [] : [...WEEK]) }}
         />
       </div>
-      {p.act === 'other' ? (
+      {p.act === 'other' && p.light ? (
+        <div className="f">
+          <span aria-hidden="true">How hard</span>
+          <RadioGrid
+            label="How hard"
+            items={[
+              { v: 'easy' as const, l: 'Easy' },
+              { v: 'tempo' as const, l: 'Hard' },
+            ]}
+            value={p.how}
+            onPick={p.setHow}
+            className="chips tap"
+            wrap
+          />
+        </div>
+      ) : p.act === 'other' ? (
         <div className="f">
           <span aria-hidden="true">How it’s done</span>
           <ChoiceRows label="How it’s done">

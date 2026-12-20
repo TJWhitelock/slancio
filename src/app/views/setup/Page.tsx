@@ -39,7 +39,7 @@ export function PageFrame(p: {
   said: Gap | null;
   tries: number;
   next: () => void;
-  nextLabel?: string;
+  nextLabel?: string | undefined;
   /** "Save and see your plan", opened from the last look. */
   saveAndSee?: (() => void) | undefined;
   /** Under Next: "Don't plan {area}" on an area's first page. */

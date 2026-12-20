@@ -56,6 +56,7 @@ const cardioDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({ ...F.exDraft()
 const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
   cardioDraft({
     cardioWay: 'suggest',
+    cardioSet: 'no',
     cardioActs: ['run'],
     cardioRun: '30',
     cardioRunFor: '3to12',
@@ -85,22 +86,25 @@ beforeAll(async () => {
 
 describe('C12: the suggested week, read-only, and Edit as my own week', () => {
   beforeEach(() => fresh());
-  it('shown under the questions once they are answered, the legs from the placed gym days', () => {
+  it('Cardio’s last page, Your week: each day’s gym and cardio, the legs from the placed gym days', () => {
     const d = suggest({ ...gym(), cardioList: [long] }),
-      t = exercise(d);
-    expect(t).toContain('Suggested week');
-    expect(t).toContain('Edit as my own week');
+      t = exercise(d, 'cardio-week');
+    expect(t).toContain('Your week Tap a day to change it.');
     // Push, pull, legs placed round the Saturday long run: legs on Monday.
     expect(t).toMatch(/Mon Legs/);
     expect(t).toMatch(/Sat Long run 10 km/);
     expect(t).toMatch(/Run 5 km · easy/);
-    // Not before the questions are answered.
-    expect(exercise(suggest({ cardioPer: null }))).not.toContain('Suggested week');
-    expect(exercise({ ...suggest(), cardioWay: 'own' })).not.toContain('Suggested week');
+    expect(t).toContain('Looks right');
+    // Before the questions are answered, Next goes to the first one missing.
+    F.flowView();
+    expect(F.nextFrom('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toMatchObject({
+      problem: 'Choose cardio sessions a week',
+    });
+    expect(F.pageOf('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toBe('cardio-days');
   });
   it('the preview and the saved week come from one place: what is shown is what is saved', () => {
     const d = suggest({ ...gym(), cardioList: [long] }),
-      shown = F.suggestPreview(d);
+      shown = F.weekPreview(d);
     expect(F.saveArea('exercise', d)).toBeNull();
     const c = exerciseOf(cfg()).plan?.cardio;
     expect(c).toBeTruthy();
@@ -113,31 +117,26 @@ describe('C12: the suggested week, read-only, and Edit as my own week', () => {
       own = F.editAsOwn(d);
     expect(own.cardioWay).toBe('own');
     expect(own.cardioList?.map((s) => s.day).sort()).toEqual(
-      (F.suggestPreview(d) ?? [])
+      F.weekPreview(d)
         .filter((r) => r.items.some((x) => !/^(Push|Pull|Legs)$/.test(x)))
         .map((r) => r.day)
         .sort(),
     );
     expect(own.cardioList?.find((s) => s.day === 6)).toMatchObject({ type: 'long', km: 10 });
-    const t = exercise(own);
+    const t = exercise(own, 'cardio-set');
     expect(t).toContain('Run 10 km');
     expect(t).toContain('Run 5 km');
   });
 });
 
-describe('C12: switching My own week to Suggest a week', () => {
+describe('C12: set-up no longer forks', () => {
   beforeEach(() => fresh());
-  it('says what goes before anything changes, only when something would', () => {
-    const any: CardioSession = { id: 'c2', day: 2, act: 'swim', type: 'easy', mins: 30, any: true };
-    expect(F.switchLoses(cardioDraft({ cardioWay: 'own', cardioList: [long, any] }))).toBe(true);
-    expect(F.switchLoses(cardioDraft({ cardioWay: 'own', cardioList: [{ ...long, keep: true }] }))).toBe(true);
-    expect(F.switchLoses(cardioDraft({ cardioWay: 'own', cardioList: [long] }))).toBe(false);
+  it('set-up no longer forks (20 Dec): set sessions first, then Suggest sessions or Just my own; a day of a suggested week asks before it becomes your own', () => {
     const s = src('app/views/setup/ExerciseStep.tsx');
-    expect(F.switchNote(cardioDraft({ cardioWay: 'own', cardioList: [{ ...long, keep: true }, any] }))).toBe(
-      'Any-day sessions and ‘keep the same’ go when you switch.',
-    );
-    expect(s).toContain('{F.switchNote(d)}');
-    expect(s).toContain('Keep my own week');
+    expect(s).not.toMatch(/switchNote|Keep my own week/);
+    expect(s).toContain("l: 'Suggest sessions'");
+    expect(s).toContain("l: 'Just my own'");
+    expect(s).toMatch(/set\(F\.editAsOwn\(d\)\)/);
   });
   it('train/Cardio.tsx: Make your own week starts with this week’s sessions', () => {
     expect(src('app/views/train/Cardio.tsx')).toMatch(/const own = toOwn\(/);

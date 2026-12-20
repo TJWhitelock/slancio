@@ -324,6 +324,7 @@ const radio = (page: Page, group: string, name: string | RegExp) =>
     .getByRole('radiogroup', { name: group })
     .getByRole('radio', { name, exact: typeof name === 'string' })
     .click();
+const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
 const one =
   (q: string, key: string, dflt: string): PageDo =>
   async (page, a) =>
@@ -348,6 +349,32 @@ export const DEFAULTS: Record<string, PageDo> = {
     const t = page.getByRole('button', { name: /^What time do you usually go\? / });
     if (await t.count()) await pickTime(page, 'What time do you usually go?', String(a['gym-time'] ?? '18:00'));
   },
+  // Cardio's pages (20 Dec): a ride, no set sessions, two suggested a week, each usual session the first offered.
+  'cardio-acts': async (page, a) => {
+    const what = page.getByRole('group', { name: 'What cardio do you do, or want to do?' });
+    for (const w of [a['cardio-acts'] ?? ['Cycle']].flat()) await pickChip(what, w);
+  },
+  'cardio-run': async (page, a) => {
+    await pickOption(page, RUN_Q, String(a['cardio-run'] ?? '30 minutes or more'));
+    const more = page.getByRole('group', { name: 'Running regularly for', exact: true });
+    if (await more.isVisible())
+      await pickOption(page, 'Running regularly for', String(a['cardio-run-for'] ?? '3–12 months'));
+  },
+  'cardio-set': one('Do you have sessions on set days?', 'cardio-set', 'No'),
+  'cardio-way': async (page, a) => {
+    await expect(page.locator('#fl-q')).toHaveText(/^Shall Slancio suggest/);
+    await pickOption(
+      page,
+      (await page.locator('#fl-q').textContent()) ?? '',
+      String(a['cardio-way'] ?? 'Suggest sessions'),
+    );
+  },
+  'cardio-days': async (page, a) => {
+    await pickChip(page.getByRole('group', { name: 'Sessions a week', exact: true }), String(a['cardio-per'] ?? '2'));
+    for (const g of await page.getByRole('group', { name: /, usually$/ }).all())
+      if (!(await g.getByRole('button', { pressed: true }).count())) await g.getByRole('button').first().click();
+  },
+  'cardio-week': async () => {},
   diet: async (page) => {
     await radio(page, 'What do you eat?', 'Everything');
     await pickTicks(page, 'Allergies', ['None']);

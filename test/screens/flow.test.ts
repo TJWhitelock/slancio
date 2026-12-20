@@ -102,7 +102,7 @@ describe('Exercise', () => {
     expect(F.exProblem(d)).toBeNull();
   });
   it('cardio alone: which, sessions a week and a session length; no workouts', () => {
-    const d = { ...F.exDraft(), cardio: 'yes' as const, cardioWay: 'suggest' as const };
+    const d = { ...F.exDraft(), cardio: 'yes' as const, cardioWay: 'suggest' as const, cardioSet: 'no' as const };
     expect(F.exProblem(d)).toBe('Choose at least one kind of cardio');
     d.cardioActs = ['run'];
     // C9: Run asks the running question first.
@@ -575,20 +575,40 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     // C9: with Run picked, the running question is answered.
     const ran = { cardioRun: '30' as const, cardioRunFor: '1y' as const };
     expect(d.cardio).toBeNull();
-    expect(F.exProblem({ ...d, cardio: 'yes' })).toBe('Choose how to plan your cardio');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'own' })).toBe('Add a cardio session');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest' })).toBe('Choose at least one kind of cardio');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], ...ran })).toBe(
-      'Choose cardio sessions a week',
+    // Cardio's pages (20 Dec): what you do, sessions on set days, then whether Slancio suggests the rest.
+    expect(F.exProblem({ ...d, cardio: 'yes' })).toBe('Choose at least one kind of cardio');
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['swim'] })).toBe(
+      'Choose whether you have sessions on set days',
+    );
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['swim'], cardioSet: 'no' })).toBe(
+      'Choose how to plan your cardio',
+    );
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['swim'], cardioSet: 'no', cardioWay: 'own' })).toBe(
+      'Add a session, or let Slancio suggest',
+    );
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioSet: 'no' })).toBe(
+      'Choose at least one kind of cardio',
     );
     expect(
-      F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], cardioPer: 2, ...ran }),
+      F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioSet: 'no', cardioActs: ['run', 'swim'], ...ran }),
+    ).toBe('Choose cardio sessions a week');
+    expect(
+      F.exProblem({
+        ...d,
+        cardio: 'yes',
+        cardioWay: 'suggest',
+        cardioSet: 'no',
+        cardioActs: ['run', 'swim'],
+        cardioPer: 2,
+        ...ran,
+      }),
     ).toBe('Choose how long a run usually is');
     expect(
       F.saveArea('exercise', {
         ...d,
         cardio: 'yes',
         cardioWay: 'suggest',
+        cardioSet: 'no',
         cardioActs: ['run', 'swim'],
         ...ran,
         cardioPer: 2,
@@ -733,6 +753,7 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
         ...back,
         cardio: 'yes',
         cardioWay: 'suggest',
+        cardioSet: 'no',
         cardioActs: ['run'],
         cardioRun: '30',
         cardioRunFor: '1y',

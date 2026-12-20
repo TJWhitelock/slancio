@@ -19,6 +19,7 @@ const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
   cardio: 'yes',
   cardioWay: 'suggest',
+  cardioSet: 'no',
   cardioActs: ['run'],
   cardioRun: '30',
   cardioRunFor: '3to12',

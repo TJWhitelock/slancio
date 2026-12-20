@@ -14,17 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import {
-  addSubject,
-  exerciseSessions,
-  logFood,
-  pickBorn,
-  pickChoice,
-  pickOption,
-  pickSplit,
-  pickTicks,
-  pickTime,
-} from './pick.ts';
+import { addSubject, exerciseSessions, logFood, pickBorn, pickOption, pickSplit, pickTicks, pickTime } from './pick.ts';
 
 /** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
 function withMacroBy(backup: string, macros: boolean): string {
@@ -500,16 +490,31 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await pickTime(page, 'What time do you usually go?', '18:00');
         await fits('gym-days');
       },
-      cardio: async () => {
+      // Cardio's pages (20 Dec), each measured.
+      'cardio-acts': async () => {
         await page
-          .getByRole('radiogroup', { name: 'How you’ll plan it' })
-          .getByRole('radio', { name: 'Suggest a week for me' })
+          .getByRole('group', { name: 'What cardio do you do, or want to do?' })
+          .getByRole('button', { name: 'Cycle' })
           .click();
-        await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
-        await pickChoice(page, 'Sessions a week', '2');
-        await pickChoice(page, 'A ride, usually', '45 min');
-        await fits('Cardio');
+        await fits('cardio-acts');
       },
+      'cardio-set': async () => {
+        await fits('cardio-set');
+        await pickOption(page, 'Do you have sessions on set days?', 'No');
+      },
+      'cardio-way': async () => {
+        await fits('cardio-way');
+        await pickOption(page, 'Shall Slancio suggest your week?', 'Suggest sessions');
+      },
+      'cardio-days': async () => {
+        await page
+          .getByRole('group', { name: 'Sessions a week', exact: true })
+          .getByRole('button', { name: '2' })
+          .click();
+        await page.getByRole('group', { name: 'A ride, usually' }).getByRole('button', { name: '45 min' }).click();
+        await fits('cardio-days');
+      },
+      'cardio-week': async () => fits('cardio-week'),
       diet: async () => {
         await pick('What do you eat?', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);

@@ -1,8 +1,8 @@
 // The set-up flow's Exercise step (split from Flow.tsx, 20 Dec): its pages, Gym and Cardio, your own week and Suggest a
 // week.
-import { Grp, nums } from './parts.tsx';
+import { Grp } from './parts.tsx';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { today } from '../../../shared/model/dates.ts';
+import { dayFull, DN, today } from '../../../shared/model/dates.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -14,8 +14,15 @@ import {
   setExtra,
   setFixed,
 } from '../../../shared/model/cardio.ts';
-import { RunQuestion, SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
-import { type RunAnswer, type RunFor, stageFor } from '../../../shared/model/runwalk.ts';
+import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
+import {
+  RUN_ANSWERS,
+  RUN_FOR,
+  RUN_FOR_QUESTION,
+  type RunAnswer,
+  type RunFor,
+  stageFor,
+} from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
 import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
@@ -25,20 +32,13 @@ import { SPLITS } from '../../../shared/model/splits.ts';
 import { SplitPage } from './SplitPicker.tsx';
 import { GymDays } from './GymDays.tsx';
 import { DayChips } from '../../components/DayChips.tsx';
-import { ChoiceRows, OptionList, RadioGrid, RowBtn } from '../../components/ui.tsx';
-import { ChoiceField, TimeField, usePageSheet } from '../../components/pickers.tsx';
+import { ChoiceRows, OptionList, RowBtn } from '../../components/ui.tsx';
+import { TimeField, usePageSheet } from '../../components/pickers.tsx';
+import { ChevronRight } from '../../components/icons.tsx';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
-import { DN } from '../../../shared/model/dates.ts';
 import { ageNow } from '../../lib/born.ts';
 import { gatesNow } from '../../lib/health.ts';
 import * as HW from '../../lib/healthwords.ts';
-
-const CARDIO_ACTS: { v: Activity; l: string }[] = [
-  { v: 'run', l: 'Run' },
-  { v: 'cycle', l: 'Cycle' },
-  { v: 'swim', l: 'Swim' },
-  { v: 'row', l: 'Row' },
-];
 
 type Set = (d: F.ExDraft) => void;
 /**
@@ -61,33 +61,18 @@ export function ExerciseStep({
   if (page === 'ex-own') return <OwnWeek d={d} set={set} />;
   if (page === 'ex-what') return <WhatToPlan d={d} set={set} />;
   if (page.startsWith('gym-')) return <GymPage page={page as F.GymPage} d={d} set={set} advance={advance} />;
-  return <CardioPart d={d} set={set} />;
+  return <CardioPage page={page} d={d} set={set} advance={advance} />;
 }
 
 /** Health answers (20 Dec, Mockup 3): under a stop, the stop line and your own week only. */
 function OwnWeek({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
   const g = gatesNow(),
-    rn = F.setupNotes(d);
+    rn = F.setupNotes(F.exNow(d));
   return (
     <>
       <p className="callout m0">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p>
       <Grp title="Your own week" area="move">
-        <OwnCardioList
-          list={d.cardioList ?? []}
-          extra={d.cardioExtra ?? []}
-          set={(cardioList, cardioExtra, a, rf) =>
-            set({
-              ...d,
-              cardioList,
-              cardioExtra,
-              ...(a ? { cardioRun: a } : {}),
-              ...(rf ? { cardioRunFor: rf } : {}),
-            })
-          }
-          ans={d.cardioRun ?? null}
-          notes={rn.sessions}
-          setDraft={set}
-        />
+        <OwnCardioList d={d} set={set} notes={rn.sessions} />
       </Grp>
     </>
   );
@@ -218,10 +203,11 @@ const Q: Record<F.GymPage, string> = {
 /** "Which days, and what time?" (mockup 8): the split's days filled in, and the gym time when Your week is planned
  *  too (owner, 20 Dec: asked here, where the gym is; a session's length comes from the workouts). */
 function GymDaysPage({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
-  // C6: worked out on every look, so a fixed session placed later places the gym days again.
-  const pl = F.gymPlacement(d),
-    rn = F.setupNotes(d),
-    offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer),
+  // C6: worked out on every look, so a set session added later places the gym days again (the ways to fit them, when
+  // nothing does, are on Cardio's Your week, where the sessions are).
+  const n = F.exNow(d),
+    pl = F.gymPlacement(n),
+    rn = F.setupNotes(n),
     k = d.split === 'own' ? F.splitChoices(d)[0] : d.split;
   return (
     <>
@@ -230,25 +216,8 @@ function GymDaysPage({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
       ) : (
         <p className="m0 muted qlead">Tap a day to change it.</p>
       )}
-      {/* C6: nothing fits round a fixed long or hard session: the layouts as equal rows, none picked. */}
-      {offering && pl ? (
-        <div className="f gymoffers">
-          <p className="m0 muted">{pl.offerNote}</p>
-          <ChoiceRows label="Ways to fit your gym days">
-            {pl.offers.map((o) => (
-              <RowBtn
-                key={o.key}
-                title={o.title}
-                meta={o.line}
-                checked={d.gymOffer?.pick === o.key}
-                onClick={() => set(F.pickOffer(d, o))}
-              />
-            ))}
-          </ChoiceRows>
-        </div>
-      ) : null}
       <Grp>
-        {d.lifts && d.split && (!offering || d.gymOffer) ? (
+        {d.lifts && d.split ? (
           <GymDays
             label="Gym days"
             days={F.gymDaysOf(d)}
@@ -273,190 +242,205 @@ function GymDaysPage({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
   );
 }
 
-/** Cardio (running batch 1): your own week as a list of sessions, or a week suggested for you. */
-function CardioPart({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
-  const notes = F.suggestNotes(d),
-    // C12: the suggested week, read-only, once its questions are answered.
-    preview = F.suggestPreview(d),
-    // C13 (Fable's Q1): what doesn't fit, one line with one fix on the row it concerns; never a block on Next.
-    rn = F.setupNotes(d),
-    // C12 (Fable's M10): switching My own week to Suggest says what goes, before anything changes.
-    [asking, setAsking] = useState(false),
-    g = gatesNow();
+/* ---------- Cardio's pages (onboarding redesign, 20 Dec; Fable's review section 5, mockups 9 to 14) ---------- */
+const ACTS: { v: Activity | F.MoreAct; l: string }[] = [
+  { v: 'run', l: 'Run' },
+  { v: 'cycle', l: 'Cycle' },
+  { v: 'swim', l: 'Swim' },
+  { v: 'row', l: 'Row' },
+  { v: 'walk', l: 'Walk' },
+  { v: 'class', l: 'A class' },
+  { v: 'other', l: 'Something else' },
+];
+const isMore = (a: string): a is F.MoreAct => (F.MORE_ACTS as readonly string[]).includes(a);
+/** One of Cardio's pages. */
+function CardioPage({ page, d, set, advance }: { page: string; d: F.ExDraft; set: Set; advance: Set }): ReactNode {
+  if (page === 'cardio-acts') return <CardioActs d={d} set={set} />;
+  if (page === 'cardio-run') return <CardioRun d={d} set={set} advance={advance} />;
+  if (page === 'cardio-set') return <CardioSet d={d} set={set} advance={advance} />;
+  if (page === 'cardio-way') return <CardioWay d={d} set={set} advance={advance} />;
+  if (page === 'cardio-days') return <CardioDays d={d} set={set} />;
+  return <CardioWeek d={d} set={set} />;
+}
+
+/** "What cardio do you do, or want to do?" (mockup 9): pick any; no Run 6 to 12 weeks after the birth. */
+function CardioActs({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
+  const g = gatesNow(),
+    acts = d.cardioActs ?? [],
+    more = d.cardioMore ?? [];
   return (
     <>
-      <Grp title="Cardio" area="move">
-        {/* Running batch 1 (owner, 18 Dec): your own week as a list of sessions, or a week suggested for you. */}
-        <div className="f" data-q="cardio-way">
-          <span aria-hidden="true">How you’ll plan it</span>
-          <RadioGrid
-            describedBy={d.cardioWay ? undefined : 'fl-cardio-way'}
-            label="How you’ll plan it"
-            items={[
-              { v: 'own', l: 'My own week' },
-              { v: 'suggest', l: 'Suggest a week for me' },
-            ]}
-            value={d.cardioWay ?? null}
-            onPick={(v: 'own' | 'suggest') => {
-              if (v === 'suggest' && d.cardioWay === 'own' && F.switchLoses(d)) {
-                setAsking(true);
-                return;
+      <p className="m0 muted qlead">Pick any.</p>
+      <div className="chips tap" role="group" aria-labelledby="fl-q" data-q="cardio-acts">
+        {ACTS.filter((x) => !(g.noRun && x.v === 'run')).map((x) => {
+          const on = isMore(x.v) ? more.includes(x.v) : acts.includes(x.v);
+          return (
+            <button
+              key={x.v}
+              type="button"
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() =>
+                set(
+                  isMore(x.v)
+                    ? {
+                        ...d,
+                        cardioMore: F.MORE_ACTS.filter((m) => (m === x.v ? !on : more.includes(m))),
+                      }
+                    : { ...d, cardioActs: on ? acts.filter((a) => a !== x.v) : [...acts, x.v as Activity] },
+                )
               }
-              setAsking(false);
-              set({ ...d, cardioWay: v });
+            >
+              {on ? <span aria-hidden="true">✓ </span> : null}
+              {x.l}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** The running question on its own page (mockup 10), with its one follow-up for 30 minutes or more. */
+function CardioRun({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }): ReactNode {
+  const id = useId();
+  return (
+    <>
+      <div data-q="cardio-run">
+        <OptionList
+          items={RUN_ANSWERS}
+          value={d.cardioRun ?? null}
+          onPick={(v) => set({ ...d, cardioRun: v })}
+          onDone={(v) => advance({ ...d, cardioRun: v })}
+        />
+      </div>
+      {d.cardioRun === '30' ? (
+        <div className="f" data-q="cardio-run-for">
+          <span className="flab" id={id}>
+            {RUN_FOR_QUESTION}
+          </span>
+          <OptionList
+            labelledBy={id}
+            items={RUN_FOR}
+            value={d.cardioRunFor ?? null}
+            onPick={(v) => set({ ...d, cardioRunFor: v })}
+            onDone={(v) => advance({ ...d, cardioRunFor: v })}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** "Do you have sessions on set days?" (mockup 11): Yes opens the sheet, then the page lists them; a walk, a class or
+ *  something else picked is a set session to add. */
+function CardioSet({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }): ReactNode {
+  const [adding, setAdding] = useState(0),
+    n = F.sessionsIn(d),
+    listed = d.cardioSet === 'yes' || n > 0 || !!d.cardioMore?.length,
+    rn = F.setupNotes(F.exNow(d));
+  return (
+    <>
+      <p className="m0 muted qlead">A club night, a class, parkrun, five-a-side.</p>
+      {n || d.cardioMore?.length ? null : (
+        <div data-q="cardio-set">
+          <OptionList
+            items={[
+              { v: 'yes' as const, l: 'Yes, add them' },
+              { v: 'no' as const, l: 'No' },
+            ]}
+            value={d.cardioSet ?? null}
+            onPick={(v) => {
+              set({ ...d, cardioSet: v });
+              if (v === 'yes') setAdding((k) => k + 1);
+            }}
+            onDone={(v) => {
+              if (v === 'no') advance({ ...d, cardioSet: v });
             }}
           />
-          {d.cardioWay ? null : (
-            <small className="fhint" id="fl-cardio-way">
-              Pick one
-            </small>
-          )}
-          {asking && d.cardioWay === 'own' ? (
-            <div className="callout switchnote" role="group" aria-label="Switch to a suggested week">
-              {/* Review of C12–C16: heard as it appears, naming each thing that goes. */}
-              <p className="m0" role="status">
-                {F.switchNote(d)}
-              </p>
-              <div className="btns eq">
-                <button
-                  type="button"
-                  className="btn tonal sm"
-                  onClick={() => {
-                    setAsking(false);
-                    set({ ...d, cardioWay: 'suggest' });
-                  }}
-                >
-                  Switch
-                </button>
-                <button type="button" className="btn tonal sm" onClick={() => setAsking(false)}>
-                  Keep my own week
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
-        {d.cardioWay === 'own' ? (
-          <OwnCardioList
-            list={d.cardioList ?? []}
-            extra={d.cardioExtra ?? []}
-            set={(cardioList, cardioExtra, a, rf) =>
-              set({
-                ...d,
-                cardioList,
-                cardioExtra,
-                ...(a ? { cardioRun: a } : {}),
-                ...(rf ? { cardioRunFor: rf } : {}),
-              })
-            }
-            ans={d.cardioRun ?? null}
-            notes={rn.sessions}
-            setDraft={set}
-          />
-        ) : d.cardioWay === 'suggest' ? (
-          <>
-            <div className="f" data-q="cardio-acts">
-              <span className="flab" id="fl-cardio-acts">
-                Which? (pick any)
-              </span>
-              <div className="chips tap" role="group" aria-labelledby="fl-cardio-acts">
-                {CARDIO_ACTS.filter((x) => !(g.noRun && x.v === 'run')).map((x) => {
-                  const on = !!d.cardioActs?.includes(x.v);
-                  return (
-                    <button
-                      key={x.v}
-                      type="button"
-                      className={`chip${on ? ' on' : ''}`}
-                      aria-pressed={on}
-                      onClick={() =>
-                        set({
-                          ...d,
-                          cardioActs: on
-                            ? (d.cardioActs ?? []).filter((a) => a !== x.v)
-                            : [...(d.cardioActs ?? []), x.v],
-                        })
-                      }
-                    >
-                      {x.l}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            {/* C9: the running question, when Run is picked (Fable's finding 3). */}
-            {d.cardioActs?.includes('run') ? (
-              <RunQuestion
-                rows
-                ans={d.cardioRun ?? null}
-                setAns={(a) => set({ ...d, cardioRun: a })}
-                rf={d.cardioRunFor ?? null}
-                setRf={(v) => set({ ...d, cardioRunFor: v })}
-              />
-            ) : null}
-            {/* C10 (Fable's D7, M4): the days suggestions can use, all on; a fixed session's day stays on. */}
-            <TrainDays d={d} set={set} />
-            {/* C10 (Fable's D6): fixed sessions, placed first and counted (carried across from My own week). */}
-            <div className="f">
-              <span className="flab">Fixed sessions</span>
-            </div>
-            <OwnCardioList
-              list={d.cardioList ?? []}
-              extra={d.cardioExtra ?? []}
-              suggest
-              set={(cardioList, cardioExtra) => set({ ...d, cardioList, cardioExtra })}
-              notes={rn.sessions}
-              setDraft={set}
-            />
-            <ChoiceField
-              label="Sessions a week"
-              items={nums(
-                F.suggestFixed(d).length > 6 ? [1, 2, 3, 4, 5, 6, F.suggestFixed(d).length] : [1, 2, 3, 4, 5, 6],
-              )}
-              value={notes.shown ? String(notes.shown) : ''}
-              {...(notes.sub ? { sub: notes.sub } : {})}
-              onChange={(v) => set({ ...d, cardioPer: Math.min(6, Number(v)) })}
-            />
-            <RowNote n={rn.perWeek} set={set} />
-            {/* C11 (Fable's D8): each activity's usual session, by time or distance, in place of one length. */}
-            {(d.cardioActs ?? []).filter(isSport).map((a) => (
-              <ChoiceField
-                key={a}
-                label={F.usualLabel(a)}
-                items={F.usualChoices(a, d.cardioUsual?.[a])}
-                value={F.usualValue(d.cardioUsual?.[a])}
-                onChange={(v) => set({ ...d, cardioUsual: { ...(d.cardioUsual ?? {}), [a]: F.usualFrom(v) } })}
-              />
-            ))}
-            {/* C11 (R3): the suggested week's totals, one line per activity, never added across them. */}
-            {notes.totals.length ? (
-              <div className="f">
-                <span className="flab">
-                  Each week
-                  {notes.totals.map((x) => (
-                    <small key={x} className="fsub">
-                      {x}
-                    </small>
-                  ))}
-                </span>
-              </div>
-            ) : null}
-          </>
-        ) : null}
+      )}
+      {listed ? (
+        <>
+          <h2 className="over">Your set sessions</h2>
+          <OwnCardioList d={d} set={set} notes={rn.sessions} addNow={adding} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** "Shall Slancio suggest the rest of your week?" (mockup 13): in place of the fork. Just my own with nothing added
+ *  asks for a session here. */
+function CardioWay({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }): ReactNode {
+  const line = F.setLine(d),
+    rn = F.setupNotes(F.exNow(d));
+  return (
+    <>
+      {line ? <p className="m0 muted qlead">{line}</p> : null}
+      <div data-q="cardio-way">
+        <OptionList
+          items={[
+            { v: 'suggest' as const, l: 'Suggest sessions' },
+            { v: 'own' as const, l: 'Just my own' },
+          ]}
+          value={d.cardioWay ?? null}
+          onPick={(v) => set({ ...d, cardioWay: v })}
+          onDone={(v) => advance({ ...d, cardioWay: v })}
+        />
+      </div>
+      {d.cardioWay === 'own' && !F.sessionsIn(d) ? <OwnCardioList d={d} set={set} notes={rn.sessions} /> : null}
+    </>
+  );
+}
+
+/** "Your days and sessions" (mockup 13): the days you can train, sessions a week with the agreed line, and each
+ *  activity's usual session (no suggested length: owner, 20 Dec). */
+function CardioDays({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
+  const id = useId(),
+    notes = F.suggestNotes(d),
+    ladder = !!d.cardioRun && stageFor(d.cardioRun) != null,
+    many = F.suggestFixed(d).length;
+  return (
+    <>
+      <Grp>
+        {/* C10 (Fable's D7, M4): the days suggestions can use, all on; a fixed session's day stays on. */}
+        <TrainDays d={d} set={set} />
       </Grp>
-      {d.cardioWay === 'suggest' && preview ? (
-        <Grp title="Suggested week">
-          {/* C12 (Fable's Q2): read-only, changed by changing the answers above; "Edit as my own week" makes it a list. */}
-          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-          <ul className="prevwk" role="list">
-            {preview.map((r) => (
-              <li key={r.day}>
-                <b>{DN[r.day]}</b>
-                <span>{r.items.length ? r.items.join(', ') : 'Rest'}</span>
-              </li>
+      <Grp>
+        <div className="f" data-q="cardio-per">
+          <span className="flab" id={`${id}p`}>
+            Sessions a week
+          </span>
+          <OptionList
+            chips
+            labelledBy={`${id}p`}
+            items={(many > 6 ? [1, 2, 3, 4, 5, 6, many] : [1, 2, 3, 4, 5, 6]).map((v) => ({ v, l: String(v) }))}
+            value={notes.shown}
+            onPick={(v) => set({ ...d, cardioPer: Math.min(6, v) })}
+          />
+          {notes.sub ? <small className="fhint">{notes.sub}</small> : null}
+        </div>
+      </Grp>
+      {(d.cardioActs ?? []).filter(isSport).some((a) => !(a === 'run' && ladder)) ? (
+        <Grp>
+          {(d.cardioActs ?? [])
+            .filter(isSport)
+            .filter((a) => !(a === 'run' && ladder))
+            .map((a) => (
+              <div key={a} className="f" data-q={`usual-${a}`}>
+                <span className="flab" id={`${id}${a}`}>
+                  {F.usualLabel(a)}
+                </span>
+                <OptionList
+                  chips
+                  labelledBy={`${id}${a}`}
+                  items={F.usualChoices(a, d.cardioUsual?.[a])}
+                  value={F.usualValue(d.cardioUsual?.[a]) || null}
+                  onPick={(v) => set({ ...d, cardioUsual: { ...(d.cardioUsual ?? {}), [a]: F.usualFrom(v) } })}
+                />
+              </div>
             ))}
-          </ul>
-          <button type="button" className="btn text sm prevedit" onClick={() => set(F.editAsOwn(d))}>
-            Edit as my own week
-          </button>
         </Grp>
       ) : null}
     </>
@@ -464,47 +448,155 @@ function CardioPart({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
 }
 
 /**
- * Your own cardio week in set-up (running batch 1): each session a row ("Run 10 km", "Saturday · keep the same") that
- * opens the session editor, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides
- * (C8: on several days or every day, outside the seven).
+ * "Your week" (mockup 14), Cardio's last page: Monday to Sunday with each day's gym and cardio, the notes by the day
+ * they concern (each with its fix), what doesn't fit the gym days and the ways to fit them, and the week's totals.
+ * Tapping a day changes it: your own week opens its session (or adds one that day); a suggested week asks first, then
+ * becomes your own. "Looks right" saves.
  */
-function OwnCardioList({
-  list,
-  extra,
-  set,
-  ans,
-  suggest = false,
-  notes = {},
-  setDraft,
-}: {
-  list: CardioSession[];
-  /** C13: a note on a session's row, with its fix (a whole draft). */
-  notes?: Record<string, F.RowNote>;
-  setDraft?: (d: F.ExDraft) => void;
-  extra: CardioExtra[];
-  /** C10: Suggest a week's fixed sessions: set days only (an any-day or run/walk one from My own week isn't shown). */
-  suggest?: boolean;
-  /** The list and the walks and Others, with the starting question's answers when they were given just now. */
-  set: (l: CardioSession[], x: CardioExtra[], ans?: RunAnswer, rf?: RunFor) => void;
-  ans?: RunAnswer | null;
-}): ReactNode {
+function CardioWeek({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
+  const n = F.exNow(d),
+    rows = F.weekPreview(d),
+    rn = F.setupNotes(n),
+    pl = F.gymPlacement(n),
+    offering = !!pl?.offers.length && ((!pl.fits && !d.gymDays) || !!d.gymOffer),
+    totals = F.weekTotals(d),
+    sheet = useSessionSheet(d, set),
+    [ask, setAsk] = useState<number | null>(null),
+    [then, setThen] = useState<number | null>(null),
+    // Each listed session's note, by its day.
+    byDay = new Map<number, F.RowNote[]>();
+  for (const [sid, note] of Object.entries(rn.sessions)) {
+    const day =
+      d.cardioList?.find((x) => x.id === sid)?.day ?? d.cardioExtra?.find((x) => x.id === sid)?.days[0] ?? null;
+    if (day != null) byDay.set(day, [...(byDay.get(day) ?? []), note]);
+  }
+  // A suggested week just made your own: open the day that was tapped.
+  useEffect(() => {
+    if (then != null && n.cardioWay === 'own') {
+      sheet.openDay(then);
+      setThen(null);
+    }
+  }, [then, n.cardioWay, sheet]);
+  const tapDay = (day: number): void => {
+    if (n.cardioWay === 'suggest') setAsk(day);
+    else sheet.openDay(day);
+  };
+  return (
+    <>
+      <p className="m0 muted qlead">Tap a day to change it.</p>
+      {pl?.reason ? <p className="m0 muted">{pl.reason}</p> : null}
+      {/* C6: nothing fits round a fixed long or hard session: the layouts as equal rows, none picked. */}
+      {offering && pl ? (
+        <div className="f gymoffers">
+          <p className="m0 muted">{pl.offerNote}</p>
+          <ChoiceRows label="Ways to fit your gym days">
+            {pl.offers.map((o) => (
+              <RowBtn
+                key={o.key}
+                title={o.title}
+                meta={o.line}
+                checked={d.gymOffer?.pick === o.key}
+                onClick={() => set(F.pickOffer(d, o))}
+              />
+            ))}
+          </ChoiceRows>
+        </div>
+      ) : null}
+      <RowNote n={rn.gym} set={set} />
+      {ask != null ? (
+        <div className="callout" role="group" aria-label="Change a day">
+          <p className="m0" role="status">
+            To change {dayFull(ask)}, Slancio stops suggesting and the week becomes your own.
+          </p>
+          <div className="btns eq">
+            <button
+              type="button"
+              className="btn tonal sm"
+              onClick={() => {
+                setAsk(null);
+                set(F.editAsOwn(d));
+                setThen(ask);
+              }}
+            >
+              Edit as my own week
+            </button>
+            <button type="button" className="btn tonal sm" onClick={() => setAsk(null)}>
+              Keep the suggestion
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="list group wkrows" role="list">
+        {rows.map((r) => (
+          <li key={r.day} className={byDay.has(r.day) ? 'hasnote' : undefined}>
+            <button type="button" className="row rowb" aria-haspopup="dialog" onClick={() => tapDay(r.day)}>
+              <span className="lbl">
+                <b>{DN[r.day]}</b>
+                <span>{r.items.length ? r.items.join(' · ') : 'Rest'}</span>
+              </span>
+              <ChevronRight />
+            </button>
+            {(byDay.get(r.day) ?? []).map((x) => (
+              <RowNote key={x.text} n={x} set={set} />
+            ))}
+          </li>
+        ))}
+      </ul>
+      {totals.length ? (
+        <p className="m0 muted">
+          Each week:{' '}
+          {totals.map((x, i) => (
+            <span key={x}>
+              {i ? ', ' : ''}
+              {x}
+            </span>
+          ))}
+        </p>
+      ) : null}
+      <RowNote n={rn.perWeek} set={set} />
+    </>
+  );
+}
+
+/**
+ * The session sheet in set-up (running batch 1; the lighter sheet, 20 Dec): add or change a set-day session, a walk or
+ * something else, and with it the running question's answers when they were given there. `openDay` opens a day's
+ * session, or adds one on that day.
+ */
+function useSessionSheet(
+  d: F.ExDraft,
+  set: Set,
+): { open: (k: 'f' | 'x', i: number) => void; openDay: (day: number) => void } {
   const id = useId(),
+    list = d.cardioList ?? [],
+    extra = d.cardioExtra ?? [],
+    ans = d.cardioRun ?? null,
     // What's open: a fixed session (f) or a walk or Other (x) by its place, or a new one (at the end).
-    [at, setAt] = useState<{ k: 'f' | 'x'; i: number }>({ k: 'f', i: -1 }),
+    [at, setAt] = useState<{ k: 'f' | 'x'; i: number; day?: number }>({ k: 'f', i: -1 }),
     [opened, setOpened] = useState(0),
     pick = useRef<SessionPick>(() => ({ ok: false, problem: '' })),
     cur = at.k === 'f' && at.i >= 0 ? list[at.i] : undefined,
     curX = at.k === 'x' ? extra[at.i] : undefined,
-    taken = new Set(list.filter((x, i) => !(at.k === 'f' && i === at.i) && !x.any).map((x) => x.day));
+    taken = new Set(list.filter((x, i) => !(at.k === 'f' && i === at.i) && !x.any).map((x) => x.day)),
+    put = (l: CardioSession[], x: CardioExtra[], a?: RunAnswer, rf?: RunFor): void =>
+      set({
+        ...d,
+        cardioList: l,
+        cardioExtra: x,
+        ...(a ? { cardioRun: a } : {}),
+        ...(rf ? { cardioRunFor: rf } : {}),
+      });
   usePageSheet(id, {
     title: cur ? ownTitle(cur) : curX ? extraTitle(curX) : 'Add a session',
     body: (
       <SessionEditor
         key={opened}
+        light
         start={cur}
         {...(curX ? { startExtra: curX } : {})}
+        {...(at.day != null && !cur && !curX ? { day: at.day } : {})}
         extras={list.length < 7 || extra.length < MAX_EXTRA_SESSIONS || !!curX}
-        fixedOnly={suggest}
         taken={taken}
         pick={pick}
         run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null, noRun: !!gatesNow().noRun }}
@@ -522,7 +614,7 @@ function OwnCardioList({
           fail(r.reason === 'too-many' ? 'Up to ten walks and others.' : 'Check the session.');
           return;
         }
-        set(list, r.plan.extra ?? []);
+        put(list, r.plan.extra ?? []);
         closeSheet();
         return;
       }
@@ -543,7 +635,7 @@ function OwnCardioList({
       if (!made) return;
       if (cur) next[at.i] = made;
       else next.push(made);
-      set(next, extra, got.ans, got.rf);
+      put(next, extra, got.ans, got.rf);
       closeSheet();
     },
     setLabel: cur || curX ? 'Done' : 'Add',
@@ -551,72 +643,92 @@ function OwnCardioList({
   useEffect(() => {
     if (opened) openSheet({ k: 'pick', id });
   }, [opened, id]);
-  const open = (k: 'f' | 'x', i: number): void => {
-    setAt({ k, i });
-    setOpened((n) => n + 1);
+  const open = (k: 'f' | 'x', i: number, day?: number): void => {
+    setAt({ k, i, ...(day != null ? { day } : {}) });
+    setOpened((x) => x + 1);
   };
-  const any = list.length + extra.length;
+  return {
+    open,
+    openDay: (day) => {
+      const f = list.findIndex((x) => x.day === day && !x.any),
+        x = extra.findIndex((e) => e.days.includes(day) && e.act === 'other');
+      if (f >= 0) open('f', f);
+      else if (x >= 0) open('x', x);
+      else open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length, day);
+    },
+  };
+}
+
+/**
+ * Your own cardio week in set-up (running batch 1): each session a row ("Run 10 km", "Saturday · keep the same") that
+ * opens the session sheet, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides (C8:
+ * on several days or every day, outside the seven). `addNow` opens the sheet for a new one each time it goes up.
+ */
+function OwnCardioList({
+  d,
+  set,
+  notes = {},
+  addNow = 0,
+}: {
+  d: F.ExDraft;
+  set: Set;
+  /** C13: a note on a session's row, with its fix (a whole draft). */
+  notes?: Record<string, F.RowNote>;
+  addNow?: number;
+}): ReactNode {
+  const list = d.cardioList ?? [],
+    extra = d.cardioExtra ?? [],
+    sheet = useSessionSheet(d, set),
+    any = list.length + extra.length;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opened once each time it goes up, not on each redraw
+  useEffect(() => {
+    if (addNow) sheet.open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length);
+  }, [addNow]);
+  const row = (key: string, title: string, meta: string, open: () => void, remove: () => void, said?: F.RowNote) => (
+    <div key={key} className={`row subjrow${said ? ' hasnote' : ''}`}>
+      <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={open}>
+        <span className="lbl">
+          <span className="what">{title}</span>
+          <small>{meta}</small>
+        </span>
+      </button>
+      <button type="button" className="iconbtn x" aria-label={`Remove ${title}`} onClick={remove}>
+        ×
+      </button>
+      {said ? <RowNote n={said} set={set} /> : null}
+    </div>
+  );
   return (
     <div className="list group" data-q="cardio-list">
       {list.map((x, i) =>
-        suggest && (x.any || x.rw) ? null : (
-          <div key={x.id} className={`row subjrow${notes[x.id] ? ' hasnote' : ''}`}>
-            <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('f', i)}>
-              <span className="lbl">
-                <span className="what">{ownTitle(x)}</span>
-                <small>{ownMeta(x)}</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="iconbtn x"
-              aria-label={`Remove ${ownTitle(x)}`}
-              onClick={() =>
-                set(
-                  list.filter((_, j) => j !== i),
-                  extra,
-                )
-              }
-            >
-              ×
-            </button>
-            {notes[x.id] && setDraft ? <RowNote n={notes[x.id] ?? null} set={setDraft} /> : null}
-          </div>
+        row(
+          x.id,
+          ownTitle(x),
+          ownMeta(x),
+          () => sheet.open('f', i),
+          () => set({ ...d, cardioList: list.filter((_, j) => j !== i) }),
+          notes[x.id],
         ),
       )}
-      {extra.map((x, i) => (
-        <div key={x.id} className={`row subjrow${notes[x.id] ? ' hasnote' : ''}`}>
-          <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open('x', i)}>
-            <span className="lbl">
-              <span className="what">{extraTitle(x)}</span>
-              <small>{extraMeta(x)}</small>
-            </span>
-          </button>
-          <button
-            type="button"
-            className="iconbtn x"
-            aria-label={`Remove ${extraTitle(x)}`}
-            onClick={() =>
-              set(
-                list,
-                extra.filter((_, j) => j !== i),
-              )
-            }
-          >
-            ×
-          </button>
-          {notes[x.id] && setDraft ? <RowNote n={notes[x.id] ?? null} set={setDraft} /> : null}
-        </div>
-      ))}
+      {extra.map((x, i) =>
+        row(
+          x.id,
+          extraTitle(x),
+          extraMeta(x),
+          () => sheet.open('x', i),
+          () => set({ ...d, cardioExtra: extra.filter((_, j) => j !== i) }),
+          notes[x.id],
+        ),
+      )}
       {list.length < 7 || extra.length < MAX_EXTRA_SESSIONS ? (
         <button
           type="button"
           className="row rowb subjadd"
           aria-haspopup="dialog"
-          onClick={() => open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length)}
+          onClick={() => sheet.open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length)}
         >
           <span className="lbl">
-            <span className="what accent">+ {any ? 'Add another session' : 'Add a session'}</span>
+            <span className="what accent">+ {any ? 'Add another' : 'Add a session'}</span>
           </span>
         </button>
       ) : null}

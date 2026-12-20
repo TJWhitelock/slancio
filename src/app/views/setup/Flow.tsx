@@ -49,8 +49,11 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       setTries((n) => n + 1);
       setSaid(g);
     },
-    // A one-question page answered: on to the next page, from the new answers.
-    advance = (n: typeof d): void => tap(F.nextFrom(area, n));
+    // A one-question page answered: on to the next page, from the new answers (unless the answer opened a follow-up
+    // on the page: then it stays, with Next).
+    advance = (n: typeof d): void => {
+      if (!page?.follow?.(n as never)) tap(F.nextFrom(area, n));
+    };
   useEffect(() => F.pinPage(area, key), [area, key]);
   return (
     <PageFrame
@@ -76,11 +79,17 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       tries={tries}
       noNext={page?.kind === 'one' && gaps.length > 0 && !page.follow?.(d as never)}
       next={() => tap(F.nextFrom(area, d))}
+      nextLabel={page?.next}
       saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
       foot={
         F.canDrop() && at === 0 ? (
           <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
             Don’t plan {NAME[area]}
+          </button>
+        ) : key === 'cardio-week' ? (
+          // Your week (Fable's review section 5, page 6): back to Cardio's first page, the answers kept.
+          <button type="button" className="btn text sm self-center" onClick={() => F.goPage(area, 'cardio-acts')}>
+            Change my answers
           </button>
         ) : null
       }

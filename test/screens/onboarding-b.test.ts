@@ -12,6 +12,7 @@ import { areaGaps, pagesOf, problemOf } from '../../src/app/lib/pages.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { saveHealth } from '../../src/app/lib/health.ts';
 import { useDocs as docs } from '../fixtures.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 
 type Mod = Record<string, unknown>;
 const M: Record<string, Mod> = {};
@@ -167,5 +168,158 @@ describe('6: the gym, a page a question', () => {
     expect(src('app/views/setup/WeekStep.tsx')).not.toMatch(/Session length|GymDays|Gym time/);
     expect(src('app/views/setup/ExerciseStep.tsx')).toContain('<OptionList');
     expect(src('app/views/setup/ExerciseStep.tsx')).not.toContain('<ChoiceField\n            label="Workouts a week"');
+  });
+});
+
+describe('7: Cardio, short pages', () => {
+  beforeEach(() => fresh({ exercise: true, study: false, diet: false, planner: false }));
+  const cardio = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({ ...F.exDraft(), cardio: 'yes', ...p });
+  const FOOTBALL = { id: 'e1', act: 'other' as const, name: 'Football', type: 'tempo' as const, days: [4] };
+  const WALKS = { id: 'e2', act: 'walk' as const, type: 'easy' as const, days: [0, 1, 2, 3, 4, 5, 6] };
+  const keys = (d: F.ExDraft) => pagesOf('exercise', d).map((p) => p.key);
+  it('the pages: what you do, the running question, set days, suggest the rest, days and sessions, your week', () => {
+    expect(F.exDraft()).toMatchObject({ cardioMore: [], cardioSet: null });
+    expect(keys(cardio())).toEqual(['ex-what', 'cardio-acts', 'cardio-set', 'cardio-week']);
+    expect(keys(cardio({ cardioActs: ['run', 'cycle'] }))).toEqual([
+      'ex-what',
+      'cardio-acts',
+      'cardio-run',
+      'cardio-set',
+      'cardio-way',
+      'cardio-week',
+    ]);
+    expect(keys(cardio({ cardioActs: ['cycle'], cardioWay: 'suggest' }))).toEqual([
+      'ex-what',
+      'cardio-acts',
+      'cardio-set',
+      'cardio-way',
+      'cardio-days',
+      'cardio-week',
+    ]);
+    // Walk, a class or something else alone: nothing to suggest.
+    expect(keys(cardio({ cardioMore: ['walk'] }))).not.toContain('cardio-way');
+  });
+  it('what each page is missing', () => {
+    const gaps = (d: F.ExDraft) => areaGaps('exercise', d).map((g) => g.problem);
+    expect(gaps(cardio())).toEqual([
+      'Choose at least one kind of cardio',
+      'Choose whether you have sessions on set days',
+    ]);
+    expect(gaps(cardio({ cardioMore: ['walk'] }))).toEqual(['Add your walk']);
+    expect(gaps(cardio({ cardioMore: ['walk'], cardioExtra: [WALKS] }))).toEqual([]);
+    expect(gaps(cardio({ cardioActs: ['cycle'], cardioSet: 'no', cardioWay: 'own' }))).toEqual([
+      'Add a session, or let Slancio suggest',
+    ]);
+    expect(gaps(cardio({ cardioActs: ['cycle'], cardioSet: 'no', cardioWay: 'suggest' }))).toEqual([
+      'Choose cardio sessions a week',
+      'Choose how long a ride usually is',
+    ]);
+  });
+  it('a walk alone is your own week; saved, it comes back the same, and passing back saves nothing', () => {
+    const d = cardio({ cardioMore: ['walk', 'other'], cardioExtra: [WALKS, FOOTBALL] });
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const c = exerciseOf(cfg()).plan?.cardio;
+    expect(c?.own).toBe(true);
+    expect(c?.extra?.map((x) => x.act)).toEqual(['walk', 'other']);
+    F._resetFlowForTest();
+    const back = F.draftOf('exercise');
+    expect(back).toMatchObject({ cardioMore: ['walk', 'other'], cardioSet: 'yes', cardioWay: 'own' });
+    expect(areaGaps('exercise', back)).toEqual([]);
+    const before = JSON.stringify(cfg().exercise);
+    expect(F.saveArea('exercise', back)).toBeNull();
+    expect(JSON.stringify(cfg().exercise)).toBe(before);
+  });
+  it('the week, for either way: each day’s gym and cardio', () => {
+    const own = F.weekPreview(cardio({ cardioMore: ['other'], cardioSet: 'yes', cardioExtra: [FOOTBALL] }));
+    expect(own.map((r) => r.day)).toEqual([1, 2, 3, 4, 5, 6, 0]);
+    expect(own.find((r) => r.day === 4)?.items).toEqual(['Football']);
+    const sug = F.weekPreview(
+      cardio({
+        cardioActs: ['cycle'],
+        cardioSet: 'no',
+        cardioWay: 'suggest',
+        cardioPer: 2,
+        cardioUsual: { cycle: { mins: 45 } },
+      }),
+    );
+    // The same week the plan saves (the suggested one, built by weekPlan): two rides.
+    expect(sug.flatMap((r) => r.items).filter((x) => /ride/i.test(x))).toHaveLength(2);
+  });
+  it('the session editor in set-up: day letters, how hard, More closed (a tick, kept the same); the plan’s own is as it was', () => {
+    const h = renderToStaticMarkup(
+      el('components/sheets/cardio.tsx', 'SessionEditor', {
+        light: true,
+        taken: new Set(),
+        extras: true,
+        pick: { current: () => ({ ok: false, problem: '' }) },
+      }),
+    );
+    expect([...h.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1]).slice(0, 7)).toEqual([
+      'Run',
+      'Cycle',
+      'Swim',
+      'Row',
+      'A class',
+      'Walk',
+      'Something else',
+    ]);
+    expect(h).not.toContain('Any day');
+    expect(h).not.toContain('How it’s measured');
+    expect(h).toContain('aria-expanded="false">More');
+    expect(h).toContain('Left closed: a tick when it’s done, kept the same each week.');
+    // A run kept the same with no amount: More stays closed, and saves a tick, kept the same.
+    const pick = { current: (() => ({ ok: false, problem: '' })) as () => unknown };
+    renderToStaticMarkup(
+      el('components/sheets/cardio.tsx', 'SessionEditor', {
+        light: true,
+        taken: new Set(),
+        pick,
+        run: { ans: '30', onLadder: false },
+        start: { id: 'c1', day: 6, act: 'run', type: 'easy', keep: true },
+      }),
+    );
+    expect(pick.current()).toEqual({ ok: true, s: { id: 'c1', day: 6, act: 'run', type: 'easy', keep: true } });
+    const full = renderToStaticMarkup(
+      el('components/sheets/cardio.tsx', 'SessionEditor', {
+        taken: new Set(),
+        extras: true,
+        pick: { current: () => ({ ok: false, problem: '' }) },
+      }),
+    );
+    expect(full).toContain('Any day');
+    expect(full).toContain('How it’s measured');
+    expect(full).toContain('Running');
+  });
+  it('the pages on screen: the running question, set sessions, suggest the rest, the week with Looks right', () => {
+    F.flowView();
+    const run = at('exercise', 'cardio-run', cardio({ cardioActs: ['run'], cardioRun: '30' }));
+    expect(run).toContain(
+      'id="fl-q" class="qh" tabindex="-1" aria-describedby="fl-prog">How long can you run without stopping, at a pace where you could chat?',
+    );
+    expect(run).toContain('<p id="fl-prog" class="stepline">Cardio · 2 of 5</p>');
+    expect(run).toContain('Running regularly for');
+    expect(run).toContain('1 left: Running regularly for');
+    const set = at('exercise', 'cardio-set', cardio({ cardioMore: ['other'], cardioExtra: [FOOTBALL] }));
+    expect(set).toContain('A club night, a class, parkrun, five-a-side.');
+    expect(set).toContain('Your set sessions');
+    expect(set).toContain('+ Add another');
+    const way = at(
+      'exercise',
+      'cardio-way',
+      cardio({ cardioActs: ['cycle'], cardioSet: 'yes', cardioExtra: [FOOTBALL] }),
+    );
+    expect(way).toContain('Shall Slancio suggest the rest of your week?');
+    expect(way).toContain('You have 1 set session: Football on Thursday.');
+    expect(way).toMatch(/>Suggest sessions</);
+    expect(way).toMatch(/>Just my own</);
+    const week = at(
+      'exercise',
+      'cardio-week',
+      cardio({ cardioMore: ['other'], cardioSet: 'yes', cardioExtra: [FOOTBALL] }),
+    );
+    expect(week).toContain('Tap a day to change it.');
+    expect(week).toMatch(/>Looks right<\/button>/);
+    expect(week).toContain('Change my answers');
+    expect(week).toMatch(/Thu.*Football/);
   });
 });
