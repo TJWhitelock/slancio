@@ -15,8 +15,10 @@ export function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => 
         <TimeField label="Go to bed" value={d.bed} onChange={(v) => set({ ...d, bed: v })} />
       </Grp>
       <Grp title="Work">
+        {/* Yes or No as chips (Fable's review S2): an empty grey segmented control read as switched off. */}
         <Seg
           label="Do you work set hours?"
+          wrap
           items={[
             { v: 'yes', l: 'Yes' },
             { v: 'no', l: 'No' },

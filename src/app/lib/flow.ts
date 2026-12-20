@@ -771,16 +771,19 @@ function savedDraft(k: SetupArea): AnyDraft {
       }),
       gone: [],
     };
-  const work = workNow(c);
+  // The times as the week has them (answersNow gives a new plan's starting ones, so reopening Your week showed 07:00
+  // and 22:30 rather than the person's own, and Next then wrote them over the week).
+  const work = workNow(c),
+    pf = plannerFrom(c.schedule);
   return {
     ...weekDraft(),
-    wake: a.wake,
-    bed: a.bed,
+    wake: pf.wake,
+    bed: pf.bed,
     works: (cleanWork(work)?.week ?? []).some(Boolean) || work.mode !== 'same',
     work,
-    gymDays: splitGymDays().length ? splitGymDays() : [...a.gymDays],
-    gymTime: a.gymWeekday,
-    gymMins: a.gymMins || null,
+    gymDays: splitGymDays().length ? splitGymDays() : [...pf.gymDays],
+    gymTime: plannedGymTime(),
+    gymMins: plannedGymTime() ? pf.gymMins : null,
   };
 }
 const blankDraft = (k: SetupArea): AnyDraft =>

@@ -12,6 +12,8 @@ import { fullName } from '../../src/app/lib/areas.ts';
 import { aboutProgress } from '../../src/app/lib/pages.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { socialName } from '../../src/shared/social.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { useDocs } from '../fixtures.ts';
 
 type Mod = Record<string, unknown>;
 const M: Record<string, Mod> = {};
@@ -131,5 +133,65 @@ describe('9: About you in two pages', () => {
   });
   it('the signed-in line wraps at 320px', () => {
     expect(src('app/styles.css')).toContain('.signedin small{max-width:100%;text-align:center;overflow-wrap:anywhere}');
+  });
+});
+
+describe('10: Your week', () => {
+  const ALL = { exercise: true, study: false, diet: false, planner: true };
+  async function fresh(areas = ALL): Promise<void> {
+    useDocs();
+    F._resetFlowForTest();
+    expect(
+      await finishFirstRun(run({ handle: '', areas }), false, {
+        saveProfile: async () => true as const,
+        savePic: async () => true as const,
+        makePic: async () => null,
+      }),
+    ).toBe(true);
+    F.skipHealth();
+  }
+  const gym = (gymTime: string): F.ExDraft => {
+    const d = {
+      ...F.exDraft(),
+      gym: true,
+      place: 'gym' as const,
+      equip: 'mix' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+      lifts: 3,
+    };
+    return { ...d, split: F.suggested(d), gymTime };
+  };
+  beforeEach(() => fresh());
+  it('"Do you work set hours?" is Yes or No as chips', () => {
+    F.keepDraft('planner', F.weekDraft());
+    const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'planner' }));
+    expect(h).toMatch(
+      /<div class="chips" role="radiogroup" aria-label="Do you work set hours\?"><button type="button" role="radio" aria-checked="false" class="chip" tabindex="0">Yes<\/button><button type="button" role="radio" aria-checked="false" class="chip" tabindex="-1">No<\/button>/,
+    );
+    expect(h).not.toContain('class="seg');
+  });
+  it('opened again (from the last look, after a reload): the person’s own wake-up, bedtime and gym time', () => {
+    expect(F.saveArea('exercise', gym('07:15'))).toBeNull();
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:30', bed: '23:15', works: false })).toBeNull();
+    const gymAt = (): string[] =>
+      Object.values(cfg().schedule)
+        .flat()
+        .filter((b) => b.kind === 'gym')
+        .map((b) => b.s);
+    expect(new Set(gymAt())).toEqual(new Set(['07:15']));
+    // A reload: nothing in memory, the plan as saved.
+    F._resetFlowForTest();
+    F.openArea('planner');
+    const d = F.draftOf('planner');
+    expect([d.wake, d.bed, d.gymTime]).toEqual(['06:30', '23:15', '07:15']);
+    expect(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'planner' }))).toMatch(
+      /Wake up[\s\S]*06:30[\s\S]*Go to bed[\s\S]*23:15/,
+    );
+    // A change to the bedtime keeps the rest as it was: the gym stays at 07:15, waking at 06:30.
+    expect(F.saveArea('planner', { ...d, bed: '23:00' })).toBeNull();
+    expect(new Set(gymAt())).toEqual(new Set(['07:15']));
+    F._resetFlowForTest();
+    expect([F.draftOf('planner').wake, F.draftOf('planner').bed]).toEqual(['06:30', '23:00']);
   });
 });
