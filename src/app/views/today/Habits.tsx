@@ -7,7 +7,7 @@ import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { planOn, shownHabit } from '../../lib/dated.ts';
-import { goalText, habitDone, habitWeek } from '../../lib/habits.ts';
+import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { At, SaveOnLeave, TickBox, TickRow } from '../../components/ui.tsx';
@@ -74,10 +74,14 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         label={shownLabel(h.label)}
         sub={[h.sub, week].filter(Boolean).join('. ')}
         at={at}
-        // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; a tap still ticks it.
-        {...(h.routine
-          ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${shownLabel(h.label)}` }
-          : {})}
+        // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; batch B: Meditate's techniques. A tap still
+        // ticks it.
+        // Meditate's menu holds its techniques and "Not for me right now" (Q8, review).
+        {...(routineOf(h) === 'meditate'
+          ? { onMenu: () => openSheet({ k: 'habitMenu', habit: k }) }
+          : routineOf(h)
+            ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${shownLabel(h.label)}` }
+            : {})}
       />
     );
   // Counted or timed: a number box, done once the day's goal is reached.

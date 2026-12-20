@@ -69,8 +69,9 @@ export interface Habit {
   goal?: number;
   /** Habits (15 Dec): on chosen days (0 Sunday to 6 Saturday) or a number of times a week. Left out: every day. */
   when?: HabitWhen;
-  /** Yoga batch A (19 Dec): a Yoga or Stretch habit made from the ready-made start, which offers the routines. */
-  routine?: 'yoga' | 'stretch';
+  /** Yoga batch A (19 Dec): a Yoga or Stretch habit made from the ready-made start, which offers the routines. Batch B
+   *  (20 Dec): a Meditate one, which offers the techniques. */
+  routine?: 'yoga' | 'stretch' | 'meditate';
 }
 export type HabitWhen = { days: number[] } | { times: number };
 export interface Pair {
@@ -199,6 +200,8 @@ export interface Settings extends Record<NumSetting, number> {
   born?: string;
   /** Yoga batch A (19 Dec): the kinds of position to leave out of routines (Q4: positions, never conditions). */
   leaveOut?: ('headdown' | 'back' | 'front' | 'wrists' | 'kneeling' | 'balance')[];
+  /** Yoga batch B (review): "Not for me right now" has been offered after a Stop, so it isn't offered there again. */
+  pauseOffered?: true;
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;

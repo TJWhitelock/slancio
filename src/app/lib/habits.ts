@@ -3,6 +3,11 @@ import { addD, diffD, dow, fmtS, wkStart } from '../../shared/model/dates.ts';
 import type { Day, Habit } from '../../shared/model/types.ts';
 import { cfg, readDay } from './docs.ts';
 
+/** What a tick habit offers from its menu: Yoga's or Stretch's routines, or Meditate's techniques (yoga batch B). A
+ *  Meditate habit made before batch B, by its start's own name, offers them too. Counted or timed habits offer none. */
+export const routineOf = (h: Habit): Habit['routine'] =>
+  h.t ? undefined : (h.routine ?? (h.label.trim() === 'Meditate' ? 'meditate' : undefined));
+
 /** A tick habit is done when ticked; a counted or timed one when the day's number reaches its goal. */
 export const habitDone = (h: Habit, rec: Day): boolean =>
   h.t ? (rec.habn?.[h.k] ?? 0) >= (h.goal ?? 1) : !!rec.hab?.[h.k];

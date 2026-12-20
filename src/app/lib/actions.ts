@@ -425,13 +425,28 @@ export function removePeriodDays(): () => string | undefined {
 }
 /** Whether any day is marked (for "Remove period days" in Settings, even with the switch off). */
 export const anyPeriodDays = (): boolean => allDays().some((d) => readDay(d).period === true);
-/** Yoga batch A: a finished routine ticks its habit for today (never un-ticks); false when today can't change. */
-export const tickHabitToday = (k: string): boolean => {
-  const t = today();
-  if (frozen(t)) return false;
-  day.tickHabit(t, k);
+/** Yoga batch B (review): ticks a habit on day `d` (the day a practice started), never un-ticks; false when that day
+ *  can't change. */
+export const tickHabitOn = (d: string, k: string): boolean => {
+  if (frozen(d)) return false;
+  day.tickHabit(d, k);
   return true;
 };
+/** Yoga batch A: a finished routine ticks its habit for today (never un-ticks); false when today can't change. */
+export const tickHabitToday = (k: string): boolean => tickHabitOn(today(), k);
+/** Yoga batch B (review): "Not for me right now" has been offered after a Stop. */
+export const markPauseOffered = (): void => plan.markPauseOffered();
+/** Yoga batch B, "Not for me right now": the habit leaves Today from today, its reminder with it, and the app says so,
+ *  with Undo. Back from Settings › Habits › Show on Today. */
+export function pauseHabit(k: string): void {
+  const h = cfg().habits.find((x) => x.k === k);
+  // Already paused (review): nothing changes and nothing is said.
+  if (!h || cfg().settings.show[k] === false) return;
+  undoable(['cfg'], `${h.label} and its reminder are paused.`, () => {
+    plan.pauseHabit(k);
+    closeSheet();
+  });
+}
 /** The routines sheet's tick: today, whatever day the screen shows. */
 export const toggleHabitToday = (k: string): void => {
   const t = today();

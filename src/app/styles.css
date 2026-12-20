@@ -304,7 +304,7 @@ html.locked{overflow:hidden}
 /* ---------- Toast ---------- */
 /* Ink, 15/600, one at a time; up 8px with a fade (200ms), out in 120ms. While a sheet is open it sits above the
    sheet's top edge (Overlays.tsx), never over the sheet's buttons. */
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s1) var(--s2) var(--s1) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:600;z-index:30;box-shadow:var(--e2);max-width:92%;align-items:center;gap:var(--s2);min-height:var(--tap)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s1) var(--s2) var(--s1) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:600;z-index:30;box-shadow:var(--e2);width:max-content;max-width:92%;align-items:center;gap:var(--s2);min-height:var(--tap)}
 #toast:not(.on):not(.out){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;min-height:0}
 #toast.on,#toast.out{display:flex}
 #toast.on{animation:toastin var(--d2) var(--ease-out)}
@@ -1669,3 +1669,17 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rtname{font-size:var(--t4)}
 .rtlist{list-style:none;padding:0;margin:0}
 .demo.sm svg{width:min(100%,160px)}
+
+/* Yoga batch B: Meditate's practice. The pacer's shape is decoration; the word and count are the content. */
+.medword{font-size:var(--t4);font-weight:700;text-align:center;margin:var(--sp2) 0}
+.medtime{font-size:3rem;font-weight:700;text-align:center;margin:0;font-variant-numeric:tabular-nums}
+.pacer{position:relative;display:grid;place-items:center;width:200px;height:200px;margin:var(--sp2) auto}
+.pacer .ring{position:absolute;inset:0;border-radius:50%;border:6px solid var(--accent);transform:scale(.6);transition:transform var(--d,4s) ease-in-out}
+.pacer.grow .ring,.pacer.holdFull .ring{transform:scale(1)}
+.pacer.holdFull .ring,.pacer.holdEmpty .ring{transition:none}
+.pacer .pw{position:relative;font-size:var(--t4);font-weight:700}
+@media (prefers-reduced-motion:reduce){.pacer .ring,.pacer.grow .ring,.pacer.holdFull .ring{transition:none;transform:none}}
+.meddark{position:fixed;inset:0;z-index:60;background:#050505;color:#8f8f8f;display:flex;flex-direction:column;gap:var(--sp2);padding:max(16px,env(safe-area-inset-top)) 16px 16px}
+.meddark .btn{min-height:44px}
+.meddark .btn.tonal,.meddark .btn.text{background:#151515;color:#9a9a9a}
+.meddark .pacer .ring{border-color:#333}
