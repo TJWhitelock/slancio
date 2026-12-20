@@ -55,6 +55,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await page.getByRole('button', { name: 'Get started' }).click();
   // One screen (14 Dec): About you, then the areas, none ticked; the heading takes the focus.
   await expect(h1(page, 'About you')).toBeFocused();
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
+    'aria-valuetext',
+    'About you. Part 1 of 8.',
+  );
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
   // Not ready yet: a tap says what is missing and goes there.
@@ -121,6 +125,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Next in full colour (Fable's review M5, 20 Dec), with what is left above it.
   await expect(next).not.toHaveAttribute('aria-disabled');
   await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
+  // Progress read out (Fable's review M4): About you, Your health, the four areas, Habits and Your plan.
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
+    'aria-valuetext',
+    'Exercise. Part 3 of 8.',
+  );
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose Gym, Cardio or both');
   await what.getByRole('button', { name: 'Gym' }).click();

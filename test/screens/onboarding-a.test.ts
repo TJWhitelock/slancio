@@ -8,7 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { areaGaps, leftLine, pagesOf, problemOf } from '../../src/app/lib/pages.ts';
+import { aboutProgress, areaGaps, leftLine, pagesOf, partsOf, problemOf, progressOf } from '../../src/app/lib/pages.ts';
+import type { SetupArea } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 type Mod = Record<string, unknown>;
@@ -249,5 +250,82 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(src('app/views/onboarding/about.tsx')).not.toContain('aria-disabled={!!problem');
     expect(src('app/views/setup/Flow.tsx')).not.toContain('aria-disabled');
     expect(css).toMatch(/\.btn\{[^}]*background:var\(--accent\);color:var\(--accent-ink\)/);
+  });
+});
+
+describe('M4: progress people can read and hear', () => {
+  const docs = useDocs;
+  const ALL4: SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
+  it('parts: About you, Your health (only if asked), each area chosen, Habits, Your plan', () => {
+    expect(partsOf(ALL4, true).map((x) => x.name)).toEqual([
+      'About you',
+      'Your health',
+      'Exercise',
+      'Nutrition',
+      'Study',
+      'Your week',
+      'Habits',
+      'Your plan',
+    ]);
+    expect(partsOf(['study', 'planner'], false).map((x) => x.name)).toEqual([
+      'About you',
+      'Study',
+      'Your week',
+      'Habits',
+      'Your plan',
+    ]);
+  });
+  it('where you are, in words and as the bar fills', () => {
+    const p = progressOf('exercise', { i: 3, n: 7 }, ALL4, true);
+    expect(p).toMatchObject({ parts: 8, k: 3, text: 'Exercise, page 3 of 7. Part 3 of 8.' });
+    expect(p.fill).toEqual([1, 1, 3 / 7, 0, 0, 0, 0, 0]);
+    expect(progressOf('study', null, ['study', 'planner'], false)).toMatchObject({
+      parts: 5,
+      k: 2,
+      text: 'Study. Part 2 of 5.',
+      fill: [1, 1, 0, 0, 0],
+    });
+    expect(progressOf('plan', null, ['study'], false)).toMatchObject({ parts: 4, k: 4, fill: [1, 1, 1, 1] });
+    // About you before anything is ticked: all four areas and Your health are counted.
+    expect(aboutProgress({ exercise: false, diet: false, study: false, planner: false }).text).toBe(
+      'About you. Part 1 of 8.',
+    );
+    expect(aboutProgress({ exercise: false, diet: false, study: true, planner: false }).text).toBe(
+      'About you. Part 1 of 4.',
+    );
+  });
+  it('a progressbar with its words on every set-up screen; no hand-built bar is left', async () => {
+    docs();
+    F._resetFlowForTest();
+    const run: FirstRun = {
+      first: 'Sam',
+      last: 'Kerr',
+      handle: '',
+      sex: 'female',
+      born: '1996-03',
+      areas: { exercise: true, study: true, diet: true, planner: true },
+      pic: null,
+    };
+    expect(
+      await finishFirstRun(run, false, {
+        saveProfile: async () => true as const,
+        savePic: async () => true as const,
+        makePic: async () => null,
+      }),
+    ).toBe(true);
+    const bar = (view: string): string =>
+      renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view })).match(
+        /<div class="flowbar" role="progressbar"[^>]*>/,
+      )?.[0] ?? '';
+    expect(bar('health')).toContain('aria-valuetext="Your health. Part 2 of 8."');
+    F.skipHealth();
+    expect(bar('exercise')).toBe(
+      '<div class="flowbar" role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="8" aria-valuenow="3" aria-valuetext="Exercise. Part 3 of 8.">',
+    );
+    expect(bar('habits')).toContain('aria-valuetext="Habits. Part 7 of 8."');
+    expect(bar('last')).toContain('aria-valuetext="Your plan. Part 8 of 8."');
+    for (const f of ['Flow.tsx', 'Health.tsx', 'Page.tsx'])
+      expect(src(`app/views/setup/${f}`), f).not.toContain('className="flowbar" aria-hidden');
+    expect(src('app/views/onboarding/about.tsx')).toContain('<Progress p={aboutProgress(areas)} />');
   });
 });

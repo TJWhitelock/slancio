@@ -72,3 +72,62 @@ export function leftLine(gaps: readonly Gap[]): string | null {
   const names = [...new Set(gaps.map((g) => g.label))];
   return names.length ? `${names.length} left: ${names.join(', ')}` : null;
 }
+
+/* ---------- progress (Fable's review M4): every part the person will see, read out ---------- */
+export type Part = 'you' | 'health' | SetupArea | 'habits' | 'plan';
+const PART_NAME: Record<Exclude<Part, SetupArea>, string> = {
+  you: 'About you',
+  health: 'Your health',
+  habits: 'Habits',
+  plan: 'Your plan',
+};
+const AREA_NAME: Record<SetupArea, string> = {
+  exercise: 'Exercise',
+  diet: 'Nutrition',
+  study: 'Study',
+  planner: 'Your week',
+};
+/** The parts of the first run: About you, Your health (only when it is asked), each area chosen in the flow's order,
+ *  Habits and Your plan. */
+export function partsOf(areas: readonly SetupArea[], health: boolean): { part: Part; name: string }[] {
+  const ps: Part[] = ['you', ...(health ? (['health'] as const) : []), ...F.FLOW.filter((a) => areas.includes(a))];
+  return [...ps, 'habits' as const, 'plan' as const].map((part) => ({
+    part,
+    name: part in AREA_NAME ? AREA_NAME[part as SetupArea] : PART_NAME[part as Exclude<Part, SetupArea>],
+  }));
+}
+export interface Progress {
+  parts: number;
+  /** The part shown, from 1. */
+  k: number;
+  /** "Exercise, page 3 of 7. Part 3 of 8." */
+  text: string;
+  /** How full each part's bar is, 0 to 1: parts done full, the one shown up to its page. */
+  fill: number[];
+}
+export function progressOf(
+  part: Part,
+  page: { i: number; n: number } | null,
+  areas: readonly SetupArea[] = F.flowAreas(),
+  health: boolean = F.healthAsks(),
+): Progress {
+  const all = partsOf(areas, health),
+    at = Math.max(
+      0,
+      all.findIndex((x) => x.part === part),
+    ),
+    name = all[at]?.name ?? '',
+    paged = !!page && page.n > 1;
+  return {
+    parts: all.length,
+    k: at + 1,
+    text: `${name}${paged ? `, page ${page.i} of ${page.n}` : ''}. Part ${at + 1} of ${all.length}.`,
+    fill: all.map((_, j) => (j < at ? 1 : j > at ? 0 : paged ? page.i / page.n : 1)),
+  };
+}
+/** About you, before the plan exists: the parts from the areas ticked (none yet: all four, and Your health). */
+export function aboutProgress(ticked: Record<SetupArea, boolean>): Progress {
+  const on = F.FLOW.filter((a) => ticked[a]),
+    areas = on.length ? on : F.FLOW;
+  return progressOf('you', null, areas, areas.includes('exercise') || areas.includes('diet'));
+}

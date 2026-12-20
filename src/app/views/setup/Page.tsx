@@ -2,9 +2,9 @@
 // with Back, "Exercise · 3 of 7", the progress, the page's question as a heading that takes the focus, its answers,
 // "2 left: Experience, Aim" above Next, and Next in full colour. Tapped with something missing, Next says the first
 // thing and moves to it; it never looks switched off.
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { type Gap, leftLine } from '../../lib/pages.ts';
+import { type Gap, leftLine, type Progress as ProgressInfo } from '../../lib/pages.ts';
 import { NAME } from './parts.tsx';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -107,5 +107,31 @@ export function PageFrame(p: {
       ) : null}
       {p.foot}
     </section>
+  );
+}
+
+/** The set-up's progress (Fable's review M4): one bar per part, the one shown filled up to its page, read out as
+ *  "Exercise, page 3 of 7. Part 3 of 8." */
+export function Progress({ p }: { p: ProgressInfo }): ReactNode {
+  return (
+    <div
+      className="flowbar"
+      role="progressbar"
+      aria-label="Set-up"
+      aria-valuemin={0}
+      aria-valuemax={p.parts}
+      aria-valuenow={p.k}
+      aria-valuetext={p.text}
+    >
+      {p.fill.map((f, j) =>
+        f >= 1 ? (
+          <i key={j} className="on" />
+        ) : f > 0 ? (
+          <i key={j} className="part" style={{ '--p': `${Math.round(f * 100)}%` } as CSSProperties} />
+        ) : (
+          <i key={j} />
+        ),
+      )}
+    </div>
   );
 }

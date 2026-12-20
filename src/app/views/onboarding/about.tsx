@@ -20,6 +20,8 @@ import { go, toast } from '../../lib/ui.ts';
 import { initialOf } from '../../lib/areas.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { BornField } from '../../components/pickers.tsx';
+import { aboutProgress } from '../../lib/pages.ts';
+import { Progress } from '../setup/Page.tsx';
 
 /** The areas, in the order the tabs are: each with its own colour and what it covers. */
 const AREAS: { k: SetupArea; name: string; line: string; cls: string }[] = [
@@ -208,6 +210,8 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
   return (
     <section className="about flowstep">
       <h1 tabIndex={-1}>About you</h1>
+      {/* Progress (Fable's review M4, 20 Dec): the parts from the areas ticked, all of them until one is. */}
+      <Progress p={aboutProgress(areas)} />
       <div className="aboutpic">
         <span className="av big" aria-hidden="true">
           {initialOf(first, '')}

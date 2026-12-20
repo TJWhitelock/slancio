@@ -18,8 +18,8 @@ import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import * as HW from '../../lib/healthwords.ts';
 import { HealthStep } from './Health.tsx';
-import { PageFrame } from './Page.tsx';
-import { type Gap, pageGaps, pagesOf } from '../../lib/pages.ts';
+import { PageFrame, Progress } from './Page.tsx';
+import { type Gap, pageGaps, pagesOf, progressOf } from '../../lib/pages.ts';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
 
@@ -29,8 +29,6 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
   const [d, setD] = useState(() => F.draftOf(area)),
     [said, setSaid] = useState<Gap | null>(null),
     [tries, setTries] = useState(0),
-    all = F.flowAreas(),
-    i = all.indexOf(area),
     ps = pagesOf(area, d),
     key = F.pageOf(area, d),
     at = Math.max(
@@ -65,13 +63,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
               : // Your health (20 Dec): Back from the first area opens it again, with its answers.
                 { label: `Back to ${HW.TITLE}`, go: F.openHealth }
       }
-      progress={
-        <div className="flowbar" aria-hidden="true">
-          {all.map((a, j) => (
-            <i key={a} className={j <= i ? 'on' : ''} />
-          ))}
-        </div>
-      }
+      progress={<Progress p={progressOf(area, { i: at + 1, n: ps.length })} />}
       gaps={page ? pageGaps(page, d) : []}
       said={said}
       tries={tries}
@@ -119,6 +111,7 @@ function LastLook(): ReactNode {
       <h1 id="fl-h" tabIndex={-1}>
         Your plan
       </h1>
+      <Progress p={progressOf('plan', null)} />
       {F.flowAreas().includes('planner') ? <WeekGrid schedule={withWork(cfg().schedule, workNow(cfg()), ws)} /> : null}
       <div className="list group">
         {F.flowAreas().map((a) => (
@@ -245,11 +238,7 @@ function HabitsStep(): ReactNode {
           Habits
         </h1>
       </div>
-      <div className="flowbar" aria-hidden="true">
-        {F.flowAreas().map((a) => (
-          <i key={a} className="on" />
-        ))}
-      </div>
+      <Progress p={progressOf('habits', null)} />
       <p className="m0">
         Anything you’d like to do most days? One to three is a good start. You can add more any time.
       </p>

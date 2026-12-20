@@ -171,6 +171,10 @@ describe('the screens', () => {
     for (const x of ['About you', 'Add a photo', 'First name', 'Last name', 'Username', 'What should Slancio plan?'])
       expect(text(h), x).toContain(x);
     expect(h.match(/role="checkbox" [^>]*aria-checked="false"/g)).toHaveLength(4);
+    // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas and Your health are counted.
+    expect(h).toContain(
+      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="About you. Part 1 of 8."',
+    );
     for (const x of ['Exercise', 'Nutrition', 'Study', 'Your week']) expect(text(h), x).toContain(x);
     // Never dimmed (Fable's review M5, 20 Dec): tapped, it says what is missing.
     expect(h).toMatch(/<button type="button" class="btn" aria-busy="false">Create my plan</);

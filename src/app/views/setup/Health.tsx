@@ -20,6 +20,8 @@ import {
 import { areaOn } from '../../lib/areas.ts';
 import * as F from '../../lib/flow.ts';
 import * as W from '../../lib/healthwords.ts';
+import { progressOf } from '../../lib/pages.ts';
+import { Progress } from './Page.tsx';
 
 /** A question's chips: one of a few answers, nothing picked until picked; the chosen one again clears it. */
 function Chips<T extends string>(p: {
@@ -286,8 +288,7 @@ export function WhatChanges({
 export function HealthStep(): ReactNode {
   const [d, setD] = useState<Health>(() => cleanHealth(cfg().settings.health) ?? { v: 1 }),
     [sw, setSw] = useState<Switches>(() => switchesFor(cfg().settings.health)),
-    areas: Areas = { exercise: areaOn('exercise'), diet: areaOn('diet') },
-    all = F.flowAreas();
+    areas: Areas = { exercise: areaOn('exercise'), diet: areaOn('diet') };
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
       <div className="flowtop">
@@ -295,12 +296,7 @@ export function HealthStep(): ReactNode {
           {W.TITLE}
         </h1>
       </div>
-      <div className="flowbar" aria-hidden="true">
-        <i className="on" />
-        {all.map((a) => (
-          <i key={a} />
-        ))}
-      </div>
+      <Progress p={progressOf('health', null)} />
       <p className="m0 muted">{W.INTRO}</p>
       <HealthQuestions d={d} set={setD} areas={areas} />
       <WhatChanges d={d} sw={sw} setSw={setSw} areas={areas} />
