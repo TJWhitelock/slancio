@@ -4,7 +4,6 @@ import { DN, today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
   AIM,
-  type Aim,
   type BodyIn,
   bodyOf,
   DAY,
@@ -21,6 +20,7 @@ import { liftsNow } from '../../lib/flow.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, ChoiceField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
+import { aimsFor, calcHealth, gatesNow } from '../../lib/health.ts';
 import { setBorn as setBornOnce } from '../../lib/changes/plan.ts';
 import { InfoButton } from '../../components/sheets/about.tsx';
 
@@ -143,14 +143,16 @@ export function Suggest({
         aim: 'keep',
         lifts: liftsNow(),
       };
-    const k = { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() };
+    const k0 = { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() },
+      // Health answers (20 Dec): a kept "Lose fat" is asked again while the targets are held.
+      k = k0.aim === 'lose' && calcHealth().hold ? { ...k0, aim: 'keep' as const, pace: null } : k0;
     // A kept pace no longer offered (e.g. "Faster" once experienced) is asked again (review, 17 Dec).
     return k.pace && !paceItems(k.aim).some((p) => p.v === k.pace) ? { ...k, pace: null } : k;
   });
   const [keep, setKeep] = useState(true),
     // Born from About you (17 Dec); asked here only for a plan made before it was asked, and then kept, once.
     [born, setBorn] = useState(s.born ?? '');
-  const body: BodyIn = born ? { ...b, age: ageFrom(born, today()) } : { ...b, age: 0 };
+  const body: BodyIn = { ...(born ? { ...b, age: ageFrom(born, today()) } : { ...b, age: 0 }), ...calcHealth() };
   // Nothing worked out until Born is known (17 Dec: never from a kept year alone); adults only, said plainly.
   const young = !!born && body.age < 18,
     r = born && !young ? suggestTargets(body) : null;
@@ -214,7 +216,7 @@ export function Suggest({
       {choice(
         'Your aim',
         b.aim,
-        (Object.keys(AIM) as Aim[]).map((v) => ({ v, l: AIM[v].l })),
+        aimsFor(gatesNow()).map((v) => ({ v, l: AIM[v].l })),
         (v) => setB({ ...b, aim: v, pace: null }),
       )}
       {paceItems(b.aim).length

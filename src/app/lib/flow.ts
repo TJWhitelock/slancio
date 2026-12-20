@@ -5,6 +5,7 @@
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
+import { calcHealth, gatesNow, kcalRuleNow } from './health.ts';
 import { fmtDist, kmFrom, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
@@ -1498,6 +1499,8 @@ export function calcResult(d: DietDraft): Suggested | null {
     aim: d.aim,
     pace: d.pace ?? null,
     lifts: liftsNow(),
+    // Health answers (20 Dec): calories added to maintenance and the floors, and no "Lose fat" while held.
+    ...calcHealth(),
   });
 }
 export function dietProblem(d: DietDraft): string | null {
@@ -1514,9 +1517,10 @@ export function dietProblem(d: DietDraft): string | null {
   if (d.targets === 'own' && d.kcal) {
     // Calorie floors (17 Dec): refused under the floor; under the lowest suggested, asked once for that number.
     const sex = cfg().settings.sex,
-      c = kcalCheck(d.kcal, sex);
-    if (c === 'stop') return kcalStopText(sex);
-    if (c === 'check' && d.kcalOk !== d.kcal) return kcalCheckText(d.kcal, sex);
+      r = kcalRuleNow(),
+      c = kcalCheck(d.kcal, sex, r);
+    if (c === 'stop') return kcalStopText(sex, r);
+    if (c === 'check' && d.kcalOk !== d.kcal) return kcalCheckText(d.kcal, sex, r);
   }
   if (d.targets === 'calc') {
     if (!d.age) return 'Choose your month and year of birth';
@@ -1525,7 +1529,7 @@ export function dietProblem(d: DietDraft): string | null {
     if (d.age > 100) return 'Check your age';
     if (!d.day) return 'Choose what your day is mostly';
     if (d.sessions == null) return 'Choose your exercise sessions a week';
-    if (!d.aim) return 'Choose your aim';
+    if (!d.aim || (d.aim === 'lose' && gatesNow().noLoss)) return 'Choose your aim';
     if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length) return 'Choose how fast';
     if (!calcResult(d)) return 'Check your height and weight';
   }

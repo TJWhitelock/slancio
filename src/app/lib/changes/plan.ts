@@ -1,5 +1,6 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { kcalCheck } from '../kcalfloor.ts';
+import { kcalRuleNow, markAdded } from '../health.ts';
 import type { CalcAnswers, Units } from '../../../shared/model/types.ts';
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
@@ -71,7 +72,8 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   if (k === 'kcal') {
     // Calorie floors (17 Dec): never under the floor; under the lowest suggested only once confirmed. Each screen
     // says why before it gets here, so nothing more is said.
-    const c = kcalCheck(v, cfg().settings.sex);
+    // Health answers (20 Dec): what they add, and "no loss target" holds the lowest suggested with no override.
+    const c = kcalCheck(v, cfg().settings.sex, kcalRuleNow());
     if (c === 'stop' || (c === 'check' && !o.lowOk)) return true;
   }
   if (k === 'studyMin') {
@@ -82,6 +84,8 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   dated(() => {
     cfg().settings[k] = v;
   });
+  // A calorie target the person sets is their own number: what the health answers add now is counted as in it.
+  if (k === 'kcal') markAdded();
   save('cfg');
   return true;
 }

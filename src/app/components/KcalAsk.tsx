@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import { cfg } from '../lib/docs.ts';
 import { kcalCheck, kcalCheckText, kcalStopText, kcalUseText } from '../lib/kcalfloor.ts';
+import { kcalRuleNow } from '../lib/health.ts';
 
 export function KcalAsk(p: {
   kcal: number;
@@ -14,12 +15,14 @@ export function KcalAsk(p: {
   kept?: number;
 }): ReactNode {
   const sex = cfg().settings.sex,
-    c = p.kcal === p.kept || p.kcal < 100 ? 'ok' : kcalCheck(p.kcal, sex),
+    // Health answers (20 Dec): what they add to the floors, and the hold with no "use anyway".
+    r = kcalRuleNow(),
+    c = p.kcal === p.kept || p.kcal < 100 ? 'ok' : kcalCheck(p.kcal, sex, r),
     ask = c === 'check' && p.ok !== p.kcal;
   return (
     <div className="kcalask">
       <p id={p.id} role="status" className={c === 'stop' ? 'err' : ask ? undefined : 'sr'}>
-        {c === 'stop' ? kcalStopText(sex) : ask ? kcalCheckText(p.kcal, sex) : ''}
+        {c === 'stop' ? kcalStopText(sex, r) : ask ? kcalCheckText(p.kcal, sex, r) : ''}
       </p>
       {ask ? (
         <div className="acts">

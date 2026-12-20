@@ -33,7 +33,7 @@ import { SplitField } from './SplitPicker.tsx';
 import { GymDays } from './GymDays.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
-import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
+import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
@@ -57,6 +57,8 @@ import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck, kcalInUse } from '../../lib/kcalfloor.ts';
+import { aimsFor, gatesNow, holdFloor, kcalRuleNow } from '../../lib/health.ts';
+import * as HW from '../../lib/healthwords.ts';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
 
@@ -771,6 +773,7 @@ function FoodLog({
 
 function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const fromPlan = F.planSessions(),
+    g = gatesNow(),
     al = d.allergens,
     r = d.targets === 'calc' ? F.calcResult(d) : null;
   // The Exercise step's sessions are the calculator's (a Back to Exercise and a change there follows through).
@@ -819,7 +822,7 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
                 blank
                 onChange={(v) => set({ ...d, kcal: Math.round(v) })}
                 max={20000}
-                invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex) === 'stop' && (d.kcal ?? 0) >= 100}
+                invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex, kcalRuleNow()) === 'stop' && (d.kcal ?? 0) >= 100}
                 describedBy="fl-kcal-floor"
               />
               <Num
@@ -882,10 +885,12 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
             <Seg
               label="Your aim"
               wrap
-              items={(Object.keys(AIM) as Aim[]).map((v) => ({ v, l: AIM[v].l }))}
-              value={d.aim}
+              items={aimsFor(g).map((v) => ({ v, l: AIM[v].l }))}
+              value={d.aim === 'lose' && g.noLoss ? null : d.aim}
               onPick={(v) => set({ ...d, aim: v, pace: null })}
             />
+            {/* Health answers (20 Dec): no "Lose fat" while the targets are held, said in one line. */}
+            {g.noLoss ? <small className="fhint">{HW.noLoss(holdFloor(g, cfg().settings.sex))}</small> : null}
             {paceItems(d.aim).length ? (
               <Seg
                 label="How fast?"

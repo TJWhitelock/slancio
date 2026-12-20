@@ -9,6 +9,7 @@ import { Num, Suggest } from './fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
+import { kcalRuleNow } from '../../lib/health.ts';
 import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
@@ -114,7 +115,9 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
               onChange={(v) => mine('kcal', v)}
               max={20000}
               invalid={
-                a.kcal !== cfg().settings.kcal && a.kcal >= 100 && kcalCheck(a.kcal, cfg().settings.sex) === 'stop'
+                a.kcal !== cfg().settings.kcal &&
+                a.kcal >= 100 &&
+                kcalCheck(a.kcal, cfg().settings.sex, kcalRuleNow()) === 'stop'
               }
               describedBy="su-kcal-floor"
             />
