@@ -18,6 +18,7 @@ import { cleanExercise } from './exercise.ts';
 import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
+import { cleanHealth } from './healthanswers.ts';
 import {
   type CalcAnswers,
   NUM_SETTINGS,
@@ -357,6 +358,10 @@ export function cleanCfg(raw: unknown): Cfg {
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;
   else delete st.calc;
+  // "Your health" answers (20 Dec): each to a known value, or not there at all (never clamped).
+  const health = cleanHealth(s.health);
+  if (health) st.health = health;
+  else delete st.health;
   // Festive mode (15 Dec): on or off, or nothing (the default).
   if (typeof s.festive === 'boolean') st.festive = s.festive;
   // Hide numbers (17 Dec): on, or nothing.

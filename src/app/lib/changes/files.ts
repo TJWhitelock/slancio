@@ -43,6 +43,8 @@ export function profileText(today: string): string {
     delete c.data.settings.calc;
     // Nor festive mode's switch (Fable's festive review).
     delete c.data.settings.festive;
+    // Nor the "Your health" answers (20 Dec): the person's own, never in a file made for someone else.
+    delete c.data.settings.health;
     // Nor Hide numbers: a personal choice, not part of a plan (review).
     delete c.data.settings.hideNumbers;
     // Nor the period switch (period review, 15 Dec).
@@ -87,6 +89,8 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
     delete loaded.goals;
     delete loaded.coach;
     delete loaded.rewards;
+    // Health answers are the person's own (20 Dec): a profile file never brings any.
+    delete loaded.settings.health;
     if (hasPlan()) {
       // The plan's start and exam stay as they are: past weeks are judged from them, and a setup file is a plan to
       // follow from today (I-int r2 #6). Its goals and coach's store stay too (Phase K): past days keep their phases,
@@ -127,6 +131,9 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
       else delete loaded.settings.calc;
       if (cur.settings.festive !== undefined) loaded.settings.festive = cur.settings.festive;
       else delete loaded.settings.festive;
+      // And their health answers, or none: a file's never replaces them (20 Dec).
+      if (cur.settings.health) loaded.settings.health = clone(cur.settings.health);
+      else delete loaded.settings.health;
       loaded.settings.setup = cleanSetup(cur.settings.setup);
       if (cur.goals !== undefined) loaded.goals = cur.goals;
       if (cur.coach !== undefined) loaded.coach = cur.coach;

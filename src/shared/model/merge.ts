@@ -100,6 +100,10 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   // other device (a newer app) is kept as it is: this version can't read it, and must never overwrite it (screens r1).
   if (theirs.settings.work != null && (next.settings.work == null || newerWork(theirs.settings.work)))
     next.settings.work = JSON.parse(JSON.stringify(theirs.settings.work));
+  // The "Your health" answers (20 Dec): a phone that never had any (none at all, not a skipped or cleared screen) takes
+  // the other device's, so answers given on one phone are never dropped by a save from one that hadn't seen them.
+  if (next.settings.health === undefined && theirs.settings.health !== undefined)
+    next.settings.health = JSON.parse(JSON.stringify(theirs.settings.health));
   // Phase J: nothing banked, opened or kept on either device is lost.
   if (next.rewards !== undefined || theirs.rewards !== undefined)
     next.rewards = mergeRewards(next.rewards, theirs.rewards);
