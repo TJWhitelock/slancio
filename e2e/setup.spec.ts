@@ -171,7 +171,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(q).toHaveText('What do you want to plan?');
   await expect(q).toBeFocused();
   await expect(page.locator('#tabs')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Later', exact: true })).toHaveCount(0);
   // What do you want to plan? (18 Dec): nothing picked.
   const what = page.getByRole('group', { name: 'What do you want to plan?' });
   await expect(what.getByRole('button')).toHaveText(['Gym', 'Cardio']);
@@ -396,9 +396,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByLabel('When will you do it? (optional)')).toHaveCount(0);
   await page.getByRole('button', { name: 'See my plan' }).click();
 
-  // The last look: the week, and a row per area that opens it again.
+  // The last look: the coming week in words from Today's timeline (part C, 20 Dec), Your Monday, and a row per area
+  // that opens it again.
   await expect(step).toHaveText('Your plan');
-  await expect(page.locator('.wgrid-days li').first().locator('.sr')).toContainText('06:30 Wake up');
+  await expect(page.locator('.wgrid-days li').first().locator('.sr')).toHaveText(/^Monday: .*\bstudy\b/);
+  await expect(page.getByRole('group', { name: 'Your Monday' })).toContainText('Study');
   await expect(page.getByRole('button', { name: /^Nutrition/ })).toContainText('Vegan');
   await page.getByRole('button', { name: /^Exercise/ }).click();
   await expect(step).toHaveText('Exercise');

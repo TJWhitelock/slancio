@@ -35,7 +35,8 @@ test('Create my plan opens the set-up flow at the top, however far down the butt
   await atTop(page);
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await scrolledDown(page);
+  // The second page may fit the screen now (no room is kept under set-up's pages): as far down as it goes.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.getByRole('button', { name: 'Create my plan' }).click();
   // The set-up flow (15 Dec): each screen from its top, with the focus on its heading.
   // Your health (20 Dec): skipped here (e2e/health.spec.ts answers it).
