@@ -42,7 +42,8 @@ describe('the suggested username', () => {
 describe('what is missing', () => {
   it('says the first thing missing, in order', () => {
     expect(firstRunProblem(ok({ first: '  ' }), true)).toEqual({ field: 'first', why: 'Add your first name' });
-    expect(firstRunProblem(ok({ last: '' }), true)).toEqual({ field: 'last', why: 'Add your last name' });
+    // Optional from 20 Dec (onboarding redesign; Fable's review S1).
+    expect(firstRunProblem(ok({ last: '' }), true)).toBeNull();
     expect(firstRunProblem(ok({ handle: '' }), true)).toEqual({ field: 'handle', why: 'Choose a username' });
     expect(firstRunProblem(ok({ handle: 'ab' }), true)).toEqual({
       field: 'handle',
@@ -156,7 +157,7 @@ describe('the screens', () => {
     for (const x of ['Welcome to Slancio', 'Off until', 'Private to you', 'One ring', 'Signed in as'])
       expect(h, x).not.toContain(x);
   });
-  it('About you: photo, names and username, areas none ticked, Create my plan not ready, no note under the username', async () => {
+  it('About you (page 1 of 2, 20 Dec): names, sex and born, the username in a quiet row, Next never dimmed', async () => {
     const social = await import('../../src/app/lib/social.ts');
     social._setSocialForTest({
       loaded: true,
@@ -168,16 +169,14 @@ describe('the screens', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     const h = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    for (const x of ['About you', 'Add a photo', 'First name', 'Last name', 'Username', 'What should Slancio plan?'])
+    for (const x of ['About you', 'First name', 'Last name (optional)', 'Username and photo, for Friends'])
       expect(text(h), x).toContain(x);
-    expect(h.match(/role="checkbox" [^>]*aria-checked="false"/g)).toHaveLength(4);
     // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas and Your health are counted.
     expect(h).toContain(
-      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="About you. Part 1 of 8."',
+      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="About you, page 1 of 2. Part 1 of 8."',
     );
-    for (const x of ['Exercise', 'Nutrition', 'Study', 'Your week']) expect(text(h), x).toContain(x);
     // Never dimmed (Fable's review M5, 20 Dec): tapped, it says what is missing.
-    expect(h).toMatch(/<button type="button" class="btn" aria-busy="false">Create my plan</);
+    expect(h).toMatch(/<button type="button" class="btn">Next</);
     expect(h).toContain('autoComplete="given-name"');
     expect(h).toContain('autoComplete="family-name"');
     expect(text(h)).not.toMatch(/Anyone on Slancio|Only you see|Nothing else is shared/);
@@ -193,7 +192,7 @@ describe('the screens', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     const p = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    expect(p).not.toContain('id="fr-handle"');
+    expect(p).not.toContain('Username and photo, for Friends');
     expect(text(p)).toContain('Friends is paused while your deleted data is kept.');
   });
 });

@@ -1,6 +1,6 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { goTab, firstRun, skipHealth, switchOn } from './shell.ts';
+import { goTab, firstRun, setHandle, skipHealth, switchOn } from './shell.ts';
 import { fixtureProfile } from './fixture.ts';
 import { pickBorn, pickOption } from './pick.ts';
 
@@ -25,10 +25,14 @@ test('Create my plan opens the set-up flow at the top, however far down the butt
   const page = await phone(browser, baseURL, 'scrolltopa@example.com');
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill('Robin');
-  await page.getByLabel('Last name').fill('Kerr');
+  await page.getByLabel('Last name (optional)').fill('Kerr');
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(page, 'March', 1996);
-  await page.locator('#fr-handle').fill('scroll_robin');
+  await setHandle(page, 'scroll_robin');
+  // About you's second page (onboarding redesign, 20 Dec), from its top.
+  await scrolledDown(page);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await atTop(page);
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await scrolledDown(page);

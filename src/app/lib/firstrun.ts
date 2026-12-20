@@ -1,9 +1,9 @@
-// The first run's About you (14 Dec): first name, last name and @handle (all needed, so Friends is ready from the start),
-// a photo if wanted, and the areas to plan (none ticked to start). Creating the plan never waits on Friends: a handle
+// The first run's About you (14 Dec): first name, the last name if wanted (optional from 20 Dec) and @handle (so
+// Friends is ready from the start), a photo if wanted, and the areas to plan (none ticked to start). Creating the plan never waits on Friends: a handle
 // taken meanwhile, or a name refused, stops it so it can be put right; anything else (no connection, a busy server,
 // Friends paused after a delete, no answer in 10 seconds) still makes the plan, and the handle is chosen later on
 // Friends, as before. The plan keeps the first name (greetings) and the last (Settings and You show both, 15 Dec);
-// Friends shows "First Last".
+// Friends shows "First Last", or the first name alone.
 import { cleanBorn } from '../../shared/model/validate.ts';
 import { HANDLE_MAX, handleProblem, socialName } from '../../shared/social.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
@@ -64,7 +64,8 @@ export function suggestHandle(first: string, last: string): string {
 export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | null {
   const name = (v: string, field: 'first' | 'last', missing: string): Problem | null =>
     socialName(v) !== null ? null : { field, why: v.includes('@') ? 'Enter a name without @' : missing };
-  const bad = name(f.first, 'first', 'Add your first name') ?? name(f.last, 'last', 'Add your last name');
+  // The last name is optional (onboarding redesign, 20 Dec; Fable's review S1): only an @ in one is refused.
+  const bad = name(f.first, 'first', 'Add your first name') ?? (f.last.trim() ? name(f.last, 'last', '') : null);
   if (bad) return bad;
   if (!f.sex) return { field: 'sex', why: 'Choose one' };
   if (!cleanBorn(f.born)) return { field: 'born', why: 'Choose your month and year of birth' };
@@ -100,10 +101,12 @@ export async function finishFirstRun(
   const bad = firstRunProblem(f, needHandle);
   if (bad) return bad;
   const first = f.first.trim(),
-    last = f.last.trim();
-  const same = !!deps.me && deps.me.handle === f.handle && deps.me.name === `${first} ${last}`;
+    last = f.last.trim(),
+    // "First Last", or the first alone with no space after it when there is no last name.
+    full = [first, last].filter(Boolean).join(' ');
+  const same = !!deps.me && deps.me.handle === f.handle && deps.me.name === full;
   if (needHandle) {
-    const r = same ? true : await within(deps.saveProfile(f.handle, `${first} ${last}`), PROFILE_MS);
+    const r = same ? true : await within(deps.saveProfile(f.handle, full), PROFILE_MS);
     if (r === 'That handle is taken') return { field: 'handle', why: r };
     if (r === 'Enter a name without @') return { field: 'first', why: r };
     // Saved: the photo too, if one was chosen. Neither a photo that can't be used nor one that can't be saved stops

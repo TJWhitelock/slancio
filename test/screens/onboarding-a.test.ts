@@ -301,11 +301,12 @@ describe('M4: progress people can read and hear', () => {
     });
     expect(progressOf('plan', null, ['study'], false)).toMatchObject({ parts: 4, k: 4, fill: [1, 1, 1, 1] });
     // About you before anything is ticked: all four areas and Your health are counted.
+    // About you in two pages from part C (20 Dec).
     expect(aboutProgress({ exercise: false, diet: false, study: false, planner: false }).text).toBe(
-      'About you. Part 1 of 8.',
+      'About you, page 1 of 2. Part 1 of 8.',
     );
     expect(aboutProgress({ exercise: false, diet: false, study: true, planner: false }).text).toBe(
-      'About you. Part 1 of 4.',
+      'About you, page 1 of 2. Part 1 of 4.',
     );
   });
   it('a progressbar with its words on every set-up screen; no hand-built bar is left', async () => {
@@ -340,6 +341,6 @@ describe('M4: progress people can read and hear', () => {
     expect(bar('last')).toContain('aria-valuetext="Your plan. Part 8 of 8."');
     for (const f of ['Flow.tsx', 'Health.tsx', 'Page.tsx'])
       expect(src(`app/views/setup/${f}`), f).not.toContain('className="flowbar" aria-hidden');
-    expect(src('app/views/onboarding/about.tsx')).toContain('<Progress p={aboutProgress(areas)} />');
+    expect(src('app/views/onboarding/about.tsx')).toContain('<Progress p={aboutProgress(areas, page)} />');
   });
 });

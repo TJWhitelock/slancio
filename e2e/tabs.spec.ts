@@ -450,14 +450,20 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
     expect(await overflow(page), where).toEqual([]);
     expect(await brokenWords(page, WORDS), where).toEqual([]);
   };
-  // The first run's one screen (14 Dec), filled in...
+  // About you's two pages (onboarding redesign, 20 Dec), filled in, and the sheet for Friends...
   await page.getByLabel('First name').fill('Alexandria');
-  await page.getByLabel('Last name').fill('Montgomery-Smith');
+  await page.getByLabel('Last name (optional)').fill('Montgomery-Smith');
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(page, 'March', 1996);
+  await fits('About you');
+  await page.getByRole('button', { name: /Username and photo, for Friends/ }).click();
+  await expect(page.locator('#sheet #fr-handle')).toBeVisible();
+  await fits('Username and photo');
+  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await fits('About you');
+  await fits('What should Slancio plan?');
   await page.getByRole('button', { name: 'Create my plan' }).click();
   // ...each screen of the set-up flow (15 Dec), with every part it can show open...
   const pick = (g: string, n: string) =>

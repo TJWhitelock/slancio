@@ -276,20 +276,31 @@ export async function hadIdea(page: Page, slot = 'Breakfast'): Promise<void> {
   await goTab(page, 'Today');
 }
 
-/** About you (14 Dec): Get started, names, sex, born and a username, the areas (all four unless given), and Create
- *  my plan. */
+/** The username, in About you's sheet for Friends (onboarding redesign, 20 Dec): the row's Change, the field, Done. */
+export async function setHandle(page: Page, handle: string): Promise<void> {
+  await page.getByRole('button', { name: /Username and photo, for Friends/ }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.locator('#fr-handle').fill(handle);
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** About you (14 Dec; two pages from 20 Dec): Get started; names, sex, born and a username (in its sheet), Next; the
+ *  areas (all four unless given), and Create my plan. */
 export async function aboutYou(
   page: Page,
   o: { first?: string; last?: string; handle?: string; areas?: string[] } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
-  await page.getByLabel('Last name').fill(o.last ?? 'Kerr');
+  await page.getByLabel('Last name (optional)').fill(o.last ?? 'Kerr');
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   // Month and year of birth (17 Dec).
   await pickBorn(page, 'March', 1996);
-  const h = page.locator('#fr-handle');
-  if (await h.isVisible()) await h.fill(o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
+  if (await page.getByRole('button', { name: /Username and photo, for Friends/ }).isVisible())
+    await setHandle(page, o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');
   for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
@@ -321,6 +332,8 @@ export async function firstRun(
 export async function skipHealth(page: Page): Promise<void> {
   const h = page.locator('#fl-h');
   await expect(h).toBeVisible();
+  // About you's second page has the same heading id: wait until Create my plan has moved on.
+  await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
   if ((await h.textContent()) !== 'Your health') return;
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(h).not.toHaveText('Your health');
@@ -435,6 +448,8 @@ export interface FlowOptions {
 async function pageNow(page: Page): Promise<string> {
   const h = page.locator('#fl-h');
   await expect(h).toBeVisible();
+  // About you's second page has the same heading id: wait until Create my plan has moved on.
+  await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
   const key = await page
     .locator('section.flowstep[data-page]')
     .getAttribute('data-page', { timeout: 500 })

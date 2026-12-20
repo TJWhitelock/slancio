@@ -79,55 +79,81 @@ test('first run for a new person: About you and the areas, then each tab’s own
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'firstrun@example.com');
   await page.getByRole('button', { name: 'Get started' }).click();
-  // One screen (14 Dec): About you, then the areas, none ticked; the heading takes the focus.
+  // Two pages (onboarding redesign, 20 Dec; Fable's review S1): About you, then what to plan; the heading takes the
+  // focus, and Back is in the header.
   await expect(h1(page, 'About you')).toBeFocused();
+  await expect(page.locator('#fl-prog')).toHaveText('About you · 1 of 2');
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'About you. Part 1 of 8.',
+    'About you, page 1 of 2. Part 1 of 8.',
   );
-  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
-    await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Used for calorie floors and age rules. Other people never see them.')).toBeVisible();
   // Not ready yet: a tap says what is missing and goes there.
-  const create = page.getByRole('button', { name: 'Create my plan' });
+  const next1 = page.getByRole('button', { name: 'Next', exact: true });
   // Never dimmed or marked switched off (Fable's review M5, 20 Dec).
-  await expect(create).not.toHaveAttribute('aria-disabled');
-  await create.click();
+  await expect(next1).not.toHaveAttribute('aria-disabled');
+  await next1.click();
   await expect(page.getByLabel('First name')).toBeFocused();
   await expect(page.getByText('Add your first name')).toBeVisible();
-  // The username follows the names until it is typed in, and is checked as you go.
+  // The username follows the names until it is typed in, and is checked as you go, in its sheet.
   await page.getByLabel('First name').fill('Sam');
-  await page.getByLabel('Last name').fill('Kerr');
-  await expect(page.locator('#fr-handle')).toHaveValue('sam_kerr');
-  await expect(page.locator('#fr-handle-s')).toHaveText('Available');
+  await page.getByLabel('Last name (optional)').fill('Kerr');
+  const friends = page.getByRole('button', { name: /Username and photo, for Friends/ });
+  await expect(friends).toContainText('@sam_kerr');
+  await friends.click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('heading', { name: 'Username and photo' })).toBeVisible();
+  await expect(sheet.locator('#fr-handle')).toHaveValue('sam_kerr');
+  await expect(sheet.locator('#fr-handle-s')).toHaveText('Available');
+  await expect(sheet.getByText('Add a photo')).toBeVisible();
+  // One level: Cancel leaves it as it was.
+  await sheet.locator('#fr-handle').fill('sam_other');
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(friends).toContainText('@sam_kerr');
   // Sex is required (15 Dec): a tap says so and goes there; one tap answers it.
-  await create.click({ force: true });
+  await next1.click();
   const sex = page.getByRole('radiogroup', { name: 'Sex' });
-  // The group's first choice takes the focus, with the error read with the group.
+  // The group's first choice takes the focus, with the error read with the group (and why it is asked).
   await expect(sex.getByRole('radio', { name: 'Female' })).toBeFocused();
-  await expect(sex).toHaveAttribute('aria-describedby', 'fr-sex-e');
+  await expect(sex).toHaveAttribute('aria-describedby', 'fr-sex-e fr-why');
   await expect(page.getByText('Choose one')).toBeVisible();
   // Female or male only (owner, 16 Dec).
   await expect(sex.getByRole('radio')).toHaveText(['Female', 'Male']);
   await sex.getByRole('radio', { name: 'Male', exact: true }).click();
   await expect(page.getByText('Choose one')).toHaveCount(0);
   // Month and year of birth (17 Dec): needed; a tap says so and goes to it, then two wheels and Set.
-  await create.click({ force: true });
+  await next1.click();
   await expect(page.getByText('Choose your month and year of birth')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Born Not set' })).toBeFocused();
   await pickBorn(page, 'March', 1996);
   await expect(page.getByText('Choose your month and year of birth')).toHaveCount(0);
+  await next1.click();
+  // Page 2: what to plan, none ticked.
+  await expect(h1(page, 'What should Slancio plan?')).toBeFocused();
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
+    'aria-valuetext',
+    'About you, page 2 of 2. Part 1 of 8.',
+  );
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+    await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
+  const create = page.getByRole('button', { name: 'Create my plan' });
+  await expect(create).not.toHaveAttribute('aria-disabled');
+  await create.click();
+  await expect(page.getByText('Choose at least one')).toBeVisible();
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  // Back keeps what was typed.
+  // Back keeps what was typed: page 1, then Welcome and back again.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(h1(page, 'About you')).toBeFocused();
+  await page.getByRole('button', { name: 'Back to Welcome' }).click();
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByLabel('First name')).toHaveValue('Sam');
   await expect(page.getByRole('button', { name: 'Born March 1996' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
   await expect(
     page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Male', exact: true }),
   ).toHaveAttribute('aria-checked', 'true');
-  await expect(create).not.toHaveAttribute('aria-disabled');
+  await next1.click();
+  await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
   await create.click();
   // Your health (20 Dec): skipped here (e2e/health.spec.ts answers it).
   await skipHealth(page);

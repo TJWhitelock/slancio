@@ -210,9 +210,10 @@ export function progressOf(
     fill: all.map((_, j) => (j < at ? 1 : j > at ? 0 : paged ? page.i / page.n : 1)),
   };
 }
-/** About you, before the plan exists: the parts from the areas ticked (none yet: all four, and Your health). */
-export function aboutProgress(ticked: Record<SetupArea, boolean>): Progress {
+/** About you, before the plan exists: the parts from the areas ticked (none yet: all four, and Your health), on its
+ *  page (1 or 2 of 2, onboarding redesign). */
+export function aboutProgress(ticked: Record<SetupArea, boolean>, page: 1 | 2 = 1): Progress {
   const on = F.FLOW.filter((a) => ticked[a]),
     areas = on.length ? on : F.FLOW;
-  return progressOf('you', null, areas, areas.includes('exercise') || areas.includes('diet'));
+  return progressOf('you', { i: page, n: 2 }, areas, areas.includes('exercise') || areas.includes('diet'));
 }
