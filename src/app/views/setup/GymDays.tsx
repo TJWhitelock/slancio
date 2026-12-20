@@ -5,6 +5,16 @@ import { type ReactNode, useId, useState } from 'react';
 import { DN, dayFull } from '../../../shared/model/dates.ts';
 import { inSessionOrder, MON_FIRST } from '../../../shared/model/gymdays.ts';
 
+/** "Turn a day off first" is said only while the days on and the number of workouts are as they were when a further
+ *  day was refused (Fable's review, M7: it never cleared). */
+export function saysFull(
+  at: { days: readonly number[]; n: number } | null,
+  days: readonly number[],
+  n: number,
+): boolean {
+  return !!at && at.n === n && at.days.length === days.length && at.days.every((d, i) => days[i] === d);
+}
+
 export function GymDays(p: {
   label: string;
   /** The days on, in session order. */
@@ -19,7 +29,8 @@ export function GymDays(p: {
   onChange: (days: number[]) => void;
 }): ReactNode {
   const id = useId(),
-    [full, setFull] = useState(false);
+    [fullAt, setFullAt] = useState<{ days: readonly number[]; n: number } | null>(null),
+    full = saysFull(fullAt, p.days, p.n);
   return (
     <div className="f">
       <span className="flab" id={`${id}l`}>
@@ -39,11 +50,11 @@ export function GymDays(p: {
               aria-label={word ? `${dayFull(d)}, ${word}` : dayFull(d)}
               onClick={() => {
                 if (on) {
-                  setFull(false);
+                  setFullAt(null);
                   p.onChange(p.days.filter((x) => x !== d));
-                } else if (p.days.length >= p.n) setFull(true);
+                } else if (p.days.length >= p.n) setFullAt({ days: p.days, n: p.n });
                 else {
-                  setFull(false);
+                  setFullAt(null);
                   p.onChange(inSessionOrder([...p.days, d], p.days));
                 }
               }}
