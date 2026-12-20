@@ -59,6 +59,7 @@ import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck, kcalInUse } from '../../lib/kcalfloor.ts';
 import { aimsFor, gatesNow, holdFloor, kcalRuleNow } from '../../lib/health.ts';
 import * as HW from '../../lib/healthwords.ts';
+import { HealthStep } from './Health.tsx';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
 
@@ -1193,6 +1194,8 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
     all = F.flowAreas(),
     i = all.indexOf(area),
     back = F.backFrom(area),
+    // Your health (20 Dec): Back from the first area opens it again, with its answers.
+    toHealth = !back && F.healthAsks(),
     set = (x: typeof d): void => {
       setErr(null);
       setD(x);
@@ -1208,6 +1211,12 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
             aria-label={`Back to ${NAME[back]}`}
             onClick={() => F.openArea(back)}
           >
+            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        ) : toHealth ? (
+          <button type="button" className="iconbtn" aria-label={`Back to ${HW.TITLE}`} onClick={F.openHealth}>
             <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
@@ -1497,7 +1506,7 @@ function HabitsStep(): ReactNode {
 }
 
 /** The flow's screen: the area to set up, the habits, or the last look. */
-export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): ReactNode {
+export function SetupFlow({ view }: { view: SetupArea | 'health' | 'habits' | 'last' }): ReactNode {
   // A new screen: back to the top, with the focus on its heading so a screen reader starts there.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new screen, though it does not read it
   useEffect(() => {
@@ -1506,7 +1515,15 @@ export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): Re
   }, [view]);
   return (
     <main id="app" className="onboard">
-      {view === 'last' ? <LastLook /> : view === 'habits' ? <HabitsStep /> : <AreaStep key={view} area={view} />}
+      {view === 'last' ? (
+        <LastLook />
+      ) : view === 'habits' ? (
+        <HabitsStep />
+      ) : view === 'health' ? (
+        <HealthStep />
+      ) : (
+        <AreaStep key={view} area={view} />
+      )}
     </main>
   );
 }

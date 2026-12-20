@@ -26,6 +26,7 @@ import type { CalcAnswers, Settings } from '../../shared/model/types.ts';
 import { dated } from './changes/dated.ts';
 import { cfg, save } from './docs.ts';
 import { kcalCheck, kcalFloor, type KcalRule } from './kcalfloor.ts';
+import * as w from './healthwords.ts';
 
 export interface Gates {
   stop: boolean;
@@ -186,3 +187,102 @@ export const calcHealth = (t = todayNow()): { extra: number; hold: boolean } => 
   const g = gatesNow(t);
   return { extra: g.add, hold: g.noLoss };
 };
+
+/* ---------- the "What changes" preview, and saving ---------- */
+/** The switches the preview can show: under Eating, in the past (off to start with), and "Offer Lose fat" while
+ *  breastfeeding, from six weeks on. */
+export interface Switches {
+  kcal: boolean;
+  weigh: boolean;
+  body: boolean;
+  goUp: boolean;
+  loss: boolean;
+}
+export type SwitchKey = keyof Switches;
+export interface Preview {
+  lines: string[];
+  switches: SwitchKey[];
+  note: string | null;
+}
+/** Which areas the questions are for: training with Exercise, the rest with Exercise or Nutrition. */
+export interface Areas {
+  exercise: boolean;
+  diet: boolean;
+}
+/** What changes for these answers, in plain lines, never naming anything back (Mockup 2). Empty: nothing changes. */
+export function previewOf(h: Health, p: Person, t: string, a: Areas): Preview {
+  const g = gatesOf(h, p, t),
+    lines: string[] = [],
+    switches: SwitchKey[] = [];
+  if (a.exercise) {
+    if (g.until) lines.push(w.stopUntil(g.until));
+    else if (g.stop) lines.push(w.STOP);
+    else {
+      if (g.easy) lines.push(w.EASY);
+      if (g.noRun) lines.push(w.noRunUntil(g.noRun));
+    }
+    if (g.hyper && !g.stop) lines.push(w.HYPER);
+  }
+  if (g.hide === 'now') lines.push(w.HIDE_NOW);
+  if (a.diet && g.noLoss) lines.push(w.noLoss(g.hide ? null : holdFloor(g, p.sex)));
+  if (a.diet && g.add) lines.push(w.addFrom(g.add, null));
+  if (a.diet && g.addFrom) lines.push(w.addFrom(LATE_KCAL, g.addFrom.slice(0, 7)));
+  if (g.hide === 'past') {
+    switches.push(...(a.diet ? (['kcal'] as const) : []), 'weigh', 'body');
+    if (a.exercise && !g.stop) switches.push('goUp');
+  }
+  if (a.diet && g.lossOffer) switches.push('loss');
+  return {
+    lines,
+    switches,
+    note: g.hide === 'now' ? w.HIDE_NOW_NOTE : g.hide === 'past' ? w.HIDE_PAST_NOTE : null,
+  };
+}
+/** The switches as they start: under Eating, in the past, off the first time it is said, else as the plan has them. */
+export function switchesFor(h: Health | null | undefined): Switches {
+  const s = cfg().settings,
+    pastBefore = cleanHealth(h)?.eat === 'past';
+  return {
+    kcal: pastBefore ? s.track.kcal : false,
+    weigh: pastBefore ? s.track.weight : false,
+    body: pastBefore ? s.track.body : false,
+    goUp: !!cleanHealth(h)?.goUp,
+    loss: !!cleanHealth(h)?.lossOk,
+  };
+}
+/** A draft's answers, ready to store: "How long ago?" dated the day it was said (kept when unchanged), the switches'
+ *  "Go up" and "Offer Lose fat" in, and what was already added kept so it is changed only by the difference. */
+export function answersFrom(d: Health, sw: Switches, t: string): Health {
+  const was = cleanHealth(cfg().settings.health);
+  const agoOn = d.ago ? (was?.ago === d.ago && was.agoOn ? was.agoOn : t) : undefined;
+  return (
+    cleanHealth({
+      ...d,
+      ...(agoOn ? { agoOn } : {}),
+      goUp: sw.goUp || undefined,
+      lossOk: sw.loss || undefined,
+      ...(was?.added ? { added: was.added } : {}),
+    }) ?? { v: 1 }
+  );
+}
+/** Stores the answers (not dated) and makes what they change from today, through the dated setters: the calorie
+ *  target, and the switches for calories, weigh-ins and measurements. */
+export function saveHealth(h: Health, sw: Switches, t = todayNow()): void {
+  const s = cfg().settings;
+  s.health = h;
+  applyFood(t, false);
+  const g = gatesOf(h, s, t),
+    tr = s.track;
+  // Eating, now: off and locked (Q12). Eating, in the past: as the switches say (Q5).
+  const want =
+    g.hide === 'now'
+      ? { kcal: false, weight: false, body: false }
+      : g.hide === 'past'
+        ? { kcal: sw.kcal, weight: sw.weigh, body: sw.body }
+        : null;
+  if (want && (want.kcal !== tr.kcal || want.weight !== tr.weight || want.body !== tr.body))
+    dated(() => {
+      Object.assign(cfg().settings.track, want);
+    });
+  save('cfg');
+}

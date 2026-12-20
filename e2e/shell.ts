@@ -270,7 +270,15 @@ export async function hadIdea(page: Page, slot = 'Breakfast'): Promise<void> {
  *  Create my plan, landing on Today. */
 export async function firstRun(
   page: Page,
-  o: { first?: string; last?: string; handle?: string; areas?: string[]; flow?: 'finish' | 'stay' } = {},
+  o: {
+    first?: string;
+    last?: string;
+    handle?: string;
+    areas?: string[];
+    flow?: 'finish' | 'stay';
+    /** 'stay': stop on Your health (with flow 'stay'); otherwise it is skipped. */
+    health?: 'stay';
+  } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
@@ -283,15 +291,27 @@ export async function firstRun(
   for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  if (o.flow === 'stay') return;
+  if (o.flow === 'stay') {
+    if (o.health !== 'stay') await skipHealth(page);
+    return;
+  }
   await setupFlow(page);
   await expect(page.locator('#tabs')).toBeVisible();
+}
+
+/** Your health (20 Dec), when the first run shows it (Exercise or Nutrition chosen): Skip. */
+export async function skipHealth(page: Page): Promise<void> {
+  const h = page.locator('#fl-h');
+  await expect(h).toBeVisible();
+  if ((await h.textContent()) !== 'Your health') return;
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(h).not.toHaveText('Your health');
 }
 
 /** First run phase 1 (15 Dec): answers each set-up screen as a plan from before had it (3 workouts of your own, no
  *  diet restriction, 2,000 kcal and 100 g protein, 5 h of study a week, up at 07:00 and to bed at 22:30, the gym on
  *  Mondays, Wednesdays and Fridays, the split's days, at 18:00 for an hour), then Go to Today. `own` answers a screen another way
- *  (exercise, nutrition, study or week). */
+ *  (health, exercise, nutrition, study or week). Your health is skipped unless `own.health` answers it. */
 export async function setupFlow(page: Page, own: Record<string, () => Promise<void>> = {}): Promise<void> {
   const h = page.locator('#fl-h'),
     pick = (group: string, name: string | RegExp) =>
@@ -299,17 +319,23 @@ export async function setupFlow(page: Page, own: Record<string, () => Promise<vo
         .getByRole('radiogroup', { name: group })
         .getByRole('radio', { name, exact: typeof name === 'string' })
         .click();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     await expect(h).toBeVisible();
     const t = (await h.textContent()) ?? '';
     if (t === 'Your plan') break;
+    // Your health (20 Dec): straight after About you with Exercise or Nutrition; skipped unless a test answers it.
+    if (t === 'Your health' && !own.health) {
+      await page.getByRole('button', { name: 'Skip', exact: true }).click();
+      await expect(h).not.toHaveText(t);
+      continue;
+    }
     // Habits (17 Dec): the step before the last look; none picked here.
     if (t === 'Habits') {
       await page.getByRole('button', { name: 'Not now', exact: true }).click();
       await expect(h).not.toHaveText(t);
       continue;
     }
-    const mine = own[t === 'Your week' ? 'week' : t.toLowerCase()];
+    const mine = own[t === 'Your week' ? 'week' : t === 'Your health' ? 'health' : t.toLowerCase()];
     if (mine) await mine();
     else if (t === 'Exercise') {
       // What do you want to plan? (18 Dec), then the Gym rows, each a list.

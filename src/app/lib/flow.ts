@@ -5,7 +5,8 @@
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
-import { calcHealth, gatesNow, kcalRuleNow } from './health.ts';
+import { calcHealth, gatesNow, kcalRuleNow, saveHealth, type Switches } from './health.ts';
+import type { Health } from '../../shared/model/healthanswers.ts';
 import { fmtDist, kmFrom, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
@@ -139,18 +140,45 @@ export const flowAt = (): SetupArea | null => FLOW.find((a) => needsSetup(a)) ??
 // An area opened again from Back or from the last look, and whether the last look is showing. In memory only: after a
 // reload the flow carries on at the first area still to set up, or Today once all are.
 let editing: SetupArea | null = null,
+  healthAgain = false,
   last = false,
   started = false,
   habitsAsk = false;
-/** What the flow shows now: an area, the last look, or nothing (Today). */
-export function flowView(): SetupArea | 'habits' | 'last' | null {
+/** What the flow shows now: Your health, an area, the last look, or nothing (Today). */
+export function flowView(): SetupArea | 'health' | 'habits' | 'last' | null {
+  if (healthAgain && healthAsks()) return 'health';
   if (editing && areaOn(editing)) return editing;
   if (inFlow()) {
     started = true;
+    // Your health (20 Dec): straight after About you, before the first area, once (Skip stores that it was skipped).
+    if (cfg().settings.health === undefined && healthAsks() && FLOW.every((a) => !areaOn(a) || needsSetup(a)))
+      return 'health';
     return flowAt();
   }
   if (habitsAsk) return 'habits';
   return last ? 'last' : null;
+}
+/* ---------- Your health (backlog C1–C4, owner, 20 Dec) ---------- */
+/** Your health is asked when Exercise or Nutrition is planned. */
+export const healthAsks = (): boolean => areaOn('exercise') || areaOn('diet');
+/** Back from the first area: Your health again, with its answers. */
+export function openHealth(): void {
+  healthAgain = true;
+  editing = null;
+  emit();
+}
+/** Next: the answers, and what they change from today; then the first area. */
+export function saveHealthStep(h: Health, sw: Switches): void {
+  saveHealth(h, sw);
+  healthAgain = false;
+  emit();
+}
+/** Skip: stored as skipped, so it never comes back; answers given before (Back, then Skip) stay as they were. */
+export function skipHealth(): void {
+  if (cfg().settings.health === undefined)
+    saveHealth({ v: 1 }, { kcal: false, weigh: false, body: false, goUp: false, loss: false });
+  healthAgain = false;
+  emit();
 }
 /** The area before the one shown, for Back (never About you: the Friends profile is already saved). */
 export function backFrom(area: SetupArea): SetupArea | null {
@@ -163,6 +191,7 @@ export function backFrom(area: SetupArea): SetupArea | null {
 }
 export function openArea(area: SetupArea): void {
   editing = area;
+  healthAgain = false;
   emit();
 }
 /** The last look's "Go to Today". */
@@ -243,6 +272,7 @@ export function trainForEvent(): void {
 export function _resetFlowForTest(): void {
   bothNow = false;
   editing = null;
+  healthAgain = false;
   last = false;
   started = false;
   habitsAsk = false;

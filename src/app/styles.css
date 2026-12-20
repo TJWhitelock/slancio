@@ -1683,3 +1683,12 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .meddark .btn{min-height:44px}
 .meddark .btn.tonal,.meddark .btn.text{background:#151515;color:#9a9a9a}
 .meddark .pacer .ring{border-color:#333}
+/* Your health (20 Dec): follow-ups set in under their question, What changes as plain lines. */
+.hfollow{display:flex;flex-direction:column;margin:var(--s2) 0 0;padding-left:var(--s3);border-left:3px solid var(--line)}
+.hfollow > * + *{border-top:.5px solid var(--line)}
+.hfollow > *{padding:var(--s2) 0}
+.hq-baby{display:flex;flex-direction:column}
+.hlines{list-style:none;margin:0;padding:0 var(--s4);background:var(--card);border-radius:var(--r-card)}
+.hlines li{padding:var(--s3) 0;color:var(--ink);font-size:var(--t-body)}
+.hchanges .rows{margin-top:var(--s2)}
+.hnote{display:block;color:var(--ink2);margin-top:var(--s2)}
