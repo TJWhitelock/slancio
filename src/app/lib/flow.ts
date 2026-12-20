@@ -1205,10 +1205,14 @@ export function pickOffer(d: ExDraft, o: GymOffer): ExDraft {
 /** The short word for the workout on each of the split's days, in session order (Push, Pull, Legs, Full, Upper,
  *  Lower): the sessions come round in turn, so day i has session i of the split (or of the one it starts from). */
 export function gymWords(d: ExDraft): string[] {
+  return gymNames(d).map(shortWord);
+}
+/** The workouts' whole names on the gym days, in order ("Full body A"): Your week's rows (mockup 14). */
+export function gymNames(d: ExDraft): string[] {
   if (!d.split || !d.lifts) return [];
   const k = d.split === 'own' ? ownBase(d) : d.split,
     names = (SPLITS[k]?.sessions ?? []).map((x) => x.name);
-  return names.length ? Array.from({ length: d.lifts }, (_, i) => shortWord(names[i % names.length] ?? '')) : [];
+  return names.length ? Array.from({ length: d.lifts }, (_, i) => names[i % names.length] ?? '') : [];
 }
 /* ---------- C10: Suggest a week ---------- */
 /** The fixed sessions in Suggest a week (C10, Fable's D6): the list's set-day sessions (carried across from My own
@@ -1287,7 +1291,7 @@ export function weekPreview(d0: ExDraft, t = todayNow()): { day: number; items: 
           ? weekPlan({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d), longest: longestFor(t) })
           : weekPlan({ plan: { ...listPlan(d), fixed: d.cardioList ?? [] }, date: t, legs: draftLegsDays(d) }),
     gd = d.gym && d.lifts && d.split ? gymDaysOf(d) : [],
-    words = gymWords(d);
+    words = gymNames(d);
   return [1, 2, 3, 4, 5, 6, 0].map((day) => {
     const i = gd.indexOf(day);
     return {

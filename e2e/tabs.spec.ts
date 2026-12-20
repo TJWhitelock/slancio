@@ -458,7 +458,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
   await fits('About you');
   await page.getByRole('button', { name: /Username and photo, for Friends/ }).click();
   await expect(page.locator('#sheet #fr-handle')).toBeVisible();
-  await fits('Username and photo');
+  await fits('For Friends');
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])

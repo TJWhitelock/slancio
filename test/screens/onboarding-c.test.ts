@@ -326,3 +326,47 @@ describe('small items', () => {
     expect(src('app/views/setup/Flow.tsx')).toContain('Don’t plan {NAME[area]}. You can add it later in Settings.');
   });
 });
+
+describe('fixes from the screenshots (20 Dec)', () => {
+  const css = (): string => src('app/styles.css');
+  it('Your week (Cardio) names the workouts whole, as mockup 14 does ("Full body A", not "Full")', async () => {
+    useDocs();
+    F._resetFlowForTest();
+    const d0 = {
+      ...F.exDraft(),
+      gym: true,
+      place: 'gym' as const,
+      equip: 'mix' as const,
+      level: 'some' as const,
+      aim: 'general' as const,
+      lifts: 3,
+      cardio: 'yes' as const,
+      cardioWay: 'own' as const,
+      cardioList: [{ id: 'c1', day: 2, act: 'run' as const, type: 'easy' as const, mins: 20 }],
+    };
+    const d = { ...d0, split: F.suggested(d0) };
+    const items = F.weekPreview(d).flatMap((x) => x.items);
+    expect(items.filter((x) => /^Full body [AB]$/.test(x)).length).toBe(3);
+    expect(items).not.toContain('Full');
+    // The gym days' words under the letters stay short.
+    expect(F.gymWords(d)).toEqual(['Full', 'Full', 'Full']);
+  });
+  it('Your week’s rows: no bullets, the day beside its sessions, a hairline between days', () => {
+    expect(css()).toContain('.wkrows{list-style:none;margin:0}');
+    expect(css()).toContain('.wkrows li + li > .row::before{content:""}');
+  });
+  it('a picker row’s answer never breaks a letter a line ("Not set" at 320px)', () => {
+    expect(css()).toContain('.fgroup div.f > .pickbtn{min-width:min-content}');
+  });
+  it('weigh-ins in set-up are chips, nothing picked (an empty grey segmented row reads as off)', () => {
+    expect(src('app/views/setup/DietStep.tsx')).toMatch(/title="How often do you want to weigh in\?"\s+chips/);
+    expect(src('app/components/WeighIn.tsx')).toContain("className={chips ? 'chips tap' : 'seg tap'}");
+  });
+  it('set-up keeps no room under the page for a tab bar it hasn’t got', () => {
+    expect(css()).toContain('#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}');
+  });
+  it('the sheet for Friends has a short title, and a long @handle ends in … on its row', () => {
+    expect(src('app/views/onboarding/about.tsx')).toContain("title: 'For Friends',");
+    expect(css()).toContain('.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
+  });
+});

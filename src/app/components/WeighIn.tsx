@@ -15,7 +15,10 @@ export function WeighInChoice({
   days,
   onPick,
   title = 'How often',
+  chips = false,
 }: {
+  /** Set-up (Fable's review S2): chips, as nothing is picked to start and an empty segmented row reads as off. */
+  chips?: boolean;
   /** The words above the first question ("How often" on the Weigh-ins page). */
   title?: string;
   /** null: not answered yet (set-up). */
@@ -35,8 +38,8 @@ export function WeighInChoice({
         <span aria-hidden="true">{title}</span>
         <RadioGrid
           label="How often you weigh in"
-          className="seg tap"
-          wrap={freq === 'custom'}
+          className={chips ? 'chips tap' : 'seg tap'}
+          wrap={chips || freq === 'custom'}
           items={items}
           value={freq}
           onPick={(f) => {

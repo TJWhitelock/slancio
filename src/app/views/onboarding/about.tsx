@@ -256,7 +256,8 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
   }, [me]);
   const check = useHandleCheck(handle, needHandle, !edited, setHandle);
   usePageSheet(sheetId, {
-    title: 'Username and photo',
+    // Short, so the sheet's header never breaks a word at 320px with large text.
+    title: 'For Friends',
     body: <FriendsSheet key={opened} first={first} handle={handle} pic={pic} err={sheetErr} pick={pick} />,
     set: () => {
       const got = pick.current();

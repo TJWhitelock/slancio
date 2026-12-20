@@ -342,6 +342,7 @@ function CalcTargets({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void
         <Grp title="Weigh-ins">
           <WeighInChoice
             title="How often do you want to weigh in?"
+            chips
             freq={d.weigh ?? null}
             days={d.weighDays ?? []}
             onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}

@@ -102,7 +102,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(friends).toContainText('@sam_kerr');
   await friends.click();
   const sheet = page.locator('#sheet');
-  await expect(sheet.getByRole('heading', { name: 'Username and photo' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'For Friends' })).toBeVisible();
   await expect(sheet.locator('#fr-handle')).toHaveValue('sam_kerr');
   await expect(sheet.locator('#fr-handle-s')).toHaveText('Available');
   await expect(sheet.getByText('Add a photo')).toBeVisible();
