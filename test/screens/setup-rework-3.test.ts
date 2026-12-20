@@ -234,7 +234,7 @@ describe('C9: the running question in Suggest a week', () => {
     expect(strip(html)).not.toContain('Running regularly for');
   });
   it('one RunQuestion shared by the editor and set-up', () => {
-    expect(src('app/views/setup/Flow.tsx')).toContain('<RunQuestion');
+    expect(src('app/views/setup/ExerciseStep.tsx')).toContain('<RunQuestion');
     expect(src('app/components/sheets/cardio.tsx')).toContain('<RunQuestion');
   });
 });

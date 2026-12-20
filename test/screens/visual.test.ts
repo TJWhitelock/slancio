@@ -182,12 +182,16 @@ describe('redesign A: tokens and type', () => {
       /flex-direction:row[\s\S]*justify-content:space-between/,
     );
     expect(bodies('.fgroup > label.f > input[type=number]').join()).toContain('text-align:right');
-    for (const f of ['src/app/views/setup/Flow.tsx', 'src/app/views/onboarding/about.tsx']) {
-      const src = readFileSync(f, 'utf8');
-      expect(src, f).not.toContain('className="card about');
-      expect(src, f).toContain('fgroup');
+    // Set-up is split into a file per step (20 Dec): read as one.
+    const SETUP = ['Flow', 'parts', 'ExerciseStep', 'DietStep', 'StudyStep', 'WeekStep'].map(
+      (n) => `src/app/views/setup/${n}.tsx`,
+    );
+    for (const f of [SETUP, ['src/app/views/onboarding/about.tsx']]) {
+      const src = f.map((x) => readFileSync(x, 'utf8')).join('\n');
+      expect(src, f.join()).not.toContain('className="card about');
+      expect(src, f.join()).toContain('fgroup');
       // Two questions side by side is the old form look.
-      expect(src, f).not.toContain('className="grid2"');
+      expect(src, f.join()).not.toContain('className="grid2"');
     }
   });
   it('keeps Exercise’s This week counts whole: wrapped between words at most, never a letter a line (13 Dec)', () => {

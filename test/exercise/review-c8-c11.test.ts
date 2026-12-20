@@ -179,7 +179,7 @@ describe('6. low, on screen', () => {
     expect(src('app/components/sheets/cardio.tsx')).toMatch(
       /isExtraAct\(a\) \? openSheet\(\{ k: 'cardioFixed', id: 'e' \}\) : setAct\(a\)/,
     );
-    expect(src('app/views/setup/Flow.tsx')).toContain('F.toggleTrainDay(d, day)');
+    expect(src('app/views/setup/ExerciseStep.tsx')).toContain('F.toggleTrainDay(d, day)');
     expect(src('../e2e/setup3.spec.ts')).not.toContain('force: true');
   });
 });

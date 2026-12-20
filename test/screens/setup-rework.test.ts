@@ -74,7 +74,7 @@ describe('C1: Where is Gym or Home', () => {
     expect(both).toBe('both');
     expect(F.trainerOf(gymDraft({ place: 'home' })).place).toBe('home');
     expect(F.trainerOf(gymDraft({ place: 'gym' })).place).toBe('gym');
-    expect(src('app/views/setup/Flow.tsx')).not.toMatch(/l: 'Both'/);
+    expect(src('app/views/setup/ExerciseStep.tsx')).not.toMatch(/l: 'Both'/);
   });
   it('the home-kit line shows under the Where row once Home is picked, and not for Gym', () => {
     expect(exercise(gymDraft({ place: 'home' }))).toContain(`Where ${KIT} Home`);
@@ -83,7 +83,7 @@ describe('C1: Where is Gym or Home', () => {
   });
   it('the Where sheet carries the same line before the choice', () => {
     // The sheet's body is drawn in the browser (e2e/setup.spec.ts); here: the field passes it as its note.
-    expect(src('app/views/setup/Flow.tsx')).toMatch(/note=\{HOME_KIT\}/);
+    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/note=\{HOME_KIT\}/);
     expect(src('app/components/pickers.tsx')).toMatch(/note\?: string/);
   });
   it('the split card says the same line for home, and no pull-up bar', () => {
@@ -132,7 +132,7 @@ describe('C1: drawing fixes the mockups found', () => {
   });
   it('activity chips in set-up and the session editor are 44px tall', () => {
     expect(css).toMatch(/\.chips\.tap \.chip\{min-height:var\(--tap\)\}/);
-    expect(src('app/views/setup/Flow.tsx')).toMatch(
+    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(
       /className="chips tap" role="group" aria-labelledby="fl-cardio-acts"/,
     );
     expect(src('app/components/sheets/cardio.tsx')).toMatch(/label="Activity"[\s\S]{0,800}className="chips tap"/);

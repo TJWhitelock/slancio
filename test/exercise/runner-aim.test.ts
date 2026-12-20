@@ -307,7 +307,7 @@ beforeAll(async () => {
 const RUN = (level: Level) => cleanAnswers({ days: 3, aim: 'run', level, place: 'gym' });
 describe('C4: what the screens say', () => {
   it('set-up offers four aims; picked, the row says what it sets', () => {
-    const f = src('app/views/setup/Flow.tsx');
+    const f = src('app/views/setup/ExerciseStep.tsx');
     expect(f).toMatch(/\{ v: 'run', l: 'Help my running' \}/);
     expect(f).toContain('General fitness reps, heavier sets on one or two leg lifts');
   });
@@ -328,7 +328,7 @@ describe('C4: what the screens say', () => {
   });
   it('never claims to prevent injury, protect anything, or that runners must lift; no jumps', () => {
     const said = [
-      src('app/views/setup/Flow.tsx').match(/General fitness reps[^']*/)?.[0] ?? '',
+      src('app/views/setup/ExerciseStep.tsx').match(/General fitness reps[^']*/)?.[0] ?? '',
       text('TrainerQuestions', { a: RUN('some'), set: () => {} }),
       ...(['new', 'back', 'some', 'experienced'] as const).flatMap((l) =>
         recommend(RUN(l)).cards.flatMap((c) => [

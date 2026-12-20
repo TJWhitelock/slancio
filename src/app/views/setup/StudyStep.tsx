@@ -1,0 +1,222 @@
+// The set-up flow's Study step (split from Flow.tsx, 20 Dec): subjects as a list, each opened in its sheet.
+import { Seg } from './parts.tsx';
+import { loadNotes } from '../../lib/loadnotes.ts';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { MAX_NAME } from '../../../shared/model/validate.ts';
+import * as F from '../../lib/flow.ts';
+import { dateLimits } from '../../lib/pickers.ts';
+import { Input } from '../../components/ui.tsx';
+import { DateField, DurationField, durText, usePageSheet } from '../../components/pickers.tsx';
+import { closeSheet, openSheet } from '../../lib/ui.ts';
+import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
+import { DN } from '../../../shared/model/dates.ts';
+import { DayPicker } from '../onboarding/fields.tsx';
+
+/** A study target in words: "1 h a day", "3 h a week", "12 h a month". */
+const subjectLine = (x: F.SubjectDraft): string =>
+  x.target && x.mins > 0
+    ? `${durText(x.mins)} ${x.target === 'daily' ? 'a day' : x.target === 'weekly' ? 'a week' : 'a month'}`
+    : 'Not finished';
+const PRESETS: { v: F.DayPreset; l: string }[] = [
+  { v: 'every', l: 'Every day' },
+  { v: 'weekdays', l: 'Weekdays' },
+  { v: 'weekends', l: 'Weekends' },
+  { v: 'custom', l: 'Custom' },
+];
+const presetText = (x: F.SubjectDraft): string =>
+  x.target !== 'daily'
+    ? ''
+    : x.preset && x.preset !== 'custom'
+      ? (PRESETS.find((p) => p.v === x.preset)?.l ?? '')
+      : x.days.length
+        ? [1, 2, 3, 4, 5, 6, 0]
+            .filter((d) => x.days.includes(d))
+            .map((d) => DN[d])
+            .join(', ')
+        : '';
+
+/** One subject's editor in its sheet (owner, 18 Dec): what it is, a target by day, week or month on the hours and
+ *  minutes wheels, the days (daily), and an exam date if there is one. Held until Done (`pick`). */
+function SubjectEditor(p: {
+  start: F.SubjectDraft;
+  pick: { current: F.SubjectDraft };
+  err: { current: (e: string) => void };
+}): ReactNode {
+  const [x, setX] = useState(p.start),
+    [err, setErr] = useState<string | null>(null),
+    put = (y: F.SubjectDraft): void => {
+      setErr(null);
+      setX(y);
+    };
+  p.pick.current = x;
+  p.err.current = setErr;
+  const per = x.target === 'daily' ? 'a day' : x.target === 'monthly' ? 'a month' : 'a week';
+  return (
+    <div className="subjed">
+      <Input
+        label="What are you studying?"
+        value={x.name}
+        onChange={(v) => put({ ...x, name: v })}
+        placeholder="e.g. AWS certification"
+        max={MAX_NAME}
+      />
+      <Seg
+        label="Target"
+        items={[
+          { v: 'daily', l: 'Day' },
+          { v: 'weekly', l: 'Week' },
+          { v: 'monthly', l: 'Month' },
+        ]}
+        value={x.target}
+        // A new target asks the time again: "1 h a day" must not become "1 h a month" unseen (review).
+        onPick={(v: 'daily' | 'weekly' | 'monthly') => put({ ...x, target: v, mins: v === x.target ? x.mins : 0 })}
+      />
+      {x.target ? (
+        <DurationField
+          label={`Time ${per}`}
+          mins={x.mins}
+          maxH={x.target === 'daily' ? 24 : x.target === 'weekly' ? 168 : 200}
+          start={x.target === 'daily' ? 60 : x.target === 'weekly' ? 180 : 600}
+          onChange={(m) => put({ ...x, mins: m })}
+        />
+      ) : null}
+      {x.target === 'monthly' && x.mins > 0 ? (
+        <small className="fhelp">Planned as about {durText(monthShare(x.mins))} a week.</small>
+      ) : null}
+      {x.target === 'daily' ? (
+        <>
+          <Seg
+            label="Days you study"
+            wrap
+            items={PRESETS}
+            value={x.preset}
+            onPick={(v: F.DayPreset) => put({ ...x, preset: v, days: v === 'custom' ? x.days : F.PRESET_DAYS[v] })}
+          />
+          {x.preset === 'custom' ? (
+            <DayPicker label="Which days" value={x.days} onChange={(v) => put({ ...x, days: v })} />
+          ) : null}
+        </>
+      ) : null}
+      <DateField
+        label="Exam date (optional)"
+        value={x.exam}
+        onChange={(v) => put({ ...x, exam: v })}
+        optional
+        {...dateLimits('exam', x.exam)}
+      />
+      {err ? (
+        <p className="err" role="alert">
+          {err}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Study (owner, 18 Dec: the recommended mockup): what you are studying, as a list. Each subject is a row with its
+ * target ("1 h a day"); "Add a subject" and a tap on a row open its sheet. Up to MAX_PLANS.
+ */
+export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void }): ReactNode {
+  const id = useId(),
+    [at, setAt] = useState<number>(-1),
+    // Each opening of the sheet: its editor is drawn once per opening, so nothing typed is lost while it is open.
+    [opened, setOpened] = useState(0),
+    pick = useRef<F.SubjectDraft>(F.subjectDraft()),
+    err = useRef<(e: string) => void>(() => {}),
+    editing = at >= 0 ? (d.subjects[at] ?? F.subjectDraft()) : F.subjectDraft(),
+    isNew = at >= d.subjects.length;
+  const done = (): void => {
+    const x = pick.current,
+      problem = F.subjectProblem(x);
+    if (problem) {
+      err.current(problem);
+      return;
+    }
+    const subjects = [...d.subjects];
+    subjects[at] = { ...x, name: x.name.trim() };
+    set({ ...d, subjects });
+    closeSheet();
+  };
+  usePageSheet(id, {
+    title: isNew ? 'New subject' : editing.name || 'Subject',
+    body: <SubjectEditor key={opened} start={editing} pick={pick} err={err} />,
+    set: done,
+    setLabel: isNew ? 'Add' : 'Done',
+  });
+  // The sheet opens once the subject is set, so it draws that subject (its title and fields), not the one before.
+  useEffect(() => {
+    if (opened) openSheet({ k: 'pick', id });
+  }, [opened, id]);
+  const open = (i: number): void => {
+    setAt(i);
+    pick.current = d.subjects[i] ?? F.subjectDraft();
+    setOpened((n) => n + 1);
+  };
+  const weekMins = d.subjects.reduce(
+    (n, x) =>
+      n +
+      (x.target === 'daily'
+        ? x.mins * x.days.length
+        : x.target === 'monthly'
+          ? monthShare(x.mins)
+          : x.target === 'weekly'
+            ? x.mins
+            : 0),
+    0,
+  );
+  return (
+    <>
+      <div className="fsec">
+        <h2 className="over">What are you studying?</h2>
+        <div className="list group">
+          {d.subjects.map((x, i) => (
+            <div key={`${x.id ?? 'n'}${i}`} className="row subjrow">
+              <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open(i)}>
+                {/* The time and days under the name, so a long name has the row's width at 320px. */}
+                <span className="lbl">
+                  <span className="what">{x.name}</span>
+                  <small>{[subjectLine(x), presetText(x)].filter(Boolean).join(' · ')}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="iconbtn x"
+                aria-label={`Remove ${x.name}`}
+                onClick={() =>
+                  set({
+                    subjects: d.subjects.filter((_, j) => j !== i),
+                    gone: x.id ? [...d.gone, x.id] : d.gone,
+                  })
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {d.subjects.length < MAX_PLANS ? (
+            <button
+              type="button"
+              className="row rowb subjadd"
+              aria-haspopup="dialog"
+              onClick={() => open(d.subjects.length)}
+            >
+              <span className="lbl">
+                <span className="what accent">+ {d.subjects.length ? 'Add another subject' : 'Add a subject'}</span>
+              </span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {/* Ranked list 5 (17 Dec): the weekly load note, never a block (work comes later, in Your week). */}
+      <div className="loadnotes" aria-live="polite">
+        {loadNotes({ planId: null, weekMins, dayMins: null, alone: true }).map((n, i) => (
+          // Keyed by place, so a note survives typing; read out through the one polite region around them (review).
+          <p key={i} className={`callout${n.k === 'warn' ? ' warn' : ''}`}>
+            {n.text}
+          </p>
+        ))}
+      </div>
+    </>
+  );
+}

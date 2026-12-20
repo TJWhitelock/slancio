@@ -130,7 +130,7 @@ describe('C12: switching My own week to Suggest a week', () => {
     expect(F.switchLoses(cardioDraft({ cardioWay: 'own', cardioList: [long, any] }))).toBe(true);
     expect(F.switchLoses(cardioDraft({ cardioWay: 'own', cardioList: [{ ...long, keep: true }] }))).toBe(true);
     expect(F.switchLoses(cardioDraft({ cardioWay: 'own', cardioList: [long] }))).toBe(false);
-    const s = src('app/views/setup/Flow.tsx');
+    const s = src('app/views/setup/ExerciseStep.tsx');
     expect(F.switchNote(cardioDraft({ cardioWay: 'own', cardioList: [{ ...long, keep: true }, any] }))).toBe(
       'Any-day sessions and ‘keep the same’ go when you switch.',
     );
