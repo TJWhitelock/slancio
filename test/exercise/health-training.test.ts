@@ -118,6 +118,19 @@ describe('saved from today', () => {
   });
 });
 
+describe('the set-up card for an area switched on later', () => {
+  it('follows the answers from today: nothing hard suggested while easy', async () => {
+    const { setUpExercise, answersNow } = await import('../../src/app/lib/changes/setup.ts');
+    docs({}, (c) => {
+      Object.assign(c, { goals: defaultGoals() });
+      c.settings.sex = 'female';
+      c.settings.health = { v: 1, meds: true };
+    });
+    expect(setUpExercise({ ...answersNow(), cardio: 3, cardioAct: 'run' }).ok).toBe(true);
+    expect(exerciseOf(cfg()).plan?.cardio?.easyOnly).toBe(true);
+  });
+});
+
 describe('the cards', () => {
   const card = (id: string, kind: Card['kind']): Card =>
     ({ id, kind, title: id, body: '', sig: '', accept: () => ({ ok: false }) }) as unknown as Card;
