@@ -18,7 +18,7 @@ const screens = (): string =>
   ].join('\n');
 /** What a person can read: string literals and JSX text, not the code around them. */
 const words = (): string =>
-  [...screens().matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`|>([^<>{}]+)</g)]
+  [...screens().matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`|(?<!=)>([^<>{}]+)</g)]
     .map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? '')
     .join('\n');
 
@@ -26,7 +26,7 @@ describe("Meditate's words", () => {
   it('makes no claims', () => {
     expect(words()).toContain('Not for me right now');
     expect(words()).not.toMatch(
-      /stress|sleep|anxiety|anxious|cure|heal|detox|therap|treatment|recover|calm(?!ly)|relax|reduce|improve|benefit|boost|focus|mindfulness will|clear your mind|empty your mind|proven|science|should feel|resilien|nervous system|heart rate|well done/i,
+      /\bbed\b|stress|sleep|anxiety|anxious|cure|heal|detox|therap|treatment|recover|calm(?!ly)|relax|reduce|improve|benefit|boost|focus|mindfulness will|clear your mind|empty your mind|proven|science|should feel|resilien|nervous system|heart rate|well done/i,
     );
   });
   it('has no referral lines, never says "missed", and no nudges or streaks', () => {
@@ -42,6 +42,6 @@ describe("Meditate's words", () => {
   it('adds nothing to Today but the habit menu', () => {
     const today = ['src/app/views/Today.tsx', 'src/app/views/today/Habits.tsx'].map(src).join('\n');
     expect(today).not.toMatch(/meditate\.tsx|TECHNIQUES|Practice/);
-    expect(src('src/app/views/today/Habits.tsx')).toMatch(/k: 'techniques'/);
+    expect(src('src/app/views/today/Habits.tsx')).toMatch(/k: 'habitMenu'/);
   });
 });

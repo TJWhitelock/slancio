@@ -15,6 +15,7 @@ import {
   patternFor,
   practiceAt,
   practiceSecs,
+  ringAt,
   SETTLE,
   SIZES,
   scanPart,
@@ -26,7 +27,7 @@ import {
 import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { openSheet } from '../../lib/ui.ts';
+import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { holdScreen } from '../../lib/wake.ts';
 import { ChevronLeft } from '../icons.tsx';
 import { ChoiceRows, RowBtn } from '../ui.tsx';
@@ -57,6 +58,8 @@ function soundOn(): AudioContext | null {
 /** One soft tone, faded in and out, made on the phone (no sound file). Phones without Web Audio stay quiet. */
 function softTone(ctx: AudioContext): void {
   try {
+    // A phone may have suspended it since the tap that made it (review).
+    void ctx.resume().catch(() => undefined);
     const o = ctx.createOscillator(),
       g = ctx.createGain(),
       t = ctx.currentTime;
@@ -127,6 +130,24 @@ export function TechniquesSheet({ habit, mins: m0 }: { habit: string; mins?: num
       <div className="list group">
         <RowBtn
           title="Not for me right now"
+          meta={`Pauses ${h.label} and its reminder. Bring it back in Settings › Habits.`}
+          onClick={() => A.pauseHabit(habit)}
+        />
+      </div>
+    </SheetPage>
+  );
+}
+
+/** Meditate's own menu on Today (Q8, review): its techniques, and "Not for me right now". */
+export function HabitMenuSheet({ habit }: { habit: string }): ReactNode {
+  const h = cfg().habits.find((x) => x.k === habit);
+  if (!h) return <Gone />;
+  return (
+    <SheetPage title={h.label}>
+      <div className="list">
+        <RowBtn title="Techniques" chevron onClick={() => openSheet({ k: 'techniques', habit })} />
+        <RowBtn
+          title="Not for me right now"
           meta={`Pauses ${h.label} and its reminder.`}
           onClick={() => A.pauseHabit(habit)}
         />
@@ -146,12 +167,13 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
     [pat, setPat] = useState<Pattern | null>(null),
     // Off until switched on, every time (Q7): nothing is assumed about the phone or the person.
     [cues, setCues] = useState<Cues>(NO_CUES),
-    [run, setRun] = useState<{ ctx: AudioContext | null } | null>(null),
-    [end, setEnd] = useState<{ at: number; early: boolean } | null>(null),
+    // The day it started (review): the tick goes to that day, even if it ends after midnight.
+    [run, setRun] = useState<{ ctx: AudioContext | null; day: string } | null>(null),
+    [end, setEnd] = useState<{ at: number; early: boolean; day: string; offer: boolean } | null>(null),
     [ticked, setTicked] = useState(false);
   if (!t || !h) return <Gone />;
   const sizes = sizesFor(t, pat),
-    tick = (): void => setTicked(A.tickHabitToday(habit)),
+    tick = (): void => setTicked(end ? A.tickHabitOn(end.day, habit) : A.tickHabitToday(habit)),
     back = (
       <button
         type="button"
@@ -171,13 +193,20 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
         cues={cues}
         ctx={run.ctx}
         stop={(at) => {
+          const day = run.day;
           setRun(null);
-          // Stopped while settling in: nothing happened, so back to the steps.
-          if (at != null) setEnd({ at, early: true });
+          // Stopped while settling in: nothing happened, so back to the steps. "Not for me right now" is offered after
+          // a Stop the first time only (Q8, review).
+          if (at != null) {
+            const offer = !cfg().settings.pauseOffered;
+            if (offer) A.markPauseOffered();
+            setEnd({ at, early: true, day, offer });
+          }
         }}
         done={(at) => {
+          const day = run.day;
           setRun(null);
-          setEnd({ at, early: false });
+          setEnd({ at, early: false, day, offer: false });
         }}
       />
     );
@@ -196,19 +225,15 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
           <p className="m0">{`${h.label} is ticked for today.`}</p>
         ) : end.early ? (
           <div className="btns fill">
-            <button type="button" className="btn tonal" onClick={tick}>
-              {`Tick ${h.label}`}
-            </button>
-            <button type="button" className="btn tonal" onClick={() => setEnd(null)}>
+            <FocusBtn className="btn tonal" onClick={tick}>{`Tick ${h.label}`}</FocusBtn>
+            <button type="button" className="btn tonal" onClick={closeSheet}>
               Close
             </button>
           </div>
         ) : (
-          <button type="button" className="btn" onClick={tick}>
-            {`Tick ${h.label}`}
-          </button>
+          <FocusBtn className="btn" onClick={tick}>{`Tick ${h.label}`}</FocusBtn>
         )}
-        {end.early ? (
+        {end.offer ? (
           <div className="list group">
             <RowBtn
               title="Not for me right now"
@@ -280,14 +305,14 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
               Hear it
             </button>
           ) : null}
-          <small>An iPhone on silent plays no tone and doesn’t vibrate. The screen always shows the time.</small>
+          <small>An iPhone on silent, or a locked screen, gives no tone or vibration. The screen shows the time.</small>
           <button
             type="button"
             className="btn wide"
             disabled={!ready}
             onClick={() => {
               setTicked(false);
-              setRun({ ctx: cues.tone ? soundOn() : null });
+              setRun({ ctx: cues.tone ? soundOn() : null, day: today() });
             }}
           >
             Start
@@ -302,6 +327,17 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
         </button>
       )}
     </SheetPage>
+  );
+}
+
+/** A button that takes the focus when it appears (review: the end screen's Tick, as the practice's Stop). */
+function FocusBtn({ className, onClick, children }: { className: string; onClick: () => void; children: ReactNode }) {
+  const r = useRef<HTMLButtonElement>(null);
+  useEffect(() => r.current?.focus(), []);
+  return (
+    <button ref={r} type="button" className={className} onClick={onClick}>
+      {children}
+    </button>
   );
 }
 
@@ -345,9 +381,12 @@ function Practice({
     [hide, setHide] = useState(false),
     lastIn = useRef(-1),
     ended = useRef(false),
+    stopRef = useRef<HTMLButtonElement>(null),
     endT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     p = pat && t.pacer ? patternFor(pat.id) : null;
   useEffect(() => holdScreen(), []);
+  // Stop has the focus from the start (review), the first thing a screen reader meets.
+  useEffect(() => stopRef.current?.focus(), []);
   useEffect(() => () => void ctx?.close().catch(() => undefined), [ctx]);
   useEffect(() => {
     if (paused != null) return;
@@ -397,7 +436,7 @@ function Practice({
       ) : w.k === 'done' ? (
         <p className="medword">Done.</p>
       ) : b ? (
-        <div className={`pacer ${b.w === 'In' ? 'grow' : b.w === 'Out' ? 'shrink' : 'hold'}`} aria-hidden="true">
+        <div className={`pacer ${p ? ringAt(p, w.at) : 'grow'}`} aria-hidden="true">
           <span className="ring" style={{ '--d': `${b.s}s` } as CSSProperties} />
           <span className="pw">
             {b.w}
@@ -426,12 +465,24 @@ function Practice({
     </>
   );
   const stopBtn = (
-    <button type="button" className="btn text sm" onClick={() => stop(w.k === 'settle' ? null : w.at)}>
+    <button
+      ref={stopRef}
+      type="button"
+      className="btn text sm"
+      onClick={() => {
+        // Stopped while the end tone sounds: it was finished (review).
+        if (w.k === 'done') {
+          clearTimeout(endT.current);
+          done(total);
+        } else stop(w.k === 'settle' ? null : w.at);
+      }}
+    >
       Stop
     </button>
   );
+  // No Cancel while it runs (review): Stop is the way out; pulling the sheet down still closes it, with no tick.
   return (
-    <SheetPage title={`${t.name} · ${mins} min`} size="full" {...(cues.dark ? {} : { lead: stopBtn })}>
+    <SheetPage title={`${t.name} · ${mins} min`} size="full" cancel={false} {...(cues.dark ? {} : { lead: stopBtn })}>
       {cues.dark ? (
         // Near-black for eyes closed, the time dim; Stop first, always there.
         <div className="meddark">

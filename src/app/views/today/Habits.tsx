@@ -76,11 +76,9 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         at={at}
         // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; batch B: Meditate's techniques. A tap still
         // ticks it.
+        // Meditate's menu holds its techniques and "Not for me right now" (Q8, review).
         {...(routineOf(h) === 'meditate'
-          ? {
-              onMenu: () => openSheet({ k: 'techniques', habit: k }),
-              menuLabel: `Techniques for ${shownLabel(h.label)}`,
-            }
+          ? { onMenu: () => openSheet({ k: 'habitMenu', habit: k }) }
           : routineOf(h)
             ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${shownLabel(h.label)}` }
             : {})}

@@ -53,8 +53,12 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await expect(sheet).toHaveCount(0);
 
   await toTab(page, 'Today');
-  const row = page.locator('li.row', { has: page.getByRole('button', { name: 'Techniques for Meditate' }) });
-  await page.getByRole('button', { name: 'Techniques for Meditate' }).tap();
+  const menu = page.getByRole('button', { name: 'Options for Meditate' }),
+    row = page.locator('li.row', { has: menu });
+  // The row's own menu: the techniques, and "Not for me right now" (Q8, review).
+  await menu.tap();
+  await expect(sheet.getByRole('button', { name: /^Not for me right now/ })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Techniques', exact: true }).tap();
   await expect(sheet.locator('.shead h2')).toHaveText('Meditate');
   const chips = sheet.getByRole('group', { name: 'How long' });
   for (const r of await chips.getByRole('button').all()) await expect(r).toHaveAttribute('aria-pressed', 'false');
@@ -67,7 +71,7 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
     'Slow walk',
     'Wind-down',
   ]);
-  await expect(sheet.getByRole('button', { name: /^Not for me right now/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Not for me right now/ })).toContainText('Settings › Habits');
   await sheet.screenshot({ path: 'test-results/med-techniques.png' });
 
   // Slow breathing: the steps first, the counts with none picked, the cues off.
@@ -98,6 +102,7 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await expect(len.getByRole('button')).toHaveText(['2 min', '5 min', '10 min']);
   await sheet.getByRole('switch', { name: 'Soft tone at the end' }).tap();
   await expect(sheet.getByRole('button', { name: 'Hear it' })).toBeVisible();
+  await expect(sheet).toContainText('An iPhone on silent, or a locked screen, gives no tone or vibration.');
   await big(page, '#sheet .sbody');
   await sheet.getByRole('switch', { name: 'Soft tone at the end' }).tap();
   await sheet.screenshot({ path: 'test-results/med-card.png' });
@@ -106,7 +111,8 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await sheet.getByRole('button', { name: 'Start', exact: true }).tap();
   await expect(sheet.locator('.shead h2')).toHaveText('Slow breathing · 2 min');
   await expect(sheet.locator('.medword')).toHaveText(/^Settle in/);
-  await expect(sheet.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Stop', exact: true })).toBeFocused();
+  await expect(sheet.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
   await page.clock.runFor(11000);
   await expect(sheet.locator('.pacer')).toContainText(/In|Out/);
   await expect(sheet.locator('.medtime')).toHaveText(/^[12]:\d\d left$/);
@@ -125,6 +131,7 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await sheet.getByRole('button', { name: 'Carry on' }).tap();
   await page.clock.runFor(125000);
   await expect(sheet.locator('.medword')).toHaveText('Done.');
+  await expect(sheet.getByRole('button', { name: 'Tick Meditate' })).toBeFocused();
   // The end waits for a tap: nothing is ticked yet.
   await sheet.screenshot({ path: 'test-results/med-done.png' });
   await sheet.getByRole('button', { name: 'Tick Meditate' }).tap();
@@ -139,8 +146,10 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
     .tap();
   await expect(row).not.toHaveClass(/\bdone\b/);
 
-  // Just sit, with the dark screen: stopped early, it says how long, with Tick and Close; Not for me right now.
-  await page.getByRole('button', { name: 'Techniques for Meditate' }).tap();
+  // Just sit, with the dark screen: stopped early, it says how long, with Tick and Close, and offers "Not for me right
+  // now" the first time only; Close closes.
+  await menu.tap();
+  await sheet.getByRole('button', { name: 'Techniques', exact: true }).tap();
   await sheet.getByRole('button', { name: /^Just sit/ }).tap();
   await expect(sheet.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
   await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '5 min' }).tap();
@@ -154,15 +163,39 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await page.locator('.meddark').getByRole('button', { name: 'Stop', exact: true }).tap();
   await expect(sheet).toContainText('Stopped at 1 minute.');
   await expect(sheet.getByRole('button', { name: 'Tick Meditate' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Tick Meditate' })).toBeFocused();
   await expect(sheet.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Not for me right now/ })).toBeVisible();
   await sheet.screenshot({ path: 'test-results/med-stopped.png' });
+  await sheet.getByRole('button', { name: 'Close', exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  // A second stop: no offer this time.
+  await menu.tap();
+  await sheet.getByRole('button', { name: 'Techniques', exact: true }).tap();
+  await sheet.getByRole('button', { name: /^Count the breath/ }).tap();
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();
+  await sheet.getByRole('button', { name: 'Start', exact: true }).tap();
+  await page.clock.runFor(10000 + 5000);
+  await sheet.getByRole('button', { name: 'Stop', exact: true }).tap();
+  await expect(sheet).toContainText('Stopped in the first minute.');
+  await expect(sheet.getByRole('button', { name: /^Not for me right now/ })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Close', exact: true }).tap();
+  // From the row's menu: paused, said in a short toast.
+  await menu.tap();
   await sheet.getByRole('button', { name: /^Not for me right now/ }).tap();
-  await expect(page.locator('#toast')).toContainText('Meditate is paused');
-  await expect(page.getByRole('button', { name: 'Techniques for Meditate' })).toHaveCount(0);
+  await expect(page.locator('#toast')).toContainText('Meditate and its reminder are paused.');
+  await expect(sheet).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/med-paused-toast.png' });
+  const box = await page.locator('#toast').boundingBox();
+  expect(box?.height).toBeLessThan(60);
+  await expect(menu).toHaveCount(0);
   await page.context().close();
 });
 
-test('Wind-down is read, then ticked: no timer, no tone', async ({ browser, baseURL }) => {
+test('Wind-down is read, then ticked: no timer, no tone; Stop during the end tone is finished', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'medwinddown@example.com'),
     sheet = page.locator('#sheet');
@@ -182,5 +215,19 @@ test('Wind-down is read, then ticked: no timer, no tone', async ({ browser, base
   await sheet.screenshot({ path: 'test-results/med-winddown.png' });
   await sheet.getByRole('button', { name: 'Tick Meditate' }).tap();
   await expect(sheet).toContainText('Meditate is ticked for today.');
+
+  // Stop while the end tone sounds counts as finished (review).
+  await sheet.getByRole('button', { name: 'Done' }).tap();
+  await page.getByRole('button', { name: /^Change Meditate/ }).tap();
+  await sheet.getByRole('button', { name: 'Techniques' }).tap();
+  await sheet.getByRole('button', { name: /^Count the breath/ }).tap();
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();
+  await sheet.getByRole('switch', { name: 'Soft tone at the end' }).tap();
+  await sheet.getByRole('button', { name: 'Start', exact: true }).tap();
+  await page.clock.runFor(10000 + 120000 + 300);
+  await expect(sheet.locator('.medword')).toHaveText('Done.');
+  await sheet.getByRole('button', { name: 'Stop', exact: true }).tap();
+  await expect(sheet.locator('.medword')).toHaveText('Done.');
+  await expect(sheet).not.toContainText('Stopped');
   await page.context().close();
 });

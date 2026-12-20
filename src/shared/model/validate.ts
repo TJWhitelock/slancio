@@ -350,6 +350,9 @@ export function cleanCfg(raw: unknown): Cfg {
     leave = Array.isArray(s.leaveOut) ? kinds.filter((k) => (s.leaveOut as unknown[]).includes(k)) : [];
   if (leave.length) st.leaveOut = leave;
   else delete st.leaveOut;
+  // "Not for me right now" offered after a Stop (yoga batch B review): true or not there.
+  if (s.pauseOffered === true) st.pauseOffered = true;
+  else delete st.pauseOffered;
   // The calculator's answers (17 Dec): kept whole and in range, or not at all.
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;

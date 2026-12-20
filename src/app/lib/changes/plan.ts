@@ -334,6 +334,14 @@ export function pauseHabit(k: string): void {
   toggleShow(k);
 }
 
+/** Yoga batch B (review): "Not for me right now" has been offered after a Stop; it isn't offered there again. */
+export function markPauseOffered(): void {
+  const s = cfg().settings;
+  if (s.pauseOffered) return;
+  s.pauseOffered = true;
+  save('cfg');
+}
+
 /* ----- workouts ----- */
 /** Adds an exercise to a workout. Returns its position, or -1 if there is no such workout. */
 export function addExercise(workout: string): number {

@@ -100,7 +100,7 @@ export const TECHNIQUES: readonly Technique[] = [
   {
     id: 'winddown',
     name: 'Wind-down',
-    line: 'A quiet few minutes before bed. Read this, then put your phone down.',
+    line: 'A few quiet minutes. Read this, then put your phone down.',
     meta: 'Read it, then put the phone down',
     steps: [
       'Lights low. Lie down or sit.',
@@ -202,6 +202,23 @@ export function breathAt(p: Pattern, t: number): { w: Breath; n: number; s: numb
   }
   const first = p.phases[0] ?? { w: 'In' as const, s: 1 };
   return { w: first.w, n: 1, s: first.s };
+}
+
+/** The ring's move `t` seconds in: grow on In, shrink on Out, and a hold stays where the part before it left it, full
+ *  after In and empty after Out (review: box's first hold shrank it). */
+export function ringAt(p: Pattern, t: number): 'grow' | 'shrink' | 'holdFull' | 'holdEmpty' {
+  let x = Math.max(0, Math.floor(t)) % cycle(p),
+    prev: Breath = p.phases.at(-1)?.w ?? 'Out';
+  for (const ph of p.phases) {
+    if (x < ph.s) {
+      if (ph.w === 'In') return 'grow';
+      if (ph.w === 'Out') return 'shrink';
+      return prev === 'In' ? 'holdFull' : 'holdEmpty';
+    }
+    x -= ph.s;
+    prev = ph.w;
+  }
+  return 'grow';
 }
 
 /** The lead-in before a practice starts, in seconds (the research: "Settle in", 10 seconds). */

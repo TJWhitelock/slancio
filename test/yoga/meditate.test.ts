@@ -9,6 +9,7 @@ import {
   patternFor,
   practiceAt,
   practiceSecs,
+  ringAt,
   scanPart,
   SETTLE,
   sizesFor,
@@ -17,8 +18,13 @@ import {
 } from '../../src/shared/content/meditate.ts';
 import { cleanHabits } from '../../src/shared/model/validate.ts';
 import { routineOf } from '../../src/app/lib/habits.ts';
-import { pauseHabit } from '../../src/app/lib/changes/plan.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { markPauseOffered, pauseHabit } from '../../src/app/lib/changes/plan.ts';
+import * as A from '../../src/app/lib/actions.ts';
+import { toast } from '../../src/app/lib/ui.ts';
+import * as UI from '../../src/app/lib/ui.ts';
+import { cfg, readDay } from '../../src/app/lib/docs.ts';
+import { cleanCfg } from '../../src/shared/model/validate.ts';
+import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
 import { timeline } from '../../src/app/lib/today.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -101,6 +107,11 @@ describe('breathing counts', () => {
     expect(breathAt(b, 11)).toEqual({ w: 'Hold', n: 3, s: 3 });
     expect(breathAt(pat('longer'), 9)).toEqual({ w: 'Out', n: 6, s: 6 });
   });
+  it('the ring grows on In, shrinks on Out, and a hold keeps it where the last part left it (review)', () => {
+    const b = pat('box');
+    expect([0, 3, 6, 9].map((t) => ringAt(b, t))).toEqual(['grow', 'holdFull', 'shrink', 'holdEmpty']);
+    expect([0, 5].map((t) => ringAt(pat('even'), t))).toEqual(['grow', 'shrink']);
+  });
 });
 
 describe('the practice', () => {
@@ -131,11 +142,14 @@ describe('wording', () => {
   ];
   it('no claims: nothing about stress, sleep, anxiety, focus, healing or what it will do for you', () => {
     const banned =
-      /stress|sleep|anxiety|anxious|cure|heal|detox|therap|treat|recover|calm(?!ly)|relax|reduce|improve|benefit|boost|focus|mindfulness will|clear your mind|empty your mind|proven|science|should feel|resilien|nervous system|heart|well done|missed|nudge|streak|in a row/i;
+      /\bbed\b|stress|sleep|anxiety|anxious|cure|heal|detox|therap|treat|recover|calm(?!ly)|relax|reduce|improve|benefit|boost|focus|mindfulness will|clear your mind|empty your mind|proven|science|should feel|resilien|nervous system|heart|well done|missed|nudge|streak|in a row/i;
     for (const t of all()) expect(t).not.toMatch(banned);
   });
   it('no referral lines', () => {
     for (const t of all()) expect(t).not.toMatch(/\bGP\b|doctor|physio|teacher|helpline|999|111|NHS|speak to|talk to/i);
+  });
+  it('Wind-down says nothing about bed or sleep (review)', () => {
+    expect(techniqueFor('winddown')?.line).toBe('A few quiet minutes. Read this, then put your phone down.');
   });
   it('every pacer carries the light-headed line', () => {
     expect(techniqueFor('slow')?.ifLine).toMatch(/light-headed or tingly, breathe normally/);
@@ -178,5 +192,43 @@ describe('"Not for me right now"', () => {
     expect(onToday(MON)).toBe(true);
     // The habit itself is kept, techniques and all, to bring back from Settings › Habits.
     expect(cfg().habits.map((h) => h.k)).toEqual(['med']);
+  });
+});
+
+describe('review fixes', () => {
+  afterEach(() => vi.useRealTimers());
+  const med = () =>
+    useDocs({}, (c) => {
+      c.habits = [{ k: 'med', label: 'Meditate', sub: '5 min', routine: 'meditate' }];
+    });
+  it('the tick goes to the day the practice started, not the day it ends', () => {
+    med();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${addD(MON, 2)}T00:05:00`));
+    expect(A.tickHabitOn(addD(MON, 1), 'med')).toBe(true);
+    expect(readDay(addD(MON, 1)).hab?.med).toBe(true);
+    expect(readDay(addD(MON, 2)).hab?.med).toBeUndefined();
+  });
+  it('pausing a habit already paused says nothing and changes nothing', () => {
+    med();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${addD(MON, 2)}T10:00:00`));
+    A.pauseHabit('med');
+    expect(UI.toastMsg).toBe('Meditate and its reminder are paused.');
+    toast('something else');
+    A.pauseHabit('med');
+    expect(UI.toastMsg).toBe('something else');
+    expect(cfg().settings.show.med).toBe(false);
+  });
+  it('"Not for me right now" is offered after Stop once: remembered, and kept only as true', () => {
+    med();
+    expect(cfg().settings.pauseOffered).toBeUndefined();
+    markPauseOffered();
+    expect(cfg().settings.pauseOffered).toBe(true);
+    const c = defaultCfg();
+    (c.settings as unknown as Record<string, unknown>).pauseOffered = 'yes';
+    expect(cleanCfg(c).settings.pauseOffered).toBeUndefined();
+    (c.settings as unknown as Record<string, unknown>).pauseOffered = true;
+    expect(cleanCfg(c).settings.pauseOffered).toBe(true);
   });
 });
