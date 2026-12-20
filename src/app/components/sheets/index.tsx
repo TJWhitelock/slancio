@@ -37,6 +37,7 @@ import {
 import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
+import { TechniqueSheet, TechniquesSheet } from './meditate.tsx';
 import { HabitSheet } from './habit.tsx';
 import { PickSheet } from '../pickers.tsx';
 import { CalcSheet, CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
@@ -116,6 +117,17 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <RoutineSheet key={`${sh.id}-${sh.habit}`} id={sh.id} habit={sh.habit} />;
     case 'pose':
       return <PoseSheet key={sh.id} id={sh.id} {...(sh.back ? { back: sh.back } : {})} />;
+    case 'techniques':
+      return <TechniquesSheet habit={sh.habit} {...(sh.mins ? { mins: sh.mins } : {})} />;
+    case 'technique':
+      return (
+        <TechniqueSheet
+          key={`${sh.id}-${sh.habit}`}
+          id={sh.id}
+          habit={sh.habit}
+          {...(sh.mins ? { mins: sh.mins } : {})}
+        />
+      );
     case 'addItem':
       return (
         <AddItemSheet {...(sh.weekday != null ? { weekday: sh.weekday } : {})} {...(sh.study ? { study: true } : {})} />

@@ -99,6 +99,10 @@ export type Sheet =
   | { k: 'routines'; habit: string }
   | { k: 'routine'; id: string; habit: string }
   | { k: 'pose'; id: string; back?: Sheet }
+  /** Yoga batch B: a Meditate habit's techniques, and one technique (its steps, then the practice), with the length
+   *  picked on the list, if any. */
+  | { k: 'techniques'; habit: string; mins?: number }
+  | { k: 'technique'; id: string; habit: string; mins?: number }
   /** The personal trainer: using split `id` with the answers given, ongoing or for a block of weeks (Phase K). */
   | { k: 'split'; id: SplitId; a: Answers }
   /** Phase L3: work on day `d` (just that day: other hours, an extra shift, leave or a day off). */

@@ -1640,3 +1640,17 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rtname{font-size:var(--t4)}
 .rtlist{list-style:none;padding:0;margin:0}
 .demo.sm svg{width:min(100%,160px)}
+
+/* Yoga batch B: Meditate's practice. The pacer's shape is decoration; the word and count are the content. */
+.medword{font-size:var(--t4);font-weight:700;text-align:center;margin:var(--sp2) 0}
+.medtime{font-size:3rem;font-weight:700;text-align:center;margin:0;font-variant-numeric:tabular-nums}
+.pacer{position:relative;display:grid;place-items:center;width:200px;height:200px;margin:var(--sp2) auto}
+.pacer .ring{position:absolute;inset:0;border-radius:50%;border:6px solid var(--accent);transform:scale(.6);transition:transform var(--d,4s) ease-in-out}
+.pacer.grow .ring{transform:scale(1)}
+.pacer.hold .ring{transition:none}
+.pacer .pw{position:relative;font-size:var(--t4);font-weight:700}
+@media (prefers-reduced-motion:reduce){.pacer .ring,.pacer.grow .ring{transition:none;transform:none}}
+.meddark{position:fixed;inset:0;z-index:60;background:#050505;color:#8f8f8f;display:flex;flex-direction:column;gap:var(--sp2);padding:max(16px,env(safe-area-inset-top)) 16px 16px}
+.meddark .btn{min-height:44px}
+.meddark .btn.tonal,.meddark .btn.text{background:#151515;color:#9a9a9a}
+.meddark .pacer .ring{border-color:#333}

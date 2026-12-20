@@ -9,6 +9,7 @@ import { Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { openSheet } from '../../lib/ui.ts';
 import { DurationField } from '../pickers.tsx';
 import { durOf, durWords } from '../../lib/durwords.ts';
+import { routineOf } from '../../lib/habits.ts';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
 
@@ -114,7 +115,11 @@ export function HabitSheet({ k }: { k: string | null }): ReactNode {
           />
         </div>
       )}
-      {h?.routine && t === 'tick' ? (
+      {h && routineOf(h) === 'meditate' && t === 'tick' ? (
+        <div className="list group">
+          <RowBtn title="Techniques" chevron onClick={() => openSheet({ k: 'techniques', habit: h.k })} />
+        </div>
+      ) : h?.routine && t === 'tick' ? (
         <div className="list group">
           <RowBtn title="Routines" chevron onClick={() => openSheet({ k: 'routines', habit: h.k })} />
         </div>

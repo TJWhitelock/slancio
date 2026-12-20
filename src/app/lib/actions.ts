@@ -432,6 +432,16 @@ export const tickHabitToday = (k: string): boolean => {
   day.tickHabit(t, k);
   return true;
 };
+/** Yoga batch B, "Not for me right now": the habit leaves Today from today, its reminder with it, and the app says so,
+ *  with Undo. Back from Settings › Habits › Show on Today. */
+export function pauseHabit(k: string): void {
+  const h = cfg().habits.find((x) => x.k === k);
+  if (!h) return;
+  undoable(['cfg'], `${h.label} is paused, and its reminder. Bring it back in Settings › Habits.`, () => {
+    plan.pauseHabit(k);
+    closeSheet();
+  });
+}
 /** The routines sheet's tick: today, whatever day the screen shows. */
 export const toggleHabitToday = (k: string): void => {
   const t = today();
