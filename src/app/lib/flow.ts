@@ -194,7 +194,14 @@ export function saveHabits(picks: HabitPick[]): string | null {
     const o = plan.addHabit(
       p.name === 'Water'
         ? { label: p.name, sub: '', t: 'count', goal: p.amount }
-        : { label: p.name, sub: durWords(p.amount), t: 'tick', goal: null },
+        : {
+            label: p.name,
+            sub: durWords(p.amount),
+            t: 'tick',
+            goal: null,
+            // Yoga batch B: Meditate offers its techniques from its menu.
+            ...(p.name === 'Meditate' ? { routine: 'meditate' as const } : {}),
+          },
     );
     if (!o.ok) return `${p.name}: ${o.problem}`;
   }

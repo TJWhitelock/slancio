@@ -326,6 +326,13 @@ export function toggleShow(k: string): void {
   });
   save('cfg');
 }
+/** Yoga batch B, "Not for me right now": the habit leaves Today from today (dated, so the days before keep it), and
+ *  its reminder with it, since a reminder only goes for a habit Today shows. Kept, to bring back from Settings ›
+ *  Habits › Show on Today. Already paused: nothing changes. */
+export function pauseHabit(k: string): void {
+  if (cfg().settings.show[k] === false) return;
+  toggleShow(k);
+}
 
 /* ----- workouts ----- */
 /** Adds an exercise to a workout. Returns its position, or -1 if there is no such workout. */
@@ -451,8 +458,8 @@ export interface HabitForm {
   goal: number | null;
   /** Every day when left out (15 Dec). */
   when?: HabitWhen;
-  /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick). */
-  routine?: 'yoga' | 'stretch';
+  /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick); batch B: the Meditate start. */
+  routine?: 'yoga' | 'stretch' | 'meditate';
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {

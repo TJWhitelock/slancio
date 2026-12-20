@@ -256,8 +256,9 @@ export function cleanHabits(v: unknown): Habit[] {
       }
       const when = cleanWhen(h.when);
       if (when) out.when = when;
-      // Yoga batch A: a routine habit is a tick.
-      if (!out.t && (h.routine === 'yoga' || h.routine === 'stretch')) out.routine = h.routine;
+      // Yoga batch A: a routine habit is a tick (batch B: Meditate's techniques too).
+      if (!out.t && (h.routine === 'yoga' || h.routine === 'stretch' || h.routine === 'meditate'))
+        out.routine = h.routine;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))

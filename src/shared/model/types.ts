@@ -69,8 +69,9 @@ export interface Habit {
   goal?: number;
   /** Habits (15 Dec): on chosen days (0 Sunday to 6 Saturday) or a number of times a week. Left out: every day. */
   when?: HabitWhen;
-  /** Yoga batch A (19 Dec): a Yoga or Stretch habit made from the ready-made start, which offers the routines. */
-  routine?: 'yoga' | 'stretch';
+  /** Yoga batch A (19 Dec): a Yoga or Stretch habit made from the ready-made start, which offers the routines. Batch B
+   *  (20 Dec): a Meditate one, which offers the techniques. */
+  routine?: 'yoga' | 'stretch' | 'meditate';
 }
 export type HabitWhen = { days: number[] } | { times: number };
 export interface Pair {

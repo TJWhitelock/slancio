@@ -2,7 +2,7 @@
 // it is ticked, counted or timed, and when it is due (every day, chosen days or times a week; 15 Dec decisions).
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
-import type { HabitType, HabitWhen } from '../../../shared/model/types.ts';
+import type { Habit, HabitType, HabitWhen } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { Input, RadioGrid, RowBtn } from '../ui.tsx';
@@ -27,14 +27,15 @@ const HELP: Record<HabitType, string> = {
  *  habit, never the special `steps` one (Fable's review). Nothing arrives with a number (ranked list 8, 17 Dec, the
  *  habits research): Steps and Water are counted with the goal left blank (Steps with a helper line), the rest are
  *  ticks, with minutes one tap away. */
-export const HABIT_STARTS: { l: string; t: HabitType; help?: string; routine?: 'yoga' | 'stretch' }[] = [
+export const HABIT_STARTS: { l: string; t: HabitType; help?: string; routine?: Habit['routine'] }[] = [
   { l: 'Steps', t: 'count', help: 'Your usual day plus 500 to 1,000 is a good start.' },
   { l: 'Water', t: 'count' },
   // Yoga batch A (19 Dec): these two offer the ready-made routines; a plain tick still counts.
   { l: 'Yoga', t: 'tick', routine: 'yoga' },
   { l: 'Stretch', t: 'tick', routine: 'stretch' },
   { l: 'Read', t: 'tick' },
-  { l: 'Meditate', t: 'tick' },
+  // Yoga batch B (20 Dec): Meditate offers its techniques; a plain tick still counts.
+  { l: 'Meditate', t: 'tick', routine: 'meditate' },
   { l: 'Walk', t: 'tick' },
   // Said as what to do, not what to stop (ranked list 9, 17 Dec, the habits research).
   { l: 'Phone on charge', t: 'tick' },

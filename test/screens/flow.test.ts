@@ -592,13 +592,16 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
       F.saveHabits([
         { name: 'Water', amount: 7 },
         { name: 'Read', amount: 20 },
+        { name: 'Meditate', amount: 5 },
         { name: 'Steps', amount: 6000, usual: 5000 },
       ]),
     ).toBeNull();
     const added = cfg().habits.filter((h) => h.k !== 'steps');
-    expect(added.map((h) => [h.label, h.sub, h.t ?? 'tick', h.goal ?? null])).toEqual([
-      ['Water', '', 'count', 7],
-      ['Read', '20 min', 'tick', null],
+    // Meditate offers its techniques (yoga batch B).
+    expect(added.map((h) => [h.label, h.sub, h.t ?? 'tick', h.goal ?? null, h.routine ?? null])).toEqual([
+      ['Water', '', 'count', 7, null],
+      ['Read', '20 min', 'tick', null, null],
+      ['Meditate', '5 min', 'tick', null, 'meditate'],
     ]);
     // Steps is the steps row with its goal, not a habit of its own.
     expect([cfg().settings.steps, cfg().settings.show.steps]).toEqual([6000, true]);
