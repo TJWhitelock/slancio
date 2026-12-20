@@ -30,6 +30,8 @@ import { PlanLengthField } from '../../components/PlanLength.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
+import { gatesNow } from '../../lib/health.ts';
+import * as HW from '../../lib/healthwords.ts';
 import { FOOD } from '../settings/track.tsx';
 import { FoodPart, Part, type SetAll, type SetAnswer, TrainerPart } from '../onboarding/steps.tsx';
 
@@ -123,8 +125,11 @@ const factLine = (c: SplitCard | undefined): string =>
 /** Phase L4, the split picker in set-up: for 2 to 6 workouts a week, the suggested prebuilt split and the others for
  *  that many days (splits.ts), or the workouts as they are. The trainer below asks more and can choose any split. */
 function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
-  const n = Math.round(a.lifts);
+  const n = Math.round(a.lifts),
+    g = gatesNow();
   if (n < 1 || n > 6) return null;
+  // Health answers (20 Dec, Q7): under a stop no split is suggested; the workouts stay as they are.
+  if (g.stop) return <p className="callout">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p>;
   // As set-up's picker offers them (16 Dec review): one day too, and none marked not for beginners after the first.
   const ta = cleanAnswers({ ...(a.trainer ?? {}), days: n }),
     ids = splitsForDays(n, liftLevel(ta.level, ageNow())).filter(

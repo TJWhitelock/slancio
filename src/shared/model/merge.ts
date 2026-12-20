@@ -4,6 +4,7 @@
 // from this phone, and the person is told. When only the plan's rewards changed here (Phase J),
 // the other device's plan is taken and the two devices' rewards are combined.
 
+import { healthGiven } from './healthanswers.ts';
 import { type CoachStore, cleanCoach, loadCoach, mergeCoach } from './coach.ts';
 import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
 import { cleanExercise, isPlan } from './exercise.ts';
@@ -100,6 +101,18 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   // other device (a newer app) is kept as it is: this version can't read it, and must never overwrite it (screens r1).
   if (theirs.settings.work != null && (next.settings.work == null || newerWork(theirs.settings.work)))
     next.settings.work = JSON.parse(JSON.stringify(theirs.settings.work));
+  // The "Your health" answers (20 Dec): a phone that never had any (none at all, not a skipped or cleared screen) takes
+  // the other device's, so answers given on one phone are never dropped by a save from one that hadn't seen them.
+  // Real answers beat a skipped or cleared screen, and of two phones' real answers the newer wins (review).
+  const hm = next.settings.health,
+    ht = theirs.settings.health;
+  if (
+    ht !== undefined &&
+    (hm === undefined ||
+      (healthGiven(ht) && !healthGiven(hm)) ||
+      (healthGiven(ht) && healthGiven(hm) && (ht.at ?? 0) > (hm.at ?? 0)))
+  )
+    next.settings.health = JSON.parse(JSON.stringify(ht));
   // Phase J: nothing banked, opened or kept on either device is lost.
   if (next.rewards !== undefined || theirs.rewards !== undefined)
     next.rewards = mergeRewards(next.rewards, theirs.rewards);

@@ -1,4 +1,5 @@
 import type { MonthName } from '../limits.ts';
+import type { Health } from './healthanswers.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
 import type { StudyPlan } from './studyplans.ts';
@@ -205,6 +206,10 @@ export interface Settings extends Record<NumSetting, number> {
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;
+  /** "Your health" answers (backlog C1–C4, 20 Dec; shared/model/healthanswers.ts). Not dated: what they change goes
+   *  through the dated setters, from the day they are saved. Private: never in a profile file, a share card, the feed,
+   *  a CSV, a calendar file or a notification. Absent: never asked; `{ v: 1 }`: skipped or cleared. */
+  health?: Health;
   /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
   festive?: boolean;
   /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label, the

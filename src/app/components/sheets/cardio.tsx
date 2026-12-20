@@ -48,6 +48,7 @@ import {
 import { ChoiceField, DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
+import { gatesNow, runsOffered } from '../../lib/health.ts';
 
 const SPORTS: Sport[] = ['run', 'cycle', 'swim', 'row'];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -827,7 +828,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
         onlyExtras={onlyExtras}
         taken={taken}
         pick={pick}
-        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw, noRun: !!p.goal }}
+        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw, noRun: !runsOffered(gatesNow(), !!p.goal) }}
       />
       {curX ? (
         <button
@@ -994,7 +995,8 @@ export function CardioActsSheet(): ReactNode {
       }}
     >
       <div className="list">
-        {SPORTS.map((a) => {
+        {/* Health answers (review): no Run 6 to 12 weeks after the birth. */}
+        {SPORTS.filter((a) => !(a === 'run' && gatesNow().noRun)).map((a) => {
           const on = acts.includes(a);
           return (
             <button

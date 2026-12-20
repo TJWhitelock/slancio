@@ -10,6 +10,7 @@ import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { FIRST_MAX, LAST_MAX } from '../../lib/firstrun.ts';
 import { kcalCheck, kcalCheckText, kcalStopText, kcalUseText } from '../../lib/kcalfloor.ts';
+import { kcalRuleNow } from '../../lib/health.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
 import { renameAll } from '../../lib/rename.ts';
@@ -47,7 +48,7 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
       // Calories (17 Dec): refused under the floor, Save off; under the lowest suggested, asked in place of Save.
       n = num(v),
       // The target the plan has now, left as it is, is never asked about again (review).
-      floor = k === 'kcal' && n != null && n !== s.kcal ? kcalCheck(n, s.sex) : 'ok',
+      floor = k === 'kcal' && n != null && n !== s.kcal ? kcalCheck(n, s.sex, kcalRuleNow()) : 'ok',
       // Said only once three digits are typed, so typing "2000" doesn't announce "2" (review).
       say = n != null && n >= 100;
     return (
@@ -93,9 +94,9 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
             {!say || n == null
               ? ''
               : floor === 'stop'
-                ? kcalStopText(s.sex)
+                ? kcalStopText(s.sex, kcalRuleNow())
                 : floor === 'check'
-                  ? kcalCheckText(n, s.sex)
+                  ? kcalCheckText(n, s.sex, kcalRuleNow())
                   : ''}
           </p>
         ) : null}

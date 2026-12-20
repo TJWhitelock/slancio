@@ -249,6 +249,8 @@ export const PAGES: Record<string, string> = {
   notify: 'Notification settings',
   data: 'Backup, export and delete',
   privacy: 'Privacy',
+  // Health answers (20 Dec): Settings › Your data.
+  health: 'Health answers',
   guide: 'The plan in one page',
   appearance: 'Appearance',
   units: 'Units',

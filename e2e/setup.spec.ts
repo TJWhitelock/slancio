@@ -16,7 +16,7 @@ import {
   pickTicks,
   pickTime,
 } from './pick.ts';
-import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, toTab } from './shell.ts';
+import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, skipHealth, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -99,6 +99,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   ).toHaveAttribute('aria-checked', 'true');
   await expect(create).toHaveAttribute('aria-disabled', 'false');
   await create.click();
+  // Your health (20 Dec): skipped here (e2e/health.spec.ts answers it).
+  await skipHealth(page);
 
   // The set-up flow (first run phase 1, 15 Dec): one area per screen, Exercise first, nothing chosen; Next says what is
   // missing. No tabs and no Later until it is done.

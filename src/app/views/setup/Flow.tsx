@@ -33,7 +33,7 @@ import { SplitField } from './SplitPicker.tsx';
 import { GymDays } from './GymDays.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { dateLimits } from '../../lib/pickers.ts';
-import { AIM, type Aim, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
+import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
@@ -57,6 +57,9 @@ import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck, kcalInUse } from '../../lib/kcalfloor.ts';
+import { aimsFor, gatesNow, holdFloor, kcalRuleNow, noLossFor } from '../../lib/health.ts';
+import * as HW from '../../lib/healthwords.ts';
+import { HealthStep } from './Health.tsx';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
 
@@ -147,7 +150,33 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
     // C13 (Fable's Q1): what doesn't fit, one line with one fix on the row it concerns; never a block on Next.
     rn = F.setupNotes(d),
     // C12 (Fable's M10): switching My own week to Suggest says what goes, before anything changes.
-    [asking, setAsking] = useState(false);
+    [asking, setAsking] = useState(false),
+    // Health answers (20 Dec, Mockup 3): under a stop, the stop line and your own week only.
+    g = gatesNow();
+  if (g.stop)
+    return (
+      <>
+        <p className="callout m0">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p>
+        <Grp title="Your own week" area="move">
+          <OwnCardioList
+            list={d.cardioList ?? []}
+            extra={d.cardioExtra ?? []}
+            set={(cardioList, cardioExtra, a, rf) =>
+              set({
+                ...d,
+                cardioList,
+                cardioExtra,
+                ...(a ? { cardioRun: a } : {}),
+                ...(rf ? { cardioRunFor: rf } : {}),
+              })
+            }
+            ans={d.cardioRun ?? null}
+            notes={rn.sessions}
+            setDraft={set}
+          />
+        </Grp>
+      </>
+    );
   return (
     <>
       <Grp>
@@ -206,11 +235,12 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
           <ChoiceField
             label="Experience"
             items={[
-              { v: 'new', l: 'New' },
-              { v: 'back', l: 'Back after 3 months or more' },
-              { v: 'some', l: 'Some' },
-              { v: 'experienced', l: 'Lots' },
-            ]}
+              { v: 'new' as const, l: 'New' },
+              { v: 'back' as const, l: 'Back after 3 months or more' },
+              { v: 'some' as const, l: 'Some' },
+              { v: 'experienced' as const, l: 'Lots' },
+            ].filter((x) => F.levelsOffered().includes(x.v))}
+            {...(g.noRun ? { note: HW.levelsFrom(g.noRun) } : {})}
             {...(older ? { sub: 'Gentler start at 65 and over' } : {})}
             value={d.level ?? ''}
             onChange={(v) => set(reset({ level: v as NonNullable<F.ExDraft['level']> }))}
@@ -340,7 +370,7 @@ function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => void })
                   Which? (pick any)
                 </span>
                 <div className="chips tap" role="group" aria-labelledby="fl-cardio-acts">
-                  {CARDIO_ACTS.map((x) => {
+                  {CARDIO_ACTS.filter((x) => !(g.noRun && x.v === 'run')).map((x) => {
                     const on = !!d.cardioActs?.includes(x.v);
                     return (
                       <button
@@ -489,7 +519,7 @@ function OwnCardioList({
         fixedOnly={suggest}
         taken={taken}
         pick={pick}
-        run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null }}
+        run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null, noRun: !!gatesNow().noRun }}
       />
     ),
     set: () => {
@@ -751,11 +781,15 @@ const FOOD_LOG: { v: 'meals' | 'mfp'; t: string; d: string }[] = [
 function FoodLog({
   value,
   onPick,
+  kcal = true,
 }: {
   value: 'meals' | 'mfp' | null;
   onPick: (v: 'meals' | 'mfp') => void;
+  /** Calories off (health answers, 20 Dec): Track macros is protein, by the day or meal by meal. */
+  kcal?: boolean;
 }): ReactNode {
-  const said = FOOD_LOG.find((x) => x.v === value);
+  const said0 = FOOD_LOG.find((x) => x.v === value),
+    said = said0 && !kcal && said0.v === 'mfp' ? { ...said0, d: 'Protein, by the day or meal by meal.' } : said0;
   return (
     <Grp title="How you’ll log food">
       <Seg
@@ -771,6 +805,9 @@ function FoodLog({
 
 function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const fromPlan = F.planSessions(),
+    g = gatesNow(),
+    // Health answers (20 Dec, Mockup 4): calories and weigh-ins left out while they are off.
+    hid = F.dietHidden(),
     al = d.allergens,
     r = d.targets === 'calc' ? F.calcResult(d) : null;
   // The Exercise step's sessions are the calculator's (a Back to Exercise and a change there follows through).
@@ -796,22 +833,30 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           onChange={(v: Allergen[]) => set({ ...d, allergens: v })}
         />
       </Grp>
-      <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
+      <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} kcal={!hid.kcal} />
       {/* Calories and protein only with Track macros (owner, 18 Dec): "Tick it's done" weighs nothing. */}
       {d.food !== 'mfp' ? null : (
-        <Grp title="Calories and protein">
+        <Grp title={hid.kcal ? 'Protein' : 'Calories and protein'}>
           <Seg
-            label="A daily goal for calories and protein"
+            label={hid.kcal ? 'A daily goal for protein' : 'A daily goal for calories and protein'}
             wrap
             items={[
-              { v: 'calc', l: 'Work them out for me' },
-              { v: 'own', l: 'I know my numbers' },
+              { v: 'calc', l: hid.kcal ? 'Work it out for me' : 'Work them out for me' },
+              { v: 'own', l: hid.kcal ? 'I know my number' : 'I know my numbers' },
               { v: 'none', l: 'No goal' },
             ]}
             value={d.targets}
             onPick={(v: 'calc' | 'own' | 'none') => set({ ...d, targets: v })}
           />
-          {d.targets === 'own' ? (
+          {d.targets === 'own' && hid.kcal ? (
+            <Num
+              label="Protein (g)"
+              value={d.protein ?? 0}
+              blank
+              onChange={(v) => set({ ...d, protein: Math.round(v) })}
+              max={1000}
+            />
+          ) : d.targets === 'own' ? (
             <>
               <Num
                 label="Calories"
@@ -819,7 +864,7 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
                 blank
                 onChange={(v) => set({ ...d, kcal: Math.round(v) })}
                 max={20000}
-                invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex) === 'stop' && (d.kcal ?? 0) >= 100}
+                invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex, kcalRuleNow()) === 'stop' && (d.kcal ?? 0) >= 100}
                 describedBy="fl-kcal-floor"
               />
               <Num
@@ -833,7 +878,7 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           ) : null}
         </Grp>
       )}
-      {d.food === 'mfp' && d.targets === 'own' && d.kcal ? (
+      {d.food === 'mfp' && d.targets === 'own' && d.kcal && !hid.kcal ? (
         <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="fl-kcal-floor" />
       ) : null}
       {d.food === 'mfp' && d.targets === 'calc' ? (
@@ -882,10 +927,14 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
             <Seg
               label="Your aim"
               wrap
-              items={(Object.keys(AIM) as Aim[]).map((v) => ({ v, l: AIM[v].l }))}
-              value={d.aim}
+              items={aimsFor(g, d).map((v) => ({ v, l: AIM[v].l }))}
+              value={d.aim === 'lose' && noLossFor(g, d) ? null : d.aim}
               onPick={(v) => set({ ...d, aim: v, pace: null })}
             />
+            {/* Health answers (20 Dec): no "Lose fat" while the targets are held, said in one line. */}
+            {noLossFor(g, d) ? (
+              <small className="fhint">{HW.noLoss(holdFloor({ ...g, noLoss: true }, cfg().settings.sex))}</small>
+            ) : null}
             {paceItems(d.aim).length ? (
               <Seg
                 label="How fast?"
@@ -897,7 +946,11 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
             ) : null}
           </Grp>
           {r && d.aim ? (
-            <CalcResult r={r} b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }} kcal />
+            <CalcResult
+              r={r}
+              b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }}
+              kcal={!hid.kcal}
+            />
           ) : null}
           <div className="list group">
             <KeepSwitch on={d.keep !== false} flip={() => set({ ...d, keep: d.keep === false })} />
@@ -905,14 +958,17 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
         </>
       ) : null}
       {/* Weigh-ins (16 Dec): how often, nothing picked; once a week asks for the day, Saturday first. */}
-      <Grp title="Weigh-ins">
-        <WeighInChoice
-          title="How often do you want to weigh in?"
-          freq={d.weigh ?? null}
-          days={d.weighDays ?? []}
-          onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}
-        />
-      </Grp>
+      {hid.weigh ? null : (
+        <Grp title="Weigh-ins">
+          <WeighInChoice
+            title="How often do you want to weigh in?"
+            freq={d.weigh ?? null}
+            days={d.weighDays ?? []}
+            onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}
+          />
+        </Grp>
+      )}
+      {hid.now ? <small className="fhint">{HW.DIET_HIDDEN}</small> : null}
     </>
   );
 }
@@ -1188,6 +1244,8 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
     all = F.flowAreas(),
     i = all.indexOf(area),
     back = F.backFrom(area),
+    // Your health (20 Dec): Back from the first area opens it again, with its answers.
+    toHealth = !back && F.healthAsks(),
     set = (x: typeof d): void => {
       setErr(null);
       setD(x);
@@ -1203,6 +1261,12 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
             aria-label={`Back to ${NAME[back]}`}
             onClick={() => F.openArea(back)}
           >
+            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        ) : toHealth ? (
+          <button type="button" className="iconbtn" aria-label={`Back to ${HW.TITLE}`} onClick={F.openHealth}>
             <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
@@ -1492,7 +1556,7 @@ function HabitsStep(): ReactNode {
 }
 
 /** The flow's screen: the area to set up, the habits, or the last look. */
-export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): ReactNode {
+export function SetupFlow({ view }: { view: SetupArea | 'health' | 'habits' | 'last' }): ReactNode {
   // A new screen: back to the top, with the focus on its heading so a screen reader starts there.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new screen, though it does not read it
   useEffect(() => {
@@ -1501,7 +1565,15 @@ export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): Re
   }, [view]);
   return (
     <main id="app" className="onboard">
-      {view === 'last' ? <LastLook /> : view === 'habits' ? <HabitsStep /> : <AreaStep key={view} area={view} />}
+      {view === 'last' ? (
+        <LastLook />
+      ) : view === 'habits' ? (
+        <HabitsStep />
+      ) : view === 'health' ? (
+        <HealthStep />
+      ) : (
+        <AreaStep key={view} area={view} />
+      )}
     </main>
   );
 }

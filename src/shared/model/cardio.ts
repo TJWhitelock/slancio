@@ -184,6 +184,10 @@ export interface CardioPlan {
   /** C15 (Fable's M14): new to running and lifting, the day running starts (two weeks after lifting, when asked):
    *  runs before it are left out of the week. */
   runStart?: string;
+  /** Health answers (20 Dec), set through the dated cardio setter from the day they are saved: no hard session is
+   *  suggested (a suggested week's hard budget is none; a goal plan's hard sessions are planned easy). The person's own
+   *  fixed sessions stay as they set them. */
+  easyOnly?: true;
 }
 export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
@@ -351,6 +355,15 @@ export interface CardioWeek {
   sessions: Planned[];
   hard: number;
   totals: { mins: number; km: number };
+}
+/** A goal week with nothing hard suggested (easyOnly): each suggested hard session planned easy, its length kept. */
+function easyWeek(w: CardioWeek): CardioWeek {
+  const sessions = w.sessions.map((x): Planned => {
+    if (x.fixed || !x.hard) return x;
+    const { fmt: _f, ...rest } = x;
+    return { ...rest, type: 'easy', hard: false, key: false, desc: `${x.mins ?? 30} min, chatty pace` };
+  });
+  return { ...w, sessions, hard: sessions.filter((x) => x.hard).length };
 }
 /** The single-session cap: 10% more than the longest in the last 30 days, rounded down. */
 export const SESSION_CAP = 1.1;
@@ -537,7 +550,10 @@ function detail(
  * they break, for the coach's cards.
  */
 export function weekPlan(input: WeekInput): CardioWeek {
-  if (input.plan.goal) return goalWeek(input, input.plan.goal);
+  if (input.plan.goal) {
+    const w = goalWeek(input, input.plan.goal);
+    return input.plan.easyOnly ? easyWeek(w) : w;
+  }
   if (input.plan.own) return ownWeek(input);
   const plan = input.plan,
     bw = blockWeek(plan.from, input.date, plan.cadence),
@@ -567,7 +583,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
     newRunner = runs && plan.runLevel === 'new' && !!plan.runFrom && diffD(monday, plan.runFrom) < NEW_NO_HARD_DAYS;
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
-    const budget = onLadder || newRunner ? 0 : hardBudget(n),
+    const budget = onLadder || newRunner || plan.easyOnly ? 0 : hardBudget(n),
       fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
     if (free > 0 && n >= 2 && !(onLadder && act === 'run') && !week.some((s) => s.act !== 'class' && s.type === 'long'))
@@ -1451,6 +1467,7 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (r.runLevel === 'new' || r.runLevel === 'some' || r.runLevel === 'lots') out.runLevel = r.runLevel;
   if (isDate(r.runFrom)) out.runFrom = r.runFrom;
   if (isDate(r.runStart)) out.runStart = r.runStart;
+  if (r.easyOnly === true) out.easyOnly = true;
   const usual = cleanUsual(r.usual);
   if (usual) out.usual = usual;
   if (Array.isArray(r.days)) {
