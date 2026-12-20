@@ -8,6 +8,18 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { openSettings, toTab } from './shell.ts';
 
+/** Every control on show is at least 44px tall and wide (the agreed rule), counting a chip's hit area. */
+async function big(page: Page, where: string): Promise<void> {
+  for (const b of await page.locator(`${where} button:visible, ${where} [role="switch"]:visible`).all()) {
+    const r = await b.boundingBox();
+    if (!r) continue;
+    // A chip's hit area reaches 4px above and below it (button.chip::after), as everywhere in the app.
+    const pad = (await b.getAttribute('class'))?.includes('chip') ? 8 : 0;
+    expect(Math.round(r.height + pad), `${await b.innerText()} height`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(r.width), `${await b.innerText()} width`).toBeGreaterThanOrEqual(44);
+  }
+}
+
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
@@ -84,6 +96,10 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await expect(sheet).toContainText('Sit upright for this one.');
   await counts.getByRole('radio', { name: /^Even/ }).tap();
   await expect(len.getByRole('button')).toHaveText(['2 min', '5 min', '10 min']);
+  await sheet.getByRole('switch', { name: 'Soft tone at the end' }).tap();
+  await expect(sheet.getByRole('button', { name: 'Hear it' })).toBeVisible();
+  await big(page, '#sheet .sbody');
+  await sheet.getByRole('switch', { name: 'Soft tone at the end' }).tap();
   await sheet.screenshot({ path: 'test-results/med-card.png' });
 
   // The practice: settle in, then the pacer and the time; Stop always there; the time can be hidden.
@@ -102,6 +118,7 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(sheet.locator('.pacer .ring')).toHaveCSS('transform', 'none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await big(page, '#sheet');
   await sheet.screenshot({ path: 'test-results/med-practice.png' });
   await sheet.getByRole('button', { name: 'Pause' }).tap();
   await expect(sheet.getByRole('button', { name: 'Carry on' })).toBeVisible();
@@ -132,6 +149,7 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await expect(page.locator('.meddark')).toBeVisible();
   await page.clock.runFor(10000 + 65000);
   await expect(page.locator('.meddark .medtime')).toHaveText(/^3:5\d left$/);
+  await big(page, '.meddark');
   await page.screenshot({ path: 'test-results/med-dark.png' });
   await page.locator('.meddark').getByRole('button', { name: 'Stop', exact: true }).tap();
   await expect(sheet).toContainText('Stopped at 1 minute.');
