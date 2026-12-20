@@ -271,8 +271,12 @@ export function answersFrom(d: Health, sw: Switches, t: string): Health {
 }
 /** Stores the answers (not dated) and makes what they change from today, through the dated setters: the calorie
  *  target, and the switches for calories, weigh-ins and measurements. */
-export function saveHealth(h: Health, sw: Switches, t = todayNow()): void {
-  const s = cfg().settings;
+export function saveHealth(h0: Health, sw: Switches, t = todayNow()): void {
+  const s = cfg().settings,
+    was = s.health?.added,
+    // What the answers before had added stays recorded, so the target changes by the difference only (Clear takes it
+    // back, say).
+    h: Health = was && h0.added === undefined ? { ...h0, added: was } : h0;
   s.health = h;
   applyFood(t, false);
   const g = gatesOf(h, s, t),

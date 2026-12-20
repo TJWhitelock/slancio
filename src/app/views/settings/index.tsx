@@ -39,6 +39,9 @@ import { Look } from './look.tsx';
 import { Track, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
+import { HealthAnswers } from './health.tsx';
+import { healthGiven } from '../../../shared/model/healthanswers.ts';
+import * as HW from '../../lib/healthwords.ts';
 import { Notify } from './notify.tsx';
 import { Guide } from './guide.tsx';
 import { MealPlan } from './mealplan.tsx';
@@ -169,6 +172,8 @@ function Hub(): ReactNode {
         <InfoRow title="Your name" icon={<User />} value={fullName(cfg(), social.me?.name) || 'Not set'} />
         <InfoRow title="Sex" icon={<User />} value={c.settings.sex ? SEX_NAMES[c.settings.sex] : 'Not set'} />
         <InfoRow title="Born" icon={<User />} value={c.settings.born ? bornText(c.settings.born) : 'Not set'} />
+        {/* Health answers (20 Dec): only whether they were given, never what they are. */}
+        <PageRow k="health" icon={<Shield />} value={healthGiven(c.settings.health) ? HW.GIVEN : HW.NOT_GIVEN} />
         {/* Delete all my data lives in Backup, export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />
@@ -220,6 +225,8 @@ export function More(): ReactNode {
       return <Data />;
     case 'privacy':
       return <Privacy />;
+    case 'health':
+      return <HealthAnswers />;
     // Only when the plan has one (its row shows only then): reached by its address without one, the hub (combined
     // review, 14 Dec: never an empty page).
     case 'guide':
