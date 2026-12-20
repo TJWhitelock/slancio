@@ -78,26 +78,27 @@ test('first run: Your health, What changes, and the Nutrition step under pregnan
   await shots(page, '4-eating-past');
   await chip(page, Q_EAT, 'No').click();
   await setupFlow(page, {
-    health: async () => {},
-    nutrition: async () => {
-      const pick = (g: string, n: string) =>
-        page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n, exact: true }).click();
-      await pick('What do you eat?', 'Everything');
-      await pickTicks(page, 'Allergies', ['None']);
-      await logFood(page, 'Track macros');
-      await pick('A daily goal for calories and protein', 'Work them out for me');
-      // No "Lose fat", and one line under Aim (Mockup 4).
-      const aim = page.getByRole('radiogroup', { name: 'Your aim' });
-      await expect(aim.getByRole('radio', { name: 'Hold steady' })).toBeVisible();
-      await expect(aim.getByRole('radio', { name: 'Lose fat' })).toHaveCount(0);
-      await expect(
-        page.getByText('Lose fat isn’t offered, and calorie targets stay at 1,400 kcal or more.'),
-      ).toBeVisible();
-      await shots(page, '6-nutrition-pregnant');
-      await pick('A daily goal for calories and protein', 'I know my numbers');
-      await page.getByLabel('Calories', { exact: true }).fill('2000');
-      await page.getByLabel('Protein (g)').fill('100');
-      await pick('How often you weigh in', 'Never');
+    on: {
+      health: async () => {},
+      'diet-main': async () => {
+        const pick = (g: string, n: string) =>
+          page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n, exact: true }).click();
+        await pick('What do you eat?', 'Everything');
+        await pickTicks(page, 'Allergies', ['None']);
+        await logFood(page, 'Track macros');
+        await pick('A daily goal for calories and protein', 'Work them out for me');
+      },
+      // No "Lose fat", and one line under Aim (Mockup 4): the calculator's aim page (20 Dec).
+      'calc-aim': async () => {
+        const aim = page.getByRole('radiogroup', { name: 'Your aim' });
+        await expect(aim.getByRole('radio', { name: 'Hold steady' })).toBeVisible();
+        await expect(aim.getByRole('radio', { name: 'Lose fat' })).toHaveCount(0);
+        await expect(
+          page.getByText('Lose fat isn’t offered, and calorie targets stay at 1,400 kcal or more.'),
+        ).toBeVisible();
+        await shots(page, '6-nutrition-pregnant');
+        await aim.getByRole('radio', { name: 'Hold steady' }).click();
+      },
     },
   });
   await expect(page.locator('#tabs')).toBeVisible();

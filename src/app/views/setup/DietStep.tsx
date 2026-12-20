@@ -1,4 +1,5 @@
-// The set-up flow's Nutrition step (split from Flow.tsx, 20 Dec): food, how it is logged, targets and weigh-ins.
+// The set-up flow's Nutrition step (split from Flow.tsx, 20 Dec): food, how it is logged and targets, then the
+// calculator as pages ending on your targets and weigh-ins.
 import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 import { unitsNow } from '../../lib/units.ts';
 import { useEffect, type ReactNode } from 'react';
@@ -8,10 +9,11 @@ import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
-import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
+import { CalcResult, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, TickListField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { Num } from '../onboarding/fields.tsx';
+import { RadioGrid } from '../../components/ui.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
 import { aimsFor, gatesNow, holdFloor, kcalRuleNow, noLossFor } from '../../lib/health.ts';
@@ -89,8 +91,8 @@ function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }
   );
 }
 
-/** How food is logged (owner, 18 Dec): "Tick it's done" or "Track macros", a plain two-way choice with one line on the
- *  one picked (16:14: the cards didn't look like a choice). */
+/** How food is logged (owner, 18 Dec): "Tick it's done" or "Track macros", as chips (onboarding redesign, 20 Dec: no
+ *  empty segmented control), with one line on the one picked. */
 const FOOD_LOG: { v: 'meals' | 'mfp'; t: string; d: string }[] = [
   { v: 'meals', t: 'Tick it’s done', d: 'Tick each meal when you’ve had it.' },
   { v: 'mfp', t: 'Track macros', d: 'Calories and protein, by the day or meal by meal.' },
@@ -111,6 +113,7 @@ function FoodLog({
     <Grp title="How you’ll log food">
       <Seg
         label="How you’ll log food"
+        wrap
         items={FOOD_LOG.map((x) => ({ v: x.v, l: x.t }))}
         value={value}
         onPick={(v: 'meals' | 'mfp') => onPick(v)}
@@ -120,17 +123,24 @@ function FoodLog({
   );
 }
 
-export function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
-  const fromPlan = F.planSessions(),
-    g = gatesNow(),
-    // Health answers (20 Dec, Mockup 4): calories and weigh-ins left out while they are off.
-    hid = F.dietHidden(),
-    al = d.allergens,
-    r = d.targets === 'calc' ? F.calcResult(d) : null;
+/** Nutrition (onboarding redesign, 20 Dec; mockups 15 and 16): the main page, then the calculator as pages. */
+export function DietStep({ page, d, set }: { page: string; d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+  const fromPlan = F.planSessions();
   // The Exercise step's sessions are the calculator's (a Back to Exercise and a change there follows through).
   useEffect(() => {
     if (fromPlan && d.sessions !== fromPlan.s) set({ ...d, sessions: fromPlan.s });
   }, [fromPlan, d, set]);
+  if (page === 'calc-body') return <CalcBody d={d} set={set} />;
+  if (page === 'calc-day') return <CalcDay d={d} set={set} />;
+  if (page === 'calc-aim') return <CalcAim d={d} set={set} />;
+  if (page === 'calc-result') return <CalcTargets d={d} set={set} />;
+  return <DietMain d={d} set={set} />;
+}
+
+/** What you eat, allergies (None beside Choose), how you'll log food and, with Track macros, the daily goal. */
+function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+  // Health answers (20 Dec, Mockup 4): calories left out while they are off.
+  const hid = F.dietHidden();
   return (
     <>
       <Grp title="Food">
@@ -141,14 +151,17 @@ export function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => 
           value={d.diet}
           onPick={(v) => set({ ...d, diet: v })}
         />
-        {/* Allergies (owner, 18 Dec): one row, picked from a list that scrolls. */}
-        <TickListField
-          label="Allergies"
-          items={ALLERGENS.map((a) => ({ v: a, l: ALLERGEN_NAME[a] }))}
-          none="None"
-          value={al}
-          onChange={(v: Allergen[]) => set({ ...d, allergens: v })}
-        />
+        {/* Allergies (owner, 18 Dec): picked from a list that scrolls; None is a chip of its own (Fable's M2). */}
+        <div data-q="allergens">
+          <TickListField
+            label="Allergies"
+            items={ALLERGENS.map((a) => ({ v: a, l: ALLERGEN_NAME[a] }))}
+            none="None"
+            noneChip
+            value={d.allergens}
+            onChange={(v: Allergen[]) => set({ ...d, allergens: v })}
+          />
+        </div>
       </Grp>
       <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} kcal={!hid.kcal} />
       {/* Calories and protein only with Track macros (owner, 18 Dec): "Tick it's done" weighs nothing. */}
@@ -198,82 +211,132 @@ export function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => 
       {d.food === 'mfp' && d.targets === 'own' && d.kcal && !hid.kcal ? (
         <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="fl-kcal-floor" />
       ) : null}
-      {d.food === 'mfp' && d.targets === 'calc' ? (
-        <>
-          <Grp title="You">
-            {/* Born comes from About you (17 Dec); asked here only for a plan made before it was asked. */}
-            {cfg().settings.born ? null : (
-              <BornField
-                label="Born"
-                value={d.born ?? ''}
-                onChange={(v) => set({ ...d, born: v, age: ageFrom(v, today()) })}
-              />
-            )}
-            <BodyUnits d={d} set={set} />
-            {/* Activity in two parts (17 Dec): the research's activity levels, not the old multipliers. */}
-            <Seg
-              label="Your day, mostly"
-              wrap
-              items={(Object.keys(DAY) as DayKind[]).map((v) => ({ v, l: DAY[v].l }))}
-              value={d.day}
-              onPick={(v) => set({ ...d, day: v })}
-            />
-            {/* From the Exercise step (owner, 18 Dec): never asked again what Exercise answered. */}
-            {fromPlan ? (
-              <div className="list group">
-                <div className="row">
-                  <span className="lbl">
-                    <span className="what">Exercise</span>
-                    <small>
-                      {fromPlan.n} {fromPlan.n === 1 ? 'session' : 'sessions'} a week, from your plan
-                    </small>
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <Seg
-                label="Exercise sessions a week"
-                wrap
-                items={SESSIONS.map((x) => ({ v: x.v as Sessions, l: x.l }))}
-                value={d.sessions}
-                onPick={(v) => set({ ...d, sessions: v })}
-              />
-            )}
-          </Grp>
-          <Grp title="Aim">
-            <Seg
-              label="Your aim"
-              wrap
-              items={aimsFor(g, d).map((v) => ({ v, l: AIM[v].l }))}
-              value={d.aim === 'lose' && noLossFor(g, d) ? null : d.aim}
-              onPick={(v) => set({ ...d, aim: v, pace: null })}
-            />
-            {/* Health answers (20 Dec): no "Lose fat" while the targets are held, said in one line. */}
-            {noLossFor(g, d) ? (
-              <small className="fhint">{HW.noLoss(holdFloor({ ...g, noLoss: true }, cfg().settings.sex))}</small>
-            ) : null}
-            {paceItems(d.aim).length ? (
-              <Seg
-                label="How fast?"
-                wrap
-                items={paceItems(d.aim)}
-                value={d.pace ?? null}
-                onPick={(v) => set({ ...d, pace: v })}
-              />
-            ) : null}
-          </Grp>
-          {r && d.aim ? (
-            <CalcResult
-              r={r}
-              b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }}
-              kcal={!hid.kcal}
-            />
-          ) : null}
-          <div className="list group">
-            <KeepSwitch on={d.keep !== false} flip={() => set({ ...d, keep: d.keep === false })} />
+      {hid.now ? <small className="fhint">{HW.DIET_HIDDEN}</small> : null}
+    </>
+  );
+}
+
+/** The calculator, 1 of 3 (mockup 16): your height and weight (and born, for a plan made before About you asked). */
+function CalcBody({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+  return (
+    <>
+      <p className="m0 muted qlead">Used only to work out your targets.</p>
+      <Grp>
+        {/* Born comes from About you (17 Dec); asked here only for a plan made before it was asked. */}
+        {cfg().settings.born ? null : (
+          <BornField
+            label="Born"
+            value={d.born ?? ''}
+            onChange={(v) => set({ ...d, born: v, age: ageFrom(v, today()) })}
+          />
+        )}
+        <div data-q="body">
+          <BodyUnits d={d} set={set} />
+        </div>
+      </Grp>
+    </>
+  );
+}
+
+/** 2 of 3: your day (the research's activity levels, 17 Dec), and exercise from the Exercise step when it was planned
+ *  there (owner, 18 Dec: never asked again). */
+function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+  const fromPlan = F.planSessions();
+  return (
+    <Grp>
+      <Seg
+        label="Your day, mostly"
+        wrap
+        items={(Object.keys(DAY) as DayKind[]).map((v) => ({ v, l: DAY[v].l }))}
+        value={d.day}
+        onPick={(v) => set({ ...d, day: v })}
+      />
+      {fromPlan ? (
+        <div className="list group">
+          <div className="row">
+            <span className="lbl">
+              <span className="what">Exercise</span>
+              <small>
+                {fromPlan.n} {fromPlan.n === 1 ? 'session' : 'sessions'} a week, from your plan
+              </small>
+            </span>
           </div>
-        </>
+        </div>
+      ) : (
+        <Seg
+          label="Exercise sessions a week"
+          wrap
+          items={SESSIONS.map((x) => ({ v: x.v as Sessions, l: x.l }))}
+          value={d.sessions}
+          onPick={(v) => set({ ...d, sessions: v })}
+        />
+      )}
+    </Grp>
+  );
+}
+
+/** 3 of 3: your aim, and how fast once it has paces; then See my targets. */
+function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+  const g = gatesNow();
+  return (
+    <Grp>
+      <Seg
+        label="Your aim"
+        wrap
+        items={aimsFor(g, d).map((v) => ({ v, l: AIM[v].l }))}
+        value={d.aim === 'lose' && noLossFor(g, d) ? null : d.aim}
+        onPick={(v) => set({ ...d, aim: v, pace: null })}
+      />
+      {/* Health answers (20 Dec): no "Lose fat" while the targets are held, said in one line. */}
+      {noLossFor(g, d) ? (
+        <small className="fhint">{HW.noLoss(holdFloor({ ...g, noLoss: true }, cfg().settings.sex))}</small>
       ) : null}
+      {paceItems(d.aim).length ? (
+        <Seg
+          label="How fast?"
+          wrap
+          items={paceItems(d.aim)}
+          value={d.pace ?? null}
+          onPick={(v) => set({ ...d, pace: v })}
+        />
+      ) : null}
+    </Grp>
+  );
+}
+
+const KEEP_Q = 'Keep your height and weight so Slancio can update your targets as your weight changes?';
+/** Your targets (mockup 16): the result, "Keep your height and weight?" Yes or No with nothing set (owner, 20 Dec), and
+ *  how often you weigh in (asked here only). */
+function CalcTargets({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+  const hid = F.dietHidden(),
+    r = F.calcResult(d);
+  return (
+    <>
+      {r && d.aim ? (
+        <CalcResult
+          r={r}
+          b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }}
+          kcal={!hid.kcal}
+        />
+      ) : null}
+      <Grp>
+        <div className="f" data-q="keep">
+          <span className="flab" aria-hidden="true">
+            {KEEP_Q}
+          </span>
+          <RadioGrid
+            label={KEEP_Q}
+            items={[
+              { v: 'yes', l: 'Yes' },
+              { v: 'no', l: 'No' },
+            ]}
+            value={d.keep === undefined ? null : d.keep ? 'yes' : 'no'}
+            onPick={(v) => set({ ...d, keep: v === 'yes' })}
+            wrap
+            className="chips tap"
+          />
+        </div>
+      </Grp>
       {/* Weigh-ins (16 Dec): how often, nothing picked; once a week asks for the day, Saturday first. */}
       {hid.weigh ? null : (
         <Grp title="Weigh-ins">
@@ -285,7 +348,6 @@ export function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => 
           />
         </Grp>
       )}
-      {hid.now ? <small className="fhint">{HW.DIET_HIDDEN}</small> : null}
     </>
   );
 }

@@ -515,22 +515,36 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await fits('cardio-days');
       },
       'cardio-week': async () => fits('cardio-week'),
-      diet: async () => {
+      // Nutrition and the calculator's pages (20 Dec), each measured.
+      'diet-main': async () => {
         await pick('What do you eat?', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);
         await logFood(page, 'Track macros');
         await pick('A daily goal for calories and protein', 'Work them out for me');
+        await fits('Nutrition');
+      },
+      'calc-body': async () => {
         // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
         await expect(page.getByLabel('Age')).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
         await page.getByLabel('Height (cm)').fill('170');
         await page.getByLabel('Weight (kg)').fill('70');
+        await fits('calc-body');
+      },
+      'calc-day': async () => {
         await pick('Your day, mostly', 'Physical job');
         await exerciseSessions(page, '5 or more');
+        await fits('calc-day');
+      },
+      'calc-aim': async () => {
         await pick('Your aim', 'Build muscle');
         await pick('How fast?', 'Slow');
+        await fits('calc-aim');
+      },
+      'calc-result': async () => {
+        await pick('Keep your height and weight so Slancio can update your targets as your weight changes?', 'Yes');
         await pick('How often you weigh in', 'Once a week');
-        await fits('Nutrition');
+        await fits('calc-result');
       },
       study: async () => {
         await addSubject(page, 'Professional Certificate', 'Day', 0, 45, { days: 'Weekdays' });

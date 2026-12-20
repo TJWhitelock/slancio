@@ -93,6 +93,7 @@ describe('units', () => {
         sessions: 1 as const,
         aim: 'keep',
         weigh: 'never',
+        keep: false,
       }),
     ).toBeNull();
     expect(cfg().settings.units).toMatchObject({ w: 'st', h: 'ft', d: 'km', m: 'cm' });

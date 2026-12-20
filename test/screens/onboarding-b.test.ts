@@ -323,3 +323,82 @@ describe('7: Cardio, short pages', () => {
     expect(week).toMatch(/Thu.*Football/);
   });
 });
+
+describe('8: Nutrition, and the calculator as pages', () => {
+  beforeEach(() => fresh({ exercise: false, study: false, diet: true, planner: false }));
+  const main: Partial<F.DietDraft> = { diet: 'any', allergens: [], food: 'mfp' };
+  const calc = (p: Partial<F.DietDraft> = {}): F.DietDraft => ({
+    ...F.dietDraft(),
+    ...main,
+    targets: 'calc',
+    height: 170,
+    weight: 70,
+    day: 'feet',
+    sessions: 0,
+    aim: 'keep',
+    ...p,
+  });
+  const keys = (d: F.DietDraft) => pagesOf('diet', d).map((p) => p.key);
+  it('the main page, then the calculator in three pages ending on your targets', () => {
+    expect(keys(F.dietDraft())).toEqual(['diet-main']);
+    expect(keys({ ...F.dietDraft(), ...main, targets: 'own' })).toEqual(['diet-main']);
+    expect(keys(calc())).toEqual(['diet-main', 'calc-body', 'calc-day', 'calc-aim', 'calc-result']);
+    expect(pagesOf('diet', calc()).find((p) => p.key === 'calc-aim')?.next).toBe('See my targets');
+  });
+  it('weigh-ins only with the calculator; keeping height and weight asked, nothing set', () => {
+    const tick = { ...F.dietDraft(), diet: 'any' as const, allergens: [], food: 'meals' as const };
+    expect(F.dietProblem(tick)).toBeNull();
+    expect(F.dietProblem({ ...tick, food: 'mfp', targets: 'none' })).toBeNull();
+    expect(F.dietDraft().keep).toBeUndefined();
+    expect(areaGaps('diet', calc()).map((g) => g.problem)).toEqual([
+      'Choose whether to keep your height and weight',
+      'Choose how often you weigh in',
+    ]);
+    expect(F.dietProblem(calc({ keep: false, weigh: 'never' }))).toBeNull();
+  });
+  it('saved: weigh-ins not asked leave them as they are; height and weight kept only on Yes', () => {
+    const tick = {
+      ...F.dietDraft(),
+      diet: 'any' as const,
+      allergens: [],
+      food: 'meals' as const,
+      weigh: 'daily' as const,
+    };
+    const was = cfg().settings.track.weight;
+    expect(F.saveArea('diet', tick)).toBeNull();
+    expect(cfg().settings.weighDays).toEqual([]);
+    expect(cfg().settings.track.weight).toBe(was);
+    F._resetFlowForTest();
+    expect(F.saveArea('diet', calc({ keep: false, weigh: 'never' }))).toBeNull();
+    expect(cfg().settings.calc).toBeFalsy();
+    expect(F.saveArea('diet', calc({ keep: true, weigh: 'weekly', weighDays: [6] }))).toBeNull();
+    expect(cfg().settings.calc).toBeTruthy();
+    expect(cfg().settings.weighDays).toEqual([6]);
+  });
+  it('the main page: chips, None beside Choose for allergies, no weigh-ins', () => {
+    F.flowView();
+    const h = at('diet', 'diet-main', { ...F.dietDraft(), diet: 'any' });
+    expect(h).toContain('data-page="diet-main"');
+    expect(h).toMatch(
+      /role="group" aria-labelledby="[^"]+"><button type="button" class="chip" aria-pressed="false">None</,
+    );
+    expect(h).toMatch(/aria-haspopup="dialog">Choose/);
+    expect(h).not.toContain('class="seg');
+    expect(h).not.toContain('weigh in');
+  });
+  it('the calculator’s pages: Calories and protein · 1 of 3, your targets with Yes or No and the weigh-ins', () => {
+    F.flowView();
+    const body = at('diet', 'calc-body', calc({ height: null, weight: null }));
+    expect(body).toContain('<p id="fl-prog" class="stepline">Calories and protein · 1 of 3</p>');
+    expect(body).toContain('Your height and weight');
+    expect(body).toContain('Used only to work out your targets.');
+    const aim = at('diet', 'calc-aim', calc({ aim: null }));
+    expect(aim).toMatch(/>See my targets<\/button>/);
+    const res = at('diet', 'calc-result', calc());
+    expect(res).toContain('Your targets');
+    expect(res).toContain('Keep your height and weight so Slancio can update your targets as your weight changes?');
+    expect(res).toMatch(/aria-checked="false"[^>]*>Yes</);
+    expect(res).toContain('How often do you want to weigh in?');
+    expect(res).toContain('2 left: Keep your height and weight, Weigh-ins');
+  });
+});

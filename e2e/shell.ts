@@ -1,6 +1,16 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
-import { addSubject, logFood, pickBorn, pickChip, pickOption, pickSplit, pickTicks, pickTime } from './pick.ts';
+import {
+  addSubject,
+  exerciseSessions,
+  logFood,
+  pickBorn,
+  pickChip,
+  pickOption,
+  pickSplit,
+  pickTicks,
+  pickTime,
+} from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
  *  waits for the tab bar. */
@@ -375,14 +385,28 @@ export const DEFAULTS: Record<string, PageDo> = {
       if (!(await g.getByRole('button', { pressed: true }).count())) await g.getByRole('button').first().click();
   },
   'cardio-week': async () => {},
-  diet: async (page) => {
+  // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
+  'diet-main': async (page) => {
     await radio(page, 'What do you eat?', 'Everything');
     await pickTicks(page, 'Allergies', ['None']);
     await logFood(page, 'Track macros');
     await radio(page, 'A daily goal for calories and protein', 'I know my numbers');
     await page.getByLabel('Calories', { exact: true }).fill('2000');
     await page.getByLabel('Protein (g)').fill('100');
-    await radio(page, 'How often you weigh in', 'Never');
+  },
+  'calc-body': async (page) => {
+    await page.getByLabel('Height (cm)').fill('170');
+    await page.getByLabel('Weight (kg)').fill('70');
+  },
+  'calc-day': async (page) => {
+    await radio(page, 'Your day, mostly', 'On my feet');
+    await exerciseSessions(page, '1–2');
+  },
+  'calc-aim': async (page) => radio(page, 'Your aim', 'Hold steady'),
+  'calc-result': async (page) => {
+    await radio(page, 'Keep your height and weight so Slancio can update your targets as your weight changes?', 'No');
+    const how = page.getByRole('radiogroup', { name: 'How often you weigh in' });
+    if (await how.count()) await how.getByRole('radio', { name: 'Never', exact: true }).click();
   },
   study: async (page) => addSubject(page, 'Study', 'Week', 5, 0),
   week: async (page) => {
@@ -394,7 +418,7 @@ export const DEFAULTS: Record<string, PageDo> = {
 /** The old area names hooks were given by (one page each before 20 Dec): they run on the area's first page. */
 const LEGACY: Record<string, string> = {
   exercise: 'ex-what',
-  nutrition: 'diet',
+  nutrition: 'diet-main',
   study: 'study',
   week: 'week',
 };

@@ -545,7 +545,7 @@ export interface DietDraft {
   sessions: Sessions | null;
   aim: Aim | null;
   pace?: Pace | null;
-  /** "Keep these answers" (owner, 17 Dec: on unless switched off). */
+  /** "Keep your height and weight?" (owner, 20 Dec: Yes or No, nothing until answered). */
   keep?: boolean;
   kcal: number | null;
   /** The calories asked about under the lowest suggested and confirmed with "Use 1,300" (17 Dec): that number only. */
@@ -748,6 +748,8 @@ function savedDraft(k: SetupArea): AnyDraft {
       protein: s.protein || null,
       weigh: f === 'custom' ? 'weekly' : f,
       weighDays: [...s.weighDays],
+      // The calculator's answers kept with the targets.
+      ...(s.calc ? { keep: true } : {}),
     };
   }
   if (k === 'study')
@@ -1779,53 +1781,71 @@ export function dietHidden(): { kcal: boolean; weigh: boolean; now: boolean } {
     tr = cfg().settings.track;
   return { kcal: !!g.hide && !tr.kcal, weigh: !!g.hide && !tr.weight, now: g.hide === 'now' };
 }
-export function dietGaps(d: DietDraft): Gap[] {
+/** Nutrition's pages (onboarding redesign, 20 Dec; Fable's review S6, S7): the main page, then for "Work them out"
+ *  the calculator as three pages (your height and weight, your day, your aim) and your targets. */
+export type DietPage = 'diet-main' | 'calc-body' | 'calc-day' | 'calc-aim' | 'calc-result';
+/** The calculator is asked: Track macros, worked out. */
+export const calcAsked = (d: DietDraft): boolean => d.food === 'mfp' && d.targets === 'calc';
+export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
   const hid = dietHidden(),
     { g, add } = gapList();
-  if (!d.diet) add('diet', 'What do you eat?', 'Choose what you eat');
-  if (!d.allergens) add('allergens', 'Allergies', 'Choose your allergies, or None');
-  // Never skipped quietly: suggestions would offer what someone is allergic to.
-  else if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) add('allergens', 'Allergies', IDEAS_READ_ONLY);
-  if (!d.food) add('food', 'How you’ll log food', 'Choose how you’ll log food');
-  // "Tick it's done" asks nothing about calories or protein (owner, 18 Dec).
-  if (d.food === 'mfp') {
-    if (!d.targets)
-      add(
-        'targets',
-        hid.kcal ? 'A daily goal for protein' : 'A daily goal for calories and protein',
-        hid.kcal ? 'Choose a protein goal, or No goal' : 'Choose a calorie and protein goal, or No goal',
-      );
-    else if (d.targets === 'own') {
-      if (hid.kcal && !(d.protein && d.protein > 0)) add('protein', 'Protein', 'Enter your protein');
-      else if (!hid.kcal && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
-        add(d.kcal && d.kcal > 0 ? 'protein' : 'kcal', 'Calories and protein', 'Enter your calories and protein');
-      else if (!hid.kcal && d.kcal) {
-        // Calorie floors (17 Dec): refused under the floor; under the lowest suggested, asked once for that number.
-        const sex = cfg().settings.sex,
-          r = kcalRuleNow(),
-          c = kcalCheck(d.kcal, sex, r);
-        if (c === 'stop') add('kcal', 'Calories', kcalStopText(sex, r));
-        else if (c === 'check' && d.kcalOk !== d.kcal) add('kcal', 'Calories', kcalCheckText(d.kcal, sex, r));
+  if (page === 'diet-main') {
+    if (!d.diet) add('diet', 'What do you eat?', 'Choose what you eat');
+    if (!d.allergens) add('allergens', 'Allergies', 'Choose your allergies, or None');
+    // Never skipped quietly: suggestions would offer what someone is allergic to.
+    else if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) add('allergens', 'Allergies', IDEAS_READ_ONLY);
+    if (!d.food) add('food', 'How you’ll log food', 'Choose how you’ll log food');
+    // "Tick it's done" asks nothing about calories or protein (owner, 18 Dec).
+    if (d.food === 'mfp') {
+      if (!d.targets)
+        add(
+          'targets',
+          hid.kcal ? 'A daily goal for protein' : 'A daily goal for calories and protein',
+          hid.kcal ? 'Choose a protein goal, or No goal' : 'Choose a calorie and protein goal, or No goal',
+        );
+      else if (d.targets === 'own') {
+        if (hid.kcal && !(d.protein && d.protein > 0)) add('protein', 'Protein', 'Enter your protein');
+        else if (!hid.kcal && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
+          add(d.kcal && d.kcal > 0 ? 'protein' : 'kcal', 'Calories and protein', 'Enter your calories and protein');
+        else if (!hid.kcal && d.kcal) {
+          // Calorie floors (17 Dec): refused under the floor; under the lowest suggested, asked once for that number.
+          const sex = cfg().settings.sex,
+            r = kcalRuleNow(),
+            c = kcalCheck(d.kcal, sex, r);
+          if (c === 'stop') add('kcal', 'Calories', kcalStopText(sex, r));
+          else if (c === 'check' && d.kcalOk !== d.kcal) add('kcal', 'Calories', kcalCheckText(d.kcal, sex, r));
+        }
       }
-    } else if (d.targets === 'calc') {
-      const n = g.length;
-      if (!d.age) add('born', 'Born', 'Choose your month and year of birth');
-      if (!d.height || !d.weight) add('body', 'Height and weight', 'Enter your height and weight');
-      if (d.age && d.age < 18)
-        add('born', 'Born', 'The calculator is for adults. Enter your own numbers or choose No targets');
-      else if (d.age && d.age > 100) add('born', 'Born', 'Check your age');
-      if (!d.day) add('day', 'Your day, mostly', 'Choose what your day is mostly');
-      if (d.sessions == null) add('sessions', 'Exercise sessions a week', 'Choose your exercise sessions a week');
-      if (!d.aim || (d.aim === 'lose' && noLossFor(gatesNow(), d))) add('aim', 'Your aim', 'Choose your aim');
-      else if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length)
-        add('pace', 'How fast?', 'Choose how fast');
-      if (g.length === n && !calcResult(d)) add('body', 'Height and weight', 'Check your height and weight');
     }
   }
-  if (!d.weigh && !hid.weigh) add('weigh', 'Weigh-ins', 'Choose how often you weigh in');
+  if (page === 'calc-body') {
+    if (!d.age) add('born', 'Born', 'Choose your month and year of birth');
+    if (!d.height || !d.weight) add('body', 'Height and weight', 'Enter your height and weight');
+    if (d.age && d.age < 18)
+      add('born', 'Born', 'The calculator is for adults. Enter your own numbers or choose No targets');
+    else if (d.age && d.age > 100) add('born', 'Born', 'Check your age');
+    // Everything answered and still no answer: the numbers don't work out.
+    if (!g.length && !dietGaps('calc-day', d).length && !dietGaps('calc-aim', d).length && !calcResult(d))
+      add('body', 'Height and weight', 'Check your height and weight');
+  }
+  if (page === 'calc-day') {
+    if (!d.day) add('day', 'Your day, mostly', 'Choose what your day is mostly');
+    if (d.sessions == null) add('sessions', 'Exercise sessions a week', 'Choose your exercise sessions a week');
+  }
+  if (page === 'calc-aim') {
+    if (!d.aim || (d.aim === 'lose' && noLossFor(gatesNow(), d))) add('aim', 'Your aim', 'Choose your aim');
+    else if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length)
+      add('pace', 'How fast?', 'Choose how fast');
+  }
+  if (page === 'calc-result') {
+    if (d.keep === undefined)
+      add('keep', 'Keep your height and weight', 'Choose whether to keep your height and weight');
+    // Weigh-ins (owner, 20 Dec): asked with the calculator only.
+    if (!d.weigh && !hid.weigh) add('weigh', 'Weigh-ins', 'Choose how often you weigh in');
+  }
   return g;
 }
-export const dietProblem = (d: DietDraft): string | null => dietGaps(d)[0]?.problem ?? null;
+export const dietProblem = (d: DietDraft): string | null => areaGaps('diet', d)[0]?.problem ?? null;
 function saveDiet(d0: DietDraft): Outcome {
   // "Tick it's done" (owner, 18 Dec): no calorie or protein goal is kept.
   const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0;
@@ -1841,7 +1861,9 @@ function saveDiet(d0: DietDraft): Outcome {
     // Health answers (20 Dec): with calories off, protein only (no calorie target, carbs or fat kept).
     t = hid.kcal ? { kcal: 0, protein: t0.protein, carbs: 0, fat: 0, fibre: t0.fibre } : t0;
   // Weigh-ins on a chosen day (16 Dec): weight tracking on for every day or once a week; never leaves no weigh-in days.
-  if (!hid.weigh && d.weigh && d.weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
+  // Asked with the calculator only (owner, 20 Dec): otherwise they stay as they are.
+  const weigh = calcAsked(d) && !hid.weigh ? (d.weigh ?? null) : null;
+  if (weigh && weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
   // Settings → Units (16 Dec), filled in from the units picked for height and weight here.
   if (d.targets === 'calc' && (d.hUnit || d.wUnit)) {
     const u = unitsNow();
@@ -1850,7 +1872,7 @@ function saveDiet(d0: DietDraft): Outcome {
   const o = setUpDiet({
     ...base,
     ...t,
-    weighDays: d.weigh && !hid.weigh ? (d.weighDays ?? daysFor(d.weigh)) : base.weighDays,
+    weighDays: weigh ? (d.weighDays ?? daysFor(weigh)) : base.weighDays,
     ...(d.diet ? { diet: d.diet } : {}),
     track: { ...base.track, food: d.food ?? 'meals', kcal: !hid.kcal && d.targets !== 'none' },
     // The calculator's own answer needs no "Use anyway?"; own numbers only as confirmed (17 Dec).
@@ -1859,10 +1881,10 @@ function saveDiet(d0: DietDraft): Outcome {
   if (!o.ok) return o;
   // Born (17 Dec): asked here only for a plan made before About you asked; set once.
   if (d.targets === 'calc' && d.born) plan.setBorn(d.born);
-  // The calculator's answers (17 Dec): kept unless "Keep these answers" was switched off; own numbers or none keep
-  // nothing, and clear what an earlier calculation kept.
+  // The calculator's answers (17 Dec): kept when "Keep your height and weight?" is answered Yes (owner, 20 Dec: asked,
+  // nothing set); own numbers or none keep nothing, and clear what an earlier calculation kept.
   const sex = cfg().settings.sex;
-  if (r && d.keep !== false && sex && d.age && d.height && d.weight && d.day && d.sessions != null && d.aim)
+  if (r && d.keep === true && sex && d.age && d.height && d.weight && d.day && d.sessions != null && d.aim)
     plan.setCalc(
       keptOf(
         {

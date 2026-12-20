@@ -60,6 +60,14 @@ const cardio = (
   kind: PageKind = 'one',
   when: (d: F.ExDraft, x: Ctx) => boolean = cardioOn,
 ): Page<F.ExDraft> => ({ key, sub: 'Cardio', kind, q, when, gaps: (d) => F.cardioGaps(key, d) });
+const calc = (key: F.DietPage, q?: string): Page<F.DietDraft> => ({
+  key,
+  sub: 'Calories and protein',
+  kind: 'form',
+  ...(q ? { q } : {}),
+  when: (d) => F.calcAsked(d),
+  gaps: (d) => F.dietGaps(key, d),
+});
 /** Each area's pages, in order. */
 const PAGES: Registry = {
   exercise: [
@@ -109,7 +117,14 @@ const PAGES: Registry = {
     },
     { ...cardio('cardio-week', 'Your week', 'form'), next: 'Looks right' },
   ],
-  diet: [{ key: 'diet', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps(d) }],
+  diet: [
+    { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },
+    calc('calc-body', 'Your height and weight'),
+    calc('calc-day', 'Your day, mostly'),
+    { ...calc('calc-aim', 'Your aim'), next: 'See my targets' },
+    // The result card is titled "Your targets": no question of its own.
+    { ...calc('calc-result'), sub: 'Your targets' },
+  ],
   study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
   planner: [{ key: 'week', sub: 'Your week', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
 };

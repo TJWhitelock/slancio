@@ -180,30 +180,35 @@ describe('Nutrition', () => {
     expect(F.dietProblem(d)).toBe('Choose your allergies, or None');
     d.allergens = [];
     expect(F.dietProblem(d)).toBe('Choose how you’ll log food');
-    // "Tick it's done" asks nothing about calories or protein (18 Dec): straight to weigh-ins.
+    // "Tick it's done" asks nothing about calories or protein (18 Dec), nor weigh-ins (owner, 20 Dec: with the
+    // calculator only).
     d.food = 'meals';
-    expect(F.dietProblem(d)).toBe('Choose how often you weigh in');
+    expect(F.dietProblem(d)).toBeNull();
     d.food = 'mfp';
     expect(F.dietProblem(d)).toBe('Choose a calorie and protein goal, or No goal');
     d.targets = 'own';
     expect(F.dietProblem(d)).toBe('Enter your calories and protein');
     d.kcal = 2100;
     d.protein = 120;
-    // Weigh-ins (16 Dec): how often, asked with nothing picked.
-    expect(F.dietProblem(d)).toBe('Choose how often you weigh in');
-    d.weigh = 'never';
     expect(F.dietProblem(d)).toBeNull();
     // Saved with "Tick it's done", no goal is kept whatever was typed before.
     expect(F.saveArea('diet', { ...d, food: 'meals' })).toBeNull();
     expect([cfg().settings.protein, cfg().settings.kcal, cfg().settings.track.food]).toEqual([0, 0, 'meals']);
   });
-  it('weigh-ins: once a week on the day chosen, weight tracked; never leaves no weigh-in days', () => {
+  it('weigh-ins (with the calculator): once a week on the day chosen, weight tracked; never leaves none', () => {
     const d = {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
       food: 'mfp' as const,
-      targets: 'none' as const,
+      targets: 'calc' as const,
+      age: 30,
+      height: 170,
+      weight: 70,
+      day: 'sit' as const,
+      sessions: 1 as const,
+      aim: 'keep' as const,
+      keep: false,
       weigh: 'weekly' as const,
       weighDays: [0],
     };
@@ -247,6 +252,7 @@ describe('Nutrition', () => {
       sessions: 1 as const,
       aim: null,
       weigh: 'daily' as const,
+      keep: false,
     };
     expect(F.dietProblem(d)).toBe('Choose your aim');
     const r = suggestTargets({

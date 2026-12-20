@@ -152,7 +152,7 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
   it('each area’s pages, and what it is missing is its pages’ gaps in order', () => {
     expect(F.FLOW.map((a) => pagesOf(a, F.draftOf(a)).map((p) => p.key))).toEqual([
       ['ex-what'],
-      ['diet'],
+      ['diet-main'],
       ['study'],
       ['week'],
     ]);
@@ -170,9 +170,7 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(F.problemOf('exercise', d)).toBe(problemOf('exercise', d));
     expect(F.exProblem(d)).toBe('Choose where you train');
     expect(problemOf('diet', F.dietDraft())).toBe('Choose what you eat');
-    expect(leftLine(areaGaps('diet', F.dietDraft()))).toBe(
-      '4 left: What do you eat?, Allergies, How you’ll log food, Weigh-ins',
-    );
+    expect(leftLine(areaGaps('diet', F.dietDraft()))).toBe('3 left: What do you eat?, Allergies, How you’ll log food');
     expect(leftLine([])).toBeNull();
     expect(areaGaps('exercise', ready())).toEqual([]);
   });

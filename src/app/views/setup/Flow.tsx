@@ -97,7 +97,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       {area === 'exercise' ? (
         <ExerciseStep page={key} d={d as F.ExDraft} set={set as never} advance={advance as never} />
       ) : null}
-      {area === 'diet' ? <DietStep d={d as F.DietDraft} set={set as never} /> : null}
+      {area === 'diet' ? <DietStep page={key} d={d as F.DietDraft} set={set as never} /> : null}
       {area === 'study' ? <StudyStep d={d as F.StudyDraft} set={set as never} /> : null}
       {area === 'planner' ? <WeekStep d={d as F.WeekDraft} set={set as never} /> : null}
     </PageFrame>

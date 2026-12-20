@@ -174,6 +174,7 @@ describe('the calculator', () => {
       sessions: 0 as const,
       aim: 'keep' as const,
       weigh: 'never' as const,
+      keep: false,
     };
     expect(F.dietProblem(d)).toBeNull();
     expect(F.saveArea('diet', d)).toBeNull();

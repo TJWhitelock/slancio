@@ -254,28 +254,44 @@ test('first run for a new person: About you and the areas, then each tab’s own
     page.getByRole('radiogroup', { name: 'What do you eat?' }).getByRole('radio').first(),
   ).toHaveAccessibleName('Everything');
   await pick('What do you eat?', 'Vegan');
-  // Allergies (18 Dec): one row, picked from a list that scrolls, with Done.
-  await expect(page.getByRole('button', { name: 'Allergies Choose', exact: true })).toBeVisible();
+  // Allergies (18 Dec; 20 Dec: None a chip of its own beside Choose, which opens the list).
+  const allergies = page.getByRole('group', { name: 'Allergies', exact: true });
+  await expect(allergies.getByRole('button')).toHaveText(['None', /^Choose/]);
   await pickTicks(page, 'Allergies', ['Peanuts']);
-  await expect(page.getByRole('button', { name: 'Allergies Peanuts', exact: true })).toBeVisible();
+  await expect(allergies.getByRole('button', { name: /^Peanuts/ })).toBeVisible();
   await logFood(page, 'Track macros');
   await pick('A daily goal for calories and protein', 'Work them out for me');
+  // No weigh-ins here (owner, 20 Dec: asked with the calculator only).
+  await expect(page.getByText('How often do you want to weigh in?')).toHaveCount(0);
+  await next.click();
+  // The calculator as pages (Fable's S7): your height and weight, your day, your aim, then your targets.
+  await expect(q).toHaveText('Your height and weight');
+  await expect(page.locator('#fl-prog')).toHaveText('Calories and protein · 1 of 3');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
   await page.getByLabel('Height (cm)').fill('180');
   await page.getByLabel('Weight (kg)').fill('80');
+  await next.click();
   await pick('Your day, mostly', 'Sitting');
   // Exercise was planned in its step, so it's a line here, not asked again (owner, 18 Dec).
   await expect(page.getByText(/^\d sessions? a week, from your plan$/)).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Exercise sessions a week' })).toHaveCount(0);
-  await next.click({ force: true });
+  await next.click();
+  const see = page.getByRole('button', { name: 'See my targets', exact: true });
+  await see.click();
   await expect(page.getByRole('alert')).toHaveText('Choose your aim');
   await pick('Your aim', 'Hold steady');
+  await see.click();
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/\d+ g protein/);
-  // Weigh-ins (16 Dec): how often, nothing picked; once a week asks the day, Saturday first.
-  await next.click({ force: true });
+  // Keeping height and weight asked with nothing set, and weigh-ins (16 Dec): how often, nothing picked; once a week
+  // asks the day, Saturday first.
+  await expect(page.locator('#fl-left')).toHaveText('2 left: Keep your height and weight, Weigh-ins');
+  await next.click();
+  await expect(page.getByRole('alert')).toHaveText('Choose whether to keep your height and weight');
+  await pick('Keep your height and weight so Slancio can update your targets as your weight changes?', 'Yes');
+  await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose how often you weigh in');
   await pick('How often you weigh in', 'Once a week');
   await expect(
@@ -527,7 +543,6 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
   await logFood(page, 'Track macros');
   await pick('A daily goal for calories and protein', 'Work them out for me');
-  await pick('How often you weigh in', 'Once a week');
   await check('Nutrition');
   await page.getByRole('button', { name: 'Don’t plan Nutrition' }).click();
   await check('Study');
@@ -652,16 +667,21 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await pick('Height in', 'ft and in');
   await page.getByLabel('Feet').fill('5');
   await page.getByLabel('Inches').fill('10');
   await pick('Weight in', 'st and lb');
   await page.getByLabel('Stone').fill('12');
   await page.getByLabel('Pounds').fill('8');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await pick('Your day, mostly', 'Sitting');
   await exerciseSessions(page, 'None');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await pick('Your aim', 'Hold steady');
+  await page.getByRole('button', { name: 'See my targets', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
+  await pick('Keep your height and weight so Slancio can update your targets as your weight changes?', 'No');
   await pick('How often you weigh in', 'Every day');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Study: hours and minutes on the wheels (18 Dec).

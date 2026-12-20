@@ -146,12 +146,13 @@ describe('set-up keeps the answers (on unless switched off), and Settings works 
     weigh: 'never' as const,
     ...(keep === undefined ? {} : { keep }),
   });
-  it('kept by default; a pace is asked for once an aim is chosen; switched off keeps nothing', () => {
+  it('asked, nothing set (owner, 20 Dec); a pace is asked for once an aim is chosen; No keeps nothing', () => {
     useDocs({}, (c) => {
       c.settings.sex = 'female';
     });
-    expect(F.dietProblem({ ...draft(), pace: null })).toBe('Choose how fast');
-    expect(F.saveArea('diet', draft())).toBeNull();
+    expect(F.dietProblem({ ...draft(true), pace: null })).toBe('Choose how fast');
+    expect(F.dietProblem(draft())).toBe('Choose whether to keep your height and weight');
+    expect(F.saveArea('diet', draft(true))).toBeNull();
     expect(cfg().settings.calc).toMatchObject({
       height: 170,
       weight: 70,
