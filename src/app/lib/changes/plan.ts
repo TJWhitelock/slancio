@@ -451,6 +451,8 @@ export interface HabitForm {
   goal: number | null;
   /** Every day when left out (15 Dec). */
   when?: HabitWhen;
+  /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick). */
+  routine?: 'yoga' | 'stretch';
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
@@ -460,7 +462,7 @@ function habitFrom(f: HabitForm): Habit | string {
   if (f.when && 'days' in f.when && !f.when.days.length) return 'Choose at least one day';
   const when = cleanWhen(f.when),
     w = when ? { when } : {};
-  if (f.t === 'tick') return { k: '', label, sub, ...w };
+  if (f.t === 'tick') return { k: '', label, sub, ...w, ...(f.routine ? { routine: f.routine } : {}) };
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
@@ -499,6 +501,14 @@ export function removeHabit(k: string): void {
     c.habits = c.habits.filter((x) => x.k !== k);
     delete c.settings.show[k];
   });
+  save('cfg');
+}
+
+/** Yoga batch A: the kinds of position left out of routines. */
+export function setLeaveOut(kinds: NonNullable<Cfg['settings']['leaveOut']>): void {
+  const s = cfg().settings;
+  if (kinds.length) s.leaveOut = [...new Set(kinds)];
+  else delete s.leaveOut;
   save('cfg');
 }
 

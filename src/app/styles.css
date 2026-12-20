@@ -1663,3 +1663,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Set-up rework C15: the last look's two equal choices (approved mockup, screen 11). */
 .callout .btns.eq{display:flex;gap:var(--s2);flex-wrap:wrap}
 .callout .btns.eq .btn{flex:1 1 0;background:var(--card)}
+
+/* Yoga batch A: routines and the step player */
+.rtcount{font-size:3rem;font-weight:700;text-align:center;margin:0;font-variant-numeric:tabular-nums}
+.rtname{font-size:var(--t4)}
+.rtlist{list-style:none;padding:0;margin:0}
+.demo.sm svg{width:min(100%,160px)}

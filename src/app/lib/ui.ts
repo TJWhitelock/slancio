@@ -94,6 +94,11 @@ export type Sheet =
   | { k: 'about'; title: string; lines: string[] }
   /** "How to do it" for an exercise, with its form cue, and the sheet to go back to when it was opened from one. */
   | { k: 'demo'; id: string; name: string; cue?: string; back?: Sheet }
+  /** Yoga batch A: a Yoga or Stretch habit's routines, one routine (its list, then the player), "How to do it" for a
+   *  position (and the sheet to go back to). */
+  | { k: 'routines'; habit: string }
+  | { k: 'routine'; id: string; habit: string }
+  | { k: 'pose'; id: string; back?: Sheet }
   /** The personal trainer: using split `id` with the answers given, ongoing or for a block of weeks (Phase K). */
   | { k: 'split'; id: SplitId; a: Answers }
   /** Phase L3: work on day `d` (just that day: other hours, an extra shift, leave or a day off). */
