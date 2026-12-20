@@ -140,7 +140,7 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
     <article className={`card coachcard k-${c.kind}`} aria-labelledby={h}>
       <h3 id={h}>{inDist(c.title)}</h3>
       <p className="m0">{inDist(c.body)}</p>
-      <div className="btns">
+      <div className={c.keep ? 'btns eq' : 'btns'}>
         {/* A note has nothing to accept: "Got it" puts it off, as "Not now" does (r1a #9), and says "OK, noted". */}
         {c.note ? (
           <button
@@ -153,9 +153,10 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
           </button>
         ) : (
           <>
+            {/* C7: with its own way to keep things ("Keep it"), every choice is shown equal. */}
             <button
               type="button"
-              className="btn sm"
+              className={c.keep ? 'btn tonal sm' : 'btn sm'}
               aria-label={`${c.label ?? 'Accept'}: ${c.title}`}
               onClick={act(() => A.acceptCard(c))}
             >
@@ -174,10 +175,10 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
             <button
               type="button"
               className="btn tonal sm"
-              aria-label={`Not now: ${c.title}`}
-              onClick={act(() => A.notNowCard(c))}
+              aria-label={`${c.keep ?? 'Not now'}: ${c.title}`}
+              onClick={act(() => (c.keep ? A.keepCard(c) : A.notNowCard(c)))}
             >
-              Not now
+              {c.keep ?? 'Not now'}
             </button>
           </>
         )}

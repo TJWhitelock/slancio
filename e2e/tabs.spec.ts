@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, exerciseSessions, logFood, pickBorn, pickChoice, pickTicks, pickTime } from './pick.ts';
+import { addSubject, exerciseSessions, logFood, pickBorn, pickChoice, pickSplit, pickTicks, pickTime } from './pick.ts';
 
 /** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
 function withMacroBy(backup: string, macros: boolean): string {
@@ -468,17 +468,17 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await what.getByRole('button', { name: 'Gym' }).click();
       await what.getByRole('button', { name: 'Cardio' }).click();
       await pickChoice(page, 'Workouts a week', '3');
-      await pickChoice(page, 'Where', 'Both');
+      await pickChoice(page, 'Where', 'Gym');
       await pickChoice(page, 'Experience', 'Some');
       await pickChoice(page, 'Aim', 'General fitness');
-      await page.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio').first().click();
+      await pickSplit(page, /Suggested/);
       await page
         .getByRole('radiogroup', { name: 'How you’ll plan it' })
         .getByRole('radio', { name: 'Suggest a week for me' })
         .click();
       await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Cycle' }).click();
       await pickChoice(page, 'Sessions a week', '2');
-      await pickChoice(page, 'Session length', '45 min');
+      await pickChoice(page, 'A ride, usually', '45 min');
       await fits('Exercise');
     },
     nutrition: async () => {
@@ -506,10 +506,8 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       await pickTime(page, 'Wake up', '07:00');
       await pickTime(page, 'Go to bed', '23:00');
       await pick('Do you work set hours?', 'Yes');
-      await page
-        .getByRole('group', { name: 'Days you could go to the gym' })
-        .getByRole('button', { name: /^Mon/ })
-        .click();
+      // C5: the gym days are the split's, filled in.
+      await expect(page.getByRole('group', { name: 'Gym days' }).getByRole('button', { pressed: true })).toHaveCount(3);
       await pickTime(page, 'Gym time', '18:00');
       await pick('Session length', '60 min');
       await fits('Your week');

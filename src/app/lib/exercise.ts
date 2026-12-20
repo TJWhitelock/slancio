@@ -34,12 +34,16 @@ export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessi
 export const cardioDone = (d: string, id: string): boolean => !!readDay(d).cardio?.some((l) => l.id === id);
 /** Running batch 2: the days in the last 120 (today included) with a run/walk session of today's plan logged. */
 export function runWalkDays(t: string): string[] {
-  const ids = new Set((exercisePlanOn(t)?.cardio?.fixed ?? []).filter((s) => s.rw).map((s) => s.id));
-  if (!ids.size) return [];
+  const c = exercisePlanOn(t)?.cardio,
+    ids = new Set((c?.fixed ?? []).filter((s) => s.rw).map((s) => s.id)),
+    // C9: in a suggested week on the ladder, every suggested run is a run/walk session ("s" ids).
+    suggested = !!c && !c.own && !!c.rw && c.acts.includes('run');
+  if (!ids.size && !suggested) return [];
   const out: string[] = [];
   for (let i = 0; i <= 120; i++) {
     const d = addD(t, -i);
-    if ((logsOn(d) ?? []).some((l) => ids.has(l.id))) out.push(d);
+    if ((logsOn(d) ?? []).some((l) => ids.has(l.id) || (suggested && l.act === 'run' && /^s\d$/.test(l.id))))
+      out.push(d);
   }
   return out;
 }

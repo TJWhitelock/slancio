@@ -31,6 +31,7 @@ import { cleanAnswers, type Answers } from './trainer.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import { LEG_PATTERNS, nearRace } from '../../shared/model/goalplan.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
+import { stillBack } from '../../shared/model/backcard.ts';
 
 /** The goals as the plan holds them (cfg.goals), or, before they are stored, the plan's reading of its old settings.
  *  `readOnly` when another version of the app stored them: they are shown as ongoing and never saved over. */
@@ -138,7 +139,9 @@ export function coachCards(t: string, hurts: readonly string[] = []): Card[] {
   const st = coachState();
   // Training tracked as dated (a change from a later week leaves today's cards as they were, I-int r3).
   if (st.readOnly || !trackingOn(t).train) return [];
-  const all = suggestions(coachInput(t, st.store, hurts));
+  const input = coachInput(t, st.store, hurts),
+    // C16: "Still back after a break?" after 8 weeks of logged workouts at Back after 3 months or more.
+    all = [...suggestions(input), ...stillBack(input)];
   // The weekly check (ranked list 6): after "A lot" or "Too much", or during a hold, nothing asks for more weight. The
   // days card stays: it follows the person's own days and can make the plan smaller (review).
   // Running batch 3 #26: in the last three weeks to a race, no "go up" for the legs and nothing new (no freshen up).

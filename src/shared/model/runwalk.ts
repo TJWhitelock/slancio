@@ -96,6 +96,14 @@ export const RUN_ANSWERS: readonly { v: RunAnswer; l: string }[] = [
   { v: '30', l: '30 minutes or more' },
 ];
 export const RUN_QUESTION = 'How long can you run without stopping, at a pace where you could chat?';
+/** C9 (owner, 19 Dec): the one follow-up for "30 minutes or more" (R9: New under 3 months, Some 3–12, Lots a year). */
+export type RunFor = 'lt3' | '3to12' | '1y';
+export const RUN_FOR_QUESTION = 'Running regularly for';
+export const RUN_FOR: readonly { v: RunFor; l: string }[] = [
+  { v: 'lt3', l: 'Under 3 months' },
+  { v: '3to12', l: '3–12 months' },
+  { v: '1y', l: 'A year or more' },
+];
 /** The stage an answer starts on, or null for no ladder. */
 export function stageFor(a: RunAnswer): number | null {
   return a === 'walk' ? 0 : a === '1' ? 1 : a === '5' ? 5 : a === '10' ? 7 : a === '20' ? 10 : null;

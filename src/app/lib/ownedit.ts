@@ -6,6 +6,7 @@ import { type OwnChange, type OwnSplit, check, cleanOwn, fromSplit } from '../..
 import type { BuildOpts } from '../../shared/model/splits.ts';
 import { SPLITS, type SplitKey, splitForDays } from '../../shared/model/splits.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
+import { inSessionOrder } from '../../shared/model/gymdays.ts';
 import { cfg } from './docs.ts';
 import { emit } from './events.ts';
 
@@ -80,11 +81,11 @@ export function editOwn(f: (o: OwnSplit) => OwnChange, said = ''): boolean {
   emit();
   return true;
 }
-/** The weekdays picked, in week order (Monday first). */
+/** The weekdays picked, in session order (C5): the cyclic order the days had, so a layout placed round a long run (legs
+ *  on Monday, the week starting on Wednesday) isn't undone by picking the same days; else Monday first. */
 export function setOwnDays(days: number[]): void {
-  const d = ownDraft(),
-    sorted = [...new Set(days)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-  draft = { ...d, weekdays: sorted, problem: null, said: '', dirty: true };
+  const d = ownDraft();
+  draft = { ...d, weekdays: inSessionOrder(days, d.weekdays), problem: null, said: '', dirty: true };
   emit();
 }
 /** What stops the draft being used: an empty day, or the weekdays not matching the days. Null when it can be used. */

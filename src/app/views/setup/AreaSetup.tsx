@@ -1,6 +1,8 @@
 // Phase L2: each area's own set-up, in place on its tab the first time it is opened (Planner's on Plan week), and
 // Today's quiet "Finish setting up …" rows. Every card starts filled in from the plan as it is (set-up's usual answers
 // for a new plan, and Planner from the areas already set up), so Done with nothing changed keeps the plan as it is.
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { GymDays } from './GymDays.tsx';
 import { useState, type ReactNode } from 'react';
 import { answersNow, fixedNow, fixedText } from '../../lib/changes/setup.ts';
 import type { Block, SetupArea } from '../../../shared/model/types.ts';
@@ -9,10 +11,11 @@ import { isWorkBlock, workBlocks, type WorkHours } from '../../../shared/model/w
 import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { cleanAnswers, recommend, type SplitCard } from '../../../shared/model/trainer.ts';
-import { SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
+import { liftLevel, SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
+import { ageNow } from '../../lib/born.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
-import { AREA_NAME } from '../../lib/areas.ts';
+import { AREA_NAME, liftsNow } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
@@ -124,8 +127,10 @@ function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
   if (n < 1 || n > 6) return null;
   // As set-up's picker offers them (16 Dec review): one day too, and none marked not for beginners after the first.
   const ta = cleanAnswers({ ...(a.trainer ?? {}), days: n }),
-    ids = splitsForDays(n, ta.level).filter((k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew)),
-    cards = recommend(ta).cards;
+    ids = splitsForDays(n, liftLevel(ta.level, ageNow())).filter(
+      (k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew),
+    ),
+    cards = recommend(ta, ageNow()).cards;
   return (
     <Field label="Split">
       <ChoiceRows label="Split" className="group">
@@ -383,11 +388,16 @@ function DietSetup(): ReactNode {
 
 /** Planner: waking and bedtime, work, and the gym's days and times when Exercise is on, with the week they make. */
 function PlannerSetup(): ReactNode {
-  const [p, setP] = useState<PlannerAnswers>(() => plannerFrom(cfg().schedule)),
+  // C5: with a gym split, the gym days are the split's (one place for them), in session order.
+  const split = liftsNow() ? exerciseOf(cfg()).plan?.split : undefined,
+    [p, setP] = useState<PlannerAnswers>(() => {
+      const from = plannerFrom(cfg().schedule);
+      return split ? { ...from, gymDays: [...split.weekdays] } : from;
+    }),
     // Phase L3: work as its own hours (the same each week, a rota, or changing every week), pre-filled from the plan.
     [w, setW] = useState<WorkHours>(() => workNow(cfg())),
     set = <K extends keyof PlannerAnswers>(k: K, v: PlannerAnswers[K]): void => setP((o) => ({ ...o, [k]: v })),
-    gym = cfg().settings.track.train,
+    gym = liftsNow(),
     ws = wkStart(today());
   return (
     <SetupCard area="planner" onDone={() => A.finishSetup('planner', { ...p, work: w })}>
@@ -403,7 +413,17 @@ function PlannerSetup(): ReactNode {
       </Part>
       {gym ? (
         <Part title="Gym">
-          <DayPicker label="Days you could go to the gym" value={p.gymDays} onChange={(v) => set('gymDays', v)} />
+          {split ? (
+            <GymDays
+              label="Gym days"
+              days={p.gymDays}
+              n={split.weekdays.length}
+              hint="Same days as Your workouts in Exercise."
+              onChange={(v) => set('gymDays', v)}
+            />
+          ) : (
+            <DayPicker label="Days you could go to the gym" value={p.gymDays} onChange={(v) => set('gymDays', v)} />
+          )}
           <div className="grid2">
             <TimeField label="Weekday time" value={p.gymWeekday} onChange={(v) => set('gymWeekday', v)} />
             <TimeField label="Weekend time" value={p.gymWeekend} onChange={(v) => set('gymWeekend', v)} />

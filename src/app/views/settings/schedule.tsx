@@ -2,7 +2,9 @@
 // weekday's editor (Edit a day). "Add a workout day" adds one, and offers one more workout a week when the week had no
 // spare gym day. Every change applies from today: days gone by keep the plan they had.
 import type { ReactNode } from 'react';
-import { DN, dayFull, hm } from '../../../shared/model/dates.ts';
+import { addD, DN, dayFull, hm, today, wkStart } from '../../../shared/model/dates.ts';
+import { gymOverlaps } from '../../../shared/model/gymdays.ts';
+import { workNow } from '../../lib/workplan.ts';
 import { KINDS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
 import { classesNoun, classNoun, timeOf } from '../../lib/plan.ts';
@@ -13,7 +15,7 @@ import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { workValue } from './work.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { ChevronRight, Copy, Dumbbell, Plus } from '../../components/icons.tsx';
-import { isWorkBlock, readWork } from '../../../shared/model/work.ts';
+import { isWorkBlock, readWork, workOn } from '../../../shared/model/work.ts';
 import { shiftText } from '../../components/WorkEditor.tsx';
 import { WEEK } from './parts.tsx';
 
@@ -46,9 +48,24 @@ function checkLine(c: ReturnType<typeof weekRows>['check']): string {
   return `${days} for ${want} a week.`;
 }
 
+/** "Gym on Thursday overlaps your work or another plan that day.", or null. */
+export function overlapLine(days: readonly number[]): string | null {
+  if (!days.length) return null;
+  const names = days.map(dayFull),
+    list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `Gym on ${list} overlaps your work or another plan that day.`;
+}
 export function Schedule(): ReactNode {
   const { rows, check } = weekRows(cfg()),
-    train = cfg().settings.track.train;
+    train = cfg().settings.track.train,
+    mon = wkStart(today()),
+    work = workNow(cfg()),
+    overlap = overlapLine(
+      gymOverlaps(cfg().schedule, (d) => {
+        const s = workOn(work, addD(mon, (d + 6) % 7)).shift;
+        return s ? [s] : [];
+      }),
+    );
   return (
     <>
       <NavBar title="Your week" />
@@ -61,6 +78,8 @@ export function Schedule(): ReactNode {
         <h2 className="over" id="wk-h">
           Every week
         </h2>
+        {/* Review of C5–C7: a gym block moved with its time can meet work or another plan; one line, never a block. */}
+        {overlap ? <small className="foot">{overlap}</small> : null}
         <div className="list group">
           {rows.map((r) => (
             <RowBtn
