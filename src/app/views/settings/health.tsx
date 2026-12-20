@@ -23,7 +23,7 @@ function Form(): ReactNode {
   return (
     <section className="about flowstep hpage" aria-label={W.TITLE}>
       <p className="m0 muted">{W.INTRO}</p>
-      <HealthQuestions d={d} set={setD} areas={areas} />
+      <HealthQuestions d={d} set={setD} areas={areas} settings />
       <WhatChanges d={d} sw={sw} setSw={setSw} areas={areas} extra={W.FROM_TODAY} />
       <button type="button" className="btn" onClick={() => A.saveHealthAnswers(answersFrom(d, sw, today()), sw)}>
         {W.SAVE}

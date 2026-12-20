@@ -8,7 +8,15 @@ import { today } from '../../../shared/model/dates.ts';
 import { type Ago, type Baby, cleanHealth, type Eating, type Health } from '../../../shared/model/healthanswers.ts';
 import { ChoiceField } from '../../components/pickers.tsx';
 import { cfg } from '../../lib/docs.ts';
-import { answersFrom, type Areas, previewOf, type SwitchKey, type Switches, switchesFor } from '../../lib/health.ts';
+import {
+  answersFrom,
+  type Areas,
+  lateEnd,
+  previewOf,
+  type SwitchKey,
+  type Switches,
+  switchesFor,
+} from '../../lib/health.ts';
 import { areaOn } from '../../lib/areas.ts';
 import * as F from '../../lib/flow.ts';
 import * as W from '../../lib/healthwords.ts';
@@ -89,7 +97,18 @@ function Section({ title, dot, children }: { title: string; dot?: boolean; child
 }
 
 /** The questions, for the areas planned. Female only: the pregnancy question. */
-export function HealthQuestions({ d, set, areas }: { d: Health; set: (d: Health) => void; areas: Areas }): ReactNode {
+export function HealthQuestions({
+  d,
+  set,
+  areas,
+  settings = false,
+}: {
+  d: Health;
+  set: (d: Health) => void;
+  areas: Areas;
+  /** Settings › Health answers: once the due month has passed, one line says so (review: Settings only). */
+  settings?: boolean;
+}): ReactNode {
   const female = cfg().settings.sex === 'female',
     t = today(),
     yn = (k: 'chest' | 'told' | 'cond' | 'meds' | 'limit' | 'feed') => (v: boolean | undefined) => {
@@ -164,6 +183,7 @@ export function HealthQuestions({ d, set, areas }: { d: Health; set: (d: Health)
                   value={d.due ?? ''}
                   onChange={(v) => set({ ...d, due: v })}
                 />
+                {settings && d.due && t >= lateEnd(d.due) ? <small className="fhint">{W.DUE_PASSED}</small> : null}
               </div>
             ) : null}
             {d.baby === 'had' ? (

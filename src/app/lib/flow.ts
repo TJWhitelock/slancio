@@ -5,7 +5,7 @@
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
-import { applyTraining, calcHealth, gatesNow, kcalRuleNow, saveHealth, type Switches } from './health.ts';
+import { applyTraining, calcHealth, gatesNow, kcalRuleNow, noLossFor, saveHealth, type Switches } from './health.ts';
 import type { Health } from '../../shared/model/healthanswers.ts';
 import { fmtDist, kmFrom, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
@@ -1580,7 +1580,7 @@ export function dietProblem(d: DietDraft): string | null {
     if (d.age > 100) return 'Check your age';
     if (!d.day) return 'Choose what your day is mostly';
     if (d.sessions == null) return 'Choose your exercise sessions a week';
-    if (!d.aim || (d.aim === 'lose' && gatesNow().noLoss)) return 'Choose your aim';
+    if (!d.aim || (d.aim === 'lose' && noLossFor(gatesNow(), d))) return 'Choose your aim';
     if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length) return 'Choose how fast';
     if (!calcResult(d)) return 'Check your height and weight';
   }

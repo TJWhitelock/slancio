@@ -98,14 +98,15 @@ describe('older apps and two phones', () => {
     const cleared = { ...older, settings: { ...older.settings, health: { v: 1 } } };
     expect((carrySave('cfg', cleared, stored, 23, '2026-12-20') as Cfg).settings.health).toEqual({ v: 1 });
   });
-  it('a phone that never had answers takes the other device’s; one that has any keeps its own', () => {
+  it('a phone that never had answers takes the other device’s; real answers beat a skipped screen', () => {
     useDocs();
     const theirs = { ...cfg(), settings: { ...cfg().settings, health: FULL } },
       none = JSON.parse(JSON.stringify(cfg())) as Cfg;
     delete none.settings.health;
     expect(mergePlan(none, theirs, '2026-12-20').settings.health).toEqual(FULL);
     const cleared = { ...none, settings: { ...none.settings, health: { v: 1 as const } } };
-    expect(mergePlan(cleared, theirs, '2026-12-20').settings.health).toEqual({ v: 1 });
+    expect(mergePlan(cleared, theirs, '2026-12-20').settings.health).toEqual(FULL);
+    expect(mergePlan(theirs, cleared, '2026-12-20').settings.health).toEqual(FULL);
   });
 });
 

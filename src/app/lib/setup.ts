@@ -404,7 +404,9 @@ export function suggestTargets(b: BodyIn): Suggested | null {
     !b.sex ||
     !(b.age >= 18 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 35 && b.weight <= 300) ||
     (b.aim !== 'keep' && !(b.pace && pacesFor(b.aim).includes(b.pace))) ||
-    (b.hold && b.aim === 'lose')
+    (b.hold && b.aim === 'lose') ||
+    // No loss target under BMI 18.5, from the height and weight typed (review: before anything is kept).
+    (b.aim === 'lose' && b.weight / (b.height / 100) ** 2 < 18.5)
   )
     return null;
   // Mifflin–St Jeor adds 5 for men and takes 161 for women; "Prefer not to say" uses the middle of the two.

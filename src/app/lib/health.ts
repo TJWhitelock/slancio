@@ -26,10 +26,12 @@ import type { CalcAnswers, Settings } from '../../shared/model/types.ts';
 import { dated } from './changes/dated.ts';
 import * as exCh from './changes/exercise.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
-import type { CardioPlan } from '../../shared/model/cardio.ts';
+import { type CardioPlan, toSuggested } from '../../shared/model/cardio.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { cfg, save } from './docs.ts';
 import { kcalCheck, kcalFloor, type KcalRule } from './kcalfloor.ts';
+import { areaOn } from './areas.ts';
+import { weightNow } from './eat.ts';
 import * as w from './healthwords.ts';
 
 export interface Gates {
@@ -49,6 +51,11 @@ export interface Gates {
   addFrom: string | null;
   /** Breastfeeding and six weeks on: "Offer Lose fat" is offered. */
   lossOffer: boolean;
+  /** Pregnant, and the due month has passed: the 200 kcal has ended; the other pregnancy gates stay (the app doesn't
+   *  assume the birth), and Settings › Health answers says so once. */
+  duePassed: boolean;
+  /** The stop under six weeks after the birth has ended by itself: nothing is rebuilt; one line says it can be. */
+  stopEnded: boolean;
 }
 export const NO_GATES: Gates = {
   stop: false,
@@ -62,6 +69,8 @@ export const NO_GATES: Gates = {
   add: 0,
   addFrom: null,
   lossOffer: false,
+  duePassed: false,
+  stopEnded: false,
 };
 /** Breastfeeding, and the last three months of pregnancy: calories a day. */
 export const FEED_KCAL = 330,
@@ -76,13 +85,24 @@ export function lateFrom(due: string): string {
     mm = m < 1 ? m + 12 : m;
   return `${yy}-${String(mm).padStart(2, '0')}-01`;
 }
-/** BMI from the calculator's kept answers, or null. */
-const bmiOf = (c: CalcAnswers | undefined): number | null =>
-  c && c.height > 0 && c.weight > 0 ? c.weight / (c.height / 100) ** 2 : null;
+/** The first day after the due month: the 200 kcal ends then. */
+export function lateEnd(due: string): string {
+  const y = Number(due.slice(0, 4)),
+    m = Number(due.slice(5, 7)) + 1;
+  return m > 12 ? `${y + 1}-01-01` : `${y}-${String(m).padStart(2, '0')}-01`;
+}
+/** BMI for a height in cm and a weight in kg, or null. */
+export const bmiFor = (height: number | null | undefined, weight: number | null | undefined): number | null =>
+  height && weight && height > 0 && weight > 0 ? weight / (height / 100) ** 2 : null;
+/** BMI from the calculator's kept height, with the latest weigh-in when there is one, else the weight it kept. */
+const bmiOf = (c: CalcAnswers | undefined, kg?: number | null): number | null =>
+  c ? bmiFor(c.height, kg && kg > 0 ? kg : c.weight) : null;
 
-type Person = Pick<Settings, 'sex' | 'born' | 'calc'>;
-/** The gates for these answers, on day `t`. Blank is not said and changes nothing (Q2). */
-export function gatesOf(raw: Health | null | undefined, p: Person, t: string): Gates {
+/** Who the answers are about: sex, born and the calculator's answers; `exercise` false while Exercise is off (a
+ *  hidden "told to limit exercise" then does nothing). */
+type Person = Pick<Settings, 'sex' | 'born' | 'calc'> & { exercise?: boolean };
+/** The gates for these answers, on day `t`. Blank is not said and changes nothing (Q2). `kg`: the latest weigh-in. */
+export function gatesOf(raw: Health | null | undefined, p: Person, t: string, kg?: number | null): Gates {
   const h = cleanHealth(raw) ?? { v: 1 },
     female = p.sex === 'female',
     pregnant = female && h.baby === 'pregnant',
@@ -102,9 +122,15 @@ export function gatesOf(raw: Health | null | undefined, p: Person, t: string): G
     sixOn = had && !!six && t >= six,
     feeding = had && h.feed === true,
     age = p.born ? ageFrom(p.born, t) : null,
-    bmi = bmiOf(p.calc),
+    bmi = bmiOf(p.calc, kg),
     late = pregnant && h.due ? lateFrom(h.due) : null,
-    stop = h.chest === true || h.told === true || h.mecfs === true || (pregnant && h.limit === true) || h.eat === 'now';
+    end = pregnant && h.due ? lateEnd(h.due) : null,
+    stop =
+      h.chest === true ||
+      h.told === true ||
+      h.mecfs === true ||
+      (pregnant && h.limit === true && p.exercise !== false) ||
+      h.eat === 'now';
   return {
     stop: stop || !!until,
     until: stop ? null : until,
@@ -120,15 +146,17 @@ export function gatesOf(raw: Health | null | undefined, p: Person, t: string): G
     hide: h.eat === 'now' ? 'now' : h.eat === 'past' ? 'past' : null,
     noGoUp: stop || !!until || (h.eat === 'past' && !h.goUp),
     hyper: h.hyper === true,
-    add: (feeding ? FEED_KCAL : 0) + (late && t >= late ? LATE_KCAL : 0),
+    add: (feeding ? FEED_KCAL : 0) + (late && end && t >= late && t < end ? LATE_KCAL : 0),
     addFrom: late && t < late ? late : null,
     lossOffer: feeding && sixOn,
+    duePassed: !!end && t >= end,
+    stopEnded: !stop && had && h.ago === 'u6' && !!six && t >= six,
   };
 }
 /** The gates for the plan's answers now. */
 export const gatesNow = (t = todayNow()): Gates => {
   const s = cfg().settings;
-  return gatesOf(s.health, s, t);
+  return gatesOf(s.health, { ...s, exercise: areaOn('exercise') }, t, weightNow(t));
 };
 /** What the floors on a typed target add, from the gates. */
 export const kcalRule = (g: Gates): KcalRule => ({ add: g.add, hold: g.noLoss });
@@ -184,8 +212,15 @@ export function markAdded(t = todayNow()): void {
 
 /* ---------- the calculator ---------- */
 /** The aims offered: no "Lose fat" while the targets are held. */
-export const aimsFor = (g: Gates): ('lose' | 'keep' | 'gain')[] =>
-  g.noLoss ? ['keep', 'gain'] : ['lose', 'keep', 'gain'];
+export const aimsFor = (
+  g: Gates,
+  body?: { height?: number | null; weight?: number | null },
+): ('lose' | 'keep' | 'gain')[] => (noLossFor(g, body) ? ['keep', 'gain'] : ['lose', 'keep', 'gain']);
+/** No loss target from the gates, or from a height and weight being typed (BMI under 18.5, before anything is kept). */
+export const noLossFor = (g: Gates, body?: { height?: number | null; weight?: number | null }): boolean => {
+  const b = bmiFor(body?.height, body?.weight);
+  return g.noLoss || (b != null && b < 18.5);
+};
 /** What the calculator adds from the answers now: calories on maintenance and the floors, and the hold. */
 export const calcHealth = (t = todayNow()): { extra: number; hold: boolean } => {
   const g = gatesNow(t);
@@ -226,6 +261,7 @@ export function previewOf(h: Health, p: Person, t: string, a: Areas): Preview {
       if (g.noRun) lines.push(w.noRunUntil(g.noRun));
     }
     if (g.hyper && !g.stop) lines.push(w.HYPER);
+    if (g.stopEnded) lines.push(w.SET_UP_AGAIN);
   }
   if (g.hide === 'now') lines.push(w.HIDE_NOW);
   if (a.diet && g.noLoss) lines.push(w.noLoss(g.hide ? null : holdFloor(g, p.sex)));
@@ -256,8 +292,16 @@ export function switchesFor(h: Health | null | undefined): Switches {
 }
 /** A draft's answers, ready to store: "How long ago?" dated the day it was said (kept when unchanged), the switches'
  *  "Go up" and "Offer Lose fat" in, and what was already added kept so it is changed only by the difference. */
-export function answersFrom(d: Health, sw: Switches, t: string): Health {
-  const was = cleanHealth(cfg().settings.health);
+export function answersFrom(d0: Health, sw: Switches, t: string): Health {
+  const was = cleanHealth(cfg().settings.health),
+    // A follow-up whose question isn't shown is dropped: the pregnancy answers on a plan that doesn't say female, and
+    // "told to limit exercise" while Exercise is off (review).
+    d: Health =
+      cfg().settings.sex !== 'female'
+        ? (({ baby: _b, limit: _l, due: _d, ago: _a, agoOn: _o, feed: _f, lossOk: _k, ...r }) => r)(d0)
+        : areaOn('exercise')
+          ? d0
+          : (({ limit: _l, ...r }) => r)(d0);
   const agoOn = d.ago ? (was?.ago === d.ago && was.agoOn ? was.agoOn : t) : undefined;
   return (
     cleanHealth({
@@ -276,10 +320,11 @@ export function saveHealth(h0: Health, sw: Switches, t = todayNow()): void {
     was = s.health?.added,
     // What the answers before had added stays recorded, so the target changes by the difference only (Clear takes it
     // back, say).
-    h: Health = was && h0.added === undefined ? { ...h0, added: was } : h0;
+    // When they were saved, so two phones' real answers merge to the newer (review).
+    h: Health = { ...(was && h0.added === undefined ? { ...h0, added: was } : h0), at: Date.now() };
   s.health = h;
   applyFood(t, false);
-  const g = gatesOf(h, s, t),
+  const g = gatesOf(h, { ...s, exercise: areaOn('exercise') }, t, weightNow(t)),
     tr = s.track;
   // Eating, now: off and locked (Q12). Eating, in the past: as the switches say (Q5).
   const want =
@@ -339,4 +384,45 @@ export function cardsAllowed(cards: Card[], g: Gates, easy: Card[] = []): Card[]
   if (g.stop) return [];
   const kept = g.noGoUp ? cards.filter((c) => c.kind !== 'progression' && c.id !== 'cardio:long') : cards;
   return g.easy ? [...easy, ...kept] : kept;
+}
+
+/* ---------- the gates kept, after an import, a sync or on opening (review) ---------- */
+/** Whether the plan as stored breaks a gate: the calorie target, the switches locked under Eating, now, a suggested
+ *  split under a stop, or the cardio plan. */
+export function gatesDue(t = todayNow()): boolean {
+  const s = cfg().settings;
+  if (!s.health) return false;
+  const g = gatesNow(t),
+    tr = s.track;
+  if (foodDue(t)) return true;
+  if (g.hide === 'now' && (tr.kcal || tr.weight || tr.body)) return true;
+  const { plan, readOnly } = exerciseOf(cfg());
+  if (!plan || readOnly) return false;
+  if (g.stop && plan.split && plan.split.id !== 'own') return true;
+  return !!plan.cardio && cardioWanted(plan.cardio, g) !== null;
+}
+/** Puts the plan in step with the answers, from today through the dated setters: past days keep what they had. */
+export function applyGates(t = todayNow()): void {
+  const s = cfg().settings;
+  if (!s.health) return;
+  applyFood(t, false);
+  const g = gatesNow(t),
+    tr = s.track;
+  if (g.hide === 'now' && (tr.kcal || tr.weight || tr.body))
+    dated(() => {
+      Object.assign(cfg().settings.track, { kcal: false, weight: false, body: false });
+    });
+  applyTraining(g, t);
+  save('cfg');
+}
+/** Whether a run can be added in the cardio editor: not under a goal (its runs come from it), nor 6 to 12 weeks after
+ *  the birth. */
+export const runsOffered = (g: Gates, goal: boolean): boolean => !goal && !g.noRun;
+/** "Suggest a week for me" from your own week, without Run 6 to 12 weeks after the birth (your own week stays when
+ *  nothing else is left). */
+export function suggestedFor(p: CardioPlan, g: Gates): CardioPlan {
+  const n = toSuggested(p);
+  if (!g.noRun) return n;
+  const acts = n.acts.filter((a) => a !== 'run');
+  return acts.length ? { ...n, acts } : p;
 }

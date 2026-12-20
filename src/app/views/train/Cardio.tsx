@@ -20,7 +20,6 @@ import {
   sessionName,
   startRunsNow,
   toOwn,
-  toSuggested,
   totalsBy,
 } from '../../../shared/model/cardio.ts';
 import { bigJump } from '../../../shared/model/cardiocards.ts';
@@ -46,7 +45,7 @@ import { RowBtn, TickRow } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
-import { cardsAllowed, gatesNow } from '../../lib/health.ts';
+import { cardsAllowed, gatesNow, suggestedFor } from '../../lib/health.ts';
 import * as HW from '../../lib/healthwords.ts';
 import {
   activityLine,
@@ -595,7 +594,7 @@ export function CardioPlanPage(): ReactNode {
               <RowBtn
                 title="Suggest a week for me"
                 meta="Sessions a week and lengths; your set-day sessions stay"
-                onClick={() => save(toSuggested(p), 'The app suggests your week')}
+                onClick={() => save(suggestedFor(p, g), 'The app suggests your week')}
               />
             ) : null}
           </div>

@@ -8,6 +8,7 @@ import { buildIcs } from '../ics.ts';
 import { planStart } from '../plan.ts';
 import { goals } from '../coaching.ts';
 import { effective } from '../goals.ts';
+import { applyGates, gatesDue } from '../health.ts';
 
 /** Files larger than this are refused before they are read. */
 export const MAX_FILE = 5_000_000;
@@ -143,6 +144,8 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
     }
   }
   replaceDocs(c, setup);
+  // Health answers (review): the plan loaded follows the answers from today (past days keep what they had).
+  if (gatesDue(today)) applyGates(today);
   return { ok: true, kind: setup ? 'setup' : 'backup' };
 }
 /** The weekly schedule as a calendar file, repeating until training's dated goal ends, or for 12 weeks from today

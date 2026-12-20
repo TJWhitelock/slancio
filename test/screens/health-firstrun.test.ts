@@ -10,7 +10,7 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { previewOf } from '../../src/app/lib/health.ts';
 import * as W from '../../src/app/lib/healthwords.ts';
-import type { Health } from '../../src/shared/model/healthanswers.ts';
+import { type Health, healthGiven } from '../../src/shared/model/healthanswers.ts';
 import { useDocs } from '../fixtures.ts';
 
 const docs = useDocs;
@@ -69,7 +69,8 @@ describe('when it is asked', () => {
   it('Skip stores that it was skipped, so it never comes back', async () => {
     await fresh();
     F.skipHealth();
-    expect(cfg().settings.health).toEqual({ v: 1 });
+    expect(healthGiven(cfg().settings.health)).toBe(false);
+    expect(cfg().settings.health).toBeDefined();
     expect(F.flowView()).toBe('exercise');
     F._resetFlowForTest();
     expect(F.flowView()).toBe('exercise');
@@ -77,7 +78,8 @@ describe('when it is asked', () => {
   it('Next saves what is answered, then the first area; Back from it opens the answers again', async () => {
     await fresh();
     F.saveHealthStep({ v: 1, cond: true, eat: 'no' }, OFF);
-    expect(cfg().settings.health).toEqual({ v: 1, cond: true, eat: 'no' });
+    const { at: _at, ...saved } = cfg().settings.health ?? { v: 1 };
+    expect(saved).toEqual({ v: 1, cond: true, eat: 'no' });
     expect(F.flowView()).toBe('exercise');
     F.openHealth();
     expect(F.flowView()).toBe('health');

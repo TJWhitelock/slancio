@@ -83,7 +83,8 @@ function Q({ label, children }: { label: string; children: ReactNode }): ReactNo
 /** The five questions: days, experience, aim, gym or home, and things to avoid. (Phase K asked how long a session too;
  *  since Phase L4 the prebuilt splits set their own length, so the card says it instead.) */
 export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => void }): ReactNode {
-  const put = (p: Partial<Answers>): void => set(cleanAnswers({ ...a, ...p }));
+  const put = (p: Partial<Answers>): void => set(cleanAnswers({ ...a, ...p })),
+    noRun = gatesNow().noRun;
   return (
     <>
       <Q label="Days a week you can train">
@@ -96,7 +97,14 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
         />
       </Q>
       <Q label="Your experience">
-        <Choices label="Your experience" items={LEVELS} value={a.level} onPick={(level) => put({ level })} />
+        {/* Health answers (review): New or Back only, 6 to 12 weeks after the birth, as the first run. */}
+        <Choices
+          label="Your experience"
+          items={noRun ? LEVELS.filter((x) => x.v === 'new' || x.v === 'back') : LEVELS}
+          value={a.level}
+          onPick={(level) => put({ level })}
+        />
+        {noRun ? <small className="fhint">{HW.levelsFrom(noRun)}</small> : null}
       </Q>
       <Q label="What you want from training">
         <Choices label="What you want from training" items={AIMS} value={a.aim} onPick={(aim) => put({ aim })} />

@@ -216,7 +216,7 @@ export function Suggest({
       {choice(
         'Your aim',
         b.aim,
-        aimsFor(gatesNow()).map((v) => ({ v, l: AIM[v].l })),
+        aimsFor(gatesNow(), b).map((v) => ({ v, l: AIM[v].l })),
         (v) => setB({ ...b, aim: v, pace: null }),
       )}
       {paceItems(b.aim).length

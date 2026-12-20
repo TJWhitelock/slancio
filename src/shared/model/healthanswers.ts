@@ -51,8 +51,12 @@ export interface Health {
   /** The calories a day these answers have added to the calorie target (breastfeeding 330, the last three months of
    *  pregnancy 200), so a change adds or takes back only the difference, once. */
   added?: number;
+  /** When the answers were last saved (ms), so two phones' real answers merge to the newer. Not a history. */
+  at?: number;
 }
 
+/** The earlier of two dates or months written the same way. */
+const earliest = (a: string, b: string): string => (b < a ? b : a);
 const yn = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
 const oneOf = <T extends string>(v: unknown, all: readonly T[]): T | undefined =>
   typeof v === 'string' && (all as readonly string[]).includes(v) ? (v as T) : undefined;
@@ -63,7 +67,7 @@ const monthOk = (v: unknown): v is string =>
 /** The answers, each to a known value or left out; a follow-up only with the answer it follows. Null when not there at
  *  all (never asked: a plan from before, or a first run not yet at the screen). Never clamps: a wrong value is "not
  *  said", which changes nothing. */
-export function cleanHealth(v: unknown): Health | null {
+export function cleanHealth(v: unknown, now = new Date()): Health | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>,
     h: Health = { v: 1 };
@@ -75,16 +79,20 @@ export function cleanHealth(v: unknown): Health | null {
   if (o.mecfs === true) h.mecfs = true;
   const baby = oneOf(o.baby, ['pregnant', 'had', 'no'] as const);
   if (baby) h.baby = baby;
+  // Today, and ten months on, by the phone's clock: a day said is never in the future, a due month never further.
+  const day = iso(now),
+    m10 = new Date(now.getFullYear(), now.getMonth() + 10, 1),
+    maxDue = `${m10.getFullYear()}-${String(m10.getMonth() + 1).padStart(2, '0')}`;
   if (baby === 'pregnant') {
     const l = yn(o.limit);
     if (l !== undefined) h.limit = l;
-    if (monthOk(o.due)) h.due = o.due;
+    if (monthOk(o.due)) h.due = earliest(o.due, maxDue);
   }
   if (baby === 'had') {
     const ago = oneOf(o.ago, ['u6', 'w6', 'o12'] as const);
     if (ago && dateOk(o.agoOn)) {
       h.ago = ago;
-      h.agoOn = o.agoOn;
+      h.agoOn = earliest(o.agoOn, day);
     }
     const f = yn(o.feed);
     if (f !== undefined) h.feed = f;
@@ -94,8 +102,9 @@ export function cleanHealth(v: unknown): Health | null {
   if (eat) h.eat = eat;
   if (eat === 'past' && o.goUp === true) h.goUp = true;
   if (typeof o.added === 'number' && Number.isInteger(o.added) && o.added > 0 && o.added <= 1000) h.added = o.added;
+  if (typeof o.at === 'number' && Number.isInteger(o.at) && o.at > 0) h.at = o.at;
   return h;
 }
 /** Whether anything was answered ("Given" in Settings), as opposed to a skipped or cleared screen ("Not given"). */
 export const healthGiven = (h: Health | null | undefined): boolean =>
-  !!h && Object.keys(h).some((k) => k !== 'v' && k !== 'added');
+  !!h && Object.keys(h).some((k) => k !== 'v' && k !== 'added' && k !== 'at');

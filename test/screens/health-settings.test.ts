@@ -89,7 +89,7 @@ describe('the page', () => {
     her({ v: 1, baby: 'had', feed: true, added: 330 });
     cfg().settings.kcal = 2330;
     A.clearHealthAnswers();
-    expect(cfg().settings.health).toEqual({ v: 1 });
+    expect(Object.keys(cfg().settings.health ?? {}).sort()).toEqual(['at', 'v']);
     expect(cfg().settings.kcal).toBe(2000);
     expect(U.toastMsg).toBe(W.CLEARED);
     U.toastUndo?.();

@@ -57,7 +57,7 @@ import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { DayPicker, Num } from '../onboarding/fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck, kcalInUse } from '../../lib/kcalfloor.ts';
-import { aimsFor, gatesNow, holdFloor, kcalRuleNow } from '../../lib/health.ts';
+import { aimsFor, gatesNow, holdFloor, kcalRuleNow, noLossFor } from '../../lib/health.ts';
 import * as HW from '../../lib/healthwords.ts';
 import { HealthStep } from './Health.tsx';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
@@ -519,7 +519,7 @@ function OwnCardioList({
         fixedOnly={suggest}
         taken={taken}
         pick={pick}
-        run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null }}
+        run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null, noRun: !!gatesNow().noRun }}
       />
     ),
     set: () => {
@@ -927,12 +927,14 @@ function DietStep({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
             <Seg
               label="Your aim"
               wrap
-              items={aimsFor(g).map((v) => ({ v, l: AIM[v].l }))}
-              value={d.aim === 'lose' && g.noLoss ? null : d.aim}
+              items={aimsFor(g, d).map((v) => ({ v, l: AIM[v].l }))}
+              value={d.aim === 'lose' && noLossFor(g, d) ? null : d.aim}
               onPick={(v) => set({ ...d, aim: v, pace: null })}
             />
             {/* Health answers (20 Dec): no "Lose fat" while the targets are held, said in one line. */}
-            {g.noLoss ? <small className="fhint">{HW.noLoss(holdFloor(g, cfg().settings.sex))}</small> : null}
+            {noLossFor(g, d) ? (
+              <small className="fhint">{HW.noLoss(holdFloor({ ...g, noLoss: true }, cfg().settings.sex))}</small>
+            ) : null}
             {paceItems(d.aim).length ? (
               <Seg
                 label="How fast?"

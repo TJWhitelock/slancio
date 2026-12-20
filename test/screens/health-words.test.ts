@@ -41,8 +41,29 @@ describe('the health words', () => {
   });
   it('never say "missed", never shout, and nudge no one', () => {
     for (const s of all()) {
-      expect(s, s).not.toMatch(/missed|!|you should|don’t forget|try to|keep going|great|well done/i);
+      expect(s, s).not.toMatch(/missed|!|don’t forget|try to|keep going|great|well done/i);
     }
+  });
+  it('every added screen: no promises of safety, no nudges, and "should" only in its one approved question', () => {
+    const files = [
+      'src/app/lib/healthwords.ts',
+      'src/app/lib/health.ts',
+      'src/app/views/setup/Health.tsx',
+      'src/app/views/settings/health.tsx',
+    ];
+    const banned = /\b(safe|safely|safety|injur(y|ies)|prevents?|protects?|nudges?|missed)\b/i;
+    for (const f of files) {
+      const said = readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8')
+        .split('\n')
+        .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+        .map((l) => l.replace(/\/\/.*$/, ''))
+        .join('\n')
+        .split(W.Q_ELSE)
+        .join('');
+      expect(said.match(banned)?.[0] ?? null, f).toBeNull();
+      expect(said.match(/\bshould\b/i)?.[0] ?? null, f).toBeNull();
+    }
+    expect(W.Q_ELSE).toBe('Anything else your training should allow for?');
   });
   it('say what changes in plain lines', () => {
     expect(W.STOP).toBe(

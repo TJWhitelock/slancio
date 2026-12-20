@@ -77,8 +77,7 @@ export const noLoss = (floor: number | null): string =>
 /** Calories added a day: from a month to come, or now. */
 export const addFrom = (n: number, month: string | null): string =>
   month ? `From ${MONTHS[Number(month.slice(5, 7)) - 1]}: ${kc(n)} kcal more a day.` : `${kc(n)} kcal more a day.`;
-export const HYPER =
-  'Exercises say “Stop just short of locking out.”, and “go up” waits for the top of the range twice.';
+export const HYPER = 'Exercises say “Stop just short of locking out.”';
 export const HIDE_NOW = 'Calories, weigh-ins, measurements and photos are off. Protein stays.';
 export const HIDE_NOW_NOTE = 'These stay off while this answer is given.';
 export const HIDE_PAST_NOTE = 'Off to start with. Switch any back on.';
@@ -111,5 +110,9 @@ export const easyCard = (name: string): string => `${name} is a hard session`;
 export const EASY_CARD_BODY = 'Slancio isn’t suggesting hard cardio. Make it easy, or keep it as you set it.';
 export const EASY_DO = 'Make it easy';
 export const EASY_KEEP = 'Keep';
+/** Settings › Health answers, once the due month has passed (Settings only). */
+export const DUE_PASSED = 'Your due month has passed. Update your answers if things have changed.';
+/** Once a limit that ends by itself has ended: nothing is rebuilt. */
+export const SET_UP_AGAIN = 'Workouts and suggestions can be set up again in Exercise.';
 /** The workout cue under hypermobility. */
 export const LOCK_CUE = 'Stop just short of locking out.';
