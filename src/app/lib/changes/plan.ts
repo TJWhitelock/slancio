@@ -1,6 +1,6 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { kcalCheck } from '../kcalfloor.ts';
-import { kcalRuleNow, markAdded } from '../health.ts';
+import { gatesNow, kcalRuleNow, markAdded } from '../health.ts';
 import type { CalcAnswers, Units } from '../../../shared/model/types.ts';
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
@@ -185,7 +185,9 @@ export function setTaper(on: boolean): void {
 }
 /** Switches areas on or off (training, study, habits) or changes how food is tracked. Anything that isn't a real
  *  choice is ignored. */
-export function setTrack(p: Partial<Track>): void {
+export function setTrack(p0: Partial<Track>): void {
+  // Health answers (20 Dec, Q12): under Eating, now, calories, weigh-ins and measurements stay off (locked rows).
+  const p = gatesNow().hide === 'now' ? { ...p0, kcal: false, weight: false, body: false } : p0;
   const was = SETUP_AREAS.filter((a) => areaOn(a));
   dated(() => {
     const t = cfg().settings.track;

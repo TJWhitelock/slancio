@@ -1692,3 +1692,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .hlines li{padding:var(--s3) 0;color:var(--ink);font-size:var(--t-body)}
 .hchanges .rows{margin-top:var(--s2)}
 .hnote{display:block;color:var(--ink2);margin-top:var(--s2)}
+.rowbtn[aria-disabled="true"]{cursor:default}
+.rowbtn[aria-disabled="true"] .switch{opacity:.5}
+.lbl small b.locked{font-weight:600;color:var(--ink2)}

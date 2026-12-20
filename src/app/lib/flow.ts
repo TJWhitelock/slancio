@@ -1544,18 +1544,28 @@ export function calcResult(d: DietDraft): Suggested | null {
     ...calcHealth(),
   });
 }
+/** Health answers (20 Dec, Mockup 4): what the Nutrition step leaves out. Eating, now: calories and weigh-ins (off and
+ *  locked); Eating, in the past: whichever its switches left off. */
+export function dietHidden(): { kcal: boolean; weigh: boolean; now: boolean } {
+  const g = gatesNow(),
+    tr = cfg().settings.track;
+  return { kcal: !!g.hide && !tr.kcal, weigh: !!g.hide && !tr.weight, now: g.hide === 'now' };
+}
 export function dietProblem(d: DietDraft): string | null {
+  const hid = dietHidden();
   if (!d.diet) return 'Choose what you eat';
   if (!d.allergens) return 'Choose your allergies, or None';
   // Never skipped quietly: suggestions would offer what someone is allergic to.
   if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) return IDEAS_READ_ONLY;
   if (!d.food) return 'Choose how you’ll log food';
   // "Tick it's done" asks nothing about calories or protein (owner, 18 Dec).
-  if (d.food === 'meals') return d.weigh ? null : 'Choose how often you weigh in';
-  if (!d.targets) return 'Choose a calorie and protein goal, or No goal';
-  if (d.targets === 'own' && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
+  if (d.food === 'meals') return d.weigh || hid.weigh ? null : 'Choose how often you weigh in';
+  if (!d.targets)
+    return hid.kcal ? 'Choose a protein goal, or No goal' : 'Choose a calorie and protein goal, or No goal';
+  if (hid.kcal && d.targets === 'own' && !(d.protein && d.protein > 0)) return 'Enter your protein';
+  if (!hid.kcal && d.targets === 'own' && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
     return 'Enter your calories and protein';
-  if (d.targets === 'own' && d.kcal) {
+  if (!hid.kcal && d.targets === 'own' && d.kcal) {
     // Calorie floors (17 Dec): refused under the floor; under the lowest suggested, asked once for that number.
     const sex = cfg().settings.sex,
       r = kcalRuleNow(),
@@ -1574,22 +1584,25 @@ export function dietProblem(d: DietDraft): string | null {
     if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length) return 'Choose how fast';
     if (!calcResult(d)) return 'Check your height and weight';
   }
-  if (!d.weigh) return 'Choose how often you weigh in';
+  if (!d.weigh && !hid.weigh) return 'Choose how often you weigh in';
   return null;
 }
 function saveDiet(d0: DietDraft): Outcome {
   // "Tick it's done" (owner, 18 Dec): no calorie or protein goal is kept.
   const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0;
-  const base = answersNow(),
+  const hid = dietHidden(),
+    base = answersNow(),
     r = d.targets === 'calc' ? calcResult(d) : null,
-    t =
+    t0 =
       d.targets === 'own'
         ? { kcal: d.kcal ?? 0, protein: d.protein ?? 0, carbs: 0, fat: 0, fibre: 0 }
         : r
           ? { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, fibre: r.fibre }
-          : { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 };
+          : { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 },
+    // Health answers (20 Dec): with calories off, protein only (no calorie target, carbs or fat kept).
+    t = hid.kcal ? { kcal: 0, protein: t0.protein, carbs: 0, fat: 0, fibre: t0.fibre } : t0;
   // Weigh-ins on a chosen day (16 Dec): weight tracking on for every day or once a week; never leaves no weigh-in days.
-  if (d.weigh && d.weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
+  if (!hid.weigh && d.weigh && d.weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
   // Settings → Units (16 Dec), filled in from the units picked for height and weight here.
   if (d.targets === 'calc' && (d.hUnit || d.wUnit)) {
     const u = unitsNow();
@@ -1598,9 +1611,9 @@ function saveDiet(d0: DietDraft): Outcome {
   const o = setUpDiet({
     ...base,
     ...t,
-    weighDays: d.weigh ? (d.weighDays ?? daysFor(d.weigh)) : base.weighDays,
+    weighDays: d.weigh && !hid.weigh ? (d.weighDays ?? daysFor(d.weigh)) : base.weighDays,
     ...(d.diet ? { diet: d.diet } : {}),
-    track: { ...base.track, food: d.food ?? 'meals', kcal: d.targets !== 'none' },
+    track: { ...base.track, food: d.food ?? 'meals', kcal: !hid.kcal && d.targets !== 'none' },
     // The calculator's own answer needs no "Use anyway?"; own numbers only as confirmed (17 Dec).
     ...(r ? { kcalOk: r.kcal } : d.kcalOk === undefined ? {} : { kcalOk: d.kcalOk }),
   });
