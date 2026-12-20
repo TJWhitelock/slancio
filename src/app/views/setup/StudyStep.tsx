@@ -169,7 +169,7 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
     <>
       <div className="fsec">
         <h2 className="over">What are you studying?</h2>
-        <div className="list group">
+        <div className="list group" data-q="subjects">
           {d.subjects.map((x, i) => (
             <div key={`${x.id ?? 'n'}${i}`} className="row subjrow">
               <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={() => open(i)}>

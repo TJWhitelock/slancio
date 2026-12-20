@@ -144,10 +144,11 @@ test('C9: Suggest a week with Run asks how long you can run; 30 or more asks how
   await expect(q).toHaveCount(0);
   await page.getByRole('group', { name: 'Which? (pick any)' }).getByRole('button', { name: 'Run' }).click();
   await expect(q).toContainText('Choose');
-  // Next says what's missing (aria-disabled, never disabled): pressed from the keyboard, as a person can.
+  // Next says what's missing (never disabled), and moves to it: pressed from the keyboard, as a person can.
   await page.getByRole('button', { name: 'Next', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText('Choose how long you can run without stopping');
+  await expect(q).toBeFocused();
   await q.click();
   await expect(page.locator('#sheet').getByText('At a pace where you could chat.')).toBeVisible();
   const list = page.getByRole('radiogroup', { name: 'How long can you run without stopping?', exact: true });

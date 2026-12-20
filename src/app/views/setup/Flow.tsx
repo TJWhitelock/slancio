@@ -18,80 +18,78 @@ import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import * as HW from '../../lib/healthwords.ts';
 import { HealthStep } from './Health.tsx';
+import { PageFrame } from './Page.tsx';
+import { type Gap, pageGaps, pagesOf } from '../../lib/pages.ts';
 import { WeekGrid, withWork } from './AreaSetup.tsx';
 import { workNow } from '../../lib/workplan.ts';
 
-/** One area's screen: its questions, what is missing, Next, and "Don't plan {area}". */
+/** One page of an area (lib/pages.ts): its questions, what is missing, Next, and "Don't plan {area}" on its first
+ *  page. Each area is one page for now; Exercise and Nutrition become pages of one question next. */
 function AreaStep({ area }: { area: SetupArea }): ReactNode {
   const [d, setD] = useState(() => F.draftOf(area)),
-    [err, setErr] = useState<string | null>(null),
+    [said, setSaid] = useState<Gap | null>(null),
     [tries, setTries] = useState(0),
     all = F.flowAreas(),
     i = all.indexOf(area),
-    back = F.backFrom(area),
-    // Your health (20 Dec): Back from the first area opens it again, with its answers.
-    toHealth = !back && F.healthAsks(),
+    ps = pagesOf(area, d),
+    key = F.pageOf(area, d),
+    at = Math.max(
+      0,
+      ps.findIndex((x) => x.key === key),
+    ),
+    page = ps[at],
+    to = F.backOf(area, d),
     set = (x: typeof d): void => {
-      setErr(null);
+      setSaid(null);
       setD(x);
       F.keepDraft(area, x as never);
+    },
+    tap = (g: Gap | null): void => {
+      setTries((n) => n + 1);
+      setSaid(g);
     };
   return (
-    <section className="about flowstep" aria-labelledby="fl-h">
-      <div className="flowtop">
-        {back ? (
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label={`Back to ${NAME[back]}`}
-            onClick={() => F.openArea(back)}
-          >
-            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
+    <PageFrame
+      area={area}
+      page={key}
+      at={at + 1}
+      of={ps.length}
+      q={page?.q}
+      back={
+        !to
+          ? null
+          : to.k === 'page'
+            ? { label: 'Back', go: () => F.goPage(area, to.key) }
+            : to.k === 'area'
+              ? { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
+              : // Your health (20 Dec): Back from the first area opens it again, with its answers.
+                { label: `Back to ${HW.TITLE}`, go: F.openHealth }
+      }
+      progress={
+        <div className="flowbar" aria-hidden="true">
+          {all.map((a, j) => (
+            <i key={a} className={j <= i ? 'on' : ''} />
+          ))}
+        </div>
+      }
+      gaps={page ? pageGaps(page, d) : []}
+      said={said}
+      tries={tries}
+      next={() => tap(F.nextFrom(area, d))}
+      saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
+      foot={
+        F.canDrop() && at === 0 ? (
+          <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
+            Don’t plan {NAME[area]}
           </button>
-        ) : toHealth ? (
-          <button type="button" className="iconbtn" aria-label={`Back to ${HW.TITLE}`} onClick={F.openHealth}>
-            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-        ) : null}
-        <h1 id="fl-h" tabIndex={-1}>
-          {NAME[area]}
-        </h1>
-      </div>
-      <div className="flowbar" aria-hidden="true">
-        {all.map((a, j) => (
-          <i key={a} className={j <= i ? 'on' : ''} />
-        ))}
-      </div>
+        ) : null
+      }
+    >
       {area === 'exercise' ? <ExerciseStep d={d as F.ExDraft} set={set as never} /> : null}
       {area === 'diet' ? <DietStep d={d as F.DietDraft} set={set as never} /> : null}
       {area === 'study' ? <StudyStep d={d as F.StudyDraft} set={set as never} /> : null}
       {area === 'planner' ? <WeekStep d={d as F.WeekDraft} set={set as never} /> : null}
-      {err ? (
-        <p className="err" role="alert" key={tries}>
-          {err}
-        </p>
-      ) : null}
-      <button
-        type="button"
-        className="btn"
-        aria-disabled={!!F.problemOf(area, d)}
-        onClick={() => {
-          setTries((n) => n + 1);
-          setErr(F.saveArea(area, d));
-        }}
-      >
-        Next
-      </button>
-      {F.canDrop() ? (
-        <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
-          Don’t plan {NAME[area]}
-        </button>
-      ) : null}
-    </section>
+    </PageFrame>
   );
 }
 
@@ -236,7 +234,7 @@ function HabitsStep(): ReactNode {
             type="button"
             className="iconbtn"
             aria-label={`Back to ${NAME[last]}`}
-            onClick={() => F.openArea(last)}
+            onClick={() => F.openArea(last, 'last')}
           >
             <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
@@ -328,7 +326,6 @@ function HabitsStep(): ReactNode {
       <button
         type="button"
         className="btn"
-        aria-disabled={!picks.length}
         onClick={() => (picks.length ? setErr(F.saveHabits(picks)) : setErr('Pick a habit, or Not now'))}
       >
         See my plan
@@ -346,7 +343,9 @@ export function SetupFlow({ view }: { view: SetupArea | 'health' | 'habits' | 'l
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new screen, though it does not read it
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.querySelector<HTMLElement>('#fl-h')?.focus({ preventScroll: true });
+    (document.querySelector<HTMLElement>('#fl-q') ?? document.querySelector<HTMLElement>('#fl-h'))?.focus({
+      preventScroll: true,
+    });
   }, [view]);
   return (
     <main id="app" className="onboard">

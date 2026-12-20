@@ -48,7 +48,7 @@ export function Seg<T extends string | number>(p: {
   wrap?: boolean;
 }): ReactNode {
   return (
-    <div className="f">
+    <div className="f" data-label={p.label}>
       <span className="flab" aria-hidden="true">
         {p.label}
       </span>

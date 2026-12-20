@@ -112,6 +112,7 @@ import { durWords } from './durwords.ts';
 import { previewText, totalsLines } from './cardiowords.ts';
 export { durOf, durWords } from './durwords.ts';
 import { studyPlans } from './studyplans.ts';
+import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
 import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
 
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
@@ -189,15 +190,102 @@ export function backFrom(area: SetupArea): SetupArea | null {
   // after a reload too (savedDraft).
   return prev;
 }
-export function openArea(area: SetupArea): void {
+/** An area opened again: at a page (`at`, a key, or 'last' from the next area's Back), else its first page. */
+export function openArea(area: SetupArea, at: string = FIRST): void {
   editing = area;
   healthAgain = false;
+  pageAt[area] = at;
   emit();
+}
+/* ---------- pages (onboarding redesign, 20 Dec): where in an area the flow is ---------- */
+// In memory only, like `editing`: after a reload an area opens at its first page with a gap (else its last page).
+const FIRST = 'first',
+  LAST = 'last';
+let pageAt: Partial<Record<SetupArea, string>> = {};
+/** The page an area shows: the one it was left on while it still shows; if its branch went, the next page still
+ *  shown; with none, the first page with a gap, else the last page. */
+export function pageOf(area: SetupArea, d: unknown): string {
+  const x = ctxNow(),
+    ps = pagesOf(area, d, x),
+    at = pageAt[area],
+    first = ps[0]?.key ?? area;
+  if (at === FIRST) return first;
+  if (at === LAST) return ps.at(-1)?.key ?? first;
+  if (at && ps.some((p) => p.key === at)) return at;
+  if (at) {
+    const all = registryOf(area),
+      i = all.findIndex((p) => p.key === at),
+      next = all.slice(i + 1).find((p) => ps.some((q) => q.key === p.key));
+    if (i >= 0 && next) return next.key;
+  }
+  return (ps.find((p) => pageGaps(p, d, x).length) ?? ps.at(-1))?.key ?? first;
+}
+export function goPage(area: SetupArea, key: string): void {
+  pageAt[area] = key;
+  emit();
+}
+/** The first gap of the area, with its page opened if it is another one; null when there is none. */
+function firstGap(area: SetupArea, d: unknown): Gap | null {
+  const x = ctxNow();
+  for (const p of pagesOf(area, d, x)) {
+    const g = pageGaps(p, d, x)[0];
+    if (g) {
+      if (p.key !== pageOf(area, d)) goPage(area, p.key);
+      return g;
+    }
+  }
+  return null;
+}
+/** Saves the area (its first gap's page opened when something is missing): null when saved, else what to say. */
+function saveFrom(area: SetupArea, d: unknown): Gap | null {
+  const g = firstGap(area, d);
+  if (g) return g;
+  const e = saveArea(area, d as AnyDraft);
+  if (e) return { q: '', label: '', problem: e };
+  delete pageAt[area];
+  return null;
+}
+/** Next on a page: what the page is missing (nothing moves), else the next page; the last page saves the area. */
+export function nextFrom(area: SetupArea, d: unknown): Gap | null {
+  const x = ctxNow(),
+    ps = pagesOf(area, d, x),
+    key = pageOf(area, d),
+    i = Math.max(
+      0,
+      ps.findIndex((p) => p.key === key),
+    ),
+    p = ps[i],
+    g = p ? pageGaps(p, d, x)[0] : undefined;
+  if (g) return g;
+  const nx = ps[i + 1];
+  if (nx) {
+    goPage(area, nx.key);
+    return null;
+  }
+  return saveFrom(area, d);
+}
+/** An area opened from the last look (the flow is over): "Save and see your plan" saves it from any page. */
+export const fromLast = (area: SetupArea): boolean => editing === area && !inFlow();
+export const saveAndSee = (area: SetupArea, d: unknown): Gap | null => saveFrom(area, d);
+/** Back from a page: the page before in the area; on its first page, the area before (at its last page), else Your
+ *  health; null when there is nothing before (About you is never gone back to: the profile is saved). */
+export function backOf(
+  area: SetupArea,
+  d: unknown,
+): { k: 'page'; key: string } | { k: 'area'; area: SetupArea } | { k: 'health' } | null {
+  const ps = pagesOf(area, d),
+    i = ps.findIndex((p) => p.key === pageOf(area, d));
+  const before = i > 0 ? ps[i - 1] : undefined;
+  if (before) return { k: 'page', key: before.key };
+  const prev = backFrom(area);
+  if (prev) return { k: 'area', area: prev };
+  return healthAsks() ? { k: 'health' } : null;
 }
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
   lsDel(SETUP_DRAFT);
   editing = null;
+  pageAt = {};
   last = false;
   started = false;
   go('today');
@@ -278,6 +366,7 @@ export function _resetFlowForTest(): void {
   habitsAsk = false;
   drafts = {};
   snaps = {};
+  pageAt = {};
 }
 
 /* ---------- habits, the step before the last look (owner, 17 Dec) ---------- */
@@ -886,39 +975,61 @@ export const exUnderGates = (d: ExDraft): ExDraft =>
 /** 6 to 12 weeks after the birth: gym Experience New or Back only, and Run not suggested. */
 export const levelsOffered = (): NonNullable<ExDraft['level']>[] =>
   gatesNow().noRun ? ['new', 'back'] : ['new', 'back', 'some', 'experienced'];
-export function exProblem(d0: ExDraft): string | null {
-  const d = exUnderGates(d0);
-  if (!d.gym && d.cardio !== 'yes') return 'Choose Gym, Cardio or both';
-  if (d.gym && d.level && !levelsOffered().includes(d.level)) return 'Choose your experience';
+/** What an area's answers are missing, in the order Next names them (20 Dec, the page system): the control it is
+ *  about (`q`, its data-q), the question's name ("2 left: Experience, Aim") and what Next says. */
+export interface Gap {
+  q: string;
+  label: string;
+  problem: string;
+}
+const gapList = (): { g: Gap[]; add: (q: string, label: string, problem: string) => void } => {
+  const g: Gap[] = [];
+  return { g, add: (q, label, problem) => g.push({ q, label, problem }) };
+};
+export function exGaps(d0: ExDraft): Gap[] {
+  const d = exUnderGates(d0),
+    { g, add } = gapList();
+  if (!d.gym && d.cardio !== 'yes')
+    return [{ q: 'ex-what', label: 'What do you want to plan?', problem: 'Choose Gym, Cardio or both' }];
+  if (d.gym && d.level && !levelsOffered().includes(d.level)) add('level', 'Experience', 'Choose your experience');
   if (d.cardio === 'yes' && d.cardioWay === 'suggest' && gatesNow().noRun && d.cardioActs?.includes('run'))
-    return 'Choose at least one kind of cardio';
+    add('cardio-acts', 'Which?', 'Choose at least one kind of cardio');
   if (d.gym) {
-    if (!d.lifts) return 'Choose how many workouts a week';
-    if (!d.place) return 'Choose where you train';
-    if (!d.level) return 'Choose your experience';
-    if (!d.aim) return 'Choose what you want from training';
+    if (!d.lifts) add('lifts', 'Workouts a week', 'Choose how many workouts a week');
+    if (!d.place) add('place', 'Where', 'Choose where you train');
+    if (!d.level) add('level', 'Experience', 'Choose your experience');
+    if (!d.aim) add('aim', 'Aim', 'Choose what you want from training');
     if (!d.split || (d.split !== 'own' && !splitChoices(d).includes(d.split)))
-      return 'Choose a split or build your own';
-    if (d.gymDays && d.gymDays.length !== d.lifts) return `Pick ${d.lifts} gym ${d.lifts === 1 ? 'day' : 'days'}`;
+      add('split', 'Your workouts', 'Choose a split or build your own');
+    else if (d.lifts && d.gymDays && d.gymDays.length !== d.lifts)
+      add('gym-days', 'Gym days', `Pick ${d.lifts} gym ${d.lifts === 1 ? 'day' : 'days'}`);
   }
   if (d.cardio === 'yes') {
-    if (!d.cardioWay) return 'Choose how to plan your cardio';
-    if (d.cardioWay === 'own') return d.cardioList?.length || d.cardioExtra?.length ? null : 'Add a cardio session';
-    if (!d.cardioActs?.length) return 'Choose at least one kind of cardio';
-    // C9: the running question, when Run is picked.
-    if (d.cardioActs.includes('run')) {
-      if (!d.cardioRun) return 'Choose how long you can run without stopping';
-      if (d.cardioRun === '30' && !d.cardioRunFor) return 'Choose how long you’ve been running regularly';
+    if (!d.cardioWay) add('cardio-way', 'How you’ll plan it', 'Choose how to plan your cardio');
+    else if (d.cardioWay === 'own') {
+      if (!d.cardioList?.length && !d.cardioExtra?.length) add('cardio-list', 'Your sessions', 'Add a cardio session');
+    } else {
+      const acts = d.cardioActs ?? [];
+      if (!acts.length) add('cardio-acts', 'Which?', 'Choose at least one kind of cardio');
+      // C9: the running question, when Run is picked.
+      if (acts.includes('run')) {
+        if (!d.cardioRun)
+          add('cardio-run', 'How long can you run without stopping?', 'Choose how long you can run without stopping');
+        else if (d.cardioRun === '30' && !d.cardioRunFor)
+          add('cardio-run-for', 'Running regularly for', 'Choose how long you’ve been running regularly');
+      }
+      if (!d.cardioPer) add('cardio-per', 'Sessions a week', 'Choose cardio sessions a week');
+      // C11: each activity's usual session, in place of one session length.
+      // Review of C8–C11: on the run/walk start the stage says how long a run is, so none is asked.
+      const ladder = !!d.cardioRun && stageFor(d.cardioRun) != null;
+      for (const a of acts.filter(isSport))
+        if (!(a === 'run' && ladder) && !d.cardioUsual?.[a])
+          add(`usual-${a}`, usualLabel(a), `Choose how long a ${NOUN[a][0]} usually is`);
     }
-    if (!d.cardioPer) return 'Choose cardio sessions a week';
-    // C11: each activity's usual session, in place of one session length.
-    // Review of C8–C11: on the run/walk start the stage says how long a run is, so none is asked.
-    const ladder = !!d.cardioRun && stageFor(d.cardioRun) != null;
-    for (const a of d.cardioActs.filter(isSport))
-      if (!(a === 'run' && ladder) && !d.cardioUsual?.[a]) return `Choose how long a ${NOUN[a][0]} usually is`;
   }
-  return null;
+  return g;
 }
+export const exProblem = (d: ExDraft): string | null => exGaps(d)[0]?.problem ?? null;
 /** The ready-made split "I'll build my own" starts from (owner, 15 Dec: start from the suggestion): the suggested one
  *  (Full body 1 for one workout a week, 16 Dec). */
 const ownBase = (d: ExDraft): SplitKey => suggested(d) ?? 'fb3';
@@ -1551,42 +1662,53 @@ export function dietHidden(): { kcal: boolean; weigh: boolean; now: boolean } {
     tr = cfg().settings.track;
   return { kcal: !!g.hide && !tr.kcal, weigh: !!g.hide && !tr.weight, now: g.hide === 'now' };
 }
-export function dietProblem(d: DietDraft): string | null {
-  const hid = dietHidden();
-  if (!d.diet) return 'Choose what you eat';
-  if (!d.allergens) return 'Choose your allergies, or None';
+export function dietGaps(d: DietDraft): Gap[] {
+  const hid = dietHidden(),
+    { g, add } = gapList();
+  if (!d.diet) add('diet', 'What do you eat?', 'Choose what you eat');
+  if (!d.allergens) add('allergens', 'Allergies', 'Choose your allergies, or None');
   // Never skipped quietly: suggestions would offer what someone is allergic to.
-  if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) return IDEAS_READ_ONLY;
-  if (!d.food) return 'Choose how you’ll log food';
+  else if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) add('allergens', 'Allergies', IDEAS_READ_ONLY);
+  if (!d.food) add('food', 'How you’ll log food', 'Choose how you’ll log food');
   // "Tick it's done" asks nothing about calories or protein (owner, 18 Dec).
-  if (d.food === 'meals') return d.weigh || hid.weigh ? null : 'Choose how often you weigh in';
-  if (!d.targets)
-    return hid.kcal ? 'Choose a protein goal, or No goal' : 'Choose a calorie and protein goal, or No goal';
-  if (hid.kcal && d.targets === 'own' && !(d.protein && d.protein > 0)) return 'Enter your protein';
-  if (!hid.kcal && d.targets === 'own' && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
-    return 'Enter your calories and protein';
-  if (!hid.kcal && d.targets === 'own' && d.kcal) {
-    // Calorie floors (17 Dec): refused under the floor; under the lowest suggested, asked once for that number.
-    const sex = cfg().settings.sex,
-      r = kcalRuleNow(),
-      c = kcalCheck(d.kcal, sex, r);
-    if (c === 'stop') return kcalStopText(sex, r);
-    if (c === 'check' && d.kcalOk !== d.kcal) return kcalCheckText(d.kcal, sex, r);
+  if (d.food === 'mfp') {
+    if (!d.targets)
+      add(
+        'targets',
+        hid.kcal ? 'A daily goal for protein' : 'A daily goal for calories and protein',
+        hid.kcal ? 'Choose a protein goal, or No goal' : 'Choose a calorie and protein goal, or No goal',
+      );
+    else if (d.targets === 'own') {
+      if (hid.kcal && !(d.protein && d.protein > 0)) add('protein', 'Protein', 'Enter your protein');
+      else if (!hid.kcal && !(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
+        add(d.kcal && d.kcal > 0 ? 'protein' : 'kcal', 'Calories and protein', 'Enter your calories and protein');
+      else if (!hid.kcal && d.kcal) {
+        // Calorie floors (17 Dec): refused under the floor; under the lowest suggested, asked once for that number.
+        const sex = cfg().settings.sex,
+          r = kcalRuleNow(),
+          c = kcalCheck(d.kcal, sex, r);
+        if (c === 'stop') add('kcal', 'Calories', kcalStopText(sex, r));
+        else if (c === 'check' && d.kcalOk !== d.kcal) add('kcal', 'Calories', kcalCheckText(d.kcal, sex, r));
+      }
+    } else if (d.targets === 'calc') {
+      const n = g.length;
+      if (!d.age) add('born', 'Born', 'Choose your month and year of birth');
+      if (!d.height || !d.weight) add('body', 'Height and weight', 'Enter your height and weight');
+      if (d.age && d.age < 18)
+        add('born', 'Born', 'The calculator is for adults. Enter your own numbers or choose No targets');
+      else if (d.age && d.age > 100) add('born', 'Born', 'Check your age');
+      if (!d.day) add('day', 'Your day, mostly', 'Choose what your day is mostly');
+      if (d.sessions == null) add('sessions', 'Exercise sessions a week', 'Choose your exercise sessions a week');
+      if (!d.aim || (d.aim === 'lose' && noLossFor(gatesNow(), d))) add('aim', 'Your aim', 'Choose your aim');
+      else if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length)
+        add('pace', 'How fast?', 'Choose how fast');
+      if (g.length === n && !calcResult(d)) add('body', 'Height and weight', 'Check your height and weight');
+    }
   }
-  if (d.targets === 'calc') {
-    if (!d.age) return 'Choose your month and year of birth';
-    if (!d.height || !d.weight) return 'Enter your height and weight';
-    if (d.age < 18) return 'The calculator is for adults. Enter your own numbers or choose No targets';
-    if (d.age > 100) return 'Check your age';
-    if (!d.day) return 'Choose what your day is mostly';
-    if (d.sessions == null) return 'Choose your exercise sessions a week';
-    if (!d.aim || (d.aim === 'lose' && noLossFor(gatesNow(), d))) return 'Choose your aim';
-    if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length) return 'Choose how fast';
-    if (!calcResult(d)) return 'Check your height and weight';
-  }
-  if (!d.weigh && !hid.weigh) return 'Choose how often you weigh in';
-  return null;
+  if (!d.weigh && !hid.weigh) add('weigh', 'Weigh-ins', 'Choose how often you weigh in');
+  return g;
 }
+export const dietProblem = (d: DietDraft): string | null => dietGaps(d)[0]?.problem ?? null;
 function saveDiet(d0: DietDraft): Outcome {
   // "Tick it's done" (owner, 18 Dec): no calorie or protein goal is kept.
   const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0;
@@ -1661,14 +1783,16 @@ export function subjectProblem(x: SubjectDraft): string | null {
   if (x.target === 'daily' && !x.days.length) return 'Choose the days you study';
   return null;
 }
-export function studyProblem(d: StudyDraft): string | null {
-  if (!d.subjects.length) return 'Add what you are studying';
-  for (const x of d.subjects) {
-    const p = subjectProblem(x);
-    if (p) return `${x.name.trim() || 'A subject'}: ${p}`;
-  }
-  return null;
+export function studyGaps(d: StudyDraft): Gap[] {
+  if (!d.subjects.length)
+    return [{ q: 'subjects', label: 'What are you studying?', problem: 'Add what you are studying' }];
+  return d.subjects.flatMap((x) => {
+    const p = subjectProblem(x),
+      name = x.name.trim() || 'A subject';
+    return p ? [{ q: 'subjects', label: name, problem: `${name}: ${p}` }] : [];
+  });
 }
+export const studyProblem = (d: StudyDraft): string | null => studyGaps(d)[0]?.problem ?? null;
 function saveStudy(d: StudyDraft): Outcome {
   const was = (snaps.study as StudyDraft | undefined)?.subjects ?? [];
   const o = setUpSubjects(
@@ -1697,25 +1821,26 @@ function saveStudy(d: StudyDraft): Outcome {
 }
 
 /* ---------- Your week ---------- */
-export function weekProblem(d: WeekDraft, gym: boolean): string | null {
-  if (!d.wake) return 'Choose when you wake up';
-  if (!d.bed) return 'Choose when you go to bed';
-  if (d.works === null) return 'Choose whether you work set hours';
-  if (d.works) {
-    const w = cleanWork(d.work);
-    if (!w || (w.mode === 'same' && !w.week.some(Boolean))) return 'Add your work hours';
-    const p = workProblem(w);
-    if (p) return p;
+export function weekGaps(d: WeekDraft, gym: boolean): Gap[] {
+  const { g, add } = gapList();
+  if (!d.wake) add('wake', 'Wake up', 'Choose when you wake up');
+  if (!d.bed) add('bed', 'Go to bed', 'Choose when you go to bed');
+  if (d.works === null) add('works', 'Do you work set hours?', 'Choose whether you work set hours');
+  else if (d.works) {
+    const w = cleanWork(d.work),
+      p = w && !(w.mode === 'same' && !w.week.some(Boolean)) ? workProblem(w) : 'Add your work hours';
+    if (p) add('work', 'Work hours', p);
   }
   if (gym) {
     const n = exerciseOf(cfg()).plan?.split?.weekdays.length;
-    if (n && d.gymDays.length !== n) return `Pick ${n} gym ${n === 1 ? 'day' : 'days'}`;
-    if (!d.gymDays.length) return 'Choose the days you could go to the gym';
-    if (!d.gymTime) return 'Choose your gym times';
-    if (!d.gymMins) return 'Choose how long a session is';
+    if (n && d.gymDays.length !== n) add('gym-days', 'Gym days', `Pick ${n} gym ${n === 1 ? 'day' : 'days'}`);
+    else if (!d.gymDays.length) add('gym-days', 'Gym days', 'Choose the days you could go to the gym');
+    if (!d.gymTime) add('gym-time', 'Gym time', 'Choose your gym times');
+    if (!d.gymMins) add('gym-mins', 'Session length', 'Choose how long a session is');
   }
-  return null;
+  return g;
 }
+export const weekProblem = (d: WeekDraft, gym: boolean): string | null => weekGaps(d, gym)[0]?.problem ?? null;
 function saveWeek(d: WeekDraft): Outcome {
   return setUpPlanner({
     wake: d.wake,
@@ -1735,11 +1860,9 @@ function saveWeek(d: WeekDraft): Outcome {
 type AnyDraft = ExDraft | DietDraft | StudyDraft | WeekDraft;
 /** What is missing from an area's answers, or null when Next can save them. */
 export function problemOf(area: SetupArea, d: AnyDraft): string | null {
-  if (area === 'exercise') return exProblem(d as ExDraft);
-  if (area === 'diet') return dietProblem(d as DietDraft);
-  if (area === 'study') return studyProblem(d as StudyDraft);
-  // C5: the gym questions only for someone who lifts (cardio only: no Gym group).
-  return weekProblem(d as WeekDraft, liftsNow());
+  // The page system (20 Dec): the first of the area's pages' gaps. Your week's gym questions only for someone who
+  // lifts (C5: cardio only, no Gym group).
+  return areaGaps(area, d)[0]?.problem ?? null;
 }
 /** Next: saves an area's answers (all of it, or none if a part is refused) and moves on. Returns what is missing or
  *  why it couldn't be saved, or null. */
@@ -1789,6 +1912,7 @@ export function dropArea(area: SetupArea): void {
   if (!canDrop()) return;
   A.setArea(area, false);
   dropStored(area);
+  delete pageAt[area];
   if (editing === area) editing = null;
   settle();
   emit();

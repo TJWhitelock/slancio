@@ -42,7 +42,8 @@ function FieldButton(p: {
       </button>
     );
   return (
-    <div className="f">
+    // Named by its label, so the set-up flow's Next can move to it when it is what is missing (20 Dec).
+    <div className="f" data-label={p.label}>
       {p.sub ? (
         <span>
           <span id={`${id}l`}>{p.label}</span>

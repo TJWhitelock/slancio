@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { areaGaps, leftLine, pagesOf, problemOf } from '../../src/app/lib/pages.ts';
+import { useDocs } from '../fixtures.ts';
 
 type Mod = Record<string, unknown>;
 const M: Record<string, Mod> = {};
@@ -15,7 +19,14 @@ const load = async (file: string): Promise<Mod> =>
 const el = (file: string, name: string, p: Record<string, unknown>) =>
   createElement(M[file]?.[name] as FunctionComponent<Record<string, unknown>>, p);
 beforeAll(async () => {
-  for (const f of ['views/setup/GymDays.tsx', 'components/sheets/cardio.tsx']) M[f] = await load(f);
+  for (const f of [
+    'views/setup/GymDays.tsx',
+    'components/sheets/cardio.tsx',
+    'views/setup/Flow.tsx',
+    'views/setup/Page.tsx',
+    'components/ui.tsx',
+  ])
+    M[f] = await load(f);
 });
 type SaysFull = (at: { days: number[]; n: number } | null, days: number[], n: number) => boolean;
 const saysFull: SaysFull = (...a) => (M['views/setup/GymDays.tsx'] as { saysFull: SaysFull }).saysFull(...a);
@@ -34,9 +45,9 @@ describe('M7: "Turn a day off first" clears', () => {
   });
 });
 
+const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
 describe('M3: one day control, letters that wrap, 44px to tap', () => {
   const strip = (h: string): string => h.replace(/\s+/g, ' ');
-  const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
   const css = src('app/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
   it('gym days: letters M T W T F S S, each named in full, the workout word on a line under its chip', async () => {
     const h = strip(
@@ -105,5 +116,138 @@ describe('M3: one day control, letters that wrap, 44px to tap', () => {
     expect(rule('.daychips .chip')).toMatch(/width:var\(--tap\)/);
     expect(rule('.daychips .chip')).toMatch(/height:var\(--tap\)/);
     expect(rule('.daychips .chip.wide')).toContain('width:auto');
+  });
+});
+
+describe('M5 and the page system: pages, gaps, Next in full colour', () => {
+  const ALL = { exercise: true, study: true, diet: true, planner: true };
+  const docs = useDocs;
+  const deps = {
+    saveProfile: async () => true as const,
+    savePic: async () => true as const,
+    makePic: async () => null,
+  };
+  async function fresh(areas: FirstRun['areas'] = ALL): Promise<void> {
+    docs();
+    F._resetFlowForTest();
+    const run: FirstRun = { first: 'Sam', last: 'Kerr', handle: '', sex: 'female', born: '1996-03', areas, pic: null };
+    expect(await finishFirstRun(run, false, deps)).toBe(true);
+    F.skipHealth();
+  }
+  const gym: Partial<F.ExDraft> = { gym: true, lifts: 3, place: 'gym', level: 'some', aim: 'general' };
+  const ready = (): F.ExDraft => {
+    const d = { ...F.exDraft(), ...gym };
+    return { ...d, split: F.suggested(d) };
+  };
+  beforeEach(() => fresh());
+  it('each area is one page for now, and what it is missing is its pages’ gaps in order', () => {
+    expect(F.FLOW.map((a) => pagesOf(a, F.draftOf(a)).map((p) => p.key))).toEqual([
+      ['exercise'],
+      ['diet'],
+      ['study'],
+      ['week'],
+    ]);
+    const d = { ...F.exDraft(), gym: true };
+    expect(areaGaps('exercise', d).map((g) => g.label)).toEqual([
+      'Workouts a week',
+      'Where',
+      'Experience',
+      'Aim',
+      'Your workouts',
+    ]);
+    // Next says the first gap, as before.
+    expect(problemOf('exercise', d)).toBe('Choose how many workouts a week');
+    expect(F.problemOf('exercise', d)).toBe(problemOf('exercise', d));
+    expect(F.exProblem(d)).toBe('Choose how many workouts a week');
+    expect(problemOf('diet', F.dietDraft())).toBe('Choose what you eat');
+    expect(leftLine(areaGaps('diet', F.dietDraft()))).toBe(
+      '4 left: What do you eat?, Allergies, How you’ll log food, Weigh-ins',
+    );
+    expect(leftLine([])).toBeNull();
+    expect(areaGaps('exercise', ready())).toEqual([]);
+  });
+  it('Next: on a page with gaps nothing moves and the first is said; on the last page the area is saved', () => {
+    F.flowView();
+    expect(F.pageOf('exercise', F.exDraft())).toBe('exercise');
+    expect(F.nextFrom('exercise', { ...F.exDraft(), gym: true })).toMatchObject({
+      q: 'lifts',
+      problem: 'Choose how many workouts a week',
+    });
+    expect(F.flowView()).toBe('exercise');
+    expect(F.nextFrom('exercise', ready())).toBeNull();
+    expect(F.flowView()).toBe('diet');
+  });
+  it('Back: the area before at its last page, else Your health; opened from the last look, Save and see your plan', () => {
+    expect(F.backOf('diet', F.dietDraft())).toEqual({ k: 'area', area: 'exercise' });
+    expect(F.backOf('exercise', F.exDraft())).toEqual({ k: 'health' });
+    F.flowView();
+    expect(F.nextFrom('exercise', ready())).toBeNull();
+    // In the first run an area gone back to is not "from the last look".
+    F.openArea('exercise', 'last');
+    expect(F.pageOf('exercise', ready())).toBe('exercise');
+    expect(F.fromLast('exercise')).toBe(false);
+  });
+  it('the page: no "of 1", what is left above Next, Next never switched off', () => {
+    const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'exercise' }));
+    expect(h).toContain('data-page="exercise"');
+    expect(h).not.toContain('id="fl-prog"');
+    expect(h).toContain('<p id="fl-left" class="left">1 left: What do you want to plan?</p>');
+    expect(h).toMatch(/<button type="button" class="btn" aria-describedby="fl-left">Next<\/button>/);
+    expect(h).not.toMatch(/aria-disabled="true"[^>]*>Next</);
+  });
+  it('a page of several: "Exercise · 3 of 7", the question as a heading that takes the focus, Save and see your plan', () => {
+    const h = renderToStaticMarkup(
+      el('views/setup/Page.tsx', 'PageFrame', {
+        area: 'exercise',
+        page: 'gym-level',
+        at: 3,
+        of: 7,
+        q: 'How much have you lifted?',
+        back: { label: 'Back', go: () => {} },
+        gaps: [
+          { q: 'level', label: 'Experience', problem: 'Choose your experience' },
+          { q: 'aim', label: 'Aim', problem: 'Choose what you want from training' },
+        ],
+        said: { q: 'level', label: 'Experience', problem: 'Choose your experience' },
+        tries: 1,
+        next: () => {},
+        saveAndSee: () => {},
+        children: null,
+      }),
+    );
+    expect(h).toContain('aria-labelledby="fl-q"');
+    expect(h).toContain('<p id="fl-prog" class="stepline">Exercise · 3 of 7</p>');
+    expect(h).toContain(
+      '<h2 id="fl-q" class="qh" tabindex="-1" aria-describedby="fl-prog">How much have you lifted?</h2>',
+    );
+    expect(h).toContain('<p class="err" role="alert">Choose your experience</p>');
+    expect(h).toContain('2 left: Experience, Aim');
+    expect(h).toContain('aria-label="Back"');
+    expect(h).toMatch(/class="btn tonal">Save and see your plan</);
+  });
+  it('one question: buttons that are pressed or not, named by the question (no radio group for the arrow keys)', () => {
+    const h = renderToStaticMarkup(
+      el('components/ui.tsx', 'OptionList', {
+        items: [
+          { v: 'gym', l: 'Gym' },
+          { v: 'home', l: 'Home' },
+        ],
+        value: 'home',
+        onPick: () => {},
+      }),
+    );
+    expect(h).toMatch(/^<div class="list group optlist" role="group" aria-labelledby="fl-q">/);
+    expect(h).not.toContain('radio');
+    expect(h).toMatch(/aria-pressed="false"><span class="lbl"><span class="what">Gym</);
+    expect(h).toMatch(
+      /aria-pressed="true"><span class="lbl"><span class="what">Home<\/span><\/span><span class="mark">/,
+    );
+  });
+  it('Next, Create my plan and See my plan are never dimmed (2.45:1 text): full colour, accent-ink on accent', () => {
+    const css = src('app/styles.css');
+    expect(css).not.toMatch(/\.about \.btn\[aria-disabled/);
+    expect(src('app/views/onboarding/about.tsx')).not.toContain('aria-disabled={!!problem');
+    expect(src('app/views/setup/Flow.tsx')).not.toContain('aria-disabled');
+    expect(css).toMatch(/\.btn\{[^}]*background:var\(--accent\);color:var\(--accent-ink\)/);
   });
 });

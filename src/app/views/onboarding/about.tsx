@@ -365,7 +365,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
       <button
         type="button"
         className="btn"
-        aria-disabled={!!problem || busy}
+        aria-disabled={busy || undefined}
         aria-busy={busy}
         onClick={() => void create()}
       >

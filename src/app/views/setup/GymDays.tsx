@@ -33,7 +33,7 @@ export function GymDays(p: {
     [fullAt, setFullAt] = useState<{ days: readonly number[]; n: number } | null>(null),
     full = saysFull(fullAt, p.days, p.n);
   return (
-    <div className="f">
+    <div className="f" data-q="gym-days">
       <span className="flab" id={`${id}l`}>
         {p.label}
       </span>

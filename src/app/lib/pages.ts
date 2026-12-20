@@ -1,0 +1,74 @@
+// The set-up flow's pages (onboarding redesign, 20 Dec; Fable's review M1, M4, M5): each area is a list of pages, each
+// with a key, the words under the title ("Exercise · 3 of 7"), its kind (one: a single choice that moves on when
+// tapped; form: several questions, then Next), when it shows (a branch of the answers) and what it is missing. What an
+// area is missing is its pages' gaps in page order, so a page can never look complete while saving refuses: Next's
+// message is always the first gap. A later page (home kit, a sport) slots in as one entry.
+import type { SetupArea } from '../../shared/model/types.ts';
+import { areaOn } from './areas.ts';
+import * as F from './flow.ts';
+import { gatesNow } from './health.ts';
+
+export type PageKind = 'one' | 'form';
+export type Gap = F.Gap;
+/** What a page's branch can depend on beyond the answers on it. */
+export interface Ctx {
+  /** A health stop: your own cardio week only. */
+  stop: boolean;
+  /** 6 to 12 weeks after the birth: no running suggested. */
+  noRun: boolean;
+  /** Your week is planned too. */
+  planner: boolean;
+  /** Exercise has gym workouts saved (Your week asks the gym's days and time). */
+  gym: boolean;
+}
+export const ctxNow = (): Ctx => {
+  const g = gatesNow();
+  return { stop: !!g.stop, noRun: !!g.noRun, planner: areaOn('planner'), gym: F.liftsNow() };
+};
+export interface DraftOf {
+  exercise: F.ExDraft;
+  diet: F.DietDraft;
+  study: F.StudyDraft;
+  planner: F.WeekDraft;
+}
+export interface Page<D = never> {
+  key: string;
+  /** The words under the title, before " · 3 of 7". */
+  sub: string;
+  kind: PageKind;
+  /** The page's question, as its heading (focused when the page opens). None: the area's title is the heading. */
+  q?: string;
+  when: (d: D, x: Ctx) => boolean;
+  gaps: (d: D, x: Ctx) => Gap[];
+  /** A one-question page whose answer opens a follow-up on the same page: it stays, and shows Next. */
+  follow?: (d: D) => boolean;
+}
+type Registry = { [K in SetupArea]: readonly Page<DraftOf[K]>[] };
+const always = (): boolean => true;
+/** Each area's pages, in order. Each area is one page for now (part A); Exercise and Nutrition split next. */
+const PAGES: Registry = {
+  exercise: [{ key: 'exercise', sub: 'Exercise', kind: 'form', when: always, gaps: (d) => F.exGaps(d) }],
+  diet: [{ key: 'diet', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps(d) }],
+  study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
+  planner: [{ key: 'week', sub: 'Your week', kind: 'form', when: always, gaps: (d, x) => F.weekGaps(d, x.gym) }],
+};
+type AnyPage = Page<F.ExDraft & F.DietDraft & F.StudyDraft & F.WeekDraft>;
+/** Every page an area has, shown or not, in order. */
+export const registryOf = (area: SetupArea): readonly AnyPage[] => PAGES[area] as readonly AnyPage[];
+/** The pages an area shows for these answers, in order. */
+export function pagesOf(area: SetupArea, d: unknown, x: Ctx = ctxNow()): AnyPage[] {
+  return registryOf(area).filter((p) => p.when(d as never, x));
+}
+/** What a page is missing. */
+export const pageGaps = (p: AnyPage, d: unknown, x: Ctx = ctxNow()): Gap[] => p.gaps(d as never, x);
+/** What an area is missing, its pages' gaps in page order. */
+export function areaGaps(area: SetupArea, d: unknown, x: Ctx = ctxNow()): Gap[] {
+  return pagesOf(area, d, x).flatMap((p) => pageGaps(p, d, x));
+}
+/** Next's message: the first gap, or null when the area can be saved. */
+export const problemOf = (area: SetupArea, d: unknown): string | null => areaGaps(area, d)[0]?.problem ?? null;
+/** "2 left: Experience, Aim": the gaps by their questions' names, each named once. */
+export function leftLine(gaps: readonly Gap[]): string | null {
+  const names = [...new Set(gaps.map((g) => g.label))];
+  return names.length ? `${names.length} left: ${names.join(', ')}` : null;
+}

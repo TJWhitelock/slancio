@@ -172,7 +172,8 @@ describe('the screens', () => {
       expect(text(h), x).toContain(x);
     expect(h.match(/role="checkbox" [^>]*aria-checked="false"/g)).toHaveLength(4);
     for (const x of ['Exercise', 'Nutrition', 'Study', 'Your week']) expect(text(h), x).toContain(x);
-    expect(h).toMatch(/aria-disabled="true"[^>]*>Create my plan</);
+    // Never dimmed (Fable's review M5, 20 Dec): tapped, it says what is missing.
+    expect(h).toMatch(/<button type="button" class="btn" aria-busy="false">Create my plan</);
     expect(h).toContain('autoComplete="given-name"');
     expect(h).toContain('autoComplete="family-name"');
     expect(text(h)).not.toMatch(/Anyone on Slancio|Only you see|Nothing else is shared/);

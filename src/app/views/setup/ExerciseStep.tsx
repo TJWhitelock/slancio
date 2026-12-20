@@ -92,7 +92,7 @@ export function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => 
   return (
     <>
       <Grp>
-        <div className="f">
+        <div className="f" data-q="ex-what">
           <span className="flab" id="fl-ex-what">
             What do you want to plan?
           </span>
@@ -210,7 +210,7 @@ export function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => 
       {cardioOn ? (
         <Grp title="Cardio" area="move">
           {/* Running batch 1 (owner, 18 Dec): your own week as a list of sessions, or a week suggested for you. */}
-          <div className="f">
+          <div className="f" data-q="cardio-way">
             <span aria-hidden="true">How you’ll plan it</span>
             <RadioGrid
               describedBy={d.cardioWay ? undefined : 'fl-cardio-way'}
@@ -277,7 +277,7 @@ export function ExerciseStep({ d, set }: { d: F.ExDraft; set: (d: F.ExDraft) => 
             />
           ) : d.cardioWay === 'suggest' ? (
             <>
-              <div className="f">
+              <div className="f" data-q="cardio-acts">
                 <span className="flab" id="fl-cardio-acts">
                   Which? (pick any)
                 </span>
@@ -481,7 +481,7 @@ function OwnCardioList({
   };
   const any = list.length + extra.length;
   return (
-    <div className="list group">
+    <div className="list group" data-q="cardio-list">
       {list.map((x, i) =>
         suggest && (x.any || x.rw) ? null : (
           <div key={x.id} className={`row subjrow${notes[x.id] ? ' hasnote' : ''}`}>

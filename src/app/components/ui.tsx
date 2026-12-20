@@ -122,6 +122,66 @@ export function RowBtn(p: {
   );
 }
 
+/** How long a pick on a one-question page shows its tick before the page moves on (onboarding redesign, 20 Dec). */
+export const OPTION_DELAY = 180;
+/**
+ * One question on a page of the set-up flow (onboarding redesign, 20 Dec): its answers as rows, each a button that is
+ * pressed or not, named by the page's question. Not a radio group, so the arrow keys never change the answer (or
+ * move the page on): a tap, Enter or Space picks. `onPick` keeps the answer at once, so its tick shows; `onDone`
+ * follows about 180 ms later (the page moves on). A second tap while that runs does nothing.
+ */
+export function OptionList<T extends string | number>(p: {
+  items: readonly { v: T; l: string; meta?: string }[];
+  value: T | null;
+  onPick: (v: T) => void;
+  onDone?: (v: T) => void;
+  /** The id of the question's heading. */
+  labelledBy?: string;
+}): ReactNode {
+  const busy = useRef(false);
+  useEffect(
+    () => () => {
+      busy.current = false;
+    },
+    [],
+  );
+  return (
+    <div className="list group optlist" role="group" aria-labelledby={p.labelledBy ?? 'fl-q'}>
+      {p.items.map((it) => {
+        const on = it.v === p.value;
+        return (
+          <button
+            key={String(it.v)}
+            type="button"
+            className="row rowb"
+            aria-pressed={on}
+            onClick={() => {
+              if (busy.current) return;
+              busy.current = true;
+              p.onPick(it.v);
+              window.setTimeout(() => {
+                if (!busy.current) return;
+                busy.current = false;
+                p.onDone?.(it.v);
+              }, OPTION_DELAY);
+            }}
+          >
+            <span className="lbl">
+              <span className="what">{it.l}</span>
+              {it.meta ? <small>{it.meta}</small> : null}
+            </span>
+            {on ? (
+              <span className="mark">
+                <Check />
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * A set of choice rows (RowBtn with `checked`) read out as one group of radios, named `label`. Each choice acts at
  * once when picked, so the arrow keys only move the focus between them (picking stays a tap, Enter or Space).

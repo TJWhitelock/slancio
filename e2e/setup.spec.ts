@@ -59,9 +59,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
     await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
   // Not ready yet: a tap says what is missing and goes there.
   const create = page.getByRole('button', { name: 'Create my plan' });
-  await expect(create).toHaveAttribute('aria-disabled', 'true');
-  // (Marked not ready, but still a button a finger can tap: Playwright needs force for that.)
-  await create.click({ force: true });
+  // Never dimmed or marked switched off (Fable's review M5, 20 Dec).
+  await expect(create).not.toHaveAttribute('aria-disabled');
+  await create.click();
   await expect(page.getByLabel('First name')).toBeFocused();
   await expect(page.getByText('Add your first name')).toBeVisible();
   // The username follows the names until it is typed in, and is checked as you go.
@@ -97,7 +97,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(
     page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Male', exact: true }),
   ).toHaveAttribute('aria-checked', 'true');
-  await expect(create).toHaveAttribute('aria-disabled', 'false');
+  await expect(create).not.toHaveAttribute('aria-disabled');
   await create.click();
   // Your health (20 Dec): skipped here (e2e/health.spec.ts answers it).
   await skipHealth(page);
@@ -118,8 +118,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(what.getByRole('button')).toHaveText(['Gym', 'Cardio']);
   for (const b of await what.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: /^Workouts a week / })).toHaveCount(0);
-  await expect(next).toHaveAttribute('aria-disabled', 'true');
-  await next.click({ force: true });
+  // Next in full colour (Fable's review M5, 20 Dec), with what is left above it.
+  await expect(next).not.toHaveAttribute('aria-disabled');
+  await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
+  await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose Gym, Cardio or both');
   await what.getByRole('button', { name: 'Gym' }).click();
   await expect(page.locator('h2.over.a-gym')).toHaveText('Gym');
