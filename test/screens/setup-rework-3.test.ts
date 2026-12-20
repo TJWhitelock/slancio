@@ -264,7 +264,7 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
     expect(F.exProblem(suggest({ cardioPer: null }))).toBe('Choose cardio sessions a week');
     expect(F.suggestNotes(suggest()).sub).toBe('Suggested: 3 a week');
     const lifter = { ...suggest({ cardioRunFor: 'lt3' }), gym: true, lifts: 3 };
-    expect(F.suggestNotes(lifter).sub).toBe('Suggested: 3 a week, or 2 beside lifting');
+    expect(F.suggestNotes(lifter).sub).toBe('Suggested: 2 a week beside lifting');
     expect(F.suggestNotes(suggest({ cardioActs: ['cycle'] })).sub).toBeNull();
     expect(F.exDraft().cardioPer).toBeNull();
   });

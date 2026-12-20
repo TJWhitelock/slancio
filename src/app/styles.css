@@ -1574,7 +1574,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
 /* C5: gym-day chips, the workout's short word under the day on an on-chip. */
 .chips.gymdays button.chip{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
-.chips.gymdays button.chip small{font-size:var(--t-cap);font-weight:400}
+.chips.gymdays button.chip small{font-size:var(--t-cap);font-weight:400;color:inherit}
 .gymhint:empty{margin:0}
 /* Your workouts in set-up (16 Dec): a short list, the suggestion open as a card. */
 .spsets{margin:0;padding:var(--s2) var(--s3);background:var(--fill);border-radius:var(--r-ctl);font-weight:600}

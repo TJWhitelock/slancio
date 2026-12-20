@@ -237,8 +237,8 @@ export function daysOn(p: Pick<CardioPlan, 'days' | 'fixed'>): number[] {
   return [...on].sort();
 }
 /**
- * C10 (R10, owner 19 Dec): the runs a week as text beside the picker, never picked for the person: New "3 a week, or
- * 2 beside lifting" (the 2 only for someone who lifts), Some "3", Lots "3–4". Never below the fixed count (a figure
+ * C10 (R10, owner 19 Dec): the runs a week as text beside the picker, never picked for the person: New "2 a week
+ * beside lifting" for someone who lifts (the approved mockup), else "3 a week"; Some "3", Lots "3–4". Never below the fixed count (a figure
  * under it is left out); null without a level, or when none is left.
  */
 export function runsLine(level: RunLevel | null | undefined, lifts: boolean, fixed: number): string | null {
@@ -248,7 +248,7 @@ export function runsLine(level: RunLevel | null | undefined, lifts: boolean, fix
     return `Suggested: ${fixed === 4 ? '4' : '3–4'} a week`;
   }
   if (fixed > 3) return null;
-  return level === 'new' && lifts && fixed <= 2 ? 'Suggested: 3 a week, or 2 beside lifting' : 'Suggested: 3 a week';
+  return level === 'new' && lifts && fixed <= 2 ? 'Suggested: 2 a week beside lifting' : 'Suggested: 3 a week';
 }
 /** C10 (M3): the activities picked that have no session in the week (each named on the row, never dropped quietly). */
 export function missingActs(p: Pick<CardioPlan, 'acts'>, w: Pick<CardioWeek, 'sessions'>): Sport[] {

@@ -71,8 +71,8 @@ describe('C10: fixed sessions inside a suggested week', () => {
 });
 
 describe('C10: the runs line (R10), text only', () => {
-  it('New: 3, or 2 beside lifting (the 2 only when they lift); Some 3; Lots 3–4', () => {
-    expect(runsLine('new', true, 0)).toBe('Suggested: 3 a week, or 2 beside lifting');
+  it('New: 2 beside lifting (approved mockup), else 3; Some 3; Lots 3–4', () => {
+    expect(runsLine('new', true, 0)).toBe('Suggested: 2 a week beside lifting');
     expect(runsLine('new', false, 0)).toBe('Suggested: 3 a week');
     expect(runsLine('some', true, 0)).toBe('Suggested: 3 a week');
     expect(runsLine('lots', false, 0)).toBe('Suggested: 3–4 a week');
