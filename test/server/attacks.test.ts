@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { cleanDocs } from '../../src/shared/model/validate.ts';
 import { buildIcs } from '../../src/app/lib/ics.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { AUD, call, doc, token, setUpServerTests } from '../harness.ts';
+import { AUD, call, doc, sqlite, token, setUpServerTests } from '../harness.ts';
 
 setUpServerTests();
 let alex = '',
@@ -94,6 +94,28 @@ describe('hostile data', () => {
     expect(ics.split('\r\n').filter((l) => l.startsWith('BEGIN:VEVENT')).length).toBe(
       ics.split('\r\n').filter((l) => l.startsWith('END:VEVENT')).length,
     );
+  });
+});
+
+describe('recipe search', () => {
+  const search = (body: string) => call('/api/recipes/search', { method: 'POST', jwt: alex, body });
+  it('treats SQL in the search text as letters to look for', async () => {
+    for (const q of ["'; DROP TABLE recipes; --", "%' OR 1=1 --", '" OR ""="', '\\%\\_'])
+      expect((await search(JSON.stringify({ diet: 'any', allergens: [], q }))).status, q).toBe(200);
+    expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'recipes'").get()).toEqual({ name: 'recipes' });
+  });
+  it('refuses hostile bodies with a 400, never a crash', async () => {
+    for (const body of [
+      '{"diet":"any","allergens":[],"__proto__":{"isAdmin":true}}',
+      '{"diet":"any","allergens":[],"filters":{"constructor":{"prototype":{"polluted":true}}}}',
+      `{"diet":"any","allergens":[],"aim":${'['.repeat(1500)}${']'.repeat(1500)}}`,
+      '{"diet":"any","allergens":[],"aim":{"by":"kcal","value":1e999}}',
+      '{"diet":"any","allergens":[],"filters":{"nutrients":[{"key":"__proto__","atMost":1}]}}',
+      '{"diet":"toString","allergens":[]}',
+    ])
+      expect((await search(body)).status, body.slice(0, 60)).toBe(400);
+    expect(({} as Record<string, unknown>).isAdmin).toBeUndefined();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });
 

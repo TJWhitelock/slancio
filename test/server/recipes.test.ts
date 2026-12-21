@@ -1,0 +1,372 @@
+// The recipe routes (src/worker/recipes.ts): whether an import is live, the search (diet and allergies always on, the
+// size nearest the aim within the per-meal caps, the filters and the ranking, what was left out and why), and one
+// recipe's page. All behind the sign-in, searches from this site only, small bodies only, and the logs never hold
+// what was searched for. The recipes are the made-up export (test/recipes/export), written straight into the tables
+// here: the import job has its own tests (test/server/recipe-import.test.ts).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportcheck.ts';
+import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts';
+import type { RecipeRow, Sizes } from '../../src/shared/recipes/types.ts';
+import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
+import { SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
+import { call, sqlite, setUpServerTests, token } from '../harness.ts';
+
+setUpServerTests();
+
+const DOC = {
+  ...JSON.parse(readFileSync(join(import.meta.dirname, '..', 'recipes', 'export', 'made-up-export.json'), 'utf8')),
+  cofid_sha256: 'ab'.repeat(32),
+};
+const checked = checkExport(DOC);
+if (!checked.ok) throw new Error(checked.problems.join('\n'));
+const ENTRIES: ExportEntry[] = checked.recipes;
+const byCode = (code: string): ExportEntry => {
+  const e = ENTRIES.find((x) => x.code === code);
+  if (!e) throw new Error(code);
+  return e;
+};
+const sizesOf = (code: string): Sizes => ({ ...byCode(code).sizes, evaluated: [] });
+
+/** Writes recipes under an import id, as the import does (one row each), with any search-row field changed. */
+function seed(id: string, list: { e: ExportEntry; row?: Partial<RecipeRow> }[], live = false): void {
+  sqlite
+    .prepare("INSERT INTO recipe_imports (id, state, created, n) VALUES (?, 'ready', ?, ?)")
+    .run(id, 1, list.length);
+  const ins = sqlite.prepare(
+    'INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  );
+  for (const { e, row } of list) {
+    const r = { ...e.row, ...row };
+    ins.run(id, r.code, r.meal, r.diet, r.name, JSON.stringify(r), JSON.stringify(e.body), JSON.stringify(e.sizes));
+  }
+  if (live) sqlite.prepare('UPDATE recipe_live SET import_id = ? WHERE one = 1').run(id);
+}
+const all = (): { e: ExportEntry }[] => ENTRIES.map((e) => ({ e }));
+
+let alex = '';
+beforeAll(async () => {
+  alex = await token();
+});
+beforeEach(() => {
+  for (const t of ['recipes', 'recipe_imports']) sqlite.exec(`DELETE FROM ${t}`);
+  sqlite.exec('UPDATE recipe_live SET import_id = NULL');
+  _resetRecipeTablesForTest();
+});
+
+const search = (body: unknown, headers: Record<string, string> = {}) =>
+  call('/api/recipes/search', {
+    method: 'POST',
+    jwt: alex,
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+    headers,
+  });
+const BASIC = { diet: 'any', allergens: [] as string[] };
+interface Out {
+  live: boolean;
+  import_id: string | null;
+  rows: { code: string; pct: number; kcal: number | null; reason: string; name: string }[];
+  matched: number;
+  left_out: { diet: number; allergens: number; caps: number; filters: number };
+}
+const j = (r: { text: string }): Out => JSON.parse(r.text) as Out;
+
+describe('tables', () => {
+  it('has the same create statements in schema.sql as the Worker makes on first use', () => {
+    const flat = (s: string) => s.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
+    const schema = flat(readFileSync(join(import.meta.dirname, '..', '..', 'schema.sql'), 'utf8'));
+    expect(RECIPE_TABLES.length).toBeGreaterThanOrEqual(4);
+    for (const s of RECIPE_TABLES) expect(schema, s).toContain(flat(s));
+  });
+  it('makes its tables itself on a database without them (deploys never run schema.sql)', async () => {
+    for (const t of ['recipes', 'recipe_imports', 'recipe_live']) sqlite.exec(`DROP TABLE ${t}`);
+    _resetRecipeTablesForTest();
+    const r = await call('/api/recipes/status', { jwt: alex });
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.text)).toEqual({ live: false, import_id: null });
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM recipe_live').get()).toEqual({ n: 1 });
+  });
+});
+
+describe('status', () => {
+  it('says nothing is live until an import is, then which one', async () => {
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
+      live: false,
+      import_id: null,
+    });
+    seed('imp-a', all());
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text).live).toBe(false);
+    sqlite.prepare("UPDATE recipe_live SET import_id = 'imp-a'").run();
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
+      live: true,
+      import_id: 'imp-a',
+    });
+  });
+  it('needs a sign-in, like every other route', async () => {
+    seed('imp-a', all(), true);
+    expect((await call('/api/recipes/status')).status).toBe(403);
+    expect((await call('/api/recipes/t-basic-01')).status).toBe(403);
+    expect((await call('/api/recipes/search', { method: 'POST', body: JSON.stringify(BASIC) })).status).toBe(403);
+  });
+});
+
+describe('search: what it accepts', () => {
+  beforeEach(() => seed('imp-a', all(), true));
+  it('needs diet and allergens', async () => {
+    expect((await search(BASIC)).status).toBe(200);
+    expect((await search({ allergens: [] })).status).toBe(400);
+    expect((await search({ diet: 'any' })).status).toBe(400);
+    expect((await search({ diet: 'carnivore', allergens: [] })).status).toBe(400);
+    expect((await search({ diet: 'any', allergens: ['eggs', 'eggs'] })).status).toBe(400);
+    expect((await search({ diet: 'any', allergens: ['made-up'] })).status).toBe(400);
+    expect((await search({ diet: 'any', allergens: 'eggs' })).status).toBe(400);
+  });
+  it('refuses fields it does not know and values out of range', async () => {
+    for (const bad of [
+      { ...BASIC, extra: 1 },
+      { ...BASIC, aim: { by: 'kcal', value: -5 } },
+      { ...BASIC, aim: { by: 'kcal', value: 1e9 } },
+      { ...BASIC, aim: { by: 'fat', value: 10 } },
+      { ...BASIC, caps: { saltCg: 1.5, satFatDg: null } },
+      { ...BASIC, caps: { saltCg: 100 } },
+      { ...BASIC, moderateDg: 'lots' },
+      { ...BASIC, filters: { meal: 'brunch' } },
+      { ...BASIC, filters: { readyIn: 17 } },
+      { ...BASIC, filters: { keeps: ['freezes', 'freezes'] } },
+      { ...BASIC, filters: { nutrients: [{ key: 'iron', atMost: 3 }] } },
+      { ...BASIC, filters: { colour: 'red' } },
+      { ...BASIC, q: 'x'.repeat(61) },
+      { ...BASIC, q: 'line\nbreak' },
+      [BASIC],
+      'not json at all',
+      null,
+    ])
+      expect((await search(bad)).status, JSON.stringify(bad)).toBe(400);
+  });
+  it(`refuses a body over ${SEARCH_MAX_BYTES} bytes, with or without its length given`, async () => {
+    const big = JSON.stringify({ ...BASIC, q: 'a', pad: 'x'.repeat(SEARCH_MAX_BYTES) });
+    expect((await search(big)).status).toBe(413);
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(big));
+        c.close();
+      },
+    });
+    const r = await call('/api/recipes/search', { method: 'POST', jwt: alex, body: stream });
+    expect(r.status).toBe(413);
+  });
+  it('takes searches from this site only, as JSON', async () => {
+    expect((await search(BASIC, { Origin: 'https://evil.example' })).status).toBe(403);
+    expect((await search(BASIC, { Origin: '', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+    expect((await search(BASIC, { 'Content-Type': 'text/plain' })).status).toBe(415);
+  });
+  it('answers only the methods it uses', async () => {
+    for (const [m, p] of [
+      ['GET', '/api/recipes/search'],
+      ['PUT', '/api/recipes/search'],
+      ['POST', '/api/recipes/status'],
+      ['DELETE', '/api/recipes/t-basic-01'],
+      ['GET', '/api/recipes'],
+    ] as const)
+      expect((await call(p, { method: m, jwt: alex, body: m === 'GET' ? undefined : '{}' })).status, `${m} ${p}`).toBe(
+        404,
+      );
+  });
+});
+
+describe('search: what it finds', () => {
+  it('says nothing is live, and finds nothing, before the first import', async () => {
+    seed('imp-a', all());
+    const o = j(await search(BASIC));
+    expect(o).toMatchObject({ live: false, import_id: null, rows: [], matched: 0 });
+  });
+  it('reads only the live import', async () => {
+    seed('imp-a', all(), true);
+    seed(
+      'imp-b',
+      ENTRIES.map((e) => ({ e, row: { name: `Other ${e.row.name}` } })),
+    );
+    const o = j(await search(BASIC));
+    expect(o.import_id).toBe('imp-a');
+    expect(o.rows.length).toBe(ENTRIES.length);
+    expect(o.rows.every((r) => !r.name.startsWith('Other'))).toBe(true);
+  });
+  it('keeps diet and allergies always on, and counts what each left out', async () => {
+    seed(
+      'imp-a',
+      [
+        { e: byCode('t-basic-01') }, // meat, eggs and milk
+        { e: byCode('t-count-01'), row: { diet: 'vegetarian' } },
+        { e: byCode('t-narrow-01'), row: { diet: 'fish' } },
+        { e: byCode('t-rule2-01') }, // vegan
+        { e: byCode('t-usalt-01'), row: { diet: 'vegan' } }, // eggs
+      ],
+      true,
+    );
+    const v = j(await search({ diet: 'vegetarian', allergens: ['eggs'] }));
+    expect(v.rows.map((r) => r.code).sort()).toEqual(['t-count-01', 't-rule2-01']);
+    expect(v.left_out).toEqual({ diet: 2, allergens: 1, caps: 0, filters: 0 });
+    expect(v.matched).toBe(2);
+    const p = j(await search({ diet: 'pescatarian', allergens: [] }));
+    expect(p.rows.map((r) => r.code).sort()).toEqual(['t-count-01', 't-narrow-01', 't-rule2-01', 't-usalt-01']);
+    expect(p.left_out.diet).toBe(1);
+  });
+  it('picks each recipe the size nearest the aim with the shared rules, and ranks nearest first', async () => {
+    seed('imp-a', all(), true);
+    const aim = { by: 'kcal', value: 400 } as const;
+    const o = j(await search({ ...BASIC, aim }));
+    const caps = { saltCg: 200, satFatDg: null };
+    const want = rank(
+      ENTRIES.map((e) => {
+        const picked = pickSize(sizesOf(e.code), aim, caps);
+        if (!picked) throw new Error(e.code);
+        return { row: e.row, picked };
+      }),
+      aim,
+      { lowerSatFat: false, lessSalt: false, moderateProtein: false },
+    );
+    expect(o.rows.map((r) => [r.code, r.pct, r.kcal, r.reason])).toEqual(
+      want.map((w) => [w.row.code, w.picked.size.pct, w.picked.size.kcal, w.picked.reason]),
+    );
+    // By hand: the pouch's 406 kcal size is the nearest to 400, so it comes first.
+    expect(o.rows[0]).toMatchObject({ code: 't-pouch-01', pct: 85, kcal: 406 });
+  });
+  it('leaves out sizes over the salt and saturated-fat caps, and recipes with no size left', async () => {
+    seed('imp-a', all(), true);
+    // 1.70 g salt: the salty bowl's two smaller sizes fit, the basic bowl only at 80 and 90, the unmeasured one not at all.
+    const o = j(await search({ ...BASIC, aim: { by: 'kcal', value: 800 }, caps: { saltCg: 170, satFatDg: null } }));
+    const at = (code: string) => o.rows.find((r) => r.code === code);
+    expect(at('t-basic-01')).toMatchObject({ pct: 90, reason: 'up:salt-share' });
+    expect(at('t-salty-01')?.pct).toBe(110);
+    expect(at('t-usalt-01')).toBeUndefined();
+    expect(o.left_out.caps).toBe(1);
+    // Saturated fat 2.5 g: the count bowl's larger size (3.3 g) goes; the basic bowl's "at least 6.2 g" is over.
+    const s = j(await search({ ...BASIC, aim: { by: 'kcal', value: 300 }, caps: { saltCg: 200, satFatDg: 25 } }));
+    expect(s.rows.find((r) => r.code === 't-count-01')?.pct).toBe(100);
+    expect(s.rows.find((r) => r.code === 't-basic-01')).toBeUndefined();
+  });
+  it('never offers a size over 2.00 g salt, whatever cap is sent', async () => {
+    seed('imp-a', all(), true);
+    const big = j(await search({ ...BASIC, caps: { saltCg: 200, satFatDg: null } }));
+    expect(big.rows.length).toBe(ENTRIES.length);
+    expect((await search({ ...BASIC, caps: { saltCg: 900, satFatDg: null } })).status).toBe(400);
+  });
+  it('applies the filters and counts what they left out', async () => {
+    seed('imp-a', all(), true);
+    const quick = j(await search({ ...BASIC, filters: { readyIn: 15 } }));
+    expect(quick.rows.map((r) => r.code).sort()).toEqual(['t-count-01', 't-narrow-01', 't-rule2-01', 't-usalt-01']);
+    expect(quick.left_out.filters).toBe(3);
+    const micro = j(await search({ ...BASIC, filters: { equipment: 'microwave-only' } }));
+    expect(micro.rows).toEqual([]);
+    expect(micro.left_out.filters).toBe(ENTRIES.length);
+    const lunch = j(await search({ ...BASIC, filters: { meal: 'lunch' } }));
+    expect(lunch.rows.map((r) => r.code).sort()).toEqual(['t-narrow-01', 't-usalt-01']);
+    // Another meal's recipes are not "left out": they were never in this meal's list.
+    expect(lunch.left_out).toEqual({ diet: 0, allergens: 0, caps: 0, filters: 0 });
+    const protein = j(
+      await search({
+        ...BASIC,
+        aim: { by: 'kcal', value: 300 },
+        filters: { nutrients: [{ key: 'protein', atLeast: 30 }] },
+      }),
+    );
+    expect(protein.rows.map((r) => r.code).sort()).toEqual(['t-basic-01', 't-count-01', 't-pouch-01']);
+  });
+  it('with Moderate protein, hides snacks and ranks nearest the moderate share', async () => {
+    seed('imp-a', all(), true);
+    const o = j(await search({ ...BASIC, aim: { by: 'kcal', value: 500 }, moderateDg: 260 }));
+    expect(o.rows.some((r) => r.code === 't-rule2-01')).toBe(false);
+    const caps = { saltCg: 200, satFatDg: null };
+    const want = rank(
+      ENTRIES.filter((e) => e.row.meal !== 'snack').map((e) => ({
+        row: e.row,
+        picked: pickModerate(sizesOf(e.code), 260, caps) ?? (null as never),
+      })),
+      { by: 'kcal', value: 500 },
+      { lowerSatFat: false, lessSalt: false, moderateProtein: true },
+      260,
+    );
+    expect(o.rows.map((r) => [r.code, r.pct])).toEqual(want.map((w) => [w.row.code, w.picked.size.pct]));
+  });
+  it(`returns at most ${SEARCH_ROWS} recipes, and how many matched`, async () => {
+    const many = Array.from({ length: 64 }, (_, i) => {
+      const e = ENTRIES[i % ENTRIES.length] as ExportEntry;
+      return { e, row: { code: `t-many-${String(i).padStart(2, '0')}` } };
+    });
+    seed('imp-a', many, true);
+    const o = j(await search(BASIC));
+    expect(o.rows.length).toBe(SEARCH_ROWS);
+    expect(o.matched).toBe(64);
+  });
+  it('searches names as plain text: % and _ are not wildcards, and quotes are just letters', async () => {
+    seed(
+      'imp-a',
+      [
+        { e: byCode('t-basic-01') },
+        { e: byCode('t-count-01'), row: { name: '100% oats_bowl' } },
+        { e: byCode('t-narrow-01'), row: { name: "Kim's 'quoted' bowl" } },
+      ],
+      true,
+    );
+    const names = async (q: string) => j(await search({ ...BASIC, q })).rows.map((r) => r.code);
+    expect(await names('bowl')).toHaveLength(3);
+    expect(await names('BOWL')).toHaveLength(3);
+    expect(await names('%')).toEqual(['t-count-01']);
+    expect(await names('_')).toEqual(['t-count-01']);
+    expect(await names('0%')).toEqual(['t-count-01']);
+    expect(await names('y_u')).toEqual([]);
+    expect(await names('t%b')).toEqual([]);
+    expect(await names("'quoted'")).toEqual(['t-narrow-01']);
+    expect(await names('\\')).toEqual([]);
+  });
+});
+
+describe('one recipe', () => {
+  it('gives the body, the sizes and the import id from the live import', async () => {
+    seed('imp-a', all(), true);
+    const r = await call('/api/recipes/t-salty-01', { jwt: alex });
+    expect(r.status).toBe(200);
+    const o = JSON.parse(r.text);
+    expect(o.import_id).toBe('imp-a');
+    expect(o.code).toBe('t-salty-01');
+    expect(o.body).toEqual(JSON.parse(JSON.stringify(byCode('t-salty-01').body)));
+    expect(o.sizes).toEqual(JSON.parse(JSON.stringify(byCode('t-salty-01').sizes)));
+    expect(r.headers.get('cache-control')).toBe('no-store');
+  });
+  it('finds nothing that is not live, unknown, or not a code', async () => {
+    seed('imp-b', all());
+    expect((await call('/api/recipes/t-salty-01', { jwt: alex })).status).toBe(404);
+    seed('imp-a', [{ e: byCode('t-basic-01') }], true);
+    expect((await call('/api/recipes/t-salty-01', { jwt: alex })).status).toBe(404);
+    for (const p of ['x'.repeat(17), 'a%25', "a'b", 'a.b', '__proto__'])
+      expect((await call(`/api/recipes/${p}`, { jwt: alex })).status, p).toBe(404);
+  });
+});
+
+describe('logs', () => {
+  it('show only /api/recipes, never what was searched for or which recipe was opened', async () => {
+    seed('imp-a', all(), true);
+    const SECRET = 'zebrapudding';
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await search({ ...BASIC, q: SECRET });
+    await search({ ...BASIC, q: SECRET }, { Origin: 'https://evil.example' });
+    await search({ diet: SECRET, allergens: [] });
+    await search({ ...BASIC, q: SECRET, [SECRET]: 1 });
+    await search(JSON.stringify({ ...BASIC, q: SECRET, pad: 'x'.repeat(SEARCH_MAX_BYTES) }));
+    await search(`{"q":"${SECRET}"`);
+    await call(`/api/recipes/${SECRET}`, { jwt: alex });
+    await call(`/api/recipes/${SECRET}?q=${SECRET}`, { jwt: alex, method: 'PUT', body: '{}' });
+    // A failure inside the search: the error's name only.
+    sqlite.exec('ALTER TABLE recipes RENAME TO recipes_away');
+    await search({ ...BASIC, q: SECRET });
+    sqlite.exec('ALTER TABLE recipes_away RENAME TO recipes');
+    const lines = spy.mock.calls.map((c) => String(c[0]));
+    spy.mockRestore();
+    expect(lines.length).toBeGreaterThanOrEqual(7);
+    for (const l of lines) {
+      expect(l).not.toContain(SECRET);
+      expect(JSON.parse(l).route).toBe('/api/recipes');
+    }
+  });
+});

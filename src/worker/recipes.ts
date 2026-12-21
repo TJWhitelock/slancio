@@ -1,0 +1,339 @@
+// The recipe routes. Recipes reach the database only through the import job (scripts/recipe-import.ts); these routes
+// only read the live import, named by the one-row recipe_live pointer (recipesdb.ts). Each read joins that pointer in
+// the same statement, so an import going live in between never mixes two imports in one answer.
+//
+//   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live.
+//   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
+//        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
+//        out from the Meal preferences switches), the moderate protein share (Moderate protein on), Lower saturated
+//        fat, a name to look for, and the filters. Each recipe gets the size nearest the aim within the caps (the
+//        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
+//        matched, and how many diet, allergies, the caps and the filters left out.
+//   GET  /api/recipes/<code>   the recipe page's body and its sizes, with the import id.
+// All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
+// Every query binds its values, and the name search escapes LIKE's wildcards.
+import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
+import { cleanId } from '../shared/model/validate.ts';
+import { CODE_MAX } from '../shared/recipes/exportcheck.ts';
+import {
+  type Caps,
+  DIET_ALLOWS,
+  dietAllows,
+  EQUIPMENT_ALLOWED,
+  type Filters,
+  type FoodSwitches,
+  type MealAim,
+  type NutrientFilter,
+  overModerateShare,
+  type Picked,
+  pickModerate,
+  pickSize,
+  rank,
+  READY_IN,
+  rowMatches,
+  SALT_SIZE_MAX_CG,
+  sizeMatches,
+} from '../shared/recipes/rules.ts';
+import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
+import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
+import { json } from './headers.ts';
+import { ensureRecipeTables } from './recipesdb.ts';
+
+/** The largest search body. */
+export const SEARCH_MAX_BYTES = 4096;
+/** The most recipes one search returns. */
+export const SEARCH_ROWS = 50;
+/** The longest name search. */
+export const Q_MAX = 60;
+/** How many codes go in one IN (...) list: D1 allows 100 bound values a statement. */
+const CHUNK = 90;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const own = (o: Obj, k: string): boolean => Object.hasOwn(o, k);
+const isInt = (v: unknown, lo: number, hi: number): v is number =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= lo && v <= hi;
+const isNum = (v: unknown, lo: number, hi: number): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const onlyKeys = (o: Obj, keys: readonly string[]): boolean => Object.keys(o).every((k) => keys.includes(k));
+const inList = <T extends string>(v: unknown, list: readonly T[]): v is T =>
+  typeof v === 'string' && (list as readonly string[]).includes(v);
+const setOf = <T extends string>(v: unknown, list: readonly T[], max = list.length): v is T[] =>
+  Array.isArray(v) && v.length <= max && new Set(v).size === v.length && v.every((x) => inList(x, list));
+
+/** A checked search. */
+export interface Search {
+  diet: Diet;
+  allergens: Allergen[];
+  q: string;
+  aim: MealAim;
+  caps: Caps;
+  lowerSatFat: boolean;
+  /** The meal's moderate protein share in tenths of a gram: Moderate protein is on. */
+  moderateDg: number | null;
+  filters: Filters;
+}
+
+const SEARCH_KEYS = ['diet', 'allergens', 'q', 'aim', 'caps', 'lowerSatFat', 'moderateDg', 'filters'];
+const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps'];
+const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
+
+function parseAim(v: unknown): MealAim | null {
+  if (v === undefined) return { by: 'none' };
+  if (!isObj(v)) return null;
+  if (v.by === 'none' && onlyKeys(v, ['by'])) return { by: 'none' };
+  if (!onlyKeys(v, ['by', 'value'])) return null;
+  if (v.by === 'kcal' && isInt(v.value, 1, 6000)) return { by: 'kcal', value: v.value };
+  if (v.by === 'protein' && isNum(v.value, 0.1, 500)) return { by: 'protein', value: v.value };
+  return null;
+}
+
+function parseCaps(v: unknown): Caps | null {
+  if (v === undefined) return { saltCg: SALT_SIZE_MAX_CG, satFatDg: null };
+  if (!isObj(v) || !onlyKeys(v, ['saltCg', 'satFatDg']) || !own(v, 'saltCg') || !own(v, 'satFatDg')) return null;
+  const salt = v.saltCg,
+    sat = v.satFatDg;
+  // No size is ever offered over 2.00 g salt, whatever the app sends.
+  if (!(salt === null || isInt(salt, 0, SALT_SIZE_MAX_CG))) return null;
+  if (!(sat === null || isInt(sat, 0, 5000))) return null;
+  return { saltCg: salt ?? SALT_SIZE_MAX_CG, satFatDg: sat };
+}
+
+function parseNutrient(v: unknown): NutrientFilter | null {
+  if (!isObj(v) || !onlyKeys(v, ['key', 'atLeast', 'atMost']) || !inList(v.key, NUTRIENTS)) return null;
+  const f: NutrientFilter = { key: v.key };
+  for (const k of ['atLeast', 'atMost'] as const)
+    if (own(v, k)) {
+      if (!isNum(v[k], 0, 10000)) return null;
+      f[k] = v[k] as number;
+    }
+  return f.atLeast === undefined && f.atMost === undefined ? null : f;
+}
+
+function parseFilters(v: unknown): Filters | null {
+  if (v === undefined) return {};
+  if (!isObj(v) || !onlyKeys(v, FILTER_KEYS)) return null;
+  const f: Filters = {};
+  if (own(v, 'meal')) {
+    if (!inList(v.meal, MEALS)) return null;
+    f.meal = v.meal;
+  }
+  if (own(v, 'readyIn')) {
+    if (!(READY_IN as readonly unknown[]).includes(v.readyIn)) return null;
+    f.readyIn = v.readyIn as number;
+  }
+  if (own(v, 'equipment')) {
+    if (!inList(v.equipment, Object.keys(EQUIPMENT_ALLOWED) as (keyof typeof EQUIPMENT_ALLOWED)[])) return null;
+    f.equipment = v.equipment;
+  }
+  if (own(v, 'keeps')) {
+    if (!setOf(v.keeps, ['freezes', 'packed-lunch'] as const)) return null;
+    f.keeps = v.keeps;
+  }
+  if (own(v, 'nutrients')) {
+    if (!Array.isArray(v.nutrients) || v.nutrients.length > NUTRIENTS.length) return null;
+    const list = v.nutrients.map(parseNutrient);
+    if (list.some((n) => n === null)) return null;
+    f.nutrients = list as NutrientFilter[];
+  }
+  return f;
+}
+
+/** The search body, checked field by field: anything unknown or out of range is refused. */
+export function parseSearch(v: unknown): Search | null {
+  if (!isObj(v) || !onlyKeys(v, SEARCH_KEYS)) return null;
+  if (!inList(v.diet, DIETS) || !setOf(v.allergens, ALLERGENS)) return null;
+  let q = '';
+  if (own(v, 'q')) {
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+    if (typeof v.q !== 'string' || v.q.length > Q_MAX || /[\u0000-\u001f\u007f]/.test(v.q)) return null;
+    q = v.q.trim();
+  }
+  const aim = parseAim(v.aim),
+    caps = parseCaps(v.caps),
+    filters = parseFilters(v.filters);
+  if (!aim || !caps || !filters) return null;
+  if (own(v, 'lowerSatFat') && typeof v.lowerSatFat !== 'boolean') return null;
+  const m = v.moderateDg;
+  if (!(m === undefined || m === null || isInt(m, 1, 5000))) return null;
+  return {
+    diet: v.diet,
+    allergens: v.allergens,
+    q,
+    aim,
+    caps,
+    lowerSatFat: v.lowerSatFat === true,
+    moderateDg: typeof m === 'number' ? m : null,
+    filters,
+  };
+}
+
+/** The text for LIKE, with its wildcards (and the escape character itself) taken as letters. */
+export const likeText = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+const LIVE = 'JOIN recipe_live l ON l.one = 1 AND r.import_id = l.import_id';
+
+async function liveId(db: Db): Promise<string | null> {
+  return (
+    (await db.prepare('SELECT import_id FROM recipe_live WHERE one = 1').bind().first<{ import_id: string | null }>())
+      ?.import_id ?? null
+  );
+}
+
+function parse<T>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** What one recipe in the list carries: enough for the row, for your portion. The page is fetched apart. */
+function listRow(row: RecipeRow, p: Picked, unknown: boolean, overModerate: boolean) {
+  const s = p.size;
+  return {
+    code: row.code,
+    name: row.name,
+    meal: row.meal,
+    diet: row.diet,
+    minutes: row.minutes,
+    overnight: row.overnight,
+    allergens: row.allergens,
+    equipment: row.equipment,
+    keeps: row.keeps,
+    cost_band: row.cost_band,
+    portions: row.portions,
+    fixed: row.fixed,
+    pct: s.pct,
+    kcal: s.kcal,
+    protein: s.protein,
+    salt_cg: s.salt_most_cg,
+    reason: p.reason,
+    sat_fat_unknown: p.satFatUnknown,
+    figure_unknown: unknown,
+    over_moderate: overModerate,
+  };
+}
+
+async function search(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
+  if (overLimit(user, 'recipes')) return refuse(429, 'too many requests', 'rate limit');
+  const body = await readBody(request, SEARCH_MAX_BYTES);
+  if (body.tooBig) return refuse(413, 'too large', 'too large');
+  const s = parseSearch(body.value);
+  if (!s) return refuse(400, 'bad search', 'bad search');
+  await ensureRecipeTables(db);
+
+  const left_out = { diet: 0, allergens: 0, caps: 0, filters: 0 };
+  // The meal, the name, and (with Moderate protein) no snacks narrow what is looked at: what they leave out was never
+  // in this list, so it isn't counted.
+  const where: string[] = [],
+    values: unknown[] = [];
+  if (s.filters.meal) {
+    where.push('r.meal = ?');
+    values.push(s.filters.meal);
+  }
+  if (s.moderateDg !== null) where.push("r.meal <> 'snack'");
+  if (s.q) {
+    where.push("r.name LIKE ? ESCAPE '\\'");
+    values.push(likeText(s.q));
+  }
+  const { results } = await db
+    .prepare(
+      `SELECT r.import_id, r.code, r.summary FROM recipes r ${LIVE}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`,
+    )
+    .bind(...values)
+    .all<{ import_id: string; code: string; summary: string }>();
+  const importId = results[0]?.import_id ?? (await liveId(db));
+  if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
+
+  const rowFilters: Filters = { ...s.filters, meal: undefined };
+  const rows = new Map<string, RecipeRow>();
+  for (const r of results) {
+    const row = parse<RecipeRow>(r.summary);
+    if (!row) continue;
+    if (!DIET_ALLOWS[s.diet].includes(row.diet)) left_out.diet++;
+    else if (!dietAllows(row, s.diet, s.allergens)) left_out.allergens++;
+    else if (!rowMatches(row, rowFilters)) left_out.filters++;
+    else rows.set(r.code, row);
+  }
+
+  // Only the sizes of what is left, from the same import.
+  const codes = [...rows.keys()],
+    sizes = new Map<string, Sizes>();
+  for (let i = 0; i < codes.length; i += CHUNK) {
+    const part = codes.slice(i, i + CHUNK);
+    const got = await db
+      .prepare(`SELECT code, sizes FROM recipes WHERE import_id = ? AND code IN (${part.map(() => '?').join(', ')})`)
+      .bind(importId, ...part)
+      .all<{ code: string; sizes: string }>();
+    for (const r of got.results) {
+      const sz = parse<Omit<Sizes, 'evaluated'>>(r.sizes);
+      if (sz) sizes.set(r.code, { ...sz, evaluated: [] });
+    }
+  }
+
+  const sw: FoodSwitches = { lowerSatFat: s.lowerSatFat, lessSalt: false, moderateProtein: s.moderateDg !== null };
+  const items: { row: RecipeRow; picked: Picked; unknown: boolean }[] = [];
+  for (const [code, row] of rows) {
+    const sz = sizes.get(code);
+    if (!sz) continue;
+    let picked: Picked | null;
+    try {
+      picked = s.moderateDg !== null ? pickModerate(sz, s.moderateDg, s.caps) : pickSize(sz, s.aim, s.caps);
+    } catch {
+      // A size without the figure the aim is in: the recipe as written, within the caps.
+      picked = pickSize(sz, { by: 'none' }, s.caps);
+    }
+    if (!picked) {
+      left_out.caps++;
+      continue;
+    }
+    const v = sizeMatches(picked.size, s.filters.nutrients);
+    if (v === 'no') {
+      left_out.filters++;
+      continue;
+    }
+    items.push({ row, picked, unknown: v === 'unknown' });
+  }
+  const ranked = rank(items, s.aim, sw, s.moderateDg);
+  const out = ranked
+    .slice(0, SEARCH_ROWS)
+    .map((x) =>
+      listRow(x.row, x.picked, x.unknown, s.moderateDg !== null && overModerateShare(x.picked, s.moderateDg)),
+    );
+  return { res: json(200, { live: true, import_id: importId, rows: out, matched: items.length, left_out }) };
+}
+
+async function status(db: Db, user: string): Promise<ApiResult> {
+  if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  await ensureRecipeTables(db);
+  const id = await liveId(db);
+  return { res: json(200, { live: id !== null, import_id: id }) };
+}
+
+async function one(db: Db, user: string, code: string): Promise<ApiResult> {
+  if (code.length > CODE_MAX || cleanId(code) === null) return refuse(404, 'not found', 'not found');
+  if (overLimit(user, 'recipes')) return refuse(429, 'too many requests', 'rate limit');
+  await ensureRecipeTables(db);
+  const r = await db
+    .prepare(`SELECT r.import_id, r.body, r.sizes FROM recipes r ${LIVE} WHERE r.code = ?`)
+    .bind(code)
+    .first<{ import_id: string; body: string; sizes: string }>();
+  const body = r && parse<unknown>(r.body),
+    sizes = r && parse<unknown>(r.sizes);
+  if (!r || !body || !sizes) return refuse(404, 'not found', 'not found');
+  return { res: json(200, { import_id: r.import_id, code, body, sizes }) };
+}
+
+export async function handleRecipes(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const path = url.pathname,
+    method = request.method;
+  if (path === '/api/recipes/status' && method === 'GET') return status(db, user);
+  if (path === '/api/recipes/search' && method === 'POST') return search(request, db, url, user);
+  const code = /^\/api\/recipes\/([^/]+)$/.exec(path)?.[1];
+  if (code !== undefined && code !== 'status' && code !== 'search' && method === 'GET') return one(db, user, code);
+  return refuse(404, 'not found', 'not found');
+}
