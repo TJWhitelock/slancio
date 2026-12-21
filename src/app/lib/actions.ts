@@ -3,6 +3,9 @@
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
 import { saveHealth, type Switches } from './health.ts';
 import * as HW from './healthwords.ts';
+import * as fp from './foodprefs.ts';
+import type { FoodSwitch } from '../../shared/model/foodprefs.ts';
+import type { EatingTimes } from '../../shared/recipes/rules.ts';
 import type { Health } from '../../shared/model/healthanswers.ts';
 import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
@@ -947,6 +950,17 @@ export const dismissCard = (k: string): void => body.dismissCard(k, today());
 /* ----- settings and editors ----- */
 /** A number target. A weekly one raised mid-week counts from next week (this week keeps the lowest it had): it says
  *  so. */
+/** Meal preferences: one of the three switches (21 Dec). Moderate protein switched on also sets the protein target to
+ *  0.8 g per kg from today when a weight is known, said with Undo (which puts back the switch and the target). */
+export function setFoodSwitch(k: FoodSwitch, on: boolean): void {
+  const back = snapshot(['cfg']),
+    r = fp.setFoodSwitch(k, on);
+  if (r.protein === null) return;
+  plan.setNumSetting('protein', String(r.protein), { lowOk: true });
+  toast(`Protein target: ${r.protein} g a day`, guarded(back, ['cfg']));
+}
+/** Meal preferences: how many times a day (3 or 4). */
+export const setEatingTimes = (t: EatingTimes): void => fp.setEatingTimes(t);
 export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean } = {}): void {
   // Phase L5: with several study plans, each has its own target (L5 r1 #3); with none, there is nothing to set.
   if (!plan.setNumSetting(k, raw, o)) {
@@ -957,8 +971,11 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
     );
     return;
   }
-  const v = cfg().settings[k];
-  if (WEEKLY.has(k) && lowestThisWeek(k) < v) toast(`From next week: ${NUM_WORDS[k]?.(v) ?? v}`);
+  const v = cfg().settings[k],
+    max = k === 'protein' ? fp.proteinMaxNow() : null;
+  // Moderate protein (21 Dec): a typed target over 1.3 g per kg is held there, and says so.
+  if (max !== null && v === max && (num(raw) ?? 0) > max) toast(`${v} g a day: the most with Moderate protein on`);
+  else if (WEEKLY.has(k) && lowestThisWeek(k) < v) toast(`From next week: ${NUM_WORDS[k]?.(v) ?? v}`);
 }
 /** Settings → Nutrition → Work my targets out again (17 Dec): the calculator's targets, set together (its own answer
  *  needs no "Use anyway?"), and its answers kept or cleared, with Undo. */

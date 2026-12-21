@@ -251,16 +251,17 @@ describe('Q7: legs the day after a match get the soft note a long run gets (neve
 
 describe('older apps: the sport is carried when a save from before it drops it', () => {
   it('a format of its own', () => {
-    expect(FMT).toBe(25);
+    expect(FMT).toBe(26);
     expect(unknownTo('cfg', 23)).toEqual([
       'homeKit',
       'homeDbMax',
       'physio',
+      'foodPrefs',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
     ]);
-    expect(unknownTo('cfg', 24)).toEqual(['physio']);
+    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs']);
   });
   const stored = (): Record<string, unknown> => {
     const c = defaultCfg();

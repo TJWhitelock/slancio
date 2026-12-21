@@ -246,8 +246,8 @@ describe('filters', () => {
     expect(rowMatches(row({ minutes: 5, overnight: true }), {})).toBe(true);
   });
 
-  it('Microwave only and No-cook both allow a kettle', () => {
-    expect(EQUIPMENT_ALLOWED).toEqual({ 'microwave-only': ['microwave', 'kettle'], 'no-cook': ['kettle'] });
+  it('Microwave only and No-cook both allow a kettle; No-cook a blender too, so shakes count', () => {
+    expect(EQUIPMENT_ALLOWED).toEqual({ 'microwave-only': ['microwave', 'kettle'], 'no-cook': ['kettle', 'blender'] });
     const eq = (equipment: RecipeRow['equipment']) => [
       rowMatches(row({ equipment }), { equipment: 'microwave-only' }),
       rowMatches(row({ equipment }), { equipment: 'no-cook' }),
@@ -258,7 +258,9 @@ describe('filters', () => {
     expect(eq([])).toEqual([true, true]);
     expect(eq(['hob'])).toEqual([false, false]);
     expect(eq(['microwave', 'toaster'])).toEqual([false, false]);
-    expect(eq(['blender'])).toEqual([false, false]);
+    expect(eq(['blender'])).toEqual([false, true]);
+    expect(eq(['blender', 'kettle'])).toEqual([false, true]);
+    expect(eq(['blender', 'microwave'])).toEqual([false, false]);
   });
 
   it('Keeps: Freezes and Packed lunch', () => {

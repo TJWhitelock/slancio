@@ -20,6 +20,7 @@ import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanHealth } from './healthanswers.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
+import { cleanFoodPrefs } from './foodprefs.ts';
 import {
   type CalcAnswers,
   NUM_SETTINGS,
@@ -373,6 +374,10 @@ export function cleanCfg(raw: unknown): Cfg {
   const health = cleanHealth(s.health);
   if (health) st.health = health;
   else delete st.health;
+  // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
+  const foodPrefs = cleanFoodPrefs(s.foodPrefs);
+  if (foodPrefs) st.foodPrefs = foodPrefs;
+  else delete st.foodPrefs;
   // Festive mode (15 Dec): on or off, or nothing (the default).
   if (typeof s.festive === 'boolean') st.festive = s.festive;
   // Hide numbers (17 Dec): on, or nothing.

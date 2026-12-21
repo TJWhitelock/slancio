@@ -25,7 +25,7 @@ export const SWITCH_WORDS = {
   moderateProtein: {
     label: 'Moderate protein',
     detail:
-      'Puts recipes nearest a moderate share of protein first (0.8 g per kg of body weight a day) and leaves out snacks.',
+      'Sets your protein target to 0.8 g per kg of body weight a day, never above 1.3 g, and puts recipes nearest that share first. Snacks are left out.',
   },
 } as const;
 
@@ -40,12 +40,53 @@ export const FILTER_WORDS = {
   equipment: 'Equipment',
   microwaveOnly: 'Microwave only',
   noCook: 'No-cook',
-  kettleNote: 'A kettle is fine for both.',
+  kettleNote: 'A kettle is fine for both, and a blender for No-cook.',
   keeps: 'Keeps',
   freezes: 'Freezes',
   packedLunch: 'Packed lunch',
   always: 'Your diet and allergies always apply.',
 } as const;
+
+/** The Recipes list (P4): its search, the line over the rows, the notes under them, and its states. */
+export const LIST_WORDS = {
+  title: 'Recipes',
+  search: 'Search recipes',
+  filters: (n: number): string => `Filters · ${n}`,
+  sized: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'} · sized for you`,
+  footer: (meal: string): string => `Figures are for your ${meal} portion. Allergens: check each recipe.`,
+  footerAsWritten: 'Figures are for one portion as written. Allergens: check each recipe.',
+  notKnown: (figure: string): string => `${figure} not known`,
+  notKnownNote:
+    'Not known: an ingredient has no UK food data for that figure. It is left out of a filter on that figure.',
+  loading: 'Loading recipes…',
+  offline: 'Couldn’t load recipes. Check your connection.',
+  error: 'Couldn’t load recipes right now.',
+  tryAgain: 'Try again',
+  none: 'No recipes match.',
+  clear: 'Clear filters',
+  notYet: 'No recipes yet.',
+  dietMost: (out: number, total: number): string => `Your diet and allergies leave out ${out} of ${total} recipes.`,
+  left: (n: number): string => `${n} ${n === 1 ? 'is' : 'are'} left before filters.`,
+  mealPrefs: 'Meal preferences',
+  always: 'Diet and allergies: always on',
+  changeThem: 'Change them in Meal preferences.',
+  forPortion: (meal: string): string => `For your ${meal} portion`,
+  forAsWritten: 'For one portion, as written',
+  any: 'Any',
+  show: (n: number): string => `Show ${n}`,
+  times: 'How many times a day do you like to eat?',
+  timesNote: '3: breakfast, lunch and dinner. 4: a snack too. Recipes are sized to each meal’s share of the day.',
+} as const;
+
+/** A nutrient's name in the Filters sheet and in "… not known". */
+export const NUTRIENT_WORDS: Record<'kcal' | 'protein' | 'carbohydrate' | 'fat' | 'fibre' | 'salt', string> = {
+  kcal: 'Calories',
+  protein: 'Protein',
+  carbohydrate: 'Carbs',
+  fat: 'Fat',
+  fibre: 'Fibre',
+  salt: 'Salt',
+};
 
 export const MEAL_WORDS: Record<Meal, string> = {
   breakfast: 'breakfast',

@@ -7,6 +7,7 @@
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { applyTraining, calcHealth, gatesNow, kcalRuleNow, noLossFor, saveHealth, type Switches } from './health.ts';
 import type { Health } from '../../shared/model/healthanswers.ts';
+import { moderateOn } from './foodprefs.ts';
 import { fmtDist, kmFrom, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
@@ -1843,6 +1844,8 @@ export function calcResult(d: DietDraft): Suggested | null {
     lifts: liftsNow(),
     // Health answers (20 Dec): calories added to maintenance and the floors, and no "Lose fat" while held.
     ...calcHealth(),
+    // Moderate protein (Meal preferences, 21 Dec): protein at 0.8 g per kg.
+    moderate: moderateOn(),
   });
 }
 /** Health answers (20 Dec, Mockup 4): what the Nutrition step leaves out. Eating, now: calories and weigh-ins (off and

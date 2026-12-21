@@ -214,10 +214,11 @@ export interface Filters {
 }
 export const READY_IN = [15, 20, 30, 45, 60] as const;
 
-/** What each Equipment filter allows. A kettle is allowed in both (owner, 21 Dec 2026). */
+/** What each Equipment filter allows. A kettle is allowed in both, and No-cook allows a blender, so shakes count as
+ *  no-cook (owner, 21 Dec 2026). */
 export const EQUIPMENT_ALLOWED: Record<EquipmentFilter, readonly Equipment[]> = {
   'microwave-only': ['microwave', 'kettle'],
-  'no-cook': ['kettle'],
+  'no-cook': ['kettle', 'blender'],
 };
 const KEEPS_MAP: Record<KeepsFilter, RecipeRow['keeps'][number]> = { freezes: 'freezes', 'packed-lunch': 'packs' };
 /** The recipe diets each Meal preferences diet allows. */
