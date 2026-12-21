@@ -1771,6 +1771,16 @@ export function ownDays(days: readonly OwnDay[], n: number): OwnDay[] {
     };
   });
 }
+/** Race plans 6a: re-running set-up keeps a goal plan in place ("Train for something"): its runs come from the goal,
+ *  and the sessions set up here are its other sessions. */
+const keepGoal = (cur: CardioPlan | null, p: CardioPlan): CardioPlan =>
+  cur?.goal && !p.goal ? { ...p, own: true, goal: cur.goal, fixed: p.fixed.filter((x) => x.act !== 'run') } : p;
+/** Set-up's suggested week is the plan as it is, so nothing is saved (no history entry, review 17 Dec): with a goal
+ *  plan in place, as the goal keeps it (keepGoal; review: it is own then, so an unchanged re-run wrote it again). */
+export function sameSuggested(cur: CardioPlan | null, want: CardioPlan | null): boolean {
+  if (!want || !cur || (cur.own && !cur.goal)) return false;
+  return JSON.stringify(cleanCardio(keepGoal(cur, want))) === JSON.stringify(cleanCardio(cur));
+}
 function saveExercise(d: ExDraft): Outcome {
   const base = answersNow(),
     tr = trainerOf(d),
@@ -1827,12 +1837,8 @@ function saveExercise(d: ExDraft): Outcome {
       JSON.stringify(cur.fixed) === JSON.stringify(ownList) &&
       (cur.runAns ?? null) === (d.cardioRun ?? null) &&
       sameExtra(cur)
-    : !!want && !!cur && !cur.own && JSON.stringify(cleanCardio(want)) === JSON.stringify(cleanCardio(cur));
+    : sameSuggested(cur, want);
   const from = cur ?? defaultCardio(t);
-  // Race plans 6a: re-running set-up keeps a goal plan in place ("Train for something"): its runs come from the goal,
-  // and the sessions set up here are its other sessions.
-  const keepGoal = (p: CardioPlan): CardioPlan =>
-    cur?.goal && !p.goal ? { ...p, own: true, goal: cur.goal, fixed: p.fixed.filter((x) => x.act !== 'run') } : p;
   const c = same
     ? null
     : ownList
@@ -1848,7 +1854,7 @@ function saveExercise(d: ExDraft): Outcome {
         )
       : want
         ? // The long session is never shorter than a usual one.
-          exCh.saveCardio(keepGoal(want), t)
+          exCh.saveCardio(keepGoal(cur, want), t)
         : cur
           ? exCh.saveCardio(null, t)
           : null;
