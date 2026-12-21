@@ -44,7 +44,7 @@ async function firstRun(page: Page, name: string, off: string[] = []): Promise<v
  *  or one of the others). `check` runs on each page before its answer. */
 async function gymPages(
   page: Page,
-  o: { where?: string; level?: string; aim?: string; n?: string; split?: string | RegExp } = {},
+  o: { where?: string; level?: string; aim?: string; sport?: string; n?: string; split?: string | RegExp } = {},
   check: (where: string) => Promise<void> = async () => {},
 ): Promise<void> {
   const steps: [string, string][] = [
@@ -57,8 +57,13 @@ async function gymPages(
   for (const [q, a] of steps) {
     await expect(page.locator('#fl-q')).toHaveText(q);
     await check(q);
-    // By how its name starts: an answer can carry a line under it (Help my running).
+    // By how its name starts: an answer can carry a line under it (a sport).
     await pickOption(page, q, new RegExp(`^${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    // Help with a sport (21 Dec): "Which sport?" opens on the same page; Running moves on.
+    if (q === 'What’s your aim?' && a === 'Help with a sport') {
+      await check('Which sport?');
+      await pickOption(page, 'Which sport?', new RegExp(`^${o.sport ?? 'Running'}`));
+    }
   }
   await expect(page.locator('#fl-q')).toHaveText('Your workouts');
   await check('Your workouts');
@@ -612,7 +617,7 @@ test('at 320px with large text: the day letters are 44px and wrap, and no row pu
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await gymPages(
     page,
-    { level: 'Back after 3 months or more', aim: 'Help my running', n: '4', split: /^Upper\/lower/ },
+    { level: 'Back after 3 months or more', aim: 'Help with a sport', n: '4', split: /^Upper\/lower/ },
     narrow,
   );
   for (const g of ['Gym days', 'Days you can train']) {
@@ -754,15 +759,20 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
     page.getByRole('group', { name: 'How much lifting have you done?' }).getByRole('button', { name: 'Some' }),
   ).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // Help my running (19 Dec): a fourth aim, saying what it sets; the split names the heavier lifts.
+  // Help with a sport (21 Dec; Help my running, 19 Dec): a fourth aim, then which sport, each saying what it sets; the
+  // split names the heavier lifts.
   const aims = page.getByRole('group', { name: 'What’s your aim?' });
   await expect(aims.getByRole('button')).toHaveText([
     'Get stronger',
     'Build muscle',
     'General fitness',
-    /^Help my running\s*General fitness reps, heavier sets on one or two leg lifts$/,
+    'Help with a sport',
   ]);
-  await pickOption(page, 'What’s your aim?', /^Help my running/);
+  await pickOption(page, 'What’s your aim?', 'Help with a sport');
+  await expect(page.getByRole('group', { name: 'Which sport?' }).getByRole('button').first()).toHaveText(
+    /^Running\s*General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise$/,
+  );
+  await pickOption(page, 'Which sport?', /^Running/);
   await pickOption(page, 'How many workouts a week?', '4');
   await page.getByRole('button', { name: 'See the workouts' }).click();
   const sheet = page.locator('#sheet');
