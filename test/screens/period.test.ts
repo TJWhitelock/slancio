@@ -3,7 +3,6 @@
 // one switch (offered when Sex is Female), and "Remove period days" with Undo. Made-up people only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import * as files from '../../src/app/lib/changes/files.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { cycleNow, cycleStarts, lastCycleWeight, periodOffered, periodOn } from '../../src/app/lib/period.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -100,14 +99,5 @@ describe('marking and removing', () => {
     expect(cycleStarts(T)).toEqual(['2026-11-18', T]);
     expect(cfg().settings.show.period).toBe(false);
     expect(A.anyPeriodDays()).toBe(true);
-  });
-  it('never sends the period switch in a profile file made for someone else (review)', () => {
-    useDocs({}, (c) => {
-      c.settings.show.period = true;
-    });
-    const prof = JSON.parse(files.profileText(T)) as {
-      docs: { cfg: { data: { settings: { show: { period?: boolean } } } } };
-    };
-    expect(prof.docs.cfg.data.settings.show.period).toBe(false);
   });
 });

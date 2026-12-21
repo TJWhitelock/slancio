@@ -3,7 +3,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import * as files from '../../src/app/lib/changes/files.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { festiveLine, festiveMonth, festiveOn } from '../../src/app/festive/festive.ts';
 import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
@@ -61,14 +60,12 @@ describe('stored', () => {
         false,
       );
   });
-  it('is kept over an older app’s save (format 12 and below), and is never in a profile file', () => {
+  it('is kept over an older app’s save (format 12 and below)', () => {
     A.setFestive(false);
     const stored = cfg(),
       old = JSON.parse(JSON.stringify(stored)) as Cfg;
     delete old.settings.festive;
     expect(cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 12)) as Cfg).settings.festive).toBe(false);
-    const prof = JSON.parse(files.profileText('2026-12-15')) as { docs: { cfg: { data: Cfg } } };
-    expect('festive' in prof.docs.cfg.data.settings).toBe(false);
   });
 });
 
@@ -81,17 +78,5 @@ describe('one removable block, no motion', () => {
     for (const rule of css.split('}').filter((r) => r.trim() && !r.trim().startsWith('/*')))
       expect(rule.replace(/\/\*[\s\S]*?\*\//g, '').trim()).toMatch(/^\[data-season="festive"\]|^@media/);
     expect(css).not.toMatch(/data:image/);
-  });
-});
-
-describe('making a profile file', () => {
-  it('changes nothing in the plan in use (the file gets its own copy)', () => {
-    useDocs({}, (c) => {
-      c.settings.name = 'Sam';
-      c.settings.sex = 'female';
-      c.settings.festive = false;
-    });
-    files.profileText('2026-12-15');
-    expect([cfg().settings.name, cfg().settings.sex, cfg().settings.festive]).toEqual(['Sam', 'female', false]);
   });
 });

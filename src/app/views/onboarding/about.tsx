@@ -489,7 +489,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           ) : (
             <p className="m0 small">
               {paused
-                ? 'Friends is paused while your deleted data is kept.'
+                ? 'Friends is paused while your deleted data is removed.'
                 : 'Choose a username when you’re back online.'}
             </p>
           )}

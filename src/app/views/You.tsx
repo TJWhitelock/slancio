@@ -29,7 +29,6 @@ import { RadioGrid, RowBtn, RowLink } from '../components/ui.tsx';
 import { Activity, BarChart, Camera } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
-import { KeptCard } from '../components/KeptCard.tsx';
 import { adventMeta, goodWeeksNow, useBank, weeksText } from './Logbook.tsx';
 import { setYouChooser, YOU_VIEWS } from '../lib/subtabs.ts';
 import { seasonalOn } from '../lib/rewards.ts';
@@ -525,7 +524,6 @@ export function YouTab(): ReactNode {
   return (
     <>
       <Profile />
-      <KeptCard at="you" />
       <YouTabs />
       <div className="youpanel" id="you-panel" role="tabpanel" aria-labelledby={tabId(ui.you)}>
         {ui.you === 'activity' ? (

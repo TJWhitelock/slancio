@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest';
 import { ageFrom, bornText, bornYears } from '../../src/app/lib/born.ts';
 import { setBorn } from '../../src/app/lib/changes/plan.ts';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { keptOf } from '../../src/app/lib/setup.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
@@ -115,22 +114,6 @@ describe('the calculator', () => {
 });
 
 describe('privacy and the kept answers', () => {
-  it('a profile file made for someone else carries no birth date, and loading one never replaces yours', () => {
-    useDocs({}, (c) => {
-      c.settings.born = '1996-03';
-      c.settings.calc = { born: 1996, height: 165, weight: 62, day: 'sit', sessions: 1, aim: 'keep' };
-    });
-    const file = profileText('2026-12-17');
-    expect(file).not.toContain('1996-03');
-    expect(JSON.parse(file).docs.cfg.data.settings.calc).toBeUndefined();
-    useDocs({}, (c) => {
-      c.settings.born = '1988-11';
-    });
-    const other = JSON.parse(file);
-    other.docs.cfg.data.settings.born = '2001-01';
-    expect(restoreFrom(JSON.stringify(other), '2026-12-17').ok).toBe(true);
-    expect(cfg().settings.born).toBe('1988-11');
-  });
   it('the kept year comes from the month and year of birth, never one out', () => {
     const b = {
       sex: 'female' as const,

@@ -1,8 +1,8 @@
 // Phase 12, quick fixes on screen: a swipe changes subtab, never the day (15 Dec; it was the day strip's), full-size
-// week arrows, no popup over a new plan, the streak explained, a quiet profile-file link on the welcome screen, and
+// week arrows, no popup over a new plan, the streak explained, a quiet welcome screen, and
 // missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { goTab, firstRun } from './shell.ts';
 
 const USER = 'quick@example.com';
@@ -12,20 +12,14 @@ async function open(
   baseURL: string,
   user = USER,
   mobile = false,
-  tweak?: Parameters<typeof fixtureProfile>[1],
+  tweak?: Parameters<typeof fixturePlan>[1],
 ): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: mobile, isMobile: mobile });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan(undefined, tweak));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(undefined, tweak));
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 /** A quick horizontal swipe starting on an element. */
@@ -59,11 +53,6 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   const page = await ctx.newPage();
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible({ timeout: 15000 });
-  // The profile file is a quiet text button, not a second big button: no ground behind it.
-  const link = page.getByRole('button', { name: 'I was sent a profile file' });
-  await expect(link).toBeVisible();
-  expect(await link.evaluate((el) => el.classList.contains('text'))).toBe(true);
-  expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   // Who can see what, and the admin access, are in "How your data is handled" (first-run review, 14 Dec).
   await page.getByRole('button', { name: 'How your data is handled' }).click();
   await expect(page.locator('#sheet').getByText(/admin access/)).toBeVisible();
@@ -195,15 +184,9 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
   });
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await goTab(page, 'Exercise');
   const start = page.locator('#app').getByRole('button', { name: 'Start workout' }),
     resume = page.locator('#app').getByRole('button', { name: 'Resume workout' }),

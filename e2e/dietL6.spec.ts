@@ -3,7 +3,7 @@
 // works, no idea rows), "What's in it" ticks on an own meal at 320px, and a pinned favourite changed from Meal
 // preferences, with the focus where it should be after sheets and Undo. Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureBackup } from './fixture.ts';
+import { fixtureLogs, seed } from './fixture.ts';
 import { lastWeek, openSettings, toTab } from './shell.ts';
 
 /** Last week's Wednesday at noon (lastWeek in shell.ts: the page is never ahead of the server). */
@@ -25,15 +25,9 @@ async function open(
   const page = await ctx.newPage();
   const at = wednesday();
   await page.clock.install({ time: at });
+  await seed(page, fixtureLogs(iso(at), food));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.tap();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(iso(at), food));
-    await page.getByRole('button', { name: 'Import and start' }).tap();
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const app = (page: Page) => page.locator('#app');

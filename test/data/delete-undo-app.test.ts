@@ -1,6 +1,6 @@
-// Delete with a 7-day undo, in the app: deleting keeps you signed in and starts set-up again (the page reloads with
-// this phone's copy gone), Restore and "Delete for good now", and a phone whose copy is from before a delete or
-// restore elsewhere drops it, unsaved changes included, and reloads. Storage and the server are fakes in memory.
+// Delete all my data, in the app: it erases at once and can't be undone (owner, 21 Dec); deleting keeps you signed in
+// and starts set-up again (the page reloads with this phone's copy gone), and a phone whose copy is from before a
+// delete elsewhere drops it, unsaved changes included, and reloads. Storage and the server are fakes in memory.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 
@@ -33,7 +33,7 @@ const ok =
   () =>
     Response.json(body, { status });
 const ALEX = 'alex@example.com';
-/** Alex's account name after a delete or restore: the same email, with the case of a letter changed (the worker
+/** Alex's account name after a delete: the same email, with the case of a letter changed (the worker
  *  changes letters from the end, gen.ts; any change of case is the same to the app). */
 const NEXT = 'alEx@example.com';
 const cfg = { t: 100, data: { ...defaultCfg(), settings: { ...defaultCfg().settings, goal: 'old plan' } } };
@@ -132,9 +132,7 @@ describe('deleting all data', () => {
   });
 
   it('keeps you signed in: clears this phone, takes the new account name and reloads into set-up', async () => {
-    const { sync, docs, calls } = await signedIn([
-      ok({ ok: true, deleted: 2, user: NEXT, restore: { until: Date.now() + 7 * 86_400_000 } }),
-    ]);
+    const { sync, docs, calls } = await signedIn([ok({ ok: true, deleted: 2, user: NEXT })]);
     expect(await sync.deleteAccountData()).toBe(true);
     expect(calls[1]).toMatchObject({ method: 'DELETE', path: '/api/docs' });
     expect(calls[1]?.headers['X-Slancio-Account']).toBe(ALEX);
@@ -146,17 +144,8 @@ describe('deleting all data', () => {
     expect(ls.getItem('plantracker:cfg')).toBeNull();
     expect(ls.getItem('plantracker:m-2026-11')).toBeNull();
   });
-  it('"Delete for good now" asks the server to erase it at once', async () => {
-    const { sync, calls } = await signedIn([ok({ ok: true, deleted: 2, user: NEXT })]);
-    expect(await sync.deleteAccountData(true)).toBe(true);
-    expect(calls[1]).toMatchObject({ method: 'DELETE', path: '/api/docs?forever=1' });
-    expect(location.reload).toHaveBeenCalled();
-  });
-  it('sends unsaved changes first, so Restore brings them back too', async () => {
-    const { sync, docs, calls } = await signedIn([
-      ok({ ok: true, t: 200 }),
-      ok({ ok: true, deleted: 2, user: NEXT, restore: { until: Date.now() + 1000 } }),
-    ]);
+  it('sends unsaved changes first, so nothing waiting is left on the phone', async () => {
+    const { sync, docs, calls } = await signedIn([ok({ ok: true, t: 200 }), ok({ ok: true, deleted: 2, user: NEXT })]);
     log(docs, '2026-11-21', 12);
     expect(await sync.deleteAccountData()).toBe(true);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
@@ -175,43 +164,37 @@ describe('deleting all data', () => {
     expect(docs.hasPlan()).toBe(true);
     expect(location.reload).not.toHaveBeenCalled();
   });
-  it.each([
-    ['Delete', 'deleteAccountData', 'DELETE /api/docs'],
-    ['Restore', 'restoreKept', 'POST /api/kept/restore'],
-    ['"Delete for good now" on the card', 'eraseKept', 'DELETE /api/kept'],
-  ] as const)('%s tapped while a save is on its way waits for it to land, then goes ahead', async (_, fn, then) => {
-    let land: (r: Response) => void = () => {};
-    const saving = new Promise<Response>((r) => (land = r));
-    const answers: (() => Response | Promise<Response>)[] = [
-      () =>
-        Response.json({ user: ALEX, docs: { cfg, 'm-2026-11': month }, restore: { until: Date.now() + 86_400_000 } }),
-      () => saving,
-      () => Response.json({ ok: true, deleted: 2, user: NEXT }),
-    ];
-    const calls: string[] = [];
-    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-      calls.push(`${init.method ?? 'GET'} ${path}`);
-      const a = answers.shift();
-      if (!a) throw new Error(`no answer left for ${init.method} ${path}`);
-      return a();
-    });
-    const { sync, docs } = await load();
-    await sync.pull();
-    log(docs, '2026-11-21', 12);
-    vi.advanceTimersByTime(1300); // the save starts a moment after the change
-    expect(calls).toEqual(['GET /api/docs', 'PUT /api/docs/m-2026-11']);
-    const r = sync[fn]();
-    setTimeout(() => land(Response.json({ ok: true, t: 200 })), 0);
-    vi.advanceTimersByTime(10);
-    expect(await r).toBe(true);
-    // (Delete then asks /api/forget apart, hotfix 14 Dec.)
-    expect(calls.slice(0, 3)).toEqual(['GET /api/docs', 'PUT /api/docs/m-2026-11', then]);
-  });
-  it.each([
-    ['Delete', 'deleteAccountData'],
-    ['Restore', 'restoreKept'],
-    ['"Delete for good now" on the card', 'eraseKept'],
-  ] as const)(
+  it.each([['Delete', 'deleteAccountData', 'DELETE /api/docs']] as const)(
+    '%s tapped while a save is on its way waits for it to land, then goes ahead',
+    async (_, fn, then) => {
+      let land: (r: Response) => void = () => {};
+      const saving = new Promise<Response>((r) => (land = r));
+      const answers: (() => Response | Promise<Response>)[] = [
+        () => Response.json({ user: ALEX, docs: { cfg, 'm-2026-11': month } }),
+        () => saving,
+        () => Response.json({ ok: true, deleted: 2, user: NEXT }),
+      ];
+      const calls: string[] = [];
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        calls.push(`${init.method ?? 'GET'} ${path}`);
+        const a = answers.shift();
+        if (!a) throw new Error(`no answer left for ${init.method} ${path}`);
+        return a();
+      });
+      const { sync, docs } = await load();
+      await sync.pull();
+      log(docs, '2026-11-21', 12);
+      vi.advanceTimersByTime(1300); // the save starts a moment after the change
+      expect(calls).toEqual(['GET /api/docs', 'PUT /api/docs/m-2026-11']);
+      const r = sync[fn]();
+      setTimeout(() => land(Response.json({ ok: true, t: 200 })), 0);
+      vi.advanceTimersByTime(10);
+      expect(await r).toBe(true);
+      // (Delete then asks /api/forget apart, hotfix 14 Dec.)
+      expect(calls.slice(0, 3)).toEqual(['GET /api/docs', 'PUT /api/docs/m-2026-11', then]);
+    },
+  );
+  it.each([['Delete', 'deleteAccountData']] as const)(
     '%s with an unsent change another device also changed (409): says so, and nothing is deleted or lost',
     async (_, fn) => {
       // The other device logged a different day of the same month first: the save is refused with its copy.
@@ -220,7 +203,7 @@ describe('deleting all data', () => {
       log(docs, '2026-11-21', 12);
       const r = await sync[fn]();
       expect(r).toMatch(/changed on another device/);
-      expect(r).toMatch(/nothing was deleted or restored/i);
+      expect(r).toMatch(/nothing was deleted\./i);
       expect(r).not.toMatch(/could not reach/i);
       // Nothing went to the account after the refused save, and the phone keeps both devices' days, still to send.
       expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/docs', 'PUT /api/docs/m-2026-11']);
@@ -231,19 +214,15 @@ describe('deleting all data', () => {
       expect(location.reload).not.toHaveBeenCalled();
     },
   );
-  it.each([
-    ['Delete', 'deleteAccountData'],
-    ['Restore', 'restoreKept'],
-    ['"Delete for good now" on the card', 'eraseKept'],
-  ] as const)(
-    '%s with an unsent change refused as from before (deleted or restored elsewhere): says so, not "could not reach"',
+  it.each([['Delete', 'deleteAccountData']] as const)(
+    '%s with an unsent change refused as from before (deleted elsewhere): says so, not "could not reach"',
     async (_, fn) => {
-      // Final review r1 N2. The account was deleted or restored on another device: this phone's save is refused.
+      // Final review r1 N2. The account was deleted on another device: this phone's save is refused.
       const { sync, docs, calls } = await signedIn([ok({ error: 'wrong account' }, 403), ok({ user: NEXT, docs: {} })]);
       log(docs, '2026-11-21', 12);
       const r = await sync[fn]();
       expect(r).toMatch(/changed on another device/);
-      expect(r).toMatch(/nothing was deleted or restored/i);
+      expect(r).toMatch(/nothing was deleted\./i);
       expect(r).not.toMatch(/could not reach/i);
       await vi.runAllTimersAsync();
       // Nothing went to the account after the refused save: the phone loads the account again instead.
@@ -263,68 +242,33 @@ describe('deleting all data', () => {
   });
 });
 
-describe('the restore offer', () => {
-  it('comes with the account, and goes when the account no longer offers it', async () => {
-    const until = Date.now() + 3 * 86_400_000;
-    fakeServer([ok({ user: NEXT, docs: {}, restore: { until } }), ok({ user: NEXT, docs: {} })]);
+describe('no restore (owner, 21 Dec)', () => {
+  it('the app has no restore or erase, and ignores a restore offer from an older server', async () => {
+    fakeServer([ok({ user: NEXT, docs: {}, restore: { until: Date.now() + 86_400_000 } })]);
     const { sync } = await load();
     await sync.pull();
-    expect(sync.kept).toEqual({ until });
-    await sync.pull();
-    expect(sync.kept).toBeNull();
+    for (const k of ['kept', 'restoreKept', 'eraseKept']) expect(k in sync, k).toBe(false);
+    expect(await import('../../src/app/lib/ui.ts').then((u) => JSON.stringify(u.ui.sheet))).toBe('null');
   });
-  it('ignores a malformed offer', async () => {
-    fakeServer([ok({ user: ALEX, docs: {}, restore: { until: 'soon' } })]);
-    const { sync } = await load();
-    await sync.pull();
-    expect(sync.kept).toBeNull();
-  });
-  it('Restore sends unsaved changes first, then puts the old data back and reloads', async () => {
-    const until = Date.now() + 86_400_000;
-    const calls = fakeServer([
-      ok({ user: NEXT, docs: { cfg: { t: 300, data: defaultCfg() } }, restore: { until } }),
-      ok({ ok: true, t: 301 }),
-      ok({ ok: true, user: 'aLex@example.com', restore: { until: Date.now() + 7 * 86_400_000 } }),
+  it('the delete sheet says plainly that it can’t be undone, with one way to delete and nothing to restore', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { fileURLToPath } = await import('node:url');
+    const m = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/account.tsx', import.meta.url))
+    )) as Record<string, () => null>;
+    const html = renderToStaticMarkup(createElement(m.DeleteAllSheet as () => null)).replace(/&#x27;/g, "'"),
+      h = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(h).toContain("This can't be undone.");
+    expect(h).not.toMatch(/7 days|restore|for good now|backup/i);
+    expect(html.match(/<button[^>]*>[^<]*Delete[^<]*<\/button>/g)).toEqual([
+      expect.stringContaining('Delete all data'),
     ]);
-    const { sync, docs } = await load();
-    await sync.pull();
-    log(docs, '2026-12-02', 4);
-    expect(await sync.restoreKept()).toBe(true);
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
-      'GET /api/docs',
-      'PUT /api/docs/m-2026-12',
-      'POST /api/kept/restore',
-    ]);
-    expect(calls[2]?.headers['X-Slancio-Account']).toBe(NEXT);
-    expect(sync.account).toBe('aLex@example.com');
-    expect(docs.hasPlan()).toBe(false); // this phone's copy goes; the reload loads the restored data
-    expect(location.reload).toHaveBeenCalled();
-  });
-  it('Restore says so when the kept data has run out, and stops offering it', async () => {
-    fakeServer([
-      ok({ user: NEXT, docs: {}, restore: { until: Date.now() + 1000 } }),
-      ok({ error: 'nothing to restore' }, 404),
-    ]);
-    const { sync } = await load();
-    await sync.pull();
-    const r = await sync.restoreKept();
-    expect(r).toMatch(/no longer/i);
-    expect(sync.kept).toBeNull();
-    expect(location.reload).not.toHaveBeenCalled();
-  });
-  it('"Delete for good now" on the card erases the kept copy and stops offering it, without reloading', async () => {
-    const calls = fakeServer([ok({ user: NEXT, docs: {}, restore: { until: Date.now() + 1000 } }), ok({ ok: true })]);
-    const { sync } = await load();
-    await sync.pull();
-    expect(await sync.eraseKept()).toBe(true);
-    expect(calls[1]).toMatchObject({ method: 'DELETE', path: '/api/kept' });
-    expect(calls[1]?.headers['X-Slancio-Account']).toBe(NEXT);
-    expect(sync.kept).toBeNull();
-    expect(location.reload).not.toHaveBeenCalled();
+    expect('RestoreKeptSheet' in m || 'EraseKeptSheet' in m).toBe(false);
   });
 });
 
-describe('another phone, after a delete or restore elsewhere', () => {
+describe('another phone, after a delete elsewhere', () => {
   it('drops its copy, unsaved changes included, sends nothing, and reloads', async () => {
     ls.setItem('plantracker:who', ALEX);
     ls.setItem('plantracker:cfg', JSON.stringify(cfg));
@@ -332,8 +276,7 @@ describe('another phone, after a delete or restore elsewhere', () => {
     ls.setItem('plantracker:sv', JSON.stringify({ cfg: 100, 'm-2026-11': 100 }));
     ls.setItem('plantracker:pending', JSON.stringify(['m-2026-11']));
     ls.setItem('plantracker:dirty', JSON.stringify({ 'm-2026-11': ['2026-11-22'] }));
-    const until = Date.now() + 86_400_000;
-    const calls = fakeServer([ok({ user: NEXT, docs: {}, restore: { until } })]);
+    const calls = fakeServer([ok({ user: NEXT, docs: {} })]);
     const { sync, docs, journal } = await load();
     await sync.pull();
     await vi.runAllTimersAsync();
@@ -342,7 +285,6 @@ describe('another phone, after a delete or restore elsewhere', () => {
     expect(docs.readDay('2026-11-22').brisk).toBeUndefined();
     expect(journal.pendingCount()).toBe(0);
     expect(sync.account).toBe(NEXT);
-    expect(sync.kept).toEqual({ until });
     expect(location.reload).toHaveBeenCalled();
   });
   it('a save refused as from before (wrong account) makes it load again, and then the same happens', async () => {
@@ -360,11 +302,10 @@ describe('another phone, after a delete or restore elsewhere', () => {
   });
   it('a delete from it refused as from before (wrong account) says so, loads again and reloads; nothing is lost', async () => {
     // Final review r1 B1: phone A deleted and set up again; this phone hasn't loaded since, so its delete is refused.
-    const until = Date.now() + 5 * 86_400_000;
     const setUp = { cfg: { t: 300, data: defaultCfg() } };
     const { sync, docs, journal, calls } = await signedIn([
       ok({ error: 'wrong account' }, 403),
-      ok({ user: NEXT, docs: setUp, restore: { until } }),
+      ok({ user: NEXT, docs: setUp }),
     ]);
     const r = await sync.deleteAccountData();
     expect(r).toBe('Your data was changed on another device. Slancio is loading it again.');
@@ -372,9 +313,8 @@ describe('another phone, after a delete or restore elsewhere', () => {
     // Only the refused delete went to the account; then the account was loaded again.
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/docs', 'DELETE /api/docs', 'GET /api/docs']);
     expect(calls[1]?.headers['X-Slancio-Account']).toBe(ALEX);
-    // The phone's old copy goes for the account's (the new set-up, with the older data still offered to restore).
+    // The phone's old copy goes for the account's (the new set-up).
     expect(sync.account).toBe(NEXT);
-    expect(sync.kept).toEqual({ until });
     expect(docs.allDocs().cfg?.t).toBe(300);
     expect(docs.readDay('2026-11-20').brisk).toBeUndefined();
     expect(journal.pendingCount()).toBe(0);

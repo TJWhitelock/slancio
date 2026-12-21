@@ -5,7 +5,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { setStudyMinutes, startRun, stopRun, tick } from '../../src/app/lib/changes/day.ts';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import * as S from '../../src/app/lib/changes/study.ts';
 import { examDatesOn, examOn, ledgerJudge, planOn, studyDueOn } from '../../src/app/lib/dated.ts';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
@@ -31,7 +30,6 @@ import { mergePlan } from '../../src/shared/model/merge.ts';
 import {
   cleanStudyPlans,
   FIRST_PLAN_ID,
-  keepExams,
   legacyPlan,
   nearestExam,
   type StudyPlan,
@@ -668,7 +666,7 @@ describe('changing the plans', () => {
   });
 });
 
-describe('sync, setup files and the calendar', () => {
+describe('sync and the calendar', () => {
   it('an older copy without stored plans takes the other device’s; a newer one wins from today, the past kept', () => {
     const base = defaultCfg();
     base.settings.start = MON;
@@ -682,32 +680,6 @@ describe('sync, setup files and the calendar', () => {
     expect(studyPlansOf(viewOn(m2, D(9)).settings).map((p) => p.id)).toEqual(['sp']);
     expect(studyPlansOf(viewOn(m2, D(6)).settings).map((p) => p.id)).toEqual(['pe', 'sp']);
     expect(studyPlansOf(viewOn(m2, D(2)).settings).map((p) => p.id)).toEqual([FIRST_PLAN_ID]);
-  });
-
-  it('a setup file carries the plans; loading one keeps the account’s own exams', () => {
-    const plans = (): StudyPlan[] => P.studyPlans();
-    expect(keepExams(TWO(), [])).toEqual(TWO().map((p) => ({ ...p, exams: [] })));
-    useDocs();
-    setNow(D(3));
-    setPlans(TWO(), D(3));
-    allDocs().cfg = { t: 5, data: cfg() };
-    const file = profileText(D(3));
-    expect(JSON.parse(file).docs.cfg.data.settings.studyPlans).toHaveLength(2);
-    // Another account with its own exam on its first plan loads the file.
-    useDocs({}, (c) => {
-      c.settings.exam = D(20);
-      c.settings.examName = 'Final';
-    });
-    allDocs().cfg = { t: 5, data: cfg() };
-    expect(restoreFrom(file, D(3))).toEqual({ ok: true, kind: 'setup' });
-    expect(plans().map((p) => [p.id, p.exams.map((e) => e.date)])).toEqual([
-      ['pe', []],
-      ['sp', []],
-      [FIRST_PLAN_ID, [D(20)]],
-    ]);
-    expect(cfg().settings.exam).toBe(D(20));
-    // Days before keep the plan they had.
-    expect(P.plansOn(D(2))).toHaveLength(1);
   });
 
   it('the calendar has every plan’s study blocks and exams', () => {

@@ -18,7 +18,7 @@ const jwt: Record<string, string> = {};
 beforeAll(async () => {
   for (const e of [ALEX, SAM, KIM]) jwt[e] = await token({ email: e });
 });
-const TABLES = ['docs', 'kept', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles', 'shares', 'cards'];
+const TABLES = ['docs', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles', 'shares', 'cards'];
 beforeEach(() => {
   for (const t of TABLES) sqlite.exec(`DELETE FROM ${t}`);
   sqlite.exec('DELETE FROM pics');
@@ -285,49 +285,24 @@ describe('who sees it: whoever may see your profile', () => {
     sqlite.prepare('UPDATE profiles SET until = NULL WHERE user = ?').run(ALEX);
     expect((await getPic(SAM, 'alex_k')).status).toBe(200);
   });
-  it('goes when your profile goes: deleted for good, or the kept copy running out', async () => {
+  it('goes when your profile goes: a delete, or the run for a profile hidden by a delete before 21 Dec', async () => {
     await three();
     await putPic(ALEX, b64(jpeg()));
     await putPic(SAM, b64(jpeg()));
     const users = () => (sqlite.prepare('SELECT user FROM pics').all() as { user: string }[]).map((x) => x.user);
-    // A delete with a kept copy: hidden (not shown, above), and still there for a Restore.
+    // A delete: gone at once, data or not.
     await saveMonth(ALEX);
     await del(ALEX);
-    expect(users()).toContain(ALEX);
-    expect((await getPic(SAM, 'alex_k')).status).toBe(404);
-    // For good: gone.
-    await del(ALEX, true);
     expect(users()).not.toContain(ALEX);
-    // The kept copy running out (the 15-minute run): gone too.
-    await saveMonth(SAM);
-    await del(SAM);
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 8 * 86_400_000);
+    expect((await getPic(SAM, 'alex_k')).status).toBe(404);
+    // Hidden by an older delete: not shown, and refused, until the run removes it.
+    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, SAM);
+    expect((await getPic(KIM, 'sam_p')).status).toBe(404);
+    expect((await putPic(SAM, b64(jpeg()))).status).toBe(409);
     await purgeSocial(db, Date.now());
     expect(users()).toEqual([]);
   });
-  it('a delete that keeps data hides it until Restore; Delete for good now, or nothing kept, removes it', async () => {
-    await three();
-    const users = () => (sqlite.prepare('SELECT user FROM pics').all() as { user: string }[]).map((x) => x.user);
-    const kept = async (who: Who, path: string, method: string) => {
-      const tag = (await docsOf(who)).user as string;
-      return (await call(path, { method, jwt: jwt[who], body: '', headers: { 'X-Slancio-Account': tag } })).status;
-    };
-    await putPic(ALEX, b64(jpeg()));
-    await saveMonth(ALEX);
-    await del(ALEX);
-    expect((await getPic(SAM, 'alex_k')).status).toBe(404);
-    expect((await putPic(ALEX, b64(jpeg()))).status).toBe(409);
-    expect(await kept(ALEX, '/api/kept/restore', 'POST')).toBe(200);
-    expect((await getPic(SAM, 'alex_k')).status).toBe(200);
-    await del(ALEX);
-    expect(await kept(ALEX, '/api/kept', 'DELETE')).toBe(200);
-    expect(users()).not.toContain(ALEX);
-    // Nothing kept: the profile and its picture go at once.
-    await putPic(SAM, b64(jpeg()));
-    await del(SAM);
-    expect(users()).not.toContain(SAM);
-  });
+
   it('a handle let go and taken by someone else shows their picture, never the old one', async () => {
     await three();
     const a = jpeg({ size: 4000 }),

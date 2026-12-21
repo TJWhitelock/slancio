@@ -1,7 +1,7 @@
 // This phone's storage (localStorage). Every read and write is wrapped, because storage can be full,
 // switched off (private browsing) or blocked, and the app must still work.
 
-/** Prefix for every key Slancio keeps. Kept as "plantracker:" so existing setup files and backups still load. */
+/** Prefix for every key Slancio keeps. Kept as "plantracker:" so existing backups still load. */
 export const LS = 'plantracker:';
 /** Which sections are open, so they stay open next time. */
 export const UI_KEY = 'plantracker-ui';

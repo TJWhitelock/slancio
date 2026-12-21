@@ -1,7 +1,7 @@
 // Start-up on a phone: nothing personal is shown until the server says who is signed in, and set-up is only
 // offered once the server confirms the account has no plan.
 import { test, expect, type Browser } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK } from './fixture.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -13,7 +13,7 @@ test("a slow server never shows the previous person's plan", { tag: '@smoke' }, 
   if (!baseURL) throw new Error('no baseURL');
   // Alex's copy is on the phone; a new person is signed in now, and the server holds its answer until released.
   const [ctx, page] = await phone(browser, baseURL, 'new@example.com');
-  const cfg = (JSON.parse(fixtureProfile()) as { docs: { cfg: unknown } }).docs.cfg;
+  const cfg = (JSON.parse(fixturePlan()) as { docs: { cfg: unknown } }).docs.cfg;
   await page.addInitScript((c) => {
     localStorage.setItem('plantracker:who', 'alex@example.com');
     localStorage.setItem('plantracker:seen', String(Date.now()));

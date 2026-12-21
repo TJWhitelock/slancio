@@ -123,7 +123,7 @@ function byDate<T>(
 }
 
 /**
- * Work hours as stored, cleaned (the app, the Worker, the history and setup files all pass through here). Null for
+ * Work hours as stored, cleaned (the app, the Worker, the history and backups all pass through here). Null for
  * none (not stored yet) or junk. Another (later) version is kept as it is (`other`): this version can't read it, and
  * must never save over it, so it reads as no hours and isn't offered for editing.
  */

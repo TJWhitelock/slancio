@@ -4,7 +4,7 @@
 // (r1b #7), an entry saved before an address was renamed gets the new one (r1b #8), and Settings' Back says "You"
 // (r1a #16). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, openSettings, openYou, toTab } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -28,18 +28,16 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
-  await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill(
-    'textarea[aria-label="Profile text"]',
-    fixtureProfile(day(0, 12), (c) => {
+  await seed(
+    page,
+    fixturePlan(day(0, 12), (c) => {
       // Track macros meal by meal (18 Dec): Tick it's done shows no protein.
       if (!macros) return;
       c.settings.track.food = 'mfp';
       c.settings.macroBy = 'meal';
     }),
   );
-  await page.click('text=Import and start');
+  await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
 }

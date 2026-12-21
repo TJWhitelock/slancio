@@ -1,7 +1,7 @@
 // The bell on every tab (owner, 16 Dec; reminders phase 2): one list of Friends, reminders already sent (2 days) and
 // notices from Slancio (the Advent door, which left Today). The dot only for something a person did. Made-up data.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { backAgain, goTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, at: Date, width = 390): Promise<Page> {
@@ -9,11 +9,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan(at));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(at));
-  await page.getByRole('button', { name: 'Import and start' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const bell = (p: Page) => p.locator('#app .topbar').getByRole('button', { name: /^Notifications/ });

@@ -1,9 +1,8 @@
 // "Your health" answers (backlog C1–C4, owner, 20 Dec): the data, its cleaning and where it may go. Not dated (no
-// history of answers); private (stripped from a profile file, never in a share card, CSV, calendar or reminder
+// history of answers); private (never in a share card, CSV, calendar or reminder
 // schedule); carried for older apps; merged so a phone that never had answers takes the other device's.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { dated } from '../../src/app/lib/changes/dated.ts';
 import { cfg, _setDocsForTest, allDocs } from '../../src/app/lib/docs.ts';
 import { buildIcs } from '../../src/app/lib/ics.ts';
@@ -111,28 +110,6 @@ describe('older apps and two phones', () => {
 });
 
 describe('private', () => {
-  it('is stripped from Export my profile', () => {
-    useDocs({}, (c) => {
-      c.settings.health = FULL;
-    });
-    const txt = profileText('2026-12-20');
-    expect(txt).not.toContain('health');
-    expect(txt).not.toContain('"eat"');
-    // The plan in use keeps them.
-    expect(cfg().settings.health).toEqual(FULL);
-  });
-  it('a profile file never replaces the answers: the account’s stay, or none', () => {
-    useDocs({}, (c) => {
-      c.settings.health = FULL;
-    });
-    const file = JSON.parse(profileText('2026-12-20')) as { docs: { cfg: { data: Cfg } } };
-    file.docs.cfg.data.settings.health = { v: 1, eat: 'now' };
-    expect(restoreFrom(JSON.stringify(file), '2026-12-20').ok).toBe(true);
-    expect(cfg().settings.health).toEqual(FULL);
-    useDocs();
-    expect(restoreFrom(JSON.stringify(file), '2026-12-20').ok).toBe(true);
-    expect(cfg().settings.health).toBeUndefined();
-  });
   it('changes nothing in the share card, the CSVs, the calendar file or the reminder schedule', () => {
     const outputs = (): string => {
       const now = new Date('2026-12-20T09:00:00Z');

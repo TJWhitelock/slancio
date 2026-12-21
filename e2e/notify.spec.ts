@@ -2,7 +2,7 @@
 // The browser's notification and push parts are stand-ins (push needs a real site), but the server is real.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openNotices, openSettings, toTab } from './shell.ts';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { pickTime, timeField } from './pick.ts';
 import { fakePush } from './fakepush.ts';
 
@@ -10,15 +10,9 @@ async function open(browser: Browser, baseURL: string, user: string, o: { ua?: s
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(o.ua ? { userAgent: o.ua } : {}) });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 /** Opens Notification settings and, unless `on` is false, turns the main switch on when it is off (17 Dec: the sections show only

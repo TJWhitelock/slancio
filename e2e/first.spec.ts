@@ -12,11 +12,13 @@ test('a new person builds a plan that runs until their exam, and can change its 
   await ctx.addCookies([{ name: 'testuser', value: 'first@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
-  // One main button; importing is a small link; who can see what is one tap away (first-run review, 14 Dec).
+  // One main button, and no profile file to import (owner, 21 Dec); who can see what is one tap away (first-run
+  // review, 14 Dec).
   const build = page.getByRole('button', { name: 'Get started' });
   await expect(build).toBeVisible();
   await expect(build).toHaveClass(/\bbtn\b/);
-  await expect(page.getByRole('button', { name: 'I was sent a profile file' })).toBeVisible();
+  await expect(page.locator('.wfoot').getByRole('button')).toHaveText(['Get started', 'How your data is handled']);
+  await expect(page.getByText(/profile/i)).toHaveCount(0);
   // Who can see what: a sheet from the line at the foot (17 Dec), the page filling the screen with Get started at the foot.
   await page.getByRole('button', { name: 'How your data is handled' }).click();
   await expect(page.locator('#sheet')).toContainText('admin access');
@@ -25,7 +27,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
   const vh = page.viewportSize()?.height ?? 0,
     at = await build.boundingBox();
   expect((at?.y ?? 0) + (at?.height ?? 0)).toBeGreaterThan(vh * 0.7);
-  for (const name of ['Get started', 'I was sent a profile file', 'How your data is handled'])
+  for (const name of ['Get started', 'How your data is handled'])
     expect((await page.getByRole('button', { name }).boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
   // The areas, in their tabs' colours.
   await expect(page.locator('.wareas li')).toHaveText([/^Workouts/, /^Meals/, /^Study/]);

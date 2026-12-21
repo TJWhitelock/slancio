@@ -4,7 +4,6 @@ import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
-import { restoreFrom, profileText } from '../../src/app/lib/changes/files.ts';
 import { saveMealPrefs } from '../../src/app/lib/changes/plan.ts';
 import { dayCounts, weekStats } from '../../src/app/lib/plan.ts';
 import { proteinWeek } from '../../src/app/lib/eat.ts';
@@ -325,33 +324,6 @@ describe('the diet type is dated: a change applies from today, past days keep th
       'any',
     ]);
     expect(figures()).toEqual(before);
-  });
-  it('a setup file carries the diet; loading one over a plan keeps the person’s own (L6 r1 #6)', () => {
-    useDocs(past);
-    commit(setDiet(cfg(), 'pescatarian', addD(TODAY, -3)) as never);
-    commit(setSuggestions(cfg(), false, addD(TODAY, -3)));
-    const text = profileText(TODAY),
-      file = JSON.parse(text) as { docs: { cfg: { data: Cfg } } };
-    expect(file.docs.cfg.data.settings.diet).toBe('pescatarian');
-    expect(file.docs.cfg.data.settings.show.mealIdeas).toBe(false);
-    // Someone else's plan: Anything, with milk as an allergen and a lunch reminder. This person's diet, allergens and
-    // meal times stay (as their start and exam dates do); the file's other answers come with it.
-    file.docs.cfg.data.settings.diet = 'any';
-    file.docs.cfg.data.settings.mealPrefs = {
-      ...file.docs.cfg.data.settings.mealPrefs,
-      allergens: ['milk'],
-      avoid: 'rice',
-    };
-    file.docs.cfg.data.settings.mealTimes = { v: 1, remind: { lunch: '12:00' }, rough: {} };
-    cfg().settings.mealPrefs.allergens = ['eggs'];
-    expect(restoreFrom(JSON.stringify(file), TODAY)).toEqual({ ok: true, kind: 'setup' });
-    expect([dietOn(cfg(), addD(TODAY, -5)), dietOn(cfg(), addD(TODAY, -1)), dietNow(cfg())]).toEqual([
-      'vegetarian',
-      'pescatarian',
-      'pescatarian',
-    ]);
-    expect(cfg().settings.mealPrefs).toMatchObject({ diet: 'pescatarian', allergens: ['eggs'], avoid: 'rice' });
-    expect(cfg().settings.mealTimes).toEqual({ v: 1, remind: {}, rough: {} });
   });
   it('sync keeps the other device’s past and this phone’s diet from today', () => {
     const base = cleanCfg(defaultCfg());

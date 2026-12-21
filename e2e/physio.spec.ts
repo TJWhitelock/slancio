@@ -4,7 +4,7 @@
 // gym-session entry in workout mode; still there after a reload; removed with Undo. Then the list at 320px in dark
 // with large text. Every control at least 44px. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { toTab, toWorkout } from './shell.ts';
 
 /** Every control on show is at least 44px tall and wide (the agreed rule), counting a hit area drawn wider. */
@@ -29,11 +29,10 @@ async function open(browser: Browser, baseURL: string, user: string, text: strin
   });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  // The test account's plan (and any day docs) straight to the test server, as the other specs do.
+  await seed(page, text);
   await page.clock.install({ time: new Date() });
   await page.goto('/');
-  await page.getByText('I was sent a profile file').tap();
-  await page.fill('textarea[aria-label="Profile text"]', text);
-  await page.getByRole('button', { name: 'Import and start' }).tap();
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
 }
@@ -53,7 +52,7 @@ const iso = (d: Date): string =>
 
 test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and Undo', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'physiolist@example.com', fixtureProfile()),
+  const page = await open(browser, baseURL, 'physiolist@example.com', fixturePlan()),
     sheet = page.locator('#sheet'),
     list = page.locator('#app section[aria-labelledby="px-h"]');
   await toTab(page, 'Exercise');
@@ -209,12 +208,10 @@ test('at 320px in dark with large text: the list, an entry, the add sheet and th
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const p = JSON.parse(
-    fixtureProfile(undefined, (c) => {
+    fixturePlan(undefined, (c) => {
       c.settings.look = 'night';
     }),
-  ) as { kind?: string; docs: { cfg: { data: Record<string, unknown> } } };
-  // A backup (no "setup" kind), so the list comes with it.
-  delete p.kind;
+  ) as { docs: { cfg: { data: Record<string, unknown> } } };
   p.docs.cfg.data.physio = {
     v: 1,
     items: [

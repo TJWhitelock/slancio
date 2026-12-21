@@ -3,7 +3,7 @@
 // and the cardio sheet's "When did you go?" is what happened (the planned time only as a hint, never a time later than
 // now), shown on the Exercise tab once ticked. Made-up data only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, openSettings, toTab } from './shell.ts';
 import { pickChoice, pickTime, timeField } from './pick.ts';
 
@@ -16,11 +16,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan(day(0, 12)));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').tap();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
-  await page.getByRole('button', { name: 'Import and start' }).tap();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const app = (p: Page): Locator => p.locator('#app');

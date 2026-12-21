@@ -1,7 +1,7 @@
 // Exercise demos: "How to do it" during a workout shows one rep as a moving figure (or start and end, with reduced
 // motion), the key points, and a plain link to videos.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { toWorkout, openSettings } from './shell.ts';
 
 const USER = 'demo@example.com';
@@ -13,15 +13,9 @@ async function open(browser: Browser, baseURL: string, reduced = false): Promise
   });
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   // Into a lifting workout, full screen (one may already be under way from an earlier run).
   await toWorkout(page);
   return page;

@@ -2,23 +2,17 @@
 // request (Approve there), kudos and comments. New since it was last opened is shaded; opening it clears the dot on
 // the bell, Feed and Home. Escape or a tap outside closes it. Feed itself is just the posts. Made-up people.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, name: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  const p = JSON.parse(fixturePlan()) as { docs: { cfg: { data: { settings: { name: string } } } } };
+  p.docs.cfg.data.settings.name = name;
+  await seed(page, JSON.stringify(p));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: { settings: { name: string } } } } };
-    p.docs.cfg.data.settings.name = name;
-    await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(p));
-    await page.getByRole('button', { name: 'Import and start' }).click();
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const app = (p: Page) => p.locator('#app');
@@ -119,11 +113,9 @@ test('at 320px in dark, Notifications fits and its buttons are 44px', async ({ b
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark' });
   await ctx.addCookies([{ name: 'testuser', value: 'bellc@example.com', url: baseURL }]);
   const c = await ctx.newPage();
+  await seed(c, fixturePlan());
   await c.goto('/');
-  await c.getByText('I was sent a profile file').click();
-  await c.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await c.getByRole('button', { name: 'Import and start' }).click();
-  await expect(c.locator('#tabs')).toBeVisible();
+  await expect(c.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await chooseHandle(c, 'bl_kim');
   await c.goto('/#feed');
   for (const name of [/^Search people/, /^Notifications/]) {

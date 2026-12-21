@@ -5,7 +5,7 @@
 // "Done." and a tick the person taps. Stopping early says how long it ran, with Tick and Close; "Not for me right now"
 // takes Meditate off Today and says so. A tap on the row still just ticks it. Made-up data only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { openSettings, toTab } from './shell.ts';
 
 /** Every control on show is at least 44px tall and wide (the agreed rule), counting a chip's hit area. */
@@ -25,15 +25,9 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.install({ time: new Date() });
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.tap();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.getByRole('button', { name: 'Import and start' }).tap();
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 

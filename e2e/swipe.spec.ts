@@ -3,7 +3,7 @@
 // first and has Undo; a workout starts or changes only on today; and a vertical scroll is never taken for a row's
 // swipe. A row's swipe is the row's: the page's own swipe (between subtabs, 15 Dec) never takes it.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK, seed } from './fixture.ts';
 import { swipe, here } from './shell.ts';
 
 /** This week's Monday plus `plus` days, at a time. */
@@ -22,11 +22,9 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, o.profile ?? fixturePlan());
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', o.profile ?? fixtureProfile());
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const sheet = (p: Page) => p.locator('#sheet');
@@ -218,9 +216,9 @@ test('every swipe action is in the row menu too (the "···", a hold, the conte
   await page.context().close();
 });
 
-/** The starter plan (fixtureProfile's) with a note added to one day only, as a backup to import. */
+/** The starter plan (fixturePlan's) with a note added to one day only, as the account's documents. */
 function withNoteOn(d: Date): string {
-  const p = JSON.parse(fixtureProfile()) as { docs: { cfg: unknown } };
+  const p = JSON.parse(fixturePlan()) as { docs: { cfg: unknown } };
   const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const month = {
     t: 1,

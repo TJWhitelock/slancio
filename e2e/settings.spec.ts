@@ -3,7 +3,7 @@
 // programmes on Exercise, meal ideas and the shopping list on Diet, the week on You (Phase L1); and the old addresses.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openYou, toTrends, goTab, here } from './shell.ts';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 
 /** Signs in as `user` (letters only, @example.com), importing the test plan with `settings` changed when it is new. */
 async function open(
@@ -16,18 +16,12 @@ async function open(
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  const p = JSON.parse(fixturePlan());
+  // Festive mode off, so the colours checked here are the ones chosen whatever the month (advent.spec covers it).
+  Object.assign(p.docs.cfg.data.settings, { festive: false }, settings);
+  await seed(page, JSON.stringify(p));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    const p = JSON.parse(fixtureProfile());
-    // Festive mode off, so the colours checked here are the ones chosen whatever the month (advent.spec covers it).
-    Object.assign(p.docs.cfg.data.settings, { festive: false }, settings);
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(p));
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const TRACK_ALL = { train: true, study: true, habits: true, food: 'meals', weight: true, kcal: true };
@@ -397,24 +391,20 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   await expect(page.getByRole('heading', { level: 1, name: 'Your programme' })).toBeVisible();
 });
 
-test('Backup and export: grouped rows, each action as before', async ({ browser, baseURL }) => {
+test('Export and delete: grouped rows, each action as before; no backup or profile file (owner, 21 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'backuprows@example.com');
   await page.goto('/#more/data');
-  await expect(title(page, 'Backup, export and delete')).toBeVisible();
+  await expect(title(page, 'Export and delete')).toBeVisible();
   const app = page.locator('#app');
-  let dl = page.waitForEvent('download');
-  await app.getByRole('button', { name: 'Save a backup file' }).click();
-  expect((await dl).suggestedFilename()).toMatch(/^slancio-backup-\d{4}-\d\d-\d\d\.json$/);
-  dl = page.waitForEvent('download');
+  const dl = page.waitForEvent('download');
   await app.getByRole('button', { name: 'Download weigh-ins as a spreadsheet' }).click();
   expect((await dl).suggestedFilename()).toMatch(/^slancio-weigh-ins-/);
-  dl = page.waitForEvent('download');
-  await app.getByRole('button', { name: /^Export my profile/ }).click();
-  expect((await dl).suggestedFilename()).toBe('slancio-profile.json');
+  await expect(app.getByText(/backup file|copy as text|profile|restore/i)).toHaveCount(0);
   for (const [row, head] of [
-    ['Copy as text', 'Your backup'],
-    ['Restore a backup or import a profile', 'Restore a backup'],
     [/^Reset the plan settings/, 'Reset plan'],
     ['Delete all my data', 'Delete all data'],
   ] as const) {
@@ -512,7 +502,7 @@ test('old addresses and page keys still open the pages, in their new homes', asy
     ['#gym/programme', '#exercise/programme', 'Your programme', 'Exercise'],
     ['#food/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
     ['#more/look', '#more/habits', 'Habits', 'Settings'],
-    ['#more/data', '#more/data', 'Backup, export and delete', 'Settings'],
+    ['#more/data', '#more/data', 'Export and delete', 'Settings'],
   ] as const) {
     await page.goto(`/${old}`);
     await expect(title(page, name)).toBeVisible();

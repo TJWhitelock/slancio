@@ -1,17 +1,16 @@
 // Social, stage 1, on the server: choosing an @handle, finding people, asking to follow and approving, blocking, and
-// what a delete (kept 7 days, Restore, for good, or erased after 7 days) does to it. People are only ever named by
+// what a delete (erased at once) does to it. People are only ever named by
 // @handle: no response, log or address holds an email. Nothing is shared yet beyond a name, @handle and initial.
 // Made-up people only.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
-import { _resetLimitsForTest, type Db, overLimit } from '../../src/worker/api.ts';
+import { _resetLimitsForTest, overLimit } from '../../src/worker/api.ts';
 import { FMT } from '../../src/shared/model/carry.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
-const DAY = 86_400_000,
-  KEEP = 7 * DAY;
+const DAY = 86_400_000;
 const ALEX = 'alex@example.com',
   SAM = 'sam@example.com',
   KIM = 'kim@example.com',
@@ -21,7 +20,7 @@ const jwt: Record<string, string> = {};
 beforeAll(async () => {
   for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
 });
-const TABLES = ['docs', 'kept', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles'];
+const TABLES = ['docs', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles'];
 beforeEach(() => {
   for (const t of TABLES) sqlite.exec(`DELETE FROM ${t}`);
 });
@@ -111,17 +110,6 @@ async function del(who: Who, forever = false): Promise<void> {
     headers: { 'X-Slancio-Account': tag },
   });
   expect(r.status).toBe(200);
-}
-async function restore(who: Who): Promise<number> {
-  const tag = (await docsOf(who)).user as string;
-  return (
-    await call('/api/kept/restore', { method: 'POST', jwt: jwt[who], body: '', headers: { 'X-Slancio-Account': tag } })
-  ).status;
-}
-async function eraseKept(who: Who): Promise<number> {
-  const tag = (await docsOf(who)).user as string;
-  return (await call('/api/kept', { method: 'DELETE', jwt: jwt[who], body: '', headers: { 'X-Slancio-Account': tag } }))
-    .status;
 }
 /** The 15-minute run, as Cloudflare calls it. */
 async function run(): Promise<void> {
@@ -605,7 +593,7 @@ describe('blocking', () => {
   });
 });
 
-describe('Delete all data, the 7-day undo, and deleting for good', () => {
+describe('Delete all data: erased at once (owner, 21 Dec)', () => {
   async function linked(): Promise<void> {
     await four();
     for (const w of [ALEX, SAM, KIM] as const) expect((await saveMonth(w)).status).toBe(200);
@@ -613,183 +601,45 @@ describe('Delete all data, the 7-day undo, and deleting for good', () => {
     await follows(KIM, ALEX, 'alex_k', 'kim_r');
     await act(JO, 'request', 'alex_k');
   }
-  it('a delete hides your profile for 7 days: not found, follows invisible to others, handle still yours', async () => {
-    await linked();
-    await del(ALEX);
-    expect(await found(SAM, 'alex')).toEqual([]);
-    expect(await found(KIM, 'al')).toEqual([]);
-    const s = await mine(SAM),
-      k = await mine(KIM),
-      jo = await mine(JO);
-    expect(s.followers).toEqual([]);
-    expect(s.counts.followers).toBe(0);
-    expect(k.following).toEqual([]);
-    expect(k.counts.following).toBe(0);
-    expect(jo.following).toEqual([]);
-    expect((await api(SAM, '/api/social/p/alex_k')).status).toBe(404);
-    expect((await act(SAM, 'request', 'alex_k')).status).toBe(404);
-    expect((await act(SAM, 'remove', 'alex_k')).status).toBe(404);
-    expect((await act(KIM, 'unfollow', 'alex_k')).status).toBe(404);
-    const taken = await setMe(JO, { handle: 'alex_k', name: 'Jo' });
-    expect(taken.status).toBe(409);
-    // Alex sees that Friends is paused until the date, and can change nothing.
-    const a = await mine(ALEX);
-    expect(a.me).toBeNull();
-    expect(Math.abs((a.paused?.until ?? 0) - (Date.now() + KEEP))).toBeLessThan(5000);
-    expect(a.following).toEqual([]);
-    expect((await setMe(ALEX, { handle: 'alex_x', name: 'Alex' })).status).toBe(409);
-    expect((await act(ALEX, 'request', 'jo_b')).status).toBe(409);
-    expect((await find(ALEX, 'jo')).status).toBe(409);
-    // The rows themselves are kept, for Restore.
-    expect(rows('follows')).toHaveLength(3);
-  });
-  it('Restore brings it all back', async () => {
-    await linked();
-    const before = [await mine(ALEX), await mine(SAM), await mine(KIM), await mine(JO)];
-    await del(ALEX);
-    expect(await restore(ALEX)).toBe(200);
-    expect([await mine(ALEX), await mine(SAM), await mine(KIM), await mine(JO)]).toEqual(before);
-    expect(await found(SAM, 'alex')).toEqual(['alex_k']);
-    // Writes work again, under the account's new name (its letters' case changed) as under the old.
-    const tag = (await docsOf(ALEX)).user as string;
-    expect(tag).not.toBe(ALEX);
-    expect((await act(ALEX, 'approve', 'jo_b', { 'X-Slancio-Account': tag })).status).toBe(200);
-    expect((await act(ALEX, 'unfollow', 'sam_p')).status).toBe(200);
-  });
-  it('a block made before the delete is still in force after Restore', async () => {
-    await linked();
-    await act(ALEX, 'block', 'jo_b');
-    await del(ALEX);
-    await restore(ALEX);
-    expect(await found(JO, 'alex')).toEqual([]);
-    expect(handles((await mine(ALEX)).blocked)).toEqual(['jo_b']);
-  });
-  it('"Delete for good" removes the profile, follows and own blocks at once (blocks on them stay), and holds the handle', async () => {
+  it('removes the profile, follows and own blocks at once (blocks on them stay), and holds the handle', async () => {
     await linked();
     await act(ALEX, 'block', 'jo_b');
     await act(SAM, 'block', 'alex_k');
-    await del(ALEX, true);
+    await del(ALEX);
     for (const t of ['profiles', 'follows'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
     // Alex's own block goes; Sam's block on Alex is Sam's, and stays (owner's decision on review B1).
     expect(sqlite.prepare('SELECT blocker, blocked FROM blocks').all()).toEqual([{ blocker: SAM, blocked: ALEX }]);
     expect((await mine(ALEX)).me).toBeNull();
     expect((await mine(ALEX)).paused).toBeUndefined();
+    expect(await found(SAM, 'alex')).toEqual([]);
     // Held for Alex for 30 days (review S5), by a one-way code: no email is left in any Social table.
     expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
     expect(JSON.stringify(rows('held_handles'))).not.toContain(ALEX);
     expect((await mine(KIM)).counts.following).toBe(0);
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
   });
-  it('a delete for good during the 7 days removes it all too', async () => {
+  it('an older app’s "Delete for good" (?forever=1) does the same', async () => {
     await linked();
-    await del(ALEX);
     await del(ALEX, true);
     for (const t of ['profiles', 'follows', 'blocks'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
   });
-  it('"Delete for good now" on the restore card removes the hidden profile; a visible one stays', async () => {
+  it('a profile hidden by a delete from before 21 Dec stays unseen, and the 15-minute run removes it all', async () => {
     await linked();
-    await del(ALEX);
-    expect(await eraseKept(ALEX)).toBe(200);
-    for (const t of ['profiles', 'follows', 'blocks'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
-    // Sam: delete, set up again, Restore (the new set-up is kept in its place), then erase that: Sam's profile stays.
-    await del(SAM);
-    expect((await saveMonth(SAM, (await docsOf(SAM)).user)).status).toBe(200);
-    expect(await restore(SAM)).toBe(200);
-    expect(await eraseKept(SAM)).toBe(200);
-    expect((await mine(SAM)).me?.handle).toBe('sam_p');
-  });
-  it('"Delete for good now" racing a Restore from another phone leaves the restored profile as it is', async () => {
-    await linked();
-    await del(ALEX);
-    const tag = (await docsOf(ALEX)).user as string;
-    // Phone 1 taps "Delete for good now" on the card; just before its erase runs, phone 2's Restore lands.
-    const { db, env, HOST } = await import('../harness.ts');
-    let fired = false;
-    const racing: Db = {
-      prepare(sql) {
-        const st = db.prepare(sql);
-        return {
-          bind(...v: unknown[]) {
-            const b = st.bind(...v);
-            if (fired || !/^\s*DELETE FROM kept WHERE user = \?/.test(sql)) return b;
-            return {
-              ...b,
-              async run() {
-                fired = true;
-                expect(await restore(ALEX)).toBe(200);
-                return b.run();
-              },
-            };
-          },
-        };
-      },
-      batch: (list) => db.batch(list),
-    };
-    const h = new Headers({ 'cf-access-jwt-assertion': jwt[ALEX] as string, Origin: HOST, 'X-Slancio-Account': tag });
-    const res = await worker.fetch(new Request(`${HOST}/api/kept`, { method: 'DELETE', headers: h }), {
-      ...env,
-      DB: racing,
-    });
-    expect(fired).toBe(true);
-    expect(res.status).toBe(403);
-    expect((await mine(ALEX)).me?.handle).toBe('alex_k');
-    expect(handles((await mine(SAM)).followers)).toEqual(['alex_k']);
-  });
-  it('the 15-minute run removes it all after 7 days, and not before', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const t0 = Date.parse('2026-12-09T10:00:00Z');
-    vi.setSystemTime(t0);
-    for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
-    await linked();
-    await del(ALEX);
-    vi.setSystemTime(t0 + KEEP - 60_000);
-    for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
-    await run();
-    expect(rows('profiles')).toHaveLength(4);
-    expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
-    vi.setSystemTime(t0 + KEEP + 1000);
-    for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
-    // Past the 7 days it can't be restored, even before the run.
-    expect(await restore(ALEX)).toBe(404);
+    // As an older delete left it: the profile hidden until its kept copy ran out.
+    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * DAY, ALEX);
     expect(await found(SAM, 'alex')).toEqual([]);
-    await run();
-    for (const t of ['profiles', 'follows', 'blocks'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
-    // The handle is held for Alex for 30 days from the run (review S5), then free for anyone.
-    expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
     expect((await mine(SAM)).followers).toEqual([]);
-    vi.setSystemTime(t0 + KEEP + 30 * DAY + 2000);
-    for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
-    expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(200);
-    vi.useRealTimers();
-    for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
-  });
-  it('deleting again after a new set-up keeps it hidden until the newer copy runs out', async () => {
-    await linked();
-    await del(ALEX);
-    const first = (await mine(ALEX)).paused?.until ?? 0;
-    // Nothing set up since: the date stays.
-    await del(ALEX);
-    expect((await mine(ALEX)).paused?.until).toBe(first);
-    // Set up again, then delete again: hidden until the new copy runs out.
-    await new Promise((ok) => setTimeout(ok, 5));
-    expect((await saveMonth(ALEX, (await docsOf(ALEX)).user)).status).toBe(200);
-    await del(ALEX);
-    expect((await mine(ALEX)).paused?.until).toBeGreaterThan(first);
-  });
-  it('a delete with no data kept removes the profile at once: nothing to restore, so not paused (review N3)', async () => {
-    await four();
-    await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    await del(ALEX);
-    expect(await found(SAM, 'alex')).toEqual([]);
-    expect(await restore(ALEX)).toBe(404);
-    expect((await mine(ALEX)).paused).toBeUndefined();
-    expect(JSON.stringify(rows('profiles'))).not.toContain(ALEX);
-    expect(rows('follows')).toEqual([]);
+    expect((await api(SAM, '/api/social/p/alex_k')).status).toBe(404);
+    await run();
+    for (const t of ['profiles', 'follows', 'blocks'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
+    // The handle is held for Alex for 30 days from the run (review S5).
+    expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
+    expect(rows('profiles')).toHaveLength(3);
   });
   it('someone else’s delete never touches your own profile, follows or blocks with others', async () => {
     await linked();
     await act(SAM, 'block', 'jo_b');
-    await del(ALEX, true);
+    await del(ALEX);
     expect((await mine(SAM)).me?.handle).toBe('sam_p');
     expect(handles((await mine(SAM)).blocked)).toEqual(['jo_b']);
   });
@@ -835,12 +685,11 @@ describe('older app versions and the rest of the server', () => {
       expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
       expect((await setMe(ALEX, { handle: 'alex_two', name: 'Alex' })).status).toBe(200);
       expect(rows('held_handles')).toHaveLength(1);
-      // And a delete, a restore and the run work on such a database before anyone has opened Friends.
+      // And a delete and the run work on such a database before anyone has opened Friends.
       sqlite.exec('DROP TABLE follows; DROP TABLE blocks; DROP TABLE profiles; DROP TABLE held_handles');
       _resetSocialTablesForTest();
       expect((await saveMonth(SAM)).status).toBe(200);
       await del(SAM);
-      expect(await restore(SAM)).toBe(200);
       _resetSocialTablesForTest();
       sqlite.exec('DROP TABLE follows; DROP TABLE blocks; DROP TABLE profiles; DROP TABLE held_handles');
       await run();

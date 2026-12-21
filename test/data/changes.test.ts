@@ -218,31 +218,9 @@ describe('the plan', () => {
 });
 
 describe('files', () => {
-  it('refuses anything that is not a Slancio file, or is too large', () => {
-    for (const t of [
-      '',
-      'nope',
-      '{"app":"other","docs":{}}',
-      '{"app":"plan-tracker","docs":{}}',
-      ' '.repeat(files.MAX_FILE + 1),
-    ])
-      expect(files.restoreFrom(t).ok).toBe(false);
-  });
-  it('exports a profile with the plan only, and loading it keeps the logged days', () => {
-    day.tick(MON, 'a');
-    const prof = JSON.parse(files.profileText('2026-11-21')) as { kind: string; docs: Record<string, unknown> };
-    expect(prof.kind).toBe('setup');
-    expect(Object.keys(prof.docs)).toEqual(['cfg']);
-    expect(files.restoreFrom(JSON.stringify(prof))).toEqual({ ok: true, kind: 'setup' });
-    expect(readDay(MON).t?.a).toBeTruthy();
-  });
-  it('restores a full backup, replacing everything', () => {
-    day.tick(MON, 'a');
-    const backup = files.backupText('2026-11-21');
-    day.tick(MON, 'a');
-    day.tick(TUE, 'nope');
-    expect(files.restoreFrom(backup)).toEqual({ ok: true, kind: 'backup' });
-    expect(readDay(MON).t?.a).toBeTruthy();
-    expect(Object.keys(allDocs())).toEqual(expect.arrayContaining(['cfg', 'body', 'm-2026-11']));
+  it('are spreadsheets and the calendar only: no backup, restore or profile file (owner, 21 Dec)', async () => {
+    expect(Object.keys(files)).toEqual(['calendarText']);
+    const A = await import('../../src/app/lib/actions.ts');
+    for (const k of ['backupText', 'restoreFrom', 'profileText', 'MAX_FILE']) expect(k in A, k).toBe(false);
   });
 });

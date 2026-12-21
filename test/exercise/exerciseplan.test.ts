@@ -1,10 +1,9 @@
 // Phase L4, storing the exercise plan: the split chosen, "Your own" and the cardio plan live in the plan (cfg.exercise)
 // as a dated part of Phase I's history, so past days keep the sessions they had planned; they are validated, merged on
-// sync like the rest of the plan, and carried in setup files. Also: the cardio plan's cards, the app's glue, and the
+// sync like the rest of the plan. Also: the cardio plan's cards, the app's glue, and the
 // coach leaving lighter weeks to the split's easier weeks.
 import fc from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
-import * as files from '../../src/app/lib/changes/files.ts';
 import * as ex from '../../src/app/lib/changes/exercise.ts';
 import { acceptCard, dismissCard } from '../../src/app/lib/changes/goals.ts';
 import { coachCards } from '../../src/app/lib/coaching.ts';
@@ -306,22 +305,6 @@ describe('sync', () => {
     theirs.exercise = { v: 3, future: true };
     const mine = ok(saveCardio(base(), TENK(), D(1)));
     expect(mergePlan(mine, theirs, D(9)).exercise).toEqual({ v: 3, future: true });
-  });
-});
-
-describe('setup files', () => {
-  beforeEach(() => useDocs({}, (c) => Object.assign(c, { goals: defaultGoals() })));
-  it('carry the exercise plan, like the workouts; loading one applies it from today', () => {
-    expect(ex.chooseSplit({ id: 'ul4' }, D(2)).ok).toBe(true);
-    expect(ex.saveCardio(TENK(), D(2)).ok).toBe(true);
-    const prof = files.profileText(D(3)),
-      saved = clone(cfg().exercise);
-    expect((JSON.parse(prof) as { docs: { cfg: { data: Cfg } } }).docs.cfg.data.exercise).toEqual(saved);
-    useDocs({}, (c) => Object.assign(c, { goals: defaultGoals() }));
-    expect(files.restoreFrom(prof, D(9))).toEqual({ ok: true, kind: 'setup' });
-    expect(cfg().exercise).toEqual(saved);
-    expect(exerciseOn(cfg(), D(8))).toBeNull();
-    expect(exerciseOn(cfg(), D(9))).toEqual(saved);
   });
 });
 

@@ -2,7 +2,7 @@
 // line, weight with its 7-day average, waist and hips since week 1, and days on plan; the lifts with their trends are
 // on Exercise.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, openYou, toTab, toTrends, weighToday } from './shell.ts';
 
 const USER = 'progress@example.com';
@@ -13,15 +13,9 @@ async function open(browser: Browser, baseURL: string, at: Date): Promise<Page> 
   const page = await ctx.newPage();
   // The phone's clock, from `at` (the plan then starts on that week's Monday).
   await page.clock.install({ time: at });
+  await seed(page, fixturePlan(at));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(at));
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await toTrends(page);
   return page;
 }

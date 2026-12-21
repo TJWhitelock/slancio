@@ -225,24 +225,6 @@ export function putPlan(c: Cfg): void {
   save('cfg');
 }
 
-/** Replace everything (restore a full backup), or only the plan (load a setup file). */
-export function replaceDocs(next: Docs, onlyPlan: boolean): void {
-  if (onlyPlan) {
-    // Only the plan is saved. Marking the months or the body log as changed would send this phone's copy over
-    // anything another device has logged since this phone last caught up.
-    if (next.cfg) docs.cfg = next.cfg;
-    ensure();
-    save('cfg');
-    return;
-  } else {
-    // Only the stored documents go. The owner record and the sync bookkeeping stay, so the restored copy still
-    // belongs to the person who restored it (and is never handed to whoever signs in next).
-    for (const k of lsKeys()) if (k.startsWith(LS) && !BOOKKEEPING.has(k)) lsDel(k);
-    docs = next;
-  }
-  ensure();
-  for (const n of docNames()) save(n);
-}
 /** Save a brand new plan made in the setup screens. */
 export function setPlan(c: Cfg): void {
   docs.cfg = { t: 0, data: c };

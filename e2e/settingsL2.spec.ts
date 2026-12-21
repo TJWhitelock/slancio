@@ -3,18 +3,16 @@
 // for today opens the tab; Diet for a day to come, or a day before the plan, lands on Today; Plan week keeps its week
 // in its address). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { openSettings, toTab, here } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan());
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const title = (page: Page, t: string) => page.locator('#app h1', { hasText: t });
@@ -90,7 +88,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await expect(app.getByRole('button', { name: /^Pattern / })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Your week' }).tap();
   await expect(app.getByRole('button', { name: /^Work,/ })).toBeFocused();
-  // Plan week opens from Today's top bar only (13 Dec), and Delete all my data from Backup only (14 Dec).
+  // Plan week opens from Today's top bar only (13 Dec), and Delete all my data from Export and delete only (14 Dec).
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: 'Plan week' })).toHaveCount(0);

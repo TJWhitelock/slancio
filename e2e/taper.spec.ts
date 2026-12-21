@@ -2,7 +2,7 @@
 // fewer of each, nothing added to study (ranked list 1, 17 Dec), Study asks once whether to ease, and the switch in
 // Settings turns it off.
 import { test, expect } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { toTab, openSettings, youStudy } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
@@ -20,11 +20,9 @@ test('the exam fortnight eases training, adds no study, is asked about once, and
     from = new Date(2026, 11, 21, 9, 0),
     mon = now < from ? from : now;
   await page.clock.setFixedTime(mon);
+  await seed(page, fixturePlan());
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   // Before an exam date: no switch, a normal week.
   await toTab(page, 'Exercise');
   await expect(page.locator('#app')).toContainText(/Lifts\s*0 of 3/);

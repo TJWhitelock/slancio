@@ -654,33 +654,3 @@ export function FormError({ at = 'sheet' }: { at?: string }): ReactNode {
     </p>
   ) : null;
 }
-
-/** A file chooser with our own button and wording, instead of the browser's "No file chosen". */
-export function FilePick({
-  inputRef,
-  label,
-  accept,
-}: {
-  inputRef: RefObject<HTMLInputElement | null>;
-  label: string;
-  accept: string;
-}): ReactNode {
-  const [name, setName] = useState('');
-  return (
-    <label className="filepick">
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        aria-label={label}
-        onChange={(e) => setName(e.target.files?.[0]?.name ?? '')}
-      />
-      <span className="btn tonal" aria-hidden="true">
-        Choose file
-      </span>
-      <span className="fname" aria-hidden="true">
-        {name || 'Nothing chosen yet'}
-      </span>
-    </label>
-  );
-}

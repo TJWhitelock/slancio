@@ -1,6 +1,6 @@
 // Social, stage 2, under random use: random sequences of asking, approving, unfollowing, removing, blocking and
-// unblocking, switching areas on and off, sending cards, the week turning, deleting (kept 7 days, or for good),
-// restoring, the 7-day run and coming back, by four made-up people. After every step, for every viewer and owner, the
+// unblocking, switching areas on and off, sending cards, the week turning, deleting (erased at once), a profile hidden
+// as a delete before 21 Dec left it, the run and coming back, by four made-up people. After every step, for every viewer and owner, the
 // cards the viewer receives (Friends' list and each profile) are exactly what the rules allow, worked out here from the
 // tables independently of the server's own query: only areas switched on now, only from an owner the viewer follows
 // (approved), with no block either way, neither paused, for the current week; and no answer holds an email.
@@ -22,7 +22,7 @@ const jwt: string[] = [];
 beforeAll(async () => {
   for (const e of PEOPLE) jwt.push(await token({ email: e }));
 });
-const TABLES = ['docs', 'kept', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles', 'shares', 'cards'];
+const TABLES = ['docs', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles', 'shares', 'cards'];
 const wipe = (): void => {
   for (const t of TABLES) sqlite.exec(`DELETE FROM ${t}`);
 };
@@ -35,7 +35,7 @@ type Op =
   | { k: 'request' | 'approve' | 'link' | 'unfollow' | 'remove' | 'block' | 'unblock'; who: Who; to: Who }
   | { k: 'share'; who: Who; on: Share }
   | { k: 'card'; who: Who; areas: ShareKey[] }
-  | { k: 'delete' | 'forever' | 'restore' | 'rejoin' | 'save' | 'stale'; who: Who }
+  | { k: 'delete' | 'forever' | 'hide' | 'rejoin' | 'save' | 'stale'; who: Who }
   | { k: 'purge' };
 const who = fc.constantFrom<Who>(0, 1, 2, 3);
 const shareArb = fc.record(
@@ -70,7 +70,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
       k: fc.constantFrom(
         'delete' as const,
         'forever' as const,
-        'restore' as const,
+        'hide' as const,
         'rejoin' as const,
         'save' as const,
         'stale' as const,
@@ -173,15 +173,10 @@ async function apply(o: Op): Promise<number> {
           headers: { 'X-Slancio-Account': await tag() },
         })
       ).status;
-    case 'restore':
-      return (
-        await call('/api/kept/restore', {
-          method: 'POST',
-          jwt: j,
-          body: '',
-          headers: { 'X-Slancio-Account': await tag() },
-        })
-      ).status;
+    case 'hide':
+      // As a delete before 21 Dec left a profile: hidden until the run removes it.
+      sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, PEOPLE[o.who]);
+      return 200;
   }
 }
 

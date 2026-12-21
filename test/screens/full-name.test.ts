@@ -8,7 +8,6 @@ import * as A from '../../src/app/lib/actions.ts';
 import { displayName, fullName } from '../../src/app/lib/areas.ts';
 import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
-import { profileText } from '../../src/app/lib/changes/files.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -84,13 +83,11 @@ describe('your full name', () => {
     expect(ok).toBe(true);
     expect(fullName()).toBe('Robin Kerr');
   });
-  it('is kept by the plan’s own cleaning, carried over an older app’s save, and never put in a profile file', () => {
+  it('is kept by the plan’s own cleaning, carried over an older app’s save', () => {
     const c = cleanCfg({ ...cfg(), settings: { ...cfg().settings, lastName: '  Kerr  ' } } as unknown as Cfg);
     expect(c.settings.lastName).toBe('Kerr');
     expect(unknownTo('cfg', 9)).toContain('lastName');
     expect(unknownTo('cfg', 10)).not.toContain('lastName');
-    named('Robin', 'Kerr');
-    expect(profileText('2026-12-15')).not.toContain('Kerr');
   });
   it('an older app’s save, which never knew the last name, keeps the account’s (format 9 and below)', () => {
     named('Robin', 'Kerr');

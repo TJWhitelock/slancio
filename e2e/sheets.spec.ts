@@ -3,7 +3,7 @@ import { pickTime } from './pick.ts';
 // toasts kept off its buttons), a "···" menu on Today's rows that never changes every week in one tap, the phone's own
 // time box, the calendar as a step with a back chevron, ticks that draw themselves in place, and reduced motion.
 import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK, seed } from './fixture.ts';
 import {
   addToToday,
   closeSettings,
@@ -11,6 +11,7 @@ import {
   toTab,
   toWorkout,
   openSettings,
+  openFriendsSettings,
   goTab,
   dayOff,
   firstRun,
@@ -33,24 +34,18 @@ async function open(browser: Browser, baseURL: string, user: string, opts: Brows
     });
   });
   const page = await ctx.newPage();
+  // Users named "…macros@" track macros meal by meal (18 Dec): Tick it's done shows none.
+  const macros = user.includes('macros@');
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      if (!macros) return;
+      c.settings.track.food = 'mfp';
+      c.settings.macroBy = 'meal';
+    }),
+  );
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    // Users named "…macros@" track macros meal by meal (18 Dec): Tick it's done shows none.
-    const macros = user.includes('macros@');
-    await page.fill(
-      'textarea[aria-label="Profile text"]',
-      fixtureProfile(undefined, (c) => {
-        if (!macros) return;
-        c.settings.track.food = 'mfp';
-        c.settings.macroBy = 'meal';
-      }),
-    );
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const sheet = (p: Page) => p.locator('#sheet');
@@ -199,18 +194,26 @@ test('the page behind a sheet stays still, and Tab stays inside the sheet', asyn
 test('a toast while a sheet is open sits above it, never over its buttons', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheet@example.com');
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
-  await page
-    .getByRole('button', { name: /^Restore/ })
-    .first()
-    .click();
+  // A Friends handle, so Friends settings offers a profile picture.
+  const me = await page.request.put('/api/social/me', {
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: new URL(baseURL).origin,
+      'X-Slancio-Account': 'sheet@example.com',
+    },
+    data: { handle: 'sh_toast', name: 'Sam' },
+  });
+  expect(me.status()).toBe(200);
+  await page.reload();
+  await openFriendsSettings(page);
   await expect(sheet(page)).toBeVisible();
   await page.waitForTimeout(400);
-  // Restore with nothing chosen: a toast says so, and the sheet stays open.
-  await sheet(page).locator('.shead').getByRole('button', { name: 'Restore' }).click();
+  // A file that isn't a photo: a toast says so, and the sheet stays open.
+  await sheet(page)
+    .getByLabel('Choose a photo')
+    .setInputFiles({ name: 'not.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
   const toast = page.locator('#toast.on');
-  await expect(toast).toHaveText('Choose a file or paste the text');
+  await expect(toast).toHaveText('That photo can’t be used. Try another.');
   const tb = await toast.boundingBox(),
     top = (await sheet(page).locator('.in').boundingBox())?.y ?? 0;
   if (!tb) throw new Error('no toast');
@@ -545,7 +548,7 @@ test('"Not training today" from a row menu asks first when sets are logged, and 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheetrest@example.com');
-  // Late on Monday of this week: the test profile's 18:00 gym session is over but not finished, so it is still open.
+  // Late on Monday of this week: the test plan's 18:00 gym session is over but not finished, so it is still open.
   const n = new Date();
   await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 23, 0));
   await page.reload();
@@ -912,11 +915,11 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await page.keyboard.press('Escape');
   // Settings: the account sheets.
   await openSettings(page);
-  // Sign out is on the hub; the rest are on Backup and export.
+  // Sign out is on the hub; the rest are on Export and delete.
   await page.locator('#app').getByRole('button', { name: 'Sign out' }).click();
   await expect(sheet(page).locator('.shead h2')).toHaveText('Sign out');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
+  await page.getByRole('button', { name: /^Export and delete/ }).click();
   for (const [button, title] of [
     ['Delete all my data', 'Delete all data'],
     [/^Reset the plan settings/, 'Reset plan'],

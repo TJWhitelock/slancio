@@ -1,7 +1,7 @@
 // Ranked list 2 (17 Dec): nothing proposed on an exam day. The plan's study block is off Today and Study that day,
 // Study says "Exam day", and a block can still be added by hand.
 import { test, expect } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { openSettings, toTab } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
@@ -21,11 +21,9 @@ test('an exam day proposes no study for its plan, says so on Study, and a block 
   while (day.getDay() === 0 || day.getDay() === 6) day.setDate(day.getDate() + 1);
   await page.clock.setFixedTime(day);
   const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  await seed(page, fixturePlan());
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   // Before the exam is set: today's study block is there.
   await toTab(page, 'Study');
   const todaySec = page.getByRole('region', { name: 'Today', exact: true });

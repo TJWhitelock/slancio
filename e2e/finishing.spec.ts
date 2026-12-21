@@ -2,7 +2,7 @@
 // motion, and screen readers only ever get the final values), a finished set's row turns green from left to right,
 // and the dock pulses once when a rest runs out.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { finishWorkout, goTab } from './shell.ts';
 
 /** This week's Monday plus `plus` days, at a time. */
@@ -21,11 +21,9 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan());
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 /** Starts today's workout from Train and logs two sets of 40 kg × 9 (720 kg in all). */

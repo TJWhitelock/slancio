@@ -1,6 +1,6 @@
 // Social, stage 1, under random use: random sequences of choosing handles, switching search on and off, finding,
-// asking, approving, declining, cancelling, unfollowing, removing, blocking, unblocking, deleting (kept 7 days, or for
-// good), restoring and the 7-day run, by four made-up people. After every step, for everyone:
+// asking, approving, declining, cancelling, unfollowing, removing, blocking, unblocking, deleting (erased at once), a
+// profile hidden as a delete before 21 Dec left it, and the run, by four made-up people. After every step, for everyone:
 // - search never returns a hidden, blocked, blocking, deleted or own profile, and does return everyone else it matches;
 // - each list and its count match the rows in the database, read here independently of the server's own queries;
 // - no follow or request ever exists between a blocked pair, across deletes and coming back with a new handle;
@@ -23,7 +23,7 @@ beforeAll(async () => {
   for (const e of PEOPLE) jwt.push(await token({ email: e }));
 });
 const wipe = (): void => {
-  for (const t of ['docs', 'kept', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles'])
+  for (const t of ['docs', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles'])
     sqlite.exec(`DELETE FROM ${t}`);
 };
 beforeEach(wipe);
@@ -38,7 +38,7 @@ type Op =
     }
   /** Asks and is approved at once, by whoever holds that handle now. */
   | { k: 'link'; who: Who; to: number }
-  | { k: 'delete' | 'forever' | 'restore' | 'save'; who: Who }
+  | { k: 'delete' | 'forever' | 'hide' | 'save'; who: Who }
   | { k: 'purge' };
 const who = fc.constantFrom<Who>(0, 1, 2, 3);
 /** Mostly the four starting handles, sometimes one nobody has yet. */
@@ -69,14 +69,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   {
     weight: 8,
     arbitrary: fc.record({
-      k: fc.constantFrom(
-        'delete' as const,
-        'delete' as const,
-        'forever' as const,
-        'restore' as const,
-        'restore' as const,
-        'save' as const,
-      ),
+      k: fc.constantFrom('delete' as const, 'delete' as const, 'forever' as const, 'hide' as const, 'save' as const),
       who,
     }),
   },
@@ -143,17 +136,10 @@ async function apply(o: Op): Promise<number> {
           headers: { 'X-Slancio-Account': await tag() },
         })
       ).status;
-    case 'restore': {
-      // Whoever has something kept, from this person on, so most restores have something to put back.
-      const by = ([0, 1, 2, 3].map((i) => (o.who + i) % 4) as Who[]).find(
-        (i) => sqlite.prepare('SELECT 1 FROM kept WHERE user = ?').get(PEOPLE[i]) !== undefined,
-      );
-      const jj = jwt[by ?? o.who] as string;
-      const t = JSON.parse((await call('/api/docs', { jwt: jj })).text).user as string;
-      return (
-        await call('/api/kept/restore', { method: 'POST', jwt: jj, body: '', headers: { 'X-Slancio-Account': t } })
-      ).status;
-    }
+    case 'hide':
+      // As a delete before 21 Dec left a profile: hidden until the run removes it.
+      sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, PEOPLE[o.who]);
+      return 200;
     default: {
       // Mostly someone the change could apply to (a follow or request of theirs), so most changes do something.
       const me = PEOPLE[o.who];
@@ -284,7 +270,7 @@ describe('Social under random use', () => {
       fc.asyncProperty(fc.array(op, { minLength: 1, maxLength: 40 }), async (ops) => {
         wipe();
         _resetLimitsForTest();
-        // Everyone starts with a month saved and a profile, so deletes have something to keep and restore.
+        // Everyone starts with a month saved and a profile, so deletes have something to erase.
         for (const w of [0, 1, 2, 3] as const) {
           await apply({ k: 'save', who: w });
           await apply({ k: 'setMe', who: w, h: w, findable: true });
@@ -294,16 +280,12 @@ describe('Social under random use', () => {
           const status = await apply(o);
           // Every answer is one the server means to give, never a crash.
           expect([200, 400, 404, 409]).toContain(status);
-          // A delete hides the person at once; deleting for good leaves nothing of them.
+          // A delete (an older app's "for good" too) leaves nothing of them at once.
           if (o.k === 'delete' || o.k === 'forever') {
             const me = PEOPLE[o.who] as string,
               t = truth();
-            const mine = t.prof.get(me);
-            if (o.k === 'delete' && mine) expect(mine.until).not.toBeNull();
-            if (o.k === 'forever') {
-              expect(JSON.stringify([t.profiles, t.follows])).not.toContain(me);
-              expect(t.blocks.filter((b) => b.blocker === me)).toEqual([]);
-            }
+            expect(JSON.stringify([t.profiles, t.follows])).not.toContain(me);
+            expect(t.blocks.filter((b) => b.blocker === me)).toEqual([]);
           }
           // Blocks stick: one that went was lifted by its blocker, or went with the blocker's own profile.
           const now = truth();

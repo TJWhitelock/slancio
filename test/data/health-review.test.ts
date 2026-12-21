@@ -1,12 +1,11 @@
 // Review fixes for the health questions (20 Dec): the 200 kcal ends with the due month; no claim the answer doesn't
-// make; BMI from the draft and the latest weigh-in; the gates after an import, a sync or on opening; no runs in the
+// make; BMI from the draft and the latest weigh-in; the gates after a sync or on opening; no runs in the
 // cardio editor 6 to 12 weeks after the birth; a line when the stop ends; cleaning, hidden answers and merging.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as ex from '../../src/app/lib/changes/exercise.ts';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { dayTargets } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -123,7 +122,7 @@ describe('3. BMI under 18.5 from the draft', () => {
   });
 });
 
-describe('4. the gates after an import, a sync or on opening, from today', () => {
+describe('4. the gates after a sync or on opening, from today', () => {
   const plan = (): void => {
     docs({ [MON]: { t: {} } as never }, (c) => {
       Object.assign(c, { goals: defaultGoals() });
@@ -132,28 +131,6 @@ describe('4. the gates after an import, a sync or on opening, from today', () =>
     expect(ex.chooseSplit({ id: 'ul4' }, MON).ok).toBe(true);
     expect(ex.saveCardio({ ...defaultCardio(MON), perWeek: 4 }, MON).ok).toBe(true);
   };
-  it('a profile imported under a stop: no suggested split, your own week; past days keep theirs', () => {
-    plan();
-    const file = profileText(today());
-    cfg().settings.health = { v: 1, chest: true };
-    cfg().exercise = { v: 1 } as never;
-    expect(restoreFrom(file).ok).toBe(true);
-    const p = exerciseOf(cfg()).plan;
-    expect(p?.split).toBeUndefined();
-    expect(p?.cardio?.own).toBe(true);
-    expect(gatesDue()).toBe(false);
-    expect(exerciseOn(cfg(), MON)?.split).toBeUndefined();
-  });
-  it('a profile imported under Eating, now: calories, weigh-ins and measurements off', () => {
-    plan();
-    cfg().settings.track = { ...cfg().settings.track, weight: true, body: true, kcal: true, food: 'mfp' };
-    const file = profileText(today());
-    cfg().settings.health = { v: 1, eat: 'now' };
-    cfg().settings.track = { ...cfg().settings.track, weight: false, body: false, kcal: false };
-    expect(restoreFrom(file).ok).toBe(true);
-    const tr = cfg().settings.track;
-    expect([tr.weight, tr.body, tr.kcal]).toEqual([false, false, false]);
-  });
   it('a plan that breaks a gate (from another phone, say) is put right on opening, from today', () => {
     plan();
     const before = dayTargets(MON).kcal;

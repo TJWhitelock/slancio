@@ -138,7 +138,7 @@ export function App(): ReactNode {
     }
     setUi({ workout: false });
   }, [staleWorkout]);
-  // Phase K: a plan from before goals (or a backup or setup file from then) moves over to them once, after drawing. Only
+  // Phase K: a plan from before goals (or a backup from then) moves over to them once, after drawing. Only
   // once the server has confirmed the account in this visit: moving a stale copy on a phone that is offline would
   // later replace a newer plan saved on another device. Until then the plan reads as if moved today.
   const needsGoals = booted && confirmed && hasPlan() && cfg().goals === undefined;

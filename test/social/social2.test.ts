@@ -24,7 +24,7 @@ const sign = async (): Promise<void> => {
   for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
 };
 beforeAll(sign);
-const TABLES = ['docs', 'kept', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles', 'shares', 'cards'];
+const TABLES = ['docs', 'gens', 'push', 'profiles', 'follows', 'blocks', 'held_handles', 'shares', 'cards'];
 beforeEach(async () => {
   // The tables are made on first use; the first test makes them.
   await call('/api/social', { jwt: jwt[ALEX] });
@@ -130,17 +130,6 @@ async function del(who: Who, forever = false): Promise<void> {
   });
   expect(r.status).toBe(200);
 }
-async function restore(who: Who): Promise<number> {
-  const tag = (await docsOf(who)).user as string;
-  return (
-    await call('/api/kept/restore', { method: 'POST', jwt: jwt[who], body: '', headers: { 'X-Slancio-Account': tag } })
-  ).status;
-}
-async function eraseKept(who: Who): Promise<number> {
-  const tag = (await docsOf(who)).user as string;
-  return (await call('/api/kept', { method: 'DELETE', jwt: jwt[who], body: '', headers: { 'X-Slancio-Account': tag } }))
-    .status;
-}
 async function run(): Promise<void> {
   const jobs: Promise<unknown>[] = [];
   await worker.scheduled({}, env, { waitUntil: (p) => void jobs.push(p) });
@@ -237,13 +226,13 @@ describe('the card, as sent', () => {
     const stored = JSON.parse((rowsOf('cards', SAM)[0] as { data: string }).data) as Card;
     expect(Object.keys(stored).sort()).toEqual(['target', 'week', 'workouts']);
   });
-  it('from a phone whose copy is from before a delete or restore is refused', async () => {
+  it('from a phone whose copy is from before a delete is refused', async () => {
     await four();
     await saveMonth(SAM);
     await share(SAM, ALL);
     await del(SAM);
-    expect(await restore(SAM)).toBe(200);
-    // The plain account name is from before both: refused as "wrong account".
+    await setMe(SAM, 'sam_p', 'Sam');
+    // The plain account name is from before the delete: refused as "wrong account".
     const r = await putCard(SAM, full(), { 'X-Slancio-Account': SAM });
     expect(r.status).toBe(403);
     expect(j(r)).toEqual({ error: 'wrong account' });
@@ -317,28 +306,17 @@ describe('who may see a card', () => {
     expect(await seen(ALEX, 'sam_p')).toBeNull();
     expect(await cards(ALEX)).toEqual({});
   });
-  it('the owner paused (deleted, kept 7 days): nothing; Restore brings sharing back with a new card', async () => {
+  it('the owner hidden by a delete before 21 Dec: nothing, and nothing can be sent or changed', async () => {
     await four();
-    await saveMonth(SAM);
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
     await share(SAM, ALL);
     await putCard(SAM, full());
-    await del(SAM);
+    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, SAM);
     expect(await seen(ALEX, 'sam_p')).toBe(404);
     expect(await cards(ALEX)).toEqual({});
     expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
-    // The card went with the data; the switches wait for Restore.
-    expect(rowsOf('cards', SAM)).toEqual([]);
-    expect(rowsOf('shares', SAM)).toHaveLength(1);
-    // While paused, Sam can't send a card or change what is shared.
-    const tag = (await docsOf(SAM)).user as string;
-    expect((await putCard(SAM, full(), { 'X-Slancio-Account': tag })).status).toBe(409);
-    expect((await share(SAM, ALL, { 'X-Slancio-Account': tag })).status).toBe(409);
-    expect(await restore(SAM)).toBe(200);
-    expect(await seen(ALEX, 'sam_p')).toBeNull();
-    const now = (await docsOf(SAM)).user as string;
-    expect((await putCard(SAM, full(), { 'X-Slancio-Account': now })).status).toBe(200);
-    expect(await seen(ALEX, 'sam_p')).toEqual(full());
+    expect((await putCard(SAM, full())).status).toBe(409);
+    expect((await share(SAM, ALL)).status).toBe(409);
   });
   it('the viewer paused: nothing', async () => {
     await samShares();
@@ -348,32 +326,19 @@ describe('who may see a card', () => {
     expect(await cards(ALEX)).toBe(409);
     expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
   });
-  it('the owner deleted for good, the restore card’s erase, and the 7-day run: card and switches gone', async () => {
+  it('an older app’s delete for good, and the run for a profile hidden before 21 Dec: card and switches gone', async () => {
     await samShares();
     await saveMonth(SAM);
     await del(SAM, true);
     expect([rowsOf('cards', SAM), rowsOf('shares', SAM)]).toEqual([[], []]);
     expect(await seen(ALEX, 'sam_p')).toBe(404);
 
-    await setMe(SAM, 'sam_p', 'Sam');
-    await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    await share(SAM, ALL);
-    await saveMonth(SAM);
-    await putCard(SAM, full(), { 'X-Slancio-Account': (await docsOf(SAM)).user as string });
-    await del(SAM);
-    expect(rowsOf('shares', SAM)).toHaveLength(1);
-    expect(await eraseKept(SAM)).toBe(200);
-    expect([rowsOf('cards', SAM), rowsOf('shares', SAM)]).toEqual([[], []]);
-
     await setMe(KIM, 'kim_r', 'Kim');
     await follows(ALEX, KIM, 'kim_r', 'alex_k');
     await share(KIM, ALL);
-    await saveMonth(KIM);
     await putCard(KIM, full());
-    await del(KIM);
+    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, KIM);
     expect(rowsOf('shares', KIM)).toHaveLength(1);
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 8 * 86_400_000);
     await run();
     expect([rowsOf('cards', KIM), rowsOf('shares', KIM)]).toEqual([[], []]);
   });
@@ -454,7 +419,7 @@ describe('the week', () => {
 });
 
 describe('a change landing meanwhile', () => {
-  /** Runs `sql` once, just before the first statement starting with `before` (a delete or restore landing between a
+  /** Runs `sql` once, just before the first statement starting with `before` (a delete landing between a
    *  route's checks and its write). */
   async function between<T>(before: string, sql: string, act: () => Promise<T>): Promise<T> {
     const prep = db.prepare.bind(db);
@@ -482,7 +447,7 @@ describe('a change landing meanwhile', () => {
     );
     expect(rowsOf('cards', SAM)).toEqual([]);
   });
-  it('a card sent as a delete and restore land is not stored (the generation moved on)', async () => {
+  it('a card sent as a delete lands is not stored (the generation moved on)', async () => {
     await four();
     await share(SAM, ALL);
     await between('INSERT INTO cards', `INSERT INTO gens (user, gen) VALUES ('${SAM}', 2)`, () => putCard(SAM, full()));

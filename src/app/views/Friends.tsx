@@ -43,7 +43,6 @@ import {
 import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
-import { KeptCard, keptDate } from '../components/KeptCard.tsx';
 import { Bubble, Clock, Kudos, Search } from '../components/icons.tsx';
 import { cachedSent, loadSent, type SentItem, sentWhen } from '../lib/notify.ts';
 import { adventNotice } from './Advent.tsx';
@@ -124,19 +123,13 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   );
 }
 
-/** While deleted data is kept: nobody can find you or see your follows until you restore it. */
-function Paused({ until }: { until: number }): ReactNode {
+/** After a delete from before 21 Dec, until the 15-minute run removes the profile it hid (worker socialdb.ts). */
+function Paused(): ReactNode {
   return (
-    <>
-      <section className="card" aria-labelledby="fr-paused">
-        <h2 id="fr-paused">Friends is paused</h2>
-        <small>
-          While your deleted data is kept, nobody can find you or see who you follow. Restore it by {keptDate(until)} to
-          bring Friends back as it was. After that, your handle, follows and blocks are removed.
-        </small>
-      </section>
-      <KeptCard at="friends" />
-    </>
+    <section className="card" aria-labelledby="fr-paused">
+      <h2 id="fr-paused">Friends is paused</h2>
+      <small>You deleted your data, so your handle, follows and blocks are being removed.</small>
+    </section>
   );
 }
 
@@ -218,7 +211,7 @@ export function FeedTab(): ReactNode {
       Loading…
     </p>
   ) : s.paused ? (
-    <Paused until={s.paused.until} />
+    <Paused />
   ) : !s.me ? (
     <ChooseHandle auto={false} />
   ) : (
@@ -300,7 +293,7 @@ export function FriendsPage(): ReactNode {
           Loading…
         </p>
       ) : s.paused ? (
-        <Paused until={s.paused.until} />
+        <Paused />
       ) : !me ? (
         <ChooseHandle />
       ) : (
@@ -1019,7 +1012,7 @@ export function NotificationsPage(): ReactNode {
       <NavBar title="Notifications" />
       {/* Friends paused (review r1): said, and the rest of the bell still shows. No handle: nothing about Friends here
           (the bell is for reminders and notices too, 16 Dec). */}
-      {social.loaded && social.paused ? <Paused until={social.paused.until} /> : null}
+      {social.loaded && social.paused ? <Paused /> : null}
       {failed || (!social.loaded && social.failed) ? (
         <p className="ntnote">
           Friends couldn’t be loaded.{' '}

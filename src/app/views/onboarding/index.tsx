@@ -1,5 +1,5 @@
 // First sign-in (14 Dec): Welcome, then one screen, About you (photo, names and @handle, so Friends is ready) and what
-// to plan; or a profile file to import. Each area chosen is then set up on its own tab the first time it is opened
+// to plan. Each area chosen is then set up on its own tab the first time it is opened
 // (views/setup), so the first run is short.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AboutYou } from './about.tsx';

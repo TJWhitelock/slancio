@@ -70,7 +70,6 @@ export const Calendar = (): ReactNode => (
   <Svg d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
 );
 export const Download = (): ReactNode => <Svg d="M12 3v12M7 10l5 5 5-5M5 21h14" />;
-export const Upload = (): ReactNode => <Svg d="M12 15V3M7 8l5-5 5 5M5 21h14" />;
 export const Shield = (): ReactNode => <Svg d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />;
 export const LogOut = (): ReactNode => <Svg d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />;
 export const Book = (): ReactNode => (

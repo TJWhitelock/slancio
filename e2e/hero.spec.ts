@@ -1,7 +1,7 @@
 // Today's hero (Phase 13, redesigned in D): one card about the next thing to do, with its button; what is still open
 // late in the day; the exam line; a single count; a neutral ring at zero; and "Start here" on day one.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK, seed } from './fixture.ts';
 import { hadIdea, toTab, openSettings, dayOff } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
@@ -18,15 +18,9 @@ async function open(browser: Browser, baseURL: string, user: string, at?: [numbe
   // Always a Monday (this week's), so the test plan's day is the same whatever day the tests run: on Mondays it has the
   // 12:00 reading block, gym at 18:00 and study at 19:30.
   if (at) await page.clock.setFixedTime(monday(at[0], at[1]));
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 

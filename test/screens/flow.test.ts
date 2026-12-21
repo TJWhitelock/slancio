@@ -9,7 +9,6 @@ import { suggestTargets } from '../../src/app/lib/setup.ts';
 import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import * as files from '../../src/app/lib/changes/files.ts';
 import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
@@ -461,10 +460,6 @@ describe('review fixes (15 Dec)', () => {
     A.setArea('exercise', true);
     expect(cfg().settings.setup?.flow).toBeUndefined();
     expect(F.inFlow()).toBe(false);
-  });
-  it('a profile file never carries the flow', () => {
-    const prof = JSON.parse(files.profileText('2026-12-15')) as { docs: { cfg: { data: Cfg } } };
-    expect('flow' in (prof.docs.cfg.data.settings.setup ?? {})).toBe(false);
   });
 });
 

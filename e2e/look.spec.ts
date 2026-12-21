@@ -2,7 +2,7 @@
 // colour, tinted top cards, an empty weight box that says "kg", nothing spilling sideways at double text size, and
 // no tick animation when the phone asks for reduced motion.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { toWorkout, openSettings, goTab } from './shell.ts';
 
 const USER = 'look@example.com';
@@ -14,22 +14,16 @@ async function open(browser: Browser, baseURL: string, reduced = false): Promise
   });
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan());
+  await expect
+    .poll(async () =>
+      ((await (await page.request.get('/__db')).json()) as { user: string; name: string }[]).some(
+        (r) => r.user === USER && r.name === 'cfg',
+      ),
+    )
+    .toBe(true);
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-    await expect
-      .poll(async () =>
-        ((await (await page.request.get('/__db')).json()) as { user: string; name: string }[]).some(
-          (r) => r.user === USER && r.name === 'cfg',
-        ),
-      )
-      .toBe(true);
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const tab = (p: Page, name: string): Promise<void> => goTab(p, name);
@@ -181,11 +175,11 @@ test('at very large text sizes, paired buttons wrap inside their card and nothin
   await page.getByRole('button', { name: 'Minimise workout' }).click();
   await big('Exercise');
   await openSettings(page);
-  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Backup, export and delete' })).toBeVisible();
+  await page.getByRole('button', { name: /^Export and delete/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Export and delete' })).toBeVisible();
   // Measured with the longest sync badge there is once saved (it was flaky: "Saving…" fits, this one did not wrap).
   await expect(page.locator('#syncnote .badge')).toHaveText('Saved to your account');
-  await big('Backup, export and delete');
+  await big('Export and delete');
   await page.context().close();
 });
 

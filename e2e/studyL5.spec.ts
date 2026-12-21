@@ -2,7 +2,7 @@
 // today and a weekly one against the week, Log time attaching to a block (adding) or making a row of its own, the 25/5
 // timer, days gone by unchanged, and the names a screen reader hears. Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureBackup } from './fixture.ts';
+import { fixtureLogs, seed } from './fixture.ts';
 import { lastWeek, openSettings, toTab, here } from './shell.ts';
 import { pickDate, pickTime, timeField } from './pick.ts';
 
@@ -19,15 +19,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.install({ time: at });
+  await seed(page, fixtureLogs(iso(at)));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.tap();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(iso(at)));
-    await page.getByRole('button', { name: 'Import and start' }).tap();
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const sheet = (page: Page) => page.locator('#sheet');
