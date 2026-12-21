@@ -199,7 +199,7 @@ jobs:
           packages: slancio.${{ env.VERSION }}.tar.gz
           overwrite_mode: FailIfExists
       - name: Link the commits to the package
-        uses: OctopusDeploy/push-build-information-action@a89d5ea65b496db1b51fb8c851a0022bddcef090 # v4.1.10
+        uses: OctopusDeploy/push-build-information-action@3b990f0b2cd831ea6bd56a008d28555962ded48f # v4.1.11
         with:
           packages: slancio
           version: ${{ env.VERSION }}
