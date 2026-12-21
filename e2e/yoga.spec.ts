@@ -99,6 +99,20 @@ test('a Yoga habit: routines from its menu, the list first, leave-outs, the play
   await sheet.getByRole('button', { name: 'Pause' }).tap();
   await expect(sheet.getByRole('button', { name: 'Carry on' })).toBeVisible();
   await sheet.screenshot({ path: 'test-results/yoga-player.png' });
+  // The phone locked mid-position (review, 21 Dec): paused, the time as it was, Carry on on return.
+  await sheet.getByRole('button', { name: 'Carry on' }).tap();
+  await expect(sheet.getByRole('button', { name: 'Pause' })).toBeVisible();
+  const seen = (v: 'hidden' | 'visible'): Promise<void> =>
+    page.evaluate((x) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => x });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, v);
+  await seen('hidden');
+  const was = await sheet.locator('.rtcount').innerText();
+  await page.waitForTimeout(2500);
+  await seen('visible');
+  await expect(sheet.locator('.rtcount')).toHaveText(was);
+  await expect(sheet.getByRole('button', { name: 'Carry on' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Stop' }).tap();
   await expect(sheet.locator('.shead h2')).toHaveText('Standing');
   await sheet.getByRole('button', { name: 'Done' }).tap();

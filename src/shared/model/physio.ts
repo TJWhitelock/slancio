@@ -198,8 +198,15 @@ export function holdSteps(x: PhysioItem): HoldStep[] {
   return out;
 }
 export const holdStart = (): HoldState => ({ i: 0, r: 0, phase: 'ready', left: READY, paused: false, cued: 0 });
-/** One second on. Paused or at the end, nothing moves. */
-export function stepHold(s: HoldState, steps: readonly HoldStep[]): HoldState {
+/** `n` seconds on (one by default; more when the phone was slow to say so). Paused or at the end, nothing moves. */
+export function stepHold(s: HoldState, steps: readonly HoldStep[], n = 1): HoldState {
+  let x = s;
+  for (let k = 0; k < n; k++) x = stepOne(x, steps);
+  return x;
+}
+/** The page has gone out of view (the phone locked, say): paused, so "Carry on" is there on return. */
+export const holdAway = (s: HoldState): HoldState => (s.paused || s.phase === 'end' ? s : { ...s, paused: true });
+function stepOne(s: HoldState, steps: readonly HoldStep[]): HoldState {
   if (s.paused || s.phase === 'end') return s;
   if (s.left > 1) return { ...s, left: s.left - 1 };
   const st = steps[s.i];

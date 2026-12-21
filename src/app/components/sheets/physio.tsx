@@ -12,6 +12,7 @@ import {
   holdStart,
   holdSteps,
   stepHold,
+  holdAway,
   type PhysioItem,
   type PxOften,
   type PxUnit,
@@ -378,7 +379,12 @@ export function PhysioHoldSheet({ id }: { id: string }): ReactNode {
     logged = useRef(false),
     cuedAt = useRef(0);
   useEffect(() => holdScreen(), []);
-  useEverySecond(!!it && st.phase !== 'end' && !st.paused, () => setSt((s) => stepHold(s, steps)));
+  // Paused when the page goes out of view (the phone locked): "Carry on" on return, nothing logged while away.
+  useEverySecond(
+    !!it && st.phase !== 'end' && !st.paused,
+    (n) => setSt((s) => stepHold(s, steps, n)),
+    () => setSt(holdAway),
+  );
   // A hold has ended (the side change, the next rep, the end): the cue, when switched on.
   useEffect(() => {
     if (st.cued <= cuedAt.current) return;

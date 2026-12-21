@@ -15,6 +15,7 @@ import {
   type PhysioItem,
   READY,
   stepHold,
+  holdAway,
 } from '../../src/shared/model/physio.ts';
 import { MON } from '../fixtures.ts';
 
@@ -166,5 +167,97 @@ describe('the same tick as the routines’ player', () => {
     for (const f of ['src/app/components/sheets/routines.tsx', 'src/app/components/sheets/physio.tsx'])
       expect(read(f)).toContain('useEverySecond(');
     expect(read('src/app/components/sheets/routines.tsx')).not.toContain('setInterval');
+  });
+});
+
+// Review (21 Dec): the count went one step a timer call, so a locked phone (its timers slowed or stopped) showed the
+// wrong time and still said "Holding". Now the page going out of view pauses the timer ("Carry on" on return, nothing
+// logged while away), and the seconds are worked out from the clock, so a slowed timer can't fall behind.
+describe('the phone locked mid-hold', () => {
+  /** A page that can go out of view, as a locked phone's does. */
+  const fakePage = () => Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+  const lock = (d: ReturnType<typeof fakePage>): void => {
+    d.visibilityState = 'hidden';
+    d.dispatchEvent(new Event('visibilitychange'));
+  };
+  let everySecond: typeof import('../../src/app/components/useEverySecond.ts').everySecond;
+  let HoldView: FunctionComponent<Record<string, unknown>>;
+  beforeEach(async () => {
+    ({ everySecond } = await import('../../src/app/components/useEverySecond.ts'));
+    ({ HoldView } = (await import(SHEETS)) as unknown as { HoldView: FunctionComponent<Record<string, unknown>> });
+  });
+  const view = (st: HoldState): string =>
+    renderToStaticMarkup(
+      createElement(HoldView, {
+        it: plank,
+        st,
+        sound: false,
+        vib: false,
+        setSound: () => {},
+        setVib: () => {},
+        flip: () => {},
+      }),
+    );
+  /** The timer as the sheet runs it: the model's step for the seconds gone, paused when the page goes. */
+  const start = (d: ReturnType<typeof fakePage>, it = plank) => {
+    const steps = holdSteps(it),
+      at = { s: holdStart() };
+    const stop = everySecond(
+      (n) => {
+        at.s = stepHold(at.s, steps, n);
+      },
+      () => {
+        at.s = holdAway(at.s);
+      },
+      d,
+    );
+    return { at, stop };
+  };
+  it('pauses as the page goes; the time stays put while away; Carry on on return; nothing logged', () => {
+    const d = fakePage(),
+      { at, stop } = start(d);
+    vi.advanceTimersByTime((READY + 10) * 1000);
+    expect(at.s).toMatchObject({ i: 0, phase: 'hold', left: 20, paused: false });
+    lock(d);
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(at.s).toMatchObject({ i: 0, phase: 'hold', left: 20, paused: true, cued: 0 });
+    const h = view(at.s);
+    expect(h).toContain('Paused');
+    expect(h).toContain('>Carry on<');
+    expect(h).not.toContain('Logged');
+    stop();
+  });
+  it('counts from the clock: a timer the phone slows catches up instead of falling behind', () => {
+    const d = fakePage(),
+      { at, stop } = start(d);
+    vi.advanceTimersByTime(READY * 1000);
+    expect(at.s).toMatchObject({ phase: 'hold', left: 30 });
+    // Nine seconds go by with the timer not called at all, then it is called once.
+    vi.setSystemTime(Date.now() + 9000);
+    vi.advanceTimersByTime(250);
+    expect(at.s).toMatchObject({ phase: 'hold', left: 21 });
+    vi.advanceTimersByTime(21_000);
+    expect(at.s).toMatchObject({ i: 1, phase: 'ready', left: READY, cued: 1 });
+    stop();
+  });
+  it('stopped, it no longer counts or listens', () => {
+    const d = fakePage(),
+      { at, stop } = start(d);
+    vi.advanceTimersByTime(2000);
+    stop();
+    const was = at.s;
+    vi.advanceTimersByTime(60_000);
+    lock(d);
+    expect(at.s).toBe(was);
+  });
+  it('at the end, the page going leaves it as it is', () => {
+    const end = stepHold(holdStart(), holdSteps(plank), 4 * (READY + 30));
+    expect(end.phase).toBe('end');
+    expect(holdAway(end)).toBe(end);
+  });
+  it('several seconds at once are the same as one at a time', () => {
+    const steps = holdSteps(bridge);
+    for (const n of [1, 4, 9, 30])
+      expect(stepHold(run(holdStart(), bridge, 2), steps, n)).toEqual(run(holdStart(), bridge, 2 + n));
   });
 });

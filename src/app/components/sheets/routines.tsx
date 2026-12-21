@@ -307,7 +307,12 @@ function Player({
     setLeft(steps[k]?.secs ?? 30);
     setHow(false);
   };
-  useEverySecond(timed && !paused, () => setLeft((s) => Math.max(0, s - 1)));
+  // Paused when the page goes out of view (the phone locked): "Carry on" on return.
+  useEverySecond(
+    timed && !paused,
+    (n) => setLeft((s) => Math.max(0, s - n)),
+    () => setPaused(true),
+  );
   // At zero, on to the next position.
   useEffect(() => {
     if (timed && left <= 0 && last.current !== i) {

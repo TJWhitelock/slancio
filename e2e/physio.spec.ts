@@ -42,6 +42,12 @@ const shot = (p: Page | Locator, name: string) => p.screenshot({ path: `test-res
 const settle = (page: Page): Promise<void> => page.clock.runFor(6000);
 /** Stops the phone's clock (a minute on), so the timer moves only as the test runs it. */
 const stopClock = (page: Page): Promise<void> => page.clock.pauseAt(new Date(Date.now() + 60_000));
+/** The page goes out of view (the phone locked) or comes back, as the phone says it. */
+const seen = (page: Page, v: 'hidden' | 'visible'): Promise<void> =>
+  page.evaluate((x) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => x });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, v);
 const iso = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -147,8 +153,18 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await expect(sheet.getByRole('button', { name: 'Carry on' })).toBeVisible();
   await shot(sheet, 'hold-paused');
   await sheet.getByRole('button', { name: 'Carry on' }).tap();
+  // The phone locked mid-hold (review, 21 Dec): paused, the time as it was, Carry on on return.
+  await page.clock.runFor(4000);
+  await expect(ring).toContainText('0:20');
+  await seen(page, 'hidden');
+  await page.clock.runFor(5 * 60_000);
+  await seen(page, 'visible');
+  await expect(ring).toContainText('0:20');
+  await expect(ring).toContainText('Paused');
+  await expect(who).toHaveText('Right side');
+  await sheet.getByRole('button', { name: 'Carry on' }).tap();
   // Three sets each side: the rest of set 1's right side, then sets 2 and 3.
-  await page.clock.runFor(24000 + 4 * 33000 + 2000);
+  await page.clock.runFor(20000 + 4 * 33000 + 2000);
   await expect(who).toHaveText('Logged');
   await expect(sheet.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0);
   await shot(sheet, 'hold-end');
