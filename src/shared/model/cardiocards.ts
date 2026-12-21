@@ -5,7 +5,7 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName, diffD, wkStart } from './dates.ts';
-import { buildGoal, finishedFrom, fitWords, type Goal, goalRuns, legsBefore, MIN_FROM } from './goalplan.ts';
+import { buildGoal, finishedFrom, fitWords, type Goal, goalHm, goalRuns, legsBefore, MIN_FROM } from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -33,6 +33,11 @@ import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan
 import { applyGymDays, keyDays, moveFor, shortWord, swapFor } from './gymdays.ts';
 import type { Cfg } from './types.ts';
 
+/** "Tuesday, Thursday and Saturday": days Monday first. */
+const andDays = (days: readonly number[]): string => {
+  const xs = [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(dayFull);
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1) ?? ''}`;
+};
 /** "fifth": the easier week's place in its block (4 + 1 by default). */
 const ORDINAL: Record<number, string> = { 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh' };
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
@@ -525,12 +530,15 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
         id: 'cardio:goal:done',
         kind: 'cardio',
         title: 'Plan finished. What next?',
-        body: 'Keep running at your level before the plan, or stop the plan. Another goal starts from Train for something.',
+        // What "these runs" are: the plan's run days, with the long run back at its length before the plan.
+        body: `Keeping these runs as your week gives runs on ${andDays(g.days)}, with a ${goalHm(g.from)} long run.`,
         sig: `done:${g.date}`,
-        label: 'Keep running',
+        // Race plans 6a (A): three equal choices, the middle one opening Train for something.
+        label: 'Keep these runs as my week',
         accept: acceptPlan(seen, keep),
+        link: { label: 'Train for something else', open: 'goal', mid: true },
         alt: {
-          label: 'Stop the plan',
+          label: 'Stop the running plan',
           accept: acceptPlan(seen, (x) => {
             const { goal: _g, ...rest } = x;
             return { ...rest, own: true, fixed: structuredClone(others), perWeek: Math.max(1, others.length) };
@@ -552,7 +560,8 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
         id: `cardio:goal:legs:${d}`,
         kind: 'cardio',
         title: `Legs the day before your ${what}`,
-        body: `Heavy legs on ${dayFull((d + 6) % 7)} slows ${dayFull(d)}’s ${what}. Move legs to another day in Your split, or change the long-run day in Train for something.`,
+        // Race plans 6a (A): what falls where, with no claim about the run.
+        body: `${dayFull((d + 6) % 7)} is legs and ${dayFull(d)} is your ${what}.`,
         sig: `legs:${d}:${(d + 6) % 7}`,
         accept: () => changed,
         note: true,
@@ -633,7 +642,7 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
       id: 'cardio:rw:done',
       kind: 'cardio',
       title: 'Stage 12 done',
-      body: 'You’ve run 30 minutes three times. What next? Keep your 30-minute runs, or let one build towards 5 km.',
+      body: 'You’ve run 30 minutes three times. What next? Keep your 30-minute runs, let one build towards 5 km, or train for something.',
       sig: `done:${rw.since}`,
       label: 'Keep 30-minute runs',
       accept: acceptPlan(seen, (x) => {
@@ -656,6 +665,8 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
           };
         }),
       },
+      // Race plans 6a (A): the third equal choice opens Train for something.
+      link: { label: 'Train for something', open: 'goal' },
     });
   } else if (offerNext(rw, done, easier)) {
     const next = rw.stage + 1;

@@ -14,7 +14,7 @@ import * as HW from '../lib/healthwords.ts';
 import { easyCards } from '../../shared/model/cardiocards.ts';
 import { cfg } from '../lib/docs.ts';
 import { finishCard, oldPlanNote, type Area, type Where } from '../lib/goals.ts';
-import { go, isOpen, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import { cardioCardsNow } from '../lib/exercise.ts';
 import type { Card } from '../lib/coach.ts';
 
@@ -139,12 +139,25 @@ export function FinishCard({ area, where }: { area: Area; where: Where }): React
  *  easy"), and Not now; a note has only "Got it". Each button names the card: a list of buttons all called "Accept"
  *  says nothing (r1a #2). `act` wraps each button's action (the list moves the focus on when the card goes). */
 export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () => void }): ReactNode {
-  const h = idOf(c);
+  const h = idOf(c),
+    // Race plans 6a (A): a card with a link has only its equal choices, as the home kit's two ways do.
+    only = !!c.two || !!c.link,
+    link = c.link ? (
+      <button
+        type="button"
+        className="btn tonal sm"
+        aria-haspopup="dialog"
+        aria-label={`${c.link.label}: ${c.title}`}
+        onClick={() => openSheet({ k: c.link?.open ?? 'goal' })}
+      >
+        {c.link.label}
+      </button>
+    ) : null;
   return (
     <article className={`card coachcard k-${c.kind}`} aria-labelledby={h}>
       <h3 id={h}>{inDist(c.title)}</h3>
       <p className="m0">{inDist(c.body)}</p>
-      <div className={c.two ? 'btns col' : c.keep ? 'btns eq' : 'btns'}>
+      <div className={only ? 'btns col' : c.keep ? 'btns eq' : 'btns'}>
         {/* A note has nothing to accept: "Got it" puts it off, as "Not now" does (r1a #9), and says "OK, noted". */}
         {c.note ? (
           <button
@@ -160,12 +173,13 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
             {/* C7: with its own way to keep things ("Keep it"), every choice is shown equal. */}
             <button
               type="button"
-              className={c.keep || c.two ? 'btn tonal sm' : 'btn sm'}
+              className={c.keep || only ? 'btn tonal sm' : 'btn sm'}
               aria-label={`${c.label ?? 'Accept'}: ${c.title}`}
               onClick={act(() => A.acceptCard(c))}
             >
               {c.label ?? 'Accept'}
             </button>
+            {c.link?.mid ? link : null}
             {c.alt ? (
               <button
                 type="button"
@@ -176,8 +190,9 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
                 {c.alt.label}
               </button>
             ) : null}
+            {c.link && !c.link.mid ? link : null}
             {/* Home-kit plan (Move up · Stay here): the two ways are the only choices. */}
-            {c.two ? null : (
+            {only ? null : (
               <button
                 type="button"
                 className="btn tonal sm"

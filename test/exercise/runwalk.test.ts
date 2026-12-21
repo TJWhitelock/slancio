@@ -213,11 +213,18 @@ describe('the cards', () => {
     expect((r.cfg.exercise as { cardio: CardioPlan }).cardio.rw).toEqual({ stage: 4, since: t });
     expect(cards(r.cfg, addD(t, 1), days)).toHaveLength(0);
   });
-  it('stage 12 done three times: keep 30-minute runs, or build one', () => {
+  it('stage 12 done three times: keep 30-minute runs, build one, or train for something (three equal choices)', () => {
     const c = plan({ stage: LAST_STAGE, since: MON }),
       t = addD(MON, 6),
       card = cards(c, t, [MON, addD(MON, 2), addD(MON, 4)])[0];
-    expect(card).toMatchObject({ id: 'cardio:rw:done', title: 'Stage 12 done', label: 'Keep 30-minute runs' });
+    expect(card).toMatchObject({
+      id: 'cardio:rw:done',
+      title: 'Stage 12 done',
+      label: 'Keep 30-minute runs',
+      alt: { label: 'Build one run' },
+      link: { label: 'Train for something', open: 'goal' },
+    });
+    expect(card?.link?.mid).toBeUndefined();
     const r = card?.accept({ cfg: c, store: emptyStore(), today: t, record: (_a, b) => b });
     if (!r?.ok) throw new Error('refused');
     const cp = (r.cfg.exercise as { cardio: CardioPlan }).cardio;
