@@ -280,7 +280,8 @@ describe('redesign A: tokens and type', () => {
     // The segmented control's thumb is the one other thing that rests on e1 (spec 3.2, Segmented), and its stand-in
     // when Schedule's days go two rows on a narrow screen (Phase G).
     // Progress's food choices on two rows (G review, 320px) do the same, and so do the cardio sessions a week (Phase L2),
-    // and the Recipes Filters sheet's Meal and Ready in on two rows (P4, 21 Dec).
+    // and the Recipes Filters sheet's Meal and Ready in on two rows (P4, 21 Dec), and Meal preferences' three-choice bars
+    // one choice a line at 320 px with large text (recipes part 4).
     expect(e1.sort()).toEqual([
       '.card.hero',
       '.cardiobox .seg button.on',
@@ -288,6 +289,7 @@ describe('redesign A: tokens and type', () => {
       '.macbox .seg.sm button.on',
       '.rcsegbox .seg button.on',
       '.seg.thumb::before',
+      '.segfit .seg button.on',
       '.todayhero',
     ]);
   });

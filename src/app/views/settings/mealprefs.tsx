@@ -212,14 +212,23 @@ export function MealPrefs(): ReactNode {
       ) : null}
       <section className="card">
         <h2>Breakfast</h2>
-        <RadioGrid label="Breakfast" items={BREAKFAST} value={prefs.breakfast} onPick={(v) => set({ breakfast: v })} />
+        <div className="segfit">
+          <RadioGrid
+            label="Breakfast"
+            items={BREAKFAST}
+            value={prefs.breakfast}
+            onPick={(v) => set({ breakfast: v })}
+          />
+        </div>
       </section>
       <section className="card">
         <h2>What suits you</h2>
         <h3>Your diet</h3>
         <DietPicker />
         <h3>Budget</h3>
-        <RadioGrid label="Budget" items={BUDGETS} value={prefs.budget} onPick={(v) => set({ budget: v })} />
+        <div className="segfit">
+          <RadioGrid label="Budget" items={BUDGETS} value={prefs.budget} onPick={(v) => set({ budget: v })} />
+        </div>
         <h3>Time to cook</h3>
         <Choices label="Time to cook" items={TIMES} value={prefs.time} onPick={(v) => set({ time: v })} />
         <SaveOnLeave
