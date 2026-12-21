@@ -2,7 +2,7 @@
 // one kind line and one action where a new person has nothing yet, the week grid drawn as fills, and made-up examples
 // in the placeholders.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureBackup, fixtureProfile } from './fixture.ts';
+import { fixtureLogs, fixturePlan, seed } from './fixture.ts';
 import {
   lastWeek,
   openSettings,
@@ -36,26 +36,20 @@ async function open(
   const page = await ctx.newPage();
   // The phone's clock, fixed at `at` (the made-up data then ends the day before it).
   if (at) await page.clock.setFixedTime(at);
+  const t = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  await seed(
+    page,
+    data
+      ? withMacroBy(fixtureLogs(t, macros ? 'mfp' : 'meals'), macros)
+      : fixturePlan(undefined, (c) => {
+          if (macros) c.settings.track.food = 'mfp';
+        }),
+  );
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    const t = await page.evaluate(() => {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    });
-    await welcome.click();
-    await page.fill(
-      'textarea[aria-label="Profile text"]',
-      data
-        ? withMacroBy(fixtureBackup(t, macros ? 'mfp' : 'meals'), macros)
-        : fixtureProfile(undefined, (c) => {
-            if (macros) c.settings.track.food = 'mfp';
-          }),
-    );
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 
@@ -591,12 +585,16 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   // The running timer's subject field (with no subject chosen) is there only while there are subjects. (Before the
   // timer starts, the subject is behind the hero's "···", Phase L5.)
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await page
+  const field = page
     .locator('#app')
     .getByRole('button', { name: /^Subject/ })
-    .first()
-    .click();
+    .first();
   const sheet = page.locator('#sheet');
+  // No subject chosen (the timer may start with the one studied last in the made-up month).
+  await field.click();
+  await sheet.getByRole('radio', { name: 'No subject' }).click();
+  await expect(sheet).toHaveCount(0);
+  await field.click();
   await expect(sheet.getByRole('radio', { name: 'Subject A' })).toBeVisible();
   // The same person on another phone removes both subjects, so Study's subject field goes.
   const other = await open(browser, baseURL, 'pickgone@example.com', true);

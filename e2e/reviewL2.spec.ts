@@ -3,7 +3,7 @@
 // controls are big enough to tap. On a touch phone. Made-up accounts only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { firstRun as shellFirstRun, switchOn } from './shell.ts';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { closeSettings, openSettings, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, width = 390, height = 844): Promise<Page> {
@@ -31,10 +31,9 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'plannerhide@example.com');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await seed(page, fixturePlan());
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   const day = page.locator('#app');
   await expect(day.getByText('Wake up', { exact: true })).toBeVisible();
   await expect(day.getByText('Go to bed', { exact: true })).toBeVisible();

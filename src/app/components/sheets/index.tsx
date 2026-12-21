@@ -4,15 +4,7 @@ import { IphoneStepsSheet } from './iphone.tsx';
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { closeSheet, type Sheet as SheetState, sheetKey, ui } from '../../lib/ui.ts';
 import { trapTab, useDragToClose } from './frame.tsx';
-import {
-  BackupSheet,
-  DeleteAllSheet,
-  EraseKeptSheet,
-  ResetPlanSheet,
-  RestoreKeptSheet,
-  RestoreSheet,
-  SignOutSheet,
-} from './account.tsx';
+import { DeleteAllSheet, ResetPlanSheet, SignOutSheet } from './account.tsx';
 import {
   AddItemSheet,
   AddSheet,
@@ -170,18 +162,10 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <ExerciseSheet i={sh.i} />;
     case 'mealOption':
       return <MealOptionSheet i={sh.i} />;
-    case 'restore':
-      return <RestoreSheet />;
-    case 'backup':
-      return <BackupSheet text={sh.text} />;
     case 'signOut':
       return <SignOutSheet />;
     case 'deleteAll':
       return <DeleteAllSheet />;
-    case 'restoreKept':
-      return <RestoreKeptSheet />;
-    case 'eraseKept':
-      return <EraseKeptSheet />;
     case 'resetPlan':
       return <ResetPlanSheet />;
     case 'body':

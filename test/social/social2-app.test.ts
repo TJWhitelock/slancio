@@ -514,8 +514,7 @@ describe('the privacy page', () => {
       'a card for the week that your phone makes from your data and sends to the database',
       'The database keeps that card and your switches.',
       'Nothing is shared until you switch it on and save, and your weight, measurements and meals are never shared.',
-      'Deleting removes your week’s card at once',
-      'removes your handle, name, follows and blocks and what you share with the rest',
+      'Deleting erases it at once, with your week’s card, your handle, name, follows and blocks and what you share.',
     ])
       expect(t, bit).toContain(bit);
     expect(t).not.toContain('nothing else yet');

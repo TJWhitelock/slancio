@@ -5,7 +5,7 @@
 // ticking a session off with its time on Exercise. Made-up
 // data only.
 import { type Browser, type CDPSession, expect, type Locator, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, openSettings, toTab } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -17,11 +17,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, w
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan(day(0, 12)));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const app = (p: Page): Locator => p.locator('#app');

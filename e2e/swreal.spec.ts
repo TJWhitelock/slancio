@@ -2,7 +2,7 @@
 // one (fakepush.ts), which is how Trusted Types blocking the install went unseen: reminders couldn't start in Chrome.
 // The app installs it on https, or on localhost (a secure context) for this test.
 import { expect, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 
 test('the real service worker installs under the real security policy, with no Trusted Types refusal', async ({
   browser,
@@ -18,15 +18,10 @@ test('the real service worker installs under the real security policy, with no T
     if (/Trusted|TrustedScriptURL|Content Security Policy/i.test(m.text())) refused.push(m.text());
   });
   page.on('pageerror', (e) => refused.push(String(e)));
+  await seed(page, fixturePlan(), local);
   const res = await page.goto(`${local}/`);
   expect(res?.headers()['content-security-policy']).toContain('trusted-types slancio-sw');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   const sw = await page.evaluate(async () => {
     const ready = await Promise.race([
       navigator.serviceWorker.ready.then((r) => r.active?.scriptURL ?? 'none'),
@@ -59,14 +54,9 @@ test('if the service worker can’t start, Notification settings says so plainly
     Object.defineProperty(sw, 'ready', { get: () => new Promise(() => {}) });
     sw.register = () => Promise.reject(new TypeError('refused'));
   });
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await page.goto('/#more/notify');
   await expect(page.getByText('Couldn’t start notifications on this phone. Reload Slancio and try again.')).toBeVisible(
     {

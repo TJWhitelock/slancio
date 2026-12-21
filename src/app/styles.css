@@ -464,11 +464,6 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
 
 .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--s4));padding:0 var(--s4)}
 .chips.scroll::-webkit-scrollbar{display:none}
-.filepick{position:relative;display:flex;align-items:center;gap:var(--sp3);flex-wrap:wrap}
-.filepick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.filepick .btn{pointer-events:none}
-.filepick:focus-within .btn{outline:2px solid var(--accent);outline-offset:2px}
-.filepick .fname{font-size:var(--t2);color:var(--ink2);overflow-wrap:anywhere;min-width:0}
 .check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp2)}
 .check li{display:flex;gap:10px;align-items:flex-start;font-size:var(--t2)}
 .check li.on{color:var(--ink2)}
@@ -715,10 +710,6 @@ svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .acct b{font-size:var(--t-head);font-weight:600}
 .acct .badge{font-weight:400;color:var(--ink2);white-space:normal}
 .group.acctnote{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
-/* For 7 days after deleting everything (KeptCard): stands out from the rows around it, on set-up's card too, where
-   it stretches (set-up's card lines things up at the start, and a .group sizes from its container, not its words). */
-section.group.keptcard{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4);margin-top:var(--s2);background:var(--accent-soft);color:var(--ink);align-self:stretch}
-section.group.keptcard .btns{align-items:center}
 /* At very large text a badge or an email may not fit one line: they wrap rather than push the page sideways. */
 .acctnote .badge{white-space:normal}
 .acctnote small{overflow-wrap:anywhere}

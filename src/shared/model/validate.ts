@@ -1,4 +1,4 @@
-// Everything loaded from the server, this phone's storage, a backup or a setup file passes through here.
+// Everything loaded from the server, this phone's storage or a backup passes through here.
 // Each field is checked for type, length and range, and anything unexpected is dropped,
 // so a damaged or malicious file cannot put code or odd values into the app.
 import { cleanKit, EXERCISES, type Level } from './library.ts';
@@ -296,7 +296,7 @@ export function cleanCfg(raw: unknown): Cfg {
   const wk = cleanNum(s.weeks, 0, 1000);
   st.weeks = wk == null ? 26 : Math.min(52, Math.max(4, Math.round(wk)));
   st.weighDays = cleanWeighDays(s.weighDays);
-  // The old four colours (before palettes) still load, so older plans, backups and profile files keep their look.
+  // The old four colours (before palettes) still load, so older plans and backups keep their look.
   st.look =
     typeof s.look === 'string' && own(LOOKS, s.look)
       ? (s.look as Look)

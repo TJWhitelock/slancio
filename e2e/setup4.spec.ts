@@ -5,6 +5,7 @@ import { addSetSession, pickChip, pickOption, pickSplit } from './pick.ts';
 import { addD, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
+import { seed } from './fixture.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -317,13 +318,12 @@ test('C16: Still back after a break? after 8 weeks of workouts at Back; Some reb
       gym: { choice: c.order[0], done: true, sets: {} },
     };
   }
-  await page.getByText('I was sent a profile file').click();
-  await page.fill(
-    'textarea[aria-label="Profile text"]',
+  await seed(
+    page,
     JSON.stringify({ app: 'plan-tracker', v: 1, exported: t, docs: { cfg: { t: 1, data: c }, ...months } }),
   );
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await toTab(page, 'Exercise');
   const card = page.getByRole('article', { name: 'Still back after a break?' });
   await expect(card).toContainText('weeks of workouts logged at Back after 3 months or more.');

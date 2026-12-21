@@ -237,11 +237,10 @@ describe('saved setting', () => {
     for (const matchPhone of [true, 'no', 0, null, undefined])
       expect(cleanCfg({ settings: { matchPhone } }).settings.matchPhone).toBe(true);
   });
-  it('loads an old profile file (plum colour, the shape an early tester had) as Berry', () => {
-    // Made-up file in the old format; a real person's profile never goes in the repo.
+  it('loads an old plan (plum colour, the shape an early tester had) as Berry', () => {
+    // Made-up file in the old format; a real person's plan never goes in the repo.
     const file = {
       app: 'plan-tracker',
-      kind: 'setup',
       v: 1,
       docs: { cfg: { t: 1794854178881, data: { v: 3, settings: { accent: 'plum', kcal: 1500 } } } },
     };

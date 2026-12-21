@@ -41,17 +41,15 @@ const route = (path: string): string =>
     ? '/api/docs'
     : path.startsWith('/api/docs/')
       ? '/api/docs/:name'
-      : path === '/api/kept' || path.startsWith('/api/kept/')
-        ? '/api/kept'
-        : path === '/api/forget'
-          ? '/api/forget'
-          : path === '/api/push' || path.startsWith('/api/push/')
-            ? '/api/push'
-            : path === '/api/social' || path.startsWith('/api/social/')
-              ? '/api/social'
-              : path.startsWith('/api/')
-                ? '/api/other'
-                : 'app';
+      : path === '/api/forget'
+        ? '/api/forget'
+        : path === '/api/push' || path.startsWith('/api/push/')
+          ? '/api/push'
+          : path === '/api/social' || path.startsWith('/api/social/')
+            ? '/api/social'
+            : path.startsWith('/api/')
+              ? '/api/other'
+              : 'app';
 
 /** One line per refused, failed or deleting request: what, how it ended, and why. Never bodies or emails. */
 async function log(request: Request, status: number, reason: string, user: string | null): Promise<void> {
@@ -114,8 +112,8 @@ export default {
     }
   },
   /** Every minute (16 Dec: a reminder before a workout can't wait 15): send the reminders that are due. Every 15
-   *  minutes: erase deleted data whose 7 days are up (gen.ts) and days gone from the plan schedules. Needs no sign-in:
-   *  it reads only the reminders tables, and erases only by date. */
+   *  minutes: erase anything kept by deletes before 21 Dec (gen.ts) and days gone from the plan schedules. Needs no
+   *  sign-in: it reads only the reminders tables, and erases only by date or what is no longer kept. */
   async scheduled(
     event: { scheduledTime?: number } | undefined,
     env: Env,

@@ -44,29 +44,17 @@ CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NO
 CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT,
   PRIMARY KEY (user, k, ref));
 
--- Which delete or restore each person is on (0, with no row, until their first). The account name handed to the app
--- changes with it, so a phone's copy from before can't be saved over the account (src/worker/gen.ts). Kept after a
--- delete for good: it holds no data. The Worker also makes this table itself on first use.
+-- Which delete each person is on (0, with no row, until their first). The account name handed to the app changes with
+-- it, so a phone's copy from before can't be saved over the account (src/worker/gen.ts). Kept after a delete: it holds
+-- no data. The Worker also makes this table itself on first use.
 CREATE TABLE IF NOT EXISTS gens (user TEXT PRIMARY KEY, gen INTEGER NOT NULL);
-
--- Deleted data, kept for 7 days so it can be restored (one copy per person), then erased by the scheduled run.
--- The Worker also makes this table itself on first use.
-CREATE TABLE IF NOT EXISTS kept (
-  user  TEXT NOT NULL,
-  name  TEXT NOT NULL,
-  t     INTEGER NOT NULL,
-  data  TEXT NOT NULL,
-  until INTEGER NOT NULL,
-  PRIMARY KEY (user, name)
-);
-CREATE INDEX IF NOT EXISTS kept_until ON kept (until);
 
 -- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name (`findable` is no longer used:
 -- since 13 Dec everyone can be found); who follows whom (asked, or approved); and who has blocked whom. `user`,
 -- `follower`, `followee`, `blocker` and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
--- people are named to each other only by @handle. `until` is set while the person's deleted data is kept (7 days): the
--- profile and its follows are hidden from everyone until Restore, and erased with the kept data. The Worker also makes
--- these tables itself on first use.
+-- people are named to each other only by @handle. `until` was set by a delete before 21 Dec, which hid the profile while
+-- the deleted data was kept to restore; the scheduled run erases any such profile. The Worker also makes these tables
+-- itself on first use.
 CREATE TABLE IF NOT EXISTS profiles (
   user     TEXT PRIMARY KEY,
   handle   TEXT NOT NULL UNIQUE,

@@ -100,7 +100,7 @@ describe('creating the plan', () => {
     for (const r of [
       'Can’t reach your account. Check your connection and try again.',
       'Too many tries. Wait a minute, then try again.',
-      'Friends is paused while your deleted data is kept',
+      'Friends is paused while your deleted data is removed',
     ]) {
       fresh();
       const d = deps();
@@ -147,12 +147,12 @@ describe('the screens', () => {
     return renderToStaticMarkup(createElement(m[name] as Screen, props));
   };
   const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  it('Welcome: what it does, an example day read out as one line, Get started and the profile file', async () => {
+  it('Welcome: what it does, an example day read out as one line, Get started, and no profile file (21 Dec)', async () => {
     const h = await draw('welcome.tsx', 'Welcome', { onStart: () => {} });
     expect(h).toMatch(/<h1[^>]*>Your whole day, on one plan<\/h1>/);
     expect(h).toMatch(/role="img" aria-label="Example: Tuesday/);
-    for (const x of ['Get started', 'I was sent a profile file', 'How your data is handled'])
-      expect(text(h)).toContain(x);
+    for (const x of ['Get started', 'How your data is handled']) expect(text(h)).toContain(x);
+    expect(text(h)).not.toMatch(/profile|import/i);
     // Nothing untrue about Friends, and none of the old page.
     for (const x of ['Welcome to Slancio', 'Off until', 'Private to you', 'One ring', 'Signed in as'])
       expect(h, x).not.toContain(x);
@@ -193,7 +193,7 @@ describe('the screens', () => {
     });
     const p = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
     expect(p).not.toContain('Username and photo, for Friends');
-    expect(text(p)).toContain('Friends is paused while your deleted data is kept.');
+    expect(text(p)).toContain('Friends is paused while your deleted data is removed.');
   });
 });
 

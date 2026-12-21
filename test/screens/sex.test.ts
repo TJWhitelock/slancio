@@ -8,9 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
-import * as files from '../../src/app/lib/changes/files.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
-import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
@@ -123,24 +121,6 @@ describe('the calorie calculator', () => {
     });
     expect(big).not.toBeNull();
     expect((big?.tdee ?? 0) - (big?.kcal ?? 0)).toBeLessThanOrEqual(600);
-  });
-});
-
-describe('profile files (review, 15 Dec)', () => {
-  it('leave sex out of a file made for someone else, and a file loaded over a plan keeps the person’s own', () => {
-    useDocs({}, (c) => {
-      c.settings.sex = 'female';
-    });
-    const prof = JSON.parse(files.profileText('2026-12-16')) as { docs: { cfg: { data: Cfg } } };
-    expect('sex' in prof.docs.cfg.data.settings).toBe(false);
-    const other = cleanCfg({ ...defaultCfg(), settings: { ...defaultCfg().settings, sex: 'male' } });
-    const txt = JSON.stringify({ app: 'plan-tracker', kind: 'setup', v: 1, docs: { cfg: { t: 9, data: other } } });
-    expect(files.restoreFrom(txt, '2026-12-16').ok).toBe(true);
-    expect(cfg().settings.sex).toBe('female');
-    // Someone with none set gets none, not the file's.
-    useDocs();
-    expect(files.restoreFrom(txt, '2026-12-16').ok).toBe(true);
-    expect(cfg().settings.sex).toBeUndefined();
   });
 });
 

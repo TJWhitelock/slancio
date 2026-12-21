@@ -4,7 +4,7 @@
 // everyone being findable (no search switch since 13 Dec), a profile before approval, and the screens at 320px in dark with 44px targets.
 // Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { openFriendsSettings } from './shell.ts';
 
 /** Signs in as `user` (letters only, @example.com) on a phone with the test plan, its Slancio name set to `name`. */
@@ -21,17 +21,11 @@ async function open(
   });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  const p = JSON.parse(fixturePlan()) as { docs: { cfg: { data: { settings: { name: string } } } } };
+  p.docs.cfg.data.settings.name = name;
+  await seed(page, JSON.stringify(p));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: { settings: { name: string } } } } };
-    p.docs.cfg.data.settings.name = name;
-    await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(p));
-    await page.getByRole('button', { name: 'Import and start' }).click();
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const app = (page: Page) => page.locator('#app');

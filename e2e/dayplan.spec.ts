@@ -3,7 +3,7 @@
 // Finish work; the plan's notes open nothing. What lives only on Today (habits, the plan's other blocks) keeps its
 // tick. Made-up plan only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK, seed } from './fixture.ts';
 import { goTab, hadIdea, here, lastWeek } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
@@ -12,11 +12,9 @@ async function open(browser: Browser, baseURL: string, user: string, width = 390
   const page = await ctx.newPage();
   // Last week's Tuesday at 10:00: a work day with study in the evening.
   await page.clock.setFixedTime(lastWeek(1, 10));
+  await seed(page, fixturePlan(lastWeek(0, 12)));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').tap();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(lastWeek(0, 12)));
-  await page.getByRole('button', { name: 'Import and start' }).tap();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const row = (p: Page, text: string | RegExp) => p.locator('ul.timeline > li.row', { hasText: text });

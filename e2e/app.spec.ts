@@ -2,7 +2,7 @@
 // hostile text, undo, expired sign-in, a shared phone, deleting data and signing out.
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK, seed } from './fixture.ts';
 import { addToToday, openSettings, toTrends, goTab, here, setHandle, setupFlow } from './shell.ts';
 import { pickBorn } from './pick.ts';
 
@@ -56,7 +56,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   const alex = 'alex@example.com',
     samEmail = 'sam@example.com';
 
-  // Alex, phone A: a new account starts blank, and she imports her profile.
+  // Alex, phone A: a new account starts blank, then her plan is put in the account.
   const [ca, a] = await phone(browser, baseURL, alex, errors);
   await a.goto('/');
   await a.waitForTimeout(1000);
@@ -64,15 +64,14 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     "a new account starts on the setup screen, not anyone's plan",
     (await a.locator('text=Your whole day, on one plan').count()) === 1 && (await a.locator('#tabs').count()) === 0,
   );
-  await a.click('text=I was sent a profile file');
-  await a.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await a.click('text=Import and start');
+  await seed(a, fixturePlan());
+  await a.reload();
   await a.waitForTimeout(1800);
-  check('importing a profile opens the plan', (await a.locator('#tabs').count()) === 1);
+  check('a plan on the account opens it', (await a.locator('#tabs').count()) === 1);
   check('the app opens on Today', (await here(a).innerText()).trim() === 'Today');
   await tab(a, 'Today');
   check(
-    'her profile is saved to her account',
+    'her plan is saved to her account',
     (await db(a)).some((r) => r.user === alex && r.name === 'cfg'),
   );
   check('her plan is on screen', (await a.innerText('#app')).includes(MARK.block));
@@ -202,7 +201,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     .click();
   await a.waitForTimeout(2500);
   await tab(a, 'Settings');
-  await a.click('text=Backup, export and delete');
+  await a.click('text=Export and delete');
   check('offline status is shown', (await a.innerText('#syncnote')).includes('Offline'));
   await mode(a, 'ok');
   await a.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -327,35 +326,23 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await a.waitForTimeout(1500);
   check("switching back loads Alex's data from her account", (await a.innerText('#app')).includes(evil));
 
-  // Sam deletes all his data (kept 7 days, so it can be restored: delete-undo.spec.ts). He stays signed in.
+  // Sam deletes all his data: erased at once, it can't be undone (deleteundo.spec.ts). He stays signed in.
   await tab(t, 'Settings');
-  await t.click('text=Backup, export and delete');
+  await t.click('text=Export and delete');
   await t.click('button:has-text("Delete all my data")');
-  await t.click('#sheet button:has-text("Delete for good now")');
-  check(
-    'deleting for good needs the word DELETE typed first',
-    await t.locator('#sheet').getByRole('button', { name: 'Delete for good', exact: true }).isDisabled(),
-  );
-  await t.click('#sheet button[aria-label="Back to Delete all data"]');
+  check("the delete sheet says it can't be undone", (await t.innerText('#sheet')).includes("This can't be undone."));
   await Promise.all([t.waitForNavigation(), t.click('#sheet button:has-text("Delete all data")')]);
-  await t.getByRole('region', { name: /^Your old data can be restored until/ }).waitFor();
+  await t.getByRole('button', { name: 'Get started' }).waitFor();
   const afterDelete = await db(a);
   check(
     'deleting removes every row for that person and nobody else',
     !afterDelete.some((r) => r.user === samEmail) && afterDelete.some((r) => r.user === alex),
   );
 
-  // Export her profile, then sign out.
+  // Export and delete has no backup or profile file (owner, 21 Dec); then sign out.
   await tab(a, 'Settings');
-  await a.click('text=Backup, export and delete');
-  const [dl] = await Promise.all([a.waitForEvent('download'), a.click('text=Export my profile')]);
-  const path = await dl.path();
-  const { readFile } = await import('node:fs/promises');
-  const prof = JSON.parse(await readFile(path, 'utf8')) as { kind?: string; docs: Record<string, unknown> };
-  check(
-    'the exported profile holds the plan only, no logged days',
-    prof.kind === 'setup' && Object.keys(prof.docs).join() === 'cfg',
-  );
+  await a.click('text=Export and delete');
+  check('no backup or profile file to save or load', !/backup|profile|Restore/i.test(await a.innerText('#app')));
   // Sign out is a row on the Settings hub.
   await a.getByRole('button', { name: 'Back to Settings' }).click();
   await a.getByRole('button', { name: 'Sign out' }).click();

@@ -1,5 +1,6 @@
-// A made-up profile for the tests. It is the starter plan with names nobody would type, so the tests can tell
-// whose plan is on screen. It holds no real person's data.
+// A made-up plan and month of logs for the tests, and a way to put them in a test account. The plan is the starter plan with
+// names nobody would type, so the tests can tell whose plan is on screen. It holds no real person's data.
+import type { Page } from '@playwright/test';
 import { iso, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 
@@ -9,9 +10,9 @@ export const MARK = {
   block: 'Fixtureblock Reading',
 } as const;
 
-/** The plan starts on this week's Monday, as the starter plan does, or with `week` on the Monday of that day's week
- *  (for a test whose phone's clock is in another week). */
-export function fixtureProfile(week?: Date, tweak?: (c: ReturnType<typeof defaultCfg>) => void): string {
+/** The test account's documents (`docs`), holding only the plan. The plan starts on this week's Monday, as the starter plan does, or with `week` on
+ *  the Monday of that day's week (for a test whose phone's clock is in another week). */
+export function fixturePlan(week?: Date, tweak?: (c: ReturnType<typeof defaultCfg>) => void): string {
   const cfg = defaultCfg();
   if (week) cfg.settings.start = wkStart(iso(week));
   const lowerA = cfg.workouts.lowerA;
@@ -25,7 +26,6 @@ export function fixtureProfile(week?: Date, tweak?: (c: ReturnType<typeof defaul
   tweak?.(cfg);
   return JSON.stringify({
     app: 'plan-tracker',
-    kind: 'setup',
     v: 1,
     exported: '2026-11-21',
     docs: { cfg: { t: 1, data: cfg } },
@@ -33,10 +33,32 @@ export function fixtureProfile(week?: Date, tweak?: (c: ReturnType<typeof defaul
 }
 
 /**
- * A made-up backup with a month of logs ending yesterday (study with two made-up subjects, workouts, food, weigh-ins,
+ * Puts documents (fixturePlan, fixtureLogs or ones made in a test) in the signed-in test account, through
+ * the server as the app saves them, unless the account already has a plan. Call it before opening the app, which then
+ * loads them as it does on any phone. `site` is for a test on another address than the usual one. True when it seeded.
+ */
+export async function seed(page: Page, text: string, site = ''): Promise<boolean> {
+  const got = await page.request.get(`${site}/api/docs`, { headers: { Accept: 'application/json' } });
+  if (!got.ok()) throw new Error(`seed: GET /api/docs ${got.status()}`);
+  const { user, docs } = (await got.json()) as { user: string; docs: Record<string, unknown> };
+  if (docs.cfg) return false;
+  const file = JSON.parse(text) as { docs: Record<string, { data: unknown }> };
+  for (const [name, doc] of Object.entries(file.docs)) {
+    const r = await page.request.put(`${site}/api/docs/${name}`, {
+      // From this site, as the app's own saves are (the server checks it).
+      headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Slancio-Account': user },
+      data: { t: Date.now(), base: 0, data: doc.data },
+    });
+    if (!r.ok()) throw new Error(`seed: PUT ${name} ${r.status()} ${await r.text()}`);
+  }
+  return true;
+}
+
+/**
+ * The test account's documents with a month of logs ending yesterday (study with two made-up subjects, workouts, food, weigh-ins,
  * brisk minutes and measurements), for screens that need data. `today` is the browser's today, as YYYY-MM-DD.
  */
-export function fixtureBackup(today: string, food: 'meals' | 'mfp' = 'meals'): string {
+export function fixtureLogs(today: string, food: 'meals' | 'mfp' = 'meals'): string {
   const day = (n: number): string => {
     const [y = 0, m = 1, d = 1] = today.split('-').map(Number);
     const x = new Date(Date.UTC(y, m - 1, d + n));

@@ -75,10 +75,8 @@ import type { Answers, SplitId } from './trainer.ts';
 import {
   allDays,
   cfg,
-  docNames,
   fingerprint,
   frozenDay,
-  hasPlan,
   monthDoc,
   readDay,
   setPeriodMark,
@@ -113,7 +111,6 @@ import {
 } from './ui.ts';
 
 const date = (): string => ui.date;
-export { MAX_FILE } from './changes/files.ts';
 
 /** Make a change that removes something, and offer Undo instead of asking "are you sure?" first.
  *  Pass the day for a change to one day, so Undo puts back only that day. */
@@ -1161,28 +1158,9 @@ export function deleteMealOption(i: number): void {
   });
 }
 
-/* ----- backup, restore, profile and calendar files ----- */
-export const backupText = (): string => files.backupText(today());
-export const profileText = (): string => files.profileText(today());
-/** Loads a setup file (the plan only) or a backup (everything), with Undo when it replaces an existing plan.
- *  Undoing a backup puts back every document that was here; days that only the backup had stay. */
-export function restoreFrom(txt: string): boolean {
-  const had = hasPlan(),
-    before = docNames(),
-    backPlan = snapshot(['cfg']),
-    backAll = snapshot(before);
-  const r = files.restoreFrom(txt);
-  if (!r.ok) {
-    fail(r.problem);
-    return false;
-  }
-  closeSheet();
-  const undo = !had ? undefined : r.kind === 'setup' ? guarded(backPlan, ['cfg']) : guarded(backAll, before);
-  toast(r.kind === 'setup' ? 'Your plan is loaded' : 'Backup restored', undo);
-  return true;
-}
+/* ----- spreadsheet and calendar files ----- */
 /** Hands a file to the phone: the share sheet on iPhone (Save to Files, AirDrop, Mail), or a download elsewhere. */
-export async function saveFile(name: string, text: string, type = 'application/json'): Promise<void> {
+export async function saveFile(name: string, text: string, type: string): Promise<void> {
   const file = new File([text], name, { type });
   try {
     if (navigator.canShare?.({ files: [file] })) {
@@ -1202,7 +1180,7 @@ export async function saveFile(name: string, text: string, type = 'application/j
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
-/** The spreadsheet files on Backup and export. */
+/** The spreadsheet files on Export and delete. */
 export type CsvKind = 'lifts' | 'weigh' | 'study' | 'food';
 const CSV: Record<CsvKind, { name: string; text: () => string }> = {
   lifts: { name: 'lifts', text: csv.liftsCsv },

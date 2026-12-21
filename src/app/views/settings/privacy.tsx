@@ -34,10 +34,7 @@ export function Privacy(): ReactNode {
           </div>
           <div>
             <dt>Deleting</dt>
-            <dd>
-              In Backup, export and delete. Erased after 7 days (or at once); Cloudflare's backups keep it up to about
-              30 days more.
-            </dd>
+            <dd>In Export and delete. Erased at once; Cloudflare's backups keep it up to about 30 days more.</dd>
           </div>
         </dl>
       </section>
@@ -56,9 +53,9 @@ export function Privacy(): ReactNode {
         </small>
         <h2>Health answers, if you give them</h2>
         <small>
-          Your answers to the Your health questions, kept on your account to shape your plan. They are left out of
-          Export my profile, and never in a share card, the feed, a spreadsheet, a calendar file or a notification. A
-          full backup keeps them. Change or clear them in Settings › Health answers.
+          Your answers to the Your health questions, kept on your account to shape your plan. They are never in a share
+          card, the feed, a spreadsheet, a calendar file or a notification. Change or clear them in Settings › Health
+          answers.
         </small>
         <h2>My physio’s exercises, if you add them</h2>
         <small>
@@ -117,22 +114,20 @@ export function Privacy(): ReactNode {
         </small>
         <h2>How long</h2>
         <small>
-          Until you delete it. Deleted data is kept for 7 days so you can restore it, then erased, unless you delete it
-          for good straight away. Deleting removes your week's card at once, hides you in Friends for those 7 days, and
-          then removes your handle, name, follows and blocks and what you share with the rest (at once, if there is no
-          data to keep). After that the database keeps only your email and a count of how many times you've deleted or
-          restored your data, so a phone with an old copy can't bring your data back; your email in any block someone
-          else placed on you, so it still applies if you come back; and the handle you gave up, for 30 days, so nobody
-          else can take it straight away. Once your data is erased, Cloudflare's database recovery (D1 Time Travel) can
-          keep it for up to about 30 days before it is gone everywhere.
+          Until you delete it. Deleting erases it at once, with your week's card, your handle, name, follows and blocks
+          and what you share. After that the database keeps only your email and a count of how many times you've deleted
+          your data, so a phone with an old copy can't bring your data back; your email in any block someone else placed
+          on you, so it still applies if you come back; and the handle you gave up, for 30 days, so nobody else can take
+          it straight away. Once your data is erased, Cloudflare's database recovery (D1 Time Travel) can keep it for up
+          to about 30 days before it is gone everywhere.
         </small>
         <h2>Your choices</h2>
         <small>
-          Download everything as a backup file, or delete everything, in Backup and export. Slancio is general guidance,
-          not medical advice.
+          Download spreadsheets, or delete everything, in Export and delete. Slancio is general guidance, not medical
+          advice.
         </small>
         <button type="button" className="btn tonal" onClick={() => go('more', 'data')}>
-          Go to Backup and export
+          Go to Export and delete
         </button>
       </section>
     </>

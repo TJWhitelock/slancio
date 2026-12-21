@@ -1,7 +1,7 @@
 // Phase 15, body and food by choice: weigh-ins, body measurements and calories each have their own switch; Eat puts
 // meals first with protein up front; quick protein adds; and one weigh-in sheet used from Today and Progress.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday, firstRun } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, macros = false): Promise<Page> {
@@ -11,27 +11,21 @@ async function open(browser: Browser, baseURL: string, user: string, macros = fa
   // A Monday: the test plan weighs in on Mondays.
   const n = new Date();
   await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0));
+  await seed(
+    page,
+    fixturePlan(
+      undefined,
+      macros
+        ? (c) => {
+            // Track macros meal by meal (18 Dec): Tick it's done shows no macros.
+            c.settings.track.food = 'mfp';
+            c.settings.macroBy = 'meal';
+          }
+        : undefined,
+    ),
+  );
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill(
-      'textarea[aria-label="Profile text"]',
-      fixtureProfile(
-        undefined,
-        macros
-          ? (c) => {
-              // Track macros meal by meal (18 Dec): Tick it's done shows no macros.
-              c.settings.track.food = 'mfp';
-              c.settings.macroBy = 'meal';
-            }
-          : undefined,
-      ),
-    );
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 async function trackPage(page: Page): Promise<void> {

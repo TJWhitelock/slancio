@@ -3,7 +3,7 @@
 // exactly); the trainer's split chooser for a few sets of answers; the coach's cards (Accept with Undo, Not now);
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, goTab, openNotices, firstRun, switchOn } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -15,9 +15,9 @@ const iso = (d: Date): string =>
 // biome-ignore lint/suspicious/noExplicitAny: a test plan edited freely before it goes through the app's own checks
 type Loose = Record<string, any>;
 const ONGOING = { v: 1, training: { kind: 'ongoing' }, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
-/** The test plan as a backup (so its goals load as they are), started two weeks ago, with `tweak` and extra days. */
+/** The test plan as the account's documents (so its goals load as they are), started two weeks ago, with `tweak` and extra days. */
 function profile(tweak: (c: Loose) => void = () => {}, days: Record<string, Loose> = {}): string {
-  const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: Loose } } };
+  const p = JSON.parse(fixturePlan()) as { docs: { cfg: { data: Loose } } };
   const c = p.docs.cfg.data;
   c.settings.start = iso(day(-14, 12));
   tweak(c);
@@ -30,11 +30,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, t
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, text);
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', text);
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const sheet = (p: Page) => p.locator('#sheet');

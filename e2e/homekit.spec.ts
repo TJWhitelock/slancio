@@ -2,7 +2,7 @@
 // first Exercise page and on Your health; set-up with Nothing at home; the kit changed in Settings with what changes
 // listed; one Move up accepted; Home workout today asked once. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { aboutYou, goTab, lastWeek, setupFlow, toPage } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
@@ -40,9 +40,9 @@ const iso = (d: Date): string =>
 // biome-ignore lint/suspicious/noExplicitAny: a test plan edited freely before it goes through the app's own checks
 type Loose = Record<string, any>;
 const ONGOING = { v: 1, training: { kind: 'ongoing' }, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
-/** The test plan as a backup, with `tweak` and days. */
+/** The test plan as the account's documents, with `tweak` and days. */
 function backup(tweak: (c: Loose) => void, days: Record<string, Loose> = {}): string {
-  const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: Loose } } };
+  const p = JSON.parse(fixturePlan()) as { docs: { cfg: { data: Loose } } };
   const c = p.docs.cfg.data;
   c.settings.start = iso(lastWeek(-14));
   c.goals = ONGOING;
@@ -53,10 +53,9 @@ function backup(tweak: (c: Loose) => void, days: Record<string, Loose> = {}): st
 }
 async function imported(browser: Browser, baseURL: string, user: string, text: string): Promise<Page> {
   const page = await phone(browser, baseURL, user);
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', text);
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await seed(page, text);
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const toast = (p: Page) => p.locator('#toast');

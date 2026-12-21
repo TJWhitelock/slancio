@@ -12,7 +12,6 @@ import { allDocs, cfg } from '../../src/app/lib/docs.ts';
 import { shuffleIdea } from '../../src/app/lib/ideas.ts';
 import { IDEAS } from '../../src/app/lib/storage.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
-import * as files from '../../src/app/lib/changes/files.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
 import {
   answersNow,
@@ -161,20 +160,6 @@ describe('the stored name and set-up state', () => {
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);
-  });
-  it('leaves the name out of a profile file, and a profile loaded over a plan keeps the person’s own', () => {
-    useDocs({}, (c) => {
-      c.settings.name = 'Sam';
-      c.settings.setup = { todo: ['diet'], planner: false, nudge: false };
-    });
-    const prof = JSON.parse(files.profileText(WED)) as { docs: { cfg: { data: Cfg } } };
-    expect(prof.docs.cfg.data.settings.name).toBe('');
-    expect(prof.docs.cfg.data.settings.setup).toEqual({ todo: [], planner: false, nudge: true });
-    const other = cleanCfg({ ...defaultCfg(), settings: { ...defaultCfg().settings, name: 'Alex', setup: ALL } });
-    const txt = JSON.stringify({ app: 'plan-tracker', kind: 'setup', v: 1, docs: { cfg: { t: 9, data: other } } });
-    expect(files.restoreFrom(txt, WED).ok).toBe(true);
-    expect(cfg().settings.name).toBe('Sam');
-    expect(cfg().settings.setup).toEqual({ todo: ['diet'], planner: false, nudge: false });
   });
 });
 
@@ -635,11 +620,11 @@ describe('Settings: one row per area, each opening one page with all its setting
       ['Your name', 'Not set'],
     ])
       expect(h, row).toMatch(new RegExp(`>${row}</span></span><span class="val num">${value}<`));
-    for (const x of ['Notification settings', 'Add to Calendar', 'Backup, export and delete', 'Privacy', 'Sign out'])
+    for (const x of ['Notification settings', 'Add to Calendar', 'Export and delete', 'Privacy', 'Sign out'])
       expect(h, x).toContain(`>${x}<`);
     // Seasonal fun is no longer a switch (festive mode, 15 Dec).
     expect(h).not.toContain('Seasonal fun');
-    // One home each: Delete all my data only in Backup, export and delete; no Targets and dates or Goals rows.
+    // One home each: Delete all my data only in Export and delete; no Targets and dates or Goals rows.
     for (const x of ['Delete all my data', 'Targets and dates', 'Goals', 'Weight training'])
       expect(h, x).not.toContain(`>${x}<`);
     setUi({ settings: true, morePage: 'data' });

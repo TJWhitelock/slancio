@@ -3,7 +3,7 @@
 // survives), the app's store actions, and the Logbook's phase names. Made-up data only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appSource } from '../../src/app/lib/logsource.ts';
-import { _setDocsForTest, cfg, getDoc } from '../../src/app/lib/docs.ts';
+import { cfg, getDoc } from '../../src/app/lib/docs.ts';
 import { goals } from '../../src/app/lib/coaching.ts';
 import {
   _dropHeldForTest,
@@ -15,7 +15,6 @@ import {
   seasonalOn,
 } from '../../src/app/lib/rewards.ts';
 import { _setConfirmedForTest } from '../../src/app/lib/sync.ts';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { LOG_NO_PHASE, logPhaseName } from '../../src/shared/model/goals.ts';
 import { cleanRewards, mergeRewards, type Rewards } from '../../src/shared/model/rewards.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
@@ -218,28 +217,6 @@ describe('the store: opening doors, banking weeks', () => {
     expect(seasonalOn()).toBe(false);
     cfg().settings.festive = true;
     expect(seasonalOn()).toBe(true);
-  });
-});
-
-describe('setup files are plans, not anyone’s rewards', () => {
-  it('a profile carries no rewards, and loading one keeps this account’s', () => {
-    useDocs();
-    _setConfirmedForTest(true);
-    const at = new Date(`${DEC10}T12:00:00Z`);
-    openAdventDoor(at, 1);
-    const mine = structuredClone(cfg().rewards);
-    expect(mine?.advent).toBeTruthy();
-    const txt = profileText(DEC10);
-    expect(txt).not.toContain('rewards');
-    // Someone else's file with rewards in it: they are dropped, and this account's stay.
-    const other = JSON.parse(txt) as { docs: { cfg: { data: Cfg } } };
-    other.docs.cfg.data.rewards = { advent: { v: 1, year: 2026, doors: [1, 2, 3, 4, 5] }, kept: ['festive'] };
-    expect(restoreFrom(JSON.stringify(other), DEC10).ok).toBe(true);
-    expect(cfg().rewards).toEqual(mine);
-    // A new account (no plan yet) starts with none of the file's.
-    _setDocsForTest({});
-    expect(restoreFrom(JSON.stringify(other), DEC10).ok).toBe(true);
-    expect(cfg().rewards).toBeUndefined();
   });
 });
 

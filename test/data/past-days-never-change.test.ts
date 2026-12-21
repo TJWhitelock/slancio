@@ -1,15 +1,13 @@
-// Phase I integration review fixes (I-int r1b): the past never changes through setup files, sync or a day saved as it
+// Phase I integration review fixes (I-int r1b): the past never changes through sync or a day saved as it
 // was; past days on Today and the week view read what they had; Phase I changes compact first; preferences saved by a
 // newer version are never written over; and cleaning a large history stays well inside the Worker's CPU limit.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { applyWeek } from '../../src/app/lib/changes/plan.ts';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { figureTargets, weekStudy } from '../../src/app/lib/dated.ts';
 import { cfg, editDay, putPlan, readDay, saveDay } from '../../src/app/lib/docs.ts';
 import { historyBytes, historyOf, MAX_HISTORY_BYTES, versionOn, withHistory } from '../../src/app/lib/history.ts';
 import { IDEAS_READ_ONLY, ideaFor, loadIdeaPrefs, saveIdeaPrefs } from '../../src/app/lib/mealweek.ts';
-import { weekStats } from '../../src/app/lib/plan.ts';
 import { saveShopTicks, shopTicks } from '../../src/app/lib/shopping.ts';
 import { SHOP } from '../../src/app/lib/storage.ts';
 import { toastMsg } from '../../src/app/lib/ui.ts';
@@ -52,33 +50,6 @@ function withChange(c: Cfg = cfg()): Cfg {
   after.settings.lifts = 5;
   return withHistory(before, after, addD(TODAY, -9));
 }
-
-describe('setup files never carry or replace the plan’s history (r1b #2)', () => {
-  it('a profile has no history, and loading one keeps this plan’s history and applies from today', () => {
-    useDocs();
-    putPlan(withChange());
-    const lastWeek = weekStats(addD(TODAY, -7)).liftTarget,
-      before = weekStats(addD(TODAY, -14)).liftTarget;
-    expect([before, lastWeek]).toEqual([3, 5]);
-    const prof = JSON.parse(profileText(TODAY)) as { docs: { cfg: { data: DatedCfg } } };
-    expect('history' in prof.docs.cfg.data).toBe(false);
-    // Someone else's plan, with a history of its own about their days: lifts 2 now, said to be 6 long ago.
-    const other = defaultCfg() as DatedCfg;
-    other.settings.lifts = 2;
-    other.history = { v: 1, changes: [{ on: addD(MON, -60), before: { settings: { lifts: 6 } } }] };
-    expect(
-      restoreFrom(
-        JSON.stringify({ app: 'plan-tracker', kind: 'setup', v: 1, docs: { cfg: { t: 1, data: other } } }),
-        TODAY,
-      ).ok,
-    ).toBe(true);
-    expect(cfg().settings.lifts).toBe(2);
-    expect(weekStats(addD(TODAY, -14)).liftTarget).toBe(before);
-    expect(weekStats(addD(TODAY, -7)).liftTarget).toBe(lastWeek);
-    expect(versionOn(cfg(), addD(TODAY, -1)).settings.lifts).toBe(5);
-    expect(versionOn(cfg(), TODAY).settings.lifts).toBe(2);
-  });
-});
 
 describe('sync keeps the other device’s history when this phone’s plan is kept (r1b #3)', () => {
   it('the other device’s days are judged by their plan; this phone’s plan applies from today', () => {
@@ -352,24 +323,5 @@ describe('round 2 (I-int r2)', () => {
     expect([...shopTicks(addD(sun, 6))]).toEqual(['eggs', 'oats']);
     expect([...shopTicks(addD(sun, 7))]).toEqual([]);
     vi.unstubAllGlobals();
-  });
-  it('#6: a setup file loaded over a plan keeps its start date and exam', () => {
-    useDocs({}, (c) => {
-      c.settings.exam = addD(TODAY, 30);
-      c.settings.examName = 'Practice Exam';
-    });
-    const other = defaultCfg();
-    other.settings.start = addD(MON, -70);
-    other.settings.exam = addD(TODAY, 90);
-    other.settings.examName = 'Other';
-    other.settings.goal = 'from the file';
-    const text = JSON.stringify({ app: 'plan-tracker', kind: 'setup', v: 1, docs: { cfg: { t: 1, data: other } } });
-    expect(restoreFrom(text, TODAY).ok).toBe(true);
-    expect(cfg().settings).toMatchObject({
-      start: MON,
-      exam: addD(TODAY, 30),
-      examName: 'Practice Exam',
-      goal: 'from the file',
-    });
   });
 });

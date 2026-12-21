@@ -1,7 +1,7 @@
 // Your own habits from Settings, logging a counted one on Today, and downloading spreadsheets.
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { toTab, openSettings } from './shell.ts';
 import { pickDuration } from './pick.ts';
 
@@ -9,15 +9,9 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 async function habitsPage(page: Page): Promise<void> {
@@ -82,7 +76,7 @@ test('downloads what has been logged as spreadsheets', async ({ browser, baseURL
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'csv@example.com');
   await openSettings(page);
-  await page.getByRole('button', { name: /^Backup, export and delete/ }).click();
+  await page.getByRole('button', { name: /^Export and delete/ }).click();
   const card = page.getByRole('region', { name: 'Download as spreadsheets' });
   await expect(card).toBeVisible();
   for (const [b, name, head] of [

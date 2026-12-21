@@ -318,9 +318,8 @@ describe('the privacy page', () => {
       'You can delete any of your posts, any comment on them while they’re shared, and your own comments anywhere.',
       'the database keeps a fingerprint of which post it was for 8 weeks (not what it said)',
       'Nobody is shown your email address',
-      'hides you in Friends for those 7 days, and then removes your handle, name, follows and blocks',
-      // Review r1: what a delete with nothing kept does (N3), and the 30-day hold on a handle let go (S5).
-      'at once, if there is no data to keep',
+      // Owner, 21 Dec: a delete erases at once; and the 30-day hold on a handle let go (review S5).
+      'Deleting erases it at once, with your week’s card, your handle, name, follows and blocks and what you share.',
       // Review r2: no claim about the hold beyond what it is.
       'When you change your handle, the database keeps the handle you gave up, for 30 days, so nobody else can take it straight away.',
       'and the handle you gave up, for 30 days, so nobody else can take it straight away.',

@@ -1,22 +1,13 @@
-// The data API: load all of your documents, save one, delete everything (kept for 7 days, or for good), and restore
-// or erase what was kept (gen.ts). A delete hides the person's Social profile in the same way (socialdb.ts). Every
-// query uses bound parameters, so nothing typed in the app can change the SQL.
+// The data API: load all of your documents, save one, and delete everything, erased at once with the person's Social
+// profile (gen.ts, socialdb.ts). Every query uses bound parameters, so nothing typed in the app can change the SQL.
 import type { FriendNote } from './push.ts';
 import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
 import { carrySave, needsStored, saveFmt } from '../shared/model/carry.ts';
 import { cleanDoc } from '../shared/model/validate.ts';
-import { accountTag, KEEP_MS, keptUntil, readGen } from './gen.ts';
+import { accountTag, readGen } from './gen.ts';
 import { json } from './headers.ts';
 import { ensurePushTable, localNow } from './push.ts';
-import {
-  ensureSocialTables,
-  eraseHiddenSocial,
-  eraseSocial,
-  eraseUnkeptSocial,
-  handleOwner,
-  hideSocial,
-  showSocial,
-} from './socialdb.ts';
+import { ensureSocialTables, eraseSocial, handleOwner } from './socialdb.ts';
 
 /** One statement with its values. */
 export interface Stmt {
@@ -151,7 +142,7 @@ const conflict = (row: Row | null): ApiResult => ({
 /** GET /api/docs: all of the signed-in person's documents. */
 async function getDocs(db: Db, user: string): Promise<ApiResult> {
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
-  // The generation first: a delete or restore landing while the documents are read then leaves this copy with the name
+  // The generation first: a delete landing while the documents are read then leaves this copy with the name
   // from before, so its saves are refused and the phone loads again. Read after, it would label the old copy with the
   // new name, and the phone could bring deleted (or replaced) data back.
   const gen = await readGen(db, user);
@@ -165,27 +156,25 @@ async function getDocs(db: Db, user: string): Promise<ApiResult> {
     if (doc) docs[row.name] = doc;
   }
   // The account name goes back so the app can tell if a different person is now using this phone, or if its copy is
-  // from before a delete or restore (gen.ts). And, for 7 days after a delete, until when it can be restored.
-  const until = await keptUntil(db, user);
-  return { res: json(200, { docs, user: accountTag(user, gen), ...restoreOffer(until) }) };
+  // from before a delete (gen.ts).
+  return { res: json(200, { docs, user: accountTag(user, gen) }) };
 }
-const restoreOffer = (until: number | null) => (until === null ? {} : { restore: { until } });
 
-/** A change that needs the phone's copy to be from the latest delete or restore: the exact account name it was handed
+/** A change that needs the phone's copy to be from the latest delete: the exact account name it was handed
  *  (gen.ts). A phone from before is refused as "wrong account", which every version of the app answers by loading
  *  the account again (and dropping its old copy). Returns the generation. */
 export async function sameGen(request: Request, db: Db, user: string): Promise<number | ApiResult> {
   const gen = await readGen(db, user),
     claimed = (request.headers.get('X-Slancio-Account') ?? '').trim();
   if (gen === 0 || claimed === accountTag(user, gen)) return gen;
-  return refuse(403, 'wrong account', 'copy from before a delete or restore');
+  return refuse(403, 'wrong account', 'copy from before a delete');
 }
-/** Only while the person is still on generation `gen`: so a change can never land after a delete or restore that
+/** Only while the person is still on generation `gen`: so a change can never land after a delete that
  *  happened while it was being made. Takes (user, gen). */
 const ON_GEN = 'COALESCE((SELECT gen FROM gens WHERE user = ?), 0) = ?';
 
-/** Runs a delete or restore as one transaction, only if nothing else has changed the generation since it was read,
- *  ending with the move to the next one. Null if it didn't happen (another delete or restore came first). */
+/** Runs a delete as one transaction, only if nothing else has changed the generation since it was read,
+ *  ending with the move to the next one. Null if it didn't happen (another delete came first). */
 async function nextGen(db: Db, user: string, gen: number, steps: [string, unknown[]][]): Promise<number | null> {
   await db.prepare('INSERT INTO gens (user, gen) VALUES (?, 0) ON CONFLICT(user) DO NOTHING').bind(user).run();
   await db.batch([
@@ -194,77 +183,40 @@ async function nextGen(db: Db, user: string, gen: number, steps: [string, unknow
   ]);
   return (await readGen(db, user)) === gen + 1 ? gen + 1 : null;
 }
-const changedElsewhere = (): ApiResult => refuse(403, 'wrong account', 'delete or restore came first');
+const changedElsewhere = (): ApiResult => refuse(403, 'wrong account', 'another delete came first');
 
 /**
- * DELETE /api/docs: every document for the signed-in person, and nobody else's. They are kept for 7 days (hidden from
- * the app) so they can be restored; with ?forever=1 ("Delete for good now"), they and anything already kept are erased
- * at once. Either way every phone's copy is now from before (gen.ts), so none can bring the data back.
- * Kept: one copy at a time. Deleting again after setting up anew keeps the newer data and erases the older copy (the
- * app says so first); deleting again with nothing set up since leaves the kept copy, and its date, as they were.
- * The production app's delete (no ?forever, its plain account name) is kept for 7 days too.
+ * DELETE /api/docs: erases every document for the signed-in person, and nobody else's, at once (owner, 21 Dec: deleting
+ * is a meaningful decision and can't be undone), with their reminders and Social profile. Every phone's copy is now
+ * from before (gen.ts), so none can bring the data back. `?forever=1` is how older apps asked for this; it does the
+ * same.
  */
 async function deleteAll(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
-  const forever = url.search === '?forever=1';
-  if (url.search && !forever) return refuse(400, 'bad request', 'bad request');
+  if (url.search && url.search !== '?forever=1') return refuse(400, 'bad request', 'bad request');
   const bad = checkWrite(request, url, user);
   if (bad) return bad;
   if (overLimit(user, 'del')) return refuse(429, 'too many requests', 'rate limit');
-  // Both kinds need the latest account name, as both can erase what is kept: a phone from before might not know what
-  // that is (deleting again after a new set-up erases the older kept copy). A phone from before loads again first. The
-  // production app's delete is taken as it is until the first delete or restore (its plain account name).
+  // A phone from before an earlier delete loads again first (the production app's delete is taken as it is until the
+  // first delete: its plain account name).
   const g = await sameGen(request, db, user);
   if (typeof g !== 'number') return g;
   const deleted = await countDocs(db, user),
-    now = Date.now(),
-    until = now + KEEP_MS,
     owner = await handleOwner(user);
-  // Reminders too: they are this phone's and the others', and set-up starts without them. The Social profile is hidden
-  // until the kept copy runs out, or removed with everything else, or at once if nothing is kept (socialdb.ts).
+  // Reminders too: they are this phone's and the others', and set-up starts without them.
   await ensurePushTable(db);
   await ensureSocialTables(db);
-  const has = 'EXISTS (SELECT 1 FROM docs WHERE user = ?)';
-  const gen = await nextGen(
-    db,
-    user,
-    g,
-    forever
-      ? [
-          ['DELETE FROM kept WHERE user = ?', [user]],
-          ['DELETE FROM docs WHERE user = ?', [user]],
-          ['DELETE FROM push WHERE user = ?', [user]],
-          ['DELETE FROM remind WHERE user = ?', [user]],
-          ['DELETE FROM remind_stamp WHERE user = ?', [user]],
-          ['DELETE FROM sent WHERE user = ?', [user]],
-          ...eraseSocial(user, owner, now),
-        ]
-      : [
-          [`DELETE FROM kept WHERE user = ? AND ${has}`, [user, user]],
-          [
-            'INSERT INTO kept (user, name, t, data, until) SELECT user, name, t, data, ? FROM docs WHERE user = ?',
-            [until, user],
-          ],
-          ['DELETE FROM docs WHERE user = ?', [user]],
-          ['DELETE FROM push WHERE user = ?', [user]],
-          ['DELETE FROM remind WHERE user = ?', [user]],
-          ['DELETE FROM remind_stamp WHERE user = ?', [user]],
-          ['DELETE FROM sent WHERE user = ?', [user]],
-          ...hideSocial(user, until),
-          ...eraseUnkeptSocial(user, owner, now),
-        ],
-  );
+  const gen = await nextGen(db, user, g, [
+    ['DELETE FROM docs WHERE user = ?', [user]],
+    ['DELETE FROM push WHERE user = ?', [user]],
+    ['DELETE FROM remind WHERE user = ?', [user]],
+    ['DELETE FROM remind_stamp WHERE user = ?', [user]],
+    ['DELETE FROM sent WHERE user = ?', [user]],
+    ...eraseSocial(user, owner, Date.now()),
+  ]);
   if (gen === null) return changedElsewhere();
   // No Clear-Site-Data here (hotfix, 14 Dec): Chrome can hold this answer until the whole cache is cleared, which kept
   // "Deleting…" up for minutes on a phone. The app asks /api/forget for it afterwards, apart.
-  return {
-    res: json(200, {
-      ok: true,
-      deleted,
-      user: accountTag(user, gen),
-      ...restoreOffer(forever ? null : await keptUntil(db, user)),
-    }),
-    reason: forever ? 'deleted all data for good' : 'deleted all data, kept 7 days',
-  };
+  return { res: json(200, { ok: true, deleted, user: accountTag(user, gen) }), reason: 'deleted all data' };
 }
 
 /** Tells the browser to drop its HTTP cache for this site: other people's profile pictures (cached a few minutes,
@@ -279,66 +231,6 @@ function forget(request: Request, url: URL, user: string): ApiResult {
   const bad = checkWrite(request, url, user);
   if (bad) return bad;
   return { res: clearCache(json(200, { ok: true })) };
-}
-
-/**
- * POST /api/kept/restore: puts the kept data back. What it replaces (anything set up since) is kept for 7 days in its
- * place, so Restore can be undone the same way. Every phone's copy is then from before, and loads again.
- */
-async function restoreKept(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
-  const bad = checkWrite(request, url, user);
-  if (bad) return bad;
-  if (overLimit(user, 'del')) return refuse(429, 'too many requests', 'rate limit');
-  const g = await sameGen(request, db, user);
-  if (typeof g !== 'number') return g;
-  const now = Date.now();
-  // A few seconds' margin, so the scheduled run can't erase it while it is being put back.
-  if ((await keptUntil(db, user, now + 10_000)) === null) return refuse(404, 'nothing to restore', 'nothing kept');
-  // The current documents step aside under names no document can have ('~' first), the kept ones come back with a
-  // new version, and the ones that stepped aside become the kept copy. The Social profile is seen again.
-  const aside = "substr(name, 1, 1) = '~'";
-  await ensureSocialTables(db);
-  const gen = await nextGen(db, user, g, [
-    [
-      "INSERT INTO kept (user, name, t, data, until) SELECT user, '~' || name, t, data, ? FROM docs WHERE user = ?",
-      [now + KEEP_MS, user],
-    ],
-    ['DELETE FROM docs WHERE user = ?', [user]],
-    [
-      `INSERT INTO docs (user, name, t, data) SELECT user, name, ?, data FROM kept WHERE user = ? AND NOT ${aside}`,
-      [now, user],
-    ],
-    [`DELETE FROM kept WHERE user = ? AND NOT ${aside}`, [user]],
-    [`UPDATE kept SET name = substr(name, 2) WHERE user = ? AND ${aside}`, [user]],
-    ...showSocial(user),
-  ]);
-  if (gen === null) return changedElsewhere();
-  return {
-    res: json(200, { ok: true, user: accountTag(user, gen), ...restoreOffer(await keptUntil(db, user)) }),
-    reason: 'restored kept data',
-  };
-}
-
-/** DELETE /api/kept: "Delete for good now" on the restore card. Erases the kept copy; the account is as it was. */
-async function eraseKept(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
-  const bad = checkWrite(request, url, user);
-  if (bad) return bad;
-  if (overLimit(user, 'del')) return refuse(429, 'too many requests', 'rate limit');
-  const g = await sameGen(request, db, user);
-  if (typeof g !== 'number') return g;
-  // Only while still on that generation: a delete or restore landing meanwhile changes what is kept, and that is not
-  // what this phone meant to erase. It is then left as it is, and the phone loads again. A Social profile hidden by the
-  // delete goes with it (socialdb.ts), under the same check: a Restore landing in between shows it again instead.
-  await db.prepare(`DELETE FROM kept WHERE user = ? AND ${ON_GEN}`).bind(user, user, g).run();
-  await ensureSocialTables(db);
-  const owner = await handleOwner(user);
-  await db.batch(
-    eraseHiddenSocial(user, owner, Date.now()).map(([sql, v]) =>
-      db.prepare(`${sql} AND ${ON_GEN}`).bind(...v, user, g),
-    ),
-  );
-  if ((await readGen(db, user)) !== g) return changedElsewhere();
-  return { res: json(200, { ok: true }), reason: 'erased kept data' };
 }
 
 /** The body of a save: { t, data, base? }. */
@@ -362,7 +254,7 @@ async function putDoc(request: Request, db: Db, url: URL, user: string, name: Do
   if (bad) return bad;
   if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
   if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
-  // A copy from before a delete or restore never reaches the account (gen.ts).
+  // A copy from before a delete never reaches the account (gen.ts).
   const gen = await sameGen(request, db, user);
   if (typeof gen !== 'number') return gen;
   const body = await readBody(request);
@@ -424,9 +316,7 @@ export async function handleApi(request: Request, db: Db, url: URL, user: string
     if (method === 'GET') return getDocs(db, user);
     if (method === 'DELETE') return deleteAll(request, db, url, user);
   }
-  if (path === '/api/kept' && method === 'DELETE') return eraseKept(request, db, url, user);
   if (path === '/api/forget' && method === 'POST') return forget(request, url, user);
-  if (path === '/api/kept/restore' && method === 'POST') return restoreKept(request, db, url, user);
   const name = /^\/api\/docs\/([^/]+)$/.exec(path)?.[1];
   if (name !== undefined && method === 'PUT') {
     if (!isDocName(name)) return refuse(400, 'bad name', 'bad name');

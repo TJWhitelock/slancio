@@ -26,7 +26,6 @@ const sign = async (): Promise<void> => {
 beforeAll(sign);
 const TABLES = [
   'docs',
-  'kept',
   'gens',
   'push',
   'profiles',
@@ -145,17 +144,6 @@ async function del(who: Who, forever = false): Promise<void> {
     headers: { 'X-Slancio-Account': tag },
   });
   expect(r.status).toBe(200);
-}
-async function _restore(who: Who): Promise<number> {
-  const tag = (await docsOf(who)).user as string;
-  return (
-    await call('/api/kept/restore', { method: 'POST', jwt: jwt[who], body: '', headers: { 'X-Slancio-Account': tag } })
-  ).status;
-}
-async function _eraseKept(who: Who): Promise<number> {
-  const tag = (await docsOf(who)).user as string;
-  return (await call('/api/kept', { method: 'DELETE', jwt: jwt[who], body: '', headers: { 'X-Slancio-Account': tag } }))
-    .status;
 }
 async function _run(): Promise<void> {
   const jobs: Promise<unknown>[] = [];
@@ -528,21 +516,11 @@ describe('deleting a post (13 Dec)', () => {
     expect((await unpost(ALEX, alexs)).status).toBe(409);
     expect(sqlite.prepare('SELECT 1 FROM posts WHERE pid = ?').get(alexs)).toBeDefined();
   });
-  it('a delete that keeps data keeps the note through Restore, so the post still doesn’t come back', async () => {
+  it('a delete takes the notes with it, data or not', async () => {
     await samShares();
     await unpost(SAM, (await samsWorkout()).pid);
     await saveMonth(SAM);
     await del(SAM);
-    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeDefined();
-    expect(await _restore(SAM)).toBe(200);
-    expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeDefined();
-    // The card again, as Sam's app sends it after the Restore (with the account as it is now).
-    const tag = (await docsOf(SAM)).user as string;
-    expect((await putCard(SAM, full(), { 'X-Slancio-Account': tag })).status).toBe(200);
-    expect((await feed(ALEX)).filter((p) => p.handle === 'sam_p' && p.kind === 'w')).toEqual([]);
-    // Delete for good now (from the restore card), and a delete with nothing kept: the notes go.
-    await del(SAM);
-    expect(await _eraseKept(SAM)).toBe(200);
     expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeUndefined();
     expect((await share(KIM, ALL)).status).toBe(200);
     expect((await putCard(KIM, full())).status).toBe(200);

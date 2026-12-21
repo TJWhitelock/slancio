@@ -65,39 +65,6 @@ describe('undo for changes that would lose something', () => {
     ui.runUndo();
     expect(docs.cfg().settings.goal).toBe('my own plan');
   });
-  it('restoring a backup can be undone', async () => {
-    const { docs, ui, A } = await setup({ brisk: 25 });
-    const other = { ...defaultCfg(), settings: { ...defaultCfg().settings, goal: 'from the backup' } };
-    const backup = JSON.stringify({ app: 'plan-tracker', kind: 'backup', v: 1, docs: { cfg: { t: 9, data: other } } });
-    expect(A.restoreFrom(backup)).toBe(true);
-    expect(docs.cfg().settings.goal).toBe('from the backup');
-    expect(docs.readDay(DAY).brisk).toBeUndefined();
-    ui.runUndo();
-    expect(docs.cfg().settings.goal).toBe('my own plan');
-    expect(docs.readDay(DAY).brisk).toBe(25);
-  });
-  it('undoing a setup file puts back only the plan, and keeps a day changed since', async () => {
-    const { docs, ui, A } = await setup({ brisk: 25 });
-    const other = { ...defaultCfg(), settings: { ...defaultCfg().settings, goal: 'from the setup file' } };
-    A.restoreFrom(JSON.stringify({ app: 'plan-tracker', kind: 'setup', v: 1, docs: { cfg: { t: 9, data: other } } }));
-    docs.editDay(DAY).brisk = 40;
-    docs.saveDay(DAY);
-    ui.runUndo();
-    expect(docs.cfg().settings.goal).toBe('my own plan');
-    expect(docs.readDay(DAY).brisk).toBe(40);
-  });
-  it('offers no Undo when a backup is loaded into a brand-new account', async () => {
-    const { docs, ui, A } = await setup();
-    docs._setDocsForTest({}); // no plan yet, as on the welcome screen
-    const backup = JSON.stringify({
-      app: 'plan-tracker',
-      kind: 'backup',
-      v: 1,
-      docs: { cfg: { t: 9, data: defaultCfg() } },
-    });
-    expect(A.restoreFrom(backup)).toBe(true);
-    expect(ui.toastUndo).toBeNull();
-  });
   it('offers no Undo when unticking a planned meal, which loses nothing', async () => {
     const { ui, A } = await setup();
     A.toggleMeal('lunch'); // tick the planned lunch

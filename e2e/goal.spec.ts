@@ -3,7 +3,7 @@
 // what it reaches and offers four choices with nothing picked; the walk-break plan saves; the cardio plan shows the
 // goal, the week of the plan and the whole plan; stopping goes back to your own week. Made-up data only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, toTab } from './shell.ts';
 import { pickDate } from './pick.ts';
 
@@ -12,11 +12,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date) {
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan(lastWeek(0, 12)));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').tap();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(lastWeek(0, 12)));
-  await page.getByRole('button', { name: 'Import and start' }).tap();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const app = (p: Page): Locator => p.locator('#app');

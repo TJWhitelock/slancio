@@ -1,14 +1,14 @@
 // iPhone details: fields big enough that Safari doesn't zoom in, ticks readable in dark mode, "Mark as done" only for
 // what is happening now, week-1 notes folded, and wording that follows the plan's own settings.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK, seed } from './fixture.ts';
 import { hadIdea, toTab, openSettings } from './shell.ts';
 
 const USER = 'phone@example.com';
 
-/** A profile like the test fixture, but with 2 lifts a week (the starter plan says 3). */
-function profile(): string {
-  const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: { settings: { lifts: number } } } } };
+/** The test plan, but with 2 lifts a week (the starter plan says 3). */
+function plan(): string {
+  const p = JSON.parse(fixturePlan()) as { docs: { cfg: { data: { settings: { lifts: number } } } } };
   p.docs.cfg.data.settings.lifts = 2;
   return JSON.stringify(p);
 }
@@ -17,24 +17,10 @@ async function phone(browser: Browser, baseURL: string, dark = false): Promise<P
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: dark ? 'dark' : 'light' });
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
+  // The test plan, unless the account already has it from an earlier test.
+  await seed(page, plan());
   await page.goto('/');
-  // Either the account already has the test plan (the tabs show), or this is its first visit (set-up shows).
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', profile());
-    await page.click('text=Import and start');
-    // Wait until the plan has reached the account, so the next test's phone loads it.
-    await expect
-      .poll(async () =>
-        ((await (await page.request.get('/__db')).json()) as { user: string; name: string }[]).some(
-          (r) => r.user === USER && r.name === 'cfg',
-        ),
-      )
-      .toBe(true);
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   // These checks are about Today and the screens from it.
   await toTab(page, 'Today');
   return page;
@@ -175,13 +161,13 @@ test('"Mark as done" is offered only for what is happening now', async ({ browse
   const page = await phone(browser, baseURL);
   const today = new Date();
   const at = (h: number, m: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m);
-  // 11:55: the test profile's 12:00–12:30 block is next, not yet started (and it is not a gym session, which never
+  // 11:55: the test plan's 12:00–12:30 block is next, not yet started (and it is not a gym session, which never
   // offers "Mark as done" anyway, so the check below means something).
   await page.clock.setFixedTime(at(11, 55));
   await page.reload();
   await expect(page.locator('.todayhero')).toContainText(MARK.block);
   expect(await page.locator('.todayhero').getByRole('button', { name: 'Mark as done' }).count()).toBe(0);
-  // 12:15: the 12:00–12:30 block in the test profile is happening now.
+  // 12:15: the 12:00–12:30 block in the test plan is happening now.
   await page.clock.setFixedTime(at(12, 15));
   await page.reload();
   await expect(page.locator('.todayhero')).toContainText(MARK.block);
@@ -201,7 +187,7 @@ test('week-1 notes start folded', async ({ browser, baseURL }) => {
 test('"not training today" follows the lifts-a-week setting', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL);
-  // On a Monday, which has a gym session in the test profile (a workout's menu is for its own day).
+  // On a Monday, which has a gym session in the test plan (a workout's menu is for its own day).
   const n = new Date();
   await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 10, 0));
   await page.reload();

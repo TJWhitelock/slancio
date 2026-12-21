@@ -1,7 +1,7 @@
 // Phase 16a, the study loop: a study timer on the Study tab and on Today that logs the real time when stopped, and
 // subjects (Phase L5: behind the timer's "···"; the plan is the hero's chip).
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { hadIdea, lastWeek, toTab, youStudy } from './shell.ts';
 
 /** Monday of last week at a time (lastWeek in shell.ts): the test plan has study from 19:30 to 20:30 on weekdays. */
@@ -13,15 +13,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.install({ time: monday(at[0], at[1]) });
+  await seed(page, fixturePlan(monday(12, 0)));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(monday(12, 0)));
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 

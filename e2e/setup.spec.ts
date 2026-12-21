@@ -3,7 +3,7 @@
 // with Today listing what is left. A plan from before has nothing to set up.
 // Pickers on a set-up card still open in sheets. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import {
   addSetSession,
   addSubject,
@@ -505,15 +505,14 @@ test('an existing plan has nothing to set up, and You shows the account until a 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'oldsetup@example.com');
-  await page.getByText('I was sent a profile file').click();
   // Track macros (18 Dec): the calculator is theirs.
-  await page.fill(
-    'textarea[aria-label="Profile text"]',
-    fixtureProfile(undefined, (c) => {
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
       c.settings.track.food = 'mfp';
     }),
   );
-  await page.click('text=Import and start');
+  await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
   await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
   for (const t of ['Exercise', 'Study', 'Nutrition']) {

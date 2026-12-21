@@ -239,7 +239,7 @@ const date = (v: unknown): string | null => {
   return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? v : null;
 };
 
-/** Stored study plans from anywhere (a saved plan, a backup, a setup file, the plan history): at most MAX_PLANS, each
+/** Stored study plans from anywhere (a saved plan, a backup, the plan history): at most MAX_PLANS, each
  *  id once, with a name; at most MAX_EXAMS real-dated exams each, ids once, in date order; minutes whole and in range.
  *  Returns null for anything that is not a list (the plans are then worked out from the old fields). */
 export function cleanStudyPlans(raw: unknown): StudyPlan[] | null {
@@ -281,21 +281,7 @@ export function cleanStoredPlans(raw: unknown): StudyPlan[] | null {
   return out && !out.length && Array.isArray(raw) && raw.length ? null : out;
 }
 
-/* ----- plans from a setup file, and from an older copy of the plan on another device ----- */
-/**
- * A setup file's plans for an account that has its own (files.ts restoreFrom): the file's plans (names, shades,
- * targets) with the account's exams, never the file's (exam dates are the person's own, as the single exam always
- * was). Exams stay on the plan with the same id; the account's plans with exams that the file has no plan for are kept
- * as they are, so no exam is lost.
- */
-export function keepExams(file: readonly StudyPlan[], mine: readonly StudyPlan[]): StudyPlan[] {
-  const out = file.map((p) => ({ ...p, exams: (mine.find((m) => m.id === p.id)?.exams ?? []).map((e) => ({ ...e })) }));
-  // A plan kept only for its exams comes back with no target, so the file's targets are never added to (L5 r1 #6).
-  for (const m of mine)
-    if (m.exams.length && !out.some((p) => p.id === m.id) && out.length < MAX_PLANS)
-      out.push({ ...m, week: 0, days: [0, 0, 0, 0, 0, 0, 0], exams: m.exams.map((e) => ({ ...e })) });
-  return out;
-}
+/* ----- shades ----- */
 /** A shade not yet used by any plan (the first one when all are). */
 export function freeShade(plans: readonly StudyPlan[]): number {
   for (let i = 0; i < SHADES; i++) if (!plans.some((p) => p.shade === i)) return i;

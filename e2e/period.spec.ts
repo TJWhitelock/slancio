@@ -2,19 +2,17 @@
 // one home in Body log, Undo, period days marked on the weight chart (named for screen readers), and removable.
 // Made-up people only.
 import { test, expect, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 
 async function open(p: Page, baseURL: string, user: string, settings: Record<string, unknown>): Promise<void> {
   await p.context().addCookies([{ name: 'testuser', value: user, url: baseURL }]);
-  await p.goto('/');
-  await p.getByText('I was sent a profile file').click();
-  const prof = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: { settings: Record<string, unknown> } } } };
+  const prof = JSON.parse(fixturePlan()) as { docs: { cfg: { data: { settings: Record<string, unknown> } } } };
   Object.assign(prof.docs.cfg.data.settings, settings);
   // Weight tracked, so the chart can show the marks.
   (prof.docs.cfg.data.settings.track as Record<string, unknown>).weight = true;
-  await p.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
-  await p.getByRole('button', { name: 'Import and start' }).click();
-  await expect(p.locator('#tabs')).toBeVisible();
+  await seed(p, JSON.stringify(prof));
+  await p.goto('/');
+  await expect(p.locator('#tabs')).toBeVisible({ timeout: 15000 });
 }
 const app = (p: Page) => p.locator('#app');
 

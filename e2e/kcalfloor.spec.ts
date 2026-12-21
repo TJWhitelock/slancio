@@ -1,7 +1,7 @@
 // Calorie floors (safety step 1, owner, 17 Dec): Settings → Nutrition → Calories a day refuses a target under the floor
 // (Save off, and why), and asks under the lowest suggested, with Change it or Use. Made-up plan only.
 import { test, expect, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { openSettings } from './shell.ts';
 
 async function calories(p: Page): Promise<void> {
@@ -15,18 +15,16 @@ test('Calories a day: refused under 1,200, asked up to 1,400, Use saves it', asy
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: 'kcalfloor@example.com', url: baseURL ?? '' }]);
   const p = await ctx.newPage();
-  await p.goto('/');
-  await p.getByText('I was sent a profile file').click();
-  const prof = JSON.parse(fixtureProfile()) as {
+  const prof = JSON.parse(fixturePlan()) as {
     docs: { cfg: { data: { settings: { sex?: string; track: { kcal: boolean; food: string } } } } };
   };
   prof.docs.cfg.data.settings.sex = 'female';
   prof.docs.cfg.data.settings.track.kcal = true;
   // Track macros (18 Dec): Tick it's done has no calorie target.
   prof.docs.cfg.data.settings.track.food = 'mfp';
-  await p.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
-  await p.getByRole('button', { name: 'Import and start' }).click();
-  await expect(p.locator('#tabs')).toBeVisible();
+  await seed(p, JSON.stringify(prof));
+  await p.goto('/');
+  await expect(p.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await calories(p);
   const sheet = p.locator('#sheet'),
     box = sheet.getByLabel('Calories a day (kcal)'),

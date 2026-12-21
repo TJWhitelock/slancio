@@ -1,10 +1,9 @@
 // Phase L5 review r1 (L5-logic-r1.md): names never change by storing the plans, readers follow the plans as days pass,
-// the old rows edit the plans, compaction keeps every exam a week needs, logged time always adds, setup files never
-// add to targets, and the nits. Made-up data only ("Practice Exam", "Part A", "Spanish").
+// the old rows edit the plans, compaction keeps every exam a week needs, logged time always
+// adds, and the nits. Made-up data only ("Practice Exam", "Part A", "Spanish").
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { setStudyMinutes, startRun, stopRun, tick } from '../../src/app/lib/changes/day.ts';
-import { restoreFrom, profileText } from '../../src/app/lib/changes/files.ts';
 import { followExam, migrateGoals, setStudyExam } from '../../src/app/lib/changes/goals.ts';
 import * as PC from '../../src/app/lib/changes/plan.ts';
 import * as S from '../../src/app/lib/changes/study.ts';
@@ -26,7 +25,6 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import {
   examTitle,
   FIRST_PLAN_ID,
-  keepExams,
   legacyPlan,
   type StudyPlan,
   studyPlansOf,
@@ -284,30 +282,6 @@ describe('#5 logged time always adds to a block, never more than once', () => {
     startRun(MON, at(MON, '19:00'), 's');
     stopRun(MON, at(MON, '19:20'));
     expect(readDay(MON).t?.s).toMatchObject({ m: 60, s: '18:00', e: '19:20' });
-  });
-});
-
-describe('#6 a setup file never adds to the targets', () => {
-  it('an account from before (5 h and an exam) loading a file with a 7 h plan studies 7 h a week', () => {
-    setDocs();
-    const file = {
-      ...cfg(),
-      settings: withStudyPlans(cfg().settings, [plan({ id: 'pe', name: 'Course', week: 420 })], MON),
-    };
-    allDocs().cfg = { t: 5, data: file };
-    const text = profileText(MON);
-    setDocs({}, (c) => {
-      c.settings.studyMin = 5;
-      c.settings.exam = D(20);
-    });
-    allDocs().cfg = { t: 5, data: cfg() };
-    expect(restoreFrom(text, MON).ok).toBe(true);
-    expect(cfg().settings.studyMin).toBe(7);
-    expect(P.studyPlans().map((p) => [p.id, p.week, p.exams.length])).toEqual([
-      ['pe', 420, 0],
-      [FIRST_PLAN_ID, 0, 1],
-    ]);
-    expect(keepExams([], [legacyPlan({ studyMin: 5, exam: D(20), examName: '' })])[0]).toMatchObject({ week: 0 });
   });
 });
 

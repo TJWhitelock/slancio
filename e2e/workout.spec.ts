@@ -3,7 +3,7 @@
 // leaves a "Workout in progress" bar over the tabs (surviving a reload, as does workout mode itself), and a summary
 // at the finish. A workout starts or changes only on today, here too.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { chooseAnother, finishWorkout, lastWeek, goTab, here } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -15,11 +15,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan(day(0, 12)));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const sheet = (p: Page) => p.locator('#sheet');
@@ -398,10 +396,8 @@ test('on a 320px phone, and with large text, every kg and reps box is at least 4
   await ctx.addCookies([{ name: 'testuser', value: 'narrowsets@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(day(0, 18, 0));
+  await seed(page, fixturePlan(day(0, 12)));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
-  await page.click('text=Import and start');
   await start(page);
   await type(kg(page, 1), '102.5');
   const check = async (where: string, width = 320): Promise<void> => {

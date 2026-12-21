@@ -52,11 +52,4 @@ describe('Hide numbers is display only (review)', () => {
     A.setHideNumbers(false);
     expect(shownLabel('8,000 steps')).toBe('8,000 steps');
   });
-  it('is left out of a plan file made for someone else', async () => {
-    useDocs({}, (c) => {
-      c.settings.hideNumbers = true;
-    });
-    const { profileText } = await import('../../src/app/lib/changes/files.ts');
-    expect(profileText(MON)).not.toContain('hideNumbers');
-  });
 });

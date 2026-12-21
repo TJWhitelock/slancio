@@ -5,7 +5,7 @@
 // Sync with a fake server is in sync.test.ts; the Logbook's past figures in logbook.test.ts and past-figures.test.ts.
 // Also the smaller fixes: the door's own address (r1a #1), Today's row after Christmas (owner's decision), what opened
 // doors are called (r1a #12), You's good-weeks line before the first good week (r1a #11, now on the You tab), festive colours told apart, since gone (r1b
-// #5) and setup files without the festive accent (r1b #8). The browser side is in e2e/advent.spec.ts.
+// #5) and older saves without the festive accent (r1b #8). The browser side is in e2e/advent.spec.ts.
 // Made-up data only.
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
@@ -318,7 +318,7 @@ describe('You before the first good week (J-int r1a #11)', () => {
 });
 
 describe('the old festive colour (door 24, before festive mode)', () => {
-  it('loads as Berry, or Night in dark, from any older save, backup or file', () => {
+  it('loads as Berry, or Night in dark, from any older save', () => {
     for (const [old, now] of [
       ['festive', 'berry'],
       ['festiveDark', 'night'],

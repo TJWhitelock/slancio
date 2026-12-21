@@ -1,14 +1,12 @@
-// Social's tables, and what a delete, a restore and the 15-minute run do to them (the routes are in social.ts; stage
-// 2's weekly cards and share switches are read and written in cards.ts).
+// Social's tables, and what a delete and the 15-minute run do to them (the routes are in social.ts; stage 2's weekly
+// cards and share switches are read and written in cards.ts).
 //
-// A delete hides the person's profile for as long as their deleted data is kept: `until` is set to when the kept copy
-// runs out. While it is set, nobody can find them, see them in a list, or ask, approve or act on them, and their
-// follows and blocks wait unseen. Restore clears it. Deleting for good, erasing the kept copy from the restore card,
-// or the run once the date has passed removes the profile, every follow to or from them and every block they made.
-// A block someone else made on them stays: it is the blocker's, so a blocked person who deletes and comes back is still
-// blocked (the blocker sees "someone who left" until then, and can unblock it by its random `ref`). A delete with
-// nothing to keep removes them at once. Each step runs inside the delete's or restore's own transaction and
-// generation check (api.ts nextGen), so it happens only if the delete or restore does.
+// Deleting everything removes the person from Social at once, inside the delete's own transaction and generation check
+// (api.ts nextGen): the profile, every follow to or from them and every block they made. A block someone else made on
+// them stays: it is the blocker's, so a blocked person who deletes and comes back is still blocked (the blocker sees
+// "someone who left" until then, and can unblock it by its random `ref`). Before 21 Dec a delete only hid the profile
+// (`until` set) while the deleted data was kept to restore; the run removes any profile still hidden that way, and
+// the shown checks (`until IS NULL`) stay so one is never seen before then.
 //
 // A handle someone lets go (by changing it, or when their profile is removed) is held for 30 days in `held_handles`,
 // so nobody else can take it and be mistaken for them; they can take it back at once. Only the last handle each person
@@ -126,8 +124,8 @@ const POST_MS = 8 * 7 * 86_400_000;
 /** How long a released handle is held for the person who released it. */
 export const HOLD_MS = 30 * 86_400_000;
 
-/** Deploys don't run schema.sql, so the Worker makes the tables on first use (once per instance), as it does the kept
- *  data's. The same statements are in schema.sql. */
+/** Deploys don't run schema.sql, so the Worker makes the tables on first use (once per instance), as it does the
+ *  generations'. The same statements are in schema.sql. */
 let ready = false;
 export async function ensureSocialTables(db: Db): Promise<void> {
   if (ready) return;
@@ -138,7 +136,7 @@ export const _resetSocialTablesForTest = (): void => {
   ready = false;
 };
 
-/** A step of a delete or restore: a statement ending in its WHERE clause (nextGen adds the generation check). */
+/** A step of a delete: a statement ending in its WHERE clause (nextGen adds the generation check). */
 type Step = [string, unknown[]];
 
 /** A one-way code for a person (SHA-256 of their key, never the key itself), so a handle they let go can be held
@@ -147,20 +145,6 @@ export async function handleOwner(user: string): Promise<string> {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`slancio handle\n${user}`)));
   return [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-
-/** After a delete has moved the documents to kept: hidden until the kept copy runs out (or 7 days from `fallback` when
- *  there was nothing to keep). Deleting again with nothing set up since leaves the date as it was, as for the data.
- *  The weekly card goes with the data (the app sends a new one after a Restore); the switches wait for Restore. */
-export const hideSocial = (user: string, fallback: number): Step[] => [
-  [
-    'UPDATE profiles SET until = COALESCE((SELECT MIN(until) FROM kept WHERE user = ?), ?) WHERE user = ?',
-    [user, fallback, user],
-  ],
-  ['DELETE FROM cards WHERE user = ?', [user]],
-];
-
-/** Restore: seen again, with everything it had. */
-export const showSocial = (user: string): Step[] => [['UPDATE profiles SET until = NULL WHERE user = ?', [user]]];
 
 /** Removing someone from Social: their handle is held for them (as for a changed handle), then their card, what
  *  they shared and their picture, their posts with every kudos and comment on them, their own kudos and comments on
@@ -190,60 +174,50 @@ function erase(user: string, owner: string, now: number, only?: Step): Step[] {
   return only ? steps.map(([sql, v]) => [`${sql} AND ${only[0]}`, [...v, ...only[1]]]) : steps;
 }
 
-/** Deleting for good: everything erase() removes (the profile, posts, kudos, comments, follows, blocks made). */
+/** Deleting everything: what erase() removes (the profile, posts, kudos, comments, follows, blocks made). */
 export const eraseSocial = (user: string, owner: string, now: number): Step[] => erase(user, owner, now);
 
-/** "Delete for good now" on the restore card: as eraseSocial, but only for a profile hidden by the delete. One seen
- *  again by a Restore belongs to the account as it is now, and stays. */
-export const eraseHiddenSocial = (user: string, owner: string, now: number): Step[] =>
-  erase(user, owner, now, ['EXISTS (SELECT 1 FROM profiles WHERE user = ? AND until IS NOT NULL)', [user]]);
-
-/** A delete that leaves nothing kept to restore (no documents, and no older kept copy): the profile goes at once, as
- *  for deleting for good, rather than being paused with nothing to bring back. Runs after the delete's own steps. */
-export const eraseUnkeptSocial = (user: string, owner: string, now: number): Step[] =>
-  erase(user, owner, now, ['NOT EXISTS (SELECT 1 FROM kept WHERE user = ? AND until > ?)', [user, now]]);
-
-/** The scheduled run: everyone whose kept data has run out goes, as for deleting for good (their card, switches,
- *  picture, posts, kudos, comments and deleted-post notes too; blocks on them stay), in one transaction; posts and
+/** The scheduled run: everyone still hidden by a delete from before 21 Dec goes, as for deleting everything (their
+ *  card, switches, picture, posts, kudos, comments and deleted-post notes too; blocks on them stay), in one transaction; posts and
  *  deleted-post notes more than 8 weeks old go, posts with their kudos and comments; and handles held for more than
  *  30 days are let go. */
 export async function purgeSocial(db: Db, now: number): Promise<void> {
   await ensureSocialTables(db);
-  const gone = 'SELECT user FROM profiles WHERE until <= ?';
-  const { results } = await db.prepare(gone).bind(now).all<{ user: string }>();
+  const gone = 'SELECT user FROM profiles WHERE until IS NOT NULL';
+  const { results } = await db.prepare(gone).bind().all<{ user: string }>();
   const holds = await Promise.all(
     results.map(async ({ user }) =>
       db
         .prepare(
-          'INSERT OR REPLACE INTO held_handles (handle, owner, at) SELECT handle, ?, ? FROM profiles WHERE user = ? AND until <= ?',
+          'INSERT OR REPLACE INTO held_handles (handle, owner, at) SELECT handle, ?, ? FROM profiles WHERE user = ? AND until IS NOT NULL',
         )
-        .bind(await handleOwner(user), now, user, now),
+        .bind(await handleOwner(user), now, user),
     ),
   );
   await db.batch([
     ...holds,
-    db.prepare(`DELETE FROM cards WHERE user IN (${gone})`).bind(now),
-    db.prepare(`DELETE FROM shares WHERE user IN (${gone})`).bind(now),
-    db.prepare(`DELETE FROM pics WHERE user IN (${gone})`).bind(now),
+    db.prepare(`DELETE FROM cards WHERE user IN (${gone})`).bind(),
+    db.prepare(`DELETE FROM shares WHERE user IN (${gone})`).bind(),
+    db.prepare(`DELETE FROM pics WHERE user IN (${gone})`).bind(),
     db
       .prepare(`DELETE FROM kudos WHERE giver IN (${gone}) OR pid IN (SELECT pid FROM posts WHERE owner IN (${gone}))`)
-      .bind(now, now),
+      .bind(),
     db
       .prepare(
         `DELETE FROM comments WHERE author IN (${gone}) OR pid IN (SELECT pid FROM posts WHERE owner IN (${gone}))`,
       )
-      .bind(now, now),
-    db.prepare(`DELETE FROM posts WHERE owner IN (${gone})`).bind(now),
-    db.prepare(`DELETE FROM posts_gone WHERE owner IN (${gone})`).bind(now),
-    db.prepare(`DELETE FROM social_seen WHERE user IN (${gone})`).bind(now),
+      .bind(),
+    db.prepare(`DELETE FROM posts WHERE owner IN (${gone})`).bind(),
+    db.prepare(`DELETE FROM posts_gone WHERE owner IN (${gone})`).bind(),
+    db.prepare(`DELETE FROM social_seen WHERE user IN (${gone})`).bind(),
     // Posts are kept 8 weeks (posts.ts), with their kudos and comments.
     db.prepare('DELETE FROM kudos WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
     db.prepare('DELETE FROM comments WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
     db.prepare('DELETE FROM posts WHERE created <= ?').bind(now - POST_MS),
     db.prepare('DELETE FROM posts_gone WHERE created <= ?').bind(now - POST_MS),
-    db.prepare(`DELETE FROM follows WHERE follower IN (${gone}) OR followee IN (${gone})`).bind(now, now),
-    db.prepare(`DELETE FROM blocks WHERE blocker IN (${gone})`).bind(now),
-    db.prepare('DELETE FROM profiles WHERE until <= ?').bind(now),
+    db.prepare(`DELETE FROM follows WHERE follower IN (${gone}) OR followee IN (${gone})`).bind(),
+    db.prepare(`DELETE FROM blocks WHERE blocker IN (${gone})`).bind(),
+    db.prepare('DELETE FROM profiles WHERE until IS NOT NULL').bind(),
     db.prepare('DELETE FROM held_handles WHERE at <= ?').bind(now - HOLD_MS),
   ]);
 }

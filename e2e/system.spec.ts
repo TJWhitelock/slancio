@@ -1,7 +1,7 @@
 // Phase 14, one component system on screen: choices open a list (Redesign C: a step in a sheet), meals tick the same way on Today and
 // Eat, plan length is one wrapping row, cards are neutral, and arrows are drawn icons.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { addToToday, toTab, openSettings, goTab } from './shell.ts';
 
 const USER = 'system@example.com';
@@ -9,15 +9,9 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
   const page = await ctx.newPage();
+  await seed(page, fixturePlan());
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 
@@ -232,7 +226,7 @@ test('an option a plan cannot use is shown greyed out, and taps and arrows pass 
   const page = await ctx.newPage();
   await page.goto('/');
   // A 6-week training goal has no block 2 (blocks come from training's dated goal, K-int r1b #3).
-  const prof = JSON.parse(fixtureProfile());
+  const prof = JSON.parse(fixturePlan());
   const n = new Date(),
     mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 12),
     iso = (d: Date): string =>
@@ -249,13 +243,10 @@ test('an option a plan cannot use is shown greyed out, and taps and arrows pass 
     study: { kind: 'ongoing' },
     eating: { kind: 'ongoing' },
   };
-  await page.getByText('I was sent a profile file').click();
-  // As a backup, so its goals load as they are (a setup file carries none).
-  delete prof.kind;
   prof.exported = iso(n);
-  await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await seed(page, JSON.stringify(prof));
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await openSettings(page);
   // Since 14 Dec: Settings → Exercise → Your programme, then a workout.
   await page.getByRole('button', { name: /^Exercise/ }).click();

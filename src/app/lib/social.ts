@@ -49,7 +49,7 @@ export interface SocialState {
   /** The last look at the account didn't get an answer (offline, or the site failed): Feed says so, with Try again. */
   failed?: true;
   me: { handle: string; name: string; pic?: number } | null;
-  /** While deleted data is kept: Friends is paused (hidden from everyone) until then. */
+  /** After a delete from before 21 Dec: Friends is paused (hidden from everyone) until the server removes it. */
   paused?: { until: number };
   requests: Person[];
   following: Person[];
@@ -208,11 +208,11 @@ function whyNot(a: Answer | null): string {
   if (e === 'handle taken') return 'That handle is taken';
   if (e === 'bad handle') return 'That handle can’t be used';
   if (e === 'bad name') return 'Enter a name without @';
-  if (e === 'paused') return 'Friends is paused while your deleted data is kept';
+  if (e === 'paused') return 'Friends is paused while your deleted data is removed';
   if (e === 'not found') return 'That person can’t be found';
   if (e === 'too many') return 'You can follow or ask up to 500 people. Cancel or unfollow someone first.';
   if (e === 'wrong account') {
-    // This phone's copy is from before a delete or restore made elsewhere: loading again puts it right.
+    // This phone's copy is from before a delete made elsewhere: loading again puts it right.
     void pull();
     return 'Your data was changed on another device. Slancio is loading it again.';
   }
@@ -242,7 +242,7 @@ const standing = (v: unknown): Standing => (v === 'requested' || v === 'followin
 
 let loading: Promise<void> | null = null,
   loadedAt = 0;
-// Another person signed in on this phone (or this copy is from before a delete or restore): nothing of the last
+// Another person signed in on this phone (or this copy is from before a delete): nothing of the last
 // person's Friends stays on screen or in the You tab's dot, and the next look asks the account at once.
 whenAccountChanges(() => {
   // Track's last area was the last person's too.
@@ -484,7 +484,7 @@ export async function savePic(img: string | null): Promise<true | string> {
     return a?.json.error === 'bad picture'
       ? 'That photo can’t be used. Try another.'
       : a?.status === 409
-        ? 'Friends is paused while your deleted data is kept'
+        ? 'Friends is paused while your deleted data is removed'
         : whyNot(a);
   await loadSocial();
   return true;

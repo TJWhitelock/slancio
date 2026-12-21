@@ -37,12 +37,8 @@ export type Sheet =
         | 'changeSession'
         /** Workout mode's Finish with sets still to do: it asks first. */
         | 'finish'
-        | 'restore'
         | 'signOut'
         | 'deleteAll'
-        /** For 7 days after deleting everything (the restore card): put the old data back, or erase it now. */
-        | 'restoreKept'
-        | 'eraseKept'
         | 'resetPlan'
         /** Logging the body: a weigh-in, or the Body log page (from the body charts and Today's + button). */
         | 'body'
@@ -90,7 +86,6 @@ export type Sheet =
   | { k: 'meal' | 'ate'; slot: Slot }
   /** The exercise or meal option at position i in the workout or meal slot being edited. */
   | { k: 'exercise' | 'mealOption'; i: number }
-  | { k: 'backup'; text: string }
   /** The picker (a calendar, a list of choices) of field `id` on a page: set-up, the study timer. */
   | { k: 'pick'; id: string }
   /** What a screen's charts or numbers mean, behind its info button (one helper line per screen, review L6). */
@@ -143,8 +138,8 @@ export interface HabitFill {
 }
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex';
-/** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */
-export const sheetKey = (s: Sheet): string => JSON.stringify(s.k === 'backup' ? { k: s.k } : s);
+/** Changes whenever a different sheet opens, so its form starts fresh. */
+export const sheetKey = (s: Sheet): string => JSON.stringify(s);
 export interface Ui {
   /** The tab on screen, or under Settings while Settings is open. */
   tab: TabName;
@@ -255,7 +250,7 @@ export const PAGES: Record<string, string> = {
   shopping: 'Shopping list',
   habits: 'Habits',
   notify: 'Notification settings',
-  data: 'Backup, export and delete',
+  data: 'Export and delete',
   privacy: 'Privacy',
   // Health answers (20 Dec): Settings › Your data.
   health: 'Health answers',

@@ -2,7 +2,7 @@
 // Since Phase L1 the week is Week review, a page of You, and planning the week is Plan week, opened from Today's
 // "Plan week" (both were on the Progress tab).
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, toTab, toWeekReview, here, openNotices } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -14,11 +14,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan(day(0, 12)));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12)));
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 
@@ -144,13 +142,12 @@ test('on Monday it looks back at last week, once the plan has run a week', async
   await page.clock.setFixedTime(day(0, 9));
   await page.goto('/');
   // A plan that started last Monday.
-  const prof = JSON.parse(fixtureProfile());
+  const prof = JSON.parse(fixturePlan());
   const lm = day(-7, 12);
   prof.docs.cfg.data.settings.start = `${lm.getFullYear()}-${String(lm.getMonth() + 1).padStart(2, '0')}-${String(lm.getDate()).padStart(2, '0')}`;
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await seed(page, JSON.stringify(prof));
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await openNotices(page);
   const card = page.getByRole('region', { name: /of your plan|Good week/ });
   await expect(card).toContainText('Last week');

@@ -1,7 +1,6 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { goTab, firstRun, setHandle, skipHealth, switchOn } from './shell.ts';
-import { fixtureProfile } from './fixture.ts';
 import { pickBorn, pickOption } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -71,18 +70,6 @@ test('Create my plan opens the set-up flow at the top, however far down the butt
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');
   await atTop(page);
   await expect(page.locator('#fl-h')).toBeFocused();
-});
-
-test('importing a profile on first run opens Today at the top', async ({ browser, baseURL }) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'scrolltopc@example.com');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await scrolledDown(page);
-  await page.getByRole('button', { name: 'Import and start' }).click();
-  await expect(page.locator('#tabs')).toBeVisible();
-  await atTop(page);
-  await expect(page.locator('#app h1')).toBeFocused();
 });
 
 test("Done on an area's set-up card shows that tab from its top", async ({ browser, baseURL }) => {

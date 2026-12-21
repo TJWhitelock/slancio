@@ -2,7 +2,7 @@
 // labelled), a line for now in the schedule, done rows kept in place, and one add button that reaches every way of
 // adding to the day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, goTab, here, dayOff } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -10,7 +10,7 @@ function day(plus: number, h: number, m = 0): Date {
   return lastWeek(plus, h, m);
 }
 /** A habit timed in minutes (16 Dec: brisk minutes left Today's habits, so the tests of a minutes box use this). */
-const withRead = (c: Parameters<NonNullable<Parameters<typeof fixtureProfile>[1]>>[0]): void => {
+const withRead = (c: Parameters<NonNullable<Parameters<typeof fixturePlan>[1]>>[0]): void => {
   c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
 };
 async function open(
@@ -18,17 +18,15 @@ async function open(
   baseURL: string,
   user: string,
   at: Date,
-  tweak?: Parameters<typeof fixtureProfile>[1],
+  tweak?: Parameters<typeof fixturePlan>[1],
 ): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
+  await seed(page, fixturePlan(day(0, 12), tweak));
   await page.goto('/');
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile(day(0, 12), tweak));
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const sheet = (p: Page) => p.locator('#sheet');
@@ -340,16 +338,15 @@ test('other days read kindly: the weekday, what was ticked off, or what is plann
   const page = await ctx.newPage();
   await page.clock.setFixedTime(day(2, 9));
   await page.goto('/');
-  const prof = JSON.parse(fixtureProfile(day(0, 12)));
+  const prof = JSON.parse(fixturePlan(day(0, 12)));
   const c = prof.docs.cfg.data;
   for (const k of Object.keys(c.schedule))
     c.schedule[k] = [{ id: `w${k}`, s: '07:00', e: '', label: 'Wake up', kind: 'note' }];
   c.settings.track.food = 'off';
   c.settings.track.weight = false;
-  await page.getByText('I was sent a profile file').click();
-  await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(prof));
-  await page.click('text=Import and start');
-  await expect(page.locator('#tabs')).toBeVisible();
+  await seed(page, JSON.stringify(prof));
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   const hero = page.locator('.todayhero');
   // Monday, past, nothing ticked: its name, and a kind line that it can still be ticked.
   await page.locator('.daynav .dayb').nth(0).click();

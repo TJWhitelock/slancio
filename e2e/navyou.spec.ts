@@ -3,7 +3,7 @@
 // still work, Back and Forward behave, the focus goes somewhere sensible, and it all fits at 320px with large text in
 // dark. Made-up people and data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureBackup } from './fixture.ts';
+import { fixtureLogs, seed } from './fixture.ts';
 import { goTab, here } from './shell.ts';
 
 async function open(
@@ -19,19 +19,13 @@ async function open(
   });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  const t = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  await seed(page, fixtureLogs(t, o.food));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    const t = await page.evaluate(() => {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    });
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureBackup(t, o.food));
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const tab = (p: Page, name: string) => p.locator('#tabs').getByRole('button', { name, exact: true });

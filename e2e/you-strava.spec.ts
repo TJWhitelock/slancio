@@ -3,7 +3,7 @@
 // between, each named in the address; History lists a workout just finished, and its row opens that day. Then each tab at 320px in dark
 // with 44px targets and nothing wider than the screen. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { toWorkout } from './shell.ts';
 
 async function open(
@@ -18,17 +18,11 @@ async function open(
   });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  const p = JSON.parse(fixturePlan()) as { docs: { cfg: { data: { settings: { name: string } } } } };
+  p.docs.cfg.data.settings.name = 'Robin';
+  await seed(page, JSON.stringify(p));
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    const p = JSON.parse(fixtureProfile()) as { docs: { cfg: { data: { settings: { name: string } } } } };
-    p.docs.cfg.data.settings.name = 'Robin';
-    await page.fill('textarea[aria-label="Profile text"]', JSON.stringify(p));
-    await page.getByRole('button', { name: 'Import and start' }).click();
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const app = (page: Page) => page.locator('#app');

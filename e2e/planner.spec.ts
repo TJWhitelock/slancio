@@ -2,7 +2,7 @@
 // (nothing moves until you move it, that day only), and Today's real times (a workout at the time it really started,
 // "When did you go?" for a tick, meals by part of the day with the time they were had). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixtureProfile, MARK } from './fixture.ts';
+import { fixturePlan, MARK, seed } from './fixture.ts';
 import { finishWorkout, hadIdea, openSettings, toTab, toWorkout } from './shell.ts';
 import { pickChoice, pickTime } from './pick.ts';
 
@@ -16,11 +16,9 @@ async function open(browser: Browser, baseURL: string, user: string, at: [number
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.install({ time: monday(at[0], at[1]) });
+  await seed(page, fixturePlan());
   await page.goto('/');
-  await page.getByText('I was sent a profile file').tap();
-  await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-  await page.getByRole('button', { name: 'Import and start' }).tap();
-  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 const row = (page: Page, text: string | RegExp) => page.locator('ul.timeline > li.row', { hasText: text });

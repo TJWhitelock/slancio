@@ -186,7 +186,7 @@ export function lookFor(theme: Theme, accent: Accent): { look: Look; matchPhone:
     : { look: light, matchPhone: theme === 'auto' };
 }
 
-// The general starter plan used by the setup screens. A personal plan arrives in a profile file.
+// The general starter plan used by the setup screens.
 export function defaultCfg(): Cfg {
   const B = (id: string, s: string, e: string, label: string, kind: Kind): Block => ({ id, s, e, label, kind });
   const wd = (p: string, gym: boolean, study: boolean): Block[] => [

@@ -2,7 +2,7 @@
 // set-up can make a study-only plan.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { addSubject } from './pick.ts';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 import { closeSettings, toTab, toTrends, openSettings, here, firstRun } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -14,14 +14,8 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
 }
 async function withPlan(browser: Browser, baseURL: string): Promise<Page> {
   const page = await open(browser, baseURL, 'track@example.com');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill('textarea[aria-label="Profile text"]', fixtureProfile());
-    await page.click('text=Import and start');
-  }
-  await expect(page.locator('#tabs')).toBeVisible();
+  if (await seed(page, fixturePlan())) await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
 /** Opens Settings → What you track. */

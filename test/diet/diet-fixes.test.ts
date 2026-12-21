@@ -1,5 +1,5 @@
 // L6-logic review round 1 (notes/reviews/L6-logic-r1.md): the name reading, explicit "Has meat" ticks, past days'
-// ideas, calories not known, an older app's save, setup files and the nits. Made-up plans and days only.
+// ideas, calories not known, an older app's save and the nits. Made-up plans and days only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';

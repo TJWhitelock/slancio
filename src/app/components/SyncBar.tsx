@@ -38,7 +38,7 @@ export function SyncBar(): ReactNode {
   return null;
 }
 
-/** Where saving to the account stands: one table for the badge (short) and the note under it on Backup and export. */
+/** Where saving to the account stands: one table for the badge (short) and the note under it on Export and delete. */
 function status(): { badge: string; line: string; tone: '' | 'warn' | 'accent'; note: string } {
   const p = pendingCount();
   if (sync === 'ok')
@@ -79,7 +79,7 @@ function status(): { badge: string; line: string; tone: '' | 'warn' | 'accent'; 
   return { badge: 'Connecting…', line: 'Connecting…', tone: 'accent', note: 'Loading your account.' };
 }
 
-/** Backup and export's account note: the badge and a sentence about where your entries are kept. */
+/** Export and delete's account note: the badge and a sentence about where your entries are kept. */
 export function SyncNote(): ReactNode {
   const st = status();
   return (

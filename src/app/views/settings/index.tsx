@@ -6,7 +6,6 @@ import { SEX_NAMES } from '../../components/sheets/settings.tsx';
 import { type ReactNode, useEffect } from 'react';
 import { RowBtn } from '../../components/ui.tsx';
 import { SettingsBar } from '../../components/NavBar.tsx';
-import { KeptCard } from '../../components/KeptCard.tsx';
 import {
   Bell,
   Book,
@@ -120,7 +119,6 @@ function Hub(): ReactNode {
   return (
     <>
       <SettingsBar />
-      <KeptCard at="settings" />
       {/* One row per area (combined review, 14 Dec), each opening the one page with all its settings. */}
       <Group id="st-areas" title="Your plan">
         {areaOn('exercise', c) ? <PageRow k="exercise" icon={<Dumbbell />} value={exerciseValue()} /> : null}
@@ -174,7 +172,7 @@ function Hub(): ReactNode {
         <InfoRow title="Born" icon={<User />} value={c.settings.born ? bornText(c.settings.born) : 'Not set'} />
         {/* Health answers (20 Dec): only whether they were given, never what they are. */}
         <PageRow k="health" icon={<Shield />} value={healthGiven(c.settings.health) ? HW.GIVEN : HW.NOT_GIVEN} />
-        {/* Delete all my data lives in Backup, export and delete only (14 Dec: one home each). */}
+        {/* Delete all my data lives in Export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />
         {c.copy.guide.length ? <PageRow k="guide" icon={<Book />} /> : null}

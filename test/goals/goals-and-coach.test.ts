@@ -23,12 +23,11 @@ import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { exFor, setVals, target } from '../../src/app/lib/plan.ts';
 import { oldPlanNote, standardPhases, trainingPhase, type Goals } from '../../src/app/lib/goals.ts';
 import { emptyStore } from '../../src/app/lib/coach.ts';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import { addD, clone } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg, cleanDoc } from '../../src/shared/model/validate.ts';
-import type { Cfg, Day, SetLog } from '../../src/shared/model/types.ts';
+import type { Day, SetLog } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 /** Wednesday of the plan's fourth week (the plan starts on MON, 26 weeks). */
@@ -317,23 +316,7 @@ describe('goal changes never change a past day', () => {
   });
 });
 
-describe('goals belong to this account’s days: setup files and sync keep them', () => {
-  it('a setup file carries no goals or coach’s store, and loading one keeps this plan’s', () => {
-    useDocs({}, (c) => {
-      c.settings.weeks = 8;
-    });
-    migrateGoals();
-    expect(keepEndDate().ok).toBe(true);
-    cfg().coach = { ...emptyStore(), lighter: [MON] };
-    const was = JSON.stringify([cfg().goals, cfg().coach]);
-    const prof = JSON.parse(profileText(TODAY)) as { docs: { cfg: { data: Cfg } } };
-    expect('goals' in prof.docs.cfg.data || 'coach' in prof.docs.cfg.data).toBe(false);
-    const other = { ...defaultCfg(), goals: { v: 1, training: { kind: 'ongoing' }, study: {}, eating: {} } };
-    const text = JSON.stringify({ app: 'plan-tracker', kind: 'setup', v: 1, docs: { cfg: { t: 1, data: other } } });
-    expect(restoreFrom(text, TODAY).ok).toBe(true);
-    expect(JSON.stringify([cfg().goals, cfg().coach])).toBe(was);
-    expect(goalLabel('today', TODAY)).toBe('Week 4 of 8');
-  });
+describe('goals belong to this account’s days: sync keeps them', () => {
   it('sync: an older copy from before goals takes the other device’s goals, never moving over again', () => {
     useDocs();
     migrateGoals();

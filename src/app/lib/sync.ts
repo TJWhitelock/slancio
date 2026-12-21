@@ -8,9 +8,8 @@
 // Nothing is sent until the server has said who is signed in, and every save names that account,
 // so a change made for one person can never land in another person's account.
 //
-// Deleting keeps the data on the server for 7 days (Restore), and gives the account a new name: the same email with
-// the case of some letters changed (worker gen.ts). A phone whose copy is from before a delete or restore made
-// elsewhere has its saves refused as "wrong account", loads again, sees the new name, drops its copy (unsaved changes
+// Deleting erases the data on the server at once, and gives the account a new name: the same email with the case of
+// some letters changed (worker gen.ts). A phone whose copy is from before a delete made elsewhere has its saves refused as "wrong account", loads again, sees the new name, drops its copy (unsaved changes
 // included) and reloads, so it can never bring the deleted data back.
 import { MAX_DOC_BYTES, isDocName, type DocName } from '../../shared/limits.ts';
 import { basePlan, carryForward, FMT, settleStudy } from '../../shared/model/carry.ts';
@@ -53,12 +52,10 @@ export type SyncState = 'connecting' | 'ok' | 'offline' | 'error' | 'signin';
 export let sync: SyncState = 'connecting';
 /** True once the first check with the server has finished (or failed because there is no signal). */
 export let booted = false;
-/** The account name this phone's copy belongs to: the email, its case changed by each delete or restore (above). */
+/** The account name this phone's copy belongs to: the email, its case changed by each delete (above). */
 export let account = lsGet(WHO) ?? '';
 /** The account's email, to show. */
 export const shownAccount = (): string => account.toLowerCase();
-/** For 7 days after a delete: until when the old data can be restored (ms), from the account. */
-export let kept: { until: number } | null = null;
 /** The server has said who is signed in, during this visit. Set-up is only offered once it has. */
 export let confirmed = false;
 /** Tests: as if another person signed in on this phone (its copy goes, and everything that listens forgets). */
@@ -135,7 +132,7 @@ function reloadApp(): void {
     /* not in a browser (tests) */
   }
 }
-/** After this phone deleted or restored: its copy goes, it takes the account's new name, and reloads into the
+/** After this phone deleted everything: its copy goes, it takes the account's new name, and reloads into the
  *  account as it now is (set-up after a delete). */
 function startAfresh(user: unknown): void {
   forgetPhoneCopy();
@@ -146,10 +143,6 @@ function startAfresh(user: unknown): void {
   }
   reloadApp();
 }
-const keptOffer = (v: unknown): { until: number } | null => {
-  const until = v && typeof v === 'object' ? (v as { until?: unknown }).until : undefined;
-  return typeof until === 'number' && Number.isFinite(until) ? { until } : null;
-};
 /** Loads this phone's copy at start-up. A copy that hasn't been confirmed by the server for 14 days is removed,
  *  so a lost or shared phone doesn't keep showing it offline. Unsaved changes are never thrown away this way. */
 export function loadPhoneCopy(): void {
@@ -276,11 +269,11 @@ export function pull(): Promise<void> {
 async function load(): Promise<void> {
   try {
     const r = await api('GET', '/api/docs', undefined, false, ANSWER_MS);
-    const body = r.json as { docs?: unknown; user?: unknown; restore?: unknown } | null;
+    const body = r.json as { docs?: unknown; user?: unknown } | null;
     if (r.status !== 200 || !body || typeof body.docs !== 'object' || body.docs === null)
       throw new Error(`unexpected answer (status ${r.status})`);
     const user = typeof body.user === 'string' ? body.user.slice(0, 254) : '';
-    // The same person under a new account name: their data was deleted or restored on another device, so this copy is
+    // The same person under a new account name: their data was deleted on another device, so this copy is
     // from before. It goes like another person's (below), and the page reloads once the account's copy is in.
     const fromBefore = !!user && !!account && user !== account && user.toLowerCase() === account.toLowerCase();
     if (user && user !== account) {
@@ -294,7 +287,6 @@ async function load(): Promise<void> {
     }
     confirmed = true;
     lsPut(SEEN, String(Date.now()));
-    kept = keptOffer(body.restore);
     const srv = cleanDocs(body.docs);
     let changed = false,
       merged = false,
@@ -447,11 +439,10 @@ function schedulePush(ms: number): void {
 // A change made here is sent a moment later, so a burst of taps becomes one save.
 onLocalChange(() => schedulePush(1200));
 
-/* ---------- deleting everything, restoring, and signing out ---------- */
+/* ---------- deleting everything, and signing out ---------- */
 const NO_REACH = 'Could not reach your account. Check your connection and try again.';
 /** A change still waiting was also made on another device: it has been combined here, and nothing else happened. */
-const CLASHED =
-  'Your data was also changed on another device, so nothing was deleted or restored. Check it, then try again.';
+const CLASHED = 'Your data was also changed on another device, so nothing was deleted. Check it, then try again.';
 /** A change to the whole account: sends what is waiting first (so it is kept, or replaced and kept, with the rest),
  *  then asks the server. True, or what to tell the person. */
 /** A request that got no answer in time (Delete all my data's limit, below). */
@@ -467,7 +458,7 @@ async function whole(
   while (pushing) await saving;
   await pushAll();
   // Still waiting: no signal, or another device changed it too (combined here, to check before going on), or deleted
-  // or restored it (the save was refused as from before, and this phone is loading the account again).
+  // (the save was refused as from before, and this phone is loading the account again).
   if (pendingCount()) return clashed || !confirmed ? CLASHED : NO_REACH;
   try {
     // The limit starts only now, once everything waiting has been saved, so giving up never loses a change.
@@ -485,7 +476,7 @@ async function whole(
     }
   } catch (e) {
     if (e instanceof WrongAccount) {
-      // This phone's copy is from before a delete or restore made elsewhere: loading again puts it right.
+      // This phone's copy is from before a delete made elsewhere: loading again puts it right.
       confirmed = false;
       void (pulling ?? Promise.resolve()).then(() => pull());
       return 'Your data was changed on another device. Slancio is loading it again.';
@@ -494,11 +485,10 @@ async function whole(
     return NO_REACH;
   }
 }
-/** Deletes every document for the signed-in person. The server keeps them for 7 days so they can be restored (with
- *  `forever`, it erases them and anything already kept at once). This phone stays signed in: its copy goes and the
- *  page reloads into set-up. This phone's reminders went with the data, so they stop here too. */
-export async function deleteAccountData(forever = false): Promise<true | string> {
-  const r = await whole('DELETE', forever ? '/api/docs?forever=1' : '/api/docs', DELETE_MS);
+/** Erases every document for the signed-in person, at once (it can't be undone). This phone stays signed in: its copy
+ *  goes and the page reloads into set-up. This phone's reminders went with the data, so they stop here too. */
+export async function deleteAccountData(): Promise<true | string> {
+  const r = await whole('DELETE', '/api/docs', DELETE_MS);
   // No answer in 20 seconds (hotfix, 14 Dec): everything was saved before it was sent, so this phone's copy can go, and
   // the reload shows the account as it is: set-up if the delete went through, the data if it didn't.
   // Not if something was changed here while waiting (the sheet can be closed meanwhile): that would be lost, so it says
@@ -532,28 +522,6 @@ export async function deleteAccountData(forever = false): Promise<true | string>
 }
 /** How long Delete all my data waits for its answer before reloading anyway. */
 const DELETE_MS = 20_000;
-/** Puts the kept data back. What it replaces is kept for 7 days in its place (so this can be undone the same way). */
-export async function restoreKept(): Promise<true | string> {
-  const r = await whole('POST', '/api/kept/restore');
-  if (typeof r === 'string' || r === NO_ANSWER) return typeof r === 'string' ? r : NO_REACH;
-  if (r.status === 404) {
-    kept = null;
-    emit();
-    return 'Your old data is no longer kept, so it can’t be restored.';
-  }
-  if (r.status !== 200) return NO_REACH;
-  startAfresh((r.json as { user?: unknown } | null)?.user);
-  return true;
-}
-/** "Delete for good now" on the restore card: erases the kept data. The account itself is unchanged. */
-export async function eraseKept(): Promise<true | string> {
-  const r = await whole('DELETE', '/api/kept');
-  if (typeof r === 'string' || r === NO_ANSWER) return typeof r === 'string' ? r : NO_REACH;
-  if (r.status !== 200) return NO_REACH;
-  kept = null;
-  emit();
-  return true;
-}
 export async function signOut(): Promise<void> {
   // Stop this phone's reminders first (while still signed in), giving up after a few seconds.
   // And, at the same time, other people's pictures out of this browser's cache (the site's answer says so). Each gives
