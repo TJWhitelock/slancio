@@ -239,7 +239,7 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
           {/* Home-kit plan (mockup 7): where the version is on its ladder, and Change version. */}
           {lv ? (
             <div className="lvrow">
-              <span className="badge good num">
+              <span className="lvchip num">
                 Level {lv.at} of {lv.of}
               </span>
               <button

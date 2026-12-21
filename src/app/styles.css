@@ -1751,8 +1751,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    the warm-up line in the set table. */
 .lvrow{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
 .lvrow .btn.text{min-height:var(--tap)}
-.badge.good{background:var(--good-soft);color:var(--good);padding:2px var(--s2);border-radius:var(--r-full)}
-.badge.now{background:var(--ink);color:var(--bg);padding:2px var(--s2);border-radius:var(--r-full)}
+.lvchip{display:inline-flex;align-items:center;font-size:var(--t-cap);font-weight:600;padding:2px var(--s2);border-radius:var(--r-full);background:var(--good-soft);color:var(--good);white-space:nowrap}
+.lvchip.now{background:var(--ink);color:var(--bg)}
 .sets.nokg .seth,.sets.nokg .setr{grid-template-columns:28px minmax(0,1fr) minmax(44px,1fr) 44px}
 @container (max-width:17.5em){
   .sets.nokg .seth,.sets.nokg .setr{grid-template-columns:28px minmax(44px,1fr) 44px}

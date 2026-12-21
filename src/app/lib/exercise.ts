@@ -8,7 +8,7 @@ import { type Longest, longestBefore, type Planned } from '../../shared/model/ca
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { addD, wkStart } from '../../shared/model/dates.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
-import type { HomeKit } from '../../shared/model/library.ts';
+import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
 import { ageNow } from './born.ts';
 import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
@@ -50,15 +50,23 @@ export function kitChanges(kit: readonly HomeKit[]): string | null {
     });
   if (!b) return null;
   const pairs: string[] = [];
+  const add = (line: string): void => {
+    if (!pairs.includes(line)) pairs.push(line);
+  };
   for (const k of b.order) {
     const was = cfg().workouts[k]?.items ?? [],
-      now = b.workouts[k]?.items ?? [];
-    for (let i = 0; i < Math.max(was.length, now.length); i++) {
-      const a = was[i]?.n,
-        z = now[i]?.n,
-        line = a && z ? (a === z ? '' : `${a} becomes ${z}`) : a ? `${a} goes` : z ? `${z} comes in` : '';
-      if (line && !pairs.includes(line)) pairs.push(line);
+      left = [...(b.workouts[k]?.items ?? [])],
+      pat = (id: string) => EXERCISES[id]?.pattern;
+    // Each exercise against the new one doing the same movement, else the next one left.
+    for (const e of was) {
+      const at = left.findIndex((x) => x.id === e.id),
+        same = at >= 0 ? at : left.findIndex((x) => pat(x.id) === pat(e.id)),
+        j = same >= 0 ? same : left.length ? 0 : -1,
+        z = j >= 0 ? left.splice(j, 1)[0] : undefined;
+      if (!z) add(`${e.n} goes`);
+      else if (z.id !== e.id) add(`${e.n} becomes ${z.n}`);
     }
+    for (const z of left) add(`${z.n} comes in`);
   }
   if (!pairs.length) return null;
   const shown = pairs.slice(0, 4),

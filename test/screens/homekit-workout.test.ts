@@ -47,3 +47,14 @@ describe('a home plan from the kit', () => {
     expect(Object.values(cfg().workouts).flatMap((w) => w.items.map((x) => x.id))).toContain('pushup');
   });
 });
+
+describe('what to aim for on a bodyweight version', () => {
+  it('reps, never a weight to pick', async () => {
+    useDocs({});
+    const { target } = await import('../../src/app/lib/plan.ts');
+    expect(target(e('pushup', 'Push-up'), '2026-12-21').txt).toBe('Aim for 8 to 20 good reps');
+    expect(target(e('dbbench', 'Dumbbell bench press'), '2026-12-21').txt).toBe(
+      'Pick a weight you can do for 8 good reps',
+    );
+  });
+});

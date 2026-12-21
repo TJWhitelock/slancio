@@ -90,7 +90,7 @@ export function VersionSheet({ id }: { id: string }): ReactNode {
             lead={<span className="vnum num">{i + 1}</span>}
             title={v.n}
             {...(v.sub ? { meta: v.sub } : {})}
-            value={v.id === id ? <span className="badge now">Now</span> : undefined}
+            value={v.id === id ? <span className="lvchip now">Now</span> : undefined}
             label={`${i + 1}. ${v.n}${v.sub ? `, ${v.sub}` : ''}${v.id === id ? ', now' : ''}`}
             onClick={() => {
               if (v.id !== id) A.changeVersion(e, v.id);

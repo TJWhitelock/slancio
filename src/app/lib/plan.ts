@@ -423,7 +423,13 @@ export function target(e: Exercise, d: string): Target {
   if (!last)
     return {
       w: e.w,
-      txt: e.w != null ? `Start at ${e.w} kg` : `Pick a weight you can do for ${e.lo} good reps`,
+      // Home-kit plan: a bodyweight version from the kit has no weight to pick.
+      txt:
+        e.w != null
+          ? `Start at ${e.w} kg`
+          : EXERCISES[e.id]?.hk && EXERCISES[e.id]?.bw
+            ? `Aim for ${e.lo} to ${e.hi} ${e.u === 'sec' ? 'seconds' : 'good reps'}`
+            : `Pick a weight you can do for ${e.lo} good reps`,
       up: false,
     };
   const w = Math.max(...last.sets.map((s) => s.w || 0)) || null;
