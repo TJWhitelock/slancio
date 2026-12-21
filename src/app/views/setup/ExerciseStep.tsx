@@ -31,6 +31,9 @@ import { areaOn } from '../../lib/areas.ts';
 import { SPLITS } from '../../../shared/model/splits.ts';
 import { SplitPage } from './SplitPicker.tsx';
 import { GymDays } from './GymDays.tsx';
+import { KitList } from '../../components/KitList.tsx';
+import { dbFrom } from '../../lib/kit.ts';
+import type { HomeKit } from '../../../shared/model/library.ts';
 import { DayChips } from '../../components/DayChips.tsx';
 import { ChoiceRows, OptionList, RowBtn } from '../../components/ui.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
@@ -151,6 +154,10 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
       (v) => (v === d.place ? d : reset({ place: v })),
     );
   if (page === 'gym-equip') return one(EQUIPS, d.equip ?? null, (v) => (v === d.equip ? d : reset({ equip: v })));
+  // The home kit (home-kit plan, 20 Dec; mockups 1 and 3): pick all that apply, then Next. A change chooses the split
+  // again, as a new place or experience does.
+  if (page === 'gym-kit')
+    return <KitPage d={d} set={(k, db) => set(k === d.kit ? { ...d, dbMax: db } : reset({ kit: k, dbMax: db }))} />;
   if (page === 'gym-level') {
     // At 65 and over (from the birth date) Some and Lots are built gentler: said, only then (D9).
     const age = ageNow(),
@@ -189,10 +196,32 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
     );
   return <GymDaysPage d={d} set={set} />;
 }
+/** "What do you have at home?": the rows, and the heaviest dumbbell kept as typed while it is typed. */
+function KitPage({ d, set }: { d: F.ExDraft; set: (kit: HomeKit[] | null, db: number | null) => void }): ReactNode {
+  const [db, setDb] = useState(d.dbMax ? String(d.dbMax) : '');
+  return (
+    <>
+      <p className="m0 muted qlead">Pick all that apply. A sturdy chair and a rucksack count.</p>
+      <KitList
+        kit={d.kit ?? null}
+        labelledBy="fl-q"
+        onChange={(k) => set(k, k?.includes('dumbbells') ? dbFrom(db) : null)}
+        db={{
+          value: db,
+          onChange: (v) => {
+            setDb(v);
+            set(d.kit ?? null, dbFrom(v));
+          },
+        }}
+      />
+    </>
+  );
+}
 /** The control each gym page's gap is about. */
 const Q: Record<F.GymPage, string> = {
   'gym-where': 'place',
   'gym-equip': 'equip',
+  'gym-kit': 'kit',
   'gym-level': 'level',
   'gym-aim': 'aim',
   'gym-lifts': 'lifts',

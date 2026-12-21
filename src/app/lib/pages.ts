@@ -85,6 +85,8 @@ const PAGES: Registry = {
     },
     gym('gym-where', 'Where do you train?'),
     gym('gym-equip', 'What does your gym have?', 'one', (d, x) => gymOn(d, x) && d.place === 'gym'),
+    // The home kit (home-kit plan, 20 Dec): pick all that apply, then Next.
+    gym('gym-kit', 'What do you have at home?', 'form', (d, x) => gymOn(d, x) && d.place === 'home'),
     gym('gym-level', 'How much lifting have you done?'),
     gym('gym-aim', 'What’s your aim?'),
     gym('gym-lifts', 'How many workouts a week?'),

@@ -17,7 +17,8 @@ import { setFollow as setFollowPure, type Follower } from '../../../shared/model
 import { applyGymDays } from '../../../shared/model/gymdays.ts';
 import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
 import { lift8Of } from '../../../shared/model/healthanswers.ts';
-import { cfg, putDay, putPlan, readDay } from '../docs.ts';
+import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
+import type { HomeKit } from '../../../shared/model/library.ts';
 import { compactIfDue } from './dated.ts';
 import { changeGoals } from './goals.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
@@ -34,6 +35,17 @@ function put(f: () => PlanChange, t: string): Outcome {
  *  health answers as they are (health review Q5: question 3 or 4 Yes keeps sets to 8 reps or more). */
 export const chooseSplit = (spec: SplitSpec, t = today()): Outcome =>
   put(() => choose(cfg(), { ...spec, lift8: lift8Of(cfg().settings.health) }, t), t);
+/** What there is at home, and the heaviest dumbbell (home-kit plan): the one source set-up, Settings and "Home workout
+ *  today" read (not dated: it plans nothing by itself). Nothing is saved when it is as it was. */
+export function setHomeKit(kit: readonly HomeKit[], dbMax: number | null = null): void {
+  const s = cfg().settings,
+    max = kit.includes('dumbbells') && dbMax ? dbMax : undefined;
+  if (JSON.stringify(s.homeKit ?? null) === JSON.stringify(kit) && s.homeDbMax === max) return;
+  s.homeKit = [...kit];
+  if (max) s.homeDbMax = max;
+  else delete s.homeDbMax;
+  save('cfg');
+}
 /** Saves "Your own" split as edited (and uses it from today when it is the split in use). */
 export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
 /** The gym split's easier week: every 4th (3 + 1), 5th (4 + 1, the default) or 6th week. */

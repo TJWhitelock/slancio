@@ -86,6 +86,9 @@ describe('Exercise', () => {
     // The page order (onboarding redesign, 20 Dec): where, experience, aim, then workouts a week.
     expect(F.exProblem(d)).toBe('Choose where you train');
     d.place = 'home';
+    // Home-kit plan (20 Dec): what there is at home, then experience.
+    expect(F.exProblem(d)).toBe('Choose what you have at home');
+    d.kit = [];
     expect(F.exProblem(d)).toBe('Choose your experience');
     d.level = 'new';
     // What you want from lifting (16 Dec), asked as Train asks it.
@@ -159,6 +162,7 @@ describe('Exercise', () => {
       gymTime: '18:00',
       lifts: 2,
       place: 'home' as const,
+      kit: ['dumbbells' as const, 'bench' as const],
       level: 'new' as const,
       aim: 'general' as const,
       split: 'own' as const,
@@ -483,6 +487,7 @@ describe('phase 2 (15 Dec)', () => {
       gym: true,
       lifts: n,
       place,
+      ...(place === 'home' ? { kit: [] } : {}),
       equip: 'mix' as const,
       level,
       aim: 'general' as const,

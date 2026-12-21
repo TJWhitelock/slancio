@@ -189,8 +189,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await what.getByRole('button', { name: 'Gym' }).click();
   await what.getByRole('button', { name: 'Cardio' }).click();
   await next.click();
-  // Where (19 Dec), a page of its own: Gym or Home, Home saying what it uses before the choice; a tap moves on, so no
-  // Next until it holds an answer.
+  // Where (19 Dec), a page of its own: Gym or Home; a tap moves on, so no Next until it holds an answer.
   await expect(q).toHaveText('Where do you train?');
   await expect(page.locator('#fl-prog')).toHaveText('Exercise · 2 of 7');
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
@@ -199,8 +198,16 @@ test('first run for a new person: About you and the areas, then each tab’s own
   );
   await expect(next).toHaveCount(0);
   const where = page.getByRole('group', { name: 'Where do you train?' });
-  await expect(where.getByRole('button')).toHaveText(['Gym', /^Home\s*Home uses dumbbells and a bench\.$/]);
+  await expect(where.getByRole('button')).toHaveText(['Gym', 'Home']);
   await pickOption(page, 'Where do you train?', /^Home/);
+  // What there is at home (home-kit plan, 21 Dec): nothing picked; Next says what is missing; then Dumbbells and Bench.
+  await expect(q).toHaveText('What do you have at home?');
+  await next.click();
+  await expect(page.getByRole('alert')).toHaveText('Choose what you have at home');
+  const kit = page.getByRole('group', { name: 'What do you have at home?' });
+  await kit.getByRole('button', { name: 'Dumbbells', exact: true }).click();
+  await kit.getByRole('button', { name: 'Bench', exact: true }).click();
+  await next.click();
   // Experience: the four, nothing picked. Back keeps the answer given, then Next carries on.
   await expect(q).toHaveText('How much lifting have you done?');
   await expect(page.getByRole('group', { name: 'How much lifting have you done?' }).getByRole('button')).toHaveText([
@@ -210,8 +217,12 @@ test('first run for a new person: About you and the areas, then each tab’s own
     'Lots',
   ]);
   await back.click();
+  await expect(q).toHaveText('What do you have at home?');
+  await back.click();
   await expect(q).toHaveText('Where do you train?');
   await expect(where.getByRole('button', { name: /^Home/ })).toHaveAttribute('aria-pressed', 'true');
+  await next.click();
+  await expect(kit.getByRole('button', { name: 'Dumbbells', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await next.click();
   await pickOption(page, 'How much lifting have you done?', 'New');
   await pickOption(page, 'What’s your aim?', 'Build muscle');

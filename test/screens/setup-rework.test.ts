@@ -187,7 +187,7 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     await freshAll();
   });
   afterEach(() => vi.unstubAllGlobals());
-  const half = (): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, place: 'home', gymTime: '18:00' });
+  const half = (): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, place: 'home', kit: [], gymTime: '18:00' });
 
   it('is this phone’s bookkeeping, never taken for a document', () => {
     expect(SETUP_DRAFT).toBe(`${LS}setupdraft`);

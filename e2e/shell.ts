@@ -364,6 +364,12 @@ export const DEFAULTS: Record<string, PageDo> = {
   },
   'gym-where': one('Where do you train?', 'gym-where', 'Gym'),
   'gym-equip': one('What does your gym have?', 'gym-equip', 'Mix'),
+  // The home kit (21 Dec): rows pressed or not, then Next.
+  'gym-kit': async (page, a) => {
+    const g = page.getByRole('group', { name: 'What do you have at home?' });
+    for (const k of [a['gym-kit'] ?? ['Dumbbells', 'Bench']].flat())
+      await g.getByRole('button', { name: k, exact: true }).click();
+  },
   'gym-level': one('How much lifting have you done?', 'gym-level', 'Some'),
   'gym-aim': one('What’s your aim?', 'gym-aim', 'General fitness'),
   'gym-lifts': one('How many workouts a week?', 'gym-lifts', '3'),
