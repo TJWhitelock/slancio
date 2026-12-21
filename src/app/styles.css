@@ -1019,7 +1019,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .seg.tap button{min-height:var(--tap)}
 .seg.tap.thumb::before{top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--n))}
 .chip.tap{min-height:var(--tap)}
-.chips.tap .chip{min-height:var(--tap)}
+.chips.tap .chip{min-height:var(--tap);min-width:var(--tap)}
 /* Phase L2: cardio sessions a week (None and 1 to 5): one row on a phone, two rows of three when that doesn't fit (a
    small phone with large text). */
 .cardiobox{container-type:inline-size}
