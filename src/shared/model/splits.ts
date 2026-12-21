@@ -826,14 +826,18 @@ export interface HomeOpts {
   used?: ReadonlySet<string>;
   /** The slot's own home version (a split's fourth item), tried first. */
   home?: string;
+  /** Training question 3 or 4 Yes (BuildOpts.lift8): no timed hold; a version done for reps instead. */
+  lift8?: boolean;
 }
+/** Whether a version can't be used under lift8: every timed hold counts as a long hold. */
+const heldOut = (id: string, o: { lift8?: boolean }): boolean => !!o.lift8 && !!EXERCISES[id]?.sec;
 /** The rung of a ladder a level starts on (STARTS), the first the kit allows and the session hasn't got; else the
  *  nearest allowed one, harder first and at most two rungs on (no chair: the bodyweight squat for sit-to-stand), then
  *  easier. Null when the level doesn't use the ladder. */
 export function rungFor(ladder: string, kit: readonly HomeKit[], o: HomeOpts): string | null {
   const rungs = LADDERS[ladder] ?? [],
     prefs = STARTS[ladder]?.[bandOf(o.level, o.older)] ?? [],
-    ok = (id: string): boolean => allowedAt(id, kit) && !o.used?.has(id);
+    ok = (id: string): boolean => allowedAt(id, kit) && !o.used?.has(id) && !heldOut(id, o);
   if (!prefs.length) return null;
   for (const p of prefs) if (ok(p)) return p;
   const at = rungs.indexOf(prefs[0] ?? '');
@@ -851,7 +855,7 @@ const OLDER_HOLDS = new Set(['plank', 'sideplank', 'hollow']);
  */
 export function atHome(id: string, kit: readonly HomeKit[], o: HomeOpts): string | null {
   const e = EXERCISES[id],
-    ok = (x: string): boolean => allowedAt(x, kit) && !o.used?.has(x);
+    ok = (x: string): boolean => allowedAt(x, kit) && !o.used?.has(x) && !heldOut(x, o);
   if (!e) return null;
   if (o.older && OLDER_HOLDS.has(id)) return ok('deadbug') ? 'deadbug' : ok(id) && id !== 'hollow' ? id : null;
   // Trunk at Lots: the hollow hold for the plank (section 5's trunk starts).
@@ -875,7 +879,9 @@ export function atHome(id: string, kit: readonly HomeKit[], o: HomeOpts): string
     return null;
   };
   const stand = HOME_STANDIN[e.pattern];
-  return pick(e.pattern) ?? (stand ? pick(stand) : null);
+  // Under lift8 with no row to do (the towel row hold is a hold), the pull is the floor raise.
+  const last = o.lift8 && (stand ?? e.pattern) === 'hpull' ? pick('reardelt') : null;
+  return pick(e.pattern) ?? (stand ? pick(stand) : null) ?? last;
 }
 /** Reps, sets and rest for a home exercise done with no weight to add (section 7, the agreed rules B to D): 8 to 20
  *  (6 to 15 for a strength aim), 8 to 15 a side (6 to 12), 30 to 45 seconds for a hold; 2 minutes for push-ups, squats,
@@ -937,8 +943,6 @@ export interface BuildOpts {
    *  whole-body holds swapped for the dead bug, no heavier sets for the sport aim, and a 10-minute cool-down. */
   lift8?: boolean;
 }
-/** Long whole-body holds, swapped under lift8 (the BHF's advice against them where pressure isn't controlled). */
-const LONG_HOLDS = new Set(['plank', 'sideplank', 'hollow']);
 /** The cool-down's minutes under lift8. */
 export const COOL_MINS = 10;
 /** A session's workout: library names and weight steps, sets, reps and rest from each exercise's job. */
@@ -972,6 +976,7 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}, left?: Set<Pa
             ...(o.older ? { older: true } : {}),
             used: seen,
             ...(home && id === gid ? { home } : {}),
+            ...(o.lift8 ? { lift8: true } : {}),
           })
         : atPlace(id, place, id === gid ? home : undefined);
     // From the kit, nothing fits: left out, and named in a gap line.
@@ -980,7 +985,9 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}, left?: Set<Pa
       if (p) left?.add(p);
       return null;
     }
-    const use = o.lift8 && LONG_HOLDS.has(at) ? 'deadbug' : at;
+    // Under lift8 every timed hold is a long hold (the BHF's advice against them where pressure isn't controlled):
+    // the dead bug for the plank and side plank (from the kit, atHome has already left holds out).
+    const use = heldOut(at, o) ? 'deadbug' : at;
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.
     if (seen.has(use)) return null;
@@ -1203,12 +1210,19 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
     // From the home kit (section 8): the pattern filled by atHome, so the check passes with any kit.
     const hk = place === 'home' ? o.kit : undefined,
       id = hk
-        ? atHome(base, hk, { level, ...(o.older ? { older: true } : {}), used: new Set(all().map((x) => x.id)) })
+        ? atHome(base, hk, {
+            level,
+            ...(o.older ? { older: true } : {}),
+            ...(o.lift8 ? { lift8: true } : {}),
+            used: new Set(all().map((x) => x.id)),
+          })
         : atPlace(place === 'gym' ? inKit(base, o.equip) : base, place),
       e = id ? EXERCISES[id] : undefined;
     if (!id || !e) continue;
     const sc =
-        hk && (e.bw || ladderOf(id)) ? bwScheme(id, 2, 'run', level) : scheme('acc', 2, 'run', level, !!e.sec, id),
+        hk && (e.bw || ladderOf(id))
+          ? bwScheme(id, 2, 'run', level, o.lift8)
+          : scheme('acc', 2, 'run', level, !!e.sec, id),
       k = legs
         .filter((x) => sets(x) - spare(x) + sc.sets <= SESSION_SET_CAP && !workouts[x]?.items.some((y) => y.id === id))
         .sort((a, b) => sets(a) - sets(b))[0],

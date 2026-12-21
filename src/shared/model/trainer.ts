@@ -283,6 +283,7 @@ export function gapLines(
   kit: readonly HomeKit[],
   built: Pick<BuiltSplit, 'workouts' | 'order' | 'left'>,
   a: Answers,
+  lift8 = false,
 ): string[] {
   const has = (k: HomeKit) => kit.includes(k),
     weight = hasNeed(kit, 'weight'),
@@ -298,8 +299,9 @@ export function gapLines(
   )
     out.push('The hinge here is light without a weight.');
   if (!has('bar') && !has('bands') && !weight && !has('rucksack'))
+    // Under lift8 there is no towel row hold (a timed hold).
     out.push(
-      'Nothing to pull on here, so the pull is a towel row hold and a floor raise. Your back gets less work than your chest.',
+      `Nothing to pull on here, so the pull is ${lift8 ? 'a floor raise' : 'a towel row hold and a floor raise'}. Your back gets less work than your chest.`,
     );
   else if (!has('bar')) out.push('No pull-down without a bar. Rows take its place.');
   if (!weight && !has('rucksack')) out.push('Without weights, legs progress by harder versions on one leg.');
@@ -340,7 +342,7 @@ function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
   if (extra) out.notes.push(`Plus ${dayWord(extra)} of brisk walking or cardio.`);
   if (built && fromKit(a)) {
-    const g = gapLines(a.kit ?? [], built, a);
+    const g = gapLines(a.kit ?? [], built, a, !!ctx.lift8);
     if (g.length) out.gaps = g;
   }
   const seen = new Set<string>();

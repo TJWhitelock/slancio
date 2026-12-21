@@ -10,8 +10,9 @@ import { hardLines } from '../../src/app/lib/cardiowords.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { applyGates, gatesDue, gatesOf, previewOf } from '../../src/app/lib/health.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
-import { buildSplit, perSide, SPLIT_KEYS, sessionMins } from '../../src/shared/model/splits.ts';
-import { recommend } from '../../src/shared/model/trainer.ts';
+import { atHome, buildSplit, perSide, SPLIT_KEYS, sessionMins } from '../../src/shared/model/splits.ts';
+import { cleanAnswers, recommend } from '../../src/shared/model/trainer.ts';
+import { EXERCISES, HOME_KITS, type HomeKit } from '../../src/shared/model/library.ts';
 import * as W from '../../src/app/lib/healthwords.ts';
 import { cleanHealth, type Health } from '../../src/shared/model/healthanswers.ts';
 import { useDocs } from '../fixtures.ts';
@@ -98,6 +99,39 @@ describe('Q5: the gym under the Easy gate (question 3 or 4 Yes)', () => {
               if (!kit) expect(w?.mins).toBe((plain?.workouts[key]?.mins ?? 0) + 10);
             }
           }
+  });
+  it('every kit, split, aim and level at home: no timed hold, and nothing under 8 reps', () => {
+    const KITS: HomeKit[][] = Array.from({ length: 1 << HOME_KITS.length }, (_, m) =>
+      HOME_KITS.filter((_, i) => m & (1 << i)),
+    );
+    for (const kit of KITS)
+      for (const k of SPLIT_KEYS)
+        for (const aim of ['strength', 'muscle', 'general', 'run'] as const)
+          for (const level of ['new', 'back', 'some', 'experienced'] as const)
+            for (const older of level === 'back' ? [false, true] : [false]) {
+              const b = buildSplit(k, { aim, level, place: 'home', kit, older, lift8: true });
+              const bad = (b?.order ?? [])
+                .flatMap((key) => b?.workouts[key]?.items ?? [])
+                .filter((e) => e.u === 'sec' || EXERCISES[e.id]?.sec || e.lo < 8)
+                .map((e) => `${e.id} ${e.lo}`);
+              expect([kit.join(), k, aim, level, bad]).toEqual([kit.join(), k, aim, level, []]);
+            }
+  });
+  it('a held version at home becomes a version done for reps', () => {
+    expect(atHome('latpull', ['bar'], { level: 'new', lift8: true })).toBe('negpull');
+    expect(atHome('seatedrow', [], { level: 'some', lift8: true })).toBe('yraise');
+    expect(atHome('plank', [], { level: 'experienced', lift8: true })).toBe('deadbug');
+    expect(atHome('seatedrow', [], { level: 'some' })).toBe('towelrow');
+  });
+  it('with nothing to pull on, the gap line names the floor raise only', () => {
+    const a = cleanAnswers({ days: 3, level: 'some', aim: 'general', place: 'home', kit: [] }),
+      gaps = (ctx = {}) => recommend(a, 30, ctx).cards.find((c) => c.id === 'fb3')?.gaps ?? [];
+    expect(gaps({ lift8: true })[0]).toBe(
+      'Nothing to pull on here, so the pull is a floor raise. Your back gets less work than your chest.',
+    );
+    expect(gaps()[0]).toBe(
+      'Nothing to pull on here, so the pull is a towel row hold and a floor raise. Your back gets less work than your chest.',
+    );
   });
   it('the split cards say so too', () => {
     const a = {
