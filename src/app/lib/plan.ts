@@ -399,7 +399,7 @@ export function exFor(key: string, d: string): Exercise[] {
     race = nearRace(exerciseOn(cfg(), d)?.cardio?.goal, d),
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
-  return asDone(w.items, g?.choice === key ? g : null, homeFor())
+  return asDone(w.items, g?.choice === key ? g : null, homeForDay(g))
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
     .map((e) => {
       const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
@@ -580,3 +580,5 @@ export function homeFor(): HomeFor {
   const a = cleanAnswers(t);
   return { level: a.level, aim: a.aim, ...lift8 };
 }
+/** What a day's "Home workout today" was picked for: as kept with the day, else as now. */
+export const homeForDay = (g: Pick<GymLog, 'homeAs'> | undefined): HomeFor => g?.homeAs ?? homeFor();

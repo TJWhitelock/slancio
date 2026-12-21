@@ -11,6 +11,7 @@ import * as exCh from '../../src/app/lib/changes/exercise.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { exFor } from '../../src/app/lib/plan.ts';
 import { useDocs } from '../fixtures.ts';
+import * as gymCh from '../../src/app/lib/changes/gym.ts';
 
 const ex = (id: string, n: string, p: Partial<Exercise> = {}): Exercise => ({
   id,
@@ -80,5 +81,33 @@ describe('Home workout today under question 3 or 4 Yes', () => {
     });
     expect(exFor(key, d).length).toBeGreaterThan(0);
     expect(low(exFor(key, d))).toEqual([]);
+  });
+});
+
+describe('a day done at home keeps what it was picked for', () => {
+  it('changing the level, the aim or the health answers later leaves the day as it was', () => {
+    const d = '2026-12-21';
+    useDocs({}, (c) => {
+      c.trainer = { days: 3, level: 'some', aim: 'strength', place: 'gym' };
+    });
+    expect(exCh.chooseSplit({ id: 'fb3', aim: 'strength', level: 'some' }, d).ok).toBe(true);
+    const key = Object.keys(cfg().workouts)[0] ?? '';
+    useDocs({ [d]: { gym: { choice: key } } as never }, (c) => {
+      Object.assign(c, structuredClone(cfg()));
+    });
+    expect(gymCh.homeToday(d, true, [])).toBe(true);
+    const before = exFor(key, d).map((e) => `${e.id} ${e.sets}x${e.lo}-${e.hi}`);
+    expect(before.some((x) => / \dx6-/.test(x))).toBe(true);
+    cfg().trainer = { days: 3, level: 'new', aim: 'general', place: 'gym' };
+    cfg().settings.health = { v: 1, cond: true };
+    expect(exFor(key, d).map((e) => `${e.id} ${e.sets}x${e.lo}-${e.hi}`)).toEqual(before);
+  });
+  it('kept with the day, cleaned', () => {
+    const g = (homeAs: unknown) =>
+      cleanDay({ gym: { choice: 'fba', home: true, homeKit: [], homeAs } } as never).gym?.homeAs;
+    expect(g({ level: 'some', aim: 'strength', lift8: true })).toEqual({ level: 'some', aim: 'strength', lift8: true });
+    expect(g({ level: 'x', aim: 'strength', lift8: 'yes', more: 1 })).toEqual({ aim: 'strength' });
+    expect(g('some')).toBeUndefined();
+    expect(cleanDay({ gym: { choice: 'fba', homeAs: { level: 'some' } } } as never).gym?.homeAs).toBeUndefined();
   });
 });

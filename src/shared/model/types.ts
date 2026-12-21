@@ -1,6 +1,6 @@
 import type { MonthName } from '../limits.ts';
 import type { Health } from './healthanswers.ts';
-import type { HomeKit } from './library.ts';
+import type { HomeKit, Level } from './library.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
 import type { StudyPlan } from './studyplans.ts';
@@ -371,6 +371,9 @@ export interface GymLog {
   /** Home-kit plan (20 Dec): what there was at home that day, so the day keeps its home version; left out on a day
    *  from before the kit (dumbbells and a bench). */
   homeKit?: HomeKit[];
+  /** The level, aim and question 3 or 4 Yes the home version was picked for that day (with homeKit), so a later change
+   *  to the answers never alters it; left out, as they are now. */
+  homeAs?: { level?: Level; aim?: 'strength' | 'muscle' | 'general' | 'run'; lift8?: true };
 }
 export interface Mfp {
   kcal: number | null;

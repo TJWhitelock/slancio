@@ -1,7 +1,7 @@
 // Everything loaded from the server, this phone's storage, a backup or a setup file passes through here.
 // Each field is checked for type, length and range, and anything unexpected is dropped,
 // so a damaged or malicious file cannot put code or odd values into the app.
-import { cleanKit, EXERCISES } from './library.ts';
+import { cleanKit, EXERCISES, type Level } from './library.ts';
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
@@ -34,6 +34,7 @@ import {
   type DocName,
   type Docs,
   type Exercise,
+  type GymLog,
   type Kind,
   type MealLog,
   type MealOpt,
@@ -736,6 +737,15 @@ export function cleanDay(raw: unknown): Day {
       if (g.home === true) o.gym.home = true;
       const hk = g.home === true ? cleanKit(g.homeKit) : undefined;
       if (hk) o.gym.homeKit = hk;
+      // What that day's home version was picked for (home-kit plan): known values only.
+      const ha = hk ? asObject(g.homeAs) : {},
+        as: NonNullable<GymLog['homeAs']> = {};
+      if (typeof ha.level === 'string' && ['new', 'back', 'some', 'experienced'].includes(ha.level))
+        as.level = ha.level as Level;
+      if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
+        as.aim = ha.aim as NonNullable<typeof as.aim>;
+      if (ha.lift8 === true) as.lift8 = true;
+      if (Object.keys(as).length) o.gym.homeAs = as;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {

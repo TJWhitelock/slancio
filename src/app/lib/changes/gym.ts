@@ -3,7 +3,7 @@ import type { HomeKit } from '../../../shared/model/library.ts';
 import { restSeconds } from '../../../shared/model/defaults.ts';
 import type { Feel, SetLog } from '../../../shared/model/types.ts';
 import { editDay, saveDay } from '../docs.ts';
-import { exDone, exFor } from '../plan.ts';
+import { exDone, exFor, homeFor } from '../plan.ts';
 
 /** Choose today's session: a workout key, the class, "none" for a rest day, or "" to clear the choice.
  *  Choosing the same workout again keeps the sets already logged, and when it started. Phase L3: `now` ("HH:MM") is
@@ -53,10 +53,21 @@ export function homeToday(day: string, on: boolean, kit?: readonly HomeKit[]): b
   if (on) {
     r.gym.home = true;
     delete r.gym.swap;
-    if (kit) r.gym.homeKit = [...kit];
+    if (kit) {
+      r.gym.homeKit = [...kit];
+      // And what it was picked for, so a later change to the answers leaves the day as it was.
+      const o = homeFor(),
+        as = {
+          ...(o.level ? { level: o.level } : {}),
+          ...(o.aim ? { aim: o.aim } : {}),
+          ...(o.lift8 ? { lift8: true as const } : {}),
+        };
+      if (Object.keys(as).length) r.gym.homeAs = as;
+    }
   } else {
     delete r.gym.home;
     delete r.gym.homeKit;
+    delete r.gym.homeAs;
   }
   saveDay(day);
   return true;

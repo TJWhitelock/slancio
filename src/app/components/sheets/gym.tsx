@@ -5,7 +5,7 @@ import { macrosOnDay } from '../../lib/dated.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blkChoices, cap, classNoun, exFor, homeFor, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
+import { blkChoices, cap, classNoun, exFor, homeForDay, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
 import { kitNow } from '../../lib/exercise.ts';
 import { gatesNow } from '../../lib/health.ts';
 import { KitList } from '../KitList.tsx';
@@ -122,7 +122,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
     [pick, setPick] = useState('');
   if (!g || !e) return <Gone />;
   // Swaps (owner, 18 Dec 23:08): from the planned exercise, at the gym or at home as today is done.
-  const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items, homeFor()),
+  const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items, homeForDay(g)),
     place = g.home || cfg().settings.progPlace === 'home' ? 'home' : 'gym',
     ids = all.map((x) => x.id),
     kit = place === 'home' ? (g.home ? g.homeKit : kitNow()) : undefined,
