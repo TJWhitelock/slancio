@@ -305,8 +305,9 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
     expect(F.suggestNotes(suggest({ cardioDays: [1, 3, 6] })).capped).toBeNull();
   });
   it('M3: an activity with no session is named', () => {
-    const d = suggest({ cardioActs: ['run', 'swim'], cardioPer: 2 });
-    expect(F.suggestNotes(d).missing).toBe('No swim this week: your 2 sessions are both runs.');
+    // One session (race plans 6a, E1: with two, the hard one is the swim).
+    const d = suggest({ cardioActs: ['run', 'swim'], cardioPer: 1 });
+    expect(F.suggestNotes(d).missing).toBe('No swim this week: your session is a run.');
   });
   it('M9: set-day sessions carry across from My own week; saved with the days you can train', () => {
     const own = cardioDraft({
@@ -391,8 +392,9 @@ describe('C11: each activity’s usual session and the totals', () => {
     expect(n.totals.length).toBeGreaterThan(0);
     for (const l of n.totals) expect(l).toMatch(/^(Run|Ride) · /);
     expect(new Set(n.totals.map((l) => l.split(' ')[0])).size).toBe(n.totals.length);
-    expect(exercise(suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }), 'cardio-week')).toContain(
-      'Each week: Run · ',
+    // In the order met (race plans 6a, E1: Tuesday's hard session is the ride).
+    expect(exercise(suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }), 'cardio-week')).toMatch(
+      /Each week: (Ride · [^,]+, )?Run · /,
     );
   });
 });

@@ -571,6 +571,9 @@ function CardioWeek({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
       d.cardioList?.find((x) => x.id === sid)?.day ?? d.cardioExtra?.find((x) => x.id === sid)?.days[0] ?? null;
     if (day != null) byDay.set(day, [...(byDay.get(day) ?? []), note]);
   }
+  // Race plans 6a, E2: a run left out, on the day it would have taken.
+  for (const [day, note] of Object.entries(rn.days)) byDay.set(Number(day), [...(byDay.get(Number(day)) ?? []), note]);
+  const hardTo = F.hardToLine(d);
   // A suggested week just made your own: open the day that was tapped.
   useEffect(() => {
     if (then != null && n.cardioWay === 'own') {
@@ -644,6 +647,7 @@ function CardioWeek({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
           </li>
         ))}
       </ul>
+      {hardTo ? <p className="m0 muted">{hardTo}</p> : null}
       {totals.length ? (
         <p className="m0 muted">
           Each week:{' '}

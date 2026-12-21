@@ -59,7 +59,10 @@ describe('C9: a suggested week follows the running answer', () => {
   it('on run/walk: every run a run/walk session at the stage, no long run, no hard session', () => {
     const w = weekPlan({ plan: setRunAnswer(plan(), '5', null, MON), date: MON });
     const runs = w.sessions.filter((s) => s.act === 'run');
-    expect(runs).toHaveLength(4);
+    // Race plans 6a, E2 (R10): a new runner has a day between runs, so three of the four fit the week (Sunday to
+    // Monday counts too); the fourth is said on its day.
+    expect(runs).toHaveLength(3);
+    expect(w.r10).toHaveLength(1);
     for (const s of runs) {
       expect(s.rw).toBe(true);
       expect(s.type).toBe('easy');
