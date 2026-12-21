@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { main } from '../scripts/recipe-import.ts';
-import { fixtureProfile } from './fixture.ts';
+import { fixturePlan, seed } from './fixture.ts';
 
 test.use({ actionTimeout: 15_000 });
 
@@ -46,7 +46,7 @@ interface Who {
   user: string;
   width?: number;
   dark?: boolean;
-  tweak?: Parameters<typeof fixtureProfile>[1];
+  tweak?: Parameters<typeof fixturePlan>[1];
 }
 async function open(browser: Browser, baseURL: string, w: Who): Promise<Page> {
   const ctx = await browser.newContext({
@@ -55,25 +55,20 @@ async function open(browser: Browser, baseURL: string, w: Who): Promise<Page> {
   });
   await ctx.addCookies([{ name: 'testuser', value: w.user, url: baseURL }]);
   const page = await ctx.newPage();
+  // This test's person, straight to the test server as the other specs do.
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      c.settings.track.food = 'mfp';
+      c.settings.track.kcal = true;
+      c.settings.kcal = 2000;
+      c.settings.protein = 120;
+      c.settings.diet = 'any';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
+      w.tweak?.(c);
+    }),
+  );
   await page.goto('/');
-  const welcome = page.getByText('I was sent a profile file');
-  await expect(page.locator('#tabs').or(welcome)).toBeVisible({ timeout: 15000 });
-  if (await welcome.isVisible()) {
-    await welcome.click();
-    await page.fill(
-      'textarea[aria-label="Profile text"]',
-      fixtureProfile(undefined, (c) => {
-        c.settings.track.food = 'mfp';
-        c.settings.track.kcal = true;
-        c.settings.kcal = 2000;
-        c.settings.protein = 120;
-        c.settings.diet = 'any';
-        c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
-        w.tweak?.(c);
-      }),
-    );
-    await page.click('text=Import and start');
-  }
   await expect(page.locator('#tabs')).toBeVisible();
   return page;
 }
