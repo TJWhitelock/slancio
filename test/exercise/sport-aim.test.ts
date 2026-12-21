@@ -19,7 +19,7 @@ import { cleanExercise, loadExercise } from '../../src/shared/model/exercise.ts'
 import { chooseSplit, exerciseOf, legsOfPlan } from '../../src/shared/model/exerciseplan.ts';
 import { keyDays, placeGym, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { extraSessions, type CardioExtra } from '../../src/shared/model/cardio.ts';
-import { EXERCISES } from '../../src/shared/model/library.ts';
+import { EXERCISES, HOME_KITS } from '../../src/shared/model/library.ts';
 import {
   AIM_SPORTS,
   type AimSport,
@@ -28,7 +28,7 @@ import {
   cleanSport,
   SPLIT_KEYS,
 } from '../../src/shared/model/splits.ts';
-import { cleanAnswers, recommend } from '../../src/shared/model/trainer.ts';
+import { cleanAnswers, recommend, SPORT_CHOICES } from '../../src/shared/model/trainer.ts';
 import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -156,6 +156,69 @@ describe('Q9 and Q11: the shared core for every sport; the bent-knee calf raise 
     expect(legsOfPlan(exerciseOf(r.cfg).plan)).toEqual(
       splitLegs('fb3', { aim: 'run', sport: 'other', level: 'some', place: 'gym' }, 3),
     );
+  });
+});
+
+describe('"Which sport?": each line names only kinds of exercise its sport\'s plan has (owner, 21 Dec)', () => {
+  // A kind of exercise a line might name, and the movement patterns the plan must then have (each inner list: any one
+  // of them). A kind with no exercise in the library yet points at a pattern none has, so naming it fails.
+  const KINDS: readonly (readonly [RegExp, readonly (readonly string[])[]])[] = [
+    [/two kinds of calf raise/i, [['calf'], ['calfbent']]],
+    [/calf/i, [['calf']]],
+    [/leg lifts?/i, [['squat', 'single'], ['hinge']]],
+    [/hamstring/i, [['kneeflex']]],
+    [/inner[- ]thigh|adductor/i, [['adduct']]],
+    [/outer[- ]thigh|abductor/i, [['abduct']]],
+    [/side[- ]to[- ]side|agility|change of direction/i, [['sideways']]],
+    [/shoulder/i, [['vpush', 'lateral', 'reardelt']]],
+    [/trunk|core|\babs\b/i, [['trunk']]],
+    [/glute/i, [['thrust']]],
+    [/chest/i, [['hpush', 'fly']]],
+    [/\bback\b|\brows?\b/i, [['hpull', 'vpull']]],
+    [/\barms?\b|biceps|triceps/i, [['biceps'], ['triceps']]],
+    [/jump|hop|bound|plyo|rotat|twist|grip|balance|mobility|stretch|sprint/i, [['none']]],
+  ];
+  // Every split of two days or more, at the gym and at home (with no kit, some, all). One day a week (fb1) is left
+  // out: its one session is already at the 20-set cap, so the check adds no calf raise there for any sport.
+  const places: readonly Pick<BuildOpts, 'place' | 'kit'>[] = [
+    { place: 'gym' },
+    { place: 'home' },
+    { place: 'home', kit: [] },
+    { place: 'home', kit: ['dumbbells'] },
+    { place: 'home', kit: [...HOME_KITS] },
+  ];
+  const builds = (sport: AimSport): string[][] =>
+    places.flatMap((pl) =>
+      (['new', 'back', 'some', 'experienced'] as const).flatMap((level) =>
+        SPLIT_KEYS.filter((id) => id !== 'fb1').map((id) =>
+          ids(buildSplit(id, { aim: 'run', level, ...pl, ...(sport === 'run' ? {} : { sport }) })).map(
+            (e) => EXERCISES[e]?.pattern ?? '',
+          ),
+        ),
+      ),
+    );
+  it('the Team and Racket sport lines are the shared core, as Cycling', () => {
+    const meta = (v: AimSport) => SPORT_CHOICES.find((c) => c.v === v)?.meta;
+    expect(meta('team')).toBe(SUB.team);
+    expect(meta('racket')).toBe(SUB.racket);
+    expect(meta('team')).toBe(meta('cycle'));
+    expect(meta('racket')).toBe(meta('cycle'));
+    expect(SPORT_CHOICES.map((c) => c.meta).join(' ')).not.toMatch(/hamstring|inner-thigh|side-to-side|shoulder|trunk/);
+  });
+  it('every kind of exercise a line names is in every plan built for that sport', () => {
+    for (const c of SPORT_CHOICES) {
+      const plans = builds(c.v);
+      expect(plans.length).toBeGreaterThan(0);
+      for (const [kind, needs] of KINDS) {
+        if (!kind.test(c.meta)) continue;
+        for (const [i, pats] of plans.entries())
+          for (const any of needs)
+            expect(
+              pats.some((p) => any.includes(p)),
+              `${c.l}: "${c.meta}" names ${kind}, plan ${i} has none of ${any.join('/')}`,
+            ).toBe(true);
+      }
+    }
   });
 });
 
@@ -294,8 +357,9 @@ const aimPage = (d: F.ExDraft): string => {
 const SUB = {
   run: 'General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
   cycle: 'General fitness reps, heavier sets on one or two leg lifts',
-  team: 'General fitness reps, heavier sets on one or two leg lifts, plus hamstring, inner-thigh and side-to-side work',
-  racket: 'General fitness reps, heavier sets on one or two leg lifts, plus shoulder, trunk and side-to-side work',
+  // Team and Racket sport say only what is built: the shared core, as Cycling (owner, 21 Dec: honest sub-lines now).
+  team: 'General fitness reps, heavier sets on one or two leg lifts',
+  racket: 'General fitness reps, heavier sets on one or two leg lifts',
   other: 'General fitness reps, heavier sets on one or two leg lifts. Not tailored to one sport.',
 };
 

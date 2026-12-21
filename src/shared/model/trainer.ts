@@ -395,16 +395,9 @@ export const SPORT_CHOICES: readonly { v: AimSport; l: string; meta: string }[] 
     meta: 'General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
   },
   { v: 'cycle', l: 'Cycling', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
-  {
-    v: 'team',
-    l: 'Team sport',
-    meta: 'General fitness reps, heavier sets on one or two leg lifts, plus hamstring, inner-thigh and side-to-side work',
-  },
-  {
-    v: 'racket',
-    l: 'Racket sport',
-    meta: 'General fitness reps, heavier sets on one or two leg lifts, plus shoulder, trunk and side-to-side work',
-  },
+  // Team and Racket sport say only what the plan builds, the shared core (owner, 21 Dec): their own work waits (Q11).
+  { v: 'team', l: 'Team sport', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
+  { v: 'racket', l: 'Racket sport', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
   {
     v: 'other',
     l: 'Something else',
