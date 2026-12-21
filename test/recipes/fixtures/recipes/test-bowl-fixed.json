@@ -1,0 +1,88 @@
+{
+  "format": 2,
+  "serves": 1,
+  "diet": "vegetarian",
+  "meal": "snack",
+  "dish": {
+    "text": "a small ovenproof dish, about 15 x 10 cm",
+    "fixed": true
+  },
+  "equipment": [
+    "oven"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 5,
+  "cook_mins": 27,
+  "storage": "Eat straight away.",
+  "rest": {},
+  "food_safety": [
+    "storage-stated"
+  ],
+  "scale": {
+    "min": 1,
+    "max": 1
+  },
+  "id": "test-bowl-fixed",
+  "code": "t-fixed-01",
+  "name": "Test bake, fixed dish",
+  "oven": {
+    "c": 180,
+    "gas": 4
+  },
+  "ingredients": [
+    {
+      "key": "eggs",
+      "cofid": "F-E",
+      "cofid_name": "Food E, eggs, raw",
+      "name": "food E eggs",
+      "grams": 100,
+      "unit": {
+        "kind": "count",
+        "n": 2,
+        "each_g": 50,
+        "word": "medium egg",
+        "plural": "medium eggs"
+      },
+      "aisle": "dairy",
+      "shop": "food E eggs"
+    },
+    {
+      "key": "milk",
+      "cofid": "F-I",
+      "cofid_name": "Food I, milk",
+      "name": "food I milk",
+      "grams": 15,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tbsp",
+        "n": 1,
+        "g_per_tbsp": 15
+      },
+      "aisle": "dairy",
+      "shop": "food I milk"
+    }
+  ],
+  "counts": {
+    "squares": {
+      "of": "eggs",
+      "per": 1,
+      "word": "square",
+      "plural": "squares"
+    }
+  },
+  "steps": [
+    "Heat the oven to 180°C, gas 4.",
+    "While the oven heats, beat the food E eggs and food I milk and pour into {dish}.",
+    "Bake for 15 minutes, then cut into {n:squares}."
+  ],
+  "alongside": [
+    2
+  ],
+  "step_mins": [
+    15,
+    3,
+    16
+  ]
+}

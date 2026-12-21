@@ -1,0 +1,695 @@
+{
+  "recipe": "test-bowl-unknown-salt",
+  "floor_g": 20,
+  "sizes": {
+    "floor_g": 20,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 90,
+        "authored": false,
+        "kcal": 454,
+        "protein": 25.2,
+        "salt_most_cg": 172,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 18000,
+            "base": "cg",
+            "grams": 180,
+            "measure": "180 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 11,
+            "base": "quarter_tsp",
+            "grams": 13.75,
+            "measure": "2 3/4 tsp"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "a generous 1/4 tsp"
+          },
+          {
+            "key": "eggs",
+            "amount": 3,
+            "base": "item",
+            "grams": 150,
+            "measure": "about 3 medium eggs"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 454,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 15.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 4.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 53.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 0.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": null,
+            "unit": "g",
+            "known_part": 1.22,
+            "unknown_could_add_up_to": 0.5,
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 481,
+        "protein": 25.9,
+        "salt_most_cg": 179,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 20000,
+            "base": "cg",
+            "grams": 200,
+            "measure": "200 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 12,
+            "base": "quarter_tsp",
+            "grams": 15,
+            "measure": "1 tbsp"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "a generous 1/4 tsp"
+          },
+          {
+            "key": "eggs",
+            "amount": 3,
+            "base": "item",
+            "grams": 150,
+            "measure": "about 3 medium eggs"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 481,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 15.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 4.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 59.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 1.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": null,
+            "unit": "g",
+            "known_part": 1.29,
+            "unknown_could_add_up_to": 0.5,
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "pct": 110,
+        "authored": false,
+        "kcal": 507,
+        "protein": 26.5,
+        "salt_most_cg": 179,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 22000,
+            "base": "cg",
+            "grams": 220,
+            "measure": "220 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 12,
+            "base": "quarter_tsp",
+            "grams": 15,
+            "measure": "1 tbsp"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "a generous 1/4 tsp"
+          },
+          {
+            "key": "eggs",
+            "amount": 3,
+            "base": "item",
+            "grams": 150,
+            "measure": "about 3 medium eggs"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 507,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 26.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 15.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 4.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 65.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 1.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": null,
+            "unit": "g",
+            "known_part": 1.29,
+            "unknown_could_add_up_to": 0.5,
+            "status": "unknown"
+          }
+        }
+      },
+      {
+        "pct": 120,
+        "authored": false,
+        "kcal": 603,
+        "protein": 33.6,
+        "salt_most_cg": 196,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 24000,
+            "base": "cg",
+            "grams": 240,
+            "measure": "240 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 12,
+            "base": "quarter_tsp",
+            "grams": 15,
+            "measure": "1 tbsp"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "a generous 1/4 tsp"
+          },
+          {
+            "key": "eggs",
+            "amount": 4,
+            "base": "item",
+            "grams": 200,
+            "measure": "about 4 medium eggs"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 603,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 33.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 20.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 6.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 71.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 1.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": null,
+            "unit": "g",
+            "known_part": 1.46,
+            "unknown_could_add_up_to": 0.5,
+            "status": "unknown"
+          }
+        }
+      }
+    ],
+    "authored_index": 1,
+    "limits": {
+      "up": "salt",
+      "down": "protein"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "dropped",
+        "reasons": [
+          "protein",
+          "range"
+        ],
+        "kcal": 343,
+        "protein": 17.8,
+        "salt_most_cg": 142
+      },
+      {
+        "pct": 80,
+        "result": "dropped",
+        "reasons": [
+          "protein",
+          "range"
+        ],
+        "kcal": 357,
+        "protein": 18.1,
+        "salt_most_cg": 148
+      },
+      {
+        "pct": 85,
+        "result": "close",
+        "kcal": 440,
+        "protein": 24.9,
+        "salt_most_cg": 166
+      },
+      {
+        "pct": 90,
+        "result": "kept",
+        "kcal": 454,
+        "protein": 25.2,
+        "salt_most_cg": 172
+      },
+      {
+        "pct": 95,
+        "result": "close",
+        "kcal": 467,
+        "protein": 25.5,
+        "salt_most_cg": 172
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 481,
+        "protein": 25.9,
+        "salt_most_cg": 179
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 494,
+        "protein": 26.2,
+        "salt_most_cg": 179
+      },
+      {
+        "pct": 110,
+        "result": "kept",
+        "kcal": 507,
+        "protein": 26.5,
+        "salt_most_cg": 179
+      },
+      {
+        "pct": 115,
+        "result": "close",
+        "kcal": 520,
+        "protein": 26.8,
+        "salt_most_cg": 179
+      },
+      {
+        "pct": 120,
+        "result": "kept",
+        "kcal": 603,
+        "protein": 33.6,
+        "salt_most_cg": 196
+      },
+      {
+        "pct": 125,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 620,
+        "protein": 34.0,
+        "salt_most_cg": 234
+      },
+      {
+        "pct": 130,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 633,
+        "protein": 34.3,
+        "salt_most_cg": 234
+      },
+      {
+        "pct": 135,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 646,
+        "protein": 34.6,
+        "salt_most_cg": 234
+      },
+      {
+        "pct": 140,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 659,
+        "protein": 34.9,
+        "salt_most_cg": 234
+      },
+      {
+        "pct": 145,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 672,
+        "protein": 35.2,
+        "salt_most_cg": 234
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "salt",
+          "range"
+        ],
+        "kcal": 757,
+        "protein": 42.1,
+        "salt_most_cg": 302
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "200 g",
+          "grams": 200
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "1 tbsp",
+          "grams": 15
+        },
+        {
+          "key": "spice",
+          "name": "food L spice",
+          "measure": "a generous 1/4 tsp",
+          "grams": 0.5
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "about 3 medium eggs",
+          "grams": 150
+        }
+      ],
+      "steps": [
+        "Warm the food F grain with 1 tbsp of food D sauce and the food L spice for 3 minutes.",
+        "Scramble about 3 medium eggs into it until firm, about 4 minutes."
+      ],
+      "rest": []
+    },
+    "smallest": {
+      "pct": 90,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "180 g",
+          "grams": 180
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "2 3/4 tsp",
+          "grams": 13.75
+        },
+        {
+          "key": "spice",
+          "name": "food L spice",
+          "measure": "a generous 1/4 tsp",
+          "grams": 0.5
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "about 3 medium eggs",
+          "grams": 150
+        }
+      ],
+      "steps": [
+        "Warm the food F grain with 2 3/4 tsp of food D sauce and the food L spice for 3 minutes.",
+        "Scramble about 3 medium eggs into it until firm, about 4 minutes."
+      ],
+      "rest": []
+    },
+    "largest": {
+      "pct": 120,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "240 g",
+          "grams": 240
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "1 tbsp",
+          "grams": 15
+        },
+        {
+          "key": "spice",
+          "name": "food L spice",
+          "measure": "a generous 1/4 tsp",
+          "grams": 0.5
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "about 4 medium eggs",
+          "grams": 200
+        }
+      ],
+      "steps": [
+        "Warm the food F grain with 1 tbsp of food D sauce and the food L spice for 3 minutes.",
+        "Scramble about 4 medium eggs into it until firm, about 4 minutes."
+      ],
+      "rest": []
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "400 g",
+          "grams": 400
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "2 tbsp",
+          "grams": 30
+        },
+        {
+          "key": "spice",
+          "name": "food L spice",
+          "measure": "a generous 1/2 tsp",
+          "grams": 1
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "about 6 medium eggs",
+          "grams": 300
+        }
+      ],
+      "steps": [
+        "Warm the food F grain with 2 tbsp of food D sauce and the food L spice for 3 minutes.",
+        "Scramble about 6 medium eggs into it until firm, about 4 minutes."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "800 g",
+          "grams": 800
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "4 tbsp",
+          "grams": 60
+        },
+        {
+          "key": "spice",
+          "name": "food L spice",
+          "measure": "a generous 1 tsp",
+          "grams": 2
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "about 12 medium eggs",
+          "grams": 600
+        }
+      ],
+      "steps": [
+        "Warm the food F grain with 4 tbsp of food D sauce and the food L spice for 3 minutes.",
+        "Scramble about 12 medium eggs into it until firm, about 4 minutes."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Warm the food F grain with 2 3/4 tsp of food D sauce and the food L spice for 3 minutes.",
+      "Scramble about 3 medium eggs into it until firm, about 4 minutes."
+    ],
+    [
+      "Warm the food F grain with 1 tbsp of food D sauce and the food L spice for 3 minutes.",
+      "Scramble about 3 medium eggs into it until firm, about 4 minutes."
+    ],
+    [
+      "Warm the food F grain with 1 tbsp of food D sauce and the food L spice for 3 minutes.",
+      "Scramble about 3 medium eggs into it until firm, about 4 minutes."
+    ],
+    [
+      "Warm the food F grain with 1 tbsp of food D sauce and the food L spice for 3 minutes.",
+      "Scramble about 4 medium eggs into it until firm, about 4 minutes."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 300,
+      "pct": 90,
+      "kcal": 454,
+      "reason": "down:protein"
+    },
+    {
+      "by": "kcal",
+      "aim": 900,
+      "pct": 120,
+      "kcal": 603,
+      "reason": "up:salt"
+    }
+  ],
+  "tokens": []
+}

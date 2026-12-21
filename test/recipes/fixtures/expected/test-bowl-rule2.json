@@ -1,0 +1,886 @@
+{
+  "recipe": "test-bowl-rule2",
+  "floor_g": 5,
+  "sizes": {
+    "floor_g": 5,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 90,
+        "authored": false,
+        "kcal": 120,
+        "protein": 12.0,
+        "salt_most_cg": 3,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 120,
+            "unit": "kcal",
+            "known_part": 120,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.88,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 12.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 18.0,
+            "unit": "g",
+            "known_part": 18.0,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 1.39,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 6.0,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.03,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 130,
+        "protein": 13.0,
+        "salt_most_cg": 3,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 130,
+            "unit": "kcal",
+            "known_part": 130,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.73,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 13.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 19.5,
+            "unit": "g",
+            "known_part": 19.5,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 1.28,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 6.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.03,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 105,
+        "authored": false,
+        "kcal": 140,
+        "protein": 14.0,
+        "salt_most_cg": 4,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 140,
+            "unit": "kcal",
+            "known_part": 140,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.61,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 14.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 21.0,
+            "unit": "g",
+            "known_part": 21.0,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 1.19,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 7.0,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.04,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 115,
+        "authored": false,
+        "kcal": 150,
+        "protein": 15.0,
+        "salt_most_cg": 4,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 150,
+            "unit": "kcal",
+            "known_part": 150,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.5,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 15.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 22.5,
+            "unit": "g",
+            "known_part": 22.5,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 1.11,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 7.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.04,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 120,
+        "authored": false,
+        "kcal": 160,
+        "protein": 16.0,
+        "salt_most_cg": 4,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 16000,
+            "base": "cg",
+            "grams": 160,
+            "measure": "160 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 160,
+            "unit": "kcal",
+            "known_part": 160,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.41,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 16.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 24.0,
+            "unit": "g",
+            "known_part": 24.0,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 1.04,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 8.0,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.04,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 130,
+        "authored": false,
+        "kcal": 170,
+        "protein": 17.0,
+        "salt_most_cg": 4,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 17000,
+            "base": "cg",
+            "grams": 170,
+            "measure": "170 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 170,
+            "unit": "kcal",
+            "known_part": 170,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.32,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 17.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 25.5,
+            "unit": "g",
+            "known_part": 25.5,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 0.98,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 8.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.04,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 135,
+        "authored": false,
+        "kcal": 180,
+        "protein": 18.0,
+        "salt_most_cg": 5,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 18000,
+            "base": "cg",
+            "grams": 180,
+            "measure": "180 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 180,
+            "unit": "kcal",
+            "known_part": 180,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.25,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 18.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 27.0,
+            "unit": "g",
+            "known_part": 27.0,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 0.93,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 9.0,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.05,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 145,
+        "authored": false,
+        "kcal": 190,
+        "protein": 19.0,
+        "salt_most_cg": 5,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 19000,
+            "base": "cg",
+            "grams": 190,
+            "measure": "190 g"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.25,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 190,
+            "unit": "kcal",
+            "known_part": 190,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.18,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 19.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 28.5,
+            "unit": "g",
+            "known_part": 28.5,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 0.88,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 9.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.05,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 1,
+    "limits": {
+      "up": "range",
+      "down": "rule2"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "dropped",
+        "reasons": [
+          "rule2"
+        ],
+        "kcal": 100,
+        "protein": 10.0,
+        "salt_most_cg": 3
+      },
+      {
+        "pct": 80,
+        "result": "same",
+        "same_as": 75
+      },
+      {
+        "pct": 85,
+        "result": "dropped",
+        "reasons": [
+          "rule2"
+        ],
+        "kcal": 110,
+        "protein": 11.0,
+        "salt_most_cg": 3
+      },
+      {
+        "pct": 90,
+        "result": "kept",
+        "kcal": 120,
+        "protein": 12.0,
+        "salt_most_cg": 3
+      },
+      {
+        "pct": 95,
+        "result": "same",
+        "same_as": 90
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 130,
+        "protein": 13.0,
+        "salt_most_cg": 3
+      },
+      {
+        "pct": 105,
+        "result": "kept",
+        "kcal": 140,
+        "protein": 14.0,
+        "salt_most_cg": 4
+      },
+      {
+        "pct": 110,
+        "result": "same",
+        "same_as": 105
+      },
+      {
+        "pct": 115,
+        "result": "kept",
+        "kcal": 150,
+        "protein": 15.0,
+        "salt_most_cg": 4
+      },
+      {
+        "pct": 120,
+        "result": "kept",
+        "kcal": 160,
+        "protein": 16.0,
+        "salt_most_cg": 4
+      },
+      {
+        "pct": 125,
+        "result": "same",
+        "same_as": 120
+      },
+      {
+        "pct": 130,
+        "result": "kept",
+        "kcal": 170,
+        "protein": 17.0,
+        "salt_most_cg": 4
+      },
+      {
+        "pct": 135,
+        "result": "kept",
+        "kcal": 180,
+        "protein": 18.0,
+        "salt_most_cg": 5
+      },
+      {
+        "pct": 140,
+        "result": "same",
+        "same_as": 135
+      },
+      {
+        "pct": 145,
+        "result": "kept",
+        "kcal": 190,
+        "protein": 19.0,
+        "salt_most_cg": 5
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "range"
+        ],
+        "kcal": 200,
+        "protein": 20.0,
+        "salt_most_cg": 5
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "130 g",
+          "grams": 130
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "a pinch",
+          "grams": 0.25
+        }
+      ],
+      "steps": [
+        "Warm the food A beans with the food C spice in a pan for 3 minutes."
+      ],
+      "rest": []
+    },
+    "smallest": {
+      "pct": 90,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "120 g",
+          "grams": 120
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "a pinch",
+          "grams": 0.25
+        }
+      ],
+      "steps": [
+        "Warm the food A beans with the food C spice in a pan for 3 minutes."
+      ],
+      "rest": []
+    },
+    "largest": {
+      "pct": 145,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "190 g",
+          "grams": 190
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "a pinch",
+          "grams": 0.25
+        }
+      ],
+      "steps": [
+        "Warm the food A beans with the food C spice in a pan for 3 minutes."
+      ],
+      "rest": []
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "260 g",
+          "grams": 260
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "a pinch (x2)",
+          "grams": 0.5
+        }
+      ],
+      "steps": [
+        "Warm the food A beans with the food C spice in a pan for 3 minutes."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "520 g",
+          "grams": 520
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "a pinch (x4)",
+          "grams": 1
+        }
+      ],
+      "steps": [
+        "Warm the food A beans with the food C spice in a pan for 3 minutes."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ],
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ],
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ],
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ],
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ],
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ],
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ],
+    [
+      "Warm the food A beans with the food C spice in a pan for 3 minutes."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 50,
+      "pct": 90,
+      "kcal": 120,
+      "reason": "down:rule2"
+    },
+    {
+      "by": "kcal",
+      "aim": 200,
+      "pct": 145,
+      "kcal": 190,
+      "reason": "sized"
+    }
+  ],
+  "tokens": []
+}

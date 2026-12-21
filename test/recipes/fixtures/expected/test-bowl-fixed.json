@@ -1,0 +1,238 @@
+{
+  "recipe": "test-bowl-fixed",
+  "floor_g": 15,
+  "sizes": {
+    "floor_g": 15,
+    "scale": {
+      "min": 100,
+      "max": 100
+    },
+    "stepper": [
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 148,
+        "protein": 13.5,
+        "salt_most_cg": 37,
+        "amounts": [
+          {
+            "key": "eggs",
+            "amount": 2,
+            "base": "item",
+            "grams": 100,
+            "measure": "2 medium eggs"
+          },
+          {
+            "key": "milk",
+            "amount": 12,
+            "base": "quarter_tsp",
+            "grams": 15,
+            "measure": "1 tbsp"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 148,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 13.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 0.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 0.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.37,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 0,
+    "limits": {
+      "up": "fixed",
+      "down": "fixed"
+    },
+    "evaluated": [
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 148,
+        "protein": 13.5,
+        "salt_most_cg": 37
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "2 medium eggs",
+          "grams": 100
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "1 tbsp",
+          "grams": 15
+        }
+      ],
+      "steps": [
+        "Heat the oven to 180°C, gas 4.",
+        "While the oven heats, beat the food E eggs and food I milk and pour into a small ovenproof dish, about 15 x 10 cm.",
+        "Bake for 15 minutes, then cut into 2 squares."
+      ],
+      "rest": []
+    },
+    "smallest": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "2 medium eggs",
+          "grams": 100
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "1 tbsp",
+          "grams": 15
+        }
+      ],
+      "steps": [
+        "Heat the oven to 180°C, gas 4.",
+        "While the oven heats, beat the food E eggs and food I milk and pour into a small ovenproof dish, about 15 x 10 cm.",
+        "Bake for 15 minutes, then cut into 2 squares."
+      ],
+      "rest": []
+    },
+    "largest": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "2 medium eggs",
+          "grams": 100
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "1 tbsp",
+          "grams": 15
+        }
+      ],
+      "steps": [
+        "Heat the oven to 180°C, gas 4.",
+        "While the oven heats, beat the food E eggs and food I milk and pour into a small ovenproof dish, about 15 x 10 cm.",
+        "Bake for 15 minutes, then cut into 2 squares."
+      ],
+      "rest": []
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "4 medium eggs",
+          "grams": 200
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "2 tbsp",
+          "grams": 30
+        }
+      ],
+      "steps": [
+        "Heat the oven to 180°C, gas 4.",
+        "While the oven heats, beat the food E eggs and food I milk and pour into a small ovenproof dish, about 15 x 10 cm.",
+        "Bake for 15 minutes, then cut into 4 squares."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "8 medium eggs",
+          "grams": 400
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "4 tbsp",
+          "grams": 60
+        }
+      ],
+      "steps": [
+        "Heat the oven to 180°C, gas 4.",
+        "While the oven heats, beat the food E eggs and food I milk and pour into a small ovenproof dish, about 15 x 10 cm.",
+        "Bake for 15 minutes, then cut into 8 squares."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Heat the oven to 180°C, gas 4.",
+      "While the oven heats, beat the food E eggs and food I milk and pour into a small ovenproof dish, about 15 x 10 cm.",
+      "Bake for 15 minutes, then cut into 2 squares."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 100,
+      "pct": 100,
+      "kcal": 148,
+      "reason": "fixed"
+    },
+    {
+      "by": "kcal",
+      "aim": 500,
+      "pct": 100,
+      "kcal": 148,
+      "reason": "fixed"
+    }
+  ],
+  "tokens": []
+}

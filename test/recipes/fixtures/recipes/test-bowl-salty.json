@@ -1,0 +1,80 @@
+{
+  "format": 2,
+  "serves": 1,
+  "diet": "meat",
+  "meal": "dinner",
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 5,
+  "cook_mins": 15,
+  "storage": "Eat straight away.",
+  "rest": {},
+  "food_safety": [
+    "storage-stated"
+  ],
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "id": "test-bowl-salty",
+  "code": "t-salty-01",
+  "name": "Test bowl, salt stops it growing",
+  "ingredients": [
+    {
+      "key": "beans",
+      "cofid": "F-A",
+      "cofid_name": "Food A, cooked",
+      "name": "food A beans",
+      "grams": 250,
+      "unit": {
+        "kind": "grams",
+        "g": 250
+      },
+      "aisle": "cupboard",
+      "shop": "food A beans"
+    },
+    {
+      "key": "sauce",
+      "cofid": "F-D",
+      "cofid_name": "Food D, salty sauce",
+      "name": "food D sauce",
+      "grams": 30,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tbsp",
+        "n": 2,
+        "g_per_tbsp": 15
+      },
+      "aisle": "cupboard",
+      "shop": "food D sauce"
+    },
+    {
+      "key": "oil",
+      "cofid": "F-B",
+      "cofid_name": "Food B, oil",
+      "name": "food B oil",
+      "grams": 5,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tsp",
+        "n": 1,
+        "g_per_tsp": 5
+      },
+      "aisle": "cupboard",
+      "shop": "food B oil"
+    }
+  ],
+  "steps": [
+    "Warm the food B oil in a pan for 2 minutes.",
+    "Add the food A beans and {ing:sauce} of food D sauce and stir for 8 minutes."
+  ],
+  "step_mins": [
+    3,
+    9
+  ]
+}

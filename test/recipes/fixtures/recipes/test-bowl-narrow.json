@@ -1,0 +1,165 @@
+{
+  "format": 2,
+  "serves": 1,
+  "diet": "meat",
+  "meal": "lunch",
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 5,
+  "cook_mins": 10,
+  "storage": "Eat straight away.",
+  "rest": {
+    "block": "Keep the rest of the block covered in the fridge and use it within 2 days, or sooner if the pack says so."
+  },
+  "food_safety": [
+    "storage-stated"
+  ],
+  "scale": {
+    "min": 0.9,
+    "max": 1.2
+  },
+  "id": "test-bowl-narrow",
+  "code": "t-narrow-01",
+  "name": "Test bowl, narrow range and thirds",
+  "ingredients": [
+    {
+      "key": "block",
+      "cofid": "F-A",
+      "cofid_name": "Food A, cooked",
+      "name": "food A block",
+      "grams": 75,
+      "unit": {
+        "kind": "pack",
+        "share": "1/3",
+        "pack_g": 225,
+        "label": "225 g block"
+      },
+      "aisle": "chilled",
+      "shop": "food A block"
+    },
+    {
+      "key": "meat",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M mince",
+      "grams": 75,
+      "unit": {
+        "kind": "grams",
+        "g": 75
+      },
+      "aisle": "meat",
+      "shop": "food M mince",
+      "role": "anchor"
+    },
+    {
+      "key": "sauce",
+      "cofid": "F-D",
+      "cofid_name": "Food D, salty sauce",
+      "name": "food D sauce",
+      "grams": 10,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tbsp",
+        "n": 0.5,
+        "g_per_tbsp": 20
+      },
+      "aisle": "cupboard",
+      "shop": "food D sauce"
+    },
+    {
+      "key": "oil",
+      "cofid": "F-B",
+      "cofid_name": "Food B, oil",
+      "name": "food B oil",
+      "grams": 7,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tbsp",
+        "n": 0.5,
+        "g_per_tbsp": 14
+      },
+      "aisle": "cupboard",
+      "shop": "food B oil"
+    },
+    {
+      "key": "pepper",
+      "cofid": "F-H",
+      "cofid_name": "Food H, pepper, raw",
+      "name": "food H pepper",
+      "grams": 60,
+      "unit": {
+        "kind": "piece",
+        "share": "1/3",
+        "piece_g": 180,
+        "word": "pepper",
+        "plural": "peppers"
+      },
+      "aisle": "veg",
+      "shop": "food H pepper"
+    },
+    {
+      "key": "herb",
+      "cofid": "F-K",
+      "cofid_name": "Food K, fresh herb",
+      "name": "food K herb",
+      "grams": 20,
+      "unit": {
+        "kind": "piece",
+        "share": "1",
+        "piece_g": 20,
+        "word": "handful",
+        "plural": "handfuls",
+        "one": "a handful"
+      },
+      "aisle": "veg",
+      "shop": "food K herb"
+    },
+    {
+      "key": "lime",
+      "cofid": "F-H",
+      "cofid_name": "Food H, pepper, raw",
+      "name": "lime juice",
+      "grams": 10,
+      "unit": {
+        "kind": "piece",
+        "share": "1/2",
+        "piece_g": 20,
+        "word": "lime",
+        "plural": "limes",
+        "prefix": "juice of"
+      },
+      "aisle": "veg",
+      "shop": "limes"
+    }
+  ],
+  "counts": {
+    "balls": {
+      "of": "meat",
+      "each_g": 18.75,
+      "word": "small ball",
+      "plural": "small balls"
+    }
+  },
+  "amounts": {
+    "water": {
+      "kind": "spoon",
+      "spoon": "tbsp",
+      "n": 1.5
+    }
+  },
+  "steps": [
+    "Roll the food M mince into {n:balls} and fry them in {ing:oil} of food B oil for 8 minutes, until steaming hot all the way through.",
+    "Add the food A block, food H pepper, {ing:sauce} of the food D sauce and {amt:water} of water; simmer for 4 minutes.",
+    "Stir in the lime juice and scatter over the food K herb."
+  ],
+  "step_mins": [
+    9,
+    5,
+    1
+  ]
+}

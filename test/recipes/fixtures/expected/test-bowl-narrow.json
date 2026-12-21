@@ -1,0 +1,604 @@
+{
+  "recipe": "test-bowl-narrow",
+  "floor_g": 30,
+  "sizes": {
+    "floor_g": 30,
+    "scale": {
+      "min": 90,
+      "max": 120
+    },
+    "stepper": [
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 263,
+        "protein": 25.5,
+        "salt_most_cg": 65,
+        "amounts": [
+          {
+            "key": "block",
+            "amount": 4,
+            "base": "twelfth",
+            "grams": 75,
+            "measure": "a third of a 225 g block"
+          },
+          {
+            "key": "meat",
+            "amount": 7500,
+            "base": "cg",
+            "grams": 75,
+            "measure": "75 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 6,
+            "base": "quarter_tsp",
+            "grams": 10,
+            "measure": "1/2 tbsp"
+          },
+          {
+            "key": "oil",
+            "amount": 6,
+            "base": "quarter_tsp",
+            "grams": 7,
+            "measure": "1/2 tbsp"
+          },
+          {
+            "key": "pepper",
+            "amount": 4,
+            "base": "twelfth",
+            "grams": 60,
+            "measure": "a third of a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lime",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 10,
+            "measure": "juice of half a lime"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 263,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 2.2,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 17.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 6.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.65,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 110,
+        "authored": false,
+        "kcal": 286,
+        "protein": 27.7,
+        "salt_most_cg": 75,
+        "amounts": [
+          {
+            "key": "block",
+            "amount": 4,
+            "base": "twelfth",
+            "grams": 75,
+            "measure": "a third of a 225 g block"
+          },
+          {
+            "key": "meat",
+            "amount": 8500,
+            "base": "cg",
+            "grams": 85,
+            "measure": "85 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 7,
+            "base": "quarter_tsp",
+            "grams": 11.67,
+            "measure": "1 3/4 tsp"
+          },
+          {
+            "key": "oil",
+            "amount": 7,
+            "base": "quarter_tsp",
+            "grams": 8.17,
+            "measure": "1 3/4 tsp"
+          },
+          {
+            "key": "pepper",
+            "amount": 4,
+            "base": "twelfth",
+            "grams": 60,
+            "measure": "a third of a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lime",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 10,
+            "measure": "juice of half a lime"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 286,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 27.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 12.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 2.5,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 17.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 6.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.75,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 0,
+    "limits": {
+      "up": "max",
+      "down": "protein"
+    },
+    "evaluated": [
+      {
+        "pct": 90,
+        "result": "dropped",
+        "reasons": [
+          "protein"
+        ],
+        "kcal": 245,
+        "protein": 24.4,
+        "salt_most_cg": 56
+      },
+      {
+        "pct": 95,
+        "result": "dropped",
+        "reasons": [
+          "protein"
+        ],
+        "kcal": 257,
+        "protein": 24.4,
+        "salt_most_cg": 64
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 263,
+        "protein": 25.5,
+        "salt_most_cg": 65
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 269,
+        "protein": 26.6,
+        "salt_most_cg": 66
+      },
+      {
+        "pct": 110,
+        "result": "kept",
+        "kcal": 286,
+        "protein": 27.7,
+        "salt_most_cg": 75
+      },
+      {
+        "pct": 115,
+        "result": "close",
+        "kcal": 288,
+        "protein": 27.9,
+        "salt_most_cg": 75
+      },
+      {
+        "pct": 120,
+        "result": "close",
+        "kcal": 294,
+        "protein": 29.0,
+        "salt_most_cg": 76
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "block",
+          "name": "food A block",
+          "measure": "a third of a 225 g block",
+          "grams": 75
+        },
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "75 g",
+          "grams": 75
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "1/2 tbsp",
+          "grams": 10
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1/2 tbsp",
+          "grams": 7
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "a third of a pepper",
+          "grams": 60
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a handful",
+          "grams": 20
+        },
+        {
+          "key": "lime",
+          "name": "lime juice",
+          "measure": "juice of half a lime",
+          "grams": 10
+        }
+      ],
+      "steps": [
+        "Roll the food M mince into 4 small balls and fry them in 1/2 tbsp of food B oil for 8 minutes, until steaming hot all the way through.",
+        "Add the food A block, food H pepper, 1/2 tbsp of the food D sauce and 1 1/2 tbsp of water; simmer for 4 minutes.",
+        "Stir in the lime juice and scatter over the food K herb."
+      ],
+      "rest": [
+        "Keep the rest of the block covered in the fridge and use it within 2 days, or sooner if the pack says so."
+      ]
+    },
+    "smallest": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "block",
+          "name": "food A block",
+          "measure": "a third of a 225 g block",
+          "grams": 75
+        },
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "75 g",
+          "grams": 75
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "1/2 tbsp",
+          "grams": 10
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1/2 tbsp",
+          "grams": 7
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "a third of a pepper",
+          "grams": 60
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a handful",
+          "grams": 20
+        },
+        {
+          "key": "lime",
+          "name": "lime juice",
+          "measure": "juice of half a lime",
+          "grams": 10
+        }
+      ],
+      "steps": [
+        "Roll the food M mince into 4 small balls and fry them in 1/2 tbsp of food B oil for 8 minutes, until steaming hot all the way through.",
+        "Add the food A block, food H pepper, 1/2 tbsp of the food D sauce and 1 1/2 tbsp of water; simmer for 4 minutes.",
+        "Stir in the lime juice and scatter over the food K herb."
+      ],
+      "rest": [
+        "Keep the rest of the block covered in the fridge and use it within 2 days, or sooner if the pack says so."
+      ]
+    },
+    "largest": {
+      "pct": 110,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "block",
+          "name": "food A block",
+          "measure": "a third of a 225 g block",
+          "grams": 75
+        },
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "85 g",
+          "grams": 85
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "1 3/4 tsp",
+          "grams": 11.67
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 3/4 tsp",
+          "grams": 8.17
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "a third of a pepper",
+          "grams": 60
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a handful",
+          "grams": 20
+        },
+        {
+          "key": "lime",
+          "name": "lime juice",
+          "measure": "juice of half a lime",
+          "grams": 10
+        }
+      ],
+      "steps": [
+        "Roll the food M mince into 5 small balls and fry them in 1 3/4 tsp of food B oil for 8 minutes, until steaming hot all the way through.",
+        "Add the food A block, food H pepper, 1 3/4 tsp of the food D sauce and 1 1/2 tbsp of water; simmer for 4 minutes.",
+        "Stir in the lime juice and scatter over the food K herb."
+      ],
+      "rest": [
+        "Keep the rest of the block covered in the fridge and use it within 2 days, or sooner if the pack says so."
+      ]
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "block",
+          "name": "food A block",
+          "measure": "two-thirds of a 225 g block",
+          "grams": 150
+        },
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "150 g",
+          "grams": 150
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "1 tbsp",
+          "grams": 20
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 tbsp",
+          "grams": 14
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "two-thirds of a pepper",
+          "grams": 120
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "2 handfuls",
+          "grams": 40
+        },
+        {
+          "key": "lime",
+          "name": "lime juice",
+          "measure": "juice of 1 lime",
+          "grams": 20
+        }
+      ],
+      "steps": [
+        "Roll the food M mince into 8 small balls and fry them in 1 tbsp of food B oil for 8 minutes, until steaming hot all the way through.",
+        "Add the food A block, food H pepper, 1 tbsp of the food D sauce and 3 tbsp of water; simmer for 4 minutes.",
+        "Stir in the lime juice and scatter over the food K herb."
+      ],
+      "rest": [
+        "Keep the rest of the block covered in the fridge and use it within 2 days, or sooner if the pack says so."
+      ]
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "block",
+          "name": "food A block",
+          "measure": "1 1/3 x 225 g blocks",
+          "grams": 300
+        },
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "300 g",
+          "grams": 300
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "2 tbsp",
+          "grams": 40
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "2 tbsp",
+          "grams": 28
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "1 1/3 peppers",
+          "grams": 240
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "4 handfuls",
+          "grams": 80
+        },
+        {
+          "key": "lime",
+          "name": "lime juice",
+          "measure": "juice of 2 limes",
+          "grams": 40
+        }
+      ],
+      "steps": [
+        "Roll the food M mince into 16 small balls and fry them in 2 tbsp of food B oil for 8 minutes, until steaming hot all the way through.",
+        "Add the food A block, food H pepper, 2 tbsp of the food D sauce and 6 tbsp of water; simmer for 4 minutes.",
+        "Stir in the lime juice and scatter over the food K herb."
+      ],
+      "rest": [
+        "Keep the rest of the block covered in the fridge and use it within 2 days, or sooner if the pack says so."
+      ]
+    }
+  },
+  "render_every_size": [
+    [
+      "Roll the food M mince into 4 small balls and fry them in 1/2 tbsp of food B oil for 8 minutes, until steaming hot all the way through.",
+      "Add the food A block, food H pepper, 1/2 tbsp of the food D sauce and 1 1/2 tbsp of water; simmer for 4 minutes.",
+      "Stir in the lime juice and scatter over the food K herb."
+    ],
+    [
+      "Roll the food M mince into 5 small balls and fry them in 1 3/4 tsp of food B oil for 8 minutes, until steaming hot all the way through.",
+      "Add the food A block, food H pepper, 1 3/4 tsp of the food D sauce and 1 1/2 tbsp of water; simmer for 4 minutes.",
+      "Stir in the lime juice and scatter over the food K herb."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 300,
+      "pct": 110,
+      "kcal": 286,
+      "reason": "sized"
+    },
+    {
+      "by": "kcal",
+      "aim": 470,
+      "pct": 110,
+      "kcal": 286,
+      "reason": "up:max"
+    },
+    {
+      "by": "kcal",
+      "aim": 900,
+      "pct": 110,
+      "kcal": 286,
+      "reason": "up:max"
+    }
+  ],
+  "tokens": [
+    {
+      "text": "{ing:block} {ing:pepper} {ing:herb} {n:balls} {amt:water} {ing:lime}",
+      "pct": 100,
+      "portions": 4,
+      "rendered": "1 1/3 x 225 g blocks 1 1/3 peppers 4 handfuls 16 small balls 6 tbsp juice of 2 limes"
+    }
+  ]
+}

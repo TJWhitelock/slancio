@@ -1,0 +1,98 @@
+{
+  "format": 2,
+  "serves": 1,
+  "diet": "meat",
+  "meal": "lunch",
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 2,
+  "cook_mins": 8,
+  "storage": "Eat straight away.",
+  "rest": {},
+  "food_safety": [
+    "storage-stated"
+  ],
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "id": "test-bowl-unknown-salt",
+  "code": "t-usalt-01",
+  "name": "Test bowl, salt not fully measured",
+  "ingredients": [
+    {
+      "key": "grain",
+      "cofid": "F-F",
+      "cofid_name": "Food F, grain, boiled",
+      "name": "food F grain",
+      "grams": 200,
+      "unit": {
+        "kind": "grams",
+        "g": 200
+      },
+      "aisle": "cupboard",
+      "shop": "food F grain"
+    },
+    {
+      "key": "sauce",
+      "cofid": "F-D",
+      "cofid_name": "Food D, salty sauce",
+      "name": "food D sauce",
+      "grams": 15,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tbsp",
+        "n": 1,
+        "g_per_tbsp": 15
+      },
+      "aisle": "cupboard",
+      "shop": "food D sauce"
+    },
+    {
+      "key": "spice",
+      "cofid": "F-L",
+      "cofid_name": "Food L, spice, sodium not measured",
+      "name": "food L spice",
+      "grams": 0.5,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tsp",
+        "n": 0.25,
+        "g_per_tsp": 2,
+        "qualifier": "generous"
+      },
+      "aisle": "cupboard",
+      "shop": "food L spice"
+    },
+    {
+      "key": "eggs",
+      "cofid": "F-E",
+      "cofid_name": "Food E, eggs, raw",
+      "name": "food E eggs",
+      "grams": 150,
+      "unit": {
+        "kind": "count",
+        "n": 3,
+        "each_g": 50,
+        "word": "medium egg",
+        "plural": "medium eggs",
+        "approx": true
+      },
+      "aisle": "dairy",
+      "shop": "food E eggs"
+    }
+  ],
+  "steps": [
+    "Warm the food F grain with {ing:sauce} of food D sauce and the food L spice for 3 minutes.",
+    "Scramble {ing:eggs} into it until firm, about 4 minutes."
+  ],
+  "step_mins": [
+    4,
+    5
+  ]
+}

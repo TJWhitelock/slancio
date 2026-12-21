@@ -1,0 +1,1196 @@
+{
+  "recipe": "test-bowl-basic",
+  "floor_g": 30,
+  "sizes": {
+    "floor_g": 30,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 80,
+        "authored": false,
+        "kcal": 659,
+        "protein": 47.6,
+        "salt_most_cg": 166,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g"
+          },
+          {
+            "key": "meat",
+            "amount": 8000,
+            "base": "cg",
+            "grams": 80,
+            "measure": "80 g"
+          },
+          {
+            "key": "eggs",
+            "amount": 2,
+            "base": "item",
+            "grams": 100,
+            "measure": "2 medium eggs"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "beans",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 120,
+            "measure": "half a 400 g tin"
+          },
+          {
+            "key": "oil",
+            "amount": 5,
+            "base": "quarter_tsp",
+            "grams": 6.25,
+            "measure": "1 1/4 tsp"
+          },
+          {
+            "key": "milk",
+            "amount": 80,
+            "base": "ml",
+            "grams": 82.4,
+            "measure": "80 ml"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "1/4 tsp"
+          },
+          {
+            "key": "herb",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 3,
+            "measure": "a few sprigs"
+          },
+          {
+            "key": "salt",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.5,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 659,
+            "unit": "kcal",
+            "known_part": 659,
+            "unknown_could_add_up_to": 5,
+            "unknown_share_of_known": 0.68,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 47.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 22.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 6.2,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 65.5,
+            "unit": "g",
+            "known_part": 65.5,
+            "unknown_could_add_up_to": 0.5,
+            "unknown_share_of_known": 0.76,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 9.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 9.4,
+            "floor": true
+          },
+          "salt": {
+            "value": 1.66,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 90,
+        "authored": false,
+        "kcal": 702,
+        "protein": 50.8,
+        "salt_most_cg": 168,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g"
+          },
+          {
+            "key": "meat",
+            "amount": 9000,
+            "base": "cg",
+            "grams": 90,
+            "measure": "90 g"
+          },
+          {
+            "key": "eggs",
+            "amount": 2,
+            "base": "item",
+            "grams": 100,
+            "measure": "2 medium eggs"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "beans",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 120,
+            "measure": "half a 400 g tin"
+          },
+          {
+            "key": "oil",
+            "amount": 5,
+            "base": "quarter_tsp",
+            "grams": 6.25,
+            "measure": "1 1/4 tsp"
+          },
+          {
+            "key": "milk",
+            "amount": 90,
+            "base": "ml",
+            "grams": 92.7,
+            "measure": "90 ml"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "1/4 tsp"
+          },
+          {
+            "key": "herb",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 3,
+            "measure": "a few sprigs"
+          },
+          {
+            "key": "salt",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.5,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 702,
+            "unit": "kcal",
+            "known_part": 702,
+            "unknown_could_add_up_to": 5,
+            "unknown_share_of_known": 0.64,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 50.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 23.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 6.5,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 71.8,
+            "unit": "g",
+            "known_part": 71.8,
+            "unknown_could_add_up_to": 0.5,
+            "unknown_share_of_known": 0.7,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 9.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 9.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 1.68,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 743,
+        "protein": 53.6,
+        "salt_most_cg": 171,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g"
+          },
+          {
+            "key": "meat",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g"
+          },
+          {
+            "key": "eggs",
+            "amount": 2,
+            "base": "item",
+            "grams": 100,
+            "measure": "2 medium eggs"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "beans",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 120,
+            "measure": "half a 400 g tin"
+          },
+          {
+            "key": "oil",
+            "amount": 6,
+            "base": "quarter_tsp",
+            "grams": 7.5,
+            "measure": "1 1/2 tsp"
+          },
+          {
+            "key": "milk",
+            "amount": 100,
+            "base": "ml",
+            "grams": 103,
+            "measure": "100 ml"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "1/4 tsp"
+          },
+          {
+            "key": "herb",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 3,
+            "measure": "a few sprigs"
+          },
+          {
+            "key": "salt",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.5,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 743,
+            "unit": "kcal",
+            "known_part": 743,
+            "unknown_could_add_up_to": 5,
+            "unknown_share_of_known": 0.61,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 53.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 24.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 6.9,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 75.2,
+            "unit": "g",
+            "known_part": 75.2,
+            "unknown_could_add_up_to": 0.5,
+            "unknown_share_of_known": 0.66,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 10.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 9.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 1.71,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 110,
+        "authored": false,
+        "kcal": 798,
+        "protein": 56.8,
+        "salt_most_cg": 174,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 17000,
+            "base": "cg",
+            "grams": 170,
+            "measure": "170 g"
+          },
+          {
+            "key": "meat",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g"
+          },
+          {
+            "key": "eggs",
+            "amount": 2,
+            "base": "item",
+            "grams": 100,
+            "measure": "2 medium eggs"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "beans",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 120,
+            "measure": "half a 400 g tin"
+          },
+          {
+            "key": "oil",
+            "amount": 7,
+            "base": "quarter_tsp",
+            "grams": 8.75,
+            "measure": "1 3/4 tsp"
+          },
+          {
+            "key": "milk",
+            "amount": 110,
+            "base": "ml",
+            "grams": 113.3,
+            "measure": "110 ml"
+          },
+          {
+            "key": "spice",
+            "amount": 1,
+            "base": "quarter_tsp",
+            "grams": 0.5,
+            "measure": "1/4 tsp"
+          },
+          {
+            "key": "herb",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 3,
+            "measure": "a few sprigs"
+          },
+          {
+            "key": "salt",
+            "amount": 1,
+            "base": "fixed",
+            "grams": 0.5,
+            "measure": "a pinch"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 798,
+            "unit": "kcal",
+            "known_part": 798,
+            "unknown_could_add_up_to": 5,
+            "unknown_share_of_known": 0.56,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 56.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 26.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 7.4,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 81.5,
+            "unit": "g",
+            "known_part": 81.5,
+            "unknown_could_add_up_to": 0.5,
+            "unknown_share_of_known": 0.61,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 10.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 9.6,
+            "floor": true
+          },
+          "salt": {
+            "value": 1.74,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 2,
+    "limits": {
+      "up": "salt",
+      "down": "min"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "close",
+        "kcal": 637,
+        "protein": 46.0,
+        "salt_most_cg": 165
+      },
+      {
+        "pct": 80,
+        "result": "kept",
+        "kcal": 659,
+        "protein": 47.6,
+        "salt_most_cg": 166
+      },
+      {
+        "pct": 85,
+        "result": "close",
+        "kcal": 680,
+        "protein": 49.2,
+        "salt_most_cg": 167
+      },
+      {
+        "pct": 90,
+        "result": "kept",
+        "kcal": 702,
+        "protein": 50.8,
+        "salt_most_cg": 168
+      },
+      {
+        "pct": 95,
+        "result": "close",
+        "kcal": 722,
+        "protein": 52.1,
+        "salt_most_cg": 170
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 743,
+        "protein": 53.6,
+        "salt_most_cg": 171
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 773,
+        "protein": 56.5,
+        "salt_most_cg": 174
+      },
+      {
+        "pct": 110,
+        "result": "kept",
+        "kcal": 798,
+        "protein": 56.8,
+        "salt_most_cg": 174
+      },
+      {
+        "pct": 115,
+        "result": "close",
+        "kcal": 815,
+        "protein": 59.4,
+        "salt_most_cg": 176
+      },
+      {
+        "pct": 120,
+        "result": "close",
+        "kcal": 828,
+        "protein": 59.7,
+        "salt_most_cg": 176
+      },
+      {
+        "pct": 125,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 1023,
+        "protein": 74.2,
+        "salt_most_cg": 227
+      },
+      {
+        "pct": 130,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 1036,
+        "protein": 74.5,
+        "salt_most_cg": 227
+      },
+      {
+        "pct": 135,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 1053,
+        "protein": 77.1,
+        "salt_most_cg": 229
+      },
+      {
+        "pct": 140,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 1066,
+        "protein": 77.4,
+        "salt_most_cg": 229
+      },
+      {
+        "pct": 145,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 1108,
+        "protein": 80.2,
+        "salt_most_cg": 232
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "salt",
+          "range"
+        ],
+        "kcal": 1121,
+        "protein": 80.6,
+        "salt_most_cg": 232
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "150 g",
+          "grams": 150
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "100 g",
+          "grams": 100
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "2 medium eggs",
+          "grams": 100
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "half a pepper",
+          "grams": 80
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "half a 400 g tin",
+          "grams": 120
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 1/2 tsp",
+          "grams": 7.5
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "100 ml",
+          "grams": 103
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "1/4 tsp",
+          "grams": 0.5
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a few sprigs",
+          "grams": 3
+        },
+        {
+          "key": "salt",
+          "name": "food J salt",
+          "measure": "a pinch",
+          "grams": 0.5
+        }
+      ],
+      "steps": [
+        "Heat the food B oil in a pan and fry the food M meat and a quarter of a pepper of the food H pepper for 5 minutes.",
+        "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+        "Make 2 hollows in the beans and crack 2 medium eggs into them; cook for 4 minutes.",
+        "Pour 200 ml of boiling water over 150 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+      ],
+      "rest": [
+        "Put the rest of the beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    },
+    "smallest": {
+      "pct": 80,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "120 g",
+          "grams": 120
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "80 g",
+          "grams": 80
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "2 medium eggs",
+          "grams": 100
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "half a pepper",
+          "grams": 80
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "half a 400 g tin",
+          "grams": 120
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 1/4 tsp",
+          "grams": 6.25
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "80 ml",
+          "grams": 82.4
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "1/4 tsp",
+          "grams": 0.5
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a few sprigs",
+          "grams": 3
+        },
+        {
+          "key": "salt",
+          "name": "food J salt",
+          "measure": "a pinch",
+          "grams": 0.5
+        }
+      ],
+      "steps": [
+        "Heat the food B oil in a pan and fry the food M meat and a quarter of a pepper of the food H pepper for 5 minutes.",
+        "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+        "Make 2 hollows in the beans and crack 2 medium eggs into them; cook for 4 minutes.",
+        "Pour 160 ml of boiling water over 120 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+      ],
+      "rest": [
+        "Put the rest of the beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    },
+    "largest": {
+      "pct": 110,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "170 g",
+          "grams": 170
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "110 g",
+          "grams": 110
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "2 medium eggs",
+          "grams": 100
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "half a pepper",
+          "grams": 80
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "half a 400 g tin",
+          "grams": 120
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 3/4 tsp",
+          "grams": 8.75
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "110 ml",
+          "grams": 113.3
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "1/4 tsp",
+          "grams": 0.5
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a few sprigs",
+          "grams": 3
+        },
+        {
+          "key": "salt",
+          "name": "food J salt",
+          "measure": "a pinch",
+          "grams": 0.5
+        }
+      ],
+      "steps": [
+        "Heat the food B oil in a pan and fry the food M meat and a quarter of a pepper of the food H pepper for 5 minutes.",
+        "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+        "Make 2 hollows in the beans and crack 2 medium eggs into them; cook for 4 minutes.",
+        "Pour 230 ml of boiling water over 170 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+      ],
+      "rest": [
+        "Put the rest of the beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "300 g",
+          "grams": 300
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "200 g",
+          "grams": 200
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "4 medium eggs",
+          "grams": 200
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "1 pepper",
+          "grams": 160
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "1 x 400 g tin",
+          "grams": 240
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 tbsp",
+          "grams": 15
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "200 ml",
+          "grams": 206
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "1/2 tsp",
+          "grams": 1
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a few sprigs (x2)",
+          "grams": 6
+        },
+        {
+          "key": "salt",
+          "name": "food J salt",
+          "measure": "a pinch (x2)",
+          "grams": 1
+        }
+      ],
+      "steps": [
+        "Heat the food B oil in a pan and fry the food M meat and half a pepper of the food H pepper for 5 minutes.",
+        "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+        "Make 4 hollows in the beans and crack 4 medium eggs into them; cook for 4 minutes.",
+        "Pour 400 ml of boiling water over 300 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "600 g",
+          "grams": 600
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "400 g",
+          "grams": 400
+        },
+        {
+          "key": "eggs",
+          "name": "food E eggs",
+          "measure": "8 medium eggs",
+          "grams": 400
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "2 peppers",
+          "grams": 320
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "2 x 400 g tins",
+          "grams": 480
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "2 tbsp",
+          "grams": 30
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "400 ml",
+          "grams": 412
+        },
+        {
+          "key": "spice",
+          "name": "food C spice",
+          "measure": "1 tsp",
+          "grams": 2
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a few sprigs (x4)",
+          "grams": 12
+        },
+        {
+          "key": "salt",
+          "name": "food J salt",
+          "measure": "a pinch (x4)",
+          "grams": 2
+        }
+      ],
+      "steps": [
+        "Heat the food B oil in a pan and fry the food M meat and 1 pepper of the food H pepper for 5 minutes.",
+        "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+        "Make 8 hollows in the beans and crack 8 medium eggs into them; cook for 4 minutes.",
+        "Pour 800 ml of boiling water over 600 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Heat the food B oil in a pan and fry the food M meat and a quarter of a pepper of the food H pepper for 5 minutes.",
+      "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+      "Make 2 hollows in the beans and crack 2 medium eggs into them; cook for 4 minutes.",
+      "Pour 160 ml of boiling water over 120 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+    ],
+    [
+      "Heat the food B oil in a pan and fry the food M meat and a quarter of a pepper of the food H pepper for 5 minutes.",
+      "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+      "Make 2 hollows in the beans and crack 2 medium eggs into them; cook for 4 minutes.",
+      "Pour 190 ml of boiling water over 140 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+    ],
+    [
+      "Heat the food B oil in a pan and fry the food M meat and a quarter of a pepper of the food H pepper for 5 minutes.",
+      "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+      "Make 2 hollows in the beans and crack 2 medium eggs into them; cook for 4 minutes.",
+      "Pour 200 ml of boiling water over 150 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+    ],
+    [
+      "Heat the food B oil in a pan and fry the food M meat and a quarter of a pepper of the food H pepper for 5 minutes.",
+      "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+      "Make 2 hollows in the beans and crack 2 medium eggs into them; cook for 4 minutes.",
+      "Pour 230 ml of boiling water over 170 g of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 400,
+      "pct": 80,
+      "kcal": 659,
+      "reason": "down:min"
+    },
+    {
+      "by": "kcal",
+      "aim": 650,
+      "pct": 80,
+      "kcal": 659,
+      "reason": "sized"
+    },
+    {
+      "by": "kcal",
+      "aim": 700,
+      "pct": 90,
+      "kcal": 702,
+      "reason": "sized"
+    },
+    {
+      "by": "kcal",
+      "aim": 1100,
+      "pct": 110,
+      "kcal": 798,
+      "reason": "up:salt"
+    },
+    {
+      "by": "protein",
+      "aim": 45,
+      "pct": 80,
+      "kcal": 659,
+      "reason": "sized"
+    },
+    {
+      "by": "protein",
+      "aim": 20,
+      "pct": 80,
+      "kcal": 659,
+      "reason": "down:min"
+    }
+  ],
+  "tokens": [
+    {
+      "text": "{ing:oil*1/2} / {ing:pepper*1/2} / {ing:beans*1/2} / {ing:oil*1/3}",
+      "pct": 100,
+      "portions": 1,
+      "rendered": "3/4 tsp / a quarter of a pepper / a quarter of a 400 g tin / 1/2 tsp"
+    },
+    {
+      "text": "{ing:spice} {ing:herb} {ing:salt} {n:hollows} {amt:water}",
+      "pct": 100,
+      "portions": 4,
+      "rendered": "1 tsp a few sprigs (x4) a pinch (x4) 8 hollows 800 ml"
+    },
+    {
+      "text": "{ing:oil*1/2} {ing:pepper} {ing:beans}",
+      "pct": 100,
+      "portions": 2,
+      "rendered": "1 1/2 tsp 1 pepper 1 x 400 g tin"
+    }
+  ],
+  "refused_tokens": [
+    {
+      "text": "{ing:eggs*1/2}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    },
+    {
+      "text": "{ing:grain*1/3}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    },
+    {
+      "text": "{ing:milk*1/2}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    },
+    {
+      "text": "{ing:herb*1/2}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    },
+    {
+      "text": "{ing:salt*1/2}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    },
+    {
+      "text": "{n:hollows*1/2}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    },
+    {
+      "text": "{amt:water*1/2}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    },
+    {
+      "text": "{ing:spice*1/2}",
+      "pct": 100,
+      "portions": 1,
+      "refused": true
+    }
+  ]
+}

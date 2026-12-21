@@ -2,7 +2,18 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["src/**", "test/**", "e2e/**", "scripts/**", "*.ts", "*.json", "*.jsonc", "!package-lock.json"]
+    // test/recipes/fixtures/ are byte-for-byte copies of the kitchen repo's golden files, pinned by hash: never reformat them.
+    "includes": [
+      "src/**",
+      "test/**",
+      "e2e/**",
+      "scripts/**",
+      "*.ts",
+      "*.json",
+      "*.jsonc",
+      "!package-lock.json",
+      "!test/recipes/fixtures"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": {
