@@ -1,7 +1,8 @@
 // The kitchen's recipes stay in the private kitchen repo: they reach the app only through the import job, never
 // through this public repo. This fails if anything git tracks here looks like real recipe content: a real brief code
 // (k1-lun-..., k2-bf-...), a CoFID food code in JSON ("13-669"), or the kitchen's recipe file hashes (that field name).
-// The made-up test recipes use codes such as "t-basic-01" and foods "F-A"..., which none of these match.
+// The made-up test recipes (test/recipes/fixtures/recipes/test-bowl-*.json) use codes t-* ("t-basic-01") and foods
+// "F-A", "F-B"..., which none of these match.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
