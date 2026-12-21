@@ -1,0 +1,787 @@
+{
+  "recipe": "test-bowl-salty",
+  "floor_g": 22,
+  "sizes": {
+    "floor_g": 22,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 90,
+        "authored": false,
+        "kcal": 293,
+        "protein": 23.6,
+        "salt_most_cg": 156,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 23000,
+            "base": "cg",
+            "grams": 230,
+            "measure": "230 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 24,
+            "base": "quarter_tsp",
+            "grams": 30,
+            "measure": "2 tbsp"
+          },
+          {
+            "key": "oil",
+            "amount": 4,
+            "base": "quarter_tsp",
+            "grams": 5,
+            "measure": "1 tsp"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 293,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 23.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 7.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 37.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 11.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.56,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 313,
+        "protein": 25.6,
+        "salt_most_cg": 156,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 25000,
+            "base": "cg",
+            "grams": 250,
+            "measure": "250 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 24,
+            "base": "quarter_tsp",
+            "grams": 30,
+            "measure": "2 tbsp"
+          },
+          {
+            "key": "oil",
+            "amount": 4,
+            "base": "quarter_tsp",
+            "grams": 5,
+            "measure": "1 tsp"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 313,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 7.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 40.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 12.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.56,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 110,
+        "authored": false,
+        "kcal": 343,
+        "protein": 28.6,
+        "salt_most_cg": 157,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 28000,
+            "base": "cg",
+            "grams": 280,
+            "measure": "280 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 24,
+            "base": "quarter_tsp",
+            "grams": 30,
+            "measure": "2 tbsp"
+          },
+          {
+            "key": "oil",
+            "amount": 4,
+            "base": "quarter_tsp",
+            "grams": 5,
+            "measure": "1 tsp"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 343,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 28.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 8.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 45.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 14.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.57,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 115,
+        "authored": false,
+        "kcal": 369,
+        "protein": 29.8,
+        "salt_most_cg": 195,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 29000,
+            "base": "cg",
+            "grams": 290,
+            "measure": "290 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 30,
+            "base": "quarter_tsp",
+            "grams": 37.5,
+            "measure": "2 1/2 tbsp"
+          },
+          {
+            "key": "oil",
+            "amount": 5,
+            "base": "quarter_tsp",
+            "grams": 6.25,
+            "measure": "1 1/4 tsp"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 369,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 29.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 9.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 47.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 14.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.95,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 125,
+        "authored": false,
+        "kcal": 389,
+        "protein": 31.8,
+        "salt_most_cg": 195,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 31000,
+            "base": "cg",
+            "grams": 310,
+            "measure": "310 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 30,
+            "base": "quarter_tsp",
+            "grams": 37.5,
+            "measure": "2 1/2 tbsp"
+          },
+          {
+            "key": "oil",
+            "amount": 5,
+            "base": "quarter_tsp",
+            "grams": 6.25,
+            "measure": "1 1/4 tsp"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 389,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 31.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 9.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 50.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 15.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.95,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 130,
+        "authored": false,
+        "kcal": 409,
+        "protein": 33.8,
+        "salt_most_cg": 196,
+        "amounts": [
+          {
+            "key": "beans",
+            "amount": 33000,
+            "base": "cg",
+            "grams": 330,
+            "measure": "330 g"
+          },
+          {
+            "key": "sauce",
+            "amount": 30,
+            "base": "quarter_tsp",
+            "grams": 37.5,
+            "measure": "2 1/2 tbsp"
+          },
+          {
+            "key": "oil",
+            "amount": 5,
+            "base": "quarter_tsp",
+            "grams": 6.25,
+            "measure": "1 1/4 tsp"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 409,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 33.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 9.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 53.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 16.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.96,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 1,
+    "limits": {
+      "up": "salt",
+      "down": "protein"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "dropped",
+        "reasons": [
+          "protein"
+        ],
+        "kcal": 237,
+        "protein": 19.5,
+        "salt_most_cg": 117
+      },
+      {
+        "pct": 80,
+        "result": "dropped",
+        "reasons": [
+          "protein"
+        ],
+        "kcal": 247,
+        "protein": 20.5,
+        "salt_most_cg": 118
+      },
+      {
+        "pct": 85,
+        "result": "dropped",
+        "reasons": [
+          "protein"
+        ],
+        "kcal": 257,
+        "protein": 21.5,
+        "salt_most_cg": 118
+      },
+      {
+        "pct": 90,
+        "result": "kept",
+        "kcal": 293,
+        "protein": 23.6,
+        "salt_most_cg": 156
+      },
+      {
+        "pct": 95,
+        "result": "close",
+        "kcal": 303,
+        "protein": 24.6,
+        "salt_most_cg": 156
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 313,
+        "protein": 25.6,
+        "salt_most_cg": 156
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 323,
+        "protein": 26.6,
+        "salt_most_cg": 157
+      },
+      {
+        "pct": 110,
+        "result": "kept",
+        "kcal": 343,
+        "protein": 28.6,
+        "salt_most_cg": 157
+      },
+      {
+        "pct": 115,
+        "result": "kept",
+        "kcal": 369,
+        "protein": 29.8,
+        "salt_most_cg": 195
+      },
+      {
+        "pct": 120,
+        "result": "close",
+        "kcal": 379,
+        "protein": 30.8,
+        "salt_most_cg": 195
+      },
+      {
+        "pct": 125,
+        "result": "kept",
+        "kcal": 389,
+        "protein": 31.8,
+        "salt_most_cg": 195
+      },
+      {
+        "pct": 130,
+        "result": "kept",
+        "kcal": 409,
+        "protein": 33.8,
+        "salt_most_cg": 196
+      },
+      {
+        "pct": 135,
+        "result": "close",
+        "kcal": 419,
+        "protein": 34.8,
+        "salt_most_cg": 196
+      },
+      {
+        "pct": 140,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 444,
+        "protein": 35.9,
+        "salt_most_cg": 234
+      },
+      {
+        "pct": 145,
+        "result": "dropped",
+        "reasons": [
+          "salt"
+        ],
+        "kcal": 454,
+        "protein": 36.9,
+        "salt_most_cg": 234
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "salt",
+          "range"
+        ],
+        "kcal": 474,
+        "protein": 38.9,
+        "salt_most_cg": 235
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "250 g",
+          "grams": 250
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "2 tbsp",
+          "grams": 30
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 tsp",
+          "grams": 5
+        }
+      ],
+      "steps": [
+        "Warm the food B oil in a pan for 2 minutes.",
+        "Add the food A beans and 2 tbsp of food D sauce and stir for 8 minutes."
+      ],
+      "rest": []
+    },
+    "smallest": {
+      "pct": 90,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "230 g",
+          "grams": 230
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "2 tbsp",
+          "grams": 30
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 tsp",
+          "grams": 5
+        }
+      ],
+      "steps": [
+        "Warm the food B oil in a pan for 2 minutes.",
+        "Add the food A beans and 2 tbsp of food D sauce and stir for 8 minutes."
+      ],
+      "rest": []
+    },
+    "largest": {
+      "pct": 130,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "330 g",
+          "grams": 330
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "2 1/2 tbsp",
+          "grams": 37.5
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "1 1/4 tsp",
+          "grams": 6.25
+        }
+      ],
+      "steps": [
+        "Warm the food B oil in a pan for 2 minutes.",
+        "Add the food A beans and 2 1/2 tbsp of food D sauce and stir for 8 minutes."
+      ],
+      "rest": []
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "500 g",
+          "grams": 500
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "4 tbsp",
+          "grams": 60
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "2 tsp",
+          "grams": 10
+        }
+      ],
+      "steps": [
+        "Warm the food B oil in a pan for 2 minutes.",
+        "Add the food A beans and 4 tbsp of food D sauce and stir for 8 minutes."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "beans",
+          "name": "food A beans",
+          "measure": "1 kg",
+          "grams": 1000
+        },
+        {
+          "key": "sauce",
+          "name": "food D sauce",
+          "measure": "8 tbsp",
+          "grams": 120
+        },
+        {
+          "key": "oil",
+          "name": "food B oil",
+          "measure": "4 tsp",
+          "grams": 20
+        }
+      ],
+      "steps": [
+        "Warm the food B oil in a pan for 2 minutes.",
+        "Add the food A beans and 8 tbsp of food D sauce and stir for 8 minutes."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Warm the food B oil in a pan for 2 minutes.",
+      "Add the food A beans and 2 tbsp of food D sauce and stir for 8 minutes."
+    ],
+    [
+      "Warm the food B oil in a pan for 2 minutes.",
+      "Add the food A beans and 2 tbsp of food D sauce and stir for 8 minutes."
+    ],
+    [
+      "Warm the food B oil in a pan for 2 minutes.",
+      "Add the food A beans and 2 tbsp of food D sauce and stir for 8 minutes."
+    ],
+    [
+      "Warm the food B oil in a pan for 2 minutes.",
+      "Add the food A beans and 2 1/2 tbsp of food D sauce and stir for 8 minutes."
+    ],
+    [
+      "Warm the food B oil in a pan for 2 minutes.",
+      "Add the food A beans and 2 1/2 tbsp of food D sauce and stir for 8 minutes."
+    ],
+    [
+      "Warm the food B oil in a pan for 2 minutes.",
+      "Add the food A beans and 2 1/2 tbsp of food D sauce and stir for 8 minutes."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 200,
+      "pct": 90,
+      "kcal": 293,
+      "reason": "down:protein"
+    },
+    {
+      "by": "kcal",
+      "aim": 330,
+      "pct": 110,
+      "kcal": 343,
+      "reason": "sized"
+    },
+    {
+      "by": "kcal",
+      "aim": 600,
+      "pct": 130,
+      "kcal": 409,
+      "reason": "up:salt"
+    },
+    {
+      "by": "protein",
+      "aim": 25,
+      "pct": 100,
+      "kcal": 313,
+      "reason": "sized"
+    }
+  ],
+  "tokens": []
+}

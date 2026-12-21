@@ -1,6 +1,9 @@
 // The build environment stays the same everywhere and stays locked down. These checks fail a pull request that
 // would let the Dev Container, CI and the release drift apart, or quietly weaken the container's hardening.
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -301,5 +304,89 @@ describe('toolchain', () => {
     expect(refs).toEqual(checked);
     // Every test file is in the test project.
     expect(JSON.parse(read('tsconfig.test.json')).include).toContain('test');
+  });
+});
+
+/** What the release package holds: the paths after `tar -czf slancio-build.tgz` in release.yml. */
+const packaged = (): string[] => {
+  const m = read('.github/workflows/release.yml').match(/tar -czf slancio-build\.tgz ((?:[^\n]*\\\n)*[^\n]*)/);
+  return (m?.[1] ?? '').split(/\s+/).filter((p) => p && p !== '\\');
+};
+/** The files a script runs, followed through its relative imports (type-only imports are erased, so not followed). */
+function runs(file: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  for (const m of read(file).matchAll(/^(?:import|export)\s+(type\s+)?(?:[^;]*?\sfrom\s+)?'(\.[^']+)'/gm))
+    if (!m[1]) runs(normalize(join(dirname(file), m[2] ?? '')), seen);
+  return seen;
+}
+
+describe('recipe import in the release package', () => {
+  it('packages the import script and its runbook wrapper, with everything the script runs', () => {
+    const list = packaged();
+    expect(list).toContain('scripts/octopus-deploy.sh');
+    for (const f of ['scripts/recipe-import.ts', 'scripts/octopus-recipe-import.sh'])
+      expect(list, `the release package must include ${f}`).toContain(f);
+    const files = [...runs('scripts/recipe-import.ts')];
+    expect(files).toContain('src/shared/recipes/exportcheck.ts');
+    expect(files).toContain('src/worker/recipesdb.ts');
+    for (const f of files)
+      expect(
+        list.some((p) => f === p || f.startsWith(`${p}/`)),
+        `${f} is run by the import but not packaged`,
+      ).toBe(true);
+  });
+
+  it('runs from the packaged files alone, with Node alone', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'slancio-package-'));
+    try {
+      // The built site and Worker are not needed by the import (and are not built for this test).
+      for (const p of packaged().filter((p) => !/^dist/.test(p)))
+        if (existsSync(p)) cpSync(p, join(dir, p), { recursive: true });
+      const doc = JSON.parse(read('test/recipes/export/made-up-export.json'));
+      writeFileSync(join(dir, 'export.json'), JSON.stringify({ ...doc, cofid_sha256: 'ab'.repeat(32) }));
+      const out = execFileSync(
+        process.execPath,
+        ['--no-warnings', 'scripts/recipe-import.ts', '--check', join(dir, 'export.json')],
+        { cwd: dir, env: { PATH: process.env.PATH ?? '' }, stdio: 'pipe' },
+      ).toString();
+      expect(out).toContain(`${doc.recipes.length} recipes`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('gives the runbook its own D1-only token, read by name, and only to the import', () => {
+    const script = read('scripts/octopus-recipe-import.sh');
+    for (const name of [
+      'Slancio.Target',
+      'Slancio.D1Id',
+      'Cloudflare.AccountId',
+      'Slancio.RecipeImportToken',
+      'Slancio.RecipeSwitchBack',
+      'Octopus.Action.Package[slancio-recipes].ExtractedPath',
+    ])
+      expect(script, name).toContain(`get_octopusvariable "${name}"`);
+    expect(script, 'never the deploy token').not.toContain('Cloudflare.ApiToken');
+    expect(script).toMatch(/^set -euo pipefail$/m);
+    const flags = String.raw`[^;&|\n]*\s-[a-zA-Z]*`;
+    expect(script).not.toMatch(new RegExp(String.raw`\bset\b${flags}[xa]`));
+    expect(script).not.toMatch(new RegExp(String.raw`\bset\b${flags}o\s+(?:xtrace|allexport)\b`));
+    expect(script).not.toMatch(new RegExp(String.raw`\b(?:declare|typeset)\b${flags}x`));
+    expect(script).not.toMatch(/^#![^\n]*\s-[a-zA-Z]*x/);
+    expect(script, 'no export of anything').not.toMatch(/(?:^|[;&|])\s*export\s/m);
+    // The token and ids are given to the import command alone.
+    const uses = script.split('\n').filter((l) => l.includes('"$token"'));
+    expect(uses).toEqual(['CLOUDFLARE_API_TOKEN="$token" CLOUDFLARE_ACCOUNT_ID="$account" SLANCIO_D1_ID="$d1_id" \\']);
+    expect(script).toMatch(/SLANCIO_D1_ID="\$d1_id" \\\n {2}node --no-warnings scripts\/recipe-import\.ts /);
+    // The runbook doc names the same variables.
+    const doc = read('docs/recipes-import.md');
+    for (const name of [
+      'Slancio.D1Id',
+      'Cloudflare.AccountId',
+      'Slancio.RecipeImportToken',
+      'Slancio.RecipeSwitchBack',
+    ])
+      expect(doc, name).toContain(name);
   });
 });

@@ -28,6 +28,9 @@ export const SHOP = `${LS}shop`;
 /** The meal ideas chosen for the next seven days, shuffles and "Eating out" (lib/ideas.ts). On this phone only, never
  *  synced: an idea is only a suggestion. */
 export const IDEAS = `${LS}ideas`;
+/** Recipes added to a day (P5, 21 Dec): each one's page and sizes, so it works offline (lib/recipestore.ts). On this
+ *  phone only, never synced, like the ideas. */
+export const RECIPES = `${LS}recipes`;
 /** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
  *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
 export const CARRY = `${LS}carry`;
@@ -56,6 +59,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   DISCREET,
   SHOP,
   IDEAS,
+  RECIPES,
   CARRY,
   HELD,
   MYPIC,

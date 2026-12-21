@@ -156,3 +156,32 @@ CREATE TABLE IF NOT EXISTS social_seen (
   user TEXT PRIMARY KEY,
   at   INTEGER NOT NULL
 );
+
+-- Recipes (src/worker/recipesdb.ts): each import ('loading' while written, then 'ready'), the one-row pointer to the
+-- live import, and one row per recipe per import (its search row, page and sizes as checked JSON). Written only by the
+-- import job (scripts/recipe-import.ts), which keeps the last two imports. The Worker also makes these tables itself
+-- on first use.
+CREATE TABLE IF NOT EXISTS recipe_imports (
+  id      TEXT PRIMARY KEY,
+  state   TEXT NOT NULL CHECK (state IN ('loading', 'ready')),
+  created INTEGER NOT NULL,
+  n       INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recipe_live (
+  one       INTEGER PRIMARY KEY CHECK (one = 1),
+  import_id TEXT
+);
+INSERT OR IGNORE INTO recipe_live (one, import_id) VALUES (1, NULL);
+CREATE TABLE IF NOT EXISTS recipes (
+  import_id TEXT NOT NULL,
+  code      TEXT NOT NULL,
+  meal      TEXT NOT NULL,
+  diet      TEXT NOT NULL,
+  name      TEXT NOT NULL,
+  summary   TEXT NOT NULL,
+  body      TEXT NOT NULL,
+  sizes     TEXT NOT NULL,
+  sizes_nofloor TEXT,
+  PRIMARY KEY (import_id, code)
+);
+CREATE INDEX IF NOT EXISTS recipes_meal ON recipes (import_id, meal);

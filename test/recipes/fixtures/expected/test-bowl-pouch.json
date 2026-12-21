@@ -1,0 +1,631 @@
+{
+  "recipe": "test-bowl-pouch",
+  "floor_g": 20,
+  "sizes": {
+    "floor_g": 20,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 85,
+        "authored": false,
+        "kcal": 406,
+        "protein": 30.3,
+        "salt_most_cg": 15,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 8500,
+            "base": "cg",
+            "grams": 85,
+            "measure": "85 g"
+          },
+          {
+            "key": "grain",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 187.5,
+            "measure": "three-quarters of a 250 g pouch"
+          },
+          {
+            "key": "wrap",
+            "amount": 1,
+            "base": "item",
+            "grams": 60,
+            "measure": "1 wrap"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 406,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 30.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 4.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 63.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 3.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.15,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 505,
+        "protein": 35.5,
+        "salt_most_cg": 18,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g"
+          },
+          {
+            "key": "grain",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 250,
+            "measure": "1 x 250 g pouch"
+          },
+          {
+            "key": "wrap",
+            "amount": 1,
+            "base": "item",
+            "grams": 60,
+            "measure": "1 wrap"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 505,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 35.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 4.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 81.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 4.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.18,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 115,
+        "authored": false,
+        "kcal": 610,
+        "protein": 41.8,
+        "salt_most_cg": 21,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g"
+          },
+          {
+            "key": "grain",
+            "amount": 15,
+            "base": "twelfth",
+            "grams": 312.5,
+            "measure": "1 1/4 x 250 g pouches"
+          },
+          {
+            "key": "wrap",
+            "amount": 1,
+            "base": "item",
+            "grams": 60,
+            "measure": "1 wrap"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 610,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 41.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 5.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 99.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 4.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.21,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 140,
+        "authored": false,
+        "kcal": 716,
+        "protein": 48.1,
+        "salt_most_cg": 24,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g"
+          },
+          {
+            "key": "grain",
+            "amount": 18,
+            "base": "twelfth",
+            "grams": 375,
+            "measure": "1 1/2 x 250 g pouches"
+          },
+          {
+            "key": "wrap",
+            "amount": 1,
+            "base": "item",
+            "grams": 60,
+            "measure": "1 wrap"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 716,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 48.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 117.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 4.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.24,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 1,
+    "limits": {
+      "up": "range",
+      "down": "min"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "close",
+        "kcal": 394,
+        "protein": 28.1,
+        "salt_most_cg": 14
+      },
+      {
+        "pct": 80,
+        "result": "close",
+        "kcal": 400,
+        "protein": 29.2,
+        "salt_most_cg": 14
+      },
+      {
+        "pct": 85,
+        "result": "kept",
+        "kcal": 406,
+        "protein": 30.3,
+        "salt_most_cg": 15
+      },
+      {
+        "pct": 90,
+        "result": "close",
+        "kcal": 493,
+        "protein": 33.3,
+        "salt_most_cg": 16
+      },
+      {
+        "pct": 95,
+        "result": "close",
+        "kcal": 499,
+        "protein": 34.4,
+        "salt_most_cg": 17
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 505,
+        "protein": 35.5,
+        "salt_most_cg": 18
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 517,
+        "protein": 37.7,
+        "salt_most_cg": 19
+      },
+      {
+        "pct": 110,
+        "result": "same",
+        "same_as": 105
+      },
+      {
+        "pct": 115,
+        "result": "kept",
+        "kcal": 610,
+        "protein": 41.8,
+        "salt_most_cg": 21
+      },
+      {
+        "pct": 120,
+        "result": "same",
+        "same_as": 115
+      },
+      {
+        "pct": 125,
+        "result": "close",
+        "kcal": 622,
+        "protein": 44.0,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 130,
+        "result": "same",
+        "same_as": 125
+      },
+      {
+        "pct": 135,
+        "result": "close",
+        "kcal": 634,
+        "protein": 46.2,
+        "salt_most_cg": 24
+      },
+      {
+        "pct": 140,
+        "result": "kept",
+        "kcal": 716,
+        "protein": 48.1,
+        "salt_most_cg": 24
+      },
+      {
+        "pct": 145,
+        "result": "close",
+        "kcal": 728,
+        "protein": 50.3,
+        "salt_most_cg": 26
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "range"
+        ],
+        "kcal": 788,
+        "protein": 56.3,
+        "salt_most_cg": 27
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "100 g",
+          "grams": 100
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "1 x 250 g pouch",
+          "grams": 250
+        },
+        {
+          "key": "wrap",
+          "name": "food A wrap",
+          "measure": "1 wrap",
+          "grams": 60
+        }
+      ],
+      "steps": [
+        "Shape the food M mince into 2 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+        "Meanwhile, tip half a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+        "Cut 1 wrap into 2 halves and serve with the patties, the grain and the rest of the grain on the side."
+      ],
+      "rest": []
+    },
+    "smallest": {
+      "pct": 85,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "85 g",
+          "grams": 85
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "three-quarters of a 250 g pouch",
+          "grams": 187.5
+        },
+        {
+          "key": "wrap",
+          "name": "food A wrap",
+          "measure": "1 wrap",
+          "grams": 60
+        }
+      ],
+      "steps": [
+        "Shape the food M mince into 2 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+        "Meanwhile, tip half a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+        "Cut 1 wrap into 2 halves and serve with the patties, the grain and the rest of the grain on the side."
+      ],
+      "rest": [
+        "Put the rest of the food F grain in a covered container in the fridge within 1 hour and eat it within 24 hours."
+      ]
+    },
+    "largest": {
+      "pct": 140,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "140 g",
+          "grams": 140
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "1 1/2 x 250 g pouches",
+          "grams": 375
+        },
+        {
+          "key": "wrap",
+          "name": "food A wrap",
+          "measure": "1 wrap",
+          "grams": 60
+        }
+      ],
+      "steps": [
+        "Shape the food M mince into 3 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+        "Meanwhile, tip three-quarters of a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+        "Cut 1 wrap into 2 halves and serve with the patties, the grain and the rest of the grain on the side."
+      ],
+      "rest": [
+        "Put the rest of the food F grain in a covered container in the fridge within 1 hour and eat it within 24 hours."
+      ]
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "200 g",
+          "grams": 200
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "2 x 250 g pouches",
+          "grams": 500
+        },
+        {
+          "key": "wrap",
+          "name": "food A wrap",
+          "measure": "2 wraps",
+          "grams": 120
+        }
+      ],
+      "steps": [
+        "Shape the food M mince into 4 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+        "Meanwhile, tip a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+        "Cut 2 wraps into 4 halves and serve with the patties, the grain and the rest of the grain on the side."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M mince",
+          "measure": "400 g",
+          "grams": 400
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "4 x 250 g pouches",
+          "grams": 1000
+        },
+        {
+          "key": "wrap",
+          "name": "food A wrap",
+          "measure": "4 wraps",
+          "grams": 240
+        }
+      ],
+      "steps": [
+        "Shape the food M mince into 8 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+        "Meanwhile, tip 2 x 250 g pouches of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+        "Cut 4 wraps into 8 halves and serve with the patties, the grain and the rest of the grain on the side."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Shape the food M mince into 2 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+      "Meanwhile, tip half a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+      "Cut 1 wrap into 2 halves and serve with the patties, the grain and the rest of the grain on the side."
+    ],
+    [
+      "Shape the food M mince into 2 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+      "Meanwhile, tip half a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+      "Cut 1 wrap into 2 halves and serve with the patties, the grain and the rest of the grain on the side."
+    ],
+    [
+      "Shape the food M mince into 2 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+      "Meanwhile, tip three-quarters of a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+      "Cut 1 wrap into 2 halves and serve with the patties, the grain and the rest of the grain on the side."
+    ],
+    [
+      "Shape the food M mince into 3 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+      "Meanwhile, tip three-quarters of a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+      "Cut 1 wrap into 2 halves and serve with the patties, the grain and the rest of the grain on the side."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 400,
+      "pct": 85,
+      "kcal": 406,
+      "reason": "sized"
+    },
+    {
+      "by": "kcal",
+      "aim": 700,
+      "pct": 140,
+      "kcal": 716,
+      "reason": "sized"
+    }
+  ],
+  "tokens": [
+    {
+      "text": "{ing:grain} {ing:grain*1/2} {ing:wrap} {n:halves} {n:patties}",
+      "pct": 100,
+      "portions": 4,
+      "rendered": "4 x 250 g pouches 2 x 250 g pouches 4 wraps 8 halves 8 flat patties"
+    },
+    {
+      "text": "{n:patties} {ing:meat}",
+      "pct": 85,
+      "portions": 4,
+      "rendered": "8 flat patties 340 g"
+    },
+    {
+      "text": "{ing:grain*1/2} / {ing:grain}",
+      "pct": 100,
+      "portions": 2,
+      "rendered": "a 250 g pouch / 2 x 250 g pouches"
+    }
+  ]
+}

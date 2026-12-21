@@ -6,8 +6,11 @@ import type { Slot } from '../../shared/model/types.ts';
 import { cfg, readDay } from './docs.ts';
 import { emit } from './events.ts';
 import {
+  addRecipe,
   type Choices,
   chooseIdeas,
+  type RecChoice,
+  recipeCodes,
   type IdeaPrefs,
   loadChoices,
   loadIdeaPrefs,
@@ -16,9 +19,11 @@ import {
   resetChoices,
   setEatingOut,
 } from './mealweek.ts';
+import type { RecipeData } from './recipepage.ts';
+import { keepRecipe } from './recipestore.ts';
 import { IDEAS, lsGet, lsPut } from './storage.ts';
 
-const EMPTY: Choices = { v: 3, days: {} };
+const EMPTY: Choices = { v: 4, days: {} };
 /** What is kept, or null when it is a newer version this app can't read (then it is never written over). */
 function stored(t: string): { st: Choices; writable: boolean } {
   let raw: unknown = null;
@@ -74,4 +79,22 @@ export function freshIdeas(): void {
   keep(resetChoices(st, today()), writable);
   mealIdeas();
   emit();
+}
+
+/** Adds a recipe to a meal on a day (today to six days on), keeping its page on this phone so it works offline.
+ *  Returns what to put back for Undo (null when the choices can't be written: a newer app saved them). */
+export function addRecipeTo(d: string, slot: Slot, rec: RecChoice, r: RecipeData): (() => void) | null {
+  const t = today(),
+    { prefs, st } = mealIdeas(),
+    { writable } = stored(t);
+  if (!writable) return null;
+  const before = structuredClone(st),
+    next = addRecipe(cfg(), prefs, st, t, d, slot, rec);
+  keepRecipe(r, new Set([...recipeCodes(next), r.code]));
+  keep(next, writable);
+  emit();
+  return () => {
+    keep(before, stored(today()).writable);
+    emit();
+  };
 }

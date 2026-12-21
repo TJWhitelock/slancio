@@ -45,10 +45,12 @@ describe('cleaning keeps it', () => {
 
 describe('format 25', () => {
   it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(25);
-    expect(unknownTo('cfg', 24)).toEqual(['physio']);
-    expect(unknownTo('cfg', 25)).toEqual([]);
+    expect(FMT).toBe(26);
+    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs']);
+    // Format 26 is Meal preferences' (after this one): a format 25 save knows the list, not the food switches.
+    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs']);
     expect(unknownTo('m-2026-12', 24)).toEqual(['px']);
+    expect(unknownTo('m-2026-12', 25)).toEqual([]);
     expect(needsStored('cfg', 24)).toBe(true);
     expect(needsStored('m-2026-12', 25)).toBe(false);
   });
@@ -61,6 +63,8 @@ describe('format 25', () => {
     // Removed on this version (the last entry taken off): it stays off.
     const now = { ...structuredClone(s), physio: { v: 1, items: [] } };
     expect((cleanCfg(carryForward('cfg', now, s, unknownTo('cfg', FMT))) as Cfg).physio).toEqual({ v: 1, items: [] });
+    // A format 25 save (the physio list's own release) is taken as it is for the list, removals included.
+    expect((cleanCfg(carryForward('cfg', now, s, unknownTo('cfg', 25))) as Cfg).physio).toEqual({ v: 1, items: [] });
   });
   it('a day saved by an older app keeps its ticks', () => {
     const stored = { '2026-12-20': { px: { p1: 2 }, hab: { read: true } } },

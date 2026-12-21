@@ -422,7 +422,7 @@ describe('never an idea the diet leaves out (property)', () => {
           expect(ideaDiet(c, prefs)).toBe(
             DIETS.indexOf(given) >= 0 && EXCLUDES[given].length > EXCLUDES[diet].length ? given : diet,
           );
-          const forced: Choices = { v: 3, days: {} };
+          const forced: Choices = { v: 4, days: {} };
           for (const p of pins) ((forced.days[d] ??= {}).id ??= {})[p.slot] = p.id;
           let st = chooseIdeas(c, prefs, () => undefined, forced, d);
           for (let i = 0; i < sh % 3; i++) st = nextShuffle(c, prefs, () => undefined, st, d, addD(d, i), 'lunch');
@@ -564,7 +564,7 @@ describe('the "Meal suggestions" switch', () => {
     ]).toEqual([true, false, false]);
     for (const s of SLOTS)
       expect(mealRow(cfg(), prefs, readDay, TODAY, s)).toEqual({ logged: null, idea: null, quiet: true });
-    expect(chooseIdeas(cfg(), prefs, readDay, { v: 3, days: {} }, TODAY)).toEqual({ v: 3, days: {} });
+    expect(chooseIdeas(cfg(), prefs, readDay, { v: 4, days: {} }, TODAY)).toEqual({ v: 4, days: {} });
     expect(shoppingIdeas(cfg(), prefs, TODAY, addD(TODAY, 6), readDay)).toEqual([]);
     expect(shoppingList(TODAY).meals).toBe(0);
     expect(ideaWeek(cfg(), prefs, TODAY, readDay).shown).toBe(false);

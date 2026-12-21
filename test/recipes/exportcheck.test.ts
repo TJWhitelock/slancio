@@ -1,0 +1,360 @@
+// The import check (src/shared/recipes/exportcheck.ts) passes a good export and refuses the whole file for any
+// problem. test/recipes/export/made-up-export.json is shaped exactly like the kitchen repo's export: it was written by
+// that repo's tools/export.py (build_entry) from its made-up fixture recipes ("Test bowl...", foods "Food A"...), with
+// stand-in briefs and review records. Each entry's sizes_nofloor (the sizes with the protein floor at 0, added to the
+// export on 21 Dec) was worked out by that repo's Python scaler at the same tool version as the hash-pinned fixtures
+// (check.sizes_without_floor). Rewritten at tool version 13 from the made-up fixtures as now copied (ten of them: the
+// fixed-dish and free-only bowls stay out), so the pack, litre, handful and yield words go through the import check. Its cofid_sha256 is left out (a long hex run would trip the privacy test's key
+// scan); the test adds a made-up one.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { BANNED_FOODS, checkExport, sameJson, TOOL_VERSION } from '../../src/shared/recipes/exportcheck.ts';
+
+interface SizeJ {
+  pct: number;
+  kcal: number;
+  salt_most_cg: number;
+  amounts: { key: string; amount: number }[];
+  nutrition: Record<string, { value: number | null }>;
+}
+interface IngJ {
+  key: string;
+  name: string;
+  shop: string;
+  unit: Record<string, unknown>;
+  food: { per_100g: Record<string, string | null> };
+}
+interface EntryJ {
+  code: string;
+  row: Record<string, unknown> & { code: string; allergens: string[] };
+  body: Record<string, unknown> & {
+    code: string;
+    name: string;
+    steps: string[];
+    storage: string;
+    rest: Record<string, string>;
+    ingredients: IngJ[];
+    measures: { measure: string }[];
+    nutrition_per_serving: Record<string, { value: number | null }>;
+    allergens: { contains: string[]; labels: string[] };
+  };
+  sizes: { floor_g: number | null; stepper: SizeJ[] };
+  /** The sizes with the protein floor at 0, for Moderate protein (optional in the export). */
+  sizes_nofloor?: { floor_g: number | null; stepper: SizeJ[] };
+}
+interface DocJ extends Record<string, unknown> {
+  count: number;
+  recipes: EntryJ[];
+}
+
+const BASE: DocJ = {
+  ...JSON.parse(readFileSync(join(import.meta.dirname, 'export', 'made-up-export.json'), 'utf8')),
+  cofid_sha256: 'ab'.repeat(32),
+};
+/** The item at i (from the end when negative), which the test needs to be there. */
+const nth = <T>(a: (T | undefined)[], i: number): T => {
+  const x = a.at(i);
+  if (x === undefined) throw new Error(`nothing at ${i}`);
+  return x;
+};
+const entry = (d: DocJ, code = 't-basic-01'): EntryJ => {
+  const e = d.recipes.find((r) => r.code === code);
+  if (!e) throw new Error(code);
+  return e;
+};
+/** The check's answer for a changed copy of the made-up export. */
+function refusedFor(change: (d: DocJ) => void): string[] {
+  const d: DocJ = structuredClone(BASE);
+  change(d);
+  const res = checkExport(d);
+  return res.ok ? [] : res.problems;
+}
+const setCode = (d: DocJ, code: string) => {
+  const e = entry(d);
+  e.code = code;
+  e.row.code = code;
+  e.body.code = code;
+};
+
+describe('a good export', () => {
+  it('passes, with every size worked out again by the TypeScript scaler', () => {
+    const res = checkExport(BASE);
+    expect(res.ok ? [] : res.problems).toEqual([]);
+    expect(res.ok && res.recipes.map((r) => r.code)).toEqual([
+      't-basic-01',
+      't-count-01',
+      't-narrow-01',
+      't-packs-01',
+      't-pouch-01',
+      't-rule2-01',
+      't-salty-01',
+      't-usalt-01',
+      't-words-01',
+      't-yield-01',
+    ]);
+  });
+
+  it('is at the tool version the TypeScript side implements, with its pack, litre and handful words', () => {
+    expect(BASE.tool_version).toBe(TOOL_VERSION);
+    expect(TOOL_VERSION).toBe('13');
+    const measures = (code: string) => entry(BASE, code).body.measures.map((m) => m.measure);
+    expect(measures('t-packs-01')).toContain('100 g (from a 400 g tin)');
+    expect(measures('t-words-01')).toContain('2 handfuls');
+    expect(measures('t-yield-01')).toContain('120 g (drained; a 400 g tin gives about 240 g)');
+  });
+
+  it('has sizes_nofloor (the sizes with the protein floor at 0) on every entry, some going below the floor', () => {
+    for (const e of BASE.recipes) expect(e.sizes_nofloor?.floor_g).toBe(0);
+    const lower = BASE.recipes.filter(
+      (e) => (e.sizes_nofloor?.stepper[0]?.pct ?? 999) < (e.sizes.stepper[0]?.pct ?? 0),
+    );
+    expect(lower.map((e) => e.code)).toEqual(['t-narrow-01', 't-rule2-01', 't-salty-01', 't-usalt-01', 't-yield-01']);
+  });
+
+  it('still passes without sizes_nofloor (it is optional), and keeps it on each entry when given', () => {
+    const d: DocJ = structuredClone(BASE);
+    for (const e of d.recipes) delete e.sizes_nofloor;
+    const res = checkExport(d);
+    expect(res.ok ? [] : res.problems).toEqual([]);
+    const full = checkExport(BASE);
+    expect(full.ok && full.recipes.find((r) => r.code === 't-salty-01')?.sizes_nofloor?.stepper[0]?.pct).toBe(75);
+  });
+
+  it("takes the kitchen's ['none'] equipment (a no-cook recipe) and hands it on as an empty list", () => {
+    const d: DocJ = structuredClone(BASE);
+    entry(d).row.equipment = ['none'];
+    entry(d).body.equipment = ['none'];
+    const res = checkExport(d);
+    expect(res.ok ? [] : res.problems).toEqual([]);
+    const got = res.ok ? res.recipes.find((r) => r.code === 't-basic-01') : undefined;
+    expect([got?.row.equipment, got?.body.equipment]).toEqual([[], []]);
+    expect(entry(d).row.equipment).toEqual(['none']);
+  });
+
+  it("takes a food value with a float's 17 digits, as the kitchen writes some worked-out CoFID figures", () => {
+    const at = (v: string) =>
+      refusedFor((d) => void (nth(entry(d).body.ingredients, 0).food.per_100g.fibre = v)).join('\n');
+    // The value changes the nutrition, so the sizes differ; the cell itself is fine.
+    expect(at('0.39999999999999997')).not.toContain('must be a number as text');
+    expect(at('0.399999999999999970000000')).toContain('must be a number as text');
+  });
+
+  it('is made up: test foods and test bowls only', () => {
+    for (const e of BASE.recipes) {
+      expect(e.body.name).toMatch(/^Test bowl/);
+      for (const i of e.body.ingredients) expect((i.food as unknown as { code: string }).code).toMatch(/^F-[A-Z]$/);
+    }
+  });
+
+  it('compares JSON values whatever the key order, and 46.0 is 46', () => {
+    expect(sameJson({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 })).toBe(true);
+    expect(sameJson(JSON.parse('{"x": 46.0}'), { x: 46 })).toBe(true);
+    expect(sameJson({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameJson([1, 2], [2, 1])).toBe(false);
+    expect(sameJson(null, {})).toBe(false);
+  });
+});
+
+describe('the whole file is refused for', () => {
+  const cases: [string, (d: DocJ) => void, string][] = [
+    ['an unexpected top-level field', (d) => void (d.extra = 1), 'unexpected field(s) extra'],
+    ['a missing row field', (d) => void delete entry(d).row.kcal, 'missing field(s) kcal'],
+    ['an unexpected row field', (d) => void (entry(d).row.secret = 'x'), 'unexpected field(s) secret'],
+    ['an unexpected body field', (d) => void (entry(d).body.html = 'x'), 'unexpected field(s) html'],
+    [
+      'an unexpected ingredient field',
+      (d) => void ((entry(d).body.ingredients[0] as unknown as Record<string, unknown>).x = 1),
+      'unexpected field(s) x',
+    ],
+    [
+      'an unexpected unit field',
+      (d) => void (nth(entry(d).body.ingredients, 0).unit.colour = 'red'),
+      'unexpected field(s) colour',
+    ],
+    ['a wrong export format', (d) => void (d.export_format = 2), 'export_format'],
+    ['a wrong recipe format', (d) => void (d.recipe_format = 1), 'recipe_format'],
+    [
+      'an older tool version',
+      (d) => void (d.tool_version = '12'),
+      'file.tool_version: is 12, but this app reads exports from tool version 13 only',
+    ],
+    [
+      'the scaler at tool version 7',
+      (d) => void (d.tool_version = '7'),
+      'file.tool_version: is 7, but this app reads exports from tool version 13 only',
+    ],
+    [
+      'a newer tool version',
+      (d) => void (d.tool_version = '14'),
+      'file.tool_version: is 14, but this app reads exports from tool version 13 only',
+    ],
+    [
+      'a tool version that is not text',
+      (d) => void (d.tool_version = 13),
+      'file.tool_version: must be a version number',
+    ],
+    ['a bad CoFID file hash', (d) => void (d.cofid_sha256 = 'not a hash'), 'cofid_sha256'],
+    ['a wrong count', (d) => void (d.count = 8), 'count'],
+    ['no recipes', (d) => void (d.recipes = []), 'must be 1 to'],
+    ['a code over 16 characters', (d) => setCode(d, 't-basic-01-abcdefg'), '16 characters or fewer'],
+    ['a code outside the id rule', (d) => setCode(d, 't basic!'), '16 characters or fewer'],
+    ['a code the id rule refuses', (d) => setCode(d, '__proto__'), '16 characters or fewer'],
+    ['a code that differs between row and body', (d) => void (entry(d).body.code = 't-other-01'), 'must be the same'],
+    [
+      'a code used twice',
+      (d) => {
+        d.recipes.push(structuredClone(entry(d)));
+        d.count += 1;
+      },
+      'used twice',
+    ],
+    ['"<" in a step', (d) => void (entry(d).body.steps[0] = 'Add <script>x</script>.'), 'has "<" or ">"'],
+    ['">" in a name', (d) => void (entry(d).body.name = 'Test bowl > all'), 'has "<" or ">"'],
+    ['"<" in a field name', (d) => void (entry(d).body.rest['<b>'] = 'x'), 'has "<" or ">"'],
+    ['a control character', (d) => void (entry(d).body.storage = 'Eat\u0007 straight away.'), 'control character'],
+    ['text over the limit', (d) => void (entry(d).body.steps[1] = 'x'.repeat(1001)), 'over 1000 characters'],
+    [
+      'a name over 80 characters',
+      (d) => {
+        entry(d).row.name = 'Test bowl '.repeat(9);
+        entry(d).body.name = 'Test bowl '.repeat(9);
+      },
+      'name: must be text of 1 to 80',
+    ],
+    [
+      'an allergen outside the 14',
+      (d) => {
+        entry(d).row.allergens.push('shellfish');
+        entry(d).body.allergens.contains.push('shellfish');
+        entry(d).body.allergens.labels.push('Shellfish');
+      },
+      'allergens: must be a list',
+    ],
+    ['an allergen listed twice', (d) => void entry(d).row.allergens.push('eggs'), 'allergens: must be a list'],
+    ['allergens that differ between row and body', (d) => void entry(d).row.allergens.pop(), 'must match the body'],
+    ['a meal outside the four', (d) => void (entry(d).row.meal = 'brunch'), 'meal: must be one of'],
+    ['equipment outside the list', (d) => void (entry(d).row.equipment = ['air fryer']), 'equipment'],
+    [
+      "'none' with other equipment",
+      (d) => {
+        entry(d).row.equipment = ['none', 'hob'];
+        entry(d).body.equipment = ['none', 'hob'];
+      },
+      'row.equipment: must be a list',
+    ],
+    ['a number given as text', (d) => void (entry(d).row.kcal = '743'), 'kcal: must be a whole number'],
+    ['a salt figure over 2.00 g', (d) => void (entry(d).row.salt = 2.01), 'over 2.00 g'],
+    [
+      'a size over 2.00 g salt',
+      (d) => void (nth(entry(d, 't-salty-01').sizes.stepper, -1).salt_most_cg = 201),
+      'over 2.00 g salt',
+    ],
+    [
+      'a size whose kcal differs',
+      (d) => void (nth(entry(d).sizes.stepper, 1).kcal += 1),
+      'differ from the TypeScript scaler',
+    ],
+    [
+      'a size whose amount differs',
+      (d) => void (nth(nth(entry(d).sizes.stepper, 0).amounts, 0).amount += 100),
+      'differ from the TypeScript scaler',
+    ],
+    ['a size left out', (d) => void entry(d).sizes.stepper.pop(), 'differ from the TypeScript scaler'],
+    ['a different protein floor', (d) => void (entry(d).sizes.floor_g = 20), 'must be the sizes floor'],
+    [
+      "a food's value changed",
+      (d) => void (nth(entry(d).body.ingredients, 0).food.per_100g.sodium_mg = '11'),
+      'differ from the TypeScript scaler',
+    ],
+    [
+      'a food value that is not a number',
+      (d) => void (nth(entry(d).body.ingredients, 0).food.per_100g.kcal = 'lots'),
+      'must be a number as text',
+    ],
+    [
+      'nutrition that differs',
+      (d) => void (nth([entry(d).body.nutrition_per_serving.protein], 0).value = 53.7),
+      'nutrition_per_serving',
+    ],
+    ['a measure that differs', (d) => void (nth(entry(d).body.measures, 0).measure = '151 g'), 'measures'],
+    ['a rest line for no ingredient', (d) => void (entry(d).body.rest.nothing = 'Keep it.'), 'is not an ingredient'],
+    [
+      'a step token that names nothing',
+      (d) => void (entry(d).body.steps[0] = 'Add {ing:nothing}.'),
+      'cannot be scaled',
+    ],
+    [
+      'a sizes_nofloor size whose kcal differs',
+      (d) => void (nth(entry(d, 't-salty-01').sizes_nofloor?.stepper ?? [], 0).kcal += 1),
+      'sizes_nofloor: differ from the TypeScript scaler',
+    ],
+    [
+      'a sizes_nofloor size left out',
+      (d) => void entry(d, 't-salty-01').sizes_nofloor?.stepper.shift(),
+      'sizes_nofloor: differ from the TypeScript scaler',
+    ],
+    [
+      'a sizes_nofloor with a protein floor',
+      (d) => {
+        const nf = entry(d, 't-salty-01').sizes_nofloor;
+        if (nf) nf.floor_g = 30;
+      },
+      'sizes_nofloor.floor_g: must be 0',
+    ],
+    [
+      'a sizes_nofloor size over 2.00 g salt',
+      (d) => void (nth(entry(d, 't-salty-01').sizes_nofloor?.stepper ?? [], -1).salt_most_cg = 201),
+      'over 2.00 g salt',
+    ],
+    [
+      'an unexpected sizes_nofloor field',
+      (d) => void ((entry(d).sizes_nofloor as unknown as Record<string, unknown>).evaluated = []),
+      'sizes_nofloor: unexpected field(s) evaluated',
+    ],
+    [
+      'a sizes_nofloor that is not an object',
+      (d) => void ((entry(d) as unknown as Record<string, unknown>).sizes_nofloor = 'x'),
+      'sizes_nofloor: must be an object',
+    ],
+    ['a wrong portions line', (d) => void (entry(d).body.portions_line = null), 'portions_line'],
+    ['a recipe for two', (d) => void (entry(d).body.serves = 2), 'serves'],
+  ];
+  it.each(cases)('%s', (_what, change, why) => {
+    const problems = refusedFor(change);
+    expect(problems.length, 'refused').toBeGreaterThan(0);
+    expect(problems.join('\n')).toContain(why);
+  });
+
+  it.each([
+    ['grapefruit', 'food B grapefruit'],
+    ['cranberry juice', 'food I cranberry juice'],
+    ['kelp', 'dried kelp flakes'],
+    ['sea moss', 'sea moss gel'],
+    ['liquorice', 'liquorice root'],
+    ['liquorice', 'black licorice'],
+    ['potassium salt substitute', 'LoSalt'],
+    ['potassium salt substitute', 'Lo Salt'],
+    ['potassium salt substitute', 'potassium chloride'],
+    ['potassium salt substitute', 'a salt substitute'],
+  ])('a banned food (%s): "%s" in a name, a shop name or a step', (food, text) => {
+    for (const put of [
+      (d: DocJ) => void (nth(entry(d).body.ingredients, 1).name = text),
+      (d: DocJ) => void (nth(entry(d).body.ingredients, 1).shop = text),
+      (d: DocJ) => void (entry(d).body.steps[2] = `Add ${text}.`),
+    ])
+      expect(refusedFor(put).join('\n')).toContain(`names a banned food (${food})`);
+  });
+
+  it('banned foods do not catch ordinary words', () => {
+    for (const t of ['salt', 'lean salmon', 'cranberries', 'Food K, fresh herb', 'skelp', 'sea salt'])
+      expect(
+        BANNED_FOODS.filter(([, re]) => re.test(t)).map(([f]) => f),
+        t,
+      ).toEqual([]);
+  });
+
+  it('anything that is not an export at all', () => {
+    for (const v of [null, 1, 'x', [], {}]) expect(checkExport(v).ok).toBe(false);
+  });
+});

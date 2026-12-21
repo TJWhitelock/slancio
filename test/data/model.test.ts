@@ -641,7 +641,7 @@ describe('the week stays whole under any sequence of changes', () => {
           stack: [],
           settled: new Map(),
           newId: () => `m${++n}`,
-          st: { v: 3, days: {} },
+          st: { v: 4, days: {} },
           allergens: [],
         };
         invariants(model);
@@ -672,7 +672,7 @@ describe('the week stays whole under any sequence of changes', () => {
       stack: [],
       settled: new Map(),
       newId: () => `m${++n}`,
-      st: { v: 3, days: {} },
+      st: { v: 4, days: {} },
       allergens: [],
     };
     const seq = [

@@ -2,6 +2,7 @@ import type { MonthName } from '../limits.ts';
 import type { Health } from './healthanswers.ts';
 import type { PhysioStore, PhysioTicks } from './physio.ts';
 import type { HomeKit, Level } from './library.ts';
+import type { FoodPrefs } from './foodprefs.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
 import type { StudyPlan } from './studyplans.ts';
@@ -220,6 +221,9 @@ export interface Settings extends Record<NumSetting, number> {
    *  through the dated setters, from the day they are saved. Private: never in a share card, the feed,
    *  a CSV, a calendar file or a notification. Absent: never asked; `{ v: 1 }`: skipped or cleared. */
   health?: Health;
+  /** Meal preferences for recipes (21 Dec; shared/model/foodprefs.ts): Lower saturated fat, Less salt, Moderate protein
+   *  and eating 3 times a day, only where they differ from the defaults. Not dated. No reason is ever asked. */
+  foodPrefs?: FoodPrefs;
   /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
   festive?: boolean;
   /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label, the

@@ -1781,3 +1781,75 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .pxsteps .val.ok{color:var(--good)}
 @media (prefers-reduced-motion:reduce){.pxring .fg{transition:none}}
 .pxring .pxdone svg{width:64px;height:64px;fill:none;stroke:var(--good);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+/* Recipes (P4, 21 Dec): the search row on Meal ideas looks like the box it opens; the chips under the box; a figure
+   not known in the row; the Filters sheet's Show button stays at the bottom while its body scrolls. */
+.rcsearchrow{display:flex;align-items:center;gap:var(--s2);width:100%;border:0;background:var(--fill);border-radius:var(--r-ctl);padding:var(--s3);min-height:var(--tap);color:var(--ink2);font-size:max(var(--t3),16px);text-align:left;margin-top:var(--s3)}
+.rcsearchrow svg.ic{width:20px;height:20px;flex:none}
+.rcchips{margin-top:var(--s3)}
+.rcstate{margin-top:var(--s3)}
+.rclist small .rcunk{color:var(--ink);font-weight:600}
+.rcon .val{color:var(--accent);font-weight:600}
+/* It covers the sheet body's own bottom padding and side gutters, so nothing shows under or beside it. */
+.rcshow{position:sticky;bottom:calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));background:var(--surface);margin:var(--s2) calc(-1 * var(--s4)) calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));padding:var(--s3) var(--s4) calc(var(--s6) + env(safe-area-inset-bottom));border-top:.5px solid var(--line)}
+.rcshow .btn{width:100%}
+/* The Filters sheet's four-choice bars (Meal, Ready in): two rows of two when four no longer fit (a small phone or large
+   text; measured in em, so it follows the text size), the chosen one filled rather than a sliding thumb. */
+.rcsegbox{container-type:inline-size}
+@container (max-width:20em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .rcsegbox .seg{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:4px}
+  .rcsegbox .seg.thumb::before{display:none}
+  .rcsegbox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+/* The recipe page (P5, 21 Dec; mockup screen 3): the name and its line, "Your dinner" figures three to a row (two on a
+   narrow screen or with large text), the line on why this size, Smaller | Larger, Portions, the allergens box, the
+   ingredients, method, storage and credit, and Add to a day kept at the bottom of the screen. */
+.rchead{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2)}
+.rcname{margin:0;font-size:var(--t5);line-height:1.2;overflow-wrap:break-word;hyphens:auto}
+.rcfig{container-type:inline-size}
+.rcgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3) var(--s2)}
+@container (max-width:18em){.rcgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rcgrid li{display:flex;flex-direction:column;min-width:0}
+.rcgrid b{font-size:var(--t5);line-height:1.15;overflow-wrap:anywhere}
+.rcgrid small{color:var(--ink2);overflow-wrap:break-word}
+.rcwhy{margin:0;display:flex;gap:var(--s2);align-items:flex-start;font-size:var(--t-sub);color:var(--ink2)}
+.rcwhy svg.ic{flex:none;width:18px;height:18px;margin-top:2px}
+.rcwhy.sized{color:var(--good);font-weight:600}
+.rcstep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8em,100%),1fr));gap:var(--s2)}
+.rcstep .btn{min-height:var(--tap)}
+.rcstep .btn:disabled{opacity:.45}
+.rcph{margin:var(--s1) 0 0}
+.rcallergens{margin-top:var(--s3)}
+.rcing .row{min-height:var(--tap)}
+.rcmethod{margin:0;padding-left:1.6em;display:flex;flex-direction:column;gap:var(--s3);font-size:var(--t3);line-height:1.45}
+.rcmethod li::marker{font-weight:700;color:var(--ink2)}
+.rcrest{color:var(--ink2);font-size:var(--t-sub)}
+.rccredit{margin:var(--s3) var(--s1) 0;font-size:var(--t-cap);color:var(--ink2);line-height:1.4}
+.rccredit b{color:var(--ink)}
+.rcadd{position:sticky;bottom:0;z-index:2;margin:var(--s3) calc(-1 * var(--s5)) 0;padding:var(--s3) var(--s5) calc(var(--s3) + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line)}
+.rcadd .btn{width:100%}
+/* Add to a day (mockup screen 4): the day chips, two lines each, four to a row (wrapping with large text); the line
+   with the figures. */
+.rcdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(4.6em,64px),1fr));gap:var(--s2)}
+.rcdays .chip{white-space:pre-line;text-align:center;min-height:var(--tap);line-height:1.2;padding:var(--s1) var(--s2)}
+.rcsum{margin:0;background:var(--good-soft);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);font-size:var(--t3);overflow-wrap:break-word}
+/* A recipe added to the day, on Meal ideas' rows. */
+.rctag{align-self:flex-start;margin-top:2px;font-size:var(--t-cap);font-weight:600;color:var(--good);background:var(--good-soft);border-radius:var(--r-full);padding:1px var(--s2)}
+.rclist .rowbtn{width:100%}
+/* 320 px with large text (recipes part 4): a sheet's title never breaks inside a word ("Filt ers"): when Cancel, the
+   title and the header's action no longer fit on one line, the title takes a line of its own under them. */
+.spage{container-type:inline-size}
+@container (max-width:18em){
+  .shead{grid-template-columns:1fr 1fr;row-gap:0}
+  .shead .hr{grid-column:2;grid-row:1}
+  .shead h2{grid-column:1 / -1;grid-row:2;overflow-wrap:break-word;padding-top:0}
+}
+/* A three-choice bar whose words no longer fit side by side (Meal preferences' Breakfast and Budget at 320 px with
+   large text): one choice a line, the chosen one filled, rather than words spilling out of their buttons. */
+.segfit{container-type:inline-size}
+@container (max-width:20em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .segfit .seg{grid-template-columns:minmax(0,1fr) !important;gap:4px}
+  .segfit .seg.thumb::before{display:none}
+  .segfit .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}

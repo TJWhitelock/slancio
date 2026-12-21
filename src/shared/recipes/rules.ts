@@ -1,0 +1,307 @@
+// How a meal's recipes are sized, capped, filtered and ranked for one person (owner's answers, 19-21 Dec 2026):
+//  * Meal split 25/30/35/10 (breakfast, lunch, dinner, snack). Eating 3 times a day keeps the 25:30:35 proportions and
+//    has no snack.
+//  * A meal's aim is the day's calorie target times its share; with calories off, the protein target times its share;
+//    with neither, the recipe as written for one.
+//  * Per-meal caps: salt is the meal's share of 6 g a day (5 g with Less salt), and never over 2.00 g; saturated fat is
+//    the meal's share of 10% of the day's energy (7% with Lower saturated fat), at 9 kcal a gram. With calories off
+//    there is no saturated-fat cap: Lower saturated fat puts lower recipes first and drops nothing.
+//  * Moderate protein ranks recipes by how close their protein is to a moderate share (0.8 g per kg a day), and hides
+//    snacks; it never filters, because today's recipes are all above a moderate share.
+//  * Lower saturated fat, Less salt and Moderate protein are plain switches in Meal preferences: no reason is asked.
+// All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
+
+import type { Allergen, Diet } from '../model/prefs.ts';
+import { choose, known } from './scale.ts';
+import type {
+  ChoiceReason,
+  Equipment,
+  Meal,
+  Nutrient,
+  NutrientEntry,
+  RecipeDiet,
+  RecipeRow,
+  Size,
+  Sizes,
+} from './types.ts';
+import { ratio, rhu } from './units.ts';
+
+export type EatingTimes = 3 | 4;
+/** Each meal's share of the day, in percent, when eating 4 times a day. */
+export const MEAL_SPLIT: Record<Meal, number> = { breakfast: 25, lunch: 30, dinner: 35, snack: 10 };
+export const SALT_DAY_G = 6;
+export const LESS_SALT_DAY_G = 5;
+/** No size of any recipe is offered over this, in hundredths of a gram. */
+export const SALT_SIZE_MAX_CG = 200;
+export const SAT_FAT_PCT = 10;
+export const LOWER_SAT_FAT_PCT = 7;
+export const KCAL_PER_G_FAT = 9;
+/** Moderate protein: 0.8 g per kg of body weight a day, in tenths of a gram per kg. */
+export const MODERATE_DG_PER_KG = 8;
+/** A protein target is never above 1.3 g per kg a day with Moderate protein on, in tenths of a gram per kg. */
+export const MODERATE_MAX_DG_PER_KG = 13;
+
+/** The three Meal preferences switches. */
+export interface FoodSwitches {
+  lowerSatFat: boolean;
+  lessSalt: boolean;
+  moderateProtein: boolean;
+}
+export const NO_SWITCHES: FoodSwitches = { lowerSatFat: false, lessSalt: false, moderateProtein: false };
+
+/** A meal's share of the day as an exact fraction, or null when that meal isn't eaten. */
+export interface Share {
+  num: number;
+  den: number;
+}
+
+/** The meal's share: 25/30/35/10 for 4 times a day; for 3, the same 25:30:35 proportions out of 90 and no snack. */
+export function mealShare(meal: Meal, times: EatingTimes): Share | null {
+  if (times === 3) return meal === 'snack' ? null : { num: MEAL_SPLIT[meal], den: 90 };
+  return { num: MEAL_SPLIT[meal], den: 100 };
+}
+
+/** The meals offered: no snack when eating 3 times a day, or with Moderate protein on (no snack fits a moderate share). */
+export function mealsOffered(times: EatingTimes, sw: FoodSwitches = NO_SWITCHES): Meal[] {
+  return (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter(
+    (m) => mealShare(m, times) !== null && !(m === 'snack' && sw.moderateProtein),
+  );
+}
+
+/** The day's targets the aim comes from: calories (when on), else protein (grams). */
+export interface DayTargets {
+  kcal?: number | null;
+  proteinG?: number | null;
+}
+
+/** What a meal's size is chosen for: whole kcal, protein in grams (to 0.1), or the recipe as written for one. */
+export type MealAim = { by: 'kcal'; value: number } | { by: 'protein'; value: number } | { by: 'none' };
+
+const positive = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
+/** x in tenths, half up (x >= 0). */
+const tenths = (x: number): number => {
+  const r = ratio(x);
+  if (!r || r.n < 0n) return 0;
+  return Number((2n * r.n * 10n + r.d) / (2n * r.d));
+};
+
+/** The meal's aim: the day's kcal x its share; with calories off, protein x its share; else as written for one. */
+export function mealAim(meal: Meal, times: EatingTimes, day: DayTargets): MealAim {
+  const sh = mealShare(meal, times);
+  if (!sh) return { by: 'none' };
+  if (positive(day.kcal)) return { by: 'kcal', value: rhu(Math.round(day.kcal) * sh.num, sh.den) };
+  if (positive(day.proteinG)) return { by: 'protein', value: rhu(tenths(day.proteinG) * sh.num, sh.den) / 10 };
+  return { by: 'none' };
+}
+
+/** The most salt a meal's size may have, in hundredths of a gram: its share of 6 g (5 g with Less salt), at most 2 g.
+ *  A cap rounds down, so the day's shares never add up to more than the day. */
+export function saltCapCg(meal: Meal, times: EatingTimes, lessSalt: boolean): number | null {
+  const sh = mealShare(meal, times);
+  if (!sh) return null;
+  const day = (lessSalt ? LESS_SALT_DAY_G : SALT_DAY_G) * 100;
+  return Math.min(SALT_SIZE_MAX_CG, Math.floor((day * sh.num) / sh.den));
+}
+
+/** The most saturated fat a meal's size may have, in tenths of a gram: its share of 10% of the day's energy (7% with
+ *  Lower saturated fat) at 9 kcal a gram, rounded down. Null with calories off: then nothing is dropped. */
+export function satFatCapDg(meal: Meal, times: EatingTimes, dayKcal: number | null, lower: boolean): number | null {
+  const sh = mealShare(meal, times);
+  if (!sh || !positive(dayKcal)) return null;
+  const pct = lower ? LOWER_SAT_FAT_PCT : SAT_FAT_PCT;
+  return Math.floor((Math.round(dayKcal) * pct * 10 * sh.num) / (100 * KCAL_PER_G_FAT * sh.den));
+}
+
+/** A day's protein target with Moderate protein on, in tenths of a gram: never above 1.3 g per kg. */
+export function moderateCapDg(targetG: number, weightKg: number): number {
+  return Math.min(tenths(targetG), rhu(tenths(weightKg) * MODERATE_MAX_DG_PER_KG, 10));
+}
+
+/** A meal's moderate protein share, in tenths of a gram: 0.8 g per kg a day times the meal's share. */
+export function moderateShareDg(meal: Meal, times: EatingTimes, weightKg: number): number | null {
+  const sh = mealShare(meal, times);
+  if (!sh || !positive(weightKg)) return null;
+  return rhu(tenths(weightKg) * MODERATE_DG_PER_KG * sh.num, 10 * sh.den);
+}
+
+// --- choosing a size within the caps -------------------------------------------------------------------------------
+
+/** The per-meal caps: salt in hundredths of a gram, saturated fat in tenths (null: no cap). */
+export interface Caps {
+  saltCg: number | null;
+  satFatDg: number | null;
+}
+
+/** Whether a figure is under a cap: a plain figure is compared; "at least X" is over when X is, else not known. */
+export type Verdict = 'yes' | 'no' | 'unknown';
+
+const dg = (x: number): number => Math.round(x * 10);
+
+/** A size's saturated fat against a cap in tenths of a gram. */
+export function satFatUnder(e: NutrientEntry, capDg: number): Verdict {
+  if (e.value !== null) return dg(e.value) <= capDg ? 'yes' : 'no';
+  if (e.at_least !== undefined && dg(e.at_least) > capDg) return 'no';
+  return 'unknown';
+}
+
+/** Why a size was picked: the scaler's reasons, or a bigger size left out by this meal's salt or saturated-fat share. */
+export type SizeReason = ChoiceReason | 'up:salt-share' | 'up:satfat-share';
+
+export interface Picked {
+  size: Size;
+  index: number;
+  reason: SizeReason;
+  /** The saturated-fat figure isn't fully known, so it may be over the cap. */
+  satFatUnknown: boolean;
+}
+
+/** Sizes over the caps are left out, then the nearest to the aim is picked. Null when every size is over a cap. */
+export function pickSize(sz: Sizes, aim: MealAim, caps: Caps): Picked | null {
+  const fits = (s: Size): { ok: boolean; why?: 'salt' | 'satfat' } => {
+    if (caps.saltCg !== null && s.salt_most_cg > caps.saltCg) return { ok: false, why: 'salt' };
+    if (caps.satFatDg !== null && satFatUnder(s.nutrition.saturates, caps.satFatDg) === 'no')
+      return { ok: false, why: 'satfat' };
+    return { ok: true };
+  };
+  const kept = sz.stepper.filter((s) => fits(s).ok);
+  if (!kept.length) return null;
+  const authIndex = kept.findIndex((s) => s.authored);
+  const narrowed: Sizes = { ...sz, stepper: kept, authored_index: Math.max(0, authIndex) };
+  let index: number, reason: SizeReason;
+  if (aim.by === 'none') {
+    index = Math.max(0, authIndex);
+    reason = sz.limits.up === 'fixed' ? 'fixed' : 'sized';
+  } else [index, reason] = choose(narrowed, aim.value, aim.by);
+  const size = kept[index] as Size;
+  // Aim above the largest size left, and a bigger size was there before the caps: say which share stopped it.
+  if (reason.startsWith('up:')) {
+    const bigger = sz.stepper.find((s) => s.pct > size.pct && !fits(s).ok);
+    if (bigger) reason = fits(bigger).why === 'satfat' ? 'up:satfat-share' : 'up:salt-share';
+  }
+  const satFatUnknown = caps.satFatDg !== null && satFatUnder(size.nutrition.saturates, caps.satFatDg) === 'unknown';
+  return { size, index, reason, satFatUnknown };
+}
+
+/** Moderate protein: the size nearest the moderate share (by protein), within the caps. */
+export function pickModerate(sz: Sizes, shareDg: number, caps: Caps): Picked | null {
+  return pickSize(sz, { by: 'protein', value: shareDg / 10 }, caps);
+}
+
+/** With Moderate protein on, the smallest size left is still more than 10% over the share. */
+export function overModerateShare(p: Picked, shareDg: number): boolean {
+  const pr = p.size.protein;
+  return p.index === 0 && pr !== null && dg(pr) * 10 > shareDg * 11;
+}
+
+// --- filters -------------------------------------------------------------------------------------------------------
+
+export type EquipmentFilter = 'microwave-only' | 'no-cook';
+export type KeepsFilter = 'freezes' | 'packed-lunch';
+export interface NutrientFilter {
+  key: Nutrient;
+  /** kcal whole, grams to 0.1 (salt to 0.01). */
+  atLeast?: number;
+  atMost?: number;
+}
+/** The Filters sheet. Diet and allergies are always on and come from Meal preferences, so they're not here. */
+export interface Filters {
+  meal?: Meal;
+  /** Ready in this many minutes or fewer (overnight recipes are never "ready in"). */
+  readyIn?: number;
+  nutrients?: NutrientFilter[];
+  equipment?: EquipmentFilter;
+  keeps?: KeepsFilter[];
+}
+export const READY_IN = [15, 20, 30, 45, 60] as const;
+
+/** What each Equipment filter allows. A kettle is allowed in both, and No-cook allows a blender, so shakes count as
+ *  no-cook (owner, 21 Dec 2026). */
+export const EQUIPMENT_ALLOWED: Record<EquipmentFilter, readonly Equipment[]> = {
+  'microwave-only': ['microwave', 'kettle'],
+  'no-cook': ['kettle', 'blender'],
+};
+const KEEPS_MAP: Record<KeepsFilter, RecipeRow['keeps'][number]> = { freezes: 'freezes', 'packed-lunch': 'packs' };
+/** The recipe diets each Meal preferences diet allows. */
+export const DIET_ALLOWS: Record<Diet, readonly RecipeDiet[]> = {
+  any: ['meat', 'fish', 'vegetarian', 'vegan'],
+  pescatarian: ['fish', 'vegetarian', 'vegan'],
+  vegetarian: ['vegetarian', 'vegan'],
+  vegan: ['vegan'],
+};
+
+/** Diet and allergies: always on, never switchable. */
+export function dietAllows(
+  row: Pick<RecipeRow, 'diet' | 'allergens'>,
+  diet: Diet,
+  avoid: readonly Allergen[],
+): boolean {
+  return DIET_ALLOWS[diet].includes(row.diet) && !row.allergens.some((a) => avoid.includes(a as Allergen));
+}
+
+/** The row-level filters (meal, Ready in, Equipment, Keeps). */
+export function rowMatches(
+  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'>,
+  f: Filters,
+): boolean {
+  if (f.meal && row.meal !== f.meal) return false;
+  if (f.readyIn !== undefined && (row.overnight || row.minutes > f.readyIn)) return false;
+  if (f.equipment && !row.equipment.every((e) => EQUIPMENT_ALLOWED[f.equipment as EquipmentFilter].includes(e)))
+    return false;
+  for (const k of f.keeps ?? []) if (!row.keeps.includes(KEEPS_MAP[k])) return false;
+  return true;
+}
+
+/** The nutrient filters, on the size picked for your portion: yes, no, or not known (an "at least" or unknown figure). */
+export function sizeMatches(size: Size, filters: readonly NutrientFilter[] = []): Verdict {
+  let out: Verdict = 'yes';
+  for (const f of filters) {
+    const e = size.nutrition[f.key];
+    const per = f.key === 'kcal' ? 1 : f.key === 'salt' ? 100 : 10;
+    const at = (x: number): number => Math.round(x * per);
+    const v = e.value,
+      floor = e.at_least ?? null;
+    if (f.atLeast !== undefined) {
+      if (v !== null) {
+        if (at(v) < at(f.atLeast)) return 'no';
+      } else if (floor === null || at(floor) < at(f.atLeast)) out = 'unknown';
+    }
+    if (f.atMost !== undefined) {
+      if (v !== null) {
+        if (at(v) > at(f.atMost)) return 'no';
+      } else if (floor !== null && at(floor) > at(f.atMost)) return 'no';
+      else out = 'unknown';
+    }
+  }
+  return out;
+}
+
+// --- ranking -------------------------------------------------------------------------------------------------------
+
+export interface Ranked {
+  row: Pick<RecipeRow, 'code'>;
+  picked: Picked;
+}
+
+/**
+ * The order of the Recipes list. Moderate protein: nearest the moderate share first. Lower saturated fat with calories
+ * off: lower saturated fat first (drops nothing). Otherwise nearest the aim first. Ties by code, so the order is stable.
+ */
+export function rank<T extends Ranked>(
+  items: readonly T[],
+  aim: MealAim,
+  sw: FoodSwitches,
+  moderateDg: number | null = null,
+): T[] {
+  const key = (x: T): number => {
+    const s = x.picked.size;
+    if (sw.moderateProtein && moderateDg !== null) return Math.abs(dg(s.protein ?? 0) - moderateDg);
+    if (sw.lowerSatFat && aim.by !== 'kcal') {
+      const k = known(s.nutrition.saturates);
+      return k === null ? Number.MAX_SAFE_INTEGER : dg(k);
+    }
+    if (aim.by === 'kcal') return Math.abs((s.kcal ?? 0) - aim.value);
+    if (aim.by === 'protein') return Math.abs(dg(s.protein ?? 0) - dg(aim.value));
+    return 0;
+  };
+  return [...items].sort((a, b) => key(a) - key(b) || (a.row.code < b.row.code ? -1 : a.row.code > b.row.code ? 1 : 0));
+}

@@ -1,5 +1,8 @@
 // Eat → Meal ideas (Phase I): the week of ideas, the way to the meal preferences, and ready-made weeks of meals.
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import { LIST_WORDS } from '../../../shared/recipes/words.ts';
+import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
+import { Search } from '../../components/icons.tsx';
 import { addD, dayFull, dow, fmtS, today } from '../../../shared/model/dates.ts';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, type LibMeal } from '../../../shared/model/meals.ts';
@@ -50,6 +53,10 @@ const dayTitle = (d: string): string =>
  * (nothing is logged from here); the way to the preferences they follow; then ready-made weeks of meals to pin.
  */
 export function MealPlan(): ReactNode {
+  // Whether an import is live, asked once (the search row shows only then).
+  useEffect(() => {
+    void loadRecipeStatus();
+  }, []);
   const c = cfg(),
     s = c.settings;
   if (s.track.food === 'off')
@@ -86,6 +93,13 @@ export function MealPlan(): ReactNode {
           onClick={() => go('more', 'mealprefs')}
         />
       </div>
+      {/* P4 (21 Dec): the way to the Recipes list, only once an import is live. */}
+      {recipeStatus() ? (
+        <button type="button" className="rcsearchrow" data-opener="page-recipes" onClick={() => go('more', 'recipes')}>
+          <Search />
+          <span>{LIST_WORDS.search}</span>
+        </button>
+      ) : null}
       {/* This week | Ready-made weeks (combined review, 14 Dec): one at a time, not one long page. */}
       {s.track.food === 'meals' ? (
         <RadioGrid

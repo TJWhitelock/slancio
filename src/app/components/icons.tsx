@@ -24,6 +24,8 @@ export const Plus = (): ReactNode => <Svg d="M12 5v14M5 12h14" />;
 export const Shuffle = (): ReactNode => <Svg d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />;
 export const Minus = (): ReactNode => <Svg d="M5 12h14" />;
 /** A circled "i", for a button that explains a screen. */
+/** A tick, for a line that says something is as it should be ("Sized for your dinner"). */
+export const Tick = (): ReactNode => <Svg d="M5 12.5l4.5 4.5L19 7.5" />;
 export const Info = (): ReactNode => (
   <Svg d="M12 11v5.5M12 7.6v.1">
     <circle cx="12" cy="12" r="9" />

@@ -71,8 +71,19 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /* A simple per-person limit. Each Cloudflare server keeps its own count, so this is a brake on runaway or
    abusive use by a signed-in person, not an exact quota. Searching for people (social.ts) has a tighter one of its
    own, so nobody can page through everyone quickly, and so does sending your weekly card (social.ts, stage 2). */
-// pic: profile pictures, one a person in each list drawn (pics.ts), so roomier than other reads.
-const LIMITS = { read: 60, write: 120, del: 5, test: 5, search: 30, card: 20, pic: 300, comment: 20 } as const;
+// pic: profile pictures, one a person in each list drawn (pics.ts), so roomier than other reads. recipes: recipe
+// searches and pages (recipes.ts), one search for each change of a filter.
+const LIMITS = {
+  read: 60,
+  write: 120,
+  del: 5,
+  test: 5,
+  search: 30,
+  card: 20,
+  pic: 300,
+  comment: 20,
+  recipes: 120,
+} as const;
 const hits = new Map<string, { n: number; until: number }>();
 export function overLimit(user: string, kind: keyof typeof LIMITS, now = Date.now()): boolean {
   const k = `${kind}:${user}`,

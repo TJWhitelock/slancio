@@ -1,0 +1,222 @@
+// The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2): Meal; Ready in; at least or at
+// most of each nutrient for your portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); the
+// three Meal preferences switches; and diet and allergies, shown, always on and not switchable here. Nothing applies
+// until "Show N", which says how many recipes it will show; Cancel leaves everything as it was. Clear takes the
+// filters off (the meal stays: the figures are for your portion of it).
+import { type ReactNode, useEffect, useState } from 'react';
+import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
+import { type FoodSwitches, mealsOffered, type NutrientFilter } from '../../../shared/recipes/rules.ts';
+import { FILTER_WORDS, LIST_WORDS, MEAL_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
+import * as A from '../../lib/actions.ts';
+import { switchesNow, timesNow } from '../../lib/foodprefs.ts';
+import {
+  aimNow,
+  FILTER_NUTRIENTS,
+  type FilterNutrient,
+  type ListFilters,
+  listFilters,
+  listQuery,
+  noFilters,
+  READY_CHOICES,
+  type ReadyIn,
+  searchBody,
+  searchRecipes,
+  setListFilters,
+} from '../../lib/recipes.ts';
+import { closeSheet } from '../../lib/ui.ts';
+import { dietAlways, nutrientText } from '../../views/Recipes.tsx';
+import { Switch } from '../../views/settings/parts.tsx';
+import { RadioGrid, RowBtn } from '../ui.tsx';
+import { SheetPage, Step } from './frame.tsx';
+
+const cap = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+type Mode = 'any' | 'least' | 'most';
+
+/** One nutrient's step: Any, At least or At most, and the figure. */
+function NutrientStep(p: {
+  k: FilterNutrient;
+  f: NutrientFilter | undefined;
+  set: (f: NutrientFilter | null) => void;
+}) {
+  const [mode, setMode] = useState<Mode>(p.f ? (p.f.atLeast !== undefined ? 'least' : 'most') : 'any'),
+    [text, setText] = useState(p.f ? String(p.f.atLeast ?? p.f.atMost ?? '') : ''),
+    unit = p.k === 'kcal' ? 'kcal' : 'g',
+    places = p.k === 'kcal' ? 0 : p.k === 'salt' ? 2 : 1;
+  const apply = (m: Mode, t: string): void => {
+    const v = Number(t.replace(',', '.'));
+    if (m === 'any') p.set(null);
+    else if (t.trim() && Number.isFinite(v) && v >= 0 && v <= (p.k === 'kcal' ? 5000 : 500)) {
+      const r = Math.round(v * 10 ** places) / 10 ** places;
+      p.set(m === 'least' ? { key: p.k, atLeast: r } : { key: p.k, atMost: r });
+    }
+  };
+  return (
+    <>
+      <RadioGrid
+        className="seg tap"
+        label={NUTRIENT_WORDS[p.k]}
+        items={[
+          { v: 'any', l: LIST_WORDS.any },
+          { v: 'least', l: FILTER_WORDS.atLeast },
+          { v: 'most', l: FILTER_WORDS.atMost },
+        ]}
+        value={mode}
+        onPick={(m) => {
+          setMode(m);
+          apply(m, text);
+        }}
+      />
+      {mode === 'any' ? null : (
+        <label className="f">
+          <span>
+            {mode === 'least' ? FILTER_WORDS.atLeast : FILTER_WORDS.atMost} ({unit})
+          </span>
+          <input
+            type="text"
+            inputMode={places ? 'decimal' : 'numeric'}
+            autoComplete="off"
+            maxLength={7}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              apply(mode, e.target.value);
+            }}
+          />
+        </label>
+      )}
+    </>
+  );
+}
+
+export function RecipeFiltersSheet(): ReactNode {
+  const [d, setD] = useState<ListFilters>(() => listFilters()),
+    [sw, setSw] = useState<FoodSwitches>(() => switchesNow()),
+    [step, setStep] = useState<FilterNutrient | null>(null),
+    [n, setN] = useState<number | null>(null);
+  const offered = mealsOffered(timesNow(), sw),
+    meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
+    draft = { ...d, meal },
+    key = JSON.stringify(searchBody(draft, listQuery(), sw));
+  // How many it will show, asked again a moment after each change.
+  useEffect(() => {
+    const stop = new AbortController();
+    setN(null);
+    const t = setTimeout(async () => {
+      const r = await searchRecipes(JSON.parse(key), stop.signal);
+      if (!stop.signal.aborted && r.k === 'ok') setN(r.a.matched);
+    }, 200);
+    return () => {
+      clearTimeout(t);
+      stop.abort();
+    };
+  }, [key]);
+  const nf = (k: FilterNutrient): NutrientFilter | undefined => d.nutrients.find((x) => x.key === k);
+  const setNutrient = (k: FilterNutrient, f: NutrientFilter | null): void =>
+    setD((x) => ({ ...x, nutrients: [...x.nutrients.filter((y) => y.key !== k), ...(f ? [f] : [])] }));
+  const show = (): void => {
+    setListFilters(draft);
+    for (const k of FOOD_SWITCHES) if (sw[k] !== switchesNow()[k]) A.setFoodSwitch(k, sw[k]);
+    closeSheet();
+  };
+  const asWritten = aimNow(meal).by === 'none';
+  return (
+    <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(noFilters(meal)) }}>
+      <h3>{FILTER_WORDS.meal}</h3>
+      <div className="rcsegbox">
+        <RadioGrid
+          className="seg tap"
+          label={FILTER_WORDS.meal}
+          items={offered.map((m) => ({ v: m, l: cap(MEAL_WORDS[m]) }))}
+          value={meal}
+          onPick={(m) => setD((x) => ({ ...x, meal: m }))}
+        />
+      </div>
+      <h3>{FILTER_WORDS.readyIn}</h3>
+      <div className="rcsegbox">
+        <RadioGrid
+          className="seg tap"
+          label={FILTER_WORDS.readyIn}
+          items={[...READY_CHOICES.map((m) => ({ v: m as number, l: `${m} min` })), { v: 0, l: LIST_WORDS.any }]}
+          value={d.readyIn ?? 0}
+          onPick={(v) => setD((x) => ({ ...x, readyIn: v ? (v as ReadyIn) : null }))}
+        />
+      </div>
+      <h3>{asWritten ? LIST_WORDS.forAsWritten : LIST_WORDS.forPortion(MEAL_WORDS[meal])}</h3>
+      <div className="list">
+        {FILTER_NUTRIENTS.map((k) => {
+          const f = nf(k);
+          return (
+            <RowBtn
+              key={k}
+              title={NUTRIENT_WORDS[k]}
+              value={f ? nutrientText(f, false).slice(NUTRIENT_WORDS[k].length + 1) : LIST_WORDS.any}
+              className={f ? 'rcon' : undefined}
+              chevron
+              opener={`rf-${k}`}
+              onClick={() => setStep(k)}
+            />
+          );
+        })}
+      </div>
+      {FILTER_NUTRIENTS.map((k) => (
+        <Step key={k} open={step === k} title={NUTRIENT_WORDS[k]} onBack={() => setStep(null)}>
+          <NutrientStep k={k} f={nf(k)} set={(f) => setNutrient(k, f)} />
+        </Step>
+      ))}
+      <h3>{FILTER_WORDS.equipment}</h3>
+      <div className="chips tap">
+        {(['microwave-only', 'no-cook'] as const).map((e) => (
+          <button
+            type="button"
+            key={e}
+            className={`chip${d.equipment === e ? ' on' : ''}`}
+            aria-pressed={d.equipment === e}
+            onClick={() => setD((x) => ({ ...x, equipment: x.equipment === e ? null : e }))}
+          >
+            {e === 'no-cook' ? FILTER_WORDS.noCook : FILTER_WORDS.microwaveOnly}
+          </button>
+        ))}
+      </div>
+      <small>{FILTER_WORDS.kettleNote}</small>
+      <h3>{FILTER_WORDS.keeps}</h3>
+      <div className="chips tap">
+        {(['freezes', 'packed-lunch'] as const).map((k) => (
+          <button
+            type="button"
+            key={k}
+            className={`chip${d.keeps.includes(k) ? ' on' : ''}`}
+            aria-pressed={d.keeps.includes(k)}
+            onClick={() =>
+              setD((x) => ({ ...x, keeps: x.keeps.includes(k) ? x.keeps.filter((y) => y !== k) : [...x.keeps, k] }))
+            }
+          >
+            {k === 'freezes' ? FILTER_WORDS.freezes : FILTER_WORDS.packedLunch}
+          </button>
+        ))}
+      </div>
+      <div className="list">
+        {FOOD_SWITCHES.map((k) => (
+          <Switch
+            key={k}
+            id={`rf-${k}`}
+            title={SWITCH_WORDS[k].label}
+            sub={SWITCH_WORDS[k].detail}
+            on={sw[k]}
+            flip={() => setSw((x) => ({ ...x, [k]: !x[k] }))}
+          />
+        ))}
+      </div>
+      <div className="callout">
+        <p>
+          <b>{LIST_WORDS.always}</b>
+        </p>
+        <p>{dietAlways()}</p>
+      </div>
+      <div className="rcshow">
+        <button type="button" className="btn" onClick={show}>
+          {n === null ? 'Show' : LIST_WORDS.show(n)}
+        </button>
+      </div>
+    </SheetPage>
+  );
+}

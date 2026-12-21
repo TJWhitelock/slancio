@@ -1,6 +1,7 @@
 // Today's schedule as a timeline: a time column, a tick (or a dot for notes), the title with a line under it, and the
 // row's "···" menu. Done rows stay where they are, ticked and dimmed. On today, a line marks now. Row is also used by
 // the Study tab.
+import { RECIPE_WORDS } from '../../../shared/recipes/words.ts';
 import { macroBy } from '../../lib/macroby.ts';
 import { shownLabel } from '../../lib/hidenumbers.ts';
 import { fmtDist, inDist } from '../../lib/units.ts';
@@ -824,6 +825,8 @@ export function MealRow(p: {
               {logged ? logged.n : when || p.compact ? name : `${name} · not logged${past ? '' : ' yet'}`}
             </span>
             <Meta area="eat" sub={sub} />
+            {/* P5 (21 Dec): on Meal ideas only (nothing new on Today), a recipe added to the day says so. */}
+            {p.compact && !logged && idea?.from === 'recipe' ? <span className="rctag">{RECIPE_WORDS.tag}</span> : null}
           </span>
         </button>
       )}

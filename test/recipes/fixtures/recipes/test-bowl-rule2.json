@@ -1,0 +1,61 @@
+{
+  "format": 2,
+  "serves": 1,
+  "diet": "vegan",
+  "meal": "snack",
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 1,
+  "cook_mins": 3,
+  "storage": "Eat straight away.",
+  "rest": {},
+  "food_safety": [
+    "storage-stated"
+  ],
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "id": "test-bowl-rule2",
+  "code": "t-rule2-01",
+  "name": "Test bowl, the 2% rule stops it shrinking",
+  "ingredients": [
+    {
+      "key": "beans",
+      "cofid": "F-A",
+      "cofid_name": "Food A, cooked",
+      "name": "food A beans",
+      "grams": 130,
+      "unit": {
+        "kind": "grams",
+        "g": 130
+      },
+      "aisle": "cupboard",
+      "shop": "food A beans"
+    },
+    {
+      "key": "spice",
+      "cofid": "F-C",
+      "cofid_name": "Food C, ground spice",
+      "name": "food C spice",
+      "grams": 0.25,
+      "unit": {
+        "kind": "pinch",
+        "g": 0.25
+      },
+      "aisle": "cupboard",
+      "shop": "food C spice"
+    }
+  ],
+  "steps": [
+    "Warm the food A beans with the food C spice in a pan for 3 minutes."
+  ],
+  "step_mins": [
+    4
+  ]
+}

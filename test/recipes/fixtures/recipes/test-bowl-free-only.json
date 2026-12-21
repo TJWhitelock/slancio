@@ -1,0 +1,62 @@
+{
+  "format": 2,
+  "id": "test-bowl-free-only",
+  "code": "t-free-01",
+  "name": "Test bowl, free words and pinches only",
+  "meal": "snack",
+  "diet": "vegetarian",
+  "serves": 1,
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "dish": null,
+  "equipment": [
+    "none"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 2,
+  "cook_mins": 0,
+  "ingredients": [
+    {
+      "key": "herb",
+      "cofid": "F-K",
+      "cofid_name": "Food K, fresh herb",
+      "name": "food K herb",
+      "grams": 20,
+      "unit": {
+        "kind": "free",
+        "text": "a big handful of leaves",
+        "g": 20
+      },
+      "aisle": "veg",
+      "shop": "food K herb"
+    },
+    {
+      "key": "salt",
+      "cofid": "F-J",
+      "cofid_name": "Food J, salt",
+      "name": "food J salt",
+      "grams": 0.5,
+      "unit": {
+        "kind": "pinch",
+        "g": 0.5
+      },
+      "aisle": "cupboard",
+      "shop": "food J salt"
+    }
+  ],
+  "steps": [
+    "Toss {ing:herb} of food K herb with {ing:salt} of food J salt in a bowl."
+  ],
+  "step_mins": [
+    2
+  ],
+  "storage": "Eat straight away.",
+  "rest": {},
+  "food_safety": [
+    "storage-stated"
+  ]
+}

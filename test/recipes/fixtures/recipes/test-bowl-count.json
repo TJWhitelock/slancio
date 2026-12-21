@@ -1,0 +1,67 @@
+{
+  "format": 2,
+  "id": "test-bowl-count",
+  "code": "t-count-01",
+  "name": "Test bowl, a counted anchor",
+  "meal": "dinner",
+  "diet": "meat",
+  "serves": 1,
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 2,
+  "cook_mins": 10,
+  "ingredients": [
+    {
+      "key": "steak",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M steak",
+      "grams": 150,
+      "unit": {
+        "kind": "count",
+        "n": 2,
+        "each_g": 75,
+        "word": "small steak",
+        "plural": "small steaks"
+      },
+      "aisle": "meat",
+      "shop": "food M steak",
+      "role": "anchor"
+    },
+    {
+      "key": "greens",
+      "cofid": "F-H",
+      "cofid_name": "Food H, pepper, raw",
+      "name": "food H greens",
+      "grams": 80,
+      "unit": {
+        "kind": "grams",
+        "g": 80
+      },
+      "aisle": "veg",
+      "shop": "food H greens"
+    }
+  ],
+  "steps": [
+    "Fry the food M steak in a dry pan for 4 minutes on each side.",
+    "Wilt the food H greens in the pan for 1 minute."
+  ],
+  "step_mins": [
+    9,
+    2
+  ],
+  "storage": "Eat straight away.",
+  "rest": {},
+  "food_safety": [
+    "storage-stated"
+  ]
+}

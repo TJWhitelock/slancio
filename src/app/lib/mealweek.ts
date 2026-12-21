@@ -28,6 +28,7 @@ import { cleanDate, cleanId, cleanTime } from '../../shared/model/validate.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../shared/model/prefs.ts';
 import type { Cfg, Day, MealLog, Slot } from '../../shared/model/types.ts';
 import { cleanIdeas, cleanPins, type Pin, type StoredIdeas, type Taste } from '../../shared/model/ideas.ts';
+import { dietAllows } from '../../shared/recipes/rules.ts';
 import { dietNow, dietOn, suggestionsOn } from './diet.ts';
 import { type DayOf, type Done, draft, type Refused, refused } from './planchange.ts';
 import { SLOT_TIME } from './today.ts';
@@ -138,8 +139,13 @@ export interface Idea {
   /** Minutes to make, when known (the ideas library knows; the person's own options don't). */
   mins: number | null;
   taste: Taste | null;
-  /** Where it came from: a pinned favourite, the person's own options, or the ideas library. */
-  from: 'pin' | 'own' | 'library';
+  /** Where it came from: a pinned favourite, the person's own options, the ideas library, or a recipe added to the day
+   *  (P5, 21 Dec: Add to a day). */
+  from: 'pin' | 'own' | 'library' | 'recipe';
+  /** A recipe added to the day: which, its size and portions (the figures above are for one portion of that size). */
+  rec?: RecChoice;
+  /** A recipe's carbs, fat and fibre for one portion, logged with it (null: not known). */
+  mac?: { c: number | null; f: number | null; fi: number | null };
   out?: boolean;
   /** For a pinned favourite with a food the person avoids: says so. */
   note?: string;
@@ -512,31 +518,65 @@ export function ideaFor(
  * favourite is eating out (r5a #3). The RECENT_DAYS days before today are kept too, unchanged, for the repeats rule.
  */
 export interface Choices {
-  v: 3;
+  v: 4;
   days: Record<string, DayChoices>;
+}
+/** A recipe added to a meal (P5, 21 Dec, version 4): its code, the size (in hundredths: 100 is as written) and how many
+ *  portions are cooked. Its page and figures are kept on the phone (recipestore.ts), so it works offline. */
+export interface RecChoice {
+  code: string;
+  pct: number;
+  portions: 1 | 2 | 4;
 }
 export interface DayChoices {
   id?: Partial<Record<Slot, string>>;
   n?: Partial<Record<Slot, number>>;
   out?: Slot[];
   in?: Slot[];
+  rec?: Partial<Record<Slot, RecChoice>>;
 }
+/** What a recipe added to a meal shows as: its idea (figures for one portion of its size), with its diet and
+ *  allergens so a recipe the diet or allergies now leave out is never shown. Null when the phone no longer has it. */
+export type RecipeIdea = Idea & { diet: string; allergens: string[] };
+let recipeIdeaOf: (rec: RecChoice) => RecipeIdea | null = () => null;
+/** The app's store of added recipes (recipestore.ts) says what each one is. */
+export function setRecipeIdeas(f: (rec: RecChoice) => RecipeIdea | null): void {
+  recipeIdeaOf = f;
+}
+const isRec = (v: unknown): v is RecChoice => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.code === 'string' &&
+    o.code.length <= 16 &&
+    cleanId(o.code) === o.code &&
+    typeof o.pct === 'number' &&
+    Number.isInteger(o.pct) &&
+    o.pct >= 50 &&
+    o.pct <= 200 &&
+    (o.portions === 1 || o.portions === 2 || o.portions === 4)
+  );
+};
 /** Days that can be chosen for: today to six days on. */
 const inWindow = (d: string, today: string): boolean => d >= today && d <= addD(today, 6);
 /** Days kept: the RECENT_DAYS before today as well. */
 const kept = (d: string, today: string): boolean => d >= addD(today, -RECENT_DAYS) && d <= addD(today, 6);
 const emptyDay = (x: DayChoices): boolean =>
-  !Object.keys(x.id ?? {}).length && !Object.keys(x.n ?? {}).length && !x.out?.length && !x.in?.length;
+  !Object.keys(x.id ?? {}).length &&
+  !Object.keys(x.n ?? {}).length &&
+  !x.out?.length &&
+  !x.in?.length &&
+  !Object.keys(x.rec ?? {}).length;
 /**
  * Reads the saved choices, keeping the RECENT_DAYS days before today to six days on. Earlier versions (shuffle counts,
  * and eating out in the second) are read too: their counts lead to the same ideas once chooseIdeas stores them. Junk
  * gives none; a newer version gives null (don't save over it).
  */
 export function loadChoices(raw: unknown, today: string): Choices | null {
-  const out: Choices = { v: 3, days: {} };
+  const out: Choices = { v: 4, days: {} };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   const o = raw as { v?: unknown; d?: unknown; n?: unknown; days?: unknown };
-  if (typeof o.v === 'number' && o.v > 3) return null;
+  if (typeof o.v === 'number' && o.v > 4) return null;
   const counts = (v: unknown): Partial<Record<Slot, number>> => {
     const n: Partial<Record<Slot, number>> = {};
     if (v && typeof v === 'object')
@@ -563,16 +603,28 @@ export function loadChoices(raw: unknown, today: string): Choices | null {
     }
     return out;
   }
-  if ((o.v !== 2 && o.v !== 3) || !o.days || typeof o.days !== 'object' || Array.isArray(o.days)) return out;
+  if ((o.v !== 2 && o.v !== 3 && o.v !== 4) || !o.days || typeof o.days !== 'object' || Array.isArray(o.days))
+    return out;
+  const recs = (v: unknown): Partial<Record<Slot, RecChoice>> => {
+    const r: Partial<Record<Slot, RecChoice>> = {};
+    if (o.v === 4 && v && typeof v === 'object')
+      for (const s of SLOTS) {
+        const x = (v as Record<string, unknown>)[s];
+        if (isRec(x)) r[s] = { code: x.code, pct: x.pct, portions: x.portions };
+      }
+    return r;
+  };
   for (const [d, v] of Object.entries(o.days as Record<string, unknown>)) {
     if (!cleanDate(d) || !kept(d, today) || !v || typeof v !== 'object') continue;
     const x = v as Record<string, unknown>,
       day: DayChoices = {};
     const n = counts(x.n),
-      id = o.v === 3 ? ids(x.id) : {},
+      id = o.v !== 2 ? ids(x.id) : {},
       eat = slots(x.out),
-      home = o.v === 3 ? slots(x.in).filter((s) => !eat.includes(s)) : [];
+      home = o.v !== 2 ? slots(x.in).filter((s) => !eat.includes(s)) : [],
+      rec = recs(x.rec);
     if (Object.keys(id).length) day.id = id;
+    if (Object.keys(rec).length) day.rec = rec;
     if (Object.keys(n).length) day.n = n;
     if (eat.length) day.out = eat;
     if (home.length) day.in = home;
@@ -582,7 +634,7 @@ export function loadChoices(raw: unknown, today: string): Choices | null {
 }
 /** The choices with days too old to matter dropped. */
 const fresh = (st: Choices, today: string): Choices => ({
-  v: 3,
+  v: 4,
   days: Object.fromEntries(
     Object.entries(st.days)
       .filter(([d]) => kept(d, today))
@@ -683,6 +735,11 @@ export function nextShuffle(
   const day = (out.days[d] ??= {});
   (day.n ??= {})[slot] = Math.min(999, n);
   if (idea && !idea.out) (day.id ??= {})[slot] = idea.id;
+  // A shuffle moves on from a recipe added to the meal too.
+  if (day.rec?.[slot]) {
+    delete day.rec[slot];
+    if (!Object.keys(day.rec).length) delete day.rec;
+  }
   return out;
 }
 /** "Eating out" for a meal on a date, on or off (today to six days on). Off on a date whose pinned favourite is eating
@@ -714,6 +771,73 @@ export function resetChoices(st: Choices, today: string): Choices {
   return out;
 }
 
+/* ----- recipes added to a day (P5, 21 Dec) ----- */
+/** The recipe added to a meal on a date, as its idea: null when there is none, the phone no longer has it, or the
+ *  day's diet or the allergies now leave it out (then the meal's usual idea shows). */
+export function recipeIdea(cfg: Cfg, prefs: IdeaPrefs, st: Choices | null, d: string, slot: Slot): Idea | null {
+  const rec = st?.days[d]?.rec?.[slot];
+  if (!rec) return null;
+  const r = recipeIdeaOf(rec);
+  if (!r) return null;
+  const { diet, allergens, ...idea } = r;
+  const ok = dietAllows({ diet: diet as never, allergens }, ideaDiet(cfg, prefs, d), withDiet(cfg, prefs, d).allergens);
+  return ok ? { ...idea, from: 'recipe', rec: { ...rec } } : null;
+}
+/** What adding a recipe to a meal on a date would replace, for the sheet to say first: a meal logged already (the log
+ *  is kept, the recipe becomes the idea only), a pinned favourite (for that date only), another recipe, or eating out
+ *  chosen for that date. Null when nothing. */
+export type RecipeConflict =
+  | { k: 'logged'; n: string }
+  | { k: 'pin'; n: string }
+  | { k: 'recipe'; n: string }
+  | { k: 'out' }
+  | null;
+export function recipeConflict(
+  cfg: Cfg,
+  prefs: IdeaPrefs,
+  dayOf: DayOf,
+  st: Choices | null,
+  d: string,
+  slot: Slot,
+): RecipeConflict {
+  const m = dayOf(d)?.meals?.[slot];
+  if (m?.done) return { k: 'logged', n: m.n };
+  const other = recipeIdea(cfg, prefs, st, d, slot);
+  if (other) return { k: 'recipe', n: other.n };
+  if (eatingOut(st, d, slot)) return { k: 'out' };
+  const pin = pinned(cfg, prefs, slot, dow(d), d);
+  if (pin && !(pin.out && eatingIn(st, d, slot))) return { k: 'pin', n: pin.n };
+  return null;
+}
+/** Adds a recipe to a meal on a date (today to six days on; any other date is left as it was): it becomes that meal's
+ *  idea, over a pinned favourite and eating out, for that date only. A meal logged already keeps its log. */
+export function addRecipe(
+  cfg: Cfg,
+  prefs: IdeaPrefs,
+  st: Choices,
+  today: string,
+  d: string,
+  slot: Slot,
+  rec: RecChoice,
+): Choices {
+  const out = fresh(st, today);
+  if (!inWindow(d, today) || !isRec(rec)) return out;
+  const day = (out.days[d] ??= {});
+  if (day.out?.includes(slot)) {
+    day.out = day.out.filter((x) => x !== slot);
+    if (!day.out.length) delete day.out;
+  }
+  if (pinned(cfg, prefs, slot, dow(d), d)?.out && !day.in?.includes(slot)) day.in = [...(day.in ?? []), slot];
+  (day.rec ??= {})[slot] = { code: rec.code, pct: rec.pct, portions: rec.portions };
+  return out;
+}
+/** The recipe codes the choices still use (for the phone's store of recipes to keep). */
+export function recipeCodes(st: Choices | null): Set<string> {
+  const out = new Set<string>();
+  for (const x of Object.values(st?.days ?? {})) for (const r of Object.values(x.rec ?? {})) if (r) out.add(r.code);
+  return out;
+}
+
 /* ----- what a meal row shows ----- */
 /** A meal on a day: what was logged (a ticked meal from before counts, as do typed ones); else, with meal suggestions
  *  switched off that day (Phase L6), nothing (`quiet`: show only "not logged", no idea and no "nothing fits"); else
@@ -731,6 +855,8 @@ export function mealRow(
   if (m?.done) return { logged: { ...m }, idea: null };
   if (!suggestionsOn(cfg, d)) return { logged: null, idea: null, quiet: true };
   if (isOut(cfg, prefs, st, d, slot)) return { logged: null, idea: OUT_IDEA };
+  const recipe = recipeIdea(cfg, prefs, st, d, slot);
+  if (recipe) return { logged: null, idea: recipe };
   const id = st?.days[d]?.id?.[slot],
     chosen = id ? ideaById(cfg, prefs, slot, d, id) : null;
   if (chosen) return { logged: null, idea: chosen };
@@ -947,7 +1073,14 @@ export function logIdea(
 ): ReturnType<typeof logAte> {
   if (idea.label) return logAte(cfg, dayOf, d, { n: idea.n, slot }, opts);
   if (!idea.out) {
-    const r = logAte(cfg, dayOf, d, { n: idea.n, kcal: idea.kcal, p: idea.p, slot }, opts),
+    const mac = idea.mac
+      ? {
+          ...(idea.mac.c !== null ? { c: idea.mac.c } : {}),
+          ...(idea.mac.f !== null ? { f: idea.mac.f } : {}),
+          ...(idea.mac.fi !== null ? { fi: idea.mac.fi } : {}),
+        }
+      : {};
+    const r = logAte(cfg, dayOf, d, { n: idea.n, kcal: idea.kcal, p: idea.p, slot, ...mac }, opts),
       m = r.ok ? r.days[d]?.meals?.[slot] : undefined;
     // Its calories aren't known (L6 r1 #4): marked, so the day's calories say they are short, never silently 0.
     if (m && idea.noKcal) m.nokcal = true;

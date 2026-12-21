@@ -2,7 +2,11 @@
 // budget, time, foods to leave out, allergies) and the new ones: quick on weekdays, protein-focused, breakfast style,
 // and pinned favourites (a meal on chosen weekdays, in place of the old meal for each day). Each change saves at once
 // and the ideas from today follow it; nothing is ever logged from here.
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import { EATING_TIMES, FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
+import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
+import { switchesNow, timesNow } from '../../lib/foodprefs.ts';
+import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
 import { addD, dayName, today, wkStart } from '../../../shared/model/dates.ts';
 import { SLOTN } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
@@ -81,6 +85,10 @@ const pinFocus = (pins: readonly Pin[], i: number): { now: string; undo: string 
 };
 
 export function MealPrefs(): ReactNode {
+  useEffect(() => {
+    void loadRecipeStatus();
+  }, []);
+  const sw = switchesNow();
   const { prefs, readOnly } = loadIdeaPrefs(cfg()),
     flags = pinFlags(cfg(), prefs),
     set = (x: Partial<IdeaPrefs>, msg?: string): void => A.saveIdeaPrefs({ ...prefs, ...x }, msg);
@@ -174,16 +182,53 @@ export function MealPrefs(): ReactNode {
           flip={() => set({ protein: !prefs.protein })}
         />
       </Group>
+      {/* Recipes (21 Dec): how many times a day, and the three switches, once an import is live. No reason is asked. */}
+      {recipeStatus() ? (
+        <>
+          <section className="card" aria-labelledby="mp-times-h">
+            <h2 id="mp-times-h">{LIST_WORDS.times}</h2>
+            <RadioGrid
+              className="seg tap"
+              label={LIST_WORDS.times}
+              items={EATING_TIMES.map((t) => ({ v: t, l: `${t} times` }))}
+              value={timesNow()}
+              onPick={(t) => A.setEatingTimes(t)}
+            />
+            <small>{LIST_WORDS.timesNote}</small>
+          </section>
+          <Group id="mp-recipes" title={LIST_WORDS.title}>
+            {FOOD_SWITCHES.map((k) => (
+              <Switch
+                key={k}
+                id={`mp-${k}`}
+                title={SWITCH_WORDS[k].label}
+                sub={SWITCH_WORDS[k].detail}
+                on={sw[k]}
+                flip={() => A.setFoodSwitch(k, !sw[k])}
+              />
+            ))}
+          </Group>
+        </>
+      ) : null}
       <section className="card">
         <h2>Breakfast</h2>
-        <RadioGrid label="Breakfast" items={BREAKFAST} value={prefs.breakfast} onPick={(v) => set({ breakfast: v })} />
+        <div className="segfit">
+          <RadioGrid
+            label="Breakfast"
+            items={BREAKFAST}
+            value={prefs.breakfast}
+            onPick={(v) => set({ breakfast: v })}
+          />
+        </div>
       </section>
       <section className="card">
         <h2>What suits you</h2>
         <h3>Your diet</h3>
         <DietPicker />
         <h3>Budget</h3>
-        <RadioGrid label="Budget" items={BUDGETS} value={prefs.budget} onPick={(v) => set({ budget: v })} />
+        <div className="segfit">
+          <RadioGrid label="Budget" items={BUDGETS} value={prefs.budget} onPick={(v) => set({ budget: v })} />
+        </div>
         <h3>Time to cook</h3>
         <Choices label="Time to cook" items={TIMES} value={prefs.time} onPick={(v) => set({ time: v })} />
         <SaveOnLeave

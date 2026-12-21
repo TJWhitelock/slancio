@@ -1,5 +1,6 @@
 // Builds a new person's plan from the answers in the setup screens.
 // Workouts and meal ideas start from the general starter plan, and everything can be edited later.
+import { MODERATE_G_PER_KG } from '../../shared/model/foodprefs.ts';
 import { kcalFloor } from './kcalfloor.ts';
 import { addD, diffD, earlier, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
 import type { WorkHours } from '../../shared/model/work.ts';
@@ -334,6 +335,8 @@ export interface BodyIn {
    *  "no loss target" (Lose fat is not offered, and nothing goes under 1,400 / 1,900 plus what is added). */
   extra?: number;
   hold?: boolean;
+  /** Moderate protein is on (Meal preferences, 21 Dec): protein at 0.8 g per kg. */
+  moderate?: boolean;
 }
 export interface Suggested {
   bmr: number;
@@ -429,7 +432,7 @@ export function suggestTargets(b: BodyIn): Suggested | null {
     least = b.aim === 'lose' ? Math.max(up50(bmr), up50(tdee - 600), floor, stop) : Math.max(up50(bmr), stop),
     kcal = Math.max(r50(tdee * x), least);
   const refKg = proteinKg(b.weight, b.height),
-    perKg = proteinPerKg(b.aim, !!b.lifts, b.age),
+    perKg = b.moderate ? MODERATE_G_PER_KG : proteinPerKg(b.aim, !!b.lifts, b.age),
     protein = r5(refKg * perKg),
     fat = r5((kcal * 0.3) / 9);
   const carbs = Math.max(0, r5((kcal - protein * 4 - fat * 9) / 4));
@@ -451,18 +454,20 @@ export function suggestTargets(b: BodyIn): Suggested | null {
   };
 }
 /** Why protein is what it is, in a few words. */
-export function proteinWhy(r: Suggested, b: Pick<BodyIn, 'aim' | 'lifts' | 'age' | 'weight'>): string {
+export function proteinWhy(r: Suggested, b: Pick<BodyIn, 'aim' | 'lifts' | 'age' | 'weight' | 'moderate'>): string {
   const per = `${r.perKg} g per kg`,
     of = r.refKg !== b.weight ? ` of ${r.refKg} kg, a healthy weight for your height` : '';
-  const why = b.lifts
-    ? b.aim === 'lose'
-      ? 'because you lift while losing fat'
-      : 'because you lift'
-    : b.aim === 'lose'
-      ? 'to keep muscle while losing fat'
-      : b.age >= 65
-        ? 'as you’re 65 or over'
-        : 'a general amount';
+  const why = b.moderate
+    ? 'as Moderate protein is on'
+    : b.lifts
+      ? b.aim === 'lose'
+        ? 'because you lift while losing fat'
+        : 'because you lift'
+      : b.aim === 'lose'
+        ? 'to keep muscle while losing fat'
+        : b.age >= 65
+          ? 'as you’re 65 or over'
+          : 'a general amount';
   return `${per}${of}, ${why}`;
 }
 /** The likely change a week, in words. */

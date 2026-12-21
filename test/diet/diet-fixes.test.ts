@@ -256,6 +256,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'homeKit',
       'homeDbMax',
       'physio',
+      'foodPrefs',
       'meal.has',
       'exercise.rest',
       'block.p',
@@ -314,6 +315,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'homeKit',
       'homeDbMax',
       'physio',
+      'foodPrefs',
     ]);
     const huge = { ...s, settings: { ...s.settings, mealTimes: { v: 2, x: 'y'.repeat(MAX_CARRY_BYTES) } } };
     expect(

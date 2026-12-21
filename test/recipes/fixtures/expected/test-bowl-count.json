@@ -1,0 +1,417 @@
+{
+  "recipe": "test-bowl-count",
+  "floor_g": 30,
+  "sizes": {
+    "floor_g": 30,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 204,
+        "protein": 33.8,
+        "salt_most_cg": 23,
+        "amounts": [
+          {
+            "key": "steak",
+            "amount": 2,
+            "base": "item",
+            "grams": 150,
+            "measure": "2 small steaks"
+          },
+          {
+            "key": "greens",
+            "amount": 8000,
+            "base": "cg",
+            "grams": 80,
+            "measure": "80 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 204,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 33.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 5.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 4.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 1.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.23,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 125,
+        "authored": false,
+        "kcal": 300,
+        "protein": 50.5,
+        "salt_most_cg": 35,
+        "amounts": [
+          {
+            "key": "steak",
+            "amount": 3,
+            "base": "item",
+            "grams": 225,
+            "measure": "3 small steaks"
+          },
+          {
+            "key": "greens",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 300,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 50.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 8.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 6.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 2.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.35,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 0,
+    "limits": {
+      "up": "max",
+      "down": "min"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "close",
+        "kcal": 198,
+        "protein": 33.6,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 80,
+        "result": "close",
+        "kcal": 200,
+        "protein": 33.7,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 85,
+        "result": "close",
+        "kcal": 201,
+        "protein": 33.7,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 90,
+        "result": "same",
+        "same_as": 85
+      },
+      {
+        "pct": 95,
+        "result": "close",
+        "kcal": 203,
+        "protein": 33.8,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 204,
+        "protein": 33.8,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 206,
+        "protein": 33.9,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 110,
+        "result": "close",
+        "kcal": 207,
+        "protein": 33.9,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 115,
+        "result": "same",
+        "same_as": 110
+      },
+      {
+        "pct": 120,
+        "result": "close",
+        "kcal": 209,
+        "protein": 34.0,
+        "salt_most_cg": 23
+      },
+      {
+        "pct": 125,
+        "result": "kept",
+        "kcal": 300,
+        "protein": 50.5,
+        "salt_most_cg": 35
+      },
+      {
+        "pct": 130,
+        "result": "same",
+        "same_as": 125
+      },
+      {
+        "pct": 135,
+        "result": "close",
+        "kcal": 303,
+        "protein": 50.6,
+        "salt_most_cg": 35
+      },
+      {
+        "pct": 140,
+        "result": "same",
+        "same_as": 135
+      },
+      {
+        "pct": 145,
+        "result": "close",
+        "kcal": 306,
+        "protein": 50.7,
+        "salt_most_cg": 35
+      },
+      {
+        "pct": 150,
+        "result": "same",
+        "same_as": 145
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "2 small steaks",
+          "grams": 150
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "80 g",
+          "grams": 80
+        }
+      ],
+      "steps": [
+        "Fry the food M steak in a dry pan for 4 minutes on each side.",
+        "Wilt the food H greens in the pan for 1 minute."
+      ],
+      "rest": []
+    },
+    "smallest": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "2 small steaks",
+          "grams": 150
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "80 g",
+          "grams": 80
+        }
+      ],
+      "steps": [
+        "Fry the food M steak in a dry pan for 4 minutes on each side.",
+        "Wilt the food H greens in the pan for 1 minute."
+      ],
+      "rest": []
+    },
+    "largest": {
+      "pct": 125,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "3 small steaks",
+          "grams": 225
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "100 g",
+          "grams": 100
+        }
+      ],
+      "steps": [
+        "Fry the food M steak in a dry pan for 4 minutes on each side.",
+        "Wilt the food H greens in the pan for 1 minute."
+      ],
+      "rest": []
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "4 small steaks",
+          "grams": 300
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "160 g",
+          "grams": 160
+        }
+      ],
+      "steps": [
+        "Fry the food M steak in a dry pan for 4 minutes on each side.",
+        "Wilt the food H greens in the pan for 1 minute."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "8 small steaks",
+          "grams": 600
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "320 g",
+          "grams": 320
+        }
+      ],
+      "steps": [
+        "Fry the food M steak in a dry pan for 4 minutes on each side.",
+        "Wilt the food H greens in the pan for 1 minute."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Fry the food M steak in a dry pan for 4 minutes on each side.",
+      "Wilt the food H greens in the pan for 1 minute."
+    ],
+    [
+      "Fry the food M steak in a dry pan for 4 minutes on each side.",
+      "Wilt the food H greens in the pan for 1 minute."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 150,
+      "pct": 100,
+      "kcal": 204,
+      "reason": "down:min"
+    },
+    {
+      "by": "kcal",
+      "aim": 250,
+      "pct": 100,
+      "kcal": 204,
+      "reason": "closest"
+    },
+    {
+      "by": "kcal",
+      "aim": 300,
+      "pct": 125,
+      "kcal": 300,
+      "reason": "sized"
+    },
+    {
+      "by": "kcal",
+      "aim": 400,
+      "pct": 125,
+      "kcal": 300,
+      "reason": "up:max"
+    },
+    {
+      "by": "protein",
+      "aim": 50,
+      "pct": 125,
+      "kcal": 300,
+      "reason": "sized"
+    }
+  ],
+  "tokens": []
+}

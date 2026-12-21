@@ -1,0 +1,210 @@
+[
+ {
+  "code": "F-A",
+  "name": "Food A, cooked",
+  "group": "DB",
+  "per_100g": {
+   "kcal": "100",
+   "protein": "10",
+   "fat": "1",
+   "saturates": "0.1",
+   "carbohydrate": "15",
+   "sugars": "1",
+   "fibre": "5",
+   "fibre_nsp": "4",
+   "sodium_mg": "10"
+  }
+ },
+ {
+  "code": "F-B",
+  "name": "Food B, oil",
+  "group": "OC",
+  "per_100g": {
+   "kcal": "899",
+   "protein": "Tr",
+   "fat": "99.9",
+   "saturates": "14",
+   "carbohydrate": "0",
+   "sugars": "0",
+   "fibre": "0",
+   "fibre_nsp": "0",
+   "sodium_mg": "Tr"
+  }
+ },
+ {
+  "code": "F-C",
+  "name": "Food C, ground spice",
+  "group": "H",
+  "per_100g": {
+   "kcal": "N",
+   "protein": "10",
+   "fat": "5",
+   "saturates": "1",
+   "carbohydrate": "N",
+   "sugars": "1",
+   "fibre": null,
+   "fibre_nsp": "N",
+   "sodium_mg": "20"
+  }
+ },
+ {
+  "code": "F-D",
+  "name": "Food D, salty sauce",
+  "group": "WC",
+  "per_100g": {
+   "kcal": "60",
+   "protein": "2",
+   "fat": "1",
+   "saturates": "0.2",
+   "carbohydrate": "10",
+   "sugars": "5",
+   "fibre": "0.5",
+   "fibre_nsp": "0.5",
+   "sodium_mg": "2000"
+  }
+ },
+ {
+  "code": "F-E",
+  "name": "Food E, eggs, raw",
+  "group": "CA",
+  "per_100g": {
+   "kcal": "140",
+   "protein": "13",
+   "fat": "10",
+   "saturates": "3",
+   "carbohydrate": "0",
+   "sugars": "0",
+   "fibre": "0",
+   "fibre_nsp": "0",
+   "sodium_mg": "140"
+  }
+ },
+ {
+  "code": "F-F",
+  "name": "Food F, grain, boiled",
+  "group": "AC",
+  "per_100g": {
+   "kcal": "130",
+   "protein": "3",
+   "fat": "0.3",
+   "saturates": "0.1",
+   "carbohydrate": "29",
+   "sugars": "0",
+   "fibre": "0.4",
+   "fibre_nsp": "0.3",
+   "sodium_mg": "2"
+  }
+ },
+ {
+  "code": "F-G",
+  "name": "Food G, tinned beans, drained",
+  "group": "DB",
+  "per_100g": {
+   "kcal": "120",
+   "protein": "8",
+   "fat": "1",
+   "saturates": "0.1",
+   "carbohydrate": "18",
+   "sugars": "1",
+   "fibre": "6",
+   "fibre_nsp": "5",
+   "sodium_mg": "200"
+  }
+ },
+ {
+  "code": "F-H",
+  "name": "Food H, pepper, raw",
+  "group": "DG",
+  "per_100g": {
+   "kcal": "30",
+   "protein": "1",
+   "fat": "0.4",
+   "saturates": "0.1",
+   "carbohydrate": "6",
+   "sugars": "5",
+   "fibre": "2",
+   "fibre_nsp": "1.6",
+   "sodium_mg": "3"
+  }
+ },
+ {
+  "code": "F-I",
+  "name": "Food I, milk",
+  "group": "BA",
+  "per_100g": {
+   "kcal": "50",
+   "protein": "3.5",
+   "fat": "1.7",
+   "saturates": "1.1",
+   "carbohydrate": "5",
+   "sugars": "5",
+   "fibre": "0",
+   "fibre_nsp": "0",
+   "sodium_mg": "40"
+  }
+ },
+ {
+  "code": "F-J",
+  "name": "Food J, salt",
+  "group": "WY",
+  "per_100g": {
+   "kcal": "0",
+   "protein": "0",
+   "fat": "0",
+   "saturates": "0",
+   "carbohydrate": "0",
+   "sugars": "0",
+   "fibre": "0",
+   "fibre_nsp": "0",
+   "sodium_mg": "39300"
+  }
+ },
+ {
+  "code": "F-K",
+  "name": "Food K, fresh herb",
+  "group": "H",
+  "per_100g": {
+   "kcal": "40",
+   "protein": "3",
+   "fat": "0.8",
+   "saturates": "N",
+   "carbohydrate": "5",
+   "sugars": "1",
+   "fibre": "4",
+   "fibre_nsp": "3",
+   "sodium_mg": "30"
+  }
+ },
+ {
+  "code": "F-L",
+  "name": "Food L, spice, sodium not measured",
+  "group": "H",
+  "per_100g": {
+   "kcal": "300",
+   "protein": "12",
+   "fat": "10",
+   "saturates": "1",
+   "carbohydrate": "40",
+   "sugars": "3",
+   "fibre": "20",
+   "fibre_nsp": "15",
+   "sodium_mg": "N"
+  }
+ },
+ {
+  "code": "F-M",
+  "name": "Food M, lean meat, raw",
+  "group": "MAA",
+  "per_100g": {
+   "kcal": "120",
+   "protein": "22",
+   "fat": "3.5",
+   "saturates": "1.4",
+   "carbohydrate": "0",
+   "sugars": "0",
+   "fibre": "0",
+   "fibre_nsp": "0",
+   "sodium_mg": "60"
+  }
+ }
+]

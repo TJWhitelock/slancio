@@ -1,0 +1,116 @@
+{
+  "format": 2,
+  "id": "test-bowl-packs",
+  "code": "t-packs-01",
+  "name": "Test bowl, pack notes on weighed and spooned amounts",
+  "meal": "dinner",
+  "diet": "meat",
+  "serves": 1,
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 5,
+  "cook_mins": 15,
+  "ingredients": [
+    {
+      "key": "meat",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M meat",
+      "grams": 120,
+      "unit": {
+        "kind": "grams",
+        "g": 120
+      },
+      "aisle": "meat",
+      "shop": "food M meat",
+      "role": "anchor"
+    },
+    {
+      "key": "grain",
+      "cofid": "F-F",
+      "cofid_name": "Food F, grain, boiled",
+      "name": "food F grain",
+      "grams": 150,
+      "unit": {
+        "kind": "grams",
+        "g": 150,
+        "note": "from a 250 g pack"
+      },
+      "aisle": "cupboard",
+      "shop": "food F grain"
+    },
+    {
+      "key": "sauce",
+      "cofid": "F-A",
+      "cofid_name": "Food A, cooked",
+      "name": "food A sauce",
+      "grams": 100,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tbsp",
+        "n": 6,
+        "g": 100,
+        "note": "from a 400 g tin"
+      },
+      "aisle": "cupboard",
+      "shop": "food A sauce"
+    },
+    {
+      "key": "milk",
+      "cofid": "F-I",
+      "cofid_name": "Food I, milk",
+      "name": "food I milk",
+      "grams": 45,
+      "unit": {
+        "kind": "spoon",
+        "spoon": "tbsp",
+        "n": 3,
+        "g_per_tbsp": 15,
+        "note": "from a 400 ml tin"
+      },
+      "aisle": "cupboard",
+      "shop": "food I milk"
+    },
+    {
+      "key": "beans",
+      "cofid": "F-G",
+      "cofid_name": "Food G, tinned beans, drained",
+      "name": "food G beans",
+      "grams": 100,
+      "unit": {
+        "kind": "grams",
+        "g": 100,
+        "note": "drained, from a 160 g tin"
+      },
+      "aisle": "cupboard",
+      "shop": "food G beans"
+    }
+  ],
+  "steps": [
+    "Brown {ing:meat} of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+    "Add {ing:sauce} of the food A sauce, {ing:milk} of the food I milk, the food G beans and {ing:grain} of food F grain and simmer for 5 minutes."
+  ],
+  "step_mins": [
+    5,
+    10
+  ],
+  "storage": "Eat straight away.",
+  "rest": {
+    "grain": "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+    "sauce": "Put the rest of the food A sauce in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+    "milk": "Put the rest of the food I milk in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+    "beans": "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+  },
+  "food_safety": [
+    "storage-stated"
+  ]
+}

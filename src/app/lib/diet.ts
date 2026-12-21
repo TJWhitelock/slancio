@@ -6,6 +6,8 @@
 // - "Meal suggestions" is settings.show.mealIdeas, on unless false, and dated with the other rows shown. Off: no meal
 //   ideas anywhere (meal rows show only what was logged), so Diet is logging only.
 // - Protein guidance only proposes (shared/model/nutrition.ts); nothing here changes a target.
+import { moderateOn } from './foodprefs.ts';
+import { MODERATE_G_PER_KG } from '../../shared/model/foodprefs.ts';
 import { cleanDiet, type Diet, legacyDiet } from '../../shared/model/diet.ts';
 import { historyOf, versionOn } from '../../shared/model/history.ts';
 import { NUTRIENTS, type Nutrient, OILY_FISH_LINE, planKind, proteinSuggestion } from '../../shared/model/nutrition.ts';
@@ -63,7 +65,8 @@ export const answersNow = (cfg: Cfg) => ({ ...cleanPrefs(cfg.settings.mealPrefs)
 export function proteinGuide(cfg: Cfg, weightKg: number, cardioSessions = exerciseOf(cfg).plan?.cardio?.perWeek ?? 0) {
   const s = cfg.settings,
     kind = planKind(s.track.train, s.lifts, cardioSessions);
-  return proteinSuggestion(weightKg, kind, s.protein);
+  // Moderate protein (Meal preferences, 21 Dec): 0.8 g per kg, whatever the plan.
+  return proteinSuggestion(weightKg, kind, s.protein, moderateOn() ? MODERATE_G_PER_KG : undefined);
 }
 /** The nutrients worth watching on the diet now, and the oily fish line where fish is eaten. */
 export function nutrientsFor(diet: Diet): { list: readonly Nutrient[]; fishLine: string | null } {

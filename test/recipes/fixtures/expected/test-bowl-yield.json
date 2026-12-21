@@ -1,0 +1,1088 @@
+{
+  "recipe": "test-bowl-yield",
+  "floor_g": 20,
+  "sizes": {
+    "floor_g": 20,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 75,
+        "authored": false,
+        "kcal": 216,
+        "protein": 24.3,
+        "salt_most_cg": 57,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 7500,
+            "base": "cg",
+            "grams": 75,
+            "measure": "75 g"
+          },
+          {
+            "key": "beans",
+            "amount": 9000,
+            "base": "cg",
+            "grams": 90,
+            "measure": "90 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 6000,
+            "base": "cg",
+            "grams": 60,
+            "measure": "60 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 216,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 24.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 3.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 19.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 6.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.57,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 80,
+        "authored": false,
+        "kcal": 230,
+        "protein": 25.9,
+        "salt_most_cg": 60,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 8000,
+            "base": "cg",
+            "grams": 80,
+            "measure": "80 g"
+          },
+          {
+            "key": "beans",
+            "amount": 9500,
+            "base": "cg",
+            "grams": 95,
+            "measure": "95 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 6500,
+            "base": "cg",
+            "grams": 65,
+            "measure": "65 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 230,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 4.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 21.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.6,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 85,
+        "authored": false,
+        "kcal": 243,
+        "protein": 27.4,
+        "salt_most_cg": 63,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 8500,
+            "base": "cg",
+            "grams": 85,
+            "measure": "85 g"
+          },
+          {
+            "key": "beans",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 7000,
+            "base": "cg",
+            "grams": 70,
+            "measure": "70 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 243,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 27.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 4.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 22.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.63,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 95,
+        "authored": false,
+        "kcal": 269,
+        "protein": 30.5,
+        "salt_most_cg": 70,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 9500,
+            "base": "cg",
+            "grams": 95,
+            "measure": "95 g"
+          },
+          {
+            "key": "beans",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 7500,
+            "base": "cg",
+            "grams": 75,
+            "measure": "75 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 269,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 30.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 4.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 24.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 8.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.7,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 288,
+        "protein": 32.4,
+        "salt_most_cg": 76,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g"
+          },
+          {
+            "key": "beans",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 8000,
+            "base": "cg",
+            "grams": 80,
+            "measure": "80 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 288,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 32.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 26.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 8.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.76,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 105,
+        "authored": false,
+        "kcal": 314,
+        "protein": 35.5,
+        "salt_most_cg": 82,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g"
+          },
+          {
+            "key": "beans",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 8500,
+            "base": "cg",
+            "grams": 85,
+            "measure": "85 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 314,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 35.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 5.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 28.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 9.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.82,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 115,
+        "authored": false,
+        "kcal": 339,
+        "protein": 38.5,
+        "salt_most_cg": 89,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g"
+          },
+          {
+            "key": "beans",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 9000,
+            "base": "cg",
+            "grams": 90,
+            "measure": "90 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 339,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 38.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 30.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 10.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.89,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 125,
+        "authored": false,
+        "kcal": 366,
+        "protein": 41.6,
+        "salt_most_cg": 95,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g"
+          },
+          {
+            "key": "beans",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 366,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 41.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 33.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 6.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 11.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.95,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 135,
+        "authored": false,
+        "kcal": 393,
+        "protein": 44.7,
+        "salt_most_cg": 102,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g"
+          },
+          {
+            "key": "beans",
+            "amount": 16000,
+            "base": "cg",
+            "grams": 160,
+            "measure": "160 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 393,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 44.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 35.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 7.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 11.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.02,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 145,
+        "authored": false,
+        "kcal": 420,
+        "protein": 47.8,
+        "salt_most_cg": 108,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g"
+          },
+          {
+            "key": "beans",
+            "amount": 17000,
+            "base": "cg",
+            "grams": 170,
+            "measure": "170 g (drained; a 400 g tin gives about 240 g)"
+          },
+          {
+            "key": "pepper",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 420,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 47.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 7.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 37.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 7.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 12.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.08,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 4,
+    "limits": {
+      "up": "max",
+      "down": "min"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "kept",
+        "kcal": 216,
+        "protein": 24.3,
+        "salt_most_cg": 57
+      },
+      {
+        "pct": 80,
+        "result": "kept",
+        "kcal": 230,
+        "protein": 25.9,
+        "salt_most_cg": 60
+      },
+      {
+        "pct": 85,
+        "result": "kept",
+        "kcal": 243,
+        "protein": 27.4,
+        "salt_most_cg": 63
+      },
+      {
+        "pct": 90,
+        "result": "close",
+        "kcal": 261,
+        "protein": 29.3,
+        "salt_most_cg": 69
+      },
+      {
+        "pct": 95,
+        "result": "kept",
+        "kcal": 269,
+        "protein": 30.5,
+        "salt_most_cg": 70
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 288,
+        "protein": 32.4,
+        "salt_most_cg": 76
+      },
+      {
+        "pct": 105,
+        "result": "kept",
+        "kcal": 314,
+        "protein": 35.5,
+        "salt_most_cg": 82
+      },
+      {
+        "pct": 110,
+        "result": "close",
+        "kcal": 315,
+        "protein": 35.5,
+        "salt_most_cg": 82
+      },
+      {
+        "pct": 115,
+        "result": "kept",
+        "kcal": 339,
+        "protein": 38.5,
+        "salt_most_cg": 89
+      },
+      {
+        "pct": 120,
+        "result": "close",
+        "kcal": 341,
+        "protein": 38.6,
+        "salt_most_cg": 89
+      },
+      {
+        "pct": 125,
+        "result": "kept",
+        "kcal": 366,
+        "protein": 41.6,
+        "salt_most_cg": 95
+      },
+      {
+        "pct": 130,
+        "result": "close",
+        "kcal": 378,
+        "protein": 42.4,
+        "salt_most_cg": 100
+      },
+      {
+        "pct": 135,
+        "result": "kept",
+        "kcal": 393,
+        "protein": 44.7,
+        "salt_most_cg": 102
+      },
+      {
+        "pct": 140,
+        "result": "close",
+        "kcal": 405,
+        "protein": 45.5,
+        "salt_most_cg": 107
+      },
+      {
+        "pct": 145,
+        "result": "kept",
+        "kcal": 420,
+        "protein": 47.8,
+        "salt_most_cg": 108
+      },
+      {
+        "pct": 150,
+        "result": "close",
+        "kcal": 432,
+        "protein": 48.6,
+        "salt_most_cg": 113
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "100 g",
+          "grams": 100
+        },
+        {
+          "key": "beans",
+          "name": "food G beans, drained",
+          "measure": "120 g (drained; a 400 g tin gives about 240 g)",
+          "grams": 120
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "80 g",
+          "grams": 80
+        }
+      ],
+      "steps": [
+        "Fry 100 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 80 g of food H pepper, 120 g of food G beans and 1 tbsp of water and stir for 3 minutes, until hot."
+      ],
+      "rest": [
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days."
+      ]
+    },
+    "smallest": {
+      "pct": 75,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "75 g",
+          "grams": 75
+        },
+        {
+          "key": "beans",
+          "name": "food G beans, drained",
+          "measure": "90 g (drained; a 400 g tin gives about 240 g)",
+          "grams": 90
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "60 g",
+          "grams": 60
+        }
+      ],
+      "steps": [
+        "Fry 75 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 60 g of food H pepper, 90 g of food G beans and 2 tsp of water and stir for 3 minutes, until hot."
+      ],
+      "rest": [
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days."
+      ]
+    },
+    "largest": {
+      "pct": 145,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "150 g",
+          "grams": 150
+        },
+        {
+          "key": "beans",
+          "name": "food G beans, drained",
+          "measure": "170 g (drained; a 400 g tin gives about 240 g)",
+          "grams": 170
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "120 g",
+          "grams": 120
+        }
+      ],
+      "steps": [
+        "Fry 150 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 120 g of food H pepper, 170 g of food G beans and 1 1/2 tbsp of water and stir for 3 minutes, until hot."
+      ],
+      "rest": [
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days."
+      ]
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "200 g",
+          "grams": 200
+        },
+        {
+          "key": "beans",
+          "name": "food G beans, drained",
+          "measure": "240 g (drained; a 400 g tin gives about 240 g)",
+          "grams": 240
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "160 g",
+          "grams": 160
+        }
+      ],
+      "steps": [
+        "Fry 200 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 160 g of food H pepper, 240 g of food G beans and 2 tbsp of water and stir for 3 minutes, until hot."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "400 g",
+          "grams": 400
+        },
+        {
+          "key": "beans",
+          "name": "food G beans, drained",
+          "measure": "480 g (drained; a 400 g tin gives about 240 g)",
+          "grams": 480
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "320 g",
+          "grams": 320
+        }
+      ],
+      "steps": [
+        "Fry 400 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 320 g of food H pepper, 480 g of food G beans and 4 tbsp of water and stir for 3 minutes, until hot."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Fry 75 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 60 g of food H pepper, 90 g of food G beans and 2 tsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 80 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 65 g of food H pepper, 95 g of food G beans and 2 tsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 85 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 70 g of food H pepper, 100 g of food G beans and 1 tbsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 95 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 75 g of food H pepper, 110 g of food G beans and 1 tbsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 100 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 80 g of food H pepper, 120 g of food G beans and 1 tbsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 110 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 85 g of food H pepper, 130 g of food G beans and 1 tbsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 120 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 90 g of food H pepper, 140 g of food G beans and 1 tbsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 130 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 100 g of food H pepper, 150 g of food G beans and 1 1/2 tbsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 140 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 110 g of food H pepper, 160 g of food G beans and 1 1/2 tbsp of water and stir for 3 minutes, until hot."
+    ],
+    [
+      "Fry 150 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 120 g of food H pepper, 170 g of food G beans and 1 1/2 tbsp of water and stir for 3 minutes, until hot."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 300,
+      "pct": 100,
+      "kcal": 288,
+      "reason": "sized"
+    }
+  ],
+  "tokens": [
+    {
+      "text": "{amt:water} / {ing:beans}",
+      "pct": 75,
+      "portions": 1,
+      "rendered": "2 tsp / 90 g"
+    },
+    {
+      "text": "{amt:water} / {ing:beans}",
+      "pct": 75,
+      "portions": 2,
+      "rendered": "4 tsp / 180 g"
+    },
+    {
+      "text": "{amt:water} / {ing:beans}",
+      "pct": 85,
+      "portions": 1,
+      "rendered": "1 tbsp / 100 g"
+    },
+    {
+      "text": "{amt:water} / {ing:beans}",
+      "pct": 100,
+      "portions": 2,
+      "rendered": "2 tbsp / 240 g"
+    },
+    {
+      "text": "{amt:water} / {ing:beans}",
+      "pct": 125,
+      "portions": 4,
+      "rendered": "6 tbsp / 600 g"
+    }
+  ]
+}

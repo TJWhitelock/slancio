@@ -178,10 +178,17 @@ export function proteinSuggestion(
   weightKg: number,
   kind: PlanKind,
   current: number | null = null,
+  /** Moderate protein on (Meal preferences, 21 Dec): this figure a kg instead (0.8), whatever the plan. */
+  moderate?: number,
 ): ProteinGuide | null {
-  if (kind === 'none' || !Number.isFinite(weightKg) || weightKg < WEIGHT_RANGE.lo || weightKg > WEIGHT_RANGE.hi)
+  if (
+    (kind === 'none' && moderate === undefined) ||
+    !Number.isFinite(weightKg) ||
+    weightKg < WEIGHT_RANGE.lo ||
+    weightKg > WEIGHT_RANGE.hi
+  )
     return null;
-  const perKg = PROTEIN[kind],
+  const perKg = moderate ?? PROTEIN[kind as Exclude<PlanKind, 'none'>],
     perDay = to5(weightKg * perKg),
     cur = current != null && Number.isFinite(current) && current > 0 ? current : null,
     curKg = cur == null ? null : Math.round((cur / weightKg) * 10) / 10;

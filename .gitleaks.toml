@@ -29,3 +29,26 @@ id = "slancio-access-audience-tag"
 description = "A Cloudflare Access audience (AUD) tag. It is the Worker secret POLICY_AUD."
 regex = '''(?i)(policy_aud|aud)["'`\s:=]{1,4}[a-f0-9]{64}\b'''
 keywords = ["aud"]
+
+# The recipe import (scripts/recipe-import.ts, docs/recipes-import.md) reads these from Octopus Deploy variables at run
+# time; written anywhere in the repo, they are a leak.
+[[rules]]
+id = "slancio-cloudflare-account-id"
+description = "A Cloudflare account id given a value. It is the Octopus variable Cloudflare.AccountId."
+regex = '''(?i)(?:account[_.-]?id|accountid)["'`\s:=]{1,4}([a-f0-9]{32})\b'''
+keywords = ["account"]
+
+[[rules]]
+id = "slancio-d1-id-value"
+description = "A D1 database id given a value outside a Wrangler config. It is the Octopus variable Slancio.D1Id."
+regex = '''(?i)(?:d1[_.-]?id|database[_.-]?id|d1id)["'`\s:=]{1,4}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'''
+keywords = ["d1", "database"]
+[[rules.allowlists]]
+description = "The made-up id used by the deploy config and recipe import tests"
+regexes = ['''66666666-7777-8888-9999-000000000000''']
+
+[[rules]]
+id = "slancio-cloudflare-token-value"
+description = "A Cloudflare API token given a value: the deploy token (Cloudflare.ApiToken) or the D1-only recipe import token (Slancio.RecipeImportToken)."
+regex = '''(?i)(?:cloudflare_api_token|apitoken|recipeimporttoken)["'`\s:=]{1,4}([A-Za-z0-9_-]{40})\b'''
+keywords = ["token"]

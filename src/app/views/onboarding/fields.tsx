@@ -21,6 +21,7 @@ import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.ts
 import { BornField, ChoiceField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { aimsFor, calcHealth, gatesNow } from '../../lib/health.ts';
+import { moderateOn } from '../../lib/foodprefs.ts';
 import { setBorn as setBornOnce } from '../../lib/changes/plan.ts';
 import { InfoButton } from '../../components/sheets/about.tsx';
 
@@ -152,7 +153,11 @@ export function Suggest({
   const [keep, setKeep] = useState(true),
     // Born from About you (17 Dec); asked here only for a plan made before it was asked, and then kept, once.
     [born, setBorn] = useState(s.born ?? '');
-  const body: BodyIn = { ...(born ? { ...b, age: ageFrom(born, today()) } : { ...b, age: 0 }), ...calcHealth() };
+  const body: BodyIn = {
+    ...(born ? { ...b, age: ageFrom(born, today()) } : { ...b, age: 0 }),
+    ...calcHealth(),
+    moderate: moderateOn(),
+  };
   // Nothing worked out until Born is known (17 Dec: never from a kept year alone); adults only, said plainly.
   const young = !!born && body.age < 18,
     r = born && !young ? suggestTargets(body) : null;

@@ -77,6 +77,20 @@ comments).
 Deleting removes the person's posts with every kudos and comment on them, and their kudos and comments on anyone's
 posts, and their deleted-post notes; the scheduled run ends posts and notes after 8 weeks.
 
+## Recipes
+
+The kitchen's recipes, the same for everyone (`src/worker/recipesdb.ts`; read in `src/worker/recipes.ts`). Nobody's
+data: written only by the import job (`scripts/recipe-import.ts`, see `docs/recipes-import.md`), never by the app.
+
+| Table | Holds |
+|---|---|
+| `recipe_imports (id, state, created, n)` | One row per import: `loading` while its recipes are written, `ready` once all `n` are there. The last two are kept |
+| `recipe_live (one, import_id)` | A single row naming the live import (none until the first). One UPDATE of it makes an import live |
+| `recipes (import_id, code, meal, diet, name, summary, body, sizes)` | One row per recipe per import: the search row (`summary`), the recipe page (`body`) and its sizes, as JSON the import checked |
+
+Routes: `GET /api/recipes/status`, `POST /api/recipes/search` (a JSON body, so the search is never in an address or a
+log) and `GET /api/recipes/:code`. Each reads the live import through the pointer in the same statement.
+
 ## A day
 
 | Field | Meaning |

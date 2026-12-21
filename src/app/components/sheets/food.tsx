@@ -12,7 +12,8 @@ import { macrosOnDay } from '../../lib/dated.ts';
 import { mealIdeas, rowFor } from '../../lib/ideas.ts';
 import { recentMeals } from '../../lib/mealweek.ts';
 import { ideaMacros } from '../../lib/eat.ts';
-import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
+import { go, openRecipe, openSheet, setUi, ui } from '../../lib/ui.ts';
+import { MEAL_WORDS, RECIPE_WORDS } from '../../../shared/recipes/words.ts';
 import { Input, RowBtn } from '../ui.tsx';
 import { TimeField } from '../pickers.tsx';
 import { SheetPage } from './frame.tsx';
@@ -72,8 +73,26 @@ export function MealSheet({ slot: sl }: { slot: Slot }): ReactNode {
               </button>
             )
           ) : null}
-          {on && idea && !idea.out ? <small className="num">{ideaMacros(idea, kcal)}</small> : null}
+          {on && idea && !idea.out && !idea.rec ? <small className="num">{ideaMacros(idea, kcal)}</small> : null}
           {idea?.note ? <small>{idea.note}</small> : null}
+          {/* P5 (21 Dec): a recipe added to the day opens its page, at the size and portions added. */}
+          {idea?.rec ? (
+            <div className="list">
+              <RowBtn
+                title={RECIPE_WORDS.see}
+                meta={
+                  on
+                    ? `${idea.label || idea.noKcal ? ideaMacros(idea, kcal) : `${kcal ? `${idea.kcal} kcal · ` : ''}${idea.p} g protein`}, ${RECIPE_WORDS.seeSized(MEAL_WORDS[sl])}`
+                    : `${RECIPE_WORDS.seeSized(MEAL_WORDS[sl]).replace(/^s/, 'S')}`
+                }
+                chevron
+                onClick={() => {
+                  const rec = idea.rec;
+                  if (rec) openRecipe({ code: rec.code, meal: sl, pct: rec.pct, portions: rec.portions });
+                }}
+              />
+            </div>
+          ) : null}
           {/* Eating out only picks the ideas: none while meal suggestions are off (Phase L6). */}
           {inWindow(d) && !('quiet' in row) ? (
             <div className="list">
