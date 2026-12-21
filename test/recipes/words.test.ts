@@ -68,9 +68,12 @@ describe('reason lines, word for word', () => {
     expect(words.SWITCH_WORDS.lowerSatFat.label).toBe('Lower saturated fat');
     expect(words.SWITCH_WORDS.lessSalt.label).toBe('Less salt');
     expect(words.SWITCH_WORDS.moderateProtein.label).toBe('Moderate protein');
-    expect(words.SWITCH_WORDS.lowerSatFat.detail).toContain('7% of your energy instead of 10%');
-    expect(words.SWITCH_WORDS.lessSalt.detail).toContain('5 g a day instead of 6 g');
-    expect(words.SWITCH_WORDS.moderateProtein.detail).toContain('0.8 g per kg');
+    // One short clause each (the owner's mockup: no helper text beyond what a rule needs).
+    expect(words.SWITCH_WORDS.lowerSatFat.detail).toBe('Saturated fat: up to 7% of your calories, not 10%.');
+    expect(words.SWITCH_WORDS.lessSalt.detail).toBe('Salt: up to 5 g a day across your meals.');
+    expect(words.SWITCH_WORDS.moderateProtein.detail).toBe('Protein: 0.8 g per kg of body weight a day.');
+    expect(words.LIST_WORDS.timesNote).toBe('4 times adds a snack.');
+    expect(words.FILTER_WORDS.kettleNote).toBe('Both allow a kettle; No-cook a blender too.');
     expect(words.overShareLine('salt')).toBe('Takes salt over your share for this meal.');
     expect(words.overShareLine('satfat')).toBe('Takes saturated fat over your share for this meal.');
     expect([words.FILTER_WORDS.microwaveOnly, words.FILTER_WORDS.noCook]).toEqual(['Microwave only', 'No-cook']);

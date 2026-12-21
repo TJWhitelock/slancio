@@ -15,17 +15,15 @@ export const LINE_FIGURE_UNKNOWN = 'Not known for every ingredient';
 export const SWITCH_WORDS = {
   lowerSatFat: {
     label: 'Lower saturated fat',
-    detail:
-      'Keeps saturated fat in each meal to its share of 7% of your energy instead of 10%. With calories off, recipes lower in saturated fat come first.',
+    detail: 'Saturated fat: up to 7% of your calories, not 10%.',
   },
   lessSalt: {
     label: 'Less salt',
-    detail: 'Keeps salt in each meal to its share of 5 g a day instead of 6 g.',
+    detail: 'Salt: up to 5 g a day across your meals.',
   },
   moderateProtein: {
     label: 'Moderate protein',
-    detail:
-      'Sets your protein target to 0.8 g per kg of body weight a day, never above 1.3 g, and puts recipes nearest that share first. Snacks are left out.',
+    detail: 'Protein: 0.8 g per kg of body weight a day.',
   },
 } as const;
 
@@ -40,7 +38,7 @@ export const FILTER_WORDS = {
   equipment: 'Equipment',
   microwaveOnly: 'Microwave only',
   noCook: 'No-cook',
-  kettleNote: 'A kettle is fine for both, and a blender for No-cook.',
+  kettleNote: 'Both allow a kettle; No-cook a blender too.',
   keeps: 'Keeps',
   freezes: 'Freezes',
   packedLunch: 'Packed lunch',
@@ -75,7 +73,7 @@ export const LIST_WORDS = {
   any: 'Any',
   show: (n: number): string => `Show ${n}`,
   times: 'How many times a day do you like to eat?',
-  timesNote: '3: breakfast, lunch and dinner. 4: a snack too. Recipes are sized to each meal’s share of the day.',
+  timesNote: '4 times adds a snack.',
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */
