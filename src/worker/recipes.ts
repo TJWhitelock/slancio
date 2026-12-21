@@ -243,21 +243,29 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     where.push("r.name LIKE ? ESCAPE '\\'");
     values.push(likeText(s.q));
   }
+  // The diet narrows it in the database too, so only the summaries it allows are read; what it leaves out is counted
+  // there, by the diet column the import writes from the same search row.
+  const allowed = DIET_ALLOWS[s.diet],
+    inDiet = `r.diet IN (${allowed.map(() => '?').join(', ')})`,
+    sql = (cond: string): string => `${LIVE} WHERE ${[...where, cond].join(' AND ')}`;
   const { results } = await db
-    .prepare(
-      `SELECT r.import_id, r.code, r.summary FROM recipes r ${LIVE}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`,
-    )
-    .bind(...values)
+    .prepare(`SELECT r.import_id, r.code, r.summary FROM recipes r ${sql(inDiet)}`)
+    .bind(...values, ...allowed)
     .all<{ import_id: string; code: string; summary: string }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
+  const outOfDiet = await db
+    .prepare(`SELECT COUNT(*) AS n FROM recipes r ${sql(`NOT ${inDiet}`)}`)
+    .bind(...values, ...allowed)
+    .first<{ n: number }>();
+  left_out.diet = Number(outOfDiet?.n ?? 0);
 
   const rowFilters: Filters = { ...s.filters, meal: undefined };
   const rows = new Map<string, RecipeRow>();
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
-    if (!DIET_ALLOWS[s.diet].includes(row.diet)) left_out.diet++;
+    if (!allowed.includes(row.diet)) left_out.diet++;
     else if (!dietAllows(row, s.diet, s.allergens)) left_out.allergens++;
     else if (!rowMatches(row, rowFilters)) left_out.filters++;
     else rows.set(r.code, row);

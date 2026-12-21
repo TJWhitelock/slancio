@@ -11,7 +11,7 @@ import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts'
 import type { RecipeRow, Sizes } from '../../src/shared/recipes/types.ts';
 import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
 import { SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
-import { call, sqlite, setUpServerTests, token } from '../harness.ts';
+import { call, db, sqlite, setUpServerTests, token } from '../harness.ts';
 
 setUpServerTests();
 
@@ -214,6 +214,52 @@ describe('search: what it finds', () => {
     const p = j(await search({ diet: 'pescatarian', allergens: [] }));
     expect(p.rows.map((r) => r.code).sort()).toEqual(['t-count-01', 't-narrow-01', 't-rule2-01', 't-usalt-01']);
     expect(p.left_out.diet).toBe(1);
+  });
+  it('reads only the summaries the diet allows and the meal asked for, with the same answer and counts', async () => {
+    seed(
+      'imp-a',
+      [
+        { e: byCode('t-basic-01') }, // meat, dinner
+        { e: byCode('t-count-01'), row: { diet: 'vegetarian' } }, // dinner
+        { e: byCode('t-narrow-01'), row: { diet: 'fish' } }, // lunch
+        { e: byCode('t-rule2-01') }, // vegan snack
+        { e: byCode('t-usalt-01'), row: { diet: 'vegan' } }, // lunch, eggs
+      ],
+      true,
+    );
+    // Which search rows (summaries) the Worker reads from the database.
+    const read: string[] = [];
+    const prepare = db.prepare.bind(db);
+    const spy = vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
+      const st = prepare(sql);
+      return {
+        bind: (...a: unknown[]) => {
+          const b = st.bind(...a);
+          return {
+            ...b,
+            all: async <T>() => {
+              const r = await b.all<T>();
+              for (const x of r.results as { summary?: unknown }[])
+                if (typeof x.summary === 'string') read.push((JSON.parse(x.summary) as RecipeRow).code);
+              return r;
+            },
+          };
+        },
+      };
+    });
+    try {
+      const v = j(await search({ diet: 'vegetarian', allergens: ['eggs'] }));
+      expect(v.rows.map((r) => r.code).sort()).toEqual(['t-count-01', 't-rule2-01']);
+      expect(v.left_out).toEqual({ diet: 2, allergens: 1, caps: 0, filters: 0 });
+      expect(read.sort()).toEqual(['t-count-01', 't-rule2-01', 't-usalt-01']);
+      read.length = 0;
+      const l = j(await search({ diet: 'vegetarian', allergens: [], filters: { meal: 'lunch' } }));
+      expect(l.rows.map((r) => r.code)).toEqual(['t-usalt-01']);
+      expect(l.left_out).toEqual({ diet: 1, allergens: 0, caps: 0, filters: 0 });
+      expect(read).toEqual(['t-usalt-01']);
+    } finally {
+      spy.mockRestore();
+    }
   });
   it('picks each recipe the size nearest the aim with the shared rules, and ranks nearest first', async () => {
     seed('imp-a', all(), true);
