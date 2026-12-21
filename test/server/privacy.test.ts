@@ -139,6 +139,19 @@ describe('privacy: made-up examples only', () => {
     const push = code.find((f) => f.p === 'test/server/push.test.ts')?.t ?? '';
     expect(push.length - push.replace(rfc, '').length).toBeLessThan(2000);
   });
+  it('names the recipe import settings, never their values: no account, database or token in its scripts or docs', () => {
+    const files = ['docs/recipes-import.md', 'scripts/recipe-import.ts', 'scripts/octopus-recipe-import.sh'];
+    for (const p of files) {
+      const t = all.find((f) => f.p === p)?.t;
+      expect(t, `${p} is tracked`).toBeTruthy();
+      const found = [
+        ...(t ?? '').matchAll(
+          /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[a-f0-9]{32,}\b|\b[A-Za-z0-9_-]{40,}\b/gi,
+        ),
+      ].map((m) => m[0]);
+      expect(found, p).toEqual([]);
+    }
+  });
   it('has only made-up addresses: letters only, at example.com (and the push service)', () => {
     const mails = others.flatMap((f) => [...f.t.matchAll(MAIL)].map((m) => `${f.p}: ${m[0]}`));
     expect(mails.length).toBeGreaterThan(50);

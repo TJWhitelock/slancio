@@ -80,7 +80,7 @@ posts, and their deleted-post notes; the scheduled run ends posts and notes afte
 ## Recipes
 
 The kitchen's recipes, the same for everyone (`src/worker/recipesdb.ts`; read in `src/worker/recipes.ts`). Nobody's
-data: written only by the import job (`scripts/recipe-import.ts`), never by the app.
+data: written only by the import job (`scripts/recipe-import.ts`, see `docs/recipes-import.md`), never by the app.
 
 | Table | Holds |
 |---|---|

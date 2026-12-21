@@ -64,7 +64,7 @@ jobs:
             # placeholder ids, package.json (so Node runs the config script as a module), the deploy tool's own
             # locked package list (deploy/), and the script Octopus runs.
             tar -czf slancio-build.tgz dist dist-worker wrangler.jsonc package.json deploy/package.json deploy/package-lock.json deploy/.npmrc \
-              scripts/deploy-config.ts scripts/octopus-deploy.sh
+              scripts/deploy-config.ts scripts/octopus-deploy.sh scripts/recipe-import.ts scripts/octopus-recipe-import.sh src/shared src/worker/recipesdb.ts
       # Not attested yet: only once every part of the browser test has passed on this commit (attest, below).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
