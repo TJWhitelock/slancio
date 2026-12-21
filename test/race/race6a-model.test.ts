@@ -91,6 +91,21 @@ describe('format 28 carries them for an older app', () => {
     expect(out.exercise.cardio.goal.gym).toBeUndefined();
     expect(out.exercise.cardio.goal.longDay).toBe(4);
   });
+  it('a format 25 save keeps Meal preferences, the stretch answers and the goal parts together', () => {
+    const s = stored();
+    s.settings.foodPrefs = { moderateProtein: true };
+    s.settings.stretchEnd = 10;
+    s.settings.stretchTick = 'always';
+    const o = older(s);
+    delete o.settings.foodPrefs;
+    delete o.settings.stretchEnd;
+    delete o.settings.stretchTick;
+    const out = cleanCfg(carryForward('cfg', o, s, unknownTo('cfg', 25))) as unknown as Loose;
+    expect(out.settings.foodPrefs).toEqual({ moderateProtein: true });
+    expect(out.settings.stretchEnd).toBe(10);
+    expect(out.settings.stretchTick).toBe('always');
+    expect(out.exercise.cardio.goal).toMatchObject(MORE);
+  });
   it('a format 28 save is taken as it is (a removal included)', () => {
     const s = stored(),
       out = cleanCfg(carryForward('cfg', older(s), s, unknownTo('cfg', 28))) as unknown as Loose;
