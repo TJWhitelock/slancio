@@ -281,6 +281,46 @@ export function cleanUnits(v: unknown): Units | undefined {
     m: r.m === 'in' ? 'in' : 'cm',
   };
 }
+/** The workouts as stored (cfg.workouts, and the split a goal plan switched from: goalplan.ts), at most 12 of 40
+ *  exercises each. */
+export function cleanWorkouts(raw: unknown): Record<string, Workout> {
+  const workouts: Record<string, Workout> = {};
+  const w = asObject(raw);
+  for (const k of Object.keys(w).slice(0, 12)) {
+    if (!cleanId(k) || k === 'none' || k === 'pilates') continue;
+    const x = asObject(w[k]);
+    workouts[k] = {
+      name: cleanText(x.name, 60) || 'Workout',
+      lower: x.lower === true,
+      mins: cleanNum(x.mins, 0, 600) ?? 0,
+      items: asList(x.items, 40).map((y) => {
+        const e = asObject(y);
+        const lo = Math.round(cleanNum(e.lo, 1, 3600) ?? 8);
+        const r: Exercise = {
+          id: cleanId(e.id) ?? uid(),
+          n: cleanText(e.n, 80) || 'Exercise',
+          sets: Math.round(cleanNum(e.sets, 1, 20) ?? 3),
+          lo,
+          hi: Math.max(lo, Math.round(cleanNum(e.hi, 1, 3600) ?? lo)),
+          w: cleanNum(e.w, 0, 2000),
+          step: cleanNum(e.step, 0, 200) ?? 0,
+        };
+        const bl = asList(e.blk, 3)
+          .map((q) => cleanNum(q, 1, 3))
+          .filter((q): q is number => q != null)
+          .map(Math.round);
+        if (bl.length) r.blk = bl;
+        if (e.u === 'sec') r.u = 'sec';
+        if (typeof e.cue === 'string') r.cue = cleanText(e.cue, 240);
+        // Its own rest between sets (Phase L4's splits): whole seconds, 15 s to 10 minutes.
+        const rest = cleanNum(e.rest, 15, 600);
+        if (rest != null) r.rest = Math.round(rest);
+        return r;
+      }),
+    };
+  }
+  return workouts;
+}
 export function cleanCfg(raw: unknown): Cfg {
   const c = asObject(raw),
     d = defaultCfg(),
@@ -419,41 +459,7 @@ export function cleanCfg(raw: unknown): Cfg {
   const sc = asObject(c.schedule);
   for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i], c.v);
 
-  let workouts: Record<string, Workout> = {};
-  const w = asObject(c.workouts);
-  for (const k of Object.keys(w).slice(0, 12)) {
-    if (!cleanId(k) || k === 'none' || k === 'pilates') continue;
-    const x = asObject(w[k]);
-    workouts[k] = {
-      name: cleanText(x.name, 60) || 'Workout',
-      lower: x.lower === true,
-      mins: cleanNum(x.mins, 0, 600) ?? 0,
-      items: asList(x.items, 40).map((y) => {
-        const e = asObject(y);
-        const lo = Math.round(cleanNum(e.lo, 1, 3600) ?? 8);
-        const r: Exercise = {
-          id: cleanId(e.id) ?? uid(),
-          n: cleanText(e.n, 80) || 'Exercise',
-          sets: Math.round(cleanNum(e.sets, 1, 20) ?? 3),
-          lo,
-          hi: Math.max(lo, Math.round(cleanNum(e.hi, 1, 3600) ?? lo)),
-          w: cleanNum(e.w, 0, 2000),
-          step: cleanNum(e.step, 0, 200) ?? 0,
-        };
-        const bl = asList(e.blk, 3)
-          .map((q) => cleanNum(q, 1, 3))
-          .filter((q): q is number => q != null)
-          .map(Math.round);
-        if (bl.length) r.blk = bl;
-        if (e.u === 'sec') r.u = 'sec';
-        if (typeof e.cue === 'string') r.cue = cleanText(e.cue, 240);
-        // Its own rest between sets (Phase L4's splits): whole seconds, 15 s to 10 minutes.
-        const rest = cleanNum(e.rest, 15, 600);
-        if (rest != null) r.rest = Math.round(rest);
-        return r;
-      }),
-    };
-  }
+  let workouts = cleanWorkouts(c.workouts);
   if (!Object.keys(workouts).length) workouts = d.workouts;
   const order = asList(c.order, 12).filter((k): k is string => !!cleanId(k) && own(workouts, k as string));
   for (const k of Object.keys(workouts)) if (!order.includes(k)) order.push(k);

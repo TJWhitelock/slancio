@@ -7,6 +7,9 @@
 // keep long runs to an hour (Q8). Reference: running.md §2.4–2.15. Plans are in minutes: people log by hand.
 // Pure and deterministic: the same goal and week always give the same week.
 import { addD, diffD, dow, wkStart } from './dates.ts';
+import { cleanChoice, type SplitChoice } from './exercise.ts';
+import type { Workout } from './types.ts';
+import { cleanWorkouts } from './validate.ts';
 
 export type GoalDist = '5k' | '10k' | 'half' | 'marathon';
 export const GOAL_DISTS: readonly GoalDist[] = ['5k', '10k', 'half', 'marathon'];
@@ -54,7 +57,15 @@ export interface Goal {
 }
 export interface GoalGym {
   n: 0 | 1 | 2 | 3;
-  was?: { id: string; weekdays: number[] };
+  was?: { id: string; weekdays: number[]; kept?: KeptSplit };
+}
+/** Review: the split a goal plan switched from, as it was (its choice with the Monday its easier-week cycle counts
+ *  from, and its workouts with the person's swaps and edits), so "Switch back" puts it back exactly. */
+export interface KeptSplit {
+  split: SplitChoice;
+  workouts: Record<string, Workout>;
+  order: string[];
+  lifts: number;
 }
 
 /** The long run each plan aims for, and the lower end of its band (§2.6.2; minutes). */
@@ -545,7 +556,23 @@ function cleanGym(raw: unknown): GoalGym | undefined {
     Array.isArray(w.weekdays)
   ) {
     const days = w.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6);
-    if (days.length && days.length <= 6 && new Set(days).size === days.length) out.was = { id: w.id, weekdays: days };
+    if (days.length && days.length <= 6 && new Set(days).size === days.length) {
+      out.was = { id: w.id, weekdays: days };
+      const kept = cleanKept(w.kept);
+      if (kept && kept.split.id === w.id && kept.split.weekdays.join() === days.join()) out.was.kept = kept;
+    }
   }
   return out;
+}
+function cleanKept(raw: unknown): KeptSplit | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>,
+    split = cleanChoice(r.split),
+    workouts = cleanWorkouts(r.workouts),
+    keys = Object.keys(workouts),
+    order = Array.isArray(r.order) ? r.order.filter((k): k is string => typeof k === 'string' && keys.includes(k)) : [];
+  if (!split || !keys.length || !Number.isInteger(r.lifts) || (r.lifts as number) < 1 || (r.lifts as number) > 7)
+    return undefined;
+  for (const k of keys) if (!order.includes(k)) order.push(k);
+  return { split, workouts, order: [...new Set(order)], lifts: r.lifts as number };
 }

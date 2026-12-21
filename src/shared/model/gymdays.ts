@@ -631,8 +631,16 @@ export function startGoal(
       const next = clone(r.cfg) as Cfg;
       next.schedule = gymSchedule(r.cfg.schedule, pick.days, s.weekdays, newId);
       c = withHistory(r.cfg, next, today);
-      // The split before the plan: the first one, when the plan is changed again.
-      gym = { n: pick.n, was: goal.gym?.was ?? { id: s.id, weekdays: [...s.weekdays] } };
+      // The split before the plan: the first one, when the plan is changed again. Its workouts (with the person's
+      // swaps and edits) and its easier-week cycle are kept, so Switch back puts it back exactly (review).
+      gym = {
+        n: pick.n,
+        was: goal.gym?.was ?? {
+          id: s.id,
+          weekdays: [...s.weekdays],
+          kept: { split: clone(s), workouts: clone(cfg.workouts), order: [...cfg.order], lifts: cfg.settings.lifts },
+        },
+      };
     }
   } else if (goal.gym) gym = goal.gym;
   const { gym: _g, ...rest } = goal;

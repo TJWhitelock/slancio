@@ -10,7 +10,7 @@ import { type Accepted, emptyStore, undoAccept } from '../../src/shared/model/co
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit, exerciseOf, legsOfPlan, saveCardio } from '../../src/shared/model/exerciseplan.ts';
-import { finishedFrom, type Goal } from '../../src/shared/model/goalplan.ts';
+import { cleanGoal, finishedFrom, type Goal } from '../../src/shared/model/goalplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
 import { goalKeyDays, gymDayOptions, placeGym, planKeyDays, startGoal } from '../../src/shared/model/gymdays.ts';
 import { withHistory } from '../../src/shared/model/history.ts';
@@ -178,7 +178,7 @@ describe('B3: Gym days during this plan', () => {
     expect(p?.split?.id).toBe('fb2');
     expect(p?.split?.weekdays).toEqual(two.days);
     expect(gymDays(r)).toEqual([...two.days].sort());
-    expect(p?.cardio?.goal?.gym).toEqual({ n: 2, was: { id: 'ppl3', weekdays: [1, 3, 5] } });
+    expect(p?.cardio?.goal?.gym).toMatchObject({ n: 2, was: { id: 'ppl3', weekdays: [1, 3, 5] } });
     const changes = (r as Cfg & { history?: { changes: { on: string }[] } }).history?.changes ?? [];
     expect(changes.filter((x) => x.on === t)).toHaveLength(1);
   });
@@ -197,6 +197,35 @@ describe('B3: Gym days during this plan', () => {
       r = ok(startGoal(c, { ...defaultCardio(MON), own: true, goal: G() }, null, addD(MON, 1)));
     expect(exerciseOf(r).plan?.split?.weekdays).toEqual([1, 3, 5]);
     expect(exerciseOf(r).plan?.cardio?.goal?.gym).toBeUndefined();
+  });
+  it('Switch back restores the old split exactly: a swapped exercise, its workouts and its easier-week cycle', () => {
+    const g = G(),
+      c = person('ppl3', [1, 3, 5]),
+      k = c.order[0] ?? '',
+      first = c.workouts[k]?.items[0];
+    if (!first) throw new Error('no exercise');
+    // The person's own swap in the old split (as the coach's Swap from now writes it).
+    c.workouts[k] = {
+      ...(c.workouts[k] as Cfg['workouts'][string]),
+      items: [{ ...first, id: 'mySwap', n: 'My swap' }],
+    };
+    const before = structuredClone({ workouts: c.workouts, order: c.order, split: exerciseOf(c).plan?.split });
+    const t0 = addD(MON, 22),
+      two = gymDayOptions(c, g, t0).find((o) => o.n === 2);
+    if (!two) throw new Error('no option');
+    const r = ok(startGoal(c, { ...defaultCardio(MON), own: true, goal: g }, two, t0));
+    expect(exerciseOf(r).plan?.split?.from).not.toBe(before.split?.from);
+    // Kept through cleaning (format 28), as a save reads it back.
+    const gym = exerciseOf(r).plan?.cardio?.goal?.gym;
+    expect(gym?.was?.kept?.workouts).toEqual(before.workouts);
+    expect(cleanGoal(JSON.parse(JSON.stringify(exerciseOf(r).plan?.cardio?.goal)))?.gym).toEqual(gym);
+    const t = finishedFrom(g) ?? '',
+      card = cardioCards({ cfg: r, store: emptyStore(), today: t, longest: null })[0],
+      a = card?.accept(state(r, t)) as Accepted;
+    expect(a.ok).toBe(true);
+    expect(a.cfg.workouts).toEqual(before.workouts);
+    expect(a.cfg.order).toEqual(before.order);
+    expect(exerciseOf(a.cfg).plan?.split).toEqual(before.split);
   });
   it('when the plan ends: "Back to Push, pull, legs?" first, then What next', () => {
     const g = G(),

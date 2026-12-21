@@ -29,7 +29,7 @@ import {
 } from './cardio.ts';
 import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
-import { cardioCalendar, cardioWeek, chooseSplit, legsDays, legsOfPlan } from './exerciseplan.ts';
+import { cardioCalendar, cardioWeek, chooseSplit, legsDays, legsOfPlan, restoreSplit } from './exerciseplan.ts';
 import {
   applyGymDays,
   goalKeyDays,
@@ -632,7 +632,9 @@ function splitBack(plan: ExercisePlan, g: Goal): Card | null {
     accept: (st: State): Accepted | Refused => {
       const now = loadExercise(st.cfg.exercise).plan?.split;
       if (!now || JSON.stringify([now.id, now.weekdays]) !== seen) return changed;
-      const r = chooseSplit(st.cfg, { id: was.id as SplitKey | 'own', weekdays: [...was.weekdays] }, st.today);
+      const r = was.kept
+        ? restoreSplit(st.cfg, was.kept, st.today)
+        : chooseSplit(st.cfg, { id: was.id as SplitKey | 'own', weekdays: [...was.weekdays] }, st.today);
       if (!r.ok) return changed;
       const next = structuredClone(r.cfg);
       next.schedule = gymSchedule(r.cfg.schedule, was.weekdays, now.weekdays);

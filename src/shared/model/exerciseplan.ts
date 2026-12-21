@@ -41,6 +41,7 @@ import {
   storedSport,
 } from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
+import type { KeptSplit } from './goalplan.ts';
 
 export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
 
@@ -187,6 +188,17 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
     } satisfies SplitChoice;
     putWorkouts(next, built, place);
+    return null;
+  });
+}
+/**
+ * Race plans 6a (review): the split a goal plan switched from, put back exactly as it was kept (goalplan.ts KeptSplit):
+ * its choice with the Monday its easier-week cycle counts from, and its workouts with the person's swaps and edits.
+ */
+export function restoreSplit(cfg: Cfg, kept: KeptSplit, today: string): PlanChange {
+  return store(cfg, today, (p, next) => {
+    p.split = clone(kept.split);
+    putWorkouts(next, kept, kept.split.place);
     return null;
   });
 }

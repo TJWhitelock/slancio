@@ -46,7 +46,8 @@ const MAX_UNKNOWN = 60_000;
 /** A real "YYYY-MM-DD" date (not 29 February in a common year). */
 const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && addD(s, 0) === s;
 const isMonday = (s: string): boolean => dow(s) === 1;
-function cleanChoice(raw: unknown): SplitChoice | undefined {
+/** The split chosen, made safe (also the split a goal plan switched from: goalplan.ts). */
+export function cleanChoice(raw: unknown): SplitChoice | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>,
     id = r.id === 'own' || (SPLIT_KEYS as readonly unknown[]).includes(r.id) ? (r.id as SplitKey | 'own') : null;
