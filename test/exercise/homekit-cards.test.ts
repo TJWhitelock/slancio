@@ -163,6 +163,45 @@ describe('Move up', () => {
   });
 });
 
+describe('Stay here on a hold', () => {
+  it('keeps it as it is until the next two sessions at the top, not for good', () => {
+    const c = plan([ex('hang', 'Hang', { lo: 30, hi: 45, u: 'sec', rest: 60 })]),
+      kit: HomeKit[] = ['bar'],
+      i = input(
+        c,
+        log('hang', [
+          { ago: 6, r: [45, 45, 45] },
+          { ago: 4, r: [45, 45, 45] },
+        ]),
+        { kit },
+      ),
+      card = ladderCards(i)[0] as Card,
+      r = card.alt?.accept(st(i));
+    expect(card.title).toBe('Ready for the next version of Hang');
+    if (!r?.ok) throw new Error('refused');
+    expect(r.cfg.workouts.fba?.items[0]?.hi).toBe(45);
+    expect(
+      ladderCards(
+        input(
+          c,
+          log('hang', [
+            { ago: 6, r: [45, 45, 45] },
+            { ago: 4, r: [45, 45, 45] },
+          ]),
+          { kit, store: r.store },
+        ),
+      ),
+    ).toEqual([]);
+    const later = log('hang', [
+      { ago: 6, r: [45, 45, 45] },
+      { ago: 4, r: [45, 45, 45] },
+      { ago: 2, r: [45, 45, 45] },
+      { ago: 0, r: [45, 45, 45] },
+    ]);
+    expect(ladderCards(input(c, later, { kit, store: r.store }))).toHaveLength(1);
+  });
+});
+
 describe('Back a version', () => {
   it('first set under the bottom of the range two sessions running after moving up', () => {
     const c = plan([ex('pushup', 'Push-up')]),

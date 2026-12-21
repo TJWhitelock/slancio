@@ -665,8 +665,11 @@ export function ladderCards(i: CoachInput): Card[] {
     if (ladderOf(e.id) && (x?.bw || ladderOf(e.id))) {
       const next = nextRung(e.id, kit, i.lift8);
       if (next) {
+        // A hold's top isn't raised: Stay here keeps it until the next two sessions at the top. A rep exercise at 30
+        // has the card once more, then never again.
         const nx = EXERCISES[next],
-          atMax = e.hi >= 30 || e.u === 'sec';
+          hold = e.u === 'sec',
+          atMax = !hold && e.hi >= 30;
         out.push({
           id: `ladder:${e.id}`,
           kind: 'progression',
@@ -677,11 +680,13 @@ export function ladderCards(i: CoachInput): Card[] {
           two: true,
           alt: atMax
             ? { label: 'Stay here', accept: stayPut(`ladder:${e.id}`, 'top'), done: 'Kept as it is' }
-            : {
-                label: 'Stay here',
-                accept: stayHere(e.id, Math.min(30, e.hi + 5)),
-                done: `${nameIn(e.n)}: build to ${Math.min(30, e.hi + 5)} ${unit}.`,
-              },
+            : hold
+              ? { label: 'Stay here', accept: stayPut(`ladder:${e.id}`, b.d), done: 'Kept as it is' }
+              : {
+                  label: 'Stay here',
+                  accept: stayHere(e.id, Math.min(30, e.hi + 5)),
+                  done: `${nameIn(e.n)}: build to ${Math.min(30, e.hi + 5)} ${unit}.`,
+                },
           accept: toVersion(e, next, `${i.today} ${e.id}`),
           done: `${nameIn(nx?.n ?? next)} from now on`,
         });
