@@ -29,7 +29,6 @@ import * as A from '../../lib/actions.ts';
 import { Check, MoreIcon, RowBtn, SaveOnLeave } from '../../components/ui.tsx';
 import { ChevronDown, Play } from '../../components/icons.tsx';
 import { RestTimer } from '../../components/Overlays.tsx';
-import { COOL_MINS } from '../../../shared/model/splits.ts';
 
 /** How long the workout has been going, from the start time kept on this phone. */
 function WorkoutClock({ d }: { d: string }): ReactNode {
@@ -215,8 +214,8 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
     // Home-kit plan: a home plan from the kit (or Home workout today) knows its ladders; bodyweight is reps only.
     kit = g.home ? g.homeKit : kitNow(),
     // Change version is for a home plan from the kit; "Home workout today" changes nothing from now on.
-    lv = kit && !g.home ? levelOf(e.id, kit, gatesNow().lift8) : null,
-    warm = kit ? bwWarm(e, kit, gatesNow().lift8) : null,
+    lv = kit && !g.home ? levelOf(e.id, kit) : null,
+    warm = kit ? bwWarm(e, kit) : null,
     noKg = !!EXERCISES[e.id]?.hk && !!EXERCISES[e.id]?.bw;
   return (
     <section className="wex" aria-labelledby="wex-h">
@@ -234,8 +233,6 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
           </p>
           {/* Health answers (20 Dec): the hypermobility cue, on lifts done for reps. */}
           {e.u !== 'sec' && gatesNow().hyper ? <p className="wsub">{HW.LOCK_CUE}</p> : null}
-          {/* Health review Q5 (21 Dec): question 3 or 4 Yes, the breathing cue on lifts done for reps. */}
-          {e.u !== 'sec' && gatesNow().lift8 ? <p className="wsub">{HW.BREATHE_CUE}</p> : null}
           {/* Home-kit plan (mockup 7): where the version is on its ladder, and Change version. */}
           {lv ? (
             <div className="lvrow">
@@ -338,15 +335,6 @@ function UpNext({ exs, gx, g }: { exs: Exercise[]; gx: number; g: GymLog }): Rea
             />
           );
         })}
-        {/* Health review Q5: the 10-minute cool-down, last (the plan's minutes count it). */}
-        {gatesNow().lift8 ? (
-          <div className="row">
-            <span className="lbl">
-              <span className="what">{HW.COOL_DOWN}</span>
-            </span>
-            <span className="val num">{COOL_MINS} min</span>
-          </div>
-        ) : null}
       </div>
     </section>
   );

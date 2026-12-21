@@ -570,8 +570,7 @@ export const later30 = (hhmm: string): string => {
   const m = Math.min(24 * 60, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 30);
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 };
-/** What "Home workout today" picks for (home-kit plan section 10): the trainer's level and aim. Question 3 or 4 Yes
- *  comes with the day (changes/gym.ts homeToday): nothing here reads the health answers (health-boundary test). */
+/** What "Home workout today" picks for (home-kit plan section 10): the trainer's level and aim. */
 export function homeFor(): HomeFor {
   const t = cfg().trainer;
   if (!t) return {};

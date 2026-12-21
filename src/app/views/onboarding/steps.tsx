@@ -9,7 +9,7 @@ import { Num, Suggest } from './fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
-import { buildCtx, kcalRuleNow } from '../../lib/health.ts';
+import { kcalRuleNow } from '../../lib/health.ts';
 import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
@@ -42,7 +42,7 @@ export function TrainerPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): Rea
   const [open, setOpen] = useState(!!a.split),
     ta: Answers = a.trainer ?? cleanAnswers({ days: a.lifts, length: 45 }),
     setTa = (t: Answers): void => setA((o) => ({ ...o, trainer: t })),
-    ch = a.split ? choose(ta, a.split, buildCtx()) : null;
+    ch = a.split ? choose(ta, a.split) : null;
   return (
     <>
       <Sub>Personal trainer</Sub>
@@ -63,9 +63,7 @@ export function TrainerPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): Rea
             a={ta}
             chosen={a.split}
             own={false}
-            onChoose={(id) =>
-              setA((o) => ({ ...o, trainer: ta, split: id, lifts: choose(ta, id, buildCtx()).card.days }))
-            }
+            onChoose={(id) => setA((o) => ({ ...o, trainer: ta, split: id, lifts: choose(ta, id).card.days }))}
           />
         </>
       ) : null}

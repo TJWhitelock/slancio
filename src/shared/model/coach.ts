@@ -311,15 +311,8 @@ export interface CoachInput {
   kit?: readonly HomeKit[];
   /** The heaviest dumbbell (each), kg, when given: the "outgrown" card. */
   dbMax?: number;
-  /** Training question 3 or 4 Yes (health review Q5): no card offers a timed hold (splits.ts BuildOpts.lift8). */
-  lift8?: boolean;
 }
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
-/** Under lift8 every timed hold is a long hold: none is offered. */
-const heldOut = (i: CoachInput, id: string): boolean => !!i.lift8 && !!EXERCISES[id]?.sec;
-/** What an exercise can be swapped for, less what lift8 rules out. */
-const altsFor = (i: CoachInput, id: string, place: 'gym' | 'home') =>
-  alternatives(id, place, i.kit).filter((x) => !heldOut(i, x.id));
 const show = (i: CoachInput, cards: Card[]): Card[] => cards.filter((c) => i.store.dismissed[c.id] !== c.sig);
 const kg = (w: number): string => `${Math.round(w * 100) / 100} kg`;
 const list = (xs: string[]): string =>
@@ -523,9 +516,9 @@ const OUTGROWN: Readonly<Record<string, readonly string[]>> = {
   slcalf: ['slowcalf1'],
 };
 /** The ladder's next rung the kit allows (no chair: push-up, slow push-up, archer), or null at the top. */
-function nextRung(id: string, kit: readonly HomeKit[], lift8 = false): string | null {
+function nextRung(id: string, kit: readonly HomeKit[]): string | null {
   const l = LADDERS[ladderOf(id) ?? ''] ?? [];
-  return l.slice(l.indexOf(id) + 1).find((x) => allowedAt(x, kit) && !(lift8 && EXERCISES[x]?.sec)) ?? null;
+  return l.slice(l.indexOf(id) + 1).find((x) => allowedAt(x, kit)) ?? null;
 }
 /** A weighted version of the movement in the kit (a rucksack counts), for the top of a ladder. */
 function loadedFor(id: string, kit: readonly HomeKit[], taken: ReadonlySet<string>): string | null {
@@ -640,13 +633,7 @@ export function ladderCards(i: CoachInput): Card[] {
       const since = ss.filter((s) => s.d > (up[0] as string)),
         short = since.slice(-2),
         prev = EXERCISES[up[1]];
-      if (
-        prev &&
-        !heldOut(i, up[1]) &&
-        short.length === 2 &&
-        short.every((s) => (s.sets[0]?.r ?? 0) < e.lo) &&
-        !taken.has(up[1])
-      ) {
+      if (prev && short.length === 2 && short.every((s) => (s.sets[0]?.r ?? 0) < e.lo) && !taken.has(up[1])) {
         out.push({
           id: `back:${e.id}`,
           kind: 'swap',
@@ -663,7 +650,7 @@ export function ladderCards(i: CoachInput): Card[] {
     }
     if (!two || !b) continue;
     if (ladderOf(e.id) && (x?.bw || ladderOf(e.id))) {
-      const next = nextRung(e.id, kit, i.lift8);
+      const next = nextRung(e.id, kit);
       if (next) {
         // A hold's top isn't raised: Stay here keeps it until the next two sessions at the top. A rep exercise at 30
         // has the card once more, then never again.
@@ -1056,7 +1043,9 @@ export function swaps(i: CoachInput): Card[] {
     const hurt = hurts.includes(e.id);
     if (!hurt && !avoids(e.n, avoid)) continue;
     const alt =
-      altsFor(i, e.id, place).find((x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id)) ?? null;
+      alternatives(e.id, place, i.kit).find(
+        (x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id),
+      ) ?? null;
     const altEx: Exercise | null = alt
       ? {
           id: alt.id,
@@ -1176,7 +1165,9 @@ export function freshenUp(i: CoachInput): Card[] {
   for (const e of exercises(i.cfg)) {
     if (!ACCESSORY.has(EXERCISES[e.id]?.pattern ?? '')) continue;
     const me = EXERCISES[e.id]?.pattern,
-      alt = altsFor(i, e.id, place).find((x) => !x.similar && !taken.has(x.id) && EXERCISES[x.id]?.pattern === me);
+      alt = alternatives(e.id, place, i.kit).find(
+        (x) => !x.similar && !taken.has(x.id) && EXERCISES[x.id]?.pattern === me,
+      );
     if (!alt) continue;
     taken.add(alt.id);
     pairs.push({

@@ -258,10 +258,8 @@ export const avoids = (name: string, avoid: readonly string[]): boolean =>
 /** "A", "A and B", "A, B and C". */
 const list = (xs: string[]): string =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-/** What the app adds to the answers when it builds (health review Q5: question 3 or 4 Yes; 65 and over, from the
- *  birth date, for the home kit's starts). */
+/** What the app adds to the answers when it builds: 65 and over, from the birth date, for the home kit's starts. */
 export interface BuildCtx {
-  lift8?: boolean;
   older?: boolean;
 }
 /** A home plan from the kit (not one from before the kit was asked). */
@@ -289,7 +287,6 @@ export function gapLines(
   kit: readonly HomeKit[],
   built: Pick<BuiltSplit, 'workouts' | 'order' | 'left'>,
   a: Answers,
-  lift8 = false,
 ): string[] {
   const has = (k: HomeKit) => kit.includes(k),
     weight = hasNeed(kit, 'weight'),
@@ -305,9 +302,8 @@ export function gapLines(
   )
     out.push('The hinge here is light without a weight.');
   if (!has('bar') && !has('bands') && !weight && !has('rucksack'))
-    // Under lift8 there is no towel row hold (a timed hold).
     out.push(
-      `Nothing to pull on here, so the pull is ${lift8 ? 'a floor raise' : 'a towel row hold and a floor raise'}. Your back gets less work than your chest.`,
+      'Nothing to pull on here, so the pull is a towel row hold and a floor raise. Your back gets less work than your chest.',
     );
   else if (!has('bar')) out.push('No pull-down without a bar. Rows take its place.');
   if (!weight && !has('rucksack')) out.push('Without weights, legs progress by harder versions on one leg.');
@@ -348,7 +344,7 @@ function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
   if (extra) out.notes.push(`Plus ${dayWord(extra)} of brisk walking or cardio.`);
   if (built && fromKit(a)) {
-    const g = gapLines(a.kit ?? [], built, a, !!ctx.lift8);
+    const g = gapLines(a.kit ?? [], built, a);
     if (g.length) out.gaps = g;
   }
   const seen = new Set<string>();
@@ -469,7 +465,7 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
 }
 
 /** The recommended split (splits.ts splitForDays), the others for the same days, why, and every card. */
-export function recommend(answers: Answers, age?: number | null, ctx: BuildCtx = {}): Recommendation {
+export function recommend(answers: Answers, age?: number | null): Recommendation {
   const c = cleanAnswers(answers),
     a = { ...c, level: liftLevel(c.level, age) },
     pick = splitForDays(a.days, a.level),
@@ -479,20 +475,16 @@ export function recommend(answers: Answers, age?: number | null, ctx: BuildCtx =
     alts: splitsForDays(a.days, a.level).slice(1),
     reason: reasonFor(pick, a, extra),
     extra,
-    cards: SPLIT_IDS.map((id) => card(id, a, { ...ctx, ...(age != null && age >= OLDER ? { older: true } : {}) })),
+    cards: SPLIT_IDS.map((id) => card(id, a, age != null && age >= OLDER ? { older: true } : {})),
   };
 }
 
 /** Choosing a split. Any split may be chosen; one that isn't the recommendation comes with an honest note saying how
  *  it differs, in kind words. */
-export function choose(
-  answers: Answers,
-  id: SplitId,
-  ctx: BuildCtx = {},
-): { card: SplitCard; recommended: boolean; note: string | null } {
+export function choose(answers: Answers, id: SplitId): { card: SplitCard; recommended: boolean; note: string | null } {
   const a = cleanAnswers(answers),
     r = recommend(a),
-    c = card(id, a, ctx);
+    c = card(id, a);
   if (id === r.pick) return { card: c, recommended: true, note: null };
   const name = spoken(nameOf(id)),
     days = id === 'own' ? null : PREBUILT[id].days,
@@ -530,7 +522,6 @@ const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
   level: a.level,
   place: a.place,
   ...(a.equip ? { equip: a.equip } : {}),
-  ...(ctx.lift8 ? { lift8: true } : {}),
   ...(fromKit(a) ? { kit: a.kit } : {}),
   ...(ctx.older ? { older: true } : {}),
 });

@@ -17,7 +17,6 @@ import {
 import { setFollow as setFollowPure, type Follower } from '../../../shared/model/goals.ts';
 import { applyGymDays } from '../../../shared/model/gymdays.ts';
 import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
-import { lift8Of } from '../../../shared/model/healthanswers.ts';
 import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
@@ -33,10 +32,8 @@ function put(f: () => PlanChange, t: string): Outcome {
   putPlan(r.cfg);
   return done;
 }
-/** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). Built for the
- *  health answers as they are (health review Q5: question 3 or 4 Yes keeps sets to 8 reps or more). */
-export const chooseSplit = (spec: SplitSpec, t = today()): Outcome =>
-  put(() => choose(cfg(), { ...spec, lift8: lift8Of(cfg().settings.health) }, t), t);
+/** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). */
+export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => choose(cfg(), spec, t), t);
 /** What there is at home, and the heaviest dumbbell (home-kit plan): the one source set-up, Settings and "Home workout
  *  today" read (not dated: it plans nothing by itself). Nothing is saved when it is as it was. */
 export function setHomeKit(kit: readonly HomeKit[], dbMax: number | null = null): void {

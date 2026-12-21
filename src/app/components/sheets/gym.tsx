@@ -7,7 +7,6 @@ import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { blkChoices, cap, classNoun, exFor, homeForDay, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
 import { kitNow } from '../../lib/exercise.ts';
-import { gatesNow } from '../../lib/health.ts';
 import { KitList } from '../KitList.tsx';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import { warmText } from '../../lib/train.ts';
@@ -126,22 +125,19 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
     place = g.home || cfg().settings.progPlace === 'home' ? 'home' : 'gym',
     ids = all.map((x) => x.id),
     kit = place === 'home' ? (g.home ? g.homeKit : kitNow()) : undefined,
-    // Question 3 or 4 Yes: no timed hold offered.
-    l8 = gatesNow().lift8,
     choices = swapChoices(
       planned,
       place,
       ids.filter((x) => x !== e.id),
       kit,
-      l8,
     ).filter((x) => x.id !== e.id),
-    free = nextFree(e.id, place, ids, kit, l8),
+    free = nextFree(e.id, place, ids, kit),
     planHome = cfg().settings.progPlace === 'home';
   const cue = meta(e).cue,
     warm = warmText(e, target(e, ui.date).w),
     on = ui.date === today(),
     // Phase K: if it hurts, stop and swap (never a diagnosis, never a referral: owner's rule).
-    hurt = on && step === 'hurts' ? hurtCard(today(), e.id, l8) : null;
+    hurt = on && step === 'hurts' ? hurtCard(today(), e.id) : null;
   return (
     <SheetPage title={cfg().workouts[g.choice]?.name ?? 'Workout'}>
       <div className="list">

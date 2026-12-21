@@ -112,8 +112,6 @@ export interface SplitSpec {
   place?: Place;
   /** The kit wanted at the gym; a mix when left out. */
   equip?: Equip;
-  /** Training question 3 or 4 Yes (health review Q5): sets of 8 reps or more. */
-  lift8?: boolean;
   /** What there is at home (home-kit plan); the split's own when left out, and none for a plan from before. */
   kit?: readonly HomeKit[];
   /** The weekdays, in session order; the split's usual ones when left out. */
@@ -136,10 +134,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       level = spec.level ?? p.split?.level ?? 'some',
       place = spec.place ?? p.split?.place ?? 'gym',
       equip = spec.equip ?? p.split?.equip,
-      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined,
-      // Health review Q5: question 3 or 4 Yes, as the answers are when it is built (the app says; nothing here reads
-      // the answers, test/data/health-boundary.test.ts).
-      lift8 = spec.id !== 'own' && !!spec.lift8;
+      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined;
     let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
     if (spec.id === 'own') {
       const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
@@ -159,7 +154,6 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
           level: liftLevel(level, age),
           place,
           ...(equip && equip !== 'mix' ? { equip } : {}),
-          ...(lift8 ? { lift8 } : {}),
           ...(kit ? { kit } : {}),
           ...(age != null && age >= OLDER ? { older: true } : {}),
         });
@@ -188,7 +182,6 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       place,
       ...(equip && equip !== 'mix' ? { equip } : {}),
       ...(kit ? { kit: [...kit] } : {}),
-      ...(lift8 ? { lift8: true as const } : {}),
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
@@ -253,7 +246,6 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
       ...(s.sport ? { sport: s.sport } : {}),
       place: s.place,
       ...(s.equip ? { equip: s.equip } : {}),
-      ...(s.lift8 ? { lift8: true } : {}),
       ...(s.kit ? { kit: s.kit } : {}),
     });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];

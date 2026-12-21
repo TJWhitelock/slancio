@@ -10,7 +10,6 @@ import { goals } from '../../lib/coaching.ts';
 import { cfg } from '../../lib/docs.ts';
 import { effective } from '../../lib/goals.ts';
 import { choose, numWord, type Answers, type SplitId } from '../../lib/trainer.ts';
-import { buildCtx } from '../../lib/health.ts';
 import { fail } from '../../lib/ui.ts';
 import { DayPicker } from '../../views/onboarding/fields.tsx';
 import { PlanLength } from '../PlanLength.tsx';
@@ -21,7 +20,7 @@ export function SplitSheet({ id, a }: { id: SplitId; a: Answers }): ReactNode {
   const t = today(),
     cur = effective(goals(t).training, t),
     keep = cur.kind === 'dated' ? cur.end : '',
-    ch = choose(a, id, buildCtx()),
+    ch = choose(a, id),
     c = ch.card,
     now = exerciseOf(cfg()).plan?.split,
     [weeks, setWeeks] = useState(keep ? -1 : 0),

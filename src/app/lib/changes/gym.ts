@@ -44,9 +44,8 @@ export function swapToday(day: string, from: string, to: string | null): boolean
   saveDay(day);
   return true;
 }
-/** "Home workout today" on or off for the day's workout. False with no workout chosen. `lift8`: question 3 or 4 Yes
- *  (health review Q5), kept with the day. */
-export function homeToday(day: string, on: boolean, kit?: readonly HomeKit[], lift8 = false): boolean {
+/** "Home workout today" on or off for the day's workout. False with no workout chosen. */
+export function homeToday(day: string, on: boolean, kit?: readonly HomeKit[]): boolean {
   const r = editDay(day);
   if (!r.gym || r.gym.choice === 'none') return false;
   // The home version replaces the day's own swaps (a swapped gym lift would stay at the gym). The day keeps the kit it
@@ -61,7 +60,6 @@ export function homeToday(day: string, on: boolean, kit?: readonly HomeKit[], li
         as = {
           ...(o.level ? { level: o.level } : {}),
           ...(o.aim ? { aim: o.aim } : {}),
-          ...(lift8 ? { lift8: true as const } : {}),
         };
       r.gym.homeAs = as; // kept even when empty (no answers yet), so answers given later don't reach this day
     }

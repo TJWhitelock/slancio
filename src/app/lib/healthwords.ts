@@ -114,9 +114,5 @@ export const EASY_KEEP = 'Keep';
 export const DUE_PASSED = 'Your due month has passed. Update your answers if things have changed.';
 /** Once a limit that ends by itself has ended: nothing is rebuilt. */
 export const SET_UP_AGAIN = 'Workouts and suggestions can be set up again in Exercise.';
-/** Question 3 or 4 Yes (Q5): What changes, the session card, its last row and the workout cue. */
-export const SETS8 = 'Sets kept to 8 reps or more.';
-export const COOL_DOWN = 'Cool-down';
-export const BREATHE_CUE = 'Breathe out as you lift. Don’t hold your breath.';
 /** The workout cue under hypermobility. */
 export const LOCK_CUE = 'Stop just short of locking out.';

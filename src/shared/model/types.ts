@@ -371,9 +371,9 @@ export interface GymLog {
   /** Home-kit plan (20 Dec): what there was at home that day, so the day keeps its home version; left out on a day
    *  from before the kit (dumbbells and a bench). */
   homeKit?: HomeKit[];
-  /** The level, aim and question 3 or 4 Yes the home version was picked for that day (with homeKit), so a later change
-   *  to the answers never alters it; left out, as they are now. */
-  homeAs?: { level?: Level; aim?: 'strength' | 'muscle' | 'general' | 'run'; lift8?: true };
+  /** The level and aim the home version was picked for that day (with homeKit), so a later change to the answers
+   *  never alters it; left out, as they are now. */
+  homeAs?: { level?: Level; aim?: 'strength' | 'muscle' | 'general' | 'run' };
 }
 export interface Mfp {
   kcal: number | null;

@@ -23,8 +23,6 @@ export interface SplitChoice {
   /** What there was at home when it was built (home-kit plan): [] is Nothing. Left out at home: built before the kit
    *  was asked (dumbbells and a bench, owner's answer 9). */
   kit?: HomeKit[];
-  /** Built for training question 3 or 4 Yes (health review Q5): sets of 8 reps or more (splits.ts BuildOpts). */
-  lift8?: true;
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday), in the order the sessions come round. */
   weekdays: number[];
   /** The Monday the build-and-easier cycle counts from. */
@@ -67,7 +65,6 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
     ...(r.place === 'home' && cleanKit(r.kit) ? { kit: cleanKit(r.kit) as HomeKit[] } : {}),
-    ...(r.lift8 === true ? { lift8: true as const } : {}),
     weekdays,
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,

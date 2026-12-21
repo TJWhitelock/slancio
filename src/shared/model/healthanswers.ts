@@ -55,13 +55,6 @@ export interface Health {
   at?: number;
 }
 
-/** Training question 3 or 4 Yes (health review Q5, 21 Dec): gym sets are kept to 8 reps or more, with no long
- *  whole-body holds and a 10-minute cool-down. Read where a split is built (exerciseplan.ts), so it needs no gate. */
-export function lift8Of(raw: unknown): boolean {
-  const h = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  return h.cond === true || h.meds === true;
-}
-
 /** The earlier of two dates or months written the same way. */
 const earliest = (a: string, b: string): string => (b < a ? b : a);
 const yn = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);

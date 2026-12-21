@@ -1,7 +1,6 @@
-// The home kit batch end to end (21 Dec; home-kit plan and the health review's exercise parts, every Recommended
-// answer and mockup): 44px chips on set-up's first Exercise page and on Your health; set-up with Nothing at home; the
-// kit changed in Settings with what changes listed; one Move up accepted; Home workout today asked once. Made-up
-// people only.
+// The home kit batch end to end (21 Dec; home-kit plan, every Recommended answer and mockup): 44px chips on set-up's
+// first Exercise page and on Your health; set-up with Nothing at home; the kit changed in Settings with what changes
+// listed; one Move up accepted; Home workout today asked once. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtureProfile } from './fixture.ts';
 import { aboutYou, goTab, lastWeek, setupFlow, toPage } from './shell.ts';

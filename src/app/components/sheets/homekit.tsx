@@ -15,7 +15,6 @@ import { RowBtn } from '../ui.tsx';
 import { readDay } from '../../lib/docs.ts';
 import { exFor } from '../../lib/plan.ts';
 import { versionsOf } from '../../lib/train.ts';
-import { gatesNow } from '../../lib/health.ts';
 import { ui } from '../../lib/ui.ts';
 import { ladderOf } from '../../../shared/model/library.ts';
 
@@ -79,7 +78,7 @@ export function VersionSheet({ id }: { id: string }): ReactNode {
   const g = readDay(ui.date).gym,
     e = g ? exFor(g.choice, ui.date).find((x) => x.id === id) : undefined,
     kit = (g?.home ? g.homeKit : kitNow()) ?? [],
-    vs = versionsOf(id, kit, gatesNow().lift8);
+    vs = versionsOf(id, kit);
   if (!e || vs.length < 2) return <Gone />;
   return (
     <SheetPage title="Change version" done>

@@ -2,7 +2,7 @@
 // and every split as a card with its trade-offs (Phase L4: the prebuilt splits of splits.ts, and "Your own"). It only suggests: nothing changes until a split is chosen, and then a
 // sheet asks whether it carries on with no end date (the default) or runs for a block of weeks, with Undo after.
 // Set-up's training step uses the same questions.
-import { buildCtx, gatesNow } from '../../lib/health.ts';
+import { gatesNow } from '../../lib/health.ts';
 import * as HW from '../../lib/healthwords.ts';
 import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
@@ -249,7 +249,7 @@ export function SplitChoice({
   // Health answers (20 Dec, Q7): under a stop no split is suggested; sessions you add, and logging, still work.
   const g = gatesNow();
   if (g.stop) return <p className="callout">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p>;
-  const r = recommend(a, ageNow(), buildCtx()),
+  const r = recommend(a, ageNow()),
     by = (id: SplitId) => r.cards.find((c) => c.id === id),
     best = by(r.pick),
     alts = r.alts.map(by).filter((c): c is SplitCard => !!c),
@@ -290,7 +290,7 @@ export function onChooseSplit(a: Answers): (id: SplitId) => void {
       return;
     }
     if (!exerciseOf(cfg()).plan?.own) {
-      const pick = recommend(a, ageNow(), buildCtx()).pick;
+      const pick = recommend(a, ageNow()).pick;
       if (pick !== 'own') startOwn(pick, a);
     }
     go('more', 'own');

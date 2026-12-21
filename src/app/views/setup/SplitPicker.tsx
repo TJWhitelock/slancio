@@ -6,7 +6,6 @@ import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import { type Answers, recommend, type SplitCard, weeklySetsLine } from '../../lib/trainer.ts';
-import { buildCtx } from '../../lib/health.ts';
 import { ageNow } from '../../lib/born.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
@@ -142,7 +141,7 @@ export function SplitPage(p: {
   onDone: (v: SplitKey | 'own') => void;
 }): ReactNode {
   const id = useId(),
-    r = recommend(p.a, ageNow(), buildCtx()),
+    r = recommend(p.a, ageNow()),
     by = (k: SplitKey | 'own'): SplitCard | undefined => r.cards.find((c) => c.id === k),
     first = p.options[0],
     fc = first ? by(first) : undefined,

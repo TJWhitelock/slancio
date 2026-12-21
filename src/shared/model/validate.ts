@@ -745,7 +745,6 @@ export function cleanDay(raw: unknown): Day {
         as.level = ha.level as Level;
       if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
         as.aim = ha.aim as NonNullable<typeof as.aim>;
-      if (ha.lift8 === true) as.lift8 = true;
       if (isObj) o.gym.homeAs = as;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);

@@ -42,8 +42,6 @@ import { WorkoutRows, workoutDays } from './History.tsx';
 import { LiftsSection } from '../Progress.tsx';
 import { CoachCards, FinishCard, OldPlanNote } from '../../components/Coach.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
-import { gatesNow } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
 
 /** The plan's advice for this week (settling in, the exam fortnight): the screen's one callout, on today only. */
 function PhaseTip({ d }: { d: string }): ReactNode {
@@ -124,8 +122,6 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
         {nm}
       </h2>
       {sub ? <p className="hsub">{sub}</p> : null}
-      {/* Health review Q5 (21 Dec): question 3 or 4 Yes, said on the gym's session card. */}
-      {sg.choice !== CLASS_ID && gatesNow().lift8 ? <p className="hsub">{HW.SETS8}</p> : null}
       {sg.warn ? <p className="hsub">{sg.warn}</p> : null}
       {on ? (
         // One main button (Phase L1); choosing another, not training, moving it and the week are behind "···".
