@@ -172,6 +172,7 @@ const SWAPS: Readonly<Record<string, readonly string[]>> = {
   wall: ['butterfly'],
   rest: ['easysit'],
   kneeschest: ['kneehug'],
+  buttock: ['kneehug'],
   quad: ['quadchair'],
   tree: ['treetoes'],
 };
