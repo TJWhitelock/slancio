@@ -137,7 +137,7 @@ describe('C1: drawing fixes the mockups found', () => {
     expect(rule).toContain('font-size:var(--t-cap)');
   });
   it('activity chips in set-up and the session editor are 44px tall', () => {
-    expect(css).toMatch(/\.chips\.tap \.chip\{min-height:var\(--tap\)\}/);
+    expect(css).toMatch(/\.chips\.tap \.chip\{min-height:var\(--tap\);min-width:var\(--tap\)\}/);
     expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(
       /className="chips tap" role="group" aria-labelledby="fl-q" data-q="cardio-acts"/,
     );
