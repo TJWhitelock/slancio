@@ -136,7 +136,6 @@ export function HealthQuestions({
                 [
                   ['hyper', W.TICK_HYPER],
                   ['mecfs', W.TICK_MECFS],
-                  ['asthma', W.TICK_ASTHMA],
                 ] as const
               ).map(([k, l]) => {
                 const on = d[k] === true;

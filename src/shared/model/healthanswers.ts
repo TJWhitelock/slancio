@@ -31,8 +31,6 @@ export interface Health {
   hyper?: true;
   /** "Anything else…": ME/CFS, or long COVID that gets worse after effort. */
   mecfs?: true;
-  /** "Anything else…": asthma (health review Q9, 21 Dec): hard sessions start with a longer warm-up. */
-  asthma?: true;
   /** Female only: pregnant, had a baby in the last 12 months, or neither. */
   baby?: Baby;
   /** Pregnant: told to limit exercise. */
@@ -86,7 +84,6 @@ export function cleanHealth(v: unknown, now = new Date()): Health | null {
   }
   if (o.hyper === true) h.hyper = true;
   if (o.mecfs === true) h.mecfs = true;
-  if (o.asthma === true) h.asthma = true;
   const baby = oneOf(o.baby, ['pregnant', 'had', 'no'] as const);
   if (baby) h.baby = baby;
   // Today, and ten months on, by the phone's clock: a day said is never in the future, a due month never further.

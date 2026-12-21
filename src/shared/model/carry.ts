@@ -42,9 +42,8 @@
 // - 24: the sport of "Help with a sport" (`sport` in the trainer's answers and the stored split, 21 Dec). The aim stays
 //   'run', which an older app reads as "Help my running"; the sport is put back where its save drops it. The home kit
 //   (20 Dec) ships in the same release, so format 24 is its too: what there is at home and the heaviest dumbbell, the
-//   kit in the trainer's answers and in a home plan built from it, an asthma tick in the health answers, and on a day
-//   done at home its kit and what it was picked for, and a swap to an exercise from the kit (one an older app doesn't
-//   know, so its cleaning drops it).
+//   kit in the trainer's answers and in a home plan built from it, and on a day done at home its kit and what it was
+//   picked for, and a swap to an exercise from the kit (one an older app doesn't know, so its cleaning drops it).
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -185,7 +184,6 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'trainer.sport', since: FMT_SPORT },
   { k: 'trainer.kit', since: FMT_KIT },
   { k: 'split.kit', since: FMT_KIT },
-  { k: 'health.asthma', since: FMT_KIT },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -425,9 +423,6 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
     )
       out.exercise = { ...out.exercise, split: { ...a, kit: copy(b.kit) } };
   }
-  // An asthma tick (format 24): health answers saved again without it keep it (that app's sheet doesn't show it).
-  if (keys.includes('health.asthma') && isObj(out.settings.health) && isObj(st.health) && st.health.asthma === true)
-    if (!Object.hasOwn(out.settings.health, 'asthma')) out.settings.health = { ...out.settings.health, asthma: true };
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
     const ws = (out.workouts = { ...out.workouts });
     for (const [k, w] of Object.entries(ws)) {

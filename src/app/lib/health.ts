@@ -20,7 +20,6 @@
 // - hyper: "Stop just short of locking out." and "go up" waits for the top of the range twice.
 // - lift8 (health review Q5, 21 Dec): question 3 or 4 Yes: gym sets of 8 reps or more, no long whole-body holds, a
 //   10-minute cool-down and the breathing cue (splits.ts builds it; a prebuilt split is rebuilt from today).
-// - asthma (health review Q9, 21 Dec): a hard session's warm-up is 10 minutes with a few short faster bits.
 // - add: breastfeeding 330 kcal a day; 200 from the start of the last three months of pregnancy (Q13), on maintenance
 //   and the floors.
 import { addD, ageFrom, today as todayNow } from '../../shared/model/dates.ts';
@@ -50,8 +49,6 @@ export interface Gates {
   hyper: boolean;
   /** Question 3 or 4 Yes: gym sets kept to 8 reps or more (splits.ts BuildOpts.lift8). */
   lift8: boolean;
-  /** Asthma ticked: hard sessions say to warm up for 10 minutes with a few short faster bits. */
-  asthma: boolean;
   /** Calories a day added to maintenance and the floors, now. */
   add: number;
   /** The first day of the last three months, while it is still to come: 200 more from then. */
@@ -74,7 +71,6 @@ export const NO_GATES: Gates = {
   noGoUp: false,
   hyper: false,
   lift8: false,
-  asthma: false,
   add: 0,
   addFrom: null,
   lossOffer: false,
@@ -156,7 +152,6 @@ export function gatesOf(raw: Health | null | undefined, p: Person, t: string, kg
     noGoUp: stop || !!until || (h.eat === 'past' && !h.goUp),
     hyper: h.hyper === true,
     lift8: lift8Of(h),
-    asthma: h.asthma === true,
     add: (feeding ? FEED_KCAL : 0) + (late && end && t >= late && t < end ? LATE_KCAL : 0),
     addFrom: late && t < late ? late : null,
     lossOffer: feeding && sixOn,

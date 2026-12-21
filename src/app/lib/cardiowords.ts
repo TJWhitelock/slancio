@@ -11,8 +11,6 @@ import {
 import { DN, dayFull, dow, fmtS, hm, today } from '../../shared/model/dates.ts';
 import { goalHm, type GoalWeek } from '../../shared/model/goalplan.ts';
 import { fmtDist } from './units.ts';
-import type { Gates } from './health.ts';
-import * as HW from './healthwords.ts';
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
 export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name'>): string {
@@ -144,12 +142,6 @@ export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?:
       ? [s.act === 'run' ? 'Keep walking for a few minutes after.' : 'Spin easily for a few minutes after.']
       : []),
   ];
-}
-
-/** A hard session's lines (health review Q9, 21 Dec): with Asthma ticked, the 10-minute warm-up with a few short
- *  faster bits. None for easy sessions, and none without the tick. */
-export function hardLines(s: Pick<Planned, 'hard'>, g: Pick<Gates, 'asthma'>): string[] {
-  return s.hard && g.asthma ? [HW.WARM_BITS] : [];
 }
 
 /** A week of the plan in a few words: "Long run 70 min", "Easier week · long run 45 min", "Race day". */

@@ -1,8 +1,8 @@
 // Older apps and the home kit (21 Dec): format 24 ships the home kit with "Help with a sport", so a save from format 23
 // (an app before the kit) drops what it doesn't know: what there is at home and the heaviest dumbbell, the kit in the
-// trainer's answers and in a home plan built from it, an asthma tick in the health answers, and on a day done at home
-// the kit and what it was picked for, and a swap to an exercise from the kit. Each is carried the way the sport is
-// (carry.ts), and only where that app can't have changed it. Made-up data only.
+// trainer's answers and in a home plan built from it, and on a day done at home the kit and what it was picked for,
+// and a swap to an exercise from the kit. Each is carried the way the sport is (carry.ts), and only where that app
+// can't have changed it. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { carryForward, FMT, needsStored, unknownTo } from '../../src/shared/model/carry.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -17,7 +17,7 @@ type Loose = Record<string, any>;
 const KIT = ['dumbbells', 'chair'];
 const OLD = unknownTo('cfg', 23);
 
-/** The account's plan: a home plan built from the kit, with the kit, the heaviest dumbbell, the answers and asthma. */
+/** The account's plan: a home plan built from the kit, with the kit, the heaviest dumbbell and the answers. */
 const stored = (): Loose => {
   const c = defaultCfg();
   c.settings.start = MON;
@@ -32,7 +32,6 @@ const stored = (): Loose => {
   ) as Loose;
   out.settings.homeKit = [...KIT];
   out.settings.homeDbMax = 12.5;
-  out.settings.health = { v: 1, cond: false, meds: false, asthma: true };
   return cleanCfg(out) as unknown as Loose;
 };
 /** The same plan as a format 23 app saves it: everything it doesn't know gone. */
@@ -40,7 +39,6 @@ const older = (s: Loose, edit: (x: Loose) => void = () => {}): Loose => {
   const x = JSON.parse(JSON.stringify(s)) as Loose;
   delete x.settings.homeKit;
   delete x.settings.homeDbMax;
-  delete x.settings.health.asthma;
   delete x.trainer.kit;
   delete x.exercise.split.kit;
   edit(x);
@@ -52,7 +50,7 @@ const carried = (s: Loose, o: Loose, keys: readonly string[] = OLD): Loose =>
 describe('the format: the home kit is format 24, with the sport', () => {
   it('what a format 23 save can\u2019t know, and nothing for format 24', () => {
     expect(FMT).toBe(24);
-    expect(OLD).toEqual(['homeKit', 'homeDbMax', 'trainer.sport', 'trainer.kit', 'split.kit', 'health.asthma']);
+    expect(OLD).toEqual(['homeKit', 'homeDbMax', 'trainer.sport', 'trainer.kit', 'split.kit']);
     expect(unknownTo('cfg', 24)).toEqual([]);
     expect(unknownTo('m-2026-12', 23)).toEqual(['gym.homeKit', 'gym.swap']);
     expect(unknownTo('m-2026-12', 24)).toEqual([]);
@@ -63,7 +61,7 @@ describe('the format: the home kit is format 24, with the sport', () => {
     const s = stored();
     expect(s.exercise.split).toMatchObject({ place: 'home', kit: KIT });
     expect(s.trainer.kit).toEqual(KIT);
-    expect(s.settings).toMatchObject({ homeKit: KIT, homeDbMax: 12.5, health: { asthma: true } });
+    expect(s.settings).toMatchObject({ homeKit: KIT, homeDbMax: 12.5 });
     // Without carrying, a format 23 save loses all of it.
     const lost = cleanCfg(older(s)) as unknown as Loose;
     expect(lost.settings).not.toHaveProperty('homeKit');
@@ -171,35 +169,6 @@ describe('a home plan built from the kit: the kit it was built from', () => {
   it('a format 24 save is taken as it is', () => {
     const s = stored();
     expect(carried(s, older(s), unknownTo('cfg', FMT)).exercise.split).not.toHaveProperty('kit');
-  });
-});
-
-describe('the health answers: an asthma tick', () => {
-  it('answers saved without it keep it (that app\u2019s sheet doesn\u2019t show it)', () => {
-    const s = stored(),
-      out = carried(
-        s,
-        older(s, (x) => {
-          x.settings.health.cond = true;
-        }),
-      );
-    expect(out.settings.health).toMatchObject({ cond: true, asthma: true });
-  });
-  it('none stored, no answers saved, or a format 24 save: nothing added', () => {
-    const s = stored();
-    delete s.settings.health.asthma;
-    expect(carried(s, older(s)).settings.health).not.toHaveProperty('asthma');
-    const t = stored();
-    // A format 23 save carries its own health answers (format 23 knows them): none saved stays none.
-    const none = carried(
-      t,
-      older(t, (x) => {
-        delete x.settings.health;
-      }),
-    );
-    expect(none.settings.health ?? {}).not.toHaveProperty('asthma');
-    const u = stored();
-    expect(carried(u, older(u), unknownTo('cfg', FMT)).settings.health).not.toHaveProperty('asthma');
   });
 });
 
