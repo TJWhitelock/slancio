@@ -39,6 +39,22 @@ export interface Goal {
   taper2?: true;
   /** Pick-ups (Q9): in a plan with no hard session, only when you switch them on. */
   pickups?: true;
+  /** Race plans 6a, B3 ("Gym days during this plan"): the gym days picked when the plan started, 1, 2 or 3, or 0 for
+   *  "Keep my split" (the workouts turned round on the same days). `was`: the split before, when the plan switched it
+   *  (1 or 2 days use full-body workouts), offered back when the plan ends. Format 28 (carry.ts). */
+  gym?: GoalGym;
+  /** D1: the gym's easier weeks lined up with the plan's ("Line up your gym easier weeks with the plan's?" Yes). */
+  lineUp?: true;
+  /** C (Q8): leg exercises added "after the race", as "<workout key>:<exercise id>": left out until the day after
+   *  race day. */
+  later?: string[];
+  /** D2: the weeks made lighter, by Monday, with the step of the ladder reached (1 to 5). Dated by week, so a week gone
+   *  by keeps what it had. */
+  lighter?: Record<string, number>;
+}
+export interface GoalGym {
+  n: 0 | 1 | 2 | 3;
+  was?: { id: string; weekdays: number[] };
 }
 
 /** The long run each plan aims for, and the lower end of its band (§2.6.2; minutes). */
@@ -406,5 +422,50 @@ export function cleanGoal(raw: unknown): Goal | undefined {
   if (r.walk === true) out.walk = true;
   if (r.taper2 === true && out.dist === 'marathon') out.taper2 = true;
   if (r.pickups === true) out.pickups = true;
+  const gym = cleanGym(r.gym);
+  if (gym) out.gym = gym;
+  if (r.lineUp === true) out.lineUp = true;
+  if (Array.isArray(r.later)) {
+    const later = [
+      ...new Set(
+        r.later.filter(
+          (x): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{1,24}:[A-Za-z0-9_-]{1,40}$/.test(x),
+        ),
+      ),
+    ].slice(0, MAX_LATER);
+    if (later.length) out.later = later;
+  }
+  if (r.lighter && typeof r.lighter === 'object' && !Array.isArray(r.lighter)) {
+    const kept = Object.entries(r.lighter as Record<string, unknown>)
+      .filter(
+        ([m, n]) => isDate(m) && dow(m) === 1 && Number.isInteger(n) && (n as number) >= 1 && (n as number) <= LADDER,
+      )
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(-MAX_LIGHTER);
+    if (kept.length) out.lighter = Object.fromEntries(kept) as Record<string, number>;
+  }
+  return out;
+}
+/** At most this many leg exercises waiting for the race, and lightened weeks kept. */
+const MAX_LATER = 20,
+  MAX_LIGHTER = 30;
+/** The heavy-week ladder's steps (D2). */
+export const LADDER = 5;
+function cleanGym(raw: unknown): GoalGym | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r.n !== 0 && r.n !== 1 && r.n !== 2 && r.n !== 3) return undefined;
+  const out: GoalGym = { n: r.n };
+  const w = r.was as Record<string, unknown> | undefined;
+  if (
+    w &&
+    typeof w === 'object' &&
+    typeof w.id === 'string' &&
+    /^[a-z0-9]{1,12}$/.test(w.id) &&
+    Array.isArray(w.weekdays)
+  ) {
+    const days = w.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6);
+    if (days.length && days.length <= 6 && new Set(days).size === days.length) out.was = { id: w.id, weekdays: days };
+  }
   return out;
 }

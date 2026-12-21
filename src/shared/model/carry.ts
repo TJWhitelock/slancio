@@ -54,6 +54,12 @@
 // - 27: "Stretch at the end of sessions?" and the remembered "Tick Stretch for today too?" (`stretchEnd`,
 //   `stretchTick`, yoga batch C, 21 Dec), not dated: an older app keeps them when it saves. Its own format, after the
 //   recipes branch's 26.
+// - 28: race plans batch 6a (21 Dec): a goal plan's gym days (`gym`, with the split it switched from), its gym easier
+//   weeks lined up (`lineUp`), leg exercises added "after the race" (`later`) and its lightened weeks (`lighter`), on
+//   the cardio plan's goal (exercise.cardio.goal). An older app's cleanGoal drops them; they are put back where the
+//   same goal comes back without them (same distance, start, date, days and long-run day), on the plan and in each
+//   dated change's copy, so a week gone by keeps what it had. Main has 25 (physio) and 26 (recipes' Meal
+//   preferences), yoga batch C 27 (stretch): 6a takes 28.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -85,7 +91,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 27;
+export const FMT = 28;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -112,7 +118,9 @@ export const FMT_I = 1,
   FMT_KIT = 24,
   FMT_PHYSIO = 25,
   FMT_FOOD = 26,
-  FMT_STRETCH = 27;
+  FMT_STRETCH = 27,
+  // Race plans 6a: the goal's gym days, lined-up easier weeks, leg exercises for after the race and lighter weeks.
+  FMT_GOAL = 28;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -204,6 +212,8 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'trainer.sport', since: FMT_SPORT },
   { k: 'trainer.kit', since: FMT_KIT },
   { k: 'split.kit', since: FMT_KIT },
+  // Race plans 6a (format 28): Goal.gym, lineUp, later and lighter, which an older app's cleanGoal drops.
+  { k: 'goal.more', since: FMT_GOAL },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -351,6 +361,45 @@ function carryPlan(
   return out;
 }
 
+/** The goal's parts format 28 added (goalplan.ts Goal). */
+const GOAL_MORE = ['gym', 'lineUp', 'later', 'lighter'] as const;
+/** The same goal: an older app that kept it as it was (what it knows of it unchanged). */
+const sameGoal = (a: Obj, b: Obj): boolean =>
+  ['dist', 'date', 'start', 'longDay', 'from'].every((k) => a[k] === b[k]) && stable(a.days) === stable(b.days);
+/** A cardio plan with its goal's format 28 parts put back from `was`, when it is the same goal without any of them. */
+function withGoalMore(cardio: unknown, was: unknown): unknown {
+  if (!isObj(cardio) || !isObj(was) || !isObj(cardio.goal) || !isObj(was.goal)) return cardio;
+  const g = cardio.goal,
+    w = was.goal;
+  if (!sameGoal(g, w) || GOAL_MORE.some((k) => Object.hasOwn(g, k))) return cardio;
+  const add = GOAL_MORE.filter((k) => Object.hasOwn(w, k) && small(w[k]));
+  return add.length ? { ...cardio, goal: { ...g, ...Object.fromEntries(add.map((k) => [k, copy(w[k])])) } } : cardio;
+}
+function carryGoal(out: Obj & { settings: Obj }, stored: Obj): void {
+  if (isObj(out.exercise) && isObj(stored.exercise)) {
+    const c = withGoalMore(out.exercise.cardio, stored.exercise.cardio);
+    if (c !== out.exercise.cardio) out.exercise = { ...out.exercise, cardio: c };
+  }
+  const inH = out.history,
+    stH = stored.history;
+  if (!isObj(inH) || !Array.isArray(inH.changes) || !isObj(stH) || !Array.isArray(stH.changes)) return;
+  const was = stH.changes as unknown[];
+  out.history = {
+    ...inH,
+    changes: inH.changes.map((c) => {
+      const ex = isObj(c) && isObj(c.before) && isObj(c.before.exercise) ? c.before.exercise : null;
+      if (!ex || !isObj(c) || !isObj(c.before)) return c;
+      const o = was.find((x) => isObj(x) && x.on === c.on && isObj(x.before) && isObj(x.before.exercise)) as
+        | Obj
+        | undefined;
+      const oex = o && isObj(o.before) && isObj(o.before.exercise) ? o.before.exercise : null;
+      if (!oex) return c;
+      const cardio = withGoalMore(ex.cardio, oex.cardio);
+      return cardio === ex.cardio ? c : { ...c, before: { ...c.before, exercise: { ...ex, cardio } } };
+    }),
+  };
+}
+
 /** The items' owned parts (OWNED_ITEMS), put back where the same item comes back without them. */
 function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly string[]): void {
   const st = isObj(stored.settings) ? stored.settings : {};
@@ -444,6 +493,10 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
     )
       out.exercise = { ...out.exercise, split: { ...a, kit: copy(b.kit) } };
   }
+  // Race plans 6a (format 28): a goal plan's own parts an older app drops, on the plan and in each dated change's copy
+  // of the cardio plan (the same change by date), wherever the same goal comes back without them. A goal that app
+  // changed (another distance, date, start, days or long-run day) is its own, as it has it.
+  if (keys.includes('goal.more')) carryGoal(out, stored);
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
     const ws = (out.workouts = { ...out.workouts });
     for (const [k, w] of Object.entries(ws)) {
