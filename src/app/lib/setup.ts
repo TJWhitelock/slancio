@@ -253,9 +253,11 @@ export function buildPlan(a: SetupAnswers): Cfg {
     const split: SplitChoice = {
       id: a.split,
       aim: tra.aim,
+      ...(tra.sport ? { sport: tra.sport } : {}),
       level: tra.level,
       place: tra.place,
       ...(tra.equip ? { equip: tra.equip } : {}),
+      ...(tra.place === 'home' && tra.kit ? { kit: [...tra.kit] } : {}),
       weekdays: built.weekdays,
       from: wkStart(today()),
       cadence: DEFAULT_CADENCE,

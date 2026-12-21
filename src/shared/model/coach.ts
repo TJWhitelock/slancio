@@ -6,7 +6,7 @@
 // (owner's rule, 19 Dec: running batch 3's rewrite). They never diagnose. General guidance for healthy adults, not personal advice.
 import { addD, diffD, earlier, later, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE } from './cadence.ts';
-import { EXERCISES, type Level } from './library.ts';
+import { allowedAt, EXERCISES, HOME_ORDER, type HomeKit, LADDERS, ladderOf, type Level } from './library.ts';
 import type { Cfg, Day, Exercise, Settings } from './types.ts';
 import { effective, legacyLighterWeeks, lighterDue, trainingPhase, type Goals } from './goals.ts';
 import { alternatives, avoids, numWord, type Aim } from './trainer.ts';
@@ -275,6 +275,8 @@ export interface Card {
   keep?: string;
   /** What the message says once accepted, when the kind's usual words don't fit ("Gym days changed"). */
   done?: string;
+  /** Home-kit plan (Move up · Stay here): the two ways are the only choices, shown equal, with no "Not now". */
+  two?: true;
 }
 export interface CoachInput {
   cfg: Cfg;
@@ -304,6 +306,11 @@ export interface CoachInput {
   split?: { id: string; from: string; cadence?: Cadence };
   /** Where the plan in place today trains (settings.progPlace as dated); the live plan's when left out. */
   place?: 'gym' | 'home';
+  /** What there is at home, for a home plan built from the kit (home-kit plan): swaps come from it, and its ladder
+   *  cards. */
+  kit?: readonly HomeKit[];
+  /** The heaviest dumbbell (each), kg, when given: the "outgrown" card. */
+  dbMax?: number;
 }
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const show = (i: CoachInput, cards: Card[]): Card[] => cards.filter((c) => i.store.dismissed[c.id] !== c.sig);
@@ -455,6 +462,8 @@ export function progression(i: CoachInput): Card[] {
     const step = smallestStep(e),
       next = Math.round((b.top + step) * 100) / 100,
       big = step / b.top > 0.1;
+    // Home-kit plan: past the heaviest dumbbell there is, the "outgrown" card says what to do instead.
+    if (outgrown(i, e, next)) continue;
     // A step over a quarter of the weight (one set by hand, say 20 kg on 40 kg) is too big to suggest (r1a #9): more
     // work at the same weight first, and no weight to accept.
     if (step / b.top > 0.25) {
@@ -487,6 +496,269 @@ export function progression(i: CoachInput): Card[] {
     });
   }
   return show(i, out);
+}
+
+/* ---------- moving up a version (home-kit plan, section 6) ---------- */
+/** A dumbbell lift whose next weight is past the heaviest dumbbell there is. */
+const outgrown = (i: CoachInput, e: Exercise, next: number): boolean =>
+  !!i.dbMax &&
+  !!i.kit?.includes('dumbbells') &&
+  (EXERCISES[e.id]?.needs ?? []).some((n) => n === 'dumbbells' || n === 'weight') &&
+  next > i.dbMax;
+/** One-limb or harder versions that keep a lift challenging once the dumbbells are outgrown (agreed rule J). */
+const OUTGROWN: Readonly<Record<string, readonly string[]>> = {
+  gobletsquat: ['bulgarian', 'bwbulgarian', 'shrimpwall'],
+  splitsquat: ['bulgarian', 'bwbulgarian', 'shrimpwall'],
+  revlunge: ['bulgarian', 'bwbulgarian', 'shrimpwall'],
+  dbrdl: ['slrdl'],
+  dbhipthrust: ['slhipthrust'],
+  dbbridge: ['slbridge'],
+  slcalf: ['slowcalf1'],
+};
+/** The ladder's next rung the kit allows (no chair: push-up, slow push-up, archer), or null at the top. */
+function nextRung(id: string, kit: readonly HomeKit[]): string | null {
+  const l = LADDERS[ladderOf(id) ?? ''] ?? [];
+  return l.slice(l.indexOf(id) + 1).find((x) => allowedAt(x, kit)) ?? null;
+}
+/** A weighted version of the movement in the kit (a rucksack counts), for the top of a ladder. */
+function loadedFor(id: string, kit: readonly HomeKit[], taken: ReadonlySet<string>): string | null {
+  const p = EXERCISES[id]?.pattern;
+  return (
+    (p ? (HOME_ORDER[p] ?? []) : []).find(
+      (x) =>
+        !x.startsWith('@') &&
+        !taken.has(x) &&
+        allowedAt(x, kit) &&
+        (EXERCISES[x]?.needs ?? []).some((n) => ['dumbbells', 'kettlebell', 'weight', 'rucksack'].includes(n)),
+    ) ?? null
+  );
+}
+/** The top of a bodyweight range a version starts at, after any "Stay here". */
+const topOf = (id: string): number =>
+  EXERCISES[id]?.sec ? 45 : /\(per (leg|arm|side)\)/.test(EXERCISES[id]?.n ?? '') ? 15 : 20;
+/** An exercise as another version, its sets, bottom of range and rest kept; the top as the version starts. */
+function versionOf(e: Exercise, to: string): Exercise {
+  const x = EXERCISES[to];
+  return {
+    id: to,
+    n: x?.n ?? to,
+    sets: e.sets,
+    lo: e.lo,
+    hi: x?.sec ? 45 : Math.min(e.hi, topOf(to)),
+    w: null,
+    step: x?.step ?? 0,
+    ...(e.rest ? { rest: e.rest } : {}),
+    ...(x?.sec ? { u: 'sec' as const } : {}),
+  };
+}
+/** Swaps to another version in every workout, with its range and rest; `mark` keeps "moved up from" in the store. */
+function toVersion(e: Exercise, to: string, mark?: string): (s: State) => Accepted | Refused {
+  return (st) => {
+    const v = versionOf(e, to),
+      r = swapIn(e.id, v)(st);
+    if (!r.ok) return r;
+    for (const w of Object.values(r.cfg.workouts))
+      for (const x of w.items)
+        if (x.id === to) {
+          x.hi = v.hi;
+          if (v.rest) x.rest = v.rest;
+        }
+    if (!mark) return r;
+    const store = structuredClone(st.store);
+    store.dismissed[`up:${to}`] = mark;
+    return { ...r, store, undo: { ...r.undo, store: structuredClone(st.store) }, touches: { cfg: true, store: true } };
+  };
+}
+/** Change version by hand (home-kit plan section 6, mockup 7): another rung of the ladder from now on, as a card's
+ *  change, so it has the same Undo. */
+export function versionChange(e: Exercise, to: string): Card {
+  const n = (EXERCISES[to]?.n ?? to).replace(/ \(per (leg|arm|side)\)$/, '');
+  return {
+    id: `version:${e.id}`,
+    kind: 'swap',
+    title: `Change to ${n}`,
+    body: '',
+    sig: to,
+    accept: toVersion(e, to),
+    done: `${n} from now on`,
+  };
+}
+/** "Stay here": the exercise's top of range up by 5, to 30 at most, in every workout. */
+function stayHere(id: string, hi: number): (s: State) => Accepted | Refused {
+  return (st) => {
+    if (!inPlan(st.cfg, id)) return changed;
+    const cfg = structuredClone(st.cfg);
+    for (const w of Object.values(cfg.workouts)) for (const x of w.items) if (x.id === id) x.hi = hi;
+    return {
+      ok: true,
+      cfg,
+      store: st.store,
+      undo: { cfg: { workouts: structuredClone(st.cfg.workouts) }, store: st.store },
+      touches: { cfg: true, store: false },
+    };
+  };
+}
+/** Days without an exercise after which its count starts again (the agreed rule F). */
+const RESET_DAYS = 14;
+const nameIn = (n: string): string => n.replace(/ \(per (leg|arm|side)\)$/, '');
+/**
+ * Home-kit plan section 6 (owner's answer 3), for a home plan from the kit. The agreed rule: every set at the top of
+ * the range, two sessions running, with no more than 14 days between them or since; none while the plan holds weights
+ * (an easier week, the exam fortnight) or the exercise hurts; nothing changes without a tap.
+ * - A rung of a ladder: "Move up to {next}" or "Stay here" (the top of the range up by 5, to 30; at 30 the card comes
+ *   once more, then never again for that version). At the top of a ladder a note, or with a weight in the kit the
+ *   weighted version.
+ * - Back a version: the first set under the bottom of the range two sessions running after moving up.
+ * - Bands: a note to move to the next band. Dumbbells past the heaviest one there is: the "outgrown" card.
+ */
+export function ladderCards(i: CoachInput): Card[] {
+  const kit = i.kit;
+  if (!kit || holding(i)) return [];
+  const out: Card[] = [],
+    hurts = i.hurts ?? [],
+    taken = new Set(exercises(i.cfg).map((e) => e.id)),
+    recent = (s: Sess | undefined): boolean => !!s && diffD(i.today, s.d) <= RESET_DAYS;
+  for (const e of exercises(i.cfg)) {
+    if (hurts.includes(e.id)) continue;
+    const ss = sessions(i, e),
+      a = ss[ss.length - 2],
+      b = ss[ss.length - 1],
+      unit = e.u === 'sec' ? 'seconds' : 'reps',
+      did = e.u === 'sec' ? `You held ${e.hi} seconds` : `You did ${e.hi} reps`,
+      two = !!a && !!b && recent(b) && diffD(b.d, a.d) <= RESET_DAYS && atTop(e, a) && atTop(e, b),
+      x = EXERCISES[e.id];
+    // Back a version: moved up, and the first set short of the range two sessions running since.
+    const up = i.store.dismissed[`up:${e.id}`]?.split(' ');
+    if (up?.[0] && up[1] && taken.has(e.id)) {
+      const since = ss.filter((s) => s.d > (up[0] as string)),
+        short = since.slice(-2),
+        prev = EXERCISES[up[1]];
+      if (prev && short.length === 2 && short.every((s) => (s.sets[0]?.r ?? 0) < e.lo) && !taken.has(up[1])) {
+        out.push({
+          id: `back:${e.id}`,
+          kind: 'swap',
+          title: `Back to ${prev.n}?`,
+          body: `Your first set of ${nameIn(e.n)} was under ${e.lo} ${unit} two sessions running. That’s normal.`,
+          sig: `${short[1]?.d}`,
+          label: `Back to ${prev.n}`,
+          keep: 'Stay here',
+          accept: toVersion(e, up[1]),
+          done: `${nameIn(prev.n)} from now on`,
+        });
+        continue;
+      }
+    }
+    if (!two || !b) continue;
+    if (ladderOf(e.id) && (x?.bw || ladderOf(e.id))) {
+      const next = nextRung(e.id, kit);
+      if (next) {
+        // A hold's top isn't raised: Stay here keeps it until the next two sessions at the top. A rep exercise at 30
+        // has the card once more, then never again.
+        const nx = EXERCISES[next],
+          hold = e.u === 'sec',
+          atMax = !hold && e.hi >= 30;
+        out.push({
+          id: `ladder:${e.id}`,
+          kind: 'progression',
+          title: `Ready for the next version of ${nameIn(e.n)}`,
+          body: `${did} on every set two sessions running. The next version is ${nameIn(nx?.n ?? next)}. Start it at ${e.lo} ${unit}.`,
+          sig: atMax ? 'top' : b.d,
+          label: `Move up to ${nameIn(nx?.n ?? next)}`,
+          two: true,
+          alt: atMax
+            ? { label: 'Stay here', accept: stayPut(`ladder:${e.id}`, 'top'), done: 'Kept as it is' }
+            : hold
+              ? { label: 'Stay here', accept: stayPut(`ladder:${e.id}`, b.d), done: 'Kept as it is' }
+              : {
+                  label: 'Stay here',
+                  accept: stayHere(e.id, Math.min(30, e.hi + 5)),
+                  done: `${nameIn(e.n)}: build to ${Math.min(30, e.hi + 5)} ${unit}.`,
+                },
+          accept: toVersion(e, next, `${i.today} ${e.id}`),
+          done: `${nameIn(nx?.n ?? next)} from now on`,
+        });
+        continue;
+      }
+      const heavy = loadedFor(e.id, kit, taken),
+        body =
+          'This is the hardest version in the app. More reps, up to 30, or a slower lowering keeps it challenging.';
+      out.push(
+        heavy
+          ? {
+              id: `ladder:${e.id}`,
+              kind: 'progression',
+              title: nameIn(e.n),
+              body,
+              sig: b.d,
+              label: `Move to ${EXERCISES[heavy]?.n ?? heavy}`,
+              keep: 'Stay here',
+              accept: toVersion(e, heavy),
+              done: `${nameIn(EXERCISES[heavy]?.n ?? heavy)} from now on`,
+            }
+          : {
+              id: `ladder:${e.id}`,
+              kind: 'progression',
+              title: nameIn(e.n),
+              body,
+              sig: 'top',
+              accept: () => changed,
+              note: true,
+            },
+      );
+      continue;
+    }
+    if ((x?.needs ?? []).includes('bands'))
+      out.push({
+        id: `band:${e.id}`,
+        kind: 'progression',
+        title: e.n,
+        body: 'Top of the range twice. Move to the next band, or shorten this one.',
+        sig: b.d,
+        accept: () => changed,
+        note: true,
+      });
+    else if (outgrown(i, e, b.top + smallestStep(e)) && b.top > 0) {
+      const alt = (OUTGROWN[e.id] ?? []).find((y) => allowedAt(y, kit) && !taken.has(y)),
+        an = alt ? (EXERCISES[alt]?.n ?? alt) : '';
+      out.push(
+        alt
+          ? {
+              id: `outgrown:${e.id}`,
+              kind: 'swap',
+              title: `Heaviest dumbbell reached on ${nameIn(e.n)}`,
+              body: `You’ve outgrown these weights for ${nameIn(e.n)}. ${nameIn(an)} will keep it challenging.`,
+              sig: b.d,
+              label: `Swap to ${nameIn(an)}`,
+              keep: 'Stay here',
+              accept: toVersion(e, alt),
+            }
+          : {
+              id: `outgrown:${e.id}`,
+              kind: 'swap',
+              title: `Heaviest dumbbell reached on ${nameIn(e.n)}`,
+              body: `You’ve outgrown these weights for ${nameIn(e.n)}. More reps, up to 20, or a slow three-second lowering keeps it challenging.`,
+              sig: b.d,
+              accept: () => changed,
+              note: true,
+            },
+      );
+    }
+  }
+  return show(i, out);
+}
+/** "Stay here" once the top of the range is 30: the card goes for good for that version. */
+function stayPut(id: string, sig: string): (s: State) => Accepted | Refused {
+  return (st) => {
+    const store = structuredClone(st.store);
+    store.dismissed[id] = sig;
+    return {
+      ok: true,
+      cfg: st.cfg,
+      store,
+      undo: { store: structuredClone(st.store) },
+      touches: { cfg: false, store: true },
+    };
+  };
 }
 
 /* ---------- stall ---------- */
@@ -771,8 +1043,9 @@ export function swaps(i: CoachInput): Card[] {
     const hurt = hurts.includes(e.id);
     if (!hurt && !avoids(e.n, avoid)) continue;
     const alt =
-      alternatives(e.id, place).find((x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id)) ??
-      null;
+      alternatives(e.id, place, i.kit).find(
+        (x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id),
+      ) ?? null;
     const altEx: Exercise | null = alt
       ? {
           id: alt.id,
@@ -892,7 +1165,9 @@ export function freshenUp(i: CoachInput): Card[] {
   for (const e of exercises(i.cfg)) {
     if (!ACCESSORY.has(EXERCISES[e.id]?.pattern ?? '')) continue;
     const me = EXERCISES[e.id]?.pattern,
-      alt = alternatives(e.id, place).find((x) => !x.similar && !taken.has(x.id) && EXERCISES[x.id]?.pattern === me);
+      alt = alternatives(e.id, place, i.kit).find(
+        (x) => !x.similar && !taken.has(x.id) && EXERCISES[x.id]?.pattern === me,
+      );
     if (!alt) continue;
     taken.add(alt.id);
     pairs.push({
@@ -954,6 +1229,7 @@ function freshList(pairs: readonly { from: Exercise; to: Exercise }[]): string {
 export const suggestions = (i: CoachInput): Card[] => [
   ...swaps(i),
   ...progression(i),
+  ...ladderCards(i),
   ...stall(i),
   ...lighterWeek(i),
   ...thirdSet(i),

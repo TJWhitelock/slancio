@@ -12,6 +12,10 @@ import { OptionList } from '../../components/ui.tsx';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+/** The exercises in a sentence: each starts lower case, and a name's own capitals stay ("floor Y raise", "one-leg
+ *  Romanian deadlift"). */
+const lowList = (items: readonly string[]): string =>
+  items.map((n) => (/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(', ');
 /** Which session falls on each weekday in the first week, for the strip ("A", "Pu"). Shown to the eye only. */
 function weekStrip(c: SplitCard): ReactNode {
   const abbr = (n: string): string => {
@@ -67,7 +71,7 @@ export function SplitFacts({
           <ul className="spwork">
             {c.workouts.map((w) => (
               <li key={w.name}>
-                <b>{w.name}:</b> {w.items.join(', ').toLowerCase()}
+                <b>{w.name}:</b> {lowList(w.items)}
               </li>
             ))}
           </ul>
@@ -102,8 +106,16 @@ export function SplitFacts({
         <ul className="spwork">
           {c.workouts.map((w) => (
             <li key={w.name}>
-              <b>{w.name}:</b> {w.items.join(', ').toLowerCase()}
+              <b>{w.name}:</b> {lowList(w.items)}
             </li>
+          ))}
+        </ul>
+      ) : null}
+      {/* Home-kit plan, section 4 (mockup 1, Q2): what the kit can't give, as facts under the workouts. */}
+      {c.gaps?.length ? (
+        <ul className="spgaps">
+          {c.gaps.map((g) => (
+            <li key={g}>{g}</li>
           ))}
         </ul>
       ) : null}

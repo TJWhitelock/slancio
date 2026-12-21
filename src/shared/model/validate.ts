@@ -1,7 +1,7 @@
 // Everything loaded from the server, this phone's storage, a backup or a setup file passes through here.
 // Each field is checked for type, length and range, and anything unexpected is dropped,
 // so a damaged or malicious file cannot put code or odd values into the app.
-import { EXERCISES } from './library.ts';
+import { cleanKit, EXERCISES, type Level } from './library.ts';
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
@@ -34,6 +34,7 @@ import {
   type DocName,
   type Docs,
   type Exercise,
+  type GymLog,
   type Kind,
   type MealLog,
   type MealOpt,
@@ -359,6 +360,14 @@ export function cleanCfg(raw: unknown): Cfg {
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;
   else delete st.calc;
+  // The home kit (home-kit plan, 20 Dec): known keys once each ([] is Nothing), or not asked; the heaviest dumbbell,
+  // when given, a whole or half kg from 1 to 100.
+  const kit = cleanKit(s.homeKit);
+  if (kit) st.homeKit = kit;
+  else delete st.homeKit;
+  if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
+    st.homeDbMax = s.homeDbMax;
+  else delete st.homeDbMax;
   // "Your health" answers (20 Dec): each to a known value, or not there at all (never clamped).
   const health = cleanHealth(s.health);
   if (health) st.health = health;
@@ -726,6 +735,17 @@ export function cleanDay(raw: unknown): Day {
       }
       if (Object.keys(swap).length) o.gym.swap = swap;
       if (g.home === true) o.gym.home = true;
+      const hk = g.home === true ? cleanKit(g.homeKit) : undefined;
+      if (hk) o.gym.homeKit = hk;
+      // What that day's home version was picked for (home-kit plan): known values only.
+      const isObj = hk && typeof g.homeAs === 'object' && g.homeAs !== null && !Array.isArray(g.homeAs),
+        ha = isObj ? asObject(g.homeAs) : {},
+        as: NonNullable<GymLog['homeAs']> = {};
+      if (typeof ha.level === 'string' && ['new', 'back', 'some', 'experienced'].includes(ha.level))
+        as.level = ha.level as Level;
+      if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
+        as.aim = ha.aim as NonNullable<typeof as.aim>;
+      if (isObj) o.gym.homeAs = as;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {

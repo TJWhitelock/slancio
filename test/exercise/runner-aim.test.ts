@@ -155,8 +155,9 @@ describe('C4: the runner check across the week', () => {
         expect(new Set(items.map((e) => e.id)).size, `${id} ${k} twice`).toBe(items.length);
       }
     }
-    // Full body, 1 day is one 20-set session already: nothing more fits in it.
-    expect(short.filter((x) => !x.startsWith('fb1 '))).toEqual([]);
+    // Full body, 1 day is one 20-set session already: a calf raise takes the place of its last accessory (owner, 21
+    // Dec), and the bent-knee one doesn't fit.
+    expect(short.filter((x) => !(x.startsWith('fb1 ') && x.endsWith(': calfbent')))).toEqual([]);
   });
   it('adds only to a session that already has heavy legs, preferring the one with the fewest sets', () => {
     for (const { id, o } of combos()) {
@@ -306,13 +307,15 @@ beforeAll(async () => {
 });
 const RUN = (level: Level) => cleanAnswers({ days: 3, aim: 'run', level, place: 'gym' });
 describe('C4: what the screens say', () => {
-  it('set-up offers four aims, Help my running saying what it sets', () => {
+  it('set-up offers four aims; Help with a sport (21 Dec) asks which, Running saying what it sets', () => {
     const f = src('app/views/setup/ExerciseStep.tsx');
-    expect(f).toMatch(/\{ v: 'run', l: 'Help my running', meta: 'General fitness reps/);
-    expect(f).toContain('General fitness reps, heavier sets on one or two leg lifts');
+    expect(f).toMatch(/\{ v: 'run', l: 'Help with a sport' \}/);
+    expect(src('shared/model/trainer.ts')).toContain(
+      'General fitness reps, heavier sets on one or two leg lifts, calf raises',
+    );
   });
   it('Settings offers it too', () => {
-    expect(text('TrainerQuestions', { a: RUN('some'), set: () => {} })).toContain('Help my running');
+    expect(text('TrainerQuestions', { a: RUN('some'), set: () => {} })).toContain('Help with a sport');
   });
   it('the split facts name the heavier lifts in one line, for Some and Lots only', () => {
     const c = recommend(RUN('some')).cards.find((x) => x.id === 'fb3');
@@ -328,7 +331,7 @@ describe('C4: what the screens say', () => {
   });
   it('never claims to prevent injury, protect anything, or that runners must lift; no jumps', () => {
     const said = [
-      src('app/views/setup/ExerciseStep.tsx').match(/General fitness reps[^']*/)?.[0] ?? '',
+      src('shared/model/trainer.ts').match(/General fitness reps[^']*/)?.[0] ?? '',
       text('TrainerQuestions', { a: RUN('some'), set: () => {} }),
       ...(['new', 'back', 'some', 'experienced'] as const).flatMap((l) =>
         recommend(RUN(l)).cards.flatMap((c) => [
@@ -340,7 +343,7 @@ describe('C4: what the screens say', () => {
         ]),
       ),
     ].join(' ');
-    expect(said).toContain('Help my running');
+    expect(said).toContain('Help with a sport');
     expect(said).not.toMatch(/injur|prevent|protect|must lift|need to lift|have to lift|jump|plyo|bound/i);
     for (const id of ['seatedcalf', 'bentcalf'])
       expect(demoFor(id)?.points.join(' ')).not.toMatch(/injur|prevent|protect/i);

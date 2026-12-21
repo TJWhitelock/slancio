@@ -146,12 +146,17 @@ describe('the stored name and set-up state', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.food',
       'setup.past',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
+      'trainer.kit',
+      'split.kit',
     ]);
-    expect(FMT).toBe(23);
+    expect(FMT).toBe(24);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);

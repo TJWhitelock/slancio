@@ -27,8 +27,19 @@ import {
 } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
-import type { Equip, Level, Place } from './library.ts';
-import { type Aim, buildSplit, legsPositions, liftLevel, type SplitKey, SPLITS, splitForDays } from './splits.ts';
+import type { Equip, HomeKit, Level, Place } from './library.ts';
+import {
+  type Aim,
+  type AimSport,
+  buildSplit,
+  legsPositions,
+  liftLevel,
+  OLDER,
+  type SplitKey,
+  SPLITS,
+  splitForDays,
+  storedSport,
+} from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
 export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
@@ -95,10 +106,14 @@ function putWorkouts(
 export interface SplitSpec {
   id: SplitKey | 'own';
   aim?: Aim;
+  /** With the sport aim: which sport ('run' for Running). Left out: the one chosen before. */
+  sport?: AimSport;
   level?: Level;
   place?: Place;
   /** The kit wanted at the gym; a mix when left out. */
   equip?: Equip;
+  /** What there is at home (home-kit plan); the split's own when left out, and none for a plan from before. */
+  kit?: readonly HomeKit[];
   /** The weekdays, in session order; the split's usual ones when left out. */
   weekdays?: number[];
   cadence?: Cadence;
@@ -114,9 +129,12 @@ export interface SplitSpec {
 export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChange {
   return store(cfg, today, (p, next) => {
     const aim = spec.aim ?? p.split?.aim ?? 'general',
+      // "Help with a sport": as asked, else the one chosen before; only with the sport aim, Running as none.
+      sport = storedSport(aim, spec.sport ?? p.split?.sport),
       level = spec.level ?? p.split?.level ?? 'some',
       place = spec.place ?? p.split?.place ?? 'gym',
-      equip = spec.equip ?? p.split?.equip;
+      equip = spec.equip ?? p.split?.equip,
+      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined;
     let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
     if (spec.id === 'own') {
       const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
@@ -132,9 +150,12 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       const age = cfg.settings.born ? ageFrom(cfg.settings.born, today) : null,
         b = buildSplit(spec.id, {
           aim,
+          ...(sport ? { sport } : {}),
           level: liftLevel(level, age),
           place,
           ...(equip && equip !== 'mix' ? { equip } : {}),
+          ...(kit ? { kit } : {}),
+          ...(age != null && age >= OLDER ? { older: true } : {}),
         });
       if (!b) return 'That split is not available.';
       built = b;
@@ -156,9 +177,11 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
     p.split = {
       id: spec.id,
       aim,
+      ...(sport ? { sport } : {}),
       level,
       place,
       ...(equip && equip !== 'mix' ? { equip } : {}),
+      ...(kit ? { kit: [...kit] } : {}),
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
@@ -217,7 +240,14 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
   if (s.id === 'own') sessions = (plan?.own?.days ?? []).map((d) => d.items);
   else {
     // As built for the person (19 Dec): their aim and experience too.
-    const b = buildSplit(s.id, { aim: s.aim, level: s.level, place: s.place, ...(s.equip ? { equip: s.equip } : {}) });
+    const b = buildSplit(s.id, {
+      aim: s.aim,
+      level: s.level,
+      ...(s.sport ? { sport: s.sport } : {}),
+      place: s.place,
+      ...(s.equip ? { equip: s.equip } : {}),
+      ...(s.kit ? { kit: s.kit } : {}),
+    });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
   // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).

@@ -499,6 +499,139 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
     warm: true,
     cue: 'Back flat on the pad, feet shoulder width. Lower under control, then push through your whole foot.',
   },
+  // Home-kit plan (20 Dec): one line each, form only.
+  wallpush: { rest: BIG, cue: 'Body in one line from head to heels. Chest to the wall, then press away.' },
+  inclinepush: {
+    rest: BIG,
+    cue: 'Hands on a sturdy chair or step against a wall. Body in one line, chest to the edge, then press away.',
+  },
+  kneepush: { rest: BIG, cue: 'Body in one line from head to knees. Lower with control, then press away.' },
+  pushup: { rest: BIG, cue: 'Body in one line from head to heels. Lower with control, then press away.' },
+  slowpush: { rest: BIG, cue: 'Lower for 3 seconds, pause for 1 at the bottom, then press up.' },
+  feetpush: { rest: BIG, cue: 'Feet on a sturdy chair or step against a wall, hands on the floor. Body in one line.' },
+  archerpush: {
+    rest: BIG,
+    cue: 'Hands wide. Lower towards one hand with the other arm straight, then press up. Alternate sides.',
+  },
+  cgkneepush: { rest: SM, cue: 'Hands under your shoulders, elbows brushing your sides.' },
+  cgpush: { rest: SM, cue: 'Hands under your shoulders, elbows brushing your sides.' },
+  pikepush: { rest: BIG, cue: 'Hips high, head between your hands, elbows at about 45 degrees.' },
+  feetpike: {
+    rest: BIG,
+    cue: 'Feet on a sturdy chair or step against a wall, hips high. Lower your head between your hands.',
+  },
+  sitstand: {
+    rest: BIG,
+    cue: 'Solid chair, no wheels or arms, back against a wall. Stand up without using your hands if you can. Sit back down slowly.',
+  },
+  bwsquat: { rest: BIG, cue: 'Feet shoulder-width. Sit down between your hips with a tall chest, then stand.' },
+  slowsquat: { rest: BIG, cue: 'Lower for 3 seconds, pause for 2 at the bottom, then stand.' },
+  splitsup: {
+    rest: BIG,
+    cue: 'A hand on a wall or worktop. Long stance, back knee towards the floor, push through the front foot.',
+  },
+  bwsplit: { rest: BIG, cue: 'Long stance, back knee towards the floor, push through the front foot.' },
+  bwlunge: {
+    rest: BIG,
+    cue: 'Step back far enough that your front shin stays upright. Push through the front heel to come back.',
+  },
+  bwstepup: {
+    rest: BIG,
+    cue: 'Whole foot on a sturdy chair or step against a wall. Push through that heel and step down slowly.',
+  },
+  bwbulgarian: {
+    rest: BIG,
+    cue: 'Back foot on a sturdy chair or bench behind you. Lower the back knee and push through the front foot.',
+  },
+  shrimpwall: {
+    rest: BIG,
+    cue: 'A hand on a wall. Hold your back foot behind you, lower that knee towards the floor, then stand.',
+  },
+  shrimp: {
+    rest: BIG,
+    cue: 'Hold your back foot behind you, lower that knee towards the floor with control, then stand.',
+  },
+  slsitstand: {
+    rest: BIG,
+    cue: 'Solid chair, no wheels or arms, back against a wall. Stand up on one leg, then sit back down slowly.',
+  },
+  bridge: { rest: SM, cue: 'Feet flat, push through your heels until hips are level with knees and shoulders.' },
+  slbridge: { rest: SM, cue: 'One foot down, the other knee up. Push through the heel until your hips are level.' },
+  bwhipthrust: {
+    rest: SM,
+    cue: 'Upper back on the bench edge, feet flat. Push through your heels until you are flat from knees to shoulders.',
+  },
+  bwslhipthrust: {
+    rest: SM,
+    cue: 'Upper back on the bench edge, one foot down. Drive through the heel and keep your hips level.',
+  },
+  bwslrdl: { rest: BIG, cue: 'Hips back, back flat, a hand near a wall if you need it.' },
+  slowcurl: { rest: SM, cue: 'Hips up throughout. Slide your heels out over 3 seconds, then pull them back in.' },
+  sltowelcurl: { rest: SM, cue: 'Hips up, one heel on the towel. Slide it out slowly and pull it back in.' },
+  towelrow: { rest: SM, cue: 'Stand on the middle of a towel, pull up with both hands and hold. Back flat.' },
+  hang: {
+    rest: SM,
+    cue: 'Check the bar is firm before every session. Hang with straight arms, shoulders pulled down.',
+  },
+  negpull: {
+    rest: BIG,
+    cue: 'Check the bar is firm before every session. Step up to the top, then lower yourself over 3 to 5 seconds.',
+  },
+  chinup: {
+    rest: BIG,
+    cue: 'Check the bar is firm before every session. Palms facing you, pull your chest to the bar and lower all the way.',
+  },
+  yraise: { rest: SM, cue: 'Face down, thumbs up, lift your arms a few centimetres and lower slowly.' },
+  calf2sup: { rest: SM, cue: 'A hand on a wall or worktop. Rise as high as you can, pause, lower slowly.' },
+  calf2: { rest: SM, cue: 'Rise as high as you can, pause, lower slowly.' },
+  calf1: { rest: SM, cue: 'On one foot, a hand on a wall. Rise as high as you can, pause, lower slowly.' },
+  slowcalf1: { rest: SM, cue: 'On one foot, rise as high as you can, then lower over 3 seconds.' },
+  bentcalf2: { rest: SM, cue: 'Knees bent and kept bent. Rise onto your toes and lower slowly.' },
+  bentcalf1: { rest: SM, cue: 'On one foot, knee bent and kept bent. Rise onto your toes and lower slowly.' },
+  hollow: { rest: SM, cue: 'Lower back pressed into the floor, arms and legs long and just off the floor.' },
+  hangknee: {
+    rest: SM,
+    cue: 'Check the bar is firm before every session. Hang, then raise your knees towards your chest without swinging.',
+  },
+  floorpress: {
+    rest: BIG,
+    cue: 'Lying on the floor, elbows at about 45 degrees. Lower until your upper arms touch the floor, then press.',
+  },
+  standpress: { rest: SM, cue: 'Ribs down, glutes squeezed. Press up and slightly back without arching.' },
+  dbbridge: { rest: SM, cue: 'Dumbbell on your hips, feet flat. Push through your heels until your hips are level.' },
+  kbrdl: { rest: BIG, cue: 'Kettlebell between your feet. Push your hips back with a flat back, then stand tall.' },
+  kbrow: { rest: BIG, cue: 'A hand on a sturdy chair or step. Pull your elbow towards your hip without twisting.' },
+  kbpress: { rest: SM, cue: 'Ribs down. Press the kettlebell up from your shoulder until your arm is straight.' },
+  rucksquat: {
+    rest: BIG,
+    cue: 'Rucksack hugged to your chest. Sit down between your hips with a tall chest, then stand.',
+  },
+  ruckrdl: {
+    rest: BIG,
+    cue: 'Rucksack held in front with both hands. Push your hips back with a flat back, then stand tall.',
+  },
+  ruckrow: { rest: BIG, cue: 'Hinge forward with a flat back, rucksack in both hands. Pull it to your lower ribs.' },
+  ruckcurl: { rest: SM, cue: 'Rucksack by its top handle, elbows at your sides. Curl up and lower slowly.' },
+  bandrow: {
+    rest: BIG,
+    cue: 'Sit with your legs straight and the band round your feet. Pull your elbows back past your body.',
+  },
+  bandapart: {
+    rest: SM,
+    cue: 'Arms straight at shoulder height. Pull the band apart and squeeze your shoulder blades.',
+  },
+  bandpush: {
+    rest: BIG,
+    cue: 'Band across your back, the ends under your hands. Body in one line, lower and press away.',
+  },
+  bandpress: { rest: SM, cue: 'Stand on the band, feet shoulder-width. Press up without arching.' },
+  bandrdl: { rest: BIG, cue: 'Stand on the band. Push your hips back with a flat back, then stand tall.' },
+  bandraise: { rest: SM, cue: 'Stand on the band. Lift your arms out to shoulder height and lower slowly.' },
+  bandcurl: { rest: SM, cue: 'Stand on the band, elbows at your sides. Curl up and lower slowly.' },
+  bandext: {
+    rest: SM,
+    cue: 'Stand on the band and lean forward a little, elbows by your sides. Straighten your arms back.',
+  },
 };
 export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } {
   const m = META[e.id];

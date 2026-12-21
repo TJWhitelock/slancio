@@ -191,7 +191,8 @@ export function applyGymDays(
 /** A fixed key day that loads the legs (C6): a set-day long or hard run, ride or row, or a hard class. */
 export interface KeyDay {
   day: number;
-  /** A long session (legs the day after it is a soft note); a hard one counts nothing the day after. */
+  /** A long session or a hard Other (legs the day after it is a soft note); any other hard one counts nothing the day
+   *  after. */
   long: boolean;
   /** "long run", "spin class", "intervals". */
   name: string;
@@ -199,9 +200,13 @@ export interface KeyDay {
 /** The key days a cardio plan's fixed sessions make. Any-day sessions are placed by the rules each week, so only set-day
  *  ones count; a swim or an easy class loads no legs. */
 export function keyDays(fixed: readonly CardioSession[]): KeyDay[] {
-  return fixed
-    .filter((s) => !s.any && isKey(s) && loadsLegs(s))
-    .map((s) => ({ day: s.day, long: !isHard(s), name: sessionName(s).toLowerCase() }));
+  return (
+    fixed
+      .filter((s) => !s.any && isKey(s) && loadsLegs(s))
+      // A hard Other (a match, say) notes legs the day after as a long session does (sport-aim research Q7): a soft note,
+      // never a block.
+      .map((s) => ({ day: s.day, long: !isHard(s) || s.act === 'other', name: sessionName(s).toLowerCase() }))
+  );
 }
 /** Which days of a split, in session order over `n` days, are legs days, as built for the person (its aim and
  *  experience too). `own`: "Your own" started from it, one day a session (no sessions taking turns). */

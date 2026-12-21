@@ -2,6 +2,8 @@
 // change it, or add one. Changing the split lives on the Exercise tab.
 import type { ReactNode } from 'react';
 import { blkText, blockRanges, weeksText } from '../../lib/plan.ts';
+import { kitNow } from '../../lib/exercise.ts';
+import { versionLine } from '../../lib/train.ts';
 import { cfg } from '../../lib/docs.ts';
 import { openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -13,7 +15,8 @@ import { Plus } from '../../components/icons.tsx';
 export function Workouts(): ReactNode {
   const c = cfg(),
     keys = Object.keys(c.workouts),
-    edW = c.workouts[ui.editingWorkout] ? ui.editingWorkout : (keys[0] ?? '');
+    edW = c.workouts[ui.editingWorkout] ? ui.editingWorkout : (keys[0] ?? ''),
+    kit = kitNow();
   const w = c.workouts[edW];
   return (
     <>
@@ -48,6 +51,8 @@ export function Workouts(): ReactNode {
                 {e.w != null ? ` · starts at ${e.w} kg` : ''}
                 {e.blk ? ` · ${blkText(e.blk)}` : ''}
               </small>
+              {/* Home-kit plan (mockups Q4 and Q8): a version's level, and what it uses where that helps. */}
+              {kit && versionLine(e.id, kit) ? <small>{versionLine(e.id, kit)}</small> : null}
             </EditRow>
           ))}
           <li className="row">

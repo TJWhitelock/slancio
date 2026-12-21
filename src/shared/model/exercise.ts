@@ -7,17 +7,22 @@ import { type Cadence, DEFAULT_CADENCE, easierSets, isCadence, blockWeek } from 
 import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
-import type { Equip, Level, Place } from './library.ts';
-import { type Aim, type SplitKey, SPLIT_KEYS, V2_SPLITS } from './splits.ts';
+import { cleanKit, type Equip, type HomeKit, type Level, type Place } from './library.ts';
+import { type Aim, type AimSport, type SplitKey, SPLIT_KEYS, storedSport, V2_SPLITS } from './splits.ts';
 
 export interface SplitChoice {
   /** A prebuilt split, or "own" for the person's own (kept in `own`). */
   id: SplitKey | 'own';
   aim: Aim;
+  /** "Help with a sport": which sport, with the sport aim only; left out for Running (splits.ts storedSport). */
+  sport?: Exclude<AimSport, 'run'>;
   level: Level;
   place: Place;
   /** The kit wanted at the gym (a mix when left out). */
   equip?: Equip;
+  /** What there was at home when it was built (home-kit plan): [] is Nothing. Left out at home: built before the kit
+   *  was asked (dumbbells and a bench, owner's answer 9). */
+  kit?: HomeKit[];
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday), in the order the sessions come round. */
   weekdays: number[];
   /** The Monday the build-and-easier cycle counts from. */
@@ -55,9 +60,11 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
   return {
     id,
     aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : 'general',
+    ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
+    ...(r.place === 'home' && cleanKit(r.kit) ? { kit: cleanKit(r.kit) as HomeKit[] } : {}),
     weekdays,
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,

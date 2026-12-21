@@ -8,6 +8,9 @@ import { type Longest, longestBefore, type Planned } from '../../shared/model/ca
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { addD, wkStart } from '../../shared/model/dates.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
+import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
+import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
+import { ageNow } from './born.ts';
 import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { coachState } from './coaching.ts';
@@ -21,6 +24,55 @@ export const exercisePlan = (): { plan: ExercisePlan | null; readOnly: boolean }
 export const exercisePlanOn = (d: string): ExercisePlan | null => exerciseOn(cfg(), d);
 /** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
 export const easierWeekOn = (d: string): boolean => easierOn(cfg(), d);
+/** What there is at home (home-kit plan): for a home plan, the kit it was built from (none for one from before the kit
+ *  was asked: it swaps as it always did). "Home workout today" reads the day's own kit. */
+export function kitNow(): HomeKit[] | undefined {
+  const s = exerciseOf(cfg()).plan?.split;
+  return s?.place === 'home' ? s.kit : undefined;
+}
+/**
+ * What a new kit changes in a home plan (home-kit plan section 11, mockup 6): "3 exercises change: Dumbbell bench press
+ * becomes Dumbbell floor press; … Your own swaps go." Null when the plan isn't a ready-made one at home, or nothing
+ * changes.
+ */
+export function kitChanges(kit: readonly HomeKit[]): string | null {
+  const s = exerciseOf(cfg()).plan?.split;
+  if (!s || s.id === 'own' || s.place !== 'home') return null;
+  const age = ageNow(),
+    b = buildSplit(s.id, {
+      aim: s.aim,
+      level: liftLevel(s.level, age),
+      place: 'home',
+      kit,
+      ...(s.equip ? { equip: s.equip } : {}),
+      ...(s.sport ? { sport: s.sport } : {}),
+      ...(age != null && age >= OLDER ? { older: true } : {}),
+    });
+  if (!b) return null;
+  const pairs: string[] = [];
+  const add = (line: string): void => {
+    if (!pairs.includes(line)) pairs.push(line);
+  };
+  for (const k of b.order) {
+    const was = cfg().workouts[k]?.items ?? [],
+      left = [...(b.workouts[k]?.items ?? [])],
+      pat = (id: string) => EXERCISES[id]?.pattern;
+    // Each exercise against the new one doing the same movement, else the next one left.
+    for (const e of was) {
+      const at = left.findIndex((x) => x.id === e.id),
+        same = at >= 0 ? at : left.findIndex((x) => pat(x.id) === pat(e.id)),
+        j = same >= 0 ? same : left.length ? 0 : -1,
+        z = j >= 0 ? left.splice(j, 1)[0] : undefined;
+      if (!z) add(`${e.n} goes`);
+      else if (z.id !== e.id) add(`${e.n} becomes ${z.n}`);
+    }
+    for (const z of left) add(`${z.n} comes in`);
+  }
+  if (!pairs.length) return null;
+  const shown = pairs.slice(0, 4),
+    more = pairs.length - shown.length;
+  return `${pairs.length} ${pairs.length === 1 ? 'exercise changes' : 'exercises change'}: ${shown.join('; ')}${more ? `; and ${more} more` : ''}. Your own swaps go.`;
+}
 /** The day's cardio ticks. */
 const logsOn = (d: string) => readDay(d).cardio;
 /** The longest session logged in the 30 days before a week (its Monday not included), which caps that week's

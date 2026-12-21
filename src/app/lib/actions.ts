@@ -67,7 +67,7 @@ import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet, FoodTag } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
-import { swapFromNow as swapFromNowCard } from '../../shared/model/coach.ts';
+import { swapFromNow as swapFromNowCard, versionChange } from '../../shared/model/coach.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
 import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
@@ -82,8 +82,11 @@ import {
   readDay,
   setPeriodMark,
   resetPlan as resetPlanDoc,
+  save,
   snapshot,
 } from './docs.ts';
+import type { HomeKit } from '../../shared/model/library.ts';
+import { cleanAnswers } from '../../shared/model/trainer.ts';
 import { activeGym, cap, classLabel, exDone, exFor, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
 import { running, runs } from './study.ts';
@@ -1225,6 +1228,26 @@ export function applySplit(a: Answers, id: SplitId, weeks: number, weekdays?: nu
   go('gym');
   return true;
 }
+/** Change version (home-kit plan, mockup 7): another rung from now on, with Undo. */
+export function changeVersion(e: Exercise, to: string): boolean {
+  return acceptCard(versionChange(e, to));
+}
+/** "What you have at home" saved (home-kit plan section 11): kept for Settings and "Home workout today"; a ready-made
+ *  home plan is built again from it (the person's own swaps go, as the sheet said), with the trainer's answers. One
+ *  Undo for all of it. */
+export function saveHomeKit(kit: HomeKit[], dbMax: number | null): void {
+  const s = exCh.kitPlan();
+  undoable(['cfg'], s ? 'Saved. Your workouts are built from it.' : 'Saved', () => {
+    exCh.setHomeKit(kit, dbMax);
+    if (s) exCh.chooseSplit({ id: s, kit });
+    const tr = cfg().trainer;
+    if (tr && (tr as { place?: string }).place === 'home') {
+      cfg().trainer = { ...cleanAnswers(tr), kit: [...kit] };
+      save('cfg');
+    }
+  });
+  closeSheet();
+}
 /** The words after accepting a coach's card. */
 const ACCEPTED: Record<Card['kind'], string> = {
   progression: 'Next time: the new weight',
@@ -1292,14 +1315,20 @@ export function swapFromNow(id: string, to: string): boolean {
   return true;
 }
 /** "Home workout today": the day's workout in its home version, or back to the gym's, with Undo. */
-export function homeToday(on: boolean): boolean {
+export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg().settings.homeKit): boolean {
   const d = date(),
     names: DocName[] = [monthDoc(d)],
     back = snapshot(names, d);
-  if (!gym.homeToday(d, on)) return false;
+  if (!gym.homeToday(d, on, kit)) return false;
   closeSheet();
   toast(on ? 'Home version today' : 'Gym version today', guarded(back, names, d));
   return true;
+}
+/** "Home workout today" the first time (home-kit plan, answer 10): the kit asked in the sheet, kept for next time,
+ *  then the home version. */
+export function homeTodayWith(kit: HomeKit[]): boolean {
+  exCh.setHomeKit(kit, cfg().settings.homeDbMax ?? null);
+  return homeToday(true, kit);
 }
 /** Workout mode's "This hurts": remembered for this visit, so Train offers a swap for it too. */
 export function hurts(id: string): void {

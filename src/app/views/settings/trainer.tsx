@@ -8,11 +8,11 @@ import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import { answers } from '../../lib/coaching.ts';
 import { go, openSheet } from '../../lib/ui.ts';
-import { RadioGrid } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { Choices } from './parts.tsx';
 import { SplitFacts } from '../setup/SplitPicker.tsx';
-import type { Level, Place } from '../../../shared/model/library.ts';
-import { EQUIPS } from '../../../shared/model/trainer.ts';
+import { type HomeKit, kitText, type Level, OLD_HOME_KIT, type Place } from '../../../shared/model/library.ts';
+import { EQUIPS, SPORT_CHOICES } from '../../../shared/model/trainer.ts';
 import { ageNow } from '../../lib/born.ts';
 import {
   cleanAnswers,
@@ -37,11 +37,11 @@ const AIMS: { v: Aim; l: string }[] = [
   { v: 'strength', l: 'Get stronger' },
   { v: 'muscle', l: 'Build muscle' },
   { v: 'general', l: 'General fitness' },
-  { v: 'run', l: 'Help my running' },
+  { v: 'run', l: 'Help with a sport' },
 ];
 const PLACES: { v: Place; l: string }[] = [
   { v: 'gym', l: 'At a gym' },
-  { v: 'home', l: 'At home, with dumbbells and a bench' },
+  { v: 'home', l: 'At home' },
 ];
 /** Things to avoid, as words matched against exercise names (trainer.ts avoids). */
 const AVOID: { w: string; l: string }[] = [
@@ -52,6 +52,9 @@ const AVOID: { w: string; l: string }[] = [
   { w: 'bench', l: 'Bench press' },
 ];
 
+/** What there is at home, as the row says it: what Settings keeps, else the answers' own, else (a plan from before the
+ *  kit was asked) dumbbells and a bench. */
+export const kitShown = (a: Answers): readonly HomeKit[] => cfg().settings.homeKit ?? a.kit ?? OLD_HOME_KIT;
 /** The answers to start from: the ones given before, else what the plan says (workouts a week, length, place). */
 export function startAnswers(): Answers {
   const s = cfg().settings;
@@ -109,8 +112,32 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
       <Q label="What you want from training">
         <Choices label="What you want from training" items={AIMS} value={a.aim} onPick={(aim) => put({ aim })} />
       </Q>
+      {/* "Help with a sport" (21 Dec, mockup 2): which sport, only under that aim; none stored is Running. A change
+          builds the split again only when one is chosen below, as a change of aim does. */}
+      {a.aim === 'run' ? (
+        <Q label="Which sport?">
+          <Choices
+            label="Which sport?"
+            items={SPORT_CHOICES}
+            value={a.sport ?? 'run'}
+            onPick={(sport) => put({ sport: sport === 'run' ? undefined : sport })}
+          />
+        </Q>
+      ) : null}
       <Q label="Where you train">
         <Choices label="Where you train" items={PLACES} value={a.place} onPick={(place) => put({ place })} />
+        {/* Home-kit plan (section 11, mockup 6): what there is at home, under Home. */}
+        {a.place === 'home' ? (
+          <div className="list kitrow">
+            <RowBtn
+              title="What you have at home"
+              value={kitText(kitShown(a))}
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'homeKit' })}
+            />
+          </div>
+        ) : null}
       </Q>
       {a.place === 'gym' ? (
         <Q label="Equipment">
@@ -121,6 +148,18 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
             onPick={(equip) => put({ equip: equip === 'mix' ? undefined : equip })}
           />
         </Q>
+      ) : null}
+      {a.place === 'gym' ? (
+        // For Gym the same row sits lower, for "Home workout today", optional.
+        <div className="list kitrow">
+          <RowBtn
+            title="At home, for Home workout today"
+            value={cfg().settings.homeKit ? kitText(cfg().settings.homeKit ?? []) : 'Not set'}
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'homeKit' })}
+          />
+        </div>
       ) : null}
       <fieldset className="q avoid">
         <legend className="ql">Anything to avoid</legend>

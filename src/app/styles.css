@@ -1019,7 +1019,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .seg.tap button{min-height:var(--tap)}
 .seg.tap.thumb::before{top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--n))}
 .chip.tap{min-height:var(--tap)}
-.chips.tap .chip{min-height:var(--tap)}
+.chips.tap .chip{min-height:var(--tap);min-width:var(--tap)}
 /* Phase L2: cardio sessions a week (None and 1 to 5): one row on a phone, two rows of three when that doesn't fit (a
    small phone with large text). */
 .cardiobox{container-type:inline-size}
@@ -1552,6 +1552,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* One choice on a page (OptionList): rows that are pressed or not, the pick ticked. */
 .optlist .row[aria-pressed="true"] .what{font-weight:600}
 .flowstep .f{display:flex;flex-direction:column;gap:6px}
+/* "Add your match or training days" (sport aim, mockup 3): under the list, its words from the left when they wrap. */
+.flowstep .f > .btn.text.self-start{text-align:left}
 .flowstep .flab{font-size:var(--t-sub);color:var(--ink2)}
 /* Set-up as grouped rows (owner, 17 Dec, the recommended mockup): questions that belong together on one surface split
    by hairlines, as Settings. A picker is a row with its answer on the right; a number is a row with its box on the right;
@@ -1744,3 +1746,24 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Set-up has no tab bar or add button: no room kept for them under the page, so a page that fits the screen doesn't
    scroll (onboarding redesign: one screen a page). */
 #app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+/* Home-kit plan (mockup 1, Q2): the gap lines under a home plan's workouts, each with a quiet bar. */
+.spgaps{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.spgaps li{border-left:3px solid var(--line);padding-left:var(--s3);font-size:var(--t-sub);color:var(--ink2)}
+/* Home-kit plan (mockup 7): the version's level and Change version under the exercise; a bodyweight set is reps only;
+   the warm-up line in the set table. */
+.lvrow{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
+.lvrow .btn.text{min-height:var(--tap)}
+.lvchip{display:inline-flex;align-items:center;font-size:var(--t-cap);font-weight:600;padding:2px var(--s2);border-radius:var(--r-full);background:var(--good-soft);color:var(--good);white-space:nowrap}
+.lvchip.now{background:var(--ink);color:var(--bg)}
+.sets.nokg .seth,.sets.nokg .setr{grid-template-columns:28px minmax(0,1fr) minmax(44px,1fr) 44px}
+@container (max-width:17.5em){
+  .sets.nokg .seth,.sets.nokg .setr{grid-template-columns:28px minmax(44px,1fr) 44px}
+  .sets.nokg .setr .prev{grid-column:2 / 3}
+}
+.setw{display:grid;grid-template-columns:28px 1fr;gap:var(--s2);align-items:center;padding:var(--s2) var(--s1)}
+.setw .n{width:28px;height:28px;border-radius:var(--r-full);border:1.5px dashed var(--ink-3);display:grid;place-items:center;font-size:var(--t-cap);font-weight:600;color:var(--ink2)}
+.setw p{font-size:var(--t-sub);color:var(--ink2)}
+.setw .over{display:block}
+.vnum{width:28px;height:28px;border-radius:var(--r-full);background:var(--fill);display:grid;place-items:center;font-size:var(--t-sub);font-weight:600}
+/* Home-kit plan: the kit rows on Change programme wrap their value under the title when narrow (as in a group). */
+.kitrow{container-type:inline-size}

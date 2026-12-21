@@ -41,14 +41,20 @@ export { Tile } from '../../components/ui.tsx';
 /** One choice from a list too long or too wordy for a segmented control: rows with a check (review: no chips). */
 export function Choices<T extends string | number>(p: {
   label: string;
-  items: readonly { v: T; l: string }[];
+  items: readonly { v: T; l: string; meta?: string }[];
   value: T;
   onPick: (v: T) => void;
 }): ReactNode {
   return (
     <ChoiceRows label={p.label}>
       {p.items.map((x) => (
-        <RowBtn key={String(x.v)} title={x.l} checked={x.v === p.value} onClick={() => p.onPick(x.v)} />
+        <RowBtn
+          key={String(x.v)}
+          title={x.l}
+          {...(x.meta ? { meta: x.meta } : {})}
+          checked={x.v === p.value}
+          onClick={() => p.onPick(x.v)}
+        />
       ))}
     </ChoiceRows>
   );

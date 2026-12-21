@@ -5,6 +5,7 @@ import { type CardioPlan, type SessionType, tickLog, untickLog, type Activity } 
 import type { Cadence } from '../../../shared/model/cadence.ts';
 import { clone, today } from '../../../shared/model/dates.ts';
 import {
+  exerciseOf,
   chooseSplit as choose,
   clearSplit as clearSplitPure,
   type PlanChange,
@@ -16,7 +17,9 @@ import {
 import { setFollow as setFollowPure, type Follower } from '../../../shared/model/goals.ts';
 import { applyGymDays } from '../../../shared/model/gymdays.ts';
 import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
-import { cfg, putDay, putPlan, readDay } from '../docs.ts';
+import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
+import type { HomeKit } from '../../../shared/model/library.ts';
+import type { SplitKey } from '../../../shared/model/splits.ts';
 import { compactIfDue } from './dated.ts';
 import { changeGoals } from './goals.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
@@ -31,6 +34,22 @@ function put(f: () => PlanChange, t: string): Outcome {
 }
 /** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). */
 export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => choose(cfg(), spec, t), t);
+/** What there is at home, and the heaviest dumbbell (home-kit plan): the one source set-up, Settings and "Home workout
+ *  today" read (not dated: it plans nothing by itself). Nothing is saved when it is as it was. */
+export function setHomeKit(kit: readonly HomeKit[], dbMax: number | null = null): void {
+  const s = cfg().settings,
+    max = kit.includes('dumbbells') && dbMax ? dbMax : undefined;
+  if (JSON.stringify(s.homeKit ?? null) === JSON.stringify(kit) && s.homeDbMax === max) return;
+  s.homeKit = [...kit];
+  if (max) s.homeDbMax = max;
+  else delete s.homeDbMax;
+  save('cfg');
+}
+/** The ready-made split a new kit builds again: the one in use, when it is at home. */
+export function kitPlan(): SplitKey | null {
+  const s = exerciseOf(cfg()).plan?.split;
+  return s && s.id !== 'own' && s.place === 'home' ? s.id : null;
+}
 /** Saves "Your own" split as edited (and uses it from today when it is the split in use). */
 export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
 /** The gym split's easier week: every 4th (3 + 1), 5th (4 + 1, the default) or 6th week. */

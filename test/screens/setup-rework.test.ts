@@ -84,16 +84,14 @@ describe('C1: Where is Gym or Home', () => {
     expect(F.trainerOf(gymDraft({ place: 'gym' })).place).toBe('gym');
     expect(src('app/views/setup/ExerciseStep.tsx')).not.toMatch(/l: 'Both'/);
   });
-  it('the home-kit line is under Home on the Where page, before and after the choice, and on no other page', () => {
-    expect(exercise(gymDraft(), 'gym-where')).toContain(`Home ${KIT}`);
-    expect(exercise(gymDraft({ place: 'home' }), 'gym-where')).toContain(`Home ${KIT}`);
-    expect(exercise(gymDraft({ place: 'home' }), 'gym-level')).not.toContain(KIT);
-    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/l: 'Home', meta: HOME_KIT/);
+  it('the home-kit line is gone (home-kit plan, 20 Dec: "What do you have at home?" is asked instead)', () => {
+    expect(exercise(gymDraft(), 'gym-where')).not.toContain(KIT);
+    expect(exercise(gymDraft({ place: 'home' }), 'gym-where')).not.toContain(KIT);
+    expect(src('app/views/setup/ExerciseStep.tsx')).not.toMatch(/HOME_KIT/);
   });
-  it('the split card says the same line for home, and no pull-up bar', () => {
+  it('the split card says no such line', () => {
     const notes = choose(cleanAnswers({ days: 3, place: 'home', level: 'some', aim: 'general' }), 'fb3').card.notes;
-    expect(notes).toContain(KIT);
-    expect(notes.join(' ')).not.toMatch(/pull-up bar|bodyweight versions/);
+    expect(notes).not.toContain(KIT);
     expect(choose(cleanAnswers({ days: 3, place: 'gym' }), 'fb3').card.notes).not.toContain(KIT);
   });
 });
@@ -137,7 +135,7 @@ describe('C1: drawing fixes the mockups found', () => {
     expect(rule).toContain('font-size:var(--t-cap)');
   });
   it('activity chips in set-up and the session editor are 44px tall', () => {
-    expect(css).toMatch(/\.chips\.tap \.chip\{min-height:var\(--tap\)\}/);
+    expect(css).toMatch(/\.chips\.tap \.chip\{min-height:var\(--tap\);min-width:var\(--tap\)\}/);
     expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(
       /className="chips tap" role="group" aria-labelledby="fl-q" data-q="cardio-acts"/,
     );
@@ -189,7 +187,7 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     await freshAll();
   });
   afterEach(() => vi.unstubAllGlobals());
-  const half = (): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, place: 'home', gymTime: '18:00' });
+  const half = (): F.ExDraft => ({ ...F.exDraft(), gym: true, lifts: 3, place: 'home', kit: [], gymTime: '18:00' });
 
   it('is this phone’s bookkeeping, never taken for a document', () => {
     expect(SETUP_DRAFT).toBe(`${LS}setupdraft`);
@@ -352,13 +350,13 @@ describe('C2: answers survive the app closing part-way through a step', () => {
   });
 });
 
-describe('C4: "Help my running" through set-up', () => {
+describe('C4: "Help my running" (now "Help with a sport", 21 Dec) through set-up', () => {
   beforeEach(() => fresh());
   it('is saved as the aim, comes back when Exercise is opened again, and the answer says what it sets', async () => {
     const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
-    const d = gymDraft({ place: 'gym', level: 'some', aim: 'run' });
+    const d = gymDraft({ place: 'gym', level: 'some', aim: 'run', sport: 'run' });
     expect(exercise(d, 'gym-aim')).toContain(
-      'Help my running General fitness reps, heavier sets on one or two leg lifts',
+      'Running General fitness reps, heavier sets on one or two leg lifts, calf raises',
     );
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', d)).toBeNull();

@@ -25,12 +25,15 @@ import {
 } from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
-import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
+import { EQUIPS, OLDER, SPORT_CHOICES } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
 import { areaOn } from '../../lib/areas.ts';
 import { SPLITS } from '../../../shared/model/splits.ts';
 import { SplitPage } from './SplitPicker.tsx';
 import { GymDays } from './GymDays.tsx';
+import { KitList } from '../../components/KitList.tsx';
+import { dbFrom } from '../../lib/kit.ts';
+import type { HomeKit } from '../../../shared/model/library.ts';
 import { DayChips } from '../../components/DayChips.tsx';
 import { ChoiceRows, OptionList, RowBtn } from '../../components/ui.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
@@ -118,7 +121,7 @@ const AIMS: { v: NonNullable<F.ExDraft['aim']>; l: string; meta?: string }[] = [
   { v: 'strength', l: 'Get stronger' },
   { v: 'muscle', l: 'Build muscle' },
   { v: 'general', l: 'General fitness' },
-  { v: 'run', l: 'Help my running', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
+  { v: 'run', l: 'Help with a sport' },
 ];
 /** One of the gym's pages. A new place, kit, experience or workouts a week can rule the split out: it's chosen again.
  *  Tapping the answer already given moves on and changes nothing. */
@@ -145,12 +148,16 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
     return one(
       [
         { v: 'gym' as const, l: 'Gym' },
-        { v: 'home' as const, l: 'Home', meta: HOME_KIT },
+        { v: 'home' as const, l: 'Home' },
       ],
       d.place,
       (v) => (v === d.place ? d : reset({ place: v })),
     );
   if (page === 'gym-equip') return one(EQUIPS, d.equip ?? null, (v) => (v === d.equip ? d : reset({ equip: v })));
+  // The home kit (home-kit plan, 20 Dec; mockups 1 and 3): pick all that apply, then Next. A change chooses the split
+  // again, as a new place or experience does.
+  if (page === 'gym-kit')
+    return <KitPage d={d} set={(k, db) => set(k === d.kit ? { ...d, dbMax: db } : reset({ kit: k, dbMax: db }))} />;
   if (page === 'gym-level') {
     // At 65 and over (from the birth date) Some and Lots are built gentler: said, only then (D9).
     const age = ageNow(),
@@ -167,7 +174,7 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
       </>
     );
   }
-  if (page === 'gym-aim') return one(AIMS, d.aim ?? null, (v) => ({ ...d, aim: v }));
+  if (page === 'gym-aim') return <AimPage d={d} set={set} advance={advance} />;
   if (page === 'gym-lifts')
     return one(
       [1, 2, 3, 4, 5, 6].map((n) => ({ v: n, l: String(n) })),
@@ -189,10 +196,85 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
     );
   return <GymDaysPage d={d} set={set} />;
 }
+/**
+ * "What's your aim?" (mockups 1 and 3, 21 Dec): "Help with a sport" opens "Which sport?" under it on the same page,
+ * nothing picked, each answer saying what it sets. Team and Racket sport offer "Add your match or training days", the
+ * session sheet at Something else with nothing filled in; skipping it changes nothing.
+ */
+function AimPage({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }): ReactNode {
+  const id = useId(),
+    aimTo = (v: NonNullable<F.ExDraft['aim']>): F.ExDraft => (v === d.aim ? d : { ...d, aim: v, sport: null }),
+    // A match added here is a set session: Cardio comes on to keep it (and shows it, as Something else).
+    sheet = useSessionSheet(d, (n) =>
+      set(
+        d.cardio === 'yes' || !(n.cardioExtra ?? []).length
+          ? n
+          : { ...n, cardio: 'yes', cardioMore: F.MORE_ACTS.filter((m) => m === 'other' || d.cardioMore?.includes(m)) },
+      ),
+    );
+  return (
+    <>
+      <div data-q="aim">
+        <OptionList
+          items={AIMS}
+          value={d.aim ?? null}
+          onPick={(v) => set(aimTo(v))}
+          onDone={(v) => advance(aimTo(v))}
+        />
+      </div>
+      {d.aim === 'run' ? (
+        <div className="f" data-q="sport">
+          <span className="flab" id={id}>
+            Which sport?
+          </span>
+          <OptionList
+            labelledBy={id}
+            items={SPORT_CHOICES}
+            value={d.sport ?? null}
+            onPick={(v) => set({ ...d, sport: v })}
+            onDone={(v) => advance({ ...d, sport: v })}
+          />
+          {d.sport === 'team' || d.sport === 'racket' ? (
+            <button
+              type="button"
+              className="btn text sm self-start"
+              aria-haspopup="dialog"
+              onClick={() => sheet.open('x', d.cardioExtra?.length ?? 0, undefined, 'other')}
+            >
+              Add your match or training days
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+/** "What do you have at home?": the rows, and the heaviest dumbbell kept as typed while it is typed. */
+function KitPage({ d, set }: { d: F.ExDraft; set: (kit: HomeKit[] | null, db: number | null) => void }): ReactNode {
+  const [db, setDb] = useState(d.dbMax ? String(d.dbMax) : '');
+  return (
+    <>
+      <p className="m0 muted qlead">Pick all that apply. A sturdy chair and a rucksack count.</p>
+      <KitList
+        kit={d.kit ?? null}
+        labelledBy="fl-q"
+        onChange={(k) => set(k, k?.includes('dumbbells') ? dbFrom(db) : null)}
+        db={{
+          value: db,
+          onChange: (v) => {
+            setDb(v);
+            set(d.kit ?? null, dbFrom(v));
+          },
+        }}
+      />
+    </>
+  );
+}
 /** The control each gym page's gap is about. */
 const Q: Record<F.GymPage, string> = {
   'gym-where': 'place',
   'gym-equip': 'equip',
+  'gym-kit': 'kit',
   'gym-level': 'level',
   'gym-aim': 'aim',
   'gym-lifts': 'lifts',
@@ -567,13 +649,16 @@ function CardioWeek({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
 function useSessionSheet(
   d: F.ExDraft,
   set: Set,
-): { open: (k: 'f' | 'x', i: number) => void; openDay: (day: number) => void } {
+): {
+  open: (k: 'f' | 'x', i: number, day?: number, act?: Activity) => void;
+  openDay: (day: number) => void;
+} {
   const id = useId(),
     list = d.cardioList ?? [],
     extra = d.cardioExtra ?? [],
     ans = d.cardioRun ?? null,
     // What's open: a fixed session (f) or a walk or Other (x) by its place, or a new one (at the end).
-    [at, setAt] = useState<{ k: 'f' | 'x'; i: number; day?: number }>({ k: 'f', i: -1 }),
+    [at, setAt] = useState<{ k: 'f' | 'x'; i: number; day?: number; act?: Activity }>({ k: 'f', i: -1 }),
     [opened, setOpened] = useState(0),
     pick = useRef<SessionPick>(() => ({ ok: false, problem: '' })),
     cur = at.k === 'f' && at.i >= 0 ? list[at.i] : undefined,
@@ -596,6 +681,7 @@ function useSessionSheet(
         start={cur}
         {...(curX ? { startExtra: curX } : {})}
         {...(at.day != null && !cur && !curX ? { day: at.day } : {})}
+        {...(at.act && !cur && !curX ? { act: at.act } : {})}
         extras={list.length < 7 || extra.length < MAX_EXTRA_SESSIONS || !!curX}
         taken={taken}
         pick={pick}
@@ -643,8 +729,8 @@ function useSessionSheet(
   useEffect(() => {
     if (opened) openSheet({ k: 'pick', id });
   }, [opened, id]);
-  const open = (k: 'f' | 'x', i: number, day?: number): void => {
-    setAt({ k, i, ...(day != null ? { day } : {}) });
+  const open = (k: 'f' | 'x', i: number, day?: number, act?: Activity): void => {
+    setAt({ k, i, ...(day != null ? { day } : {}), ...(act ? { act } : {}) });
     setOpened((x) => x + 1);
   };
   return {

@@ -31,7 +31,8 @@ import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
 import { setsOn } from '../../shared/model/exercise.ts';
 import { firstSession } from '../../shared/model/gymdays.ts';
-import { asDone } from '../../shared/model/swaps.ts';
+import { asDone, type HomeFor } from '../../shared/model/swaps.ts';
+import { cleanAnswers } from '../../shared/model/trainer.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
 export const PROTEIN_OK = 0.9;
@@ -397,7 +398,7 @@ export function exFor(key: string, d: string): Exercise[] {
     race = nearRace(exerciseOn(cfg(), d)?.cardio?.goal, d),
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
-  return asDone(w.items, g?.choice === key ? g : null)
+  return asDone(w.items, g?.choice === key ? g : null, homeForDay(g))
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
     .map((e) => {
       const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
@@ -422,7 +423,13 @@ export function target(e: Exercise, d: string): Target {
   if (!last)
     return {
       w: e.w,
-      txt: e.w != null ? `Start at ${e.w} kg` : `Pick a weight you can do for ${e.lo} good reps`,
+      // Home-kit plan: a bodyweight version from the kit has no weight to pick.
+      txt:
+        e.w != null
+          ? `Start at ${e.w} kg`
+          : EXERCISES[e.id]?.hk && EXERCISES[e.id]?.bw
+            ? `Aim for ${e.lo} to ${e.hi} ${e.u === 'sec' ? 'seconds' : 'good reps'}`
+            : `Pick a weight you can do for ${e.lo} good reps`,
       up: false,
     };
   const w = Math.max(...last.sets.map((s) => s.w || 0)) || null;
@@ -563,3 +570,12 @@ export const later30 = (hhmm: string): string => {
   const m = Math.min(24 * 60, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 30);
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 };
+/** What "Home workout today" picks for (home-kit plan section 10): the trainer's level and aim. */
+export function homeFor(): HomeFor {
+  const t = cfg().trainer;
+  if (!t) return {};
+  const a = cleanAnswers(t);
+  return { level: a.level, aim: a.aim };
+}
+/** What a day's "Home workout today" was picked for: as kept with the day, else as now. */
+export const homeForDay = (g: Pick<GymLog, 'homeAs'> | undefined): HomeFor => g?.homeAs ?? homeFor();

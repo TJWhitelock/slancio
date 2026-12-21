@@ -1,8 +1,9 @@
 // Changes to a day's training: which session, each set's weight and reps, and finishing.
+import type { HomeKit } from '../../../shared/model/library.ts';
 import { restSeconds } from '../../../shared/model/defaults.ts';
 import type { Feel, SetLog } from '../../../shared/model/types.ts';
 import { editDay, saveDay } from '../docs.ts';
-import { exDone, exFor } from '../plan.ts';
+import { exDone, exFor, homeFor } from '../plan.ts';
 
 /** Choose today's session: a workout key, the class, "none" for a rest day, or "" to clear the choice.
  *  Choosing the same workout again keeps the sets already logged, and when it started. Phase L3: `now` ("HH:MM") is
@@ -44,14 +45,29 @@ export function swapToday(day: string, from: string, to: string | null): boolean
   return true;
 }
 /** "Home workout today" on or off for the day's workout. False with no workout chosen. */
-export function homeToday(day: string, on: boolean): boolean {
+export function homeToday(day: string, on: boolean, kit?: readonly HomeKit[]): boolean {
   const r = editDay(day);
   if (!r.gym || r.gym.choice === 'none') return false;
-  // The home version replaces the day's own swaps (a swapped gym lift would stay at the gym).
+  // The home version replaces the day's own swaps (a swapped gym lift would stay at the gym). The day keeps the kit it
+  // was done with (home-kit plan section 10).
   if (on) {
     r.gym.home = true;
     delete r.gym.swap;
-  } else delete r.gym.home;
+    if (kit) {
+      r.gym.homeKit = [...kit];
+      // And what it was picked for, so a later change to the answers leaves the day as it was.
+      const o = homeFor(),
+        as = {
+          ...(o.level ? { level: o.level } : {}),
+          ...(o.aim ? { aim: o.aim } : {}),
+        };
+      r.gym.homeAs = as; // kept even when empty (no answers yet), so answers given later don't reach this day
+    }
+  } else {
+    delete r.gym.home;
+    delete r.gym.homeKit;
+    delete r.gym.homeAs;
+  }
   saveDay(day);
   return true;
 }

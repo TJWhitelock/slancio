@@ -4,20 +4,29 @@
 // card. Deterministic: the same answers always give the same result (splits.ts splitForDays).
 // General guidance for healthy adults, not personal advice.
 import {
+  allowedAt,
+  cleanKit,
   EXERCISES,
   type Equip,
   type Ex,
   GYM_ONLY,
+  HOME_STANDIN,
+  type HomeKit,
+  hasNeed,
   LIBRARY_IDS,
   type Length,
   libEx,
   type Level,
+  type Pattern,
   type Place,
 } from './library.ts';
 import {
+  type AimSport,
   type BuildOpts,
+  type BuiltSplit,
   buildSplit,
   MAJOR,
+  OLDER,
   liftLevel,
   SET_BANDS,
   SPLIT_KEYS,
@@ -25,14 +34,12 @@ import {
   type SplitKey,
   splitsForDays,
   splitForDays,
+  storedSport,
   weeklySets,
   worksOf,
 } from './splits.ts';
 export { liftLevel, OLDER } from './splits.ts';
 
-/** What home training uses, said once in set-up's Where sheet, under its row and on the split card (Fable's review,
- *  story 8: every home version needs dumbbells or a bench, and none a pull-up bar). */
-export const HOME_KIT = 'Home uses dumbbells and a bench.';
 /** A prebuilt split (splits.ts), or "Your own". */
 export type SplitId = SplitKey | 'own';
 export const SPLIT_IDS: readonly SplitId[] = [...SPLIT_KEYS, 'own'];
@@ -44,9 +51,15 @@ export interface Answers {
   length: Length;
   level: Level;
   aim: Aim;
+  /** "Help with a sport" (21 Dec): which sport, with the sport aim only; left out for Running (an answer from "Help my
+   *  running" reads as Running). */
+  sport?: Exclude<AimSport, 'run'>;
   place: Place;
   /** The kit wanted at the gym (owner, 18 Dec 23:08): free weights, machines, or a mix (the default). */
   equip?: Equip;
+  /** What there is at home (home-kit plan, 20 Dec): [] is Nothing. Left out at home: a plan from before it was asked,
+   *  read as dumbbells and a bench and built as it always was (owner's answer 9). */
+  kit?: HomeKit[];
   /** Words for things to avoid ("lunges", "overhead"), matched against exercise names. Lower case. */
   avoid: string[];
 }
@@ -125,6 +138,8 @@ export interface SplitCard {
   avoid: { n: string; swap: string | null }[];
   /** "Help my running" (19 Dec): the lifts that take heavier sets, in one line. */
   heavier?: string;
+  /** From the home kit (section 4): what the kit can't give, as facts, at most three. */
+  gaps?: string[];
 }
 export interface Recommendation {
   pick: SplitId;
@@ -157,8 +172,10 @@ export function cleanAnswers(raw: unknown): Answers {
     length: r.length === 30 || r.length === 60 ? r.length : 45,
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : DEFAULTS.aim,
+    ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
+    ...(cleanKit(r.kit) ? { kit: cleanKit(r.kit) as HomeKit[] } : {}),
     avoid,
   };
 }
@@ -180,9 +197,10 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
  * kit, then the others. One that works different main muscles is marked `similar`. At home, only those that need no
  * gym. Empty for an exercise not in the library.
  */
-export function alternatives(id: string, place: Place = 'gym'): Alt[] {
+export function alternatives(id: string, place: Place = 'gym', kit?: readonly HomeKit[]): Alt[] {
   const me = libEx(id);
   if (!me) return [];
+  if (place === 'home' && kit) return homeAlternatives(id, me, kit);
   const mine = worksOf(id).primary,
     // At the gym the same pattern comes first (its twin, then the same kit, then any); a home twin in another pattern
     // last. At home its own home version leads.
@@ -200,7 +218,8 @@ export function alternatives(id: string, place: Place = 'gym'): Alt[] {
         (p): p is readonly [string, Readonly<Ex>] =>
           !!p[1] && (p[1].pattern === me.pattern || p[0] === me.home || p[1].home === id),
       )
-      .filter(([x]) => place === 'gym' || !GYM_ONLY.includes(x))
+      // The home kit's own entries are offered by the kit (home-kit plan): gym plans and their swaps stay as they were.
+      .filter(([x, e]) => !e.hk && (place === 'gym' || !GYM_ONLY.includes(x)))
       .sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1]))
       .map(([x, e]) => ({
         id: x,
@@ -211,6 +230,26 @@ export function alternatives(id: string, place: Place = 'gym'): Alt[] {
       }))
   );
 }
+/** At home from the kit (home-kit plan): the others with the same movement (or its stand-in: a row for a pull-down)
+ *  that the kit allows, weighted ones first, then the rest in library order (a ladder easiest first). */
+function homeAlternatives(id: string, me: Readonly<Ex>, kit: readonly HomeKit[]): Alt[] {
+  const mine = worksOf(id).primary,
+    stand: Pattern | undefined = HOME_STANDIN[me.pattern],
+    rank = (e: Readonly<Ex>): number => (e.pattern === me.pattern ? 0 : 2) + (e.bw ? 1 : 0);
+  return LIBRARY_IDS.filter((x) => x !== id && allowedAt(x, kit))
+    .map((x) => [x, EXERCISES[x]] as const)
+    .filter(
+      (p): p is readonly [string, Readonly<Ex>] => !!p[1] && (p[1].pattern === me.pattern || p[1].pattern === stand),
+    )
+    .sort((a, b) => rank(a[1]) - rank(b[1]))
+    .map(([x, e]) => ({
+      id: x,
+      n: e.n,
+      step: e.step,
+      ...(e.sec ? { u: 'sec' as const } : {}),
+      ...(sameSet(worksOf(x).primary, mine) ? {} : { similar: true as const }),
+    }));
+}
 /** Whether an exercise name matches any of the things to avoid. */
 export const avoids = (name: string, avoid: readonly string[]): boolean =>
   avoid.some((w) => w && name.toLowerCase().includes(w.toLowerCase()));
@@ -219,10 +258,64 @@ export const avoids = (name: string, avoid: readonly string[]): boolean =>
 /** "A", "A and B", "A, B and C". */
 const list = (xs: string[]): string =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-function card(id: SplitId, a: Answers): SplitCard {
+/** What the app adds to the answers when it builds: 65 and over, from the birth date, for the home kit's starts. */
+export interface BuildCtx {
+  older?: boolean;
+}
+/** A home plan from the kit (not one from before the kit was asked). */
+const fromKit = (a: Answers): boolean => a.place === 'home' && !!a.kit;
+/** Movements left out at home, as the gap line says them. Leg extensions, flyes and abduction are covered by the one-leg
+ *  and push-up work (section 4), so they aren't named. */
+const LEFT_WORDS: Partial<Record<Pattern, string>> = {
+  lateral: 'side shoulders',
+  biceps: 'biceps',
+  triceps: 'triceps',
+  vpush: 'overhead pressing',
+  hinge: 'the hip hinge',
+  kneeflex: 'leg curls',
+  reardelt: 'rear shoulders',
+  thrust: 'hip thrusts',
+  calf: 'calf raises',
+  calfbent: 'calf raises',
+};
+/**
+ * The gap lines under a home plan's workouts (section 4 and 8, the approved mockups): facts, each only when true, at
+ * most three, never advice to buy anything. In order: the sport aim without weights, its light hinge, nothing to pull
+ * on (or no bar), no weights for the legs, no bench for pressing, and what is left out.
+ */
+export function gapLines(
+  kit: readonly HomeKit[],
+  built: Pick<BuiltSplit, 'workouts' | 'order' | 'left'>,
+  a: Answers,
+): string[] {
+  const has = (k: HomeKit) => kit.includes(k),
+    weight = hasNeed(kit, 'weight'),
+    ids = built.order.flatMap((k) => (built.workouts[k]?.items ?? []).map((e) => e.id)),
+    out: string[] = [];
+  if (a.aim === 'run' && !weight && (a.level === 'some' || a.level === 'experienced'))
+    out.push(
+      'This aim’s research used heavy weights. Without them, one-leg versions are the heaviest option, and the effect on your sport is likely to be smaller.',
+    );
+  if (
+    a.aim === 'run' &&
+    ids.some((x) => EXERCISES[x]?.pattern === 'hinge' && EXERCISES[x]?.bw && !EXERCISES[x]?.needs?.length)
+  )
+    out.push('The hinge here is light without a weight.');
+  if (!has('bar') && !has('bands') && !weight && !has('rucksack'))
+    out.push(
+      'Nothing to pull on here, so the pull is a towel row hold and a floor raise. Your back gets less work than your chest.',
+    );
+  else if (!has('bar')) out.push('No pull-down without a bar. Rows take its place.');
+  if (!weight && !has('rucksack')) out.push('Without weights, legs progress by harder versions on one leg.');
+  if (has('dumbbells') && !has('bench')) out.push('Without a bench, pressing is from the floor.');
+  const left = [...new Set((built.left ?? []).flatMap((p) => LEFT_WORDS[p] ?? []))];
+  if (left.length) out.push(`Left out at home: ${list(left)}.`);
+  return out.slice(0, 3);
+}
+function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
   const def = id === 'own' ? null : PREBUILT[id],
     days = def ? def.days : a.days,
-    built = def ? buildSplit(def.id, opts(a)) : null,
+    built = def ? buildSplit(def.id, opts(a, ctx)) : null,
     ws = built ? built.order.map((k) => built.workouts[k]).filter((w) => !!w) : [],
     extra = Math.max(0, a.days - days);
   const out: SplitCard = {
@@ -241,17 +334,25 @@ function card(id: SplitId, a: Answers): SplitCard {
     avoid: [],
   };
   if (out.honest) out.notes.push(out.honest);
-  const heavy = [...new Set(ws.flatMap((w) => w.items.filter((e) => e.lo === 5 && e.hi === 8).map((e) => e.n)))];
+  const heavy = [...new Set(ws.flatMap((w) => w.items.filter((e) => e.lo === 5 && e.hi === 8).map((e) => e.n)))],
+    // From the home kit with no weights (section 8): the harder one-leg sets.
+    harder = fromKit(a)
+      ? [...new Set(ws.flatMap((w) => w.items.filter((e) => e.lo === 6 && e.hi === 10).map((e) => e.n)))]
+      : [];
   if (a.aim === 'run' && heavy.length) out.heavier = `Heavier sets of 5 to 8 reps: ${list(heavy)}.`;
+  else if (a.aim === 'run' && harder.length) out.heavier = `Harder sets of 6 to 10 reps: ${list(harder)}.`;
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
   if (extra) out.notes.push(`Plus ${dayWord(extra)} of brisk walking or cardio.`);
-  if (def && a.place === 'home') out.notes.push(HOME_KIT);
+  if (built && fromKit(a)) {
+    const g = gapLines(a.kit ?? [], built, a);
+    if (g.length) out.gaps = g;
+  }
   const seen = new Set<string>();
   for (const w of ws)
     for (const e of w.items) {
       if (seen.has(e.id) || !avoids(e.n, a.avoid)) continue;
       seen.add(e.id);
-      const swap = alternatives(e.id, a.place).find((x) => !avoids(x.n, a.avoid));
+      const swap = alternatives(e.id, a.place, fromKit(a) ? a.kit : undefined).find((x) => !avoids(x.n, a.avoid));
       out.avoid.push({ n: e.n, swap: swap?.n ?? null });
     }
   // At home many exercises have no swap in the app yet: say so rather than leave a gap.
@@ -282,6 +383,19 @@ function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSpli
 }
 
 /** The kit choices, in the order shown (owner, 18 Dec 23:08). */
+/** "Which sport?" (21 Dec; the sport-aim research 8.5 and its fact-check's wording): each answer says what it sets. */
+export const SPORT_CHOICES: readonly { v: AimSport; l: string; meta: string }[] = [
+  { v: 'run', l: 'Running', meta: 'General fitness reps, heavier sets on one or two leg lifts, calf raises' },
+  { v: 'cycle', l: 'Cycling', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
+  // Team and Racket sport say only what the plan builds, the shared core (owner, 21 Dec): their own work waits (Q11).
+  { v: 'team', l: 'Team sport', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
+  { v: 'racket', l: 'Racket sport', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
+  {
+    v: 'other',
+    l: 'Something else',
+    meta: 'General fitness reps, heavier sets on one or two leg lifts. Not tailored to one sport.',
+  },
+];
 export const EQUIPS: readonly { v: Equip; l: string }[] = [
   { v: 'free', l: 'Free weights' },
   { v: 'machine', l: 'Machines' },
@@ -361,7 +475,7 @@ export function recommend(answers: Answers, age?: number | null): Recommendation
     alts: splitsForDays(a.days, a.level).slice(1),
     reason: reasonFor(pick, a, extra),
     extra,
-    cards: SPLIT_IDS.map((id) => card(id, a)),
+    cards: SPLIT_IDS.map((id) => card(id, a, age != null && age >= OLDER ? { older: true } : {})),
   };
 }
 
@@ -402,11 +516,14 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
 }
 
 /** The builder's options from the answers. */
-const opts = (a: Answers): BuildOpts => ({
+const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
   aim: a.aim,
+  ...(a.aim === 'run' && a.sport ? { sport: a.sport } : {}),
   level: a.level,
   place: a.place,
   ...(a.equip ? { equip: a.equip } : {}),
+  ...(fromKit(a) ? { kit: a.kit } : {}),
+  ...(ctx.older ? { older: true } : {}),
 });
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */
