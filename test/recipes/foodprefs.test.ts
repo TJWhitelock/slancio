@@ -1,5 +1,5 @@
 // Meal preferences for recipes (owner, 21 Dec 2026): three plain switches (Lower saturated fat, Less salt, Moderate
-// protein) and eating 3 or 4 times a day. Stored as settings.foodPrefs, kept by an older app when it saves (format 25),
+// protein) and eating 3 or 4 times a day. Stored as settings.foodPrefs, kept by an older app when it saves (format 26),
 // never asking why and never naming a condition. Moderate protein sets the protein target to 0.8 g per kg from today
 // (never above 1.3), so a day gone by keeps the target it had. Made-up people only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
