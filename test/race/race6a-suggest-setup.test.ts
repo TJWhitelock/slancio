@@ -72,7 +72,7 @@ describe('E1 in set-up', () => {
   beforeEach(() => fresh());
   it('run and ride: the hard session goes to the ride, said once under the week', () => {
     const d = suggest({ cardioActs: ['run', 'cycle'], cardioRunFor: '3to12', cardioDays: null });
-    expect(F.hardToLine(d)).toBe('The hard session goes to the ride. The long session is a run.');
+    expect(F.hardToLine(d)).toBe('The hard session goes to the ride.');
     expect(F.hardToLine(suggest({ cardioRunFor: '3to12', cardioDays: null }))).toBeNull();
   });
 });

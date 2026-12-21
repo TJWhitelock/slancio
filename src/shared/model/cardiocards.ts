@@ -554,7 +554,7 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
         kind: 'cardio',
         title: 'Plan finished. What next?',
         // What "these runs" are: the plan's run days, with the long run back at its length before the plan.
-        body: `Keeping these runs as your week gives runs on ${andDays(g.days)}, with a ${goalHm(g.from)} long run.`,
+        body: `Runs on ${andDays(g.days)}, with a ${goalHm(g.from)} long run.`,
         sig: `done:${g.date}`,
         // Race plans 6a (A): three equal choices, the middle one opening Train for something.
         label: 'Keep these runs as my week',

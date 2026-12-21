@@ -311,7 +311,7 @@ describe('the cards', () => {
     expect(card).toMatchObject({
       id: 'cardio:goal:done',
       title: 'Plan finished. What next?',
-      body: 'Keeping these runs as your week gives runs on Tuesday, Thursday and Saturday, with a 1 hour long run.',
+      body: 'Runs on Tuesday, Thursday and Saturday, with a 1 hour long run.',
       label: 'Keep these runs as my week',
       link: { label: 'Train for something else', open: 'goal', mid: true },
     });

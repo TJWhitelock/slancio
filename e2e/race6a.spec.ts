@@ -449,7 +449,8 @@ test('set-up’s Your week: the hard session goes to the ride; a new runner’s 
     'cardio-per': '4',
   });
   const week = page.locator('section.flowstep[data-page="cardio-week"]');
-  await expect(week).toContainText('The hard session goes to the ride. The long session is a run.');
+  await expect(week).toContainText('The hard session goes to the ride.');
+  await expect(week).not.toContainText('The long session is a run');
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/14-setup-hard-ride.png`, fullPage: true });
   await ctx.close();

@@ -1386,7 +1386,7 @@ export function hardToLine(d0: ExDraft, t = todayNow()): string | null {
   const d = exNow(d0);
   if (d.cardio !== 'yes' || d.cardioWay !== 'suggest' || !d.cardioActs?.length) return null;
   const to = weekPlan({ plan: draftCardio(d, t), date: t, legs: draftLegsDays(d), longest: longestFor(t) }).hardTo;
-  return to ? `The hard session goes to the ${NOUN[to][0]}. The long session is a run.` : null;
+  return to ? `The hard session goes to the ${NOUN[to][0]}.` : null;
 }
 /** The week's totals, one line per activity ("Run · 15 km"), walks and anything else aside. */
 export function weekTotals(d0: ExDraft, t = todayNow()): string[] {
