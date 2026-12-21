@@ -88,6 +88,16 @@ export function levelOf(id: string, kit: readonly HomeKit[]): { at: number; of: 
   const v = versionsOf(id, kit);
   return v.length > 1 ? { at: v.findIndex((x) => x.id === id) + 1, of: v.length } : null;
 }
+/** A version's line on the Workouts list (mockups Q4 and Q8): "Level 1 of 3 · solid chair, no wheels or arms, back
+ *  against a wall"; '' when not on a ladder. */
+export function versionLine(id: string, kit: readonly HomeKit[]): string {
+  const lv = levelOf(id, kit),
+    sub = VERSION_SUB[id];
+  if (!lv) return '';
+  return [`Level ${lv.at} of ${lv.of}`, sub ? sub.charAt(0).toLowerCase() + sub.slice(1) : '']
+    .filter(Boolean)
+    .join(' · ');
+}
 /** "knee push-ups", "split squats, holding a support". */
 const plural = (n: string): string =>
   n

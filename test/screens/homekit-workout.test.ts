@@ -58,3 +58,14 @@ describe('what to aim for on a bodyweight version', () => {
     );
   });
 });
+
+describe('the Workouts list on a home plan from the kit (mockups Q4 and Q8)', () => {
+  it('says the level and, where it helps, what the version uses', async () => {
+    const { versionLine } = await import('../../src/app/lib/train.ts');
+    expect(versionLine('sitstand', ['chair'])).toBe(
+      'Level 1 of 3 · solid chair, no wheels or arms, back against a wall',
+    );
+    expect(versionLine('pushup', [])).toBe('Level 3 of 5');
+    expect(versionLine('dbbench', ['dumbbells', 'bench'])).toBe('');
+  });
+});
