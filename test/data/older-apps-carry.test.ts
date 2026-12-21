@@ -221,6 +221,8 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'history',
       'look',
       'meal.allergens',
@@ -232,6 +234,9 @@ describe('format numbers (carry.ts)', () => {
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     expect(unknownTo('cfg', 4)).toEqual([
       'studyPlans',
@@ -253,6 +258,8 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'meal.has',
       'block.p',
       'setup.food',
@@ -260,6 +267,9 @@ describe('format numbers (carry.ts)', () => {
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     expect(unknownTo('cfg', 5)).toEqual([
       'diet',
@@ -279,12 +289,17 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'meal.has',
       'setup.food',
       'setup.past',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Phase L2: a save from the L4–L6 build can't know the name or the set-up state.
     expect(unknownTo('cfg', 6)).toEqual([
@@ -303,11 +318,16 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.food',
       'setup.past',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Phase L3: one from the L2 build can't know the work hours, or set-up's food (screens r1 S2).
     expect(unknownTo('cfg', 7)).toEqual([
@@ -324,11 +344,16 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.food',
       'setup.past',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // The first run's follow-ups: one from the L3 build doesn't date the set-up.
     expect(unknownTo('cfg', 8)).toEqual([
@@ -344,10 +369,15 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.past',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // The last name (15 Dec): its own format, as a format 9 build may be on staging.
     expect(unknownTo('cfg', 9)).toEqual([
@@ -363,9 +393,14 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Format 11: your own colour (15 Dec).
     expect(unknownTo('cfg', 10)).toEqual([
@@ -380,9 +415,14 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Format 12: sex, from About you (15 Dec).
     expect(unknownTo('cfg', 11)).toEqual([
@@ -396,9 +436,14 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     expect(unknownTo('cfg', 12)).toEqual([
       'festive',
@@ -410,9 +455,14 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     expect(unknownTo('cfg', 13)).toEqual([
       'units',
@@ -423,9 +473,14 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'setup.flow',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     expect(unknownTo('cfg', 14)).toEqual([
       'units',
@@ -436,8 +491,13 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'habit.when',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Format 16: Settings → Units (16 Dec).
     expect(unknownTo('cfg', 15)).toEqual([
@@ -449,7 +509,12 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Format 17: the calorie calculator's kept answers (17 Dec).
     expect(unknownTo('cfg', 16)).toEqual([
@@ -460,7 +525,12 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Format 18: the month and year of birth (17 Dec).
     expect(unknownTo('cfg', 17)).toEqual([
@@ -470,7 +540,12 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Format 19: Hide numbers (17 Dec).
     expect(unknownTo('cfg', 18)).toEqual([
@@ -479,16 +554,66 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'homeKit',
+      'homeDbMax',
       'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
     ]);
     // Format 20: paused study plans (17 Dec).
-    expect(unknownTo('cfg', 19)).toEqual(['pausedPlans', 'studyMonth', 'macroBy', 'health', 'trainer.sport']);
-    expect(unknownTo('cfg', 20)).toEqual(['studyMonth', 'macroBy', 'health', 'trainer.sport']);
-    expect(unknownTo('cfg', 21)).toEqual(['macroBy', 'health', 'trainer.sport']);
+    expect(unknownTo('cfg', 19)).toEqual([
+      'pausedPlans',
+      'studyMonth',
+      'macroBy',
+      'health',
+      'homeKit',
+      'homeDbMax',
+      'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
+    ]);
+    expect(unknownTo('cfg', 20)).toEqual([
+      'studyMonth',
+      'macroBy',
+      'health',
+      'homeKit',
+      'homeDbMax',
+      'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
+    ]);
+    expect(unknownTo('cfg', 21)).toEqual([
+      'macroBy',
+      'health',
+      'homeKit',
+      'homeDbMax',
+      'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
+    ]);
     // Format 22: tracking macros meal by meal (18 Dec).
-    expect(unknownTo('cfg', 22)).toEqual(['health', 'trainer.sport']);
+    expect(unknownTo('cfg', 22)).toEqual([
+      'health',
+      'homeKit',
+      'homeDbMax',
+      'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
+    ]);
     // Format 23: the "Your health" answers (20 Dec).
-    expect(unknownTo('cfg', 23)).toEqual(['trainer.sport']);
+    expect(unknownTo('cfg', 23)).toEqual([
+      'homeKit',
+      'homeDbMax',
+      'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+      'health.asthma',
+    ]);
     // Format 24: the sport of "Help with a sport" (21 Dec).
     expect(unknownTo('cfg', 24)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
@@ -501,6 +626,8 @@ describe('format numbers (carry.ts)', () => {
       'gym.time',
       'cardio.at',
       'day.at',
+      'gym.homeKit',
+      'gym.swap',
       'at',
       'nokcal',
     ]);
@@ -511,12 +638,16 @@ describe('format numbers (carry.ts)', () => {
       'gym.time',
       'cardio.at',
       'day.at',
+      'gym.homeKit',
+      'gym.swap',
       'at',
       'nokcal',
     ]);
     // Phase L3: a workout's real times, a cardio session's time and one day's times are format 8's.
-    expect(unknownTo('m-2026-12', 6)).toEqual(['gym.time', 'cardio.at', 'day.at']);
-    expect(unknownTo('m-2026-12', 8)).toEqual([]);
+    expect(unknownTo('m-2026-12', 6)).toEqual(['gym.time', 'cardio.at', 'day.at', 'gym.homeKit', 'gym.swap']);
+    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap']);
+    // Format 24: the home kit on a day (21 Dec).
+    expect(unknownTo('m-2026-12', 24)).toEqual([]);
     expect(unknownTo('body', 0)).toEqual([]);
     // Phase L3: a format 7 save can't know the work hours, so the Worker reads the stored copy for it.
     expect(needsStored('cfg', 7)).toBe(true);

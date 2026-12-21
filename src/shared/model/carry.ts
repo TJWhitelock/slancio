@@ -40,7 +40,11 @@
 // - 22: tracking macros meal by meal (`macroBy`, 18 Dec), dated: an older app logs by the day's total.
 // - 23: the "Your health" answers (`health`, 20 Dec), not dated: an older app keeps them when it saves.
 // - 24: the sport of "Help with a sport" (`sport` in the trainer's answers and the stored split, 21 Dec). The aim stays
-//   'run', which an older app reads as "Help my running"; the sport is put back where its save drops it.
+//   'run', which an older app reads as "Help my running"; the sport is put back where its save drops it. The home kit
+//   (20 Dec) ships in the same release, so format 24 is its too: what there is at home and the heaviest dumbbell, the
+//   kit in the trainer's answers and in a home plan built from it, an asthma tick in the health answers, and on a day
+//   done at home its kit and what it was picked for, and a swap to an exercise from the kit (one an older app doesn't
+//   know, so its cleaning drops it).
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -66,6 +70,7 @@
 import type { DocName } from '../limits.ts';
 import { addD } from './dates.ts';
 import { type DatedCfg, MAX_HISTORY_BYTES, stable, versionOn, withHistory } from './history.ts';
+import { EXERCISES } from './library.ts';
 import { plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
@@ -94,7 +99,8 @@ export const FMT_I = 1,
   FMT_MONTH = 21,
   FMT_MACRO = 22,
   FMT_HEALTH = 23,
-  FMT_SPORT = 24;
+  FMT_SPORT = 24,
+  FMT_KIT = 24;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -155,6 +161,9 @@ export const OWNED: readonly Owned[] = [
   set('macroBy', FMT_MACRO, { dated: true, ledger: 'macro' }),
   // The "Your health" answers (20 Dec), not dated: an older app keeps them when it saves.
   set('health', FMT_HEALTH),
+  // The home kit (20 Dec, format 24): what there is at home and the heaviest dumbbell. An older app can't change them.
+  set('homeKit', FMT_KIT),
+  set('homeDbMax', FMT_KIT),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
@@ -174,6 +183,9 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'setup.flow', since: FMT_FLOW },
   { k: 'habit.when', since: FMT_WHEN },
   { k: 'trainer.sport', since: FMT_SPORT },
+  { k: 'trainer.kit', since: FMT_KIT },
+  { k: 'split.kit', since: FMT_KIT },
+  { k: 'health.asthma', since: FMT_KIT },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -194,6 +206,8 @@ export const OWNED_DAY: readonly { k: string; since: number }[] = [
   { k: 'gym.time', since: FMT_L3 },
   { k: 'cardio.at', since: FMT_L3 },
   { k: 'day.at', since: FMT_L3 },
+  { k: 'gym.homeKit', since: FMT_KIT },
+  { k: 'gym.swap', since: FMT_KIT },
 ];
 /** The most one carried value may take (well above what any of them needs). */
 export const MAX_CARRY_BYTES = 50_000;
@@ -384,6 +398,36 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
       if (split !== out.exercise.split) out.exercise = { ...out.exercise, split };
     }
   }
+  // The home kit (format 24). In the answers: what there is at home, which an older app can't change, kept where its
+  // answers come back without it.
+  if (keys.includes('trainer.kit') && isObj(out.trainer) && isObj(stored.trainer)) {
+    const kit = stored.trainer.kit;
+    if (!Object.hasOwn(out.trainer, 'kit') && Array.isArray(kit) && small(kit))
+      out.trainer = { ...out.trainer, kit: copy(kit) };
+  }
+  // In a home plan built from it: the same split (same id and start, at home both times) with the same exercises,
+  // saved again without it, keeps it. A split that app built again, moved or changed has none, so it reads as a home
+  // plan from before the kit, as that app has it.
+  if (keys.includes('split.kit') && isObj(out.exercise) && isObj(stored.exercise)) {
+    const a = out.exercise.split,
+      b = stored.exercise.split;
+    if (
+      isObj(a) &&
+      isObj(b) &&
+      a.place === 'home' &&
+      b.place === 'home' &&
+      a.id === b.id &&
+      a.from === b.from &&
+      !Object.hasOwn(a, 'kit') &&
+      Array.isArray(b.kit) &&
+      small(b.kit) &&
+      stable(exerciseIds(out.workouts)) === stable(exerciseIds(stored.workouts))
+    )
+      out.exercise = { ...out.exercise, split: { ...a, kit: copy(b.kit) } };
+  }
+  // An asthma tick (format 24): health answers saved again without it keep it (that app's sheet doesn't show it).
+  if (keys.includes('health.asthma') && isObj(out.settings.health) && isObj(st.health) && st.health.asthma === true)
+    if (!Object.hasOwn(out.settings.health, 'asthma')) out.settings.health = { ...out.settings.health, asthma: true };
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
     const ws = (out.workouts = { ...out.workouts });
     for (const [k, w] of Object.entries(ws)) {
@@ -421,6 +465,17 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
     }
   }
 }
+
+/** Each workout's exercises, by id in order (the home kit's split.kit: the plan as built is still there). */
+const exerciseIds = (ws: unknown): Record<string, unknown[]> =>
+  isObj(ws)
+    ? Object.fromEntries(
+        Object.entries(ws).map(([k, w]) => [
+          k,
+          isObj(w) && Array.isArray(w.items) ? w.items.map((e) => (isObj(e) ? e.id : null)) : [],
+        ]),
+      )
+    : {};
 
 type Change = { on: string; before: Obj & { settings?: Obj } };
 const changesOf = (h: unknown): Change[] | null =>
@@ -584,6 +639,37 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
     if (has('gym.time') && isObj(day.gym) && isObj(was.gym) && day.gym.choice === was.gym.choice) {
       const add = missing(day.gym, was.gym, ['s', 'e']);
       if (add.length) edit(d).gym = withFields((edit(d).gym as Obj | undefined) ?? day.gym, was.gym, add);
+    }
+    // The home kit (format 24), for the same workout with nothing logged on an exercise the stored day hadn't (that app
+    // shows a home day's dumbbell versions and drops a swap it doesn't know, so sets logged there are on another
+    // exercise, and the day then reads as that app has it). A day done at home from the kit, still at home, saved
+    // without the kit it was done with and what it was picked for, keeps them.
+    const sameGym =
+      isObj(day.gym) &&
+      isObj(was.gym) &&
+      day.gym.choice === was.gym.choice &&
+      (day.gym.home === true) === (was.gym.home === true) &&
+      Object.keys(isObj(day.gym.sets) ? day.gym.sets : {}).every(
+        (k) => isObj(was.gym) && isObj(was.gym.sets) && Object.hasOwn(was.gym.sets, k),
+      );
+    if (has('gym.homeKit') && sameGym && isObj(day.gym) && isObj(was.gym) && day.gym.home === true) {
+      const g = day.gym;
+      if (!Object.hasOwn(g, 'homeKit') && !Object.hasOwn(g, 'homeAs') && Array.isArray(was.gym.homeKit)) {
+        const add = missing(g, was.gym, ['homeKit', 'homeAs']);
+        if (add.length) edit(d).gym = withFields((edit(d).gym as Obj | undefined) ?? g, was.gym, add);
+      }
+    }
+    // A swap to an exercise from the kit (one an older app doesn't know): put back where the save has no swap of its
+    // own for that exercise.
+    if (has('gym.swap') && sameGym && isObj(day.gym) && isObj(was.gym) && isObj(was.gym.swap)) {
+      const own = isObj(day.gym.swap) ? day.gym.swap : {},
+        add = Object.entries(was.gym.swap).filter(
+          ([k, to]) => !Object.hasOwn(own, k) && typeof to === 'string' && EXERCISES[to]?.hk === true,
+        );
+      if (add.length) {
+        const g = (edit(d).gym as Obj | undefined) ?? day.gym;
+        edit(d).gym = { ...g, swap: { ...own, ...Object.fromEntries(add) } };
+      }
     }
     // Phase L3: when a cardio session was done: the same session (same id) saved again without it.
     if (has('cardio.at') && Array.isArray(day.cardio) && Array.isArray(was.cardio)) {
