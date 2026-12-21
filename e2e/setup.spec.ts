@@ -584,8 +584,8 @@ test('at 320px with large text: the day letters are 44px and wrap, and no row pu
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'setuptapsnarrow@example.com', url: baseURL }]);
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true });
+  await ctx.addCookies([{ name: 'testuser', value: 'daylettersnarrow@example.com', url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { areas: ['Exercise', 'Your week'], flow: 'stay' });
