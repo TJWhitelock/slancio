@@ -10,6 +10,7 @@ export type { Range } from './stats.ts';
 import { AREA_KEY, UI_KEY, lsGet, lsPut } from './storage.ts';
 import { keepRest, keepStep, restOf, stepOf } from './clock.ts';
 import { isHandle } from '../../shared/social.ts';
+import { cleanId } from '../../shared/model/validate.ts';
 
 /** Where you can be (layout D, 13 Dec): Home's Today and Feed, Track's areas (their ids are the old ones, so saved
  *  state still reads) and You; and 'more': the layer over them (Settings and the pages: see go()). */
@@ -121,6 +122,8 @@ export type Sheet =
   | { k: 'goal' }
   /** The Recipes list's Filters (P4, 21 Dec). */
   | { k: 'recipeFilters' }
+  /** Add to a day (P5, 21 Dec): the recipe on screen, at size `pct`, for `portions`, with its figures for one portion. */
+  | { k: 'addRecipe'; code: string; meal: Slot; pct: number; portions: 1 | 2 | 4 }
   /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }
@@ -182,7 +185,21 @@ export interface Ui {
   friend: string | null;
   /** Friends' two tabs (owner, 17 Dec): Following (#friends) or Followers (#friends/followers). */
   friendsView: FriendsView;
+  /** The recipe page (P5, 21 Dec): which recipe (#diet/recipe/<code>), for which meal, and the size and portions to
+   *  start on (the list's pick, or what was added to a day); null on any other page. */
+  recipe: RecipeView | null;
 }
+export interface RecipeView {
+  code: string;
+  meal?: Slot;
+  pct?: number;
+  portions?: 1 | 2 | 4;
+}
+/** A recipe code from an address or a link: the import's rule (16 characters or fewer, letters, digits, - and _). */
+export const recipeCode = (v: unknown): string | null => {
+  const c = cleanId(v);
+  return c && c.length <= 16 ? c : null;
+};
 export type FriendsView = 'following' | 'followers';
 export const ui: Ui = {
   tab: 'today',
@@ -206,6 +223,7 @@ export const ui: Ui = {
   you: 'progress',
   friend: null,
   friendsView: 'following',
+  recipe: null,
 };
 
 /* ---------- open and closed sections ---------- */
@@ -251,6 +269,8 @@ export const PAGES: Record<string, string> = {
   mealplan: 'Meal ideas',
   // P4 (21 Dec): the Recipes list, from the search row on Meal ideas.
   recipes: 'Recipes',
+  // P5 (21 Dec): one recipe, from the Recipes list or a meal's sheet (#diet/recipe/<code>).
+  recipe: 'Recipe',
   shopping: 'Shopping list',
   habits: 'Habits',
   notify: 'Notification settings',
@@ -316,6 +336,7 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   exhistory: { tab: 'gym', slug: 'history' },
   mealplan: { tab: 'food', slug: 'ideas' },
   recipes: { tab: 'food', slug: 'recipes' },
+  recipe: { tab: 'food', slug: 'recipe' },
   shopping: { tab: 'food', slug: 'shopping' },
   // The Advent calendar opens from Today's seasonal card (and from You in December).
   advent: { tab: 'today', slug: 'advent' },
@@ -402,7 +423,10 @@ export const pageName = (p: string | null | undefined): string | null => {
 
 /** What a hash asks for, or null when it names nothing (the app then stays where it is). */
 export type Route = Partial<
-  Pick<Ui, 'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you' | 'friend' | 'friendsView'>
+  Pick<
+    Ui,
+    'tab' | 'settings' | 'morePage' | 'workout' | 'door' | 'date' | 'week' | 'you' | 'friend' | 'friendsView' | 'recipe'
+  >
 >;
 /** Social's pages from their address. A handle is taken only when it is one (isHandle: the shape, not reserved), so
  *  nothing else from the address reaches the page, and it is only ever used as a value (CodeQL: remote property
@@ -452,6 +476,12 @@ export function parseHash(hash: string): Route | null {
   if (h === 'workout') return { tab: 'gym', settings: false, morePage: null, workout: true };
   if (h === 'more') return { settings: true, morePage: null };
   if (h === 'friends' || h.startsWith('friends/')) return friendRoute(h);
+  // A recipe's page (P5): #diet/recipe/<code>, the code only ever a value that passes the import's rule.
+  const rc = /^(?:diet|food|eat)\/recipe\/([^/]+)$/.exec(h)?.[1];
+  if (rc !== undefined) {
+    const code = recipeCode(rc);
+    return code ? { tab: 'food', settings: true, morePage: 'recipe', recipe: { code } } : null;
+  }
   // A day page (#exercise/day/2026-12-07, or under an old name of the tab): over Today, on that day.
   const day = /^([a-z]+)\/day\/(\d{4}-\d{2}-\d{2})$/.exec(h),
     dayTab = day ? tabNamed(day[1] ?? '') : null,
@@ -503,6 +533,7 @@ export function hashOf(
     you?: YouView;
     friend?: string | null;
     friendsView?: FriendsView;
+    recipe?: RecipeView | null;
   },
 ): string {
   if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
@@ -510,6 +541,7 @@ export function hashOf(
   if (r.settings && r.morePage === 'notifications') return '#friends/notifications';
   if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
   if (r.settings && r.morePage === 'friendpost') return r.friend ? `#friends/post/${r.friend}` : '#friends';
+  if (r.settings && r.morePage === 'recipe') return r.recipe ? `#diet/recipe/${r.recipe.code}` : '#diet/recipes';
   const dayTab = r.settings ? dayPageOf(r.morePage) : undefined;
   if (dayTab) return `#${TAB_SLUGS[dayTab]}/day/${r.date ?? today()}`;
   const home = r.morePage && Object.hasOwn(TAB_PAGES, r.morePage) ? TAB_PAGES[r.morePage] : undefined;
@@ -864,6 +896,7 @@ function openSettings(sub: string | null): void {
   ui.morePage = p;
   ui.door = null;
   if (p !== 'friend' && p !== 'friendpost') ui.friend = null;
+  if (p !== 'recipe') ui.recipe = null;
   freshPage = true;
   // A page opened afresh starts at its top.
   scrolled[where()] = 0;
@@ -1038,6 +1071,19 @@ export function openWeekPage(page: 'planweek' | 'week', ws = wkStart(today())): 
   ui.week = wkStart(ws);
   openSettings(page);
 }
+/** A recipe's page (P5, 21 Dec): from the Recipes list (the size it picked) or a meal's sheet (the size and portions
+ *  added). An entry of its own, over the Recipes list or Meal ideas. */
+export function openRecipe(v: RecipeView): void {
+  const code = recipeCode(v.code);
+  if (!code) return;
+  ui.recipe = { ...v, code };
+  if (ui.settings && ui.morePage === 'recipe') {
+    replace(hashOf(ui));
+    emit();
+    return;
+  }
+  openSettings('recipe');
+}
 /** Social: someone's profile (#friends/p/<handle>), an entry of its own over Friends or Find people. */
 export function openFriend(handle: string): void {
   if (!isHandle(handle)) return;
@@ -1096,7 +1142,9 @@ export function followHash(): void {
   // A day page names its day: the workout's step is that day's (as setUi does for a new day).
   if (r.date && r.date !== ui.date) ui.gymStep = r.date === today() ? (stepOf(r.date) ?? 0) : 0;
   // The address says whether an Advent door is open: one that names none closes it. The same for a profile.
-  Object.assign(ui, { door: null, friend: null }, r);
+  // A recipe's page keeps the size and portions it was opened on when its address is followed again (Back to it).
+  const rv = r.recipe && ui.recipe?.code === r.recipe.code ? ui.recipe : r.recipe;
+  Object.assign(ui, { door: null, friend: null, recipe: null }, r, rv ? { recipe: rv } : {});
   // The new name for an old link (#home, #more/look, #body, #gym, #progress/week).
   replace(hashOf(ui));
 }

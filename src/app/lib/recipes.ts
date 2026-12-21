@@ -119,6 +119,8 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = switche
 /** One recipe in the list: enough for its row. */
 export interface ListRow {
   code: string;
+  /** The size picked for your portion (its factor), for the recipe page to start on. */
+  pct: number | null;
   name: string;
   meal: Meal;
   minutes: number;
@@ -145,6 +147,7 @@ function parseRow(v: unknown): ListRow | null {
   if (typeof v.minutes !== 'number' || !Number.isFinite(v.minutes)) return null;
   return {
     code: v.code,
+    pct: typeof v.pct === 'number' && Number.isInteger(v.pct) ? v.pct : null,
     name: v.name,
     meal: v.meal as Meal,
     minutes: Math.max(0, Math.round(v.minutes)),

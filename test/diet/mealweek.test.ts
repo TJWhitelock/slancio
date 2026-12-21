@@ -359,7 +359,7 @@ describe('pinned favourites', () => {
 
 describe('the choices for the next seven days (r4a #4, r5a #2, #3)', () => {
   const today = TUE;
-  const empty = (): Choices => ({ v: 3, days: {} });
+  const empty = (): Choices => ({ v: 4, days: {} });
   const week = Array.from({ length: 7 }, (_, i) => addD(today, i));
   /** Every meal row from today to six days on, and the shopping list, as text. */
   // Today to six days on (stored), and the three days after (not stored yet: each depends on its own date only).
@@ -372,22 +372,22 @@ describe('the choices for the next seven days (r4a #4, r5a #2, #3)', () => {
     });
   it('load: ids, shuffles, eating out and in per date; earlier versions read; junk tolerated; newer left alone', () => {
     expect(loadChoices(undefined, today)).toEqual(empty());
-    expect(loadChoices({ v: 4, days: {} }, today)).toBeNull();
+    expect(loadChoices({ v: 5, days: {} }, today)).toBeNull();
     expect(loadChoices({ v: 1, d: today, n: { lunch: 3, tea: 2, dinner: -1 } }, today)).toEqual({
-      v: 3,
+      v: 4,
       days: { [today]: { n: { lunch: 3 } } },
     });
     expect(loadChoices({ v: 1, d: addD(today, -4), n: { lunch: 3 } }, today)).toEqual(empty());
     expect(
       loadChoices({ v: 2, days: { [today]: { n: { snack: 2 }, out: ['dinner'], id: { lunch: 'x' } } } }, today),
     ).toEqual({
-      v: 3,
+      v: 4,
       days: { [today]: { n: { snack: 2 }, out: ['dinner'] } },
     });
     expect(
       loadChoices(
         {
-          v: 3,
+          v: 4,
           days: {
             [addD(today, -4)]: { id: { lunch: 'b1' } },
             [MON]: { id: { lunch: 'b1', dinner: 'a b' } },
@@ -399,15 +399,15 @@ describe('the choices for the next seven days (r4a #4, r5a #2, #3)', () => {
         today,
       ),
     ).toEqual({
-      v: 3,
+      v: 4,
       days: { [MON]: { id: { lunch: 'b1' } }, [today]: { n: { snack: 2 }, out: ['dinner'], in: ['lunch'] } },
     });
-    for (const raw of [null, 1, 'x', [], { v: 3 }, { v: 3, days: [] }, { v: '3' }, { v: 3, days: { [today]: 5 } }])
+    for (const raw of [null, 1, 'x', [], { v: 3 }, { v: 4, days: [] }, { v: '3' }, { v: 4, days: { [today]: 5 } }])
       expect(loadChoices(raw, today)).toEqual(empty());
     fc.assert(
       fc.property(fc.anything(), (x) => {
         loadChoices(x, today);
-        loadChoices({ v: 3, days: { [today]: x } }, today);
+        loadChoices({ v: 4, days: { [today]: x } }, today);
       }),
     );
   });
@@ -587,7 +587,7 @@ describe('the choices for the next seven days (r4a #4, r5a #2, #3)', () => {
     useDocs();
     const p = noPins(),
       st = chooseIdeas(cfg(), p, readDay, setEatingOut(empty(), today, today, 'dinner', true), today);
-    expect(resetChoices(st, today)).toEqual({ v: 3, days: { [today]: { out: ['dinner'] } } });
+    expect(resetChoices(st, today)).toEqual({ v: 4, days: { [today]: { out: ['dinner'] } } });
     // A stored idea that no longer fits is chosen again.
     const id = st.days[addD(today, 1)]?.id?.lunch as string,
       without = {
@@ -603,7 +603,7 @@ describe('the week of ideas', () => {
   it('is seven days by four meals: what was logged, else the idea, as each row shows it', () => {
     useMixed();
     const p = noPins(),
-      st = nextShuffle(cfg(), p, readDay, chooseIdeas(cfg(), p, readDay, { v: 3, days: {} }, TUE), TUE, TUE, 'dinner'),
+      st = nextShuffle(cfg(), p, readDay, chooseIdeas(cfg(), p, readDay, { v: 4, days: {} }, TUE), TUE, TUE, 'dinner'),
       g = ideaWeek(cfg(), p, MON, readDay, st);
     expect(g.rows.map((r) => r.date)).toEqual(Array.from({ length: 7 }, (_, i) => addD(MON, i)));
     expect(g.rows[0]?.name).toBe('Monday');
@@ -903,7 +903,7 @@ describe('the starter plan’s meat option is never a pin, an idea or a shopping
     };
     expect(loadIdeaPrefs(raw).prefs.pins).toEqual([{ slot: 'lunch', id: 'l1', days: [3] }]);
     // Nor through a stored choice.
-    const st: Choices = { v: 3, days: { [wed]: { id: { lunch: 'l1' } } } };
+    const st: Choices = { v: 4, days: { [wed]: { id: { lunch: 'l1' } } } };
     expect(mealRow(c, prefs, () => undefined, wed, 'lunch', st).idea?.id).not.toBe('l1');
     expect(chooseIdeas(c, prefs, () => undefined, st, wed).days[wed]?.id?.lunch).not.toBe('l1');
   });
@@ -950,7 +950,7 @@ describe('the starter plan’s meat option is never a pin, an idea or a shopping
           };
           const { prefs } = loadIdeaPrefs(c),
             d = addD('2026-12-07', off);
-          let st = chooseIdeas(c, prefs, () => undefined, { v: 3, days: {} }, d);
+          let st = chooseIdeas(c, prefs, () => undefined, { v: 4, days: {} }, d);
           for (let i = 0; i < sh % 4; i++) st = nextShuffle(c, prefs, () => undefined, st, d, addD(d, i), 'dinner');
           for (const s of SLOTS) {
             const a = ideaFor(c, prefs, d, s, sh);
@@ -1111,7 +1111,7 @@ describe('stored ideas are per date (r6 probe)', () => {
           const days: Record<string, Day> = {};
           const dayOf = (d: string) => days[d];
           const p = prefsOf6(c);
-          let st: Choices = chooseIdeas(c, p, dayOf, { v: 3, days: {} }, today);
+          let st: Choices = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, today);
           for (const [i, slot, isLog] of ops) {
             const d = addD(today, i);
             const before = SLOTS.flatMap((s) => Array.from({ length: 7 }, (_, k) => [addD(today, k), s] as const)).map(
@@ -1154,7 +1154,7 @@ describe('stored ideas are per date (r6 probe)', () => {
     const c = base6(),
       p = prefsOf6(c),
       dayOf = () => undefined;
-    let st = chooseIdeas(c, p, dayOf, { v: 3, days: {} }, MON);
+    let st = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, MON);
     const wed = addD(MON, 2);
     const a = mealRow(c, p, dayOf, wed, 'dinner', st).idea?.id;
     st = nextShuffle(c, p, dayOf, st, MON, wed, 'dinner');
@@ -1173,7 +1173,7 @@ describe('eating in over a pinned eating out (r6 probe)', () => {
       dayOf = () => undefined;
     const sun = addD(MON, 6);
     expect(p.pins.some((x) => x.id === 'out')).toBe(true);
-    let st = chooseIdeas(c, p, dayOf, { v: 3, days: {} }, MON);
+    let st = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, MON);
     expect(mealRow(c, p, dayOf, sun, 'dinner', st).idea?.out).toBe(true);
     st = setEatingOut(st, MON, sun, 'dinner', false);
     st = chooseIdeas(c, p, dayOf, st, MON);
@@ -1218,7 +1218,7 @@ describe('no meat or listed allergen anywhere (r6 probe)', () => {
           let p = prefsOf6(c, { allergens });
           for (const pin of pins) p = pinFavourite(p, pin as never);
           const dayOf = () => undefined;
-          let st = chooseIdeas(c, p, dayOf, { v: 3, days: {} }, MON);
+          let st = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, MON);
           for (const [i, s] of shuffles) st = nextShuffle(c, p, dayOf, st, MON, addD(MON, i), s);
           const wk = ideaWeek(c, p, MON, dayOf, st);
           for (const row of wk.rows)

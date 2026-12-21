@@ -1,13 +1,13 @@
 // Eat → Meal ideas → Recipes (P4, 21 Dec 2026; the approved mockup, screen 1): a search box, the filters on as chips,
 // and the recipes sized for your portion of the meal: "610 kcal · 38 g protein · 25 min" (calories off: no kcal). Its
 // states: loading, offline (with Try again), nothing matches, diet and allergies leaving out most, and a figure not
-// known. Opened from the search row on Meal ideas, which shows only once an import is live. The recipe page comes in
-// the next part, so a row only shows the recipe for now.
+// known. Opened from the search row on Meal ideas, which shows only once an import is live. A row opens the recipe's
+// page (P5) at the size the list picked.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { NutrientFilter } from '../../shared/recipes/rules.ts';
 import { FILTER_WORDS, LINE_MODERATE, LIST_WORDS, MEAL_WORDS, NUTRIENT_WORDS } from '../../shared/recipes/words.ts';
 import { NavBar } from '../components/NavBar.tsx';
-import { Search } from '../components/icons.tsx';
+import { ChevronRight, Search } from '../components/icons.tsx';
 import { answersNow, dietNow } from '../lib/diet.ts';
 import { cfg } from '../lib/docs.ts';
 import {
@@ -28,7 +28,7 @@ import {
   setListFilters,
   setListQuery,
 } from '../lib/recipes.ts';
-import { go, openSheet } from '../lib/ui.ts';
+import { go, openRecipe, openSheet } from '../lib/ui.ts';
 
 const cap = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 /** A nutrient filter in words: "Protein at least 30 g", "Calories at most 600 kcal". */
@@ -199,18 +199,26 @@ export function RecipesPage(): ReactNode {
               <ul className="rows group rclist" role="list">
                 {a.rows.map((r) => (
                   <li className="row" key={r.code}>
-                    <span className="lbl">
-                      <span className="what">{r.name}</span>
-                      <small className="num">
-                        {rowParts(r, kcalOn).map((p, i) => (
-                          <span key={p.t} className={p.unknown ? 'rcunk' : undefined}>
-                            {i ? ' · ' : ''}
-                            {p.t}
-                          </span>
-                        ))}
-                      </small>
-                      {r.over_moderate ? <small>{LINE_MODERATE}</small> : null}
-                    </span>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      data-opener={`rc-${r.code}`}
+                      onClick={() => openRecipe({ code: r.code, meal, ...(r.pct !== null ? { pct: r.pct } : {}) })}
+                    >
+                      <span className="lbl">
+                        <span className="what">{r.name}</span>
+                        <small className="num">
+                          {rowParts(r, kcalOn).map((p, i) => (
+                            <span key={p.t} className={p.unknown ? 'rcunk' : undefined}>
+                              {i ? ' · ' : ''}
+                              {p.t}
+                            </span>
+                          ))}
+                        </small>
+                        {r.over_moderate ? <small>{LINE_MODERATE}</small> : null}
+                      </span>
+                      <ChevronRight />
+                    </button>
                   </li>
                 ))}
               </ul>

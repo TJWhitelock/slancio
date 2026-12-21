@@ -109,6 +109,7 @@ describe('what the search asks for', () => {
 describe('the answer and its words', () => {
   const row = (r: Partial<ListRow> = {}): ListRow => ({
     code: 't-a',
+    pct: 100,
     name: 'Test bowl',
     meal: 'dinner',
     minutes: 25,

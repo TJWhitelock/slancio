@@ -133,3 +133,45 @@ export function rowFigures(size: Size, minutes: number, caloriesOn: boolean, ove
   if (caloriesOn) parts.unshift(`${size.kcal ?? 0} kcal`);
   return parts.join(' · ');
 }
+
+/** The recipe page (P5, the approved mockup, screen 3), its Add to a day sheet (screen 4) and the meal sheet's row
+ *  (screen 5). The figures are always for one portion; Portions 2 and 4 only change the amounts to cook. */
+export const RECIPE_WORDS = {
+  your: (meal: string): string => `Your ${meal}`,
+  smaller: 'Smaller',
+  larger: 'Larger',
+  portions: 'Portions',
+  contains: 'Contains, from its ingredients:',
+  containsNone: 'None of the 14 allergens, from its ingredients.',
+  noGluten: 'No gluten-containing ingredients as written. Check every label.',
+  ingredients: 'Ingredients',
+  method: 'Method',
+  storage: 'Storage',
+  creditHead: 'Slancio kitchen: nutrition worked out from UK food data.',
+  creditBody:
+    'Contains public sector information licensed under the Open Government Licence v3.0 (McCance and Widdowson’s Composition of Foods Integrated Dataset).',
+  notKnown: 'not known',
+  atLeast: 'at least',
+  about: 'about',
+  add: 'Add to a day',
+  loading: 'Loading the recipe…',
+  offline: 'Couldn’t load this recipe. Check your connection.',
+  error: 'Couldn’t load this recipe right now.',
+  gone: 'This recipe is no longer in the list.',
+  day: 'Day',
+  meal: 'Meal',
+  today: 'Today',
+  addTo: (when: string): string => `Add to ${when}`,
+  added: (when: string): string => `Added to ${when}`,
+  logged: 'Logged already',
+  loggedLine: (meal: string, day: string, n: string): string =>
+    `You logged ${meal} ${day}: ${n}. Adding keeps that log; the recipe becomes the idea only.`,
+  pin: 'Replaces your pinned favourite',
+  recipe: 'Replaces a recipe',
+  out: 'Replaces eating out',
+  onlyThis: (n: string, day: string): string => `${n}, for this ${day} only.`,
+  outOnly: (day: string): string => `For this ${day} only.`,
+  see: 'See the recipe',
+  seeSized: (meal: string): string => `sized for your ${meal}`,
+  tag: 'Recipe',
+} as const;

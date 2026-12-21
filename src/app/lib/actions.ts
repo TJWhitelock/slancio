@@ -18,7 +18,9 @@ import type { Allergen } from '../../shared/model/prefs.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
-import { freshIdeas, setOut } from './ideas.ts';
+import { addRecipeTo, freshIdeas, setOut } from './ideas.ts';
+import type { RecipeData } from './recipepage.ts';
+import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import * as mw from './mealweek.ts';
 import { migrateMealBlocks, setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
 import * as wk from './workplan.ts';
@@ -703,6 +705,21 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
   // "Breakfast: eating out" (I-int r1a decision).
   toast(`${SLOTN[s]}: ${on ? 'eating out' : 'eating in'}`, () => {
     setOut(d, s, !on);
+    return undefined;
+  });
+}
+/** Add to a day (P5): the recipe becomes that meal's idea on day `d` (logs nothing); back on Meal ideas, with Undo.
+ *  `when` is "Tuesday’s dinner". */
+export function addRecipeToDay(d: string, s: Slot, rec: mw.RecChoice, r: RecipeData, when: string): void {
+  const undo = addRecipeTo(d, s, rec, r);
+  closeSheet();
+  if (!undo) {
+    toast(mw.IDEAS_READ_ONLY);
+    return;
+  }
+  go('more', 'mealplan');
+  toast(RECIPE_WORDS.added(when), () => {
+    undo();
     return undefined;
   });
 }

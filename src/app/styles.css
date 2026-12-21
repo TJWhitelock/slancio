@@ -1801,3 +1801,38 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
   .rcsegbox .seg.thumb::before{display:none}
   .rcsegbox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
 }
+/* The recipe page (P5, 21 Dec; mockup screen 3): the name and its line, "Your dinner" figures three to a row (two on a
+   narrow screen or with large text), the line on why this size, Smaller | Larger, Portions, the allergens box, the
+   ingredients, method, storage and credit, and Add to a day kept at the bottom of the screen. */
+.rchead{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2)}
+.rcname{margin:0;font-size:var(--t5);line-height:1.2;overflow-wrap:break-word;hyphens:auto}
+.rcfig{container-type:inline-size}
+.rcgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3) var(--s2)}
+@container (max-width:18em){.rcgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rcgrid li{display:flex;flex-direction:column;min-width:0}
+.rcgrid b{font-size:var(--t5);line-height:1.15;overflow-wrap:anywhere}
+.rcgrid small{color:var(--ink2);overflow-wrap:break-word}
+.rcwhy{margin:0;display:flex;gap:var(--s2);align-items:flex-start;font-size:var(--t-sub);color:var(--ink2)}
+.rcwhy svg.ic{flex:none;width:18px;height:18px;margin-top:2px}
+.rcwhy.sized{color:var(--good);font-weight:600}
+.rcstep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8em,100%),1fr));gap:var(--s2)}
+.rcstep .btn{min-height:var(--tap)}
+.rcstep .btn:disabled{opacity:.45}
+.rcph{margin:var(--s1) 0 0}
+.rcallergens{margin-top:var(--s3)}
+.rcing .row{min-height:var(--tap)}
+.rcmethod{margin:0;padding-left:1.6em;display:flex;flex-direction:column;gap:var(--s3);font-size:var(--t3);line-height:1.45}
+.rcmethod li::marker{font-weight:700;color:var(--ink2)}
+.rcrest{color:var(--ink2);font-size:var(--t-sub)}
+.rccredit{margin:var(--s3) var(--s1) 0;font-size:var(--t-cap);color:var(--ink2);line-height:1.4}
+.rccredit b{color:var(--ink)}
+.rcadd{position:sticky;bottom:0;z-index:2;margin:var(--s3) calc(-1 * var(--s5)) 0;padding:var(--s3) var(--s5) calc(var(--s3) + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line)}
+.rcadd .btn{width:100%}
+/* Add to a day (mockup screen 4): the day chips, two lines each, four to a row (wrapping with large text); the line
+   with the figures. */
+.rcdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(4.6em,64px),1fr));gap:var(--s2)}
+.rcdays .chip{white-space:pre-line;text-align:center;min-height:var(--tap);line-height:1.2;padding:var(--s1) var(--s2)}
+.rcsum{margin:0;background:var(--good-soft);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);font-size:var(--t3);overflow-wrap:break-word}
+/* A recipe added to the day, on Meal ideas' rows. */
+.rctag{align-self:flex-start;margin-top:2px;font-size:var(--t-cap);font-weight:600;color:var(--good);background:var(--good-soft);border-radius:var(--r-full);padding:1px var(--s2)}
+.rclist .rowbtn{width:100%}
