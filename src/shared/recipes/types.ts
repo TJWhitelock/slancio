@@ -125,3 +125,46 @@ export interface Rendered {
 
 /** Why the chosen size is the one shown: near the aim, at an end of the range (and why it stops there), or fixed. */
 export type ChoiceReason = 'fixed' | 'sized' | 'closest' | `up:${Limit}` | `down:${Limit}`;
+
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+export type Meal = (typeof MEALS)[number];
+export const RECIPE_DIETS = ['meat', 'fish', 'vegetarian', 'vegan'] as const;
+export type RecipeDiet = (typeof RECIPE_DIETS)[number];
+export const EQUIPMENT = ['hob', 'oven', 'microwave', 'kettle', 'blender', 'toaster'] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+export const KEEPS = ['freezes', 'fridge', 'packs', 'now'] as const;
+export type Keeps = (typeof KEEPS)[number];
+
+/** A recipe's search row in the import file: what the Recipes list filters and ranks on. */
+export interface RecipeRow {
+  code: string;
+  id: string;
+  name: string;
+  meal: Meal;
+  diet: RecipeDiet;
+  /** Hands-on and cooking minutes for one portion. */
+  minutes: number;
+  /** Also needs a night in the fridge (overnight oats). */
+  overnight: boolean;
+  kcal: number;
+  kcal_about: boolean;
+  protein: number;
+  carbohydrate: number;
+  fat: number;
+  saturates: number | null;
+  saturates_min_g: number | null;
+  sugars: number | null;
+  fibre: number | null;
+  fibre_min_g: number | null;
+  salt: number | null;
+  protein_per_100kcal_cg: number | null;
+  allergens: string[];
+  equipment: Equipment[];
+  keeps: Keeps[];
+  cost_band: number;
+  protein_floor_g: number | null;
+  sizes_kcal_min: number;
+  sizes_kcal_max: number;
+  fixed: boolean;
+  portions: number[];
+}
