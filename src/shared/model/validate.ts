@@ -738,14 +738,15 @@ export function cleanDay(raw: unknown): Day {
       const hk = g.home === true ? cleanKit(g.homeKit) : undefined;
       if (hk) o.gym.homeKit = hk;
       // What that day's home version was picked for (home-kit plan): known values only.
-      const ha = hk ? asObject(g.homeAs) : {},
+      const isObj = hk && typeof g.homeAs === 'object' && g.homeAs !== null && !Array.isArray(g.homeAs),
+        ha = isObj ? asObject(g.homeAs) : {},
         as: NonNullable<GymLog['homeAs']> = {};
       if (typeof ha.level === 'string' && ['new', 'back', 'some', 'experienced'].includes(ha.level))
         as.level = ha.level as Level;
       if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
         as.aim = ha.aim as NonNullable<typeof as.aim>;
       if (ha.lift8 === true) as.lift8 = true;
-      if (Object.keys(as).length) o.gym.homeAs = as;
+      if (isObj) o.gym.homeAs = as;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {

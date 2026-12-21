@@ -63,7 +63,7 @@ export function homeToday(day: string, on: boolean, kit?: readonly HomeKit[], li
           ...(o.aim ? { aim: o.aim } : {}),
           ...(lift8 ? { lift8: true as const } : {}),
         };
-      if (Object.keys(as).length) r.gym.homeAs = as;
+      r.gym.homeAs = as; // kept even when empty (no answers yet), so answers given later don't reach this day
     }
   } else {
     delete r.gym.home;

@@ -106,12 +106,28 @@ describe('a day done at home keeps what it was picked for', () => {
     cfg().settings.health = { v: 1, cond: true };
     expect(exFor(key, d).map((e) => `${e.id} ${e.sets}x${e.lo}-${e.hi}`)).toEqual(before);
   });
+  it('a day picked before any trainer answers stays as it was when they are given later', () => {
+    const d = '2026-12-21';
+    useDocs({}, () => {});
+    expect(exCh.chooseSplit({ id: 'fb3', aim: 'strength', level: 'some' }, d).ok).toBe(true);
+    const key = Object.keys(cfg().workouts)[0] ?? '';
+    useDocs({ [d]: { gym: { choice: key } } as never }, (c) => {
+      Object.assign(c, structuredClone(cfg()));
+      delete (c as { trainer?: unknown }).trainer;
+    });
+    expect(gymCh.homeToday(d, true, [])).toBe(true);
+    const before = exFor(key, d).map((e) => `${e.id} ${e.sets}x${e.lo}-${e.hi}`);
+    cfg().trainer = { days: 3, level: 'experienced', aim: 'strength', place: 'gym' };
+    expect(exFor(key, d).map((e) => `${e.id} ${e.sets}x${e.lo}-${e.hi}`)).toEqual(before);
+  });
   it('kept with the day, cleaned', () => {
     const g = (homeAs: unknown) =>
       cleanDay({ gym: { choice: 'fba', home: true, homeKit: [], homeAs } } as never).gym?.homeAs;
     expect(g({ level: 'some', aim: 'strength', lift8: true })).toEqual({ level: 'some', aim: 'strength', lift8: true });
     expect(g({ level: 'x', aim: 'strength', lift8: 'yes', more: 1 })).toEqual({ aim: 'strength' });
     expect(g('some')).toBeUndefined();
+    // Picked with no level, aim or answer (no trainer answers yet): kept as such, so later answers don't reach it.
+    expect(g({})).toEqual({});
     expect(cleanDay({ gym: { choice: 'fba', homeAs: { level: 'some' } } } as never).gym?.homeAs).toBeUndefined();
   });
 });
