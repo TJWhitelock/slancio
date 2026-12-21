@@ -346,6 +346,44 @@ export function goalRuns(g: Goal, date: string): GoalRun[] {
   }
   return out.sort((a, b) => ord(a.day) - ord(b.day));
 }
+/* ---------- Race plans 6a, D2: the heavy-week ladder ---------- */
+/** D2: the step a week was made lighter to (0: none). */
+export const lighterStep = (g: Goal | undefined | null, d: string): number => g?.lighter?.[wkStart(d)] ?? 0;
+/**
+ * D2 (owner, 21 Dec, Recommended: one step at a time, in a fixed order): the steps that change something this week,
+ * from 1 to 5: 1 gym accessories out and main lifts at 2 sets (with a split); 2 one gym session instead of two or more;
+ * 3 the shortest easy run out (or, at two runs, easy runs a third shorter); 4 half the hard run's repeats; 5 the long
+ * run up to a third shorter. Never below 2 runs and 1 gym session. Only in a plan's own weeks before the taper.
+ */
+export function ladderSteps(g: Goal, d: string, gym: { split: boolean; days: number }): number[] {
+  const w = goalWeekAt(g, d);
+  if (!w || w.kind === 'taper' || w.kind === 'race' || w.kind === 'after') return [];
+  const runs = goalRuns(g, d),
+    out: number[] = [];
+  if (gym.split && gym.days >= 1) out.push(1);
+  if (gym.split && gym.days >= 2) out.push(2);
+  if (runs.some((r) => r.kind === 'easy')) out.push(3);
+  if (runs.some((r) => r.kind === 'hard')) out.push(4);
+  if (runs.some((r) => r.kind === 'long')) out.push(5);
+  return out;
+}
+/**
+ * D2: a week's runs made lighter to `step` (3 and up): the shortest easy run out while at least 2 runs stay (else easy
+ * runs a third shorter), the hard run marked for half its repeats (4), and the long run a third shorter (5).
+ */
+export function lighterRuns(runs: readonly GoalRun[], step: number): (GoalRun & { half?: true })[] {
+  let out: (GoalRun & { half?: true })[] = runs.map((r) => ({ ...r }));
+  if (step >= 3) {
+    const easy = out.filter((r) => r.kind === 'easy').sort((a, b) => (a.mins ?? 0) - (b.mins ?? 0) || b.day - a.day);
+    const first = easy[0],
+      left = out.filter((r) => r.kind !== 'race').length;
+    if (first && left - 1 >= 2) out = out.filter((r) => r !== first);
+    else for (const r of easy) r.mins = round5(((r.mins ?? 30) * 2) / 3);
+  }
+  if (step >= 4) for (const r of out) if (r.kind === 'hard') r.half = true;
+  if (step >= 5) for (const r of out) if (r.kind === 'long' && r.mins) r.mins = round5((r.mins * 2) / 3);
+  return out;
+}
 /** Heavy legs the day before the long run, the hard session or the race (#25): the days of those runs. */
 export function legsBefore(g: Goal, date: string, legs: readonly number[]): number[] {
   const set = new Set(legs);

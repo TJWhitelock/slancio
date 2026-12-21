@@ -1,10 +1,10 @@
 // Race plans 6a on the goal sheet (mockups 1 and 4, Recommended): "Gym days during this plan" with four rows and
 // nothing picked, the runs line and the line about full body; the plan preview asks to line up the gym's easier weeks,
 // Yes · No, nothing picked. Made-up data only.
-import { createElement } from 'react';
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { GoalSheet } from '../../src/app/components/sheets/goal.tsx';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD, today, wkStart } from '../../src/shared/model/dates.ts';
 import { chooseSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -33,6 +33,13 @@ function withGoal(split: boolean): void {
     Object.assign(c, x);
   });
 }
+let GoalSheet: FunctionComponent;
+beforeAll(async () => {
+  const m = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/goal.tsx', import.meta.url))
+  )) as { GoalSheet: FunctionComponent };
+  GoalSheet = m.GoalSheet;
+});
 const html = (): string => renderToStaticMarkup(createElement(GoalSheet));
 const text = (h: string): string =>
   h

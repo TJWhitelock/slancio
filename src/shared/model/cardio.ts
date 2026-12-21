@@ -8,7 +8,7 @@
 import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
-import { cleanGoal, type Goal, goalRuns, goalWeekAt } from './goalplan.ts';
+import { cleanGoal, type Goal, goalRuns, goalWeekAt, lighterRuns, lighterStep } from './goalplan.ts';
 import {
   blockText,
   cleanRunWalk,
@@ -899,7 +899,8 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     lockedDays = new Set((input.locked ?? []).map((s) => s.day)),
     easier = gw?.kind === 'easier' || gw?.kind === 'taper',
     hm = (m: number): string => `${m} min`;
-  const runs: Planned[] = goalRuns(g, input.date)
+  // Race plans 6a, D2: a week made lighter (steps 3 to 5) has fewer or shorter runs, as the week's plan says.
+  const runs: Planned[] = lighterRuns(goalRuns(g, input.date), lighterStep(g, input.date))
     .filter((r) => !closed.has(r.day) && !lockedDays.has(r.day))
     .map((r): Planned => {
       const base = {
@@ -920,16 +921,27 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
           desc: `Race day: ${distText('run', r.km ?? 0)}`,
         };
       if (r.kind === 'hard') {
-        const fmt = r.hard === 'intervals' ? formatFor('run', Math.max(1, Math.ceil((gw?.no ?? 1) / 5))) : undefined;
+        const fmt = r.hard === 'intervals' ? formatFor('run', Math.max(1, Math.ceil((gw?.no ?? 1) / 5))) : undefined,
+          // D2 step 4: half the repeats (at least two), or half the tempo minutes.
+          reps = fmt ? (r.half ? Math.max(2, Math.floor(INTERVALS[fmt].reps / 2)) : INTERVALS[fmt].reps) : 0,
+          tempo = r.half ? 10 : 20;
         return fmt
-          ? { ...base, type: 'intervals', fmt, mins: intervalMins(fmt), hard: true, key: true, desc: intervalText(fmt) }
+          ? {
+              ...base,
+              type: 'intervals',
+              fmt,
+              mins: intervalMins(fmt, reps),
+              hard: true,
+              key: true,
+              desc: intervalText(fmt, reps),
+            }
           : {
               ...base,
               type: 'tempo',
-              mins: 20 + WARM_UP + COOL_DOWN,
+              mins: tempo + WARM_UP + COOL_DOWN,
               hard: true,
               key: true,
-              desc: '20 min steady but hard, short phrases only',
+              desc: `${tempo} min steady but hard, short phrases only`,
             };
       }
       const m = r.mins ?? 30;

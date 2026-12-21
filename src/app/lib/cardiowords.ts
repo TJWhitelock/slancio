@@ -9,7 +9,8 @@ import {
   sessionName,
 } from '../../shared/model/cardio.ts';
 import { DN, dayFull, dow, fmtS, hm, today } from '../../shared/model/dates.ts';
-import { goalHm, type GoalWeek } from '../../shared/model/goalplan.ts';
+import { type Goal, goalHm, goalRuns, type GoalWeek, lighterRuns } from '../../shared/model/goalplan.ts';
+import { numWord } from '../../shared/model/trainer.ts';
 import { fmtDist } from './units.ts';
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
@@ -172,4 +173,36 @@ export function weekWords(w: GoalWeek): string {
 /** The cardio plan's line while running waits (review of C12–C16): "Runs start Monday 4 Jan", or null. */
 export function runsStartText(p: Pick<CardioPlan, 'runStart'>, t = today()): string | null {
   return p.runStart && p.runStart > t ? `Runs start ${dayFull(dow(p.runStart))} ${fmtS(p.runStart)}` : null;
+}
+
+/**
+ * Race plans 6a, D2 (mockup 5, Recommended): what a lighter week holds at its step, all steps so far in one body:
+ * the gym first (accessories out and main lifts at 2 sets; then one gym session), then the runs ("Runs stay the
+ * same." before step 3).
+ */
+export function lighterWords(g: Goal, d: string, step: number, gymDays: number): string {
+  const out: string[] = [];
+  if (gymDays >= 1 && step >= 1)
+    out.push(
+      step >= 2 && gymDays >= 2
+        ? `One gym session instead of ${numWord(gymDays)}, with accessories out and main lifts at 2 sets.`
+        : 'Gym accessories are out and main lifts are at 2 sets.',
+    );
+  if (step < 3) {
+    out.push('Runs stay the same.');
+    return out.join(' ');
+  }
+  const before = goalRuns(g, d),
+    after = lighterRuns(before, step),
+    gone = before.find((r) => r.kind === 'easy' && !after.some((x) => x.day === r.day));
+  out.push(gone ? `${dayFull(gone.day)}’s easy run comes out.` : 'Easy runs are a third shorter.');
+  const hard = after.find((r) => r.kind === 'hard');
+  if (step >= 4 && hard)
+    out.push(
+      hard.hard === 'intervals'
+        ? `${dayFull(hard.day)}’s hard run has half the repeats.`
+        : `${dayFull(hard.day)}’s hard run has half the hard minutes.`,
+    );
+  if (step >= 5 && after.some((r) => r.kind === 'long')) out.push('The long run is a third shorter.');
+  return out.join(' ');
 }

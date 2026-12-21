@@ -6,7 +6,7 @@
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
-import { dayFull, DN, dow, fmtD, fmtS, today } from '../../../shared/model/dates.ts';
+import { dayFull, DN, dow, fmtD, fmtS, today, wkStart } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
   type Activity,
@@ -36,7 +36,7 @@ import {
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
-import { runsStartText } from '../../lib/cardiowords.ts';
+import { lighterWords, runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -61,7 +61,10 @@ import {
   GOAL_WORDS,
   type Goal,
   goalWeekAt,
+  LADDER,
+  ladderSteps,
   lastLegsDay,
+  lighterStep,
   racePhase,
 } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
@@ -323,7 +326,20 @@ function GoalPlanPage({
       g,
       legsDays(exercisePlan().plan).map((l) => l.day),
     ),
-    lastLegs = (phase === 'eased' || phase === 'noLegs') && legsAt && legsAt >= t ? legsAt : null;
+    lastLegs = (phase === 'eased' || phase === 'noLegs') && legsAt && legsAt >= t ? legsAt : null,
+    // D2 (mockup 5): the heavy-week ladder, one step at a time, never below 2 runs and 1 gym session.
+    gymDays = exercisePlan().plan?.split?.weekdays.length ?? 0,
+    steps = ladderSteps(g, t, { split: gymDays > 0, days: gymDays }),
+    step = lighterStep(g, t),
+    more = steps.find((x) => x > step),
+    back = [...steps].reverse().find((x) => x < step) ?? 0,
+    toStep = (n: number, msg: string): void => {
+      const { lighter: _l, ...rest } = g,
+        lighter = { ...(g.lighter ?? {}) };
+      if (n) lighter[wkStart(t)] = n;
+      else delete lighter[wkStart(t)];
+      save({ ...p, goal: Object.keys(lighter).length ? { ...rest, lighter } : rest }, msg);
+    };
   return (
     <>
       <NavBar title="Cardio plan" />
@@ -351,6 +367,26 @@ function GoalPlanPage({
         {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
         <WeekList sessions={all} goal />
       </section>
+      {step ? (
+        <section className="card coachcard lighter" aria-labelledby="cp-light">
+          <h3 id="cp-light">{`Lighter this week · step ${step} of ${LADDER}`}</h3>
+          <p className="m0">{lighterWords(g, t, step, gymDays)}</p>
+          <div className="btns">
+            {more ? (
+              <button type="button" className="btn tonal sm" onClick={() => toStep(more, 'Lighter this week')}>
+                Cut more
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn tonal sm"
+              onClick={() => toStep(back, back ? 'Back a step' : 'This week as planned')}
+            >
+              Undo
+            </button>
+          </div>
+        </section>
+      ) : null}
       {cards.length ? (
         <section className="coach" aria-labelledby="cp-cards">
           <h2 className="sect" id="cp-cards">
@@ -423,6 +459,9 @@ function GoalPlanPage({
         </div>
       )}
       <div className="list group">
+        {!step && steps.length ? (
+          <RowBtn title="Make this week lighter" onClick={() => toStep(steps[0] ?? 1, 'Lighter this week')} />
+        ) : null}
         <RowBtn title="Change the plan" chevron haspopup onClick={() => openSheet({ k: 'goal' })} />
         <RowBtn
           title="Stop training for this"

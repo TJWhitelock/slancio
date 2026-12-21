@@ -15,12 +15,12 @@ import { MON } from '../fixtures.ts';
 // biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
 type Loose = Record<string, any>;
 const G: Goal = { dist: 'half', date: addD(MON, 7 * 12 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: MON };
-const MORE = {
+const MORE: Pick<Goal, 'gym' | 'lineUp' | 'later' | 'lighter'> = {
   gym: { n: 2, was: { id: 'ppl3', weekdays: [1, 3, 5] } },
   lineUp: true,
   later: ['lowerA:split_squat'],
   lighter: { [addD(MON, 14)]: 2 },
-} as const;
+};
 
 describe('the goal’s new parts', () => {
   it('are kept by cleanGoal', () => {
@@ -46,10 +46,10 @@ describe('the goal’s new parts', () => {
 function stored(): Loose {
   const c = defaultCfg();
   c.settings.start = MON;
-  const plan: CardioPlan = { ...defaultCardio(MON), own: true, goal: { ...G, ...MORE } as Goal };
+  const plan: CardioPlan = { ...defaultCardio(MON), own: true, goal: { ...G, ...MORE } };
   const a = saveCardio(c, plan, MON);
   if (!a.ok) throw new Error(a.problem);
-  const b = saveCardio(a.cfg, { ...plan, goal: { ...plan.goal, pickups: true } as Goal }, addD(MON, 7));
+  const b = saveCardio(a.cfg, { ...plan, goal: { ...G, ...MORE, pickups: true } }, addD(MON, 7));
   if (!b.ok) throw new Error(b.problem);
   return cleanCfg(JSON.parse(JSON.stringify(b.cfg))) as unknown as Loose;
 }

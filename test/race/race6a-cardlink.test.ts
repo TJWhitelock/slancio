@@ -1,9 +1,9 @@
 // Race plans 6a, chunk A: a coach's card with a link (Card.link) shows its choices equal, in order, with no "Not now":
 // the plan-finished card's middle choice opens Train for something. Made-up data only.
-import { createElement } from 'react';
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { CoachCard } from '../../src/app/components/Coach.tsx';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { Card } from '../../src/shared/model/coach.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -17,6 +17,13 @@ const card = (link: Card['link']): Card => ({
   accept: () => ({ ok: false, reason: 'changed', problem: '' }),
   alt: { label: 'Stop the running plan', accept: () => ({ ok: false, reason: 'changed', problem: '' }) },
   ...(link ? { link } : {}),
+});
+let CoachCard: FunctionComponent<{ c: Card; act: (f: () => boolean) => () => void }>;
+beforeAll(async () => {
+  const m = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/Coach.tsx', import.meta.url))
+  )) as { CoachCard: typeof CoachCard };
+  CoachCard = m.CoachCard;
 });
 const buttons = (c: Card): string[] =>
   [
