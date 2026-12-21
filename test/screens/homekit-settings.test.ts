@@ -64,6 +64,15 @@ describe('a change of kit', () => {
     expect(c).toMatch(/ Your own swaps go\.$/);
     expect(kitChanges(['dumbbells', 'bench', 'chair'])).toBeNull();
   });
+  it('a sport plan is compared as that sport: the same kit changes nothing (Cycling has no bent-knee calf raise)', () => {
+    docs({});
+    const kit: ('dumbbells' | 'bench')[] = ['dumbbells', 'bench'];
+    expect(
+      ex.chooseSplit({ id: 'fb3', aim: 'run', sport: 'cycle', level: 'some', place: 'home', kit } as never).ok,
+    ).toBe(true);
+    cfg().trainer = cleanAnswers({ days: 3, place: 'home', level: 'some', aim: 'run', sport: 'cycle', kit } as never);
+    expect(kitChanges(kit)).toBeNull();
+  });
   it('the sheet shows the list with what is ticked, and the changes', () => {
     homePlan(['dumbbells', 'bench']);
     const t = text('HomeKitSheet', {});
