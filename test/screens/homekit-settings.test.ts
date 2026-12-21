@@ -12,7 +12,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { kitChanges } from '../../src/app/lib/exercise.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { cleanAnswers } from '../../src/shared/model/trainer.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as docs } from '../fixtures.ts';
 
 const V: Record<string, FunctionComponent<Record<string, unknown>>> = {};
 beforeAll(async () => {
@@ -33,7 +33,7 @@ const text = (name: string, p: Record<string, unknown> = {}): string =>
     .replace(/\s+/g, ' ');
 /** A home plan on Full body 3 (from before the kit, unless `kit` is given). */
 function homePlan(kit?: ('dumbbells' | 'bench' | 'bar')[]): void {
-  useDocs({});
+  docs({});
   expect(ex.chooseSplit({ id: 'fb3', aim: 'general', level: 'some', place: 'home', ...(kit ? { kit } : {}) }).ok).toBe(
     true,
   );
@@ -48,7 +48,7 @@ describe('Change programme', () => {
     expect(t).not.toMatch(/with dumbbells and a bench/);
   });
   it('Gym: the row sits lower, for Home workout today, optional', () => {
-    useDocs({});
+    docs({});
     const t = text('TrainerQuestions', { a: cleanAnswers({ days: 3 }), set: () => {} });
     expect(t).toContain('At home, for Home workout today Not set');
     expect(t).not.toContain('What you have at home');
@@ -86,7 +86,7 @@ describe('a change of kit', () => {
     expect(JSON.stringify(cfg().workouts)).not.toBe(before);
   });
   it('on a gym plan, Save keeps the kit for Home workout today and changes nothing else', () => {
-    useDocs({});
+    docs({});
     const before = JSON.stringify(cfg().workouts);
     A.saveHomeKit(['bar'], null);
     expect(cfg().settings.homeKit).toEqual(['bar']);
