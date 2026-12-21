@@ -7,10 +7,11 @@ import { type CardioPlan, defaultCardio } from '../../../shared/model/cardio.ts'
 import { addD, DN, dayFull, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
 import {
   buildGoal,
+  easierWeekNos,
   fitWords,
   goalHm,
+  goalRuns,
   laterFit,
-  legsBefore,
   MAX_AHEAD,
   GOAL_DISTS,
   GOAL_WORDS,
@@ -22,7 +23,8 @@ import {
 } from '../../../shared/model/goalplan.ts';
 import * as A from '../../lib/actions.ts';
 import { exercisePlan, runsNow } from '../../lib/exercise.ts';
-import { legsDays } from '../../../shared/model/exerciseplan.ts';
+import { cfg } from '../../lib/docs.ts';
+import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
@@ -31,6 +33,8 @@ import { DayPicker } from '../../views/onboarding/fields.tsx';
 import { SheetPage } from './frame.tsx';
 
 type Choice = 'later' | 'shorter' | 'walk' | 'keep';
+const andList = (xs: readonly string[]): string =>
+  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1) ?? ''}`;
 const hm = goalHm;
 
 /** A build week of the plan (or its first week), to check the key runs' days against the gym. */
@@ -61,6 +65,10 @@ export function GoalSheet(): ReactNode {
     [days, setDaysRaw] = useState<number[]>(cur?.days ?? []),
     [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
     [taper2, setTaper2Raw] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
+    // Race plans 6a: the gym days for the plan (B3) and lining up the gym's easier weeks (D1), nothing picked. Changing
+    // the plan leaves the gym as it is until a row is picked.
+    [gymN, setGymN] = useState<number | null>(null),
+    [lineUp, setLineUp] = useState<'yes' | 'no' | null>(cur ? (cur.lineUp ? 'yes' : null) : null),
     setDist = reset(setDistRaw),
     setDated = reset(setDatedRaw),
     setDate = reset(setDateRaw),
@@ -84,6 +92,10 @@ export function GoalSheet(): ReactNode {
           ...(newer === 'newer' ? { newer: true as const } : {}),
           ...(dist === 'marathon' && taper2 === 'two' ? { taper2: true as const } : {}),
           ...(cur?.pickups ? { pickups: true as const } : {}),
+          // Kept from the plan being changed: its gym days, leg exercises for after the race and lighter weeks.
+          ...(cur?.gym ? { gym: cur.gym } : {}),
+          ...(cur?.later ? { later: [...cur.later] } : {}),
+          ...(cur?.lighter ? { lighter: { ...cur.lighter } } : {}),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
@@ -132,13 +144,29 @@ export function GoalSheet(): ReactNode {
       fail('Choose one of the options.');
       return;
     }
-    A.saveCardioPlan({ ...base, own: true, goal: g }, cur ? 'Plan changed' : 'Plan saved');
+    const { lineUp: _l, ...rest } = g,
+      pick = gymOpts.find((o) => o.n === gymN) ?? null;
+    A.startGoalPlan(
+      { ...base, own: true, goal: lineUp === 'yes' && lined.length ? { ...rest, lineUp: true } : rest },
+      pick,
+      cur ? 'Plan changed' : 'Plan saved',
+    );
   };
-  // #24 (lite): your gym days against the plan's key runs, before you save.
-  const legs = legsDays(exercisePlan().plan).map((l) => l.day),
-    chosen = final() ?? goal,
+  // Race plans 6a, B3: "Gym days during this plan", laid out round the plan's key runs (planKeyDays), before you save.
+  const chosen = final() ?? goal,
     keyWeek = weeks0(chosen),
-    clash = chosen && keyWeek ? legsBefore(chosen, keyWeek, legs) : [];
+    gymOpts = chosen ? gymDayOptions(cfg(), chosen, t) : [],
+    runsLine =
+      chosen && keyWeek
+        ? goalRuns(chosen, keyWeek)
+            .filter((r) => r.kind !== 'race')
+            .map((r) => `${DN[r.day]} ${r.kind}`)
+            .join(', ')
+        : '',
+    curSplit = exercisePlan().plan?.split,
+    switches = gymOpts.some((o) => o.split !== curSplit?.id),
+    // D1: the plan's easier weeks, to line the gym's up with (asked only with a split, and easier weeks to line up).
+    lined = chosen && curSplit ? easierWeekNos(chosen) : [];
   const weeks = (() => {
     const g = final() ?? goal;
     return g ? buildGoal(g).weeks : [];
@@ -219,6 +247,34 @@ export function GoalSheet(): ReactNode {
           />
         </div>
       ) : null}
+      {gymOpts.length ? (
+        <section className="sgroup" aria-labelledby="goal-gym">
+          <h2 className="sect" id="goal-gym">
+            Gym days during this plan
+          </h2>
+          {runsLine ? <small>{`Runs: ${runsLine}.`}</small> : null}
+          <ChoiceRows label="Gym days during this plan">
+            {gymOpts.map((o) => (
+              <RowBtn
+                key={o.n}
+                title={o.n ? `${o.n} ${o.n === 1 ? 'day' : 'days'}` : `Keep my split (${o.days.length} days)`}
+                meta={
+                  <>
+                    <span className="gymdays">{o.meta}</span>
+                    <span className="gymline">{o.line}</span>
+                  </>
+                }
+                label={`${o.n ? `${o.n} ${o.n === 1 ? 'day' : 'days'}` : 'Keep my split'}: ${o.meta}. ${o.line}`}
+                checked={gymN === o.n}
+                onClick={() => setGymN(o.n)}
+              />
+            ))}
+          </ChoiceRows>
+          {switches && curSplit ? (
+            <small className="foot">{`With 1 or 2 days the plan uses full-body workouts. ${splitWord(curSplit.id)} is offered back when the plan ends.`}</small>
+          ) : null}
+        </section>
+      ) : null}
       {goal && built ? (
         <section className="sgroup" aria-labelledby="goal-plan">
           <h2 className="sect" id="goal-plan">
@@ -275,10 +331,20 @@ export function GoalSheet(): ReactNode {
               ))}
             </ul>
           ) : null}
-          {clash.length ? (
-            <p className="m0">
-              {`Heavy legs the day before ${clash.map((d) => `${dayFull(d)}’s ${d === chosen?.longDay ? 'long run' : 'hard run'}`).join(' and ')}. Move legs in Your split, or pick another long-run day.`}
-            </p>
+          {lined.length && (!short || final()) ? (
+            <div className="f">
+              <span aria-hidden="true">Line up your gym easier weeks with the plan’s?</span>
+              <small>{`Gym easier weeks would fall in ${lined.length === 1 ? 'week' : 'weeks'} ${andList(lined.map(String))}, the same as the runs.`}</small>
+              <RadioGrid
+                label="Line up your gym easier weeks with the plan’s?"
+                items={[
+                  { v: 'yes' as const, l: 'Yes' },
+                  { v: 'no' as const, l: 'No' },
+                ]}
+                value={lineUp}
+                onPick={setLineUp}
+              />
+            </div>
           ) : null}
           <small className="foot">
             Long runs step up by about a tenth at most, with an easier week after every four. Runs on{' '}

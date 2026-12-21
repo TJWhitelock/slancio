@@ -25,7 +25,7 @@ import {
 } from '../../shared/model/splits.ts';
 import {
   type GymOffer,
-  keyDays,
+  planKeyDays,
   lengthChoice,
   nothingFitsOffers,
   type Placed,
@@ -1217,11 +1217,15 @@ export function usualGymDays(d: ExDraft): number[] {
 const draftKeys = (d: ExDraft) =>
   d.cardio !== 'yes'
     ? []
-    : keyDays([
+    : // Race plans 6a, B1: one set of key days, the active goal plan's key runs included (re-running set-up keeps it).
+      planKeyDays({
         // The set sessions count before "Suggest the rest?" is answered (they are fixed either way).
-        ...(d.cardioWay === 'suggest' ? suggestFixed(d) : (d.cardioList ?? [])),
-        ...extraSessions(d.cardioExtra ?? []),
-      ]);
+        fixed: d.cardioWay === 'suggest' ? suggestFixed(d) : (d.cardioList ?? []),
+        extra: d.cardioExtra ?? [],
+        ...(goalNow() ? { goal: goalNow() } : {}),
+      });
+/** The goal plan in place ("Train for something"), if any. */
+const goalNow = () => exerciseOf(cfg()).plan?.cardio?.goal;
 /** Which of a split's days are legs days, built as it would be for these answers. */
 function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
   const tr = trainerOf(d);
@@ -1825,6 +1829,10 @@ function saveExercise(d: ExDraft): Outcome {
       sameExtra(cur)
     : !!want && !!cur && !cur.own && JSON.stringify(cleanCardio(want)) === JSON.stringify(cleanCardio(cur));
   const from = cur ?? defaultCardio(t);
+  // Race plans 6a: re-running set-up keeps a goal plan in place ("Train for something"): its runs come from the goal,
+  // and the sessions set up here are its other sessions.
+  const keepGoal = (p: CardioPlan): CardioPlan =>
+    cur?.goal && !p.goal ? { ...p, own: true, goal: cur.goal, fixed: p.fixed.filter((x) => x.act !== 'run') } : p;
   const c = same
     ? null
     : ownList
@@ -1840,7 +1848,7 @@ function saveExercise(d: ExDraft): Outcome {
         )
       : want
         ? // The long session is never shorter than a usual one.
-          exCh.saveCardio(want, t)
+          exCh.saveCardio(keepGoal(want), t)
         : cur
           ? exCh.saveCardio(null, t)
           : null;

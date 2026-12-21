@@ -65,6 +65,7 @@ import * as exCh from './changes/exercise.ts';
 import * as own from './ownedit.ts';
 import { lastNight, stretchHabit } from './stretch.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
+import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
 import { OFFER_KEY } from './remindoffer.ts';
@@ -1482,6 +1483,18 @@ export function setGymCadence(c: Cadence): void {
 export function saveCardioPlan(p: CardioPlan | null, msg: string): boolean {
   const back = snapshot(['cfg']),
     o = exCh.saveCardio(p);
+  if (!o.ok) {
+    fail(o.problem);
+    return false;
+  }
+  closeSheet();
+  toast(msg, guarded(back, ['cfg']));
+  return true;
+}
+/** Race plans 6a, B3: Train for something saved with its gym days (startGoal), with Undo putting the plan back. */
+export function startGoalPlan(p: CardioPlan, pick: GymDaysOption | null, msg: string): boolean {
+  const back = snapshot(['cfg']),
+    o = exCh.startGoal(p, pick);
   if (!o.ok) {
     fail(o.problem);
     return false;

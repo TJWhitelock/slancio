@@ -354,6 +354,19 @@ export function legsBefore(g: Goal, date: string, legs: readonly number[]): numb
     .map((r) => r.day);
 }
 
+/** Race plans 6a, D1: the plan's easier weeks by number ("weeks 4, 8, 12 and 16"), as the preview names them. */
+export const easierWeekNos = (g: Goal): number[] =>
+  buildGoal(g)
+    .weeks.filter((w) => w.kind === 'easier')
+    .map((w) => w.no);
+/** D1: with the gym's easier weeks lined up, whether a day's week is an easier one, from the plan's start to race
+ *  week (no date: while the plan runs); null outside the plan, or when not lined up (the split's own cycle then). */
+export function lineUpOn(g: Goal | undefined | null, d: string): boolean | null {
+  if (!g?.lineUp) return null;
+  const w = goalWeekAt(g, d);
+  if (!w || w.kind === 'after') return null;
+  return w.kind === 'easier';
+}
 /** The last three weeks to race day, race day included (#26: lifting near the race). */
 export const nearRace = (g: Goal | undefined | null, d: string): boolean =>
   !!g?.date && d >= addD(g.date, -20) && d <= g.date;

@@ -6,6 +6,7 @@
 import { type Cadence, DEFAULT_CADENCE, easierSets, isCadence, blockWeek } from './cadence.ts';
 import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
+import { lineUpOn } from './goalplan.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
 import { cleanKit, type Equip, type HomeKit, type Level, type Place } from './library.ts';
 import { type Aim, type AimSport, type SplitKey, SPLIT_KEYS, storedSport, V2_SPLITS } from './splits.ts';
@@ -187,7 +188,10 @@ export function loadExercise(raw: unknown): { plan: ExercisePlan | null; readOnl
 /** Whether the gym split makes a day's week an easier one (4 + 1 by default, the agreed rule). No split chosen: never. */
 export function easierGymWeek(plan: ExercisePlan | null | undefined, d: string): boolean {
   const s = plan?.split;
-  return !!s && blockWeek(s.from, d, s.cadence).easier;
+  if (!s) return false;
+  // Race plans 6a, D1: lined up with a goal plan, the gym's easier weeks are the plan's, up to race week.
+  const lined = lineUpOn(plan?.cardio?.goal, d);
+  return lined ?? blockWeek(s.from, d, s.cadence).easier;
 }
 /** An exercise's sets on a day: fewer in the split's easier week, the load kept. */
 export const setsOn = (sets: number, easier: boolean): number => (easier ? easierSets(sets) : sets);
