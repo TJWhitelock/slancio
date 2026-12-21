@@ -89,10 +89,13 @@ export function libraryExercise(id: string, o: { aim?: Aim; level?: Level } = {}
 /** The library as a picker shows it: every exercise that suits the place (at home, none that needs a gym), with the
  *  muscles it works. */
 export function library(place: Place = 'gym'): { id: string; n: string; works: Muscle[] }[] {
-  return Object.keys(EXERCISES)
-    .filter((id) => !EXERCISES[id]?.hk && (place === 'gym' || atPlace(id, 'home') === id))
-    .map((id) => ({ id, n: EXERCISES[id]?.n ?? id, works: worksOf(id).primary }))
-    .sort((a, b) => a.n.localeCompare(b.n, 'en-GB'));
+  return (
+    Object.keys(EXERCISES)
+      // The home kit's own entries at home only (home-kit plan), so a split built from the kit can be edited in kind.
+      .filter((id) => (place === 'gym' ? !EXERCISES[id]?.hk : atPlace(id, 'home') === id))
+      .map((id) => ({ id, n: EXERCISES[id]?.n ?? id, works: worksOf(id).primary }))
+      .sort((a, b) => a.n.localeCompare(b.n, 'en-GB'))
+  );
 }
 
 /* ---------- exercises ---------- */

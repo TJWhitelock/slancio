@@ -108,6 +108,14 @@ export function SplitFacts({
           ))}
         </ul>
       ) : null}
+      {/* Home-kit plan, section 4 (mockup 1, Q2): what the kit can't give, as facts under the workouts. */}
+      {c.gaps?.length ? (
+        <ul className="spgaps">
+          {c.gaps.map((g) => (
+            <li key={g}>{g}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

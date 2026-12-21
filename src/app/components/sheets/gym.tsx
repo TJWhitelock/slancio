@@ -6,6 +6,7 @@ import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { blkChoices, cap, classNoun, exFor, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
+import { kitNow } from '../../lib/exercise.ts';
 import { warmText } from '../../lib/train.ts';
 import { goalShape, hurtCard } from '../../lib/coaching.ts';
 import { closeSheet, go, openSheet, setUi, ui } from '../../lib/ui.ts';
@@ -120,12 +121,14 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
   const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items),
     place = g.home || cfg().settings.progPlace === 'home' ? 'home' : 'gym',
     ids = all.map((x) => x.id),
+    kit = place === 'home' ? kitNow(!!g.home) : undefined,
     choices = swapChoices(
       planned,
       place,
       ids.filter((x) => x !== e.id),
+      kit,
     ).filter((x) => x.id !== e.id),
-    free = nextFree(e.id, place, ids),
+    free = nextFree(e.id, place, ids, kit),
     planHome = cfg().settings.progPlace === 'home';
   const cue = meta(e).cue,
     warm = warmText(e, target(e, ui.date).w),

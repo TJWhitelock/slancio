@@ -84,16 +84,14 @@ describe('C1: Where is Gym or Home', () => {
     expect(F.trainerOf(gymDraft({ place: 'gym' })).place).toBe('gym');
     expect(src('app/views/setup/ExerciseStep.tsx')).not.toMatch(/l: 'Both'/);
   });
-  it('the home-kit line is under Home on the Where page, before and after the choice, and on no other page', () => {
-    expect(exercise(gymDraft(), 'gym-where')).toContain(`Home ${KIT}`);
-    expect(exercise(gymDraft({ place: 'home' }), 'gym-where')).toContain(`Home ${KIT}`);
-    expect(exercise(gymDraft({ place: 'home' }), 'gym-level')).not.toContain(KIT);
-    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/l: 'Home', meta: HOME_KIT/);
+  it('the home-kit line is gone (home-kit plan, 20 Dec: "What do you have at home?" is asked instead)', () => {
+    expect(exercise(gymDraft(), 'gym-where')).not.toContain(KIT);
+    expect(exercise(gymDraft({ place: 'home' }), 'gym-where')).not.toContain(KIT);
+    expect(src('app/views/setup/ExerciseStep.tsx')).not.toMatch(/HOME_KIT/);
   });
-  it('the split card says the same line for home, and no pull-up bar', () => {
+  it('the split card says no such line', () => {
     const notes = choose(cleanAnswers({ days: 3, place: 'home', level: 'some', aim: 'general' }), 'fb3').card.notes;
-    expect(notes).toContain(KIT);
-    expect(notes.join(' ')).not.toMatch(/pull-up bar|bodyweight versions/);
+    expect(notes).not.toContain(KIT);
     expect(choose(cleanAnswers({ days: 3, place: 'gym' }), 'fb3').card.notes).not.toContain(KIT);
   });
 });

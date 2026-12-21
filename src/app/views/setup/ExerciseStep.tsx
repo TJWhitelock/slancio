@@ -25,7 +25,7 @@ import {
 } from '../../../shared/model/runwalk.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
-import { EQUIPS, HOME_KIT, OLDER } from '../../../shared/model/trainer.ts';
+import { EQUIPS, OLDER } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
 import { areaOn } from '../../lib/areas.ts';
 import { SPLITS } from '../../../shared/model/splits.ts';
@@ -145,7 +145,7 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
     return one(
       [
         { v: 'gym' as const, l: 'Gym' },
-        { v: 'home' as const, l: 'Home', meta: HOME_KIT },
+        { v: 'home' as const, l: 'Home' },
       ],
       d.place,
       (v) => (v === d.place ? d : reset({ place: v })),

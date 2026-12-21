@@ -8,6 +8,7 @@ import { type Longest, longestBefore, type Planned } from '../../shared/model/ca
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { addD, wkStart } from '../../shared/model/dates.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
+import type { HomeKit } from '../../shared/model/library.ts';
 import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { coachState } from './coaching.ts';
@@ -21,6 +22,13 @@ export const exercisePlan = (): { plan: ExercisePlan | null; readOnly: boolean }
 export const exercisePlanOn = (d: string): ExercisePlan | null => exerciseOn(cfg(), d);
 /** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
 export const easierWeekOn = (d: string): boolean => easierOn(cfg(), d);
+/** What there is at home (home-kit plan): for a home plan, the kit it was built from (none for one from before the kit
+ *  was asked: it swaps as it always did); for "Home workout today" on a gym plan (`today`), the kit kept in Settings. */
+export function kitNow(today = false): HomeKit[] | undefined {
+  if (today) return cfg().settings.homeKit;
+  const s = exerciseOf(cfg()).plan?.split;
+  return s?.place === 'home' ? s.kit : undefined;
+}
 /** The day's cardio ticks. */
 const logsOn = (d: string) => readDay(d).cardio;
 /** The longest session logged in the 30 days before a week (its Monday not included), which caps that week's

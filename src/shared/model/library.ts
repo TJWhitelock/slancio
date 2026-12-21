@@ -396,7 +396,8 @@ export const HOME_ORDER: Readonly<Partial<Record<Pattern, readonly string[]>>> =
   abduct: ['sideabd'],
   trunk: ['plank', 'deadbug'],
 };
-/** A movement with nothing at home takes another's pick: no pull-down without a bar, so a row (section 4). */
-export const HOME_STANDIN: Readonly<Partial<Record<Pattern, Pattern>>> = { vpull: 'hpull' };
+/** A movement with nothing at home takes another's pick: no pull-down without a bar, so a row (section 4); no hinge
+ *  at 65 and over with no weight (section 5), so the glute bridge (section 9's starts). */
+export const HOME_STANDIN: Readonly<Partial<Record<Pattern, Pattern>>> = { vpull: 'hpull', hinge: 'thrust' };
 /** A library exercise, or undefined for one added by hand. */
 export const libEx = (id: string): Readonly<Ex> | undefined => (Object.hasOwn(EX, id) ? EX[id] : undefined);

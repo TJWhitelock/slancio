@@ -6,7 +6,7 @@
 // (owner's rule, 19 Dec: running batch 3's rewrite). They never diagnose. General guidance for healthy adults, not personal advice.
 import { addD, diffD, earlier, later, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE } from './cadence.ts';
-import { EXERCISES, type Level } from './library.ts';
+import { EXERCISES, type HomeKit, type Level } from './library.ts';
 import type { Cfg, Day, Exercise, Settings } from './types.ts';
 import { effective, legacyLighterWeeks, lighterDue, trainingPhase, type Goals } from './goals.ts';
 import { alternatives, avoids, numWord, type Aim } from './trainer.ts';
@@ -304,6 +304,8 @@ export interface CoachInput {
   split?: { id: string; from: string; cadence?: Cadence };
   /** Where the plan in place today trains (settings.progPlace as dated); the live plan's when left out. */
   place?: 'gym' | 'home';
+  /** What there is at home, for a home plan built from the kit (home-kit plan): swaps come from it. */
+  kit?: readonly HomeKit[];
 }
 const changed: Refused = { ok: false, reason: 'changed', problem: 'That has changed since. Have another look.' };
 const show = (i: CoachInput, cards: Card[]): Card[] => cards.filter((c) => i.store.dismissed[c.id] !== c.sig);
@@ -771,8 +773,9 @@ export function swaps(i: CoachInput): Card[] {
     const hurt = hurts.includes(e.id);
     if (!hurt && !avoids(e.n, avoid)) continue;
     const alt =
-      alternatives(e.id, place).find((x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id)) ??
-      null;
+      alternatives(e.id, place, i.kit).find(
+        (x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id),
+      ) ?? null;
     const altEx: Exercise | null = alt
       ? {
           id: alt.id,
@@ -892,7 +895,9 @@ export function freshenUp(i: CoachInput): Card[] {
   for (const e of exercises(i.cfg)) {
     if (!ACCESSORY.has(EXERCISES[e.id]?.pattern ?? '')) continue;
     const me = EXERCISES[e.id]?.pattern,
-      alt = alternatives(e.id, place).find((x) => !x.similar && !taken.has(x.id) && EXERCISES[x.id]?.pattern === me);
+      alt = alternatives(e.id, place, i.kit).find(
+        (x) => !x.similar && !taken.has(x.id) && EXERCISES[x.id]?.pattern === me,
+      );
     if (!alt) continue;
     taken.add(alt.id);
     pairs.push({

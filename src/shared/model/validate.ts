@@ -1,7 +1,7 @@
 // Everything loaded from the server, this phone's storage, a backup or a setup file passes through here.
 // Each field is checked for type, length and range, and anything unexpected is dropped,
 // so a damaged or malicious file cannot put code or odd values into the app.
-import { EXERCISES } from './library.ts';
+import { cleanKit, EXERCISES } from './library.ts';
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
@@ -359,6 +359,14 @@ export function cleanCfg(raw: unknown): Cfg {
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;
   else delete st.calc;
+  // The home kit (home-kit plan, 20 Dec): known keys once each ([] is Nothing), or not asked; the heaviest dumbbell,
+  // when given, a whole or half kg from 1 to 100.
+  const kit = cleanKit(s.homeKit);
+  if (kit) st.homeKit = kit;
+  else delete st.homeKit;
+  if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
+    st.homeDbMax = s.homeDbMax;
+  else delete st.homeDbMax;
   // "Your health" answers (20 Dec): each to a known value, or not there at all (never clamped).
   const health = cleanHealth(s.health);
   if (health) st.health = health;

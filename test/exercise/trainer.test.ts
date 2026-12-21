@@ -155,10 +155,9 @@ describe('the split cards', () => {
     expect(by.ppl3?.sessions).toEqual(['Push', 'Pull', 'Legs']);
     expect(by.ul4?.sessions).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
   });
-  it('says at home what the home versions use (19 Dec: dumbbells and a bench, no pull-up bar)', () => {
+  it('no longer says "Home uses dumbbells and a bench" (home-kit plan: the kit is asked, and gap lines say what it lacks)', () => {
     const home = recommend(A({ days: 4, place: 'home' })).cards.find((c) => c.id === 'ul4');
-    expect(home?.notes).toContain('Home uses dumbbells and a bench.');
-    expect(home?.notes.join(' ')).not.toMatch(/pull-up bar/);
+    expect(home?.notes.join(' ')).not.toMatch(/Home uses|pull-up bar/);
     const gym = recommend(A({ days: 4 })).cards.find((c) => c.id === 'ul4');
     expect(gym?.notes.join(' ')).not.toMatch(/Home uses/);
   });

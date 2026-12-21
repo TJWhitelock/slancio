@@ -256,6 +256,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
       level: tra.level,
       place: tra.place,
       ...(tra.equip ? { equip: tra.equip } : {}),
+      ...(tra.place === 'home' && tra.kit ? { kit: [...tra.kit] } : {}),
       weekdays: built.weekdays,
       from: wkStart(today()),
       cadence: DEFAULT_CADENCE,

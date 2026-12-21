@@ -2,7 +2,7 @@
 // trains the same movement, "Equipment not free?" takes the next one in one tap, and "Home workout today" turns the
 // day's workout into its home version. Each is for that day only (the day's gym log keeps it), with "From now on" to
 // change the plan instead. Pure: the plan is never changed here.
-import { EXERCISES, type Place } from './library.ts';
+import { EXERCISES, type HomeKit, type Place } from './library.ts';
 import { alternatives } from './trainer.ts';
 import type { Exercise, GymLog } from './types.ts';
 
@@ -34,8 +34,10 @@ export function asDone(items: readonly Exercise[], g?: Pick<GymLog, 'swap' | 'ho
 }
 /** What an exercise can be swapped for: the same movement first (trainer.ts alternatives), never one the workout
  *  already has. */
-export function swapChoices(id: string, place: Place, inWorkout: readonly string[]) {
+export function swapChoices(id: string, place: Place, inWorkout: readonly string[], kit?: readonly HomeKit[]) {
   const me = EXERCISES[id]?.pattern;
+  // From the home kit (home-kit plan): what the kit allows, the same movement or its stand-in.
+  if (place === 'home' && kit) return alternatives(id, place, kit).filter((x) => !inWorkout.includes(x.id));
   // At the gym the same movement only; at home its home version too, whatever its movement.
   return alternatives(id, place).filter(
     (x) =>
@@ -45,8 +47,8 @@ export function swapChoices(id: string, place: Place, inWorkout: readonly string
   );
 }
 /** "Equipment not free?": the next lift for the same movement, or null when there is none. */
-export const nextFree = (id: string, place: Place, inWorkout: readonly string[]) =>
-  swapChoices(id, place, inWorkout)[0] ?? null;
+export const nextFree = (id: string, place: Place, inWorkout: readonly string[], kit?: readonly HomeKit[]) =>
+  swapChoices(id, place, inWorkout, kit)[0] ?? null;
 /** The planned exercise behind one shown on a day: the one it was swapped from, or whose home version it is. */
 export function plannedId(g: Pick<GymLog, 'swap' | 'home'>, shown: string, items: readonly Exercise[] = []): string {
   const from = Object.entries(g.swap ?? {}).find(([, to]) => to === shown)?.[0];

@@ -1744,3 +1744,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Set-up has no tab bar or add button: no room kept for them under the page, so a page that fits the screen doesn't
    scroll (onboarding redesign: one screen a page). */
 #app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+/* Home-kit plan (mockup 1, Q2): the gap lines under a home plan's workouts, each with a quiet bar. */
+.spgaps{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.spgaps li{border-left:3px solid var(--line);padding-left:var(--s3);font-size:var(--t-sub);color:var(--ink2)}

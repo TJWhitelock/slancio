@@ -251,6 +251,7 @@ export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today()
       equip: a.equip ?? 'mix',
       // Health review Q5: built for question 3 or 4 Yes.
       lift8: lift8Of(cfg().settings.health),
+      ...(a.place === 'home' && a.kit ? { kit: a.kit } : {}),
       ...(weekdays ? { weekdays: [...weekdays] } : {}),
     },
     t,

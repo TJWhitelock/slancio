@@ -1,5 +1,6 @@
 import type { MonthName } from '../limits.ts';
 import type { Health } from './healthanswers.ts';
+import type { HomeKit } from './library.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
 import type { StudyPlan } from './studyplans.ts';
@@ -153,8 +154,13 @@ export interface Settings extends Record<NumSetting, number> {
   matchPhone: boolean;
   /** Units the app shows and asks in (16 Dec: Settings → Units). Data stays in kg, cm and km; left out is metric. */
   units?: Units;
-  /** Where the gym workouts are done: a gym, or at home with dumbbells and a bench. */
+  /** Where the gym workouts are done: a gym, or at home. */
   progPlace: 'gym' | 'home';
+  /** What there is at home (home-kit plan, 20 Dec): [] is Nothing; left out, not asked. One source for set-up,
+   *  Settings and "Home workout today"; a home plan keeps its own copy as built (exercise.ts SplitChoice.kit). */
+  homeKit?: HomeKit[];
+  /** The heaviest dumbbell (each), kg, when given: only for the "outgrown" card. */
+  homeDbMax?: number;
   /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights. Weeks before
    *  21 Dec 2026 also added the freed time to study (dated.ts FREED_STUDY_UNTIL); since then it's an offer (taperoffer.ts). */
   taper: boolean;

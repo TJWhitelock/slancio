@@ -4,7 +4,22 @@
 // (notes/research/phaseL-research.md §1) gives the numbers; the split structures themselves are a common approach
 // (coaching convention), not a research finding. Pure: nothing here reads the store or changes what it is given.
 // General guidance for healthy adults, not personal advice.
-import { EXERCISES, type Equip, LIBRARY_IDS, type Level, type Place } from './library.ts';
+import {
+  allowedAt,
+  bandOf,
+  EXERCISES,
+  type Equip,
+  HOME_ORDER,
+  HOME_STANDIN,
+  type HomeKit,
+  LADDERS,
+  LIBRARY_IDS,
+  ladderOf,
+  type Level,
+  type Pattern,
+  type Place,
+  STARTS,
+} from './library.ts';
 import type { Exercise, Workout } from './types.ts';
 
 /* ---------- muscles ---------- */
@@ -204,6 +219,24 @@ const HEAVY_LEGS = new Set([
   'hacksquat',
   'smithsplit',
   'hipthrustm',
+  // Home-kit plan, owner's answer 6: at home the squat, one-leg and hinge lifts count as legs whatever the load;
+  // bridges, calf raises, sliding curls and abduction do not.
+  'sitstand',
+  'bwsquat',
+  'slowsquat',
+  'rucksquat',
+  'splitsup',
+  'bwsplit',
+  'bwlunge',
+  'bwstepup',
+  'bwbulgarian',
+  'shrimpwall',
+  'shrimp',
+  'slsitstand',
+  'bwslrdl',
+  'kbrdl',
+  'ruckrdl',
+  'bandrdl',
 ]);
 /** Whether a session has heavy lower-body work: a squat, hinge, leg press or lunge pattern. */
 export const heavyLegs = (items: readonly { id: string }[]): boolean => items.some((e) => HEAVY_LEGS.has(e.id));
@@ -307,8 +340,12 @@ export function liftLevel(level: Level, age: number | null | undefined): Level {
 /** The most hard sets in one session (research A: 12–20). */
 export const SESSION_SET_CAP = 20;
 /** About how long a session takes: 2.75 minutes a set with its rest, and 8 minutes to warm up (research A, §1.10),
- *  to the nearest 5 minutes. */
-export const sessionMins = (sets: number): number => Math.max(20, Math.round((sets * 2.75 + 8) / 5) * 5);
+ *  to the nearest 5 minutes. Home-kit plan section 7: a set done on each side in turn takes half a set's time more
+ *  (`side`: the sets of per-side exercises, counted only in a plan built from the home kit). */
+export const sessionMins = (sets: number, side = 0): number =>
+  Math.max(20, Math.round((sets * 2.75 + side * 1.375 + 8) / 5) * 5);
+/** An exercise done one side at a time ("(per leg)", "(per arm)", "(per side)"). */
+export const perSide = (n: string): boolean => /\(per (leg|arm|side)\)/.test(n);
 
 /* ---------- the splits ---------- */
 export type SplitKey = 'fb1' | 'fb2' | 'fb3' | 'ulfb3' | 'ppl3' | 'ul4' | 'ulppl5' | 'ppl6';
@@ -777,10 +814,81 @@ export function splitsForDays(days: number, level: Level = 'some'): SplitKey[] {
   return [pick, ...SPLIT_KEYS.filter((k) => k !== pick && SPLITS[k].days === d)];
 }
 
-/** The library exercise at a place: its home version at home, when the library has one. */
+/** The library exercise at a place: its home version at home, when the library has one. A home plan built before the
+ *  kit was asked keeps this (owner's answer 9); one built from the kit uses atHome. */
 export function atPlace(id: string, place: Place, home?: string): string {
   return place === 'home' ? (home ?? EXERCISES[id]?.home ?? id) : id;
 }
+/** What atHome needs besides the kit: the level, 65 and over, and what the session already has. */
+export interface HomeOpts {
+  level: Level;
+  older?: boolean;
+  used?: ReadonlySet<string>;
+  /** The slot's own home version (a split's fourth item), tried first. */
+  home?: string;
+}
+/** The rung of a ladder a level starts on (STARTS), the first the kit allows and the session hasn't got; else the
+ *  nearest allowed one, harder first and at most two rungs on (no chair: the bodyweight squat for sit-to-stand), then
+ *  easier. Null when the level doesn't use the ladder. */
+export function rungFor(ladder: string, kit: readonly HomeKit[], o: HomeOpts): string | null {
+  const rungs = LADDERS[ladder] ?? [],
+    prefs = STARTS[ladder]?.[bandOf(o.level, o.older)] ?? [],
+    ok = (id: string): boolean => allowedAt(id, kit) && !o.used?.has(id);
+  if (!prefs.length) return null;
+  for (const p of prefs) if (ok(p)) return p;
+  const at = rungs.indexOf(prefs[0] ?? '');
+  for (let i = at + 1; i <= Math.min(rungs.length - 1, at + 2); i++) if (ok(rungs[i] ?? '')) return rungs[i] ?? null;
+  for (let i = at - 1; i >= 0; i--) if (ok(rungs[i] ?? '')) return rungs[i] ?? null;
+  return null;
+}
+/** Long whole-body holds a 65-and-over plan swaps for the dead bug (section 9: no hollow hold; the mockup's dead bug). */
+const OLDER_HOLDS = new Set(['plank', 'sideplank', 'hollow']);
+/**
+ * Home-kit plan section 4: a split's slot at home, from the kit. The lift itself when the kit allows it (a rung of a
+ * ladder picked for the level), else the slot's own home version, else the first in its movement's home order that the
+ * kit allows, suits the level and the session hasn't got (loaded versions first), else the stand-in movement's (a row
+ * for a pull-down with no bar). Null: the slot is left out (a gap line names it).
+ */
+export function atHome(id: string, kit: readonly HomeKit[], o: HomeOpts): string | null {
+  const e = EXERCISES[id],
+    ok = (x: string): boolean => allowedAt(x, kit) && !o.used?.has(x);
+  if (!e) return null;
+  if (o.older && OLDER_HOLDS.has(id)) return ok('deadbug') ? 'deadbug' : ok(id) && id !== 'hollow' ? id : null;
+  // Trunk at Lots: the hollow hold for the plank (section 5's trunk starts).
+  if (id === 'plank' && bandOf(o.level, o.older) === 'lots' && ok('hollow')) return 'hollow';
+  const lad = ladderOf(id);
+  if (lad && allowedAt(id, kit)) return rungFor(lad, kit, o) ?? (ok(id) ? id : null);
+  if (ok(id)) return id;
+  if (o.home && ok(o.home)) return o.home;
+  const pick = (p: Pattern): string | null => {
+    for (const c of HOME_ORDER[p] ?? []) {
+      const r = c.startsWith('@') ? rungFor(c.slice(1), kit, o) : ok(c) ? c : null;
+      if (r) return r;
+    }
+    return null;
+  };
+  const stand = HOME_STANDIN[e.pattern];
+  return pick(e.pattern) ?? (stand ? pick(stand) : null);
+}
+/** Reps, sets and rest for a home exercise done with no weight to add (section 7, the agreed rules B to D): 8 to 20
+ *  (6 to 15 for a strength aim), 8 to 15 a side (6 to 12), 30 to 45 seconds for a hold; 2 minutes for push-ups, squats,
+ *  one-leg work, rows and pulls (2 min 30 s when the range tops out under 10), 1 min 30 s for bridges, curls, calves and
+ *  raises, 1 minute for holds. New lifters, Back and 65 and over at most 3 sets. */
+export function bwScheme(id: string, sets: number, aim: Aim, level: Level, lift8 = false): Scheme {
+  const e = EXERCISES[id],
+    easy = level === 'new' || level === 'back',
+    n = easy ? Math.min(3, sets) : sets;
+  if (e?.sec) return { sets: n, lo: 30, hi: 45, rest: 60 };
+  const side = perSide(e?.n ?? ''),
+    strong = aim === 'strength' && !lift8,
+    lo = strong ? 6 : 8,
+    hi = side ? (strong ? 12 : 15) : strong ? 15 : 20,
+    big = ['hpush', 'vpush', 'triceps', 'squat', 'single', 'hinge', 'hpull', 'vpull'].includes(e?.pattern ?? '');
+  return { sets: n, lo, hi, rest: big ? (hi < 10 ? 150 : 120) : 90 };
+}
+/** Whether a home exercise carries a weight that can go up: dumbbells or a kettlebell. */
+export const weighted = (id: string): boolean =>
+  (EXERCISES[id]?.needs ?? []).some((n) => n === 'dumbbells' || n === 'kettlebell' || n === 'weight');
 /**
  * The gym version of a lift in the kit the person would rather use (owner, 18 Dec 23:08): the first lift in the library
  * with the same movement pattern and that kit, one working the same main muscles first. Bodyweight lifts, lifts
@@ -813,6 +921,11 @@ export interface BuildOpts {
   equip?: Equip;
   /** Minutes a session, when known: accessories come off the end until it fits (at least four exercises stay). */
   length?: number;
+  /** What there is at home (home-kit plan): a home plan built from it (atHome). Left out at home: a plan from before
+   *  the kit was asked, built as it always was (dumbbells and a bench, owner's answer 9). */
+  kit?: readonly HomeKit[];
+  /** 65 and over (from the birth date): the first column of the ladders' starts (section 9). */
+  older?: boolean;
   /** Training question 3 or 4 Yes (health review Q5, 21 Dec): sets of 8 reps or more (the general fitness reps), long
    *  whole-body holds swapped for the dead bug, no heavier sets for the sport aim, and a 10-minute cool-down. */
   lift8?: boolean;
@@ -822,10 +935,11 @@ const LONG_HOLDS = new Set(['plank', 'sideplank']);
 /** The cool-down's minutes under lift8. */
 export const COOL_MINS = 10;
 /** A session's workout: library names and weight steps, sets, reps and rest from each exercise's job. */
-export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
+export function sessionWorkout(s: SplitSession, o: BuildOpts = {}, left?: Set<Pattern>): Workout {
   const aim = o.aim ?? 'general',
     level = o.level ?? 'some',
-    place = o.place ?? 'gym';
+    place = o.place ?? 'gym',
+    homeKit = place === 'home' ? o.kit : undefined;
   const seen = new Set<string>();
   // Strength (fix 6): the strength version of the session where there is one, and fewer accessories: the arm,
   // lateral-raise, fly, calf and isolation-leg ones go; the hamstring curl, trunk and rear shoulders stay.
@@ -845,15 +959,31 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
           : base,
       // A kit version the session already has keeps the lift as planned, so nothing is lost.
       id = (seen.has(kit) || (kit !== base && later.has(kit))) && !seen.has(base) ? base : kit,
-      at = atPlace(id, place, id === gid ? home : undefined),
-      use = o.lift8 && LONG_HOLDS.has(at) ? 'deadbug' : at;
+      at = homeKit
+        ? atHome(id, homeKit, {
+            level,
+            ...(o.older ? { older: true } : {}),
+            used: seen,
+            ...(home && id === gid ? { home } : {}),
+          })
+        : atPlace(id, place, id === gid ? home : undefined);
+    // From the kit, nothing fits: left out, and named in a gap line.
+    if (at == null) {
+      const p = EXERCISES[id]?.pattern;
+      if (p) left?.add(p);
+      return null;
+    }
+    const use = o.lift8 && LONG_HOLDS.has(at) ? 'deadbug' : at;
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.
     if (seen.has(use)) return null;
     seen.add(use);
     const e = EXERCISES[use] ?? EXERCISES[id],
       hold = !!e?.sec,
-      sc = scheme(role, sets, o.lift8 ? 'general' : aim, level, hold, use);
+      sc =
+        homeKit && (e?.bw || ladderOf(use))
+          ? bwScheme(use, sets, aim, level, o.lift8)
+          : scheme(role, sets, o.lift8 ? 'general' : aim, level, hold, use);
     return {
       id: use,
       n: e?.n ?? use,
@@ -887,9 +1017,13 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
   return { name: s.name, lower: s.lower, mins: minsOf(items, o), items };
 }
 
-/** A session's minutes: its sets, and the cool-down under lift8. */
-const minsOf = (items: readonly { sets: number }[], o: BuildOpts): number =>
-  sessionMins(items.reduce((n, e) => n + e.sets, 0)) + (o.lift8 ? COOL_MINS : 0);
+/** A session's minutes: its sets (a set a side counted longer in a plan from the home kit), and the cool-down under
+ *  lift8. */
+const minsOf = (items: readonly { sets: number; n: string }[], o: BuildOpts): number =>
+  sessionMins(
+    items.reduce((n, e) => n + e.sets, 0),
+    o.place === 'home' && o.kit ? items.reduce((n, e) => n + (perSide(e.n) ? e.sets : 0), 0) : 0,
+  ) + (o.lift8 ? COOL_MINS : 0);
 /** The accessories a strength session keeps: the hamstring curl, trunk and rear shoulders. */
 const keepForStrength = (id: string): boolean => {
   const p = EXERCISES[id]?.pattern;
@@ -1056,10 +1190,18 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
     legs = order.filter((k) => heavyLegs(workouts[k]?.items ?? []));
   for (const [pattern, base] of RUN_NEEDS) {
     if (all().some((e) => EXERCISES[e.id]?.pattern === pattern)) continue;
-    const id = atPlace(place === 'gym' ? inKit(base, o.equip) : base, place),
-      e = EXERCISES[id];
-    if (!e) continue;
-    const sc = scheme('acc', 2, 'run', level, !!e.sec, id),
+    // From the home kit with no load, Some and Lots squat on one leg (section 5): a one-leg lift is the squat.
+    if (place === 'home' && o.kit && pattern === 'squat' && all().some((e) => EXERCISES[e.id]?.pattern === 'single'))
+      continue;
+    // From the home kit (section 8): the pattern filled by atHome, so the check passes with any kit.
+    const hk = place === 'home' ? o.kit : undefined,
+      id = hk
+        ? atHome(base, hk, { level, ...(o.older ? { older: true } : {}), used: new Set(all().map((x) => x.id)) })
+        : atPlace(place === 'gym' ? inKit(base, o.equip) : base, place),
+      e = id ? EXERCISES[id] : undefined;
+    if (!id || !e) continue;
+    const sc =
+        hk && (e.bw || ladderOf(id)) ? bwScheme(id, 2, 'run', level) : scheme('acc', 2, 'run', level, !!e.sec, id),
       k = legs
         .filter((x) => sets(x) - spare(x) + sc.sets <= SESSION_SET_CAP && !workouts[x]?.items.some((y) => y.id === id))
         .sort((a, b) => sets(a) - sets(b))[0],
@@ -1072,12 +1214,32 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
   // Only the legs sessions' lifts (review of C4): a session without heavy legs stays the general one.
   const inLegs = (): Tuned[] => legs.flatMap((k) => (workouts[k]?.items ?? []) as Tuned[]),
     heavy: string[] = [];
+  const hk = place === 'home' ? o.kit : undefined;
   for (const p of ['squat', 'hinge']) {
-    const e = inLegs().find((x) => x.role === 'main' && EXERCISES[x.id]?.pattern === p);
+    // From the home kit, Some and Lots take a one-leg lift in the squat's place.
+    const e = inLegs().find(
+      (x) =>
+        x.role === 'main' &&
+        (EXERCISES[x.id]?.pattern === p || (!!hk && p === 'squat' && EXERCISES[x.id]?.pattern === 'single')),
+    );
     if (e && !heavy.includes(e.id)) heavy.push(e.id);
   }
   for (const e of inLegs())
     if (e.role === 'main' && heavy.includes(e.id)) {
+      // From the home kit (section 8, owner's answer 7): heavier sets only on a dumbbell or kettlebell lift. Without
+      // weights the squat's one-leg lift is the hardest version up to the shrimp squat with a hand on a wall, at 6 to 10;
+      // a bodyweight hinge stays as it is (the gap line says it is light).
+      if (hk && !weighted(e.id)) {
+        if (EXERCISES[e.id]?.pattern !== 'single') continue;
+        const to = ['shrimpwall', 'shrimp']
+          .filter((x) => allowedAt(x, hk))
+          .find((x) => x === e.id || !inLegs().some((y) => y.id === x));
+        if (to && to !== e.id) Object.assign(e, { id: to, n: EXERCISES[to]?.n ?? to });
+        e.lo = 6;
+        e.hi = 10;
+        e.rest = 150;
+        continue;
+      }
       e.lo = 5;
       e.hi = 8;
       // The rest the strength scheme gives its main lifts (review of C4), not the general one.
@@ -1087,6 +1249,8 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
 export interface BuiltSplit {
   workouts: Record<string, Workout>;
   order: string[];
+  /** From the home kit: the movements left out (nothing in the kit for them), for the gap lines. */
+  left?: Pattern[];
   /** Workouts a week (settings.lifts). */
   lifts: number;
   /** The usual weekdays. */
@@ -1096,12 +1260,16 @@ export interface BuiltSplit {
 export function buildSplit(id: SplitKey, o: BuildOpts = {}): BuiltSplit | null {
   const def = Object.hasOwn(SPLITS, id) ? SPLITS[id] : undefined;
   if (!def) return null;
-  const workouts: Record<string, Workout> = {};
-  for (const s of def.sessions) workouts[s.key] = sessionWorkout(s, o);
+  const workouts: Record<string, Workout> = {},
+    left = new Set<Pattern>();
+  for (const s of def.sessions) workouts[s.key] = sessionWorkout(s, o, left);
   const order = def.sessions.map((s) => s.key);
   if (o.aim === 'run') runnerCheck(workouts, order, o);
   tuneSets(workouts, order, def.days, o);
-  return { workouts, order, lifts: def.days, weekdays: [...def.weekdays] };
+  // A movement left out in one session but done in another isn't missing from the week.
+  const done = new Set(order.flatMap((k) => (workouts[k]?.items ?? []).map((e) => EXERCISES[e.id]?.pattern)));
+  const gone = [...left].filter((p) => !done.has(p));
+  return { workouts, order, lifts: def.days, weekdays: [...def.weekdays], ...(gone.length ? { left: gone } : {}) };
 }
 
 /* ---------- weekly sets ---------- */

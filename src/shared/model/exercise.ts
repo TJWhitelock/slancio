@@ -7,7 +7,7 @@ import { type Cadence, DEFAULT_CADENCE, easierSets, isCadence, blockWeek } from 
 import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
-import type { Equip, Level, Place } from './library.ts';
+import { cleanKit, type Equip, type HomeKit, type Level, type Place } from './library.ts';
 import { type Aim, type SplitKey, SPLIT_KEYS, V2_SPLITS } from './splits.ts';
 
 export interface SplitChoice {
@@ -18,6 +18,9 @@ export interface SplitChoice {
   place: Place;
   /** The kit wanted at the gym (a mix when left out). */
   equip?: Equip;
+  /** What there was at home when it was built (home-kit plan): [] is Nothing. Left out at home: built before the kit
+   *  was asked (dumbbells and a bench, owner's answer 9). */
+  kit?: HomeKit[];
   /** Built for training question 3 or 4 Yes (health review Q5): sets of 8 reps or more (splits.ts BuildOpts). */
   lift8?: true;
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday), in the order the sessions come round. */
@@ -60,6 +63,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
+    ...(r.place === 'home' && cleanKit(r.kit) ? { kit: cleanKit(r.kit) as HomeKit[] } : {}),
     ...(r.lift8 === true ? { lift8: true as const } : {}),
     weekdays,
     from: r.from,

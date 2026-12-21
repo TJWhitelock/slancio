@@ -27,8 +27,17 @@ import {
 } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
-import type { Equip, Level, Place } from './library.ts';
-import { type Aim, buildSplit, legsPositions, liftLevel, type SplitKey, SPLITS, splitForDays } from './splits.ts';
+import type { Equip, HomeKit, Level, Place } from './library.ts';
+import {
+  type Aim,
+  buildSplit,
+  legsPositions,
+  liftLevel,
+  OLDER,
+  type SplitKey,
+  SPLITS,
+  splitForDays,
+} from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
 export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
@@ -101,6 +110,8 @@ export interface SplitSpec {
   equip?: Equip;
   /** Training question 3 or 4 Yes (health review Q5): sets of 8 reps or more. */
   lift8?: boolean;
+  /** What there is at home (home-kit plan); the split's own when left out, and none for a plan from before. */
+  kit?: readonly HomeKit[];
   /** The weekdays, in session order; the split's usual ones when left out. */
   weekdays?: number[];
   cadence?: Cadence;
@@ -119,6 +130,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       level = spec.level ?? p.split?.level ?? 'some',
       place = spec.place ?? p.split?.place ?? 'gym',
       equip = spec.equip ?? p.split?.equip,
+      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined,
       // Health review Q5: question 3 or 4 Yes, as the answers are when it is built (the app says; nothing here reads
       // the answers, test/data/health-boundary.test.ts).
       lift8 = spec.id !== 'own' && !!spec.lift8;
@@ -141,6 +153,8 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
           place,
           ...(equip && equip !== 'mix' ? { equip } : {}),
           ...(lift8 ? { lift8 } : {}),
+          ...(kit ? { kit } : {}),
+          ...(age != null && age >= OLDER ? { older: true } : {}),
         });
       if (!b) return 'That split is not available.';
       built = b;
@@ -165,6 +179,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       level,
       place,
       ...(equip && equip !== 'mix' ? { equip } : {}),
+      ...(kit ? { kit: [...kit] } : {}),
       ...(lift8 ? { lift8: true as const } : {}),
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
@@ -230,6 +245,7 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
       place: s.place,
       ...(s.equip ? { equip: s.equip } : {}),
       ...(s.lift8 ? { lift8: true } : {}),
+      ...(s.kit ? { kit: s.kit } : {}),
     });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
