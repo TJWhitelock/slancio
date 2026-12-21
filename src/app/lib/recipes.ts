@@ -1,0 +1,263 @@
+// The Recipes list's client (P4, 21 Dec 2026): whether an import is live (GET /api/recipes/status: the search row on
+// Meal ideas shows only then), and the search (POST /api/recipes/search, a JSON body, so the words searched for are
+// never in an address). What the search asks for is worked out here from the plan as it is now: the meal's aim (its
+// share of the calorie target, or of protein with calories off), the salt and saturated-fat caps from the switches,
+// the moderate protein share with Moderate protein on, diet and allergies (always on), and the filters. The Worker picks
+// each recipe's size with the same rules (shared/recipes/rules.ts). Nothing here reads or changes a day.
+import { ALLERGEN_NAME, type Allergen, type Diet } from '../../shared/model/prefs.ts';
+import { DIET_NAME } from '../../shared/model/diet.ts';
+import {
+  type EquipmentFilter,
+  type FoodSwitches,
+  type KeepsFilter,
+  type MealAim,
+  mealAim,
+  mealsOffered,
+  type NutrientFilter,
+  saltCapCg,
+  satFatCapDg,
+} from '../../shared/recipes/rules.ts';
+import { MEALS, type Meal, NUTRIENTS, type Nutrient } from '../../shared/recipes/types.ts';
+import { LINE_OVERNIGHT, LIST_WORDS, NUTRIENT_WORDS } from '../../shared/recipes/words.ts';
+import { answersNow, dietNow } from './diet.ts';
+import { cfg } from './docs.ts';
+import { emit } from './events.ts';
+import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
+import { account } from './sync.ts';
+
+/** Ready in: the Filters sheet's choices (and Any). */
+export const READY_CHOICES = [15, 30, 45] as const;
+export type ReadyIn = (typeof READY_CHOICES)[number];
+/** The nutrients the Filters sheet offers, for your portion. */
+export const FILTER_NUTRIENTS = ['kcal', 'protein', 'carbohydrate', 'fat', 'fibre', 'salt'] as const;
+export type FilterNutrient = (typeof FILTER_NUTRIENTS)[number];
+
+/** The list's filters. A meal is always picked: the figures are for your portion of it. */
+export interface ListFilters {
+  meal: Meal;
+  readyIn: ReadyIn | null;
+  /** At most one per nutrient. */
+  nutrients: NutrientFilter[];
+  equipment: EquipmentFilter | null;
+  keeps: KeepsFilter[];
+}
+export const noFilters = (meal: Meal): ListFilters => ({
+  meal,
+  readyIn: null,
+  nutrients: [],
+  equipment: null,
+  keeps: [],
+});
+/** How many filters are on, the meal included ("Filters · 2"). */
+export const filterCount = (f: ListFilters): number =>
+  1 + (f.readyIn ? 1 : 0) + f.nutrients.length + (f.equipment ? 1 : 0) + f.keeps.length;
+
+/** The meal to start on: breakfast before 10, lunch before 3, then dinner; among the meals offered. */
+export function defaultMeal(hour: number, offered: readonly Meal[]): Meal {
+  const want: Meal = hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : 'dinner';
+  return offered.includes(want) ? want : (offered[0] ?? 'dinner');
+}
+/** The meals the list offers now: no snack when eating 3 times a day or with Moderate protein on. */
+export const mealsNow = (): Meal[] => mealsOffered(timesNow(), switchesNow());
+
+/** Calories are tracked with a target: the aim is the meal's share of it. */
+export function caloriesOn(): boolean {
+  const s = cfg().settings;
+  return s.track.kcal === true && s.kcal > 0;
+}
+/** The meal's aim now. */
+export function aimNow(meal: Meal): MealAim {
+  const s = cfg().settings;
+  return mealAim(meal, timesNow(), { kcal: caloriesOn() ? s.kcal : null, proteinG: s.protein });
+}
+
+export interface SearchBody {
+  diet: Diet;
+  allergens: Allergen[];
+  q: string;
+  aim: MealAim;
+  caps: { saltCg: number | null; satFatDg: number | null };
+  lowerSatFat: boolean;
+  moderateDg?: number;
+  filters: {
+    meal: Meal;
+    readyIn?: number;
+    nutrients?: NutrientFilter[];
+    equipment?: EquipmentFilter;
+    keeps?: KeepsFilter[];
+  };
+}
+
+/** What the search asks for, from the plan now and the filters (and the switches as the Filters sheet has them, before
+ *  they are saved). A meal not offered now is the first one that is. */
+export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = switchesNow()): SearchBody {
+  const s = cfg().settings,
+    times = timesNow(),
+    offered = mealsOffered(times, sw),
+    meal = offered.includes(f.meal) ? f.meal : (offered[0] ?? 'dinner'),
+    moderate = sw.moderateProtein ? moderateShare(meal) : null;
+  const filters: SearchBody['filters'] = { meal };
+  if (f.readyIn) filters.readyIn = f.readyIn;
+  if (f.nutrients.length) filters.nutrients = f.nutrients.map((n) => ({ ...n }));
+  if (f.equipment) filters.equipment = f.equipment;
+  if (f.keeps.length) filters.keeps = [...f.keeps];
+  return {
+    diet: dietNow(cfg()),
+    allergens: answersNow(cfg()).allergens,
+    q: q.trim().slice(0, 60),
+    aim: aimNow(meal),
+    caps: {
+      saltCg: saltCapCg(meal, times, sw.lessSalt),
+      satFatDg: satFatCapDg(meal, times, caloriesOn() ? s.kcal : null, sw.lowerSatFat),
+    },
+    lowerSatFat: sw.lowerSatFat,
+    ...(moderate !== null ? { moderateDg: moderate } : {}),
+    filters,
+  };
+}
+
+/** One recipe in the list: enough for its row. */
+export interface ListRow {
+  code: string;
+  name: string;
+  meal: Meal;
+  minutes: number;
+  overnight: boolean;
+  kcal: number | null;
+  protein: number | null;
+  figure_unknown: boolean;
+  unknown_of: Nutrient[];
+  over_moderate: boolean;
+}
+export interface SearchAnswer {
+  rows: ListRow[];
+  matched: number;
+  left_out: { diet: number; allergens: number; caps: number; filters: number };
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const count = (v: unknown): number => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0);
+const figure = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+function parseRow(v: unknown): ListRow | null {
+  if (!isObj(v)) return null;
+  if (typeof v.code !== 'string' || typeof v.name !== 'string' || !MEALS.includes(v.meal as Meal)) return null;
+  if (typeof v.minutes !== 'number' || !Number.isFinite(v.minutes)) return null;
+  return {
+    code: v.code,
+    name: v.name,
+    meal: v.meal as Meal,
+    minutes: Math.max(0, Math.round(v.minutes)),
+    overnight: v.overnight === true,
+    kcal: figure(v.kcal),
+    protein: figure(v.protein),
+    figure_unknown: v.figure_unknown === true,
+    unknown_of: Array.isArray(v.unknown_of) ? NUTRIENTS.filter((n) => (v.unknown_of as unknown[]).includes(n)) : [],
+    over_moderate: v.over_moderate === true,
+  };
+}
+/** The Worker's answer, checked: rows it can't read are dropped. Null when it isn't a search answer at all. */
+export function parseAnswer(v: unknown): SearchAnswer | null {
+  if (!isObj(v) || !Array.isArray(v.rows)) return null;
+  const lo = isObj(v.left_out) ? v.left_out : {};
+  return {
+    rows: v.rows.map(parseRow).filter((r): r is ListRow => r !== null),
+    matched: count(v.matched),
+    left_out: {
+      diet: count(lo.diet),
+      allergens: count(lo.allergens),
+      caps: count(lo.caps),
+      filters: count(lo.filters),
+    },
+  };
+}
+
+/** Diet and allergies left out more than half of the recipes looked at: how many, of how many, and how many are left
+ *  before the filters. */
+export function dietMost(a: SearchAnswer | null): { out: number; total: number; left: number } | null {
+  if (!a) return null;
+  const out = a.left_out.diet + a.left_out.allergens,
+    total = out + a.left_out.caps + a.left_out.filters + a.matched;
+  return total > 0 && out * 2 > total ? { out, total, left: total - out } : null;
+}
+/** "Vegetarian, no peanuts, no milk." */
+export function dietLine(diet: Diet, allergens: readonly Allergen[]): string {
+  const parts = [
+    ...(diet === 'any' ? [] : [DIET_NAME[diet]]),
+    ...allergens.map((a) => `no ${ALLERGEN_NAME[a].toLowerCase()}`),
+  ];
+  const t = parts.join(', ');
+  return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}.` : '';
+}
+
+/** A row's figures for your portion, each part marked when it is not known: "610 kcal · 38 g protein · 25 min". */
+export function rowParts(r: ListRow, kcalOn: boolean): { t: string; unknown?: true }[] {
+  const g = (x: number): string => String(Math.round(x * 10) / 10);
+  const no = (k: FilterNutrient): { t: string; unknown: true } => ({
+    t: LIST_WORDS.notKnown(NUTRIENT_WORDS[k].toLowerCase()),
+    unknown: true,
+  });
+  const out: { t: string; unknown?: true }[] = [];
+  if (kcalOn) out.push(r.kcal === null ? no('kcal') : { t: `${r.kcal} kcal` });
+  out.push(r.protein === null ? no('protein') : { t: `${g(r.protein)} g protein` });
+  out.push({ t: `${r.minutes} min${r.overnight ? ` ${LINE_OVERNIGHT}` : ''}` });
+  for (const k of r.unknown_of)
+    if (k !== 'kcal' && k !== 'protein' && (FILTER_NUTRIENTS as readonly string[]).includes(k))
+      out.push(no(k as FilterNutrient));
+  return out;
+}
+
+// --- asking the Worker ---------------------------------------------------------------------------------------------
+
+export type SearchResult = { k: 'ok'; a: SearchAnswer; live: boolean } | { k: 'offline' } | { k: 'error' };
+/** One search. No answer at all is offline; any other problem is an error (Try again). */
+export async function searchRecipes(body: SearchBody, signal?: AbortSignal): Promise<SearchResult> {
+  let r: Response;
+  try {
+    r = await fetch('/api/recipes/search', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'manual',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Slancio-Account': account },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+  } catch {
+    return { k: 'offline' };
+  }
+  if (r.status !== 200) return { k: 'error' };
+  try {
+    const j = (await r.json()) as unknown,
+      a = parseAnswer(j);
+    return a ? { k: 'ok', a, live: isObj(j) && j.live === true } : { k: 'error' };
+  } catch {
+    return { k: 'error' };
+  }
+}
+
+// --- the list's own state, shared by the page and its Filters sheet -------------------------------------------------
+
+let filters: ListFilters | null = null,
+  query = '';
+/** The list's filters now (a meal picked by the time of day the first time). */
+export function listFilters(): ListFilters {
+  const offered = mealsNow();
+  if (!filters) filters = noFilters(defaultMeal(new Date().getHours(), offered));
+  if (!offered.includes(filters.meal)) filters = { ...filters, meal: offered[0] ?? 'dinner' };
+  return filters;
+}
+export function setListFilters(f: ListFilters): void {
+  filters = f;
+  emit();
+}
+export const listQuery = (): string => query;
+export function setListQuery(q: string): void {
+  query = q;
+  emit();
+}
+/** For tests: back to no filters and no words. */
+export function _resetRecipesForTest(): void {
+  filters = null;
+  query = '';
+}

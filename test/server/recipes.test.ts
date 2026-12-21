@@ -273,6 +273,32 @@ describe('search: what it finds', () => {
     );
     expect(protein.rows.map((r) => r.code).sort()).toEqual(['t-basic-01', 't-count-01', 't-pouch-01']);
   });
+  it('says which filtered figure is not known for a recipe it keeps (the list shows "salt not known")', async () => {
+    seed('imp-a', all(), true);
+    const o = JSON.parse(
+      (
+        await search({
+          ...BASIC,
+          filters: {
+            meal: 'lunch',
+            nutrients: [
+              { key: 'salt', atMost: 1.5 },
+              { key: 'protein', atLeast: 20 },
+            ],
+          },
+        })
+      ).text,
+    ) as { rows: { code: string; figure_unknown: boolean; unknown_of: string[] }[] };
+    const usalt = o.rows.find((r) => r.code === 't-usalt-01');
+    expect(usalt).toMatchObject({ figure_unknown: true, unknown_of: ['salt'] });
+    expect(o.rows.find((r) => r.code === 't-narrow-01')).toMatchObject({ figure_unknown: false, unknown_of: [] });
+  });
+  it('No-cook takes a recipe needing only a blender (shakes count as no-cook)', async () => {
+    seed('imp-a', [{ e: byCode('t-rule2-01'), row: { equipment: ['blender'] } }], true);
+    expect(j(await search({ ...BASIC, filters: { equipment: 'no-cook' } })).rows.map((r) => r.code)).toEqual([
+      't-rule2-01',
+    ]);
+  });
   it('with Moderate protein, hides snacks and ranks nearest the moderate share', async () => {
     seed('imp-a', all(), true);
     const o = j(await search({ ...BASIC, aim: { by: 'kcal', value: 500 }, moderateDg: 260 }));

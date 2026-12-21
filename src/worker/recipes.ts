@@ -189,7 +189,7 @@ function parse<T>(text: string): T | null {
 }
 
 /** What one recipe in the list carries: enough for the row, for your portion. The page is fetched apart. */
-function listRow(row: RecipeRow, p: Picked, unknown: boolean, overModerate: boolean) {
+function listRow(row: RecipeRow, p: Picked, unknown: boolean, overModerate: boolean, unknownOf: string[]) {
   const s = p.size;
   return {
     code: row.code,
@@ -211,6 +211,8 @@ function listRow(row: RecipeRow, p: Picked, unknown: boolean, overModerate: bool
     reason: p.reason,
     sat_fat_unknown: p.satFatUnknown,
     figure_unknown: unknown,
+    // Which filtered figures are not known (an ingredient with no UK food data), for the list to say so.
+    unknown_of: unknownOf,
     over_moderate: overModerate,
   };
 }
@@ -302,7 +304,15 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   const out = ranked
     .slice(0, SEARCH_ROWS)
     .map((x) =>
-      listRow(x.row, x.picked, x.unknown, s.moderateDg !== null && overModerateShare(x.picked, s.moderateDg)),
+      listRow(
+        x.row,
+        x.picked,
+        x.unknown,
+        s.moderateDg !== null && overModerateShare(x.picked, s.moderateDg),
+        x.unknown
+          ? (s.filters.nutrients ?? []).filter((f) => sizeMatches(x.picked.size, [f]) === 'unknown').map((f) => f.key)
+          : [],
+      ),
     );
   return { res: json(200, { live: true, import_id: importId, rows: out, matched: items.length, left_out }) };
 }

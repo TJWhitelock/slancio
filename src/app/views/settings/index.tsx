@@ -44,6 +44,7 @@ import * as HW from '../../lib/healthwords.ts';
 import { Notify } from './notify.tsx';
 import { Guide } from './guide.tsx';
 import { MealPlan } from './mealplan.tsx';
+import { RecipesPage } from '../Recipes.tsx';
 import { Shopping } from './shopping.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
 import { Units, unitsText } from './units.tsx';
@@ -233,6 +234,8 @@ export function More(): ReactNode {
       return <Notify />;
     case 'mealplan':
       return <MealPlan />;
+    case 'recipes':
+      return <RecipesPage />;
     case 'shopping':
       return <Shopping />;
     case 'appearance':

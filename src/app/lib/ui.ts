@@ -119,6 +119,8 @@ export type Sheet =
   | { k: 'cardioActs' | 'cardioCount' }
   /** Running batch 2: "Train for something", a goal plan for the cardio plan. */
   | { k: 'goal' }
+  /** The Recipes list's Filters (P4, 21 Dec). */
+  | { k: 'recipeFilters' }
   /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }
@@ -247,6 +249,8 @@ export const PAGES: Record<string, string> = {
   nutrition: 'Nutrition',
   meals: 'Meals',
   mealplan: 'Meal ideas',
+  // P4 (21 Dec): the Recipes list, from the search row on Meal ideas.
+  recipes: 'Recipes',
   shopping: 'Shopping list',
   habits: 'Habits',
   notify: 'Notification settings',
@@ -311,6 +315,7 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   cardiofixed: { tab: 'gym', slug: 'fixed' },
   exhistory: { tab: 'gym', slug: 'history' },
   mealplan: { tab: 'food', slug: 'ideas' },
+  recipes: { tab: 'food', slug: 'recipes' },
   shopping: { tab: 'food', slug: 'shopping' },
   // The Advent calendar opens from Today's seasonal card (and from You in December).
   advent: { tab: 'today', slug: 'advent' },

@@ -41,6 +41,7 @@ import { HomeKitSheet, VersionSheet } from './homekit.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { GoalSheet } from './goal.tsx';
+import { RecipeFiltersSheet } from './recipefilters.tsx';
 import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 import {
   CommentMenuSheet,
@@ -90,6 +91,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <AddWorkoutDaySheet />;
     case 'move':
       return <MoveSheet id={sh.id} d={sh.d} />;
+    case 'recipeFilters':
+      return <RecipeFiltersSheet />;
     case 'pin':
       return <PinSheet {...(sh.i != null ? { i: sh.i } : {})} />;
     case 'extra':
