@@ -49,6 +49,7 @@ import * as gym from './changes/gym.ts';
 import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
+import * as px from './changes/physio.ts';
 import * as goalsCh from './changes/goals.ts';
 import type { TaperOffer } from './taperoffer.ts';
 import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
@@ -453,6 +454,29 @@ export function pauseHabit(k: string): void {
     closeSheet();
   });
 }
+/* ----- "My physio's exercises" (owner, 21 Dec) ----- */
+/** Adds an entry (null) or saves changes to one, from the entry sheet. */
+export const savePhysio = (id: string | null, f: px.PxForm): boolean =>
+  finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
+/** Takes an entry off the list, with Undo. Days already ticked keep their ticks. */
+export function removePhysio(id: string): void {
+  undoable(['cfg'], 'Removed from the list', () => {
+    px.removeEntry(id);
+    closeSheet();
+  });
+}
+/** A go ticked (on) or unticked: always today, whatever day the screen shows (the list shows today's goes). */
+export const physioTick = (id: string, on: boolean): void => {
+  const t = today();
+  if (frozen(t)) return;
+  const n = px.tickGo(t, id, on);
+  if (n != null) buzzIf(on);
+};
+/** The hold timer finished: one go for today, if the day has one left. False when nothing was ticked. */
+export const physioGo = (id: string): boolean => {
+  const t = today();
+  return !isFrozen(t) && px.tickGo(t, id, true) != null;
+};
 /** The routines sheet's tick: today, whatever day the screen shows. */
 export const toggleHabitToday = (k: string): void => {
   const t = today();
