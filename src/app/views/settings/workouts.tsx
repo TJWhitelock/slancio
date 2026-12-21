@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { blkText, blockRanges, weeksText } from '../../lib/plan.ts';
 import { kitNow } from '../../lib/exercise.ts';
 import { versionLine } from '../../lib/train.ts';
+import { gatesNow } from '../../lib/health.ts';
 import { cfg } from '../../lib/docs.ts';
 import { openSheet, setUi, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -16,7 +17,8 @@ export function Workouts(): ReactNode {
   const c = cfg(),
     keys = Object.keys(c.workouts),
     edW = c.workouts[ui.editingWorkout] ? ui.editingWorkout : (keys[0] ?? ''),
-    kit = kitNow();
+    kit = kitNow(),
+    l8 = gatesNow().lift8;
   const w = c.workouts[edW];
   return (
     <>
@@ -52,7 +54,7 @@ export function Workouts(): ReactNode {
                 {e.blk ? ` · ${blkText(e.blk)}` : ''}
               </small>
               {/* Home-kit plan (mockups Q4 and Q8): a version's level, and what it uses where that helps. */}
-              {kit && versionLine(e.id, kit) ? <small>{versionLine(e.id, kit)}</small> : null}
+              {kit && versionLine(e.id, kit, l8) ? <small>{versionLine(e.id, kit, l8)}</small> : null}
             </EditRow>
           ))}
           <li className="row">

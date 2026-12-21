@@ -215,8 +215,8 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
     // Home-kit plan: a home plan from the kit (or Home workout today) knows its ladders; bodyweight is reps only.
     kit = g.home ? g.homeKit : kitNow(),
     // Change version is for a home plan from the kit; "Home workout today" changes nothing from now on.
-    lv = kit && !g.home ? levelOf(e.id, kit) : null,
-    warm = kit ? bwWarm(e, kit) : null,
+    lv = kit && !g.home ? levelOf(e.id, kit, gatesNow().lift8) : null,
+    warm = kit ? bwWarm(e, kit, gatesNow().lift8) : null,
     noKg = !!EXERCISES[e.id]?.hk && !!EXERCISES[e.id]?.bw;
   return (
     <section className="wex" aria-labelledby="wex-h">

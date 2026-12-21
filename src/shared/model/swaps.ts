@@ -78,8 +78,17 @@ export function asDone(
   return out;
 }
 /** What an exercise can be swapped for: the same movement first (trainer.ts alternatives), never one the workout
- *  already has. */
-export function swapChoices(id: string, place: Place, inWorkout: readonly string[], kit?: readonly HomeKit[]) {
+ *  already has; under question 3 or 4 Yes (`lift8`) never a timed hold. */
+export function swapChoices(
+  id: string,
+  place: Place,
+  inWorkout: readonly string[],
+  kit?: readonly HomeKit[],
+  lift8 = false,
+) {
+  return choicesFor(id, place, inWorkout, kit).filter((x) => !(lift8 && EXERCISES[x.id]?.sec));
+}
+function choicesFor(id: string, place: Place, inWorkout: readonly string[], kit?: readonly HomeKit[]) {
   const me = EXERCISES[id]?.pattern;
   // From the home kit (home-kit plan): what the kit allows, the same movement or its stand-in.
   if (place === 'home' && kit) return alternatives(id, place, kit).filter((x) => !inWorkout.includes(x.id));
@@ -92,8 +101,13 @@ export function swapChoices(id: string, place: Place, inWorkout: readonly string
   );
 }
 /** "Equipment not free?": the next lift for the same movement, or null when there is none. */
-export const nextFree = (id: string, place: Place, inWorkout: readonly string[], kit?: readonly HomeKit[]) =>
-  swapChoices(id, place, inWorkout, kit)[0] ?? null;
+export const nextFree = (
+  id: string,
+  place: Place,
+  inWorkout: readonly string[],
+  kit?: readonly HomeKit[],
+  lift8 = false,
+) => swapChoices(id, place, inWorkout, kit, lift8)[0] ?? null;
 /** The planned exercise behind one shown on a day: the one it was swapped from, or whose home version it is. */
 export function plannedId(
   g: Pick<GymLog, 'swap' | 'home' | 'homeKit'>,

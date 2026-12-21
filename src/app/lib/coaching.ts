@@ -31,6 +31,7 @@ import { cleanAnswers, type Answers } from './trainer.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import { LEG_PATTERNS, nearRace } from '../../shared/model/goalplan.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
+import { lift8Of } from '../../shared/model/healthanswers.ts';
 import { stillBack } from '../../shared/model/backcard.ts';
 
 /** The goals as the plan holds them (cfg.goals), or, before they are stored, the plan's reading of its old settings.
@@ -111,6 +112,8 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
     // Home-kit plan: a home plan from the kit swaps within it.
     ...(sp?.place === 'home' && sp.kit ? { kit: sp.kit } : {}),
     ...(cfg().settings.homeDbMax ? { dbMax: cfg().settings.homeDbMax } : {}),
+    // Question 3 or 4 Yes: no card offers a timed hold.
+    ...(lift8Of(cfg().settings.health) ? { lift8: true } : {}),
     // The split in place today, as dated (a change from a later week leaves today's cards as they were, I-int r3).
     ...(sp ? { split: { id: sp.id, from: sp.from, cadence: sp.cadence } } : {}),
     // Phase L4: the gym split's easier weeks, as they were planned on each day (the dated plan), count as the plan's

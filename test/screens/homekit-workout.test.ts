@@ -7,6 +7,9 @@ import * as ex from '../../src/app/lib/changes/exercise.ts';
 import { bwWarm, levelOf, versionsOf } from '../../src/app/lib/train.ts';
 import { useDocs } from '../fixtures.ts';
 import type { Exercise } from '../../src/shared/model/types.ts';
+import { swapChoices } from '../../src/shared/model/swaps.ts';
+import { hurtCard } from '../../src/app/lib/coaching.ts';
+import { today } from '../../src/shared/model/dates.ts';
 
 const e = (id: string, n: string, lo = 8): Exercise => ({ id, n, sets: 3, lo, hi: 20, w: null, step: 0 });
 
@@ -67,5 +70,31 @@ describe('the Workouts list on a home plan from the kit (mockups Q4 and Q8)', ()
     );
     expect(versionLine('pushup', [])).toBe('Level 3 of 5');
     expect(versionLine('dbbench', ['dumbbells', 'bench'])).toBe('');
+  });
+});
+
+describe('under question 3 or 4 Yes: no timed hold offered', () => {
+  it('Change version, the level and the warm-up leave the hang out', () => {
+    expect(versionsOf('negpull', ['bar']).map((v) => v.id)).toEqual(['hang', 'negpull', 'chinup', 'pullup']);
+    expect(versionsOf('negpull', ['bar'], true).map((v) => v.id)).toEqual(['negpull', 'chinup', 'pullup']);
+    expect(levelOf('negpull', ['bar'], true)).toEqual({ at: 1, of: 3 });
+    expect(bwWarm(e('negpull', 'Slow-lowering pull-up'), ['bar'])).toMatch(/hangs/);
+    expect(bwWarm(e('negpull', 'Slow-lowering pull-up'), ['bar'], true)).toBe(
+      'One easy set of slow-lowering pull-ups, 4 reps. Not counted.',
+    );
+  });
+  it('a swap, and "Equipment not free?", are done for reps', () => {
+    expect(swapChoices('bandrow', 'home', [], ['bands']).map((x) => x.id)).toContain('towelrow');
+    expect(swapChoices('bandrow', 'home', [], ['bands'], true).map((x) => x.id)).not.toContain('towelrow');
+  });
+  it('the coach is told, from the answers', () => {
+    useDocs({}, (c) => {
+      c.settings.health = { v: 1, cond: true };
+    });
+    expect(ex.chooseSplit({ id: 'fb3', aim: 'general', level: 'some', place: 'home', kit: [] }).ok).toBe(true);
+    expect(Object.values(cfg().workouts).flatMap((w) => w.items.map((x) => x.id))).toContain('deadbug');
+    expect(hurtCard(today(), 'deadbug')?.body).toBe(
+      "Stop Dead bug (per side) for today. There's no ready swap for it in the app, so leave it out from now on.",
+    );
   });
 });

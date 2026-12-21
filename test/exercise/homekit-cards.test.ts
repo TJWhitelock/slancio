@@ -7,14 +7,17 @@ import {
   type Card,
   type CoachInput,
   emptyStore,
+  freshenUp,
   ladderCards,
   progression,
   type State,
+  swaps,
   undoAccept,
 } from '../../src/shared/model/coach.ts';
+import { buildSplit, SPLIT_KEYS } from '../../src/shared/model/splits.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import type { HomeKit } from '../../src/shared/model/library.ts';
+import { EXERCISES, HOME_KITS, type HomeKit } from '../../src/shared/model/library.ts';
 import type { Cfg, Day, Exercise } from '../../src/shared/model/types.ts';
 
 const T = '2026-12-21';
@@ -217,4 +220,77 @@ describe('the top of a ladder, bands and the heaviest dumbbell', () => {
     expect(progression(input(c, days, { kit, dbMax: 30 }))).toHaveLength(1);
     expect(ladderCards(input(c, days, { kit, dbMax: 30 }))).toEqual([]);
   });
+});
+
+describe('under question 3 or 4 Yes: no timed hold offered', () => {
+  const held = (c: Cfg) =>
+    Object.values(c.workouts).flatMap((w) =>
+      w.items.filter((e) => e.u === 'sec' || EXERCISES[e.id]?.sec || e.lo < 8).map((e) => e.id),
+    );
+  it('no Back to the hang', () => {
+    const c = plan([ex('negpull', 'Slow-lowering pull-up')]),
+      store = { ...emptyStore(), dismissed: { 'up:negpull': `${addD(T, -10)} hang` } },
+      days = log('negpull', [
+        { ago: 6, r: [6, 8, 8] },
+        { ago: 2, r: [7, 9, 9] },
+      ]),
+      kit: HomeKit[] = ['bar'];
+    expect(ladderCards(input(c, days, { store, kit }))[0]?.title).toBe('Back to Hang?');
+    expect(ladderCards(input(c, days, { store, kit, lift8: true }))).toEqual([]);
+  });
+  it('a swap for one that hurts is done for reps', () => {
+    const c = plan([ex('bandrow', 'Seated band row')]);
+    c.settings.progPlace = 'home';
+    const body = (p: Partial<CoachInput>) => swaps(input(c, {}, { kit: ['bands'], hurts: ['bandrow'], ...p }))[0]?.body;
+    expect(body({})).toMatch(/swap it for Towel row hold from now on/);
+    expect(body({ lift8: true })).not.toMatch(/Towel row hold/);
+  });
+  it('freshen up never brings a plank in', () => {
+    const c = plan([ex('deadbug', 'Dead bug (per side)', { lo: 10, hi: 15, step: 0 })]);
+    c.settings.progPlace = 'gym';
+    const p: Partial<CoachInput> = { split: { id: 'fb3', from: addD(T, -35) }, place: 'gym' };
+    delete p.kit;
+    const i = { ...input(c, {}, p), kit: undefined } as CoachInput;
+    expect(freshenUp(i)[0]?.body).toMatch(/plank/);
+    expect(freshenUp({ ...i, lift8: true })).toEqual([]);
+  });
+  it('every kit, split, aim and level: what a card does keeps sets of 8 or more and no timed hold', () => {
+    const KITS: HomeKit[][] = Array.from({ length: 1 << HOME_KITS.length }, (_, m) =>
+      HOME_KITS.filter((_, i) => m & (1 << i)),
+    );
+    for (const kit of KITS)
+      for (const k of SPLIT_KEYS)
+        for (const aim of ['strength', 'muscle', 'general', 'run'] as const)
+          for (const level of ['new', 'some', 'experienced'] as const) {
+            const b = buildSplit(k, { aim, level, place: 'home', kit, lift8: true });
+            if (!b) throw new Error(k);
+            const c = defaultCfg();
+            c.workouts = b.workouts;
+            c.order = b.order;
+            c.settings.progPlace = 'home';
+            const items = b.order.flatMap((key) => b.workouts[key]?.items ?? []),
+              days: Record<string, Day> = {};
+            for (const ago of [4, 1])
+              days[addD(T, -ago)] = {
+                gym: {
+                  choice: b.order[0],
+                  done: true,
+                  sets: Object.fromEntries(items.map((e) => [e.id, Array(e.sets).fill({ r: e.hi, w: null })])),
+                },
+              } as Day;
+            const i = input(c, days, {
+                kit,
+                lift8: true,
+                hurts: items.map((e) => e.id),
+                split: { id: k, from: addD(T, -35) },
+                place: 'home',
+              }),
+              cards = [...swaps(i), ...ladderCards({ ...i, hurts: [] }), ...freshenUp(i)];
+            for (const card of cards)
+              for (const f of [card.accept, card.alt?.accept]) {
+                const r = f?.(st(i));
+                if (r?.ok) expect([kit.join(), k, card.id, held(r.cfg)]).toEqual([kit.join(), k, card.id, []]);
+              }
+          }
+  }, 120_000);
 });
