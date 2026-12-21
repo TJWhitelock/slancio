@@ -40,6 +40,7 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
+import { getVersion } from './events.ts';
 import { macroBy } from './macroby.ts';
 import { areaOn, needsSetup } from './areas.ts';
 import { plannerBlock } from './setup.ts';
@@ -338,7 +339,18 @@ function pausedFilter(c: Cfg, rec: Day): ((b: Block) => boolean) | null {
 }
 /** Race plans 6a, C: the day before a goal plan's race has no gym session (upper body included), read with the goal as
  *  the day had it. */
-const raceEve = (d: string): boolean => racePhase(exerciseOn(cfg(), d)?.cardio?.goal, d) === 'noLift';
+let eveMemo: { c: Cfg; v: number; days: Map<string, boolean> } | null = null;
+function raceEve(d: string): boolean {
+  const c = cfg(),
+    v = getVersion();
+  if (eveMemo?.c !== c || eveMemo.v !== v) eveMemo = { c, v, days: new Map() };
+  let on = eveMemo.days.get(d);
+  if (on === undefined) {
+    on = racePhase(exerciseOn(c, d)?.cardio?.goal, d) === 'noLift';
+    eveMemo.days.set(d, on);
+  }
+  return on;
+}
 /** plan.ts blocksFor, with the day's own plan. */
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
