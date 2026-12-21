@@ -81,7 +81,7 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
     meal = v.meal ?? b.meal,
     ps = pageSizes(d, meal),
     many = b.portions.length > 1;
-  const [i, setI] = useState(() => (v.pct !== undefined ? nearestIndex(ps, v.pct) : ps.at)),
+  const [i, setI] = useState(() => (v.pct !== undefined && !ps.over ? nearestIndex(ps, v.pct) : ps.at)),
     [portions, setPortions] = useState<1 | 2 | 4>(() => (many && v.portions ? v.portions : 1));
   const at = Math.min(i, ps.list.length - 1),
     size = ps.list[at];
@@ -190,6 +190,7 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
           type="button"
           className="btn"
           aria-haspopup="dialog"
+          disabled={ps.over}
           onClick={() => openSheet({ k: 'addRecipe', code: d.code, meal, pct: size.pct, portions })}
         >
           {RECIPE_WORDS.add}

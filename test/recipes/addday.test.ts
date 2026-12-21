@@ -315,6 +315,29 @@ describe('the recipe page', () => {
     expect(ps.list[0]?.pct).toBe(75);
     expect(ps.list[ps.at]?.pct).toBe(want?.size.pct);
   });
+  it('every size over your share (Less salt tightened): the smallest, one line, never over 2 g salt, no Add', () => {
+    her((c) => {
+      c.settings.foodPrefs = { lessSalt: true };
+    });
+    const r = recipe('t-usalt-01');
+    // Lunch's share of 5 g is 1.5 g; every size of this one is over it.
+    expect(pickSize({ ...r.sizes, evaluated: [] }, { by: 'none' }, { saltCg: 150, satFatDg: null })).toBeNull();
+    // A size over the hard 2.00 g limit is never stepped to (the import refuses one; this is a made-up copy).
+    const last = r.sizes.stepper[r.sizes.stepper.length - 1];
+    if (!last) throw new Error('no size');
+    const salty: RecipeData = {
+      ...r,
+      sizes: { ...r.sizes, stepper: [...r.sizes.stepper, { ...last, pct: last.pct + 20, salt_most_cg: 230 }] },
+    };
+    const ps = pageSizes(salty, 'lunch');
+    expect(ps.over).toBe(true);
+    expect(ps.at).toBe(0);
+    expect(ps.list.map((s) => s.pct)).toEqual(r.sizes.stepper.map((s) => s.pct));
+    for (const s of ps.list) expect(s.salt_most_cg).toBeLessThanOrEqual(200);
+    expect(ps.line(0)).toEqual({ t: 'Takes salt over your share for this meal.', sized: false });
+    // Within the caps, nothing changes.
+    expect(pageSizes(recipe('t-basic-01'), 'dinner').over).toBe(false);
+  });
   it('the line under the title, the figures for one portion, the allergens and “Check labels”', () => {
     her();
     const r = recipe('t-basic-01');

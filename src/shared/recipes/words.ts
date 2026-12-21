@@ -107,6 +107,13 @@ export function sizeFigure(size: Size, by: MealAim['by']): string {
 const aimFigure = (aim: MealAim): string =>
   aim.by === 'kcal' ? `${aim.value} kcal` : aim.by === 'protein' ? `${grams(aim.value)} g protein` : '';
 
+/** "salt over your share for this meal" (or saturated fat's). */
+const overShare = (what: 'salt' | 'satfat'): string =>
+  `${what === 'salt' ? 'salt' : 'saturated fat'} over your share for this meal`;
+/** The line under a recipe's figures when every size is over your share (opened from a meal after a switch tightened
+ *  it): the smallest is shown, and can't be added. */
+export const overShareLine = (what: 'salt' | 'satfat'): string => `Takes ${overShare(what)}.`;
+
 /**
  * The line under a recipe's figures saying why this size: sized for the meal, as close as the recipe goes (and what
  * stops it), kept at the kitchen's protein floor, made as written, or as written for one when there is no aim.
@@ -119,9 +126,8 @@ export function reasonLine(reason: SizeReason, meal: Meal, aim: MealAim, size: S
   if (reason === 'sized') return `Sized for your ${m}`;
   if (reason === 'closest') return closest;
   if (reason === 'up:salt') return `${closest} A bigger portion would take salt over 2 g.`;
-  if (reason === 'up:salt-share') return `${closest} A bigger portion would take salt over your share for this meal.`;
-  if (reason === 'up:satfat-share')
-    return `${closest} A bigger portion would take saturated fat over your share for this meal.`;
+  if (reason === 'up:salt-share') return `${closest} A bigger portion would take ${overShare('salt')}.`;
+  if (reason === 'up:satfat-share') return `${closest} A bigger portion would take ${overShare('satfat')}.`;
   if (reason.startsWith('up:')) return `Largest size: ${sizeFigure(size, aim.by)}.`;
   if (reason === 'down:protein' && floorG !== null) return `Kept at ${grams(floorG)} g protein.`;
   return `Smallest size: ${sizeFigure(size, aim.by)}.`;

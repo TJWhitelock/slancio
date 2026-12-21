@@ -71,6 +71,8 @@ describe('reason lines, word for word', () => {
     expect(words.SWITCH_WORDS.lowerSatFat.detail).toContain('7% of your energy instead of 10%');
     expect(words.SWITCH_WORDS.lessSalt.detail).toContain('5 g a day instead of 6 g');
     expect(words.SWITCH_WORDS.moderateProtein.detail).toContain('0.8 g per kg');
+    expect(words.overShareLine('salt')).toBe('Takes salt over your share for this meal.');
+    expect(words.overShareLine('satfat')).toBe('Takes saturated fat over your share for this meal.');
     expect([words.FILTER_WORDS.microwaveOnly, words.FILTER_WORDS.noCook]).toEqual(['Microwave only', 'No-cook']);
     expect([words.FILTER_WORDS.freezes, words.FILTER_WORDS.packedLunch]).toEqual(['Freezes', 'Packed lunch']);
   });

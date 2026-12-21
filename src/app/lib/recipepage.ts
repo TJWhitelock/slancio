@@ -2,8 +2,9 @@
 // /api/recipes/<code>), or the copy this phone kept when it was added to a day (recipestore.ts), so an added recipe
 // opens offline. Its size is picked for your portion of the meal with the same rules as the list (shared/recipes/
 // rules.ts: the meal's aim, the salt and saturated-fat caps, the moderate share with the sizes that have no protein
-// floor), and Smaller | Larger step through the sizes within the caps. The figures are always for one portion; Portions
-// 2 and 4 only change the amounts to cook. Nothing here reads or changes a day.
+// floor), and Smaller | Larger step through the sizes within the caps (when none is, from the smallest, never over
+// 2 g salt, and it can't be added). The figures are always for one portion; Portions 2 and 4 only change the amounts
+// to cook. Nothing here reads or changes a day.
 import { ALLERGEN_NAME, type Allergen } from '../../shared/model/prefs.ts';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { amountsOf, render } from '../../shared/recipes/render.ts';
@@ -14,6 +15,7 @@ import {
   pickModerate,
   pickSize,
   type MealAim,
+  SALT_SIZE_MAX_CG,
   type SizeReason,
   saltCapCg,
   satFatCapDg,
@@ -29,7 +31,14 @@ import {
   type Size,
   type Sizes,
 } from '../../shared/recipes/types.ts';
-import { LINE_MODERATE, LINE_OVERNIGHT, MEAL_WORDS, RECIPE_WORDS, reasonLine } from '../../shared/recipes/words.ts';
+import {
+  LINE_MODERATE,
+  LINE_OVERNIGHT,
+  MEAL_WORDS,
+  overShareLine,
+  RECIPE_WORDS,
+  reasonLine,
+} from '../../shared/recipes/words.ts';
 import { cfg } from './docs.ts';
 import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
 import { aimNow, caloriesOn } from './recipes.ts';
@@ -156,6 +165,9 @@ export interface PageSizes {
   aim: MealAim;
   meal: Meal;
   floorG: number | null;
+  /** Every size is over your salt or saturated-fat share for this meal (a switch tightened after it was picked): the
+   *  smallest is shown with a line saying so, the sizes stop at the 2.00 g salt limit, and it can't be added. */
+  over: boolean;
   /** The line under the figures for size i: why the picked one, or which end of the sizes it is; null for others. */
   line: (i: number) => { t: string; sized: boolean } | null;
 }
@@ -180,10 +192,10 @@ export function pageSizes(d: RecipeData, meal: Meal): PageSizes {
   } catch {
     picked = pickSize(full, { by: 'none' }, caps);
   }
-  const list = picked ? full.stepper.filter((s) => fits(s, caps) === 'yes') : full.stepper;
-  const at = picked
-    ? Math.max(0, list.indexOf(picked.size))
-    : Math.max(0, Math.min(list.length - 1, full.authored_index));
+  const list = picked
+    ? full.stepper.filter((s) => fits(s, caps) === 'yes')
+    : full.stepper.filter((s) => s.salt_most_cg <= SALT_SIZE_MAX_CG);
+  const at = picked ? Math.max(0, list.indexOf(picked.size)) : 0;
   const lineFor = (r: SizeReason, size: Size): { t: string; sized: boolean } => ({
     t: reasonLine(r, meal, aim, size, full.floor_g),
     sized: r === 'sized' || r === 'fixed',
@@ -191,7 +203,8 @@ export function pageSizes(d: RecipeData, meal: Meal): PageSizes {
   const line = (i: number): { t: string; sized: boolean } | null => {
     const size = list[i];
     if (!size) return null;
-    if (picked && i === at) {
+    if (!picked) return { t: overShareLine(fits(size, caps) === 'satfat' ? 'satfat' : 'salt'), sized: false };
+    if (i === at) {
       if (moderate !== null && overModerateShare({ ...picked, index: i }, moderate))
         return { t: LINE_MODERATE, sized: false };
       return lineFor(picked.reason, size);
@@ -202,7 +215,7 @@ export function pageSizes(d: RecipeData, meal: Meal): PageSizes {
     if (i === 0) return lineFor(full.limits.down === 'protein' ? 'down:protein' : 'down:min', size);
     return null;
   };
-  return { list, at, aim, meal, floorG: full.floor_g, line };
+  return { list, at, aim, meal, floorG: full.floor_g, over: !picked, line };
 }
 /** The index in `ps.list` nearest factor `pct` (the size kept with an added recipe, or the list's pick). */
 export function nearestIndex(ps: PageSizes, pct: number): number {
