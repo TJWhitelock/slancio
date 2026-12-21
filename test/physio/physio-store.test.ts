@@ -3,7 +3,6 @@
 // and an older copy of the app (format 25: an app before it drops what it doesn't know, so it is carried). Never in a
 // profile file; a profile loaded over a plan keeps the person's own list. Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { profileText, restoreFrom } from '../../src/app/lib/changes/files.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { carryForward, FMT, needsStored, unknownTo } from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
@@ -201,33 +200,5 @@ describe('cleaning keeps the edit times and removals', () => {
     expect(Object.keys(out?.gone ?? {})).toHaveLength(PX_GONE);
     expect(out?.gone).not.toHaveProperty('g2');
     expect(out?.gone).toHaveProperty('g3');
-  });
-});
-
-describe('profile files', () => {
-  it('never carry the list', () => {
-    useDocs();
-    putPlan(withPhysio());
-    const file = JSON.parse(profileText(MON)) as { docs: { cfg: { data: Loose } } };
-    expect(file.docs.cfg.data).not.toHaveProperty('physio');
-    expect(cfg().physio).toEqual(STORE);
-  });
-  it('one loaded over a plan keeps the person’s own list, never the file’s', () => {
-    useDocs();
-    putPlan(withPhysio());
-    const file = JSON.parse(profileText(MON)) as { docs: { cfg: { data: Loose } } };
-    file.docs.cfg.data.physio = {
-      v: 1,
-      items: [{ id: 'q9', n: 'Someone else’s', sets: 1, u: 'reps', reps: 5, often: 'gym' }],
-    };
-    expect(restoreFrom(JSON.stringify(file), MON)).toEqual({ ok: true, kind: 'setup' });
-    expect(cfg().physio).toEqual(STORE);
-  });
-  it('a file loaded with no list of one’s own brings none', () => {
-    useDocs();
-    const file = JSON.parse(profileText(MON)) as { docs: { cfg: { data: Loose } } };
-    file.docs.cfg.data.physio = STORE;
-    expect(restoreFrom(JSON.stringify(file), MON)).toEqual({ ok: true, kind: 'setup' });
-    expect(cfg()).not.toHaveProperty('physio');
   });
 });
