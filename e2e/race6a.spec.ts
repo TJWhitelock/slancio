@@ -318,6 +318,66 @@ test('the plan ends: the old split offered back first, then three equal choices'
   await page.context().close();
 });
 
+test('Stop training for this asks Back to Push, pull, legs? first; Switch back puts the split back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const g = goalFrom(2, { gym: { n: 2, was: { id: 'ppl3', weekdays: [1, 3, 5] } } }),
+    page = await open(
+      browser,
+      baseURL,
+      'racestopback@example.com',
+      plan({ split: 'fb2', weekdays: [1, 4], from: g.start, goal: g }),
+      lastWeek(10, 8),
+    );
+  await cardioPage(page);
+  await app(page).getByRole('button', { name: 'Stop training for this' }).tap();
+  const ask = app(page).locator('section.coachcard', { hasText: 'Back to Push, pull, legs?' });
+  await expect(ask).toContainText('Monday, Wednesday and Friday, as before the plan.');
+  await expect(ask.getByRole('button')).toHaveText(['Switch back', 'Keep full body']);
+  await expect(ask.getByRole('heading', { name: 'Back to Push, pull, legs?' })).toBeFocused();
+  await big(ask);
+  await settle(page);
+  await ask.screenshot({ path: `${SHOTS}/16-stop-split-back.png` });
+  await ask.getByRole('button', { name: 'Switch back' }).tap();
+  await expect(toast(page)).toContainText('Plan stopped: your own week');
+  await expect(app(page).locator('.cphero .over')).toContainText('Your own week');
+  await page.context().close();
+});
+
+test('Settings › Workouts: a leg exercise added near the race asks Add after the race · Add now too', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const t = lastWeek(9, 8),
+    start = addD(wkStart(iso(t)), -7 * 16),
+    g: Goal = { dist: 'marathon', date: addD(iso(t), 15), days: [2, 4, 6], longDay: 6, from: 120, start },
+    page = await open(
+      browser,
+      baseURL,
+      'raceworkoutsleg@example.com',
+      plan({ split: 'ppl3', weekdays: [1, 3, 5], from: start, goal: g }),
+      t,
+    );
+  await page.goto('/#exercise/workouts');
+  await expect(app(page).locator('.navbar h1')).toHaveText('Workouts');
+  await app(page).getByRole('button', { name: 'Add an exercise' }).tap();
+  await sheet(page).getByLabel('Name').fill('Back squat');
+  await sheet(page).getByRole('button', { name: 'Save' }).tap();
+  const s = sheet(page);
+  await expect(s.locator('.shead h2')).toHaveText('Back squat');
+  await expect(s).toContainText(/Your race is on \w+day \d+ \w+\. “Add after the race” puts it in your workouts from/);
+  await expect(s.getByRole('button', { name: /^Add / })).toHaveText(['Add after the race', 'Add now']);
+  await settle(page);
+  await s.screenshot({ path: `${SHOTS}/17-settings-add-leg.png` });
+  await s.getByRole('button', { name: 'Add now' }).tap();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(app(page)).toContainText('Back squat');
+  await page.context().close();
+});
+
 test('a key run on a gym day: the line on its sheet, never on Today', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   // Saturday: the long run, and a gym session.
@@ -424,6 +484,36 @@ test('at 320px in dark with large text: the gym days, the clash card and the lig
   await expect(gym.getByRole('radio')).toHaveCount(4);
   await large();
   await fits('goal sheet');
+  // No word of the sheet's title split over two lines (main's sheet-title rule), with the type larger and with the
+  // phone's text size at 200%.
+  const titleWhole = async (k: string): Promise<void> => {
+    const split = await page.evaluate(() => {
+      const t = document.querySelector('#sheet-title')?.firstChild;
+      if (t?.nodeType !== 3) return ['no title'];
+      const out: string[] = [];
+      let at = 0;
+      for (const w of (t.textContent ?? '').split(' ')) {
+        const r = document.createRange();
+        r.setStart(t, at);
+        r.setEnd(t, at + w.length);
+        if (r.getClientRects().length > 1) out.push(w);
+        at += w.length + 1;
+      }
+      return out;
+    });
+    expect.soft(split, `${k}: words split over two lines`).toEqual([]);
+  };
+  await expect(sheet(page).locator('#sheet-title')).toHaveText('Train for something');
+  await titleWhole('larger type');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await titleWhole('text size 200%');
+  await settle(page);
+  await page.screenshot({ path: `${SHOTS}/18-dark-320-goal-title.png` });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
   await big(gym);
   await gym.scrollIntoViewIfNeeded();
   await settle(page);
