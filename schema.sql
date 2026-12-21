@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS recipes (
   summary   TEXT NOT NULL,
   body      TEXT NOT NULL,
   sizes     TEXT NOT NULL,
+  sizes_nofloor TEXT,
   PRIMARY KEY (import_id, code)
 );
 CREATE INDEX IF NOT EXISTS recipes_meal ON recipes (import_id, meal);

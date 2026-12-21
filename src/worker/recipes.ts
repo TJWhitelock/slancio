@@ -9,7 +9,8 @@
 //        fat, a name to look for, and the filters. Each recipe gets the size nearest the aim within the caps (the
 //        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
 //        matched, and how many diet, allergies, the caps and the filters left out.
-//   GET  /api/recipes/<code>   the recipe page's body and its sizes, with the import id.
+//        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
+//   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
 // Every query binds its values, and the name search escapes LIKE's wildcards.
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
@@ -268,7 +269,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   for (let i = 0; i < codes.length; i += CHUNK) {
     const part = codes.slice(i, i + CHUNK);
     const got = await db
-      .prepare(`SELECT code, sizes FROM recipes WHERE import_id = ? AND code IN (${part.map(() => '?').join(', ')})`)
+      .prepare(
+        `SELECT code, ${s.moderateDg !== null ? 'COALESCE(sizes_nofloor, sizes)' : 'sizes'} AS sizes FROM recipes WHERE import_id = ? AND code IN (${part.map(() => '?').join(', ')})`,
+      )
       .bind(importId, ...part)
       .all<{ code: string; sizes: string }>();
     for (const r of got.results) {
@@ -329,13 +332,14 @@ async function one(db: Db, user: string, code: string): Promise<ApiResult> {
   if (overLimit(user, 'recipes')) return refuse(429, 'too many requests', 'rate limit');
   await ensureRecipeTables(db);
   const r = await db
-    .prepare(`SELECT r.import_id, r.body, r.sizes FROM recipes r ${LIVE} WHERE r.code = ?`)
+    .prepare(`SELECT r.import_id, r.body, r.sizes, r.sizes_nofloor FROM recipes r ${LIVE} WHERE r.code = ?`)
     .bind(code)
-    .first<{ import_id: string; body: string; sizes: string }>();
+    .first<{ import_id: string; body: string; sizes: string; sizes_nofloor: string | null }>();
   const body = r && parse<unknown>(r.body),
-    sizes = r && parse<unknown>(r.sizes);
+    sizes = r && parse<unknown>(r.sizes),
+    sizes_nofloor = r?.sizes_nofloor ? parse<unknown>(r.sizes_nofloor) : null;
   if (!r || !body || !sizes) return refuse(404, 'not found', 'not found');
-  return { res: json(200, { import_id: r.import_id, code, body, sizes }) };
+  return { res: json(200, { import_id: r.import_id, code, body, sizes, sizes_nofloor }) };
 }
 
 export async function handleRecipes(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {

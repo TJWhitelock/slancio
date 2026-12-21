@@ -28,18 +28,21 @@ const byCode = (code: string): ExportEntry => {
   return e;
 };
 const sizesOf = (code: string): Sizes => ({ ...byCode(code).sizes, evaluated: [] });
+/** The sizes Moderate protein ranks with: the protein floor at 0. */
+const nofloorOf = (code: string): Sizes => ({ ...(byCode(code).sizes_nofloor ?? byCode(code).sizes), evaluated: [] });
 
 /** Writes recipes under an import id, as the import does (one row each), with any search-row field changed. */
-function seed(id: string, list: { e: ExportEntry; row?: Partial<RecipeRow> }[], live = false): void {
+function seed(id: string, list: { e: ExportEntry; row?: Partial<RecipeRow>; noFloor?: false }[], live = false): void {
   sqlite
     .prepare("INSERT INTO recipe_imports (id, state, created, n) VALUES (?, 'ready', ?, ?)")
     .run(id, 1, list.length);
   const ins = sqlite.prepare(
-    'INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
-  for (const { e, row } of list) {
+  for (const { e, row, noFloor } of list) {
     const r = { ...e.row, ...row };
-    ins.run(id, r.code, r.meal, r.diet, r.name, JSON.stringify(r), JSON.stringify(e.body), JSON.stringify(e.sizes));
+    const nf = noFloor === false || !e.sizes_nofloor ? null : JSON.stringify(e.sizes_nofloor);
+    ins.run(id, r.code, r.meal, r.diet, r.name, JSON.stringify(r), JSON.stringify(e.body), JSON.stringify(e.sizes), nf);
   }
   if (live) sqlite.prepare('UPDATE recipe_live SET import_id = ? WHERE one = 1').run(id);
 }
@@ -299,21 +302,31 @@ describe('search: what it finds', () => {
       't-rule2-01',
     ]);
   });
-  it('with Moderate protein, hides snacks and ranks nearest the moderate share', async () => {
+  it('with Moderate protein, hides snacks and ranks nearest the moderate share, by the sizes with no protein floor', async () => {
     seed('imp-a', all(), true);
     const o = j(await search({ ...BASIC, aim: { by: 'kcal', value: 500 }, moderateDg: 260 }));
     expect(o.rows.some((r) => r.code === 't-rule2-01')).toBe(false);
     const caps = { saltCg: 200, satFatDg: null };
+    // The salty bowl goes down to 75% only without the floor: with a small share, that is the size picked.
+    const small = j(await search({ ...BASIC, aim: { by: 'kcal', value: 500 }, moderateDg: 100 }));
+    expect(small.rows.find((r) => r.code === 't-salty-01')?.pct).toBe(75);
     const want = rank(
       ENTRIES.filter((e) => e.row.meal !== 'snack').map((e) => ({
         row: e.row,
-        picked: pickModerate(sizesOf(e.code), 260, caps) ?? (null as never),
+        picked: pickModerate(nofloorOf(e.code), 260, caps) ?? (null as never),
       })),
       { by: 'kcal', value: 500 },
       { lowerSatFat: false, lessSalt: false, moderateProtein: true },
       260,
     );
     expect(o.rows.map((r) => [r.code, r.pct])).toEqual(want.map((w) => [w.row.code, w.picked.size.pct]));
+  });
+  it('uses the sizes with the floor only without Moderate protein, and the floored sizes for an import without them', async () => {
+    seed('imp-a', [{ e: byCode('t-salty-01') }], true);
+    expect(j(await search({ ...BASIC, aim: { by: 'kcal', value: 100 } })).rows[0]?.pct).toBe(100);
+    sqlite.exec('DELETE FROM recipes');
+    seed('imp-b', [{ e: byCode('t-salty-01'), noFloor: false }], true);
+    expect(j(await search({ ...BASIC, aim: { by: 'kcal', value: 100 }, moderateDg: 100 })).rows[0]?.pct).toBe(100);
   });
   it(`returns at most ${SEARCH_ROWS} recipes, and how many matched`, async () => {
     const many = Array.from({ length: 64 }, (_, i) => {
@@ -358,6 +371,9 @@ describe('one recipe', () => {
     expect(o.code).toBe('t-salty-01');
     expect(o.body).toEqual(JSON.parse(JSON.stringify(byCode('t-salty-01').body)));
     expect(o.sizes).toEqual(JSON.parse(JSON.stringify(byCode('t-salty-01').sizes)));
+    expect(o.sizes_nofloor).toEqual(JSON.parse(JSON.stringify(byCode('t-salty-01').sizes_nofloor)));
+    seed('imp-b', [{ e: byCode('t-basic-01'), noFloor: false }], true);
+    expect(JSON.parse((await call('/api/recipes/t-basic-01', { jwt: alex })).text).sizes_nofloor).toBeNull();
     expect(r.headers.get('cache-control')).toBe('no-store');
   });
   it('finds nothing that is not live, unknown, or not a code', async () => {

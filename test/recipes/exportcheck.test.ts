@@ -1,7 +1,9 @@
 // The import check (src/shared/recipes/exportcheck.ts) passes a good export and refuses the whole file for any
 // problem. test/recipes/export/made-up-export.json is shaped exactly like the kitchen repo's export: it was written by
 // that repo's tools/export.py (build_entry) from its made-up fixture recipes ("Test bowl...", foods "Food A"...), with
-// stand-in briefs and review records. Its cofid_sha256 is left out (a long hex run would trip the privacy test's key
+// stand-in briefs and review records. Each entry's sizes_nofloor (the sizes with the protein floor at 0, added to the
+// export on 21 Dec) was worked out by that repo's Python scaler at the same tool version as the hash-pinned fixtures
+// (scale.sizes with floor 0, as check.sizes_without_floor does). Its cofid_sha256 is left out (a long hex run would trip the privacy test's key
 // scan); the test adds a made-up one.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,6 +39,8 @@ interface EntryJ {
     allergens: { contains: string[]; labels: string[] };
   };
   sizes: { floor_g: number | null; stepper: SizeJ[] };
+  /** The sizes with the protein floor at 0, for Moderate protein (optional in the export). */
+  sizes_nofloor?: { floor_g: number | null; stepper: SizeJ[] };
 }
 interface DocJ extends Record<string, unknown> {
   count: number;
@@ -85,6 +89,23 @@ describe('a good export', () => {
       't-salty-01',
       't-usalt-01',
     ]);
+  });
+
+  it('has sizes_nofloor (the sizes with the protein floor at 0) on every entry, some going below the floor', () => {
+    for (const e of BASE.recipes) expect(e.sizes_nofloor?.floor_g).toBe(0);
+    const lower = BASE.recipes.filter(
+      (e) => (e.sizes_nofloor?.stepper[0]?.pct ?? 999) < (e.sizes.stepper[0]?.pct ?? 0),
+    );
+    expect(lower.map((e) => e.code)).toEqual(['t-narrow-01', 't-rule2-01', 't-salty-01', 't-usalt-01']);
+  });
+
+  it('still passes without sizes_nofloor (it is optional), and keeps it on each entry when given', () => {
+    const d: DocJ = structuredClone(BASE);
+    for (const e of d.recipes) delete e.sizes_nofloor;
+    const res = checkExport(d);
+    expect(res.ok ? [] : res.problems).toEqual([]);
+    const full = checkExport(BASE);
+    expect(full.ok && full.recipes.find((r) => r.code === 't-salty-01')?.sizes_nofloor?.stepper[0]?.pct).toBe(75);
   });
 
   it('is made up: test foods and test bowls only', () => {
@@ -202,6 +223,39 @@ describe('the whole file is refused for', () => {
       'a step token that names nothing',
       (d) => void (entry(d).body.steps[0] = 'Add {ing:nothing}.'),
       'cannot be scaled',
+    ],
+    [
+      'a sizes_nofloor size whose kcal differs',
+      (d) => void (nth(entry(d, 't-salty-01').sizes_nofloor?.stepper ?? [], 0).kcal += 1),
+      'sizes_nofloor: differ from the TypeScript scaler',
+    ],
+    [
+      'a sizes_nofloor size left out',
+      (d) => void entry(d, 't-salty-01').sizes_nofloor?.stepper.shift(),
+      'sizes_nofloor: differ from the TypeScript scaler',
+    ],
+    [
+      'a sizes_nofloor with a protein floor',
+      (d) => {
+        const nf = entry(d, 't-salty-01').sizes_nofloor;
+        if (nf) nf.floor_g = 30;
+      },
+      'sizes_nofloor.floor_g: must be 0',
+    ],
+    [
+      'a sizes_nofloor size over 2.00 g salt',
+      (d) => void (nth(entry(d, 't-salty-01').sizes_nofloor?.stepper ?? [], -1).salt_most_cg = 201),
+      'over 2.00 g salt',
+    ],
+    [
+      'an unexpected sizes_nofloor field',
+      (d) => void ((entry(d).sizes_nofloor as unknown as Record<string, unknown>).evaluated = []),
+      'sizes_nofloor: unexpected field(s) evaluated',
+    ],
+    [
+      'a sizes_nofloor that is not an object',
+      (d) => void ((entry(d) as unknown as Record<string, unknown>).sizes_nofloor = 'x'),
+      'sizes_nofloor: must be an object',
     ],
     ['a wrong portions line', (d) => void (entry(d).body.portions_line = null), 'portions_line'],
     ['a recipe for two', (d) => void (entry(d).body.serves = 2), 'serves'],

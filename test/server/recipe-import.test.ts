@@ -87,6 +87,23 @@ describe('import', () => {
     expect(await appStatus()).toEqual({ live: true, import_id: r.id });
   });
 
+  it('stores sizes_nofloor with each recipe when the export has it, and NULL when it does not', async () => {
+    const r = await ok();
+    const one = sqlite
+      .prepare('SELECT sizes, sizes_nofloor FROM recipes WHERE import_id = ? AND code = ?')
+      .get(r.id, 't-salty-01') as { sizes: string; sizes_nofloor: string | null };
+    expect(JSON.parse(one.sizes_nofloor ?? 'null').floor_g).toBe(0);
+    expect(JSON.parse(one.sizes_nofloor ?? 'null').stepper[0].pct).toBe(75);
+    expect(JSON.parse(one.sizes).stepper[0].pct).toBe(100);
+    const bare = fresh() as { recipes: Record<string, unknown>[] };
+    for (const e of bare.recipes) delete e.sizes_nofloor;
+    const r2 = await ok(bare);
+    const two = sqlite
+      .prepare('SELECT sizes_nofloor FROM recipes WHERE import_id = ? AND code = ?')
+      .get(r2.id, 't-salty-01') as { sizes_nofloor: string | null };
+    expect(two.sizes_nofloor).toBeNull();
+  });
+
   it('switches all at once: until the UPDATE the app sees only the old import, after it only the new', async () => {
     const first = await ok();
     const seen: string[] = [];
@@ -186,7 +203,7 @@ describe('import', () => {
     const good = await ok();
     sqlite.exec("INSERT INTO recipe_imports (id, state, created, n) VALUES ('i-stopped', 'loading', 1, 7)");
     sqlite.exec(
-      "INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes) VALUES ('i-stopped', 'x', 'lunch', 'meat', 'x', '{}', '{}', '{}')",
+      "INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor) VALUES ('i-stopped', 'x', 'lunch', 'meat', 'x', '{}', '{}', '{}', NULL)",
     );
     const c = await ok();
     expect(imports()).toEqual([good.id, c.id]);

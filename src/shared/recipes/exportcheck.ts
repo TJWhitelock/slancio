@@ -7,7 +7,9 @@
 //  * none of the banned foods (grapefruit, cranberry juice, kelp, sea moss, liquorice, potassium salt substitutes);
 //  * no size over 2.00 g salt;
 //  * every size worked out again by the TypeScript scaler equals the exported one (the Python scaler's), and so do
-//    the nutrition, the measures and the limits; every size renders for every portion with no token left.
+//    the nutrition, the measures and the limits; every size renders for every portion with no token left;
+//  * sizes_nofloor, when an entry has it (the sizes with the protein floor at 0, for Moderate protein): the same shape,
+//    floor_g 0, no size over 2.00 g salt, and every size equal to the TypeScript scaler's with the floor at 0.
 
 import { ALLERGENS } from '../model/prefs.ts';
 import { cleanId } from '../model/validate.ts';
@@ -137,6 +139,8 @@ export interface ExportEntry {
   row: RecipeRow;
   body: Obj & RecipeV2;
   sizes: Omit<Sizes, 'evaluated'>;
+  /** The sizes with the protein floor at 0 (Moderate protein ranks with these), when the export has them. */
+  sizes_nofloor?: Omit<Sizes, 'evaluated'>;
 }
 export type ExportCheck = { ok: true; recipes: ExportEntry[] } | { ok: false; problems: string[] };
 
@@ -363,9 +367,11 @@ function checkBody(P: Problems, where: string, b: unknown): b is Obj & RecipeV2 
 
 const SIZE_FIELDS = ['pct', 'authored', 'kcal', 'protein', 'salt_most_cg', 'amounts', 'nutrition'];
 
-function checkSizesShape(P: Problems, where: string, s: unknown): s is ExportEntry['sizes'] {
+function checkSizesShape(P: Problems, where: string, s: unknown, noFloor = false): s is ExportEntry['sizes'] {
   if (!P.fields(where, s, ['floor_g', 'scale', 'stepper', 'authored_index', 'limits'])) return false;
-  P.num(`${where}.floor_g`, s.floor_g, 0, 100, true);
+  if (noFloor) {
+    if (s.floor_g !== 0) P.add(`${where}.floor_g`, 'must be 0');
+  } else P.num(`${where}.floor_g`, s.floor_g, 0, 100, true);
   if (!Array.isArray(s.stepper) || s.stepper.length < 1 || s.stepper.length > 16) {
     P.add(`${where}.stepper`, 'must be 1 to 16 sizes');
     return false;
@@ -421,11 +427,13 @@ export function checkExport(doc: unknown): ExportCheck {
   const codes = new Set<string>();
   recipes.forEach((e, i) => {
     const where = `recipes[${i}]`;
-    if (!P.fields(where, e, ['code', 'row', 'body', 'sizes'])) return;
+    if (!P.fields(where, e, ['code', 'row', 'body', 'sizes'], ['sizes_nofloor'])) return;
     const rowOk = checkRow(P, `${where}.row`, e.row);
     const bodyOk = checkBody(P, `${where}.body`, e.body);
     const sizesOk = checkSizesShape(P, `${where}.sizes`, e.sizes);
-    if (!rowOk || !bodyOk || !sizesOk) return;
+    const nf = Object.hasOwn(e, 'sizes_nofloor');
+    const nofloorOk = !nf || checkSizesShape(P, `${where}.sizes_nofloor`, e.sizes_nofloor, true);
+    if (!rowOk || !bodyOk || !sizesOk || !nofloorOk) return;
     const row = e.row as RecipeRow,
       body = e.body as Obj & RecipeV2,
       sz = e.sizes as ExportEntry['sizes'];
@@ -443,9 +451,38 @@ export function checkExport(doc: unknown): ExportCheck {
     if (row.overnight !== Object.hasOwn(body, 'overnight')) P.add(`${where}.row.overnight`, 'must match the body');
     if (row.protein_floor_g !== sz.floor_g) P.add(`${where}.row.protein_floor_g`, 'must be the sizes floor');
     recompute(P, where, row, body, sz);
+    if (nf) recomputeNoFloor(P, where, body, e.sizes_nofloor as ExportEntry['sizes']);
   });
   if (P.list.length) return { ok: false, problems: P.list };
   return { ok: true, recipes: recipes as ExportEntry[] };
+}
+
+/** sizes_nofloor worked out again with the floor at 0: it must equal the export exactly, and every size renders for
+ *  each portion with its shares adding up (the kitchen repo's export checks the same before writing it). */
+function recomputeNoFloor(P: Problems, where: string, body: Obj & RecipeV2, nf: ExportEntry['sizes']): void {
+  try {
+    const p = new Parsed(body);
+    if (p.errors.length) return;
+    const foods = body.ingredients.map((i) => i.food as Food);
+    const { evaluated: _evaluated, ...mine } = scaleSizes(p, nutritionFor(foods), 0);
+    if (!sameJson(mine, nf)) {
+      const at = mine.stepper.findIndex((s, i) => !sameJson(s, nf.stepper[i]));
+      P.add(
+        `${where}.sizes_nofloor`,
+        `differ from the TypeScript scaler${at >= 0 ? ` (first at size ${at + 1})` : ''}`,
+      );
+      return;
+    }
+    const portions = Array.isArray(body.portions) ? body.portions : [1];
+    for (const s of mine.stepper)
+      for (const n of portions) {
+        render(p, amountsOf(s), s.pct, n);
+        for (const e of shareProblems(p, amountsOf(s), n))
+          P.add(`${where}.sizes_nofloor`, `size ${s.pct} for ${n}: ${e}`);
+      }
+  } catch (e) {
+    P.add(`${where}.sizes_nofloor`, `cannot be scaled: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 /** Work every size out again with the TypeScript scaler: it must equal the export exactly. */

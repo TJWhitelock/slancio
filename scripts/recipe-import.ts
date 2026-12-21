@@ -59,7 +59,8 @@ function sqlValue(v: string | number | null): string {
 }
 const list = (vs: readonly string[]): string => vs.map(sqlText).join(', ');
 
-/** The one statement that writes a recipe: its search row, page and sizes as JSON, and the columns searched on. */
+/** The one statement that writes a recipe: its search row, page and sizes (and the sizes with no protein floor, when
+ *  the export has them) as JSON, and the columns searched on. */
 export function recipeStatement(id: string, e: ExportEntry): string {
   const r = e.row;
   const values = [
@@ -71,8 +72,9 @@ export function recipeStatement(id: string, e: ExportEntry): string {
     JSON.stringify(r),
     JSON.stringify(e.body),
     JSON.stringify(e.sizes),
+    e.sizes_nofloor ? JSON.stringify(e.sizes_nofloor) : null,
   ];
-  const sql = `INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes) VALUES (${values.map(sqlValue).join(', ')})`;
+  const sql = `INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor) VALUES (${values.map(sqlValue).join(', ')})`;
   const bytes = Buffer.byteLength(sql);
   if (bytes > STATEMENT_MAX_BYTES)
     throw new ImportError(`${e.code}: its statement is ${bytes} bytes, over D1's 100 KB (${STATEMENT_MAX_BYTES})`);

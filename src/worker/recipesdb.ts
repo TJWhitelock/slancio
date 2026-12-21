@@ -5,7 +5,8 @@
 //  * recipe_live: a single row naming the live import (NULL until the first). The import makes a new import live with
 //    one UPDATE of it, so the app sees either all of the old recipes or all of the new, never a mix.
 //  * recipes: one row per recipe per import: the search row (summary), the recipe page (body) and its sizes, as JSON
-//    checked by the import (src/shared/recipes/exportcheck.ts), with the columns the search narrows on.
+//    checked by the import (src/shared/recipes/exportcheck.ts), with the columns the search narrows on. sizes_nofloor
+//    (NULL when the export has none) is the sizes with the protein floor at 0, which Moderate protein ranks with.
 // The import keeps the last two imports, so --switch-back can go back one.
 //
 // This file imports nothing but types: the release package runs it on the deploy machine with Node alone.
@@ -32,6 +33,7 @@ export const RECIPE_TABLES: readonly string[] = [
     summary   TEXT NOT NULL,
     body      TEXT NOT NULL,
     sizes     TEXT NOT NULL,
+    sizes_nofloor TEXT,
     PRIMARY KEY (import_id, code)
   )`,
   'CREATE INDEX IF NOT EXISTS recipes_meal ON recipes (import_id, meal)',
