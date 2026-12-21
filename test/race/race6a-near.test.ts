@@ -4,6 +4,7 @@
 // the race asks Add after the race · Add now, and "after the race" waits until then. Dated: read with the goal as the
 // day had it. Made-up data only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blocksFor, weekStats } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { raceAsk, raceToAsk } from '../../src/app/lib/exercise.ts';
@@ -36,6 +37,9 @@ describe('the phases by distance', () => {
     expect(racePhase(g, '2026-05-04')).toBe('eased');
     expect(racePhase(g, '2026-05-15')).toBe('eased');
     expect(racePhase(g, '2026-05-16')).toBe('noLegs');
+    expect(racePhase(g, '2026-05-22')).toBe('noLegs');
+    // The day before the race: no lifting at all.
+    expect(racePhase(g, '2026-05-23')).toBe('noLift');
     expect(racePhase(g, '2026-05-24')).toBe('noLegs');
     expect(racePhase(g, '2026-05-25')).toBe('afterHold');
     expect(racePhase(g, '2026-06-07')).toBe('afterHold');
@@ -56,12 +60,18 @@ describe('the phases by distance', () => {
 });
 
 /** A person on Push, pull, legs with a marathon `days` from today (today is a Wednesday). */
-function near(days: number, later: string[] = []): string {
+function near(days: number, later: string[] = [], gym: number[] = [1, 3, 4]): string {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-05-13T10:00:00'));
   const t = today();
   let legs = '';
   setDocs({}, (c) => {
+    // The planner's gym blocks on `gym` (the split's days by default).
+    for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+      c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
+      if (gym.includes(d))
+        c.schedule[d] = [...(c.schedule[d] ?? []), { id: `g${d}`, s: '18:00', e: '19:00', label: 'Gym', kind: 'gym' }];
+    }
     let x = ok(chooseSplit(c, { id: 'ppl3', weekdays: [1, 3, 4], level: 'some' }, addD(t, -60)));
     const g: Goal = {
       dist: 'marathon',
@@ -100,6 +110,26 @@ describe('leg lifts near the race', () => {
       first = cfg().workouts[legs0]?.items.find((e) => isLegLift(e.id))?.id ?? '';
     const legs = near(30, [`${legs0}:${first}`]);
     expect(exFor(legs, today()).some((e) => e.id === first)).toBe(false);
+  });
+});
+
+describe('the day before the race: no gym session', () => {
+  it('its gym block is left off (upper body too), the days round it keep theirs, and the week counts one fewer', () => {
+    // Race on Thursday 14 May: Wednesday is the day before.
+    near(1);
+    const gymOn = (d: string) => blocksFor(d).base.some((b) => b.kind === 'gym');
+    expect(gymOn(today())).toBe(false);
+    expect(gymOn(addD(today(), -2))).toBe(true);
+    expect(gymOn(addD(today(), 1))).toBe(true);
+    expect(weekStats(today()).liftTarget).toBe(2);
+    // Read with the goal as the day had it: the same Wednesday with the race further off keeps its session.
+    near(10);
+    expect(gymOn(today())).toBe(true);
+  });
+  it('the one-session floor never puts a session on that day', () => {
+    near(1, [], [3]);
+    expect(blocksFor(today()).base.some((b) => b.kind === 'gym')).toBe(false);
+    expect(weekStats(today()).liftTarget).toBe(0);
   });
 });
 

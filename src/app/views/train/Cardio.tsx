@@ -65,6 +65,7 @@ import {
   ladderSteps,
   lastLegsDay,
   lighterStep,
+  legsOut,
   racePhase,
 } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
@@ -326,7 +327,7 @@ function GoalPlanPage({
       g,
       legsDays(exercisePlan().plan).map((l) => l.day),
     ),
-    lastLegs = (phase === 'eased' || phase === 'noLegs') && legsAt && legsAt >= t ? legsAt : null,
+    lastLegs = (phase === 'eased' || legsOut(phase)) && legsAt && legsAt >= t ? legsAt : null,
     // D2 (mockup 5): the heavy-week ladder, one step at a time, never below 2 runs and 1 gym session.
     gymDays = exercisePlan().plan?.split?.weekdays.length ?? 0,
     steps = ladderSteps(g, t, { split: gymDays > 0, days: gymDays }),

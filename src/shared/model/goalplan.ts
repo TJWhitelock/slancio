@@ -425,15 +425,19 @@ export const LEGS_OUT: Readonly<Record<GoalDist, number>> = { '5k': 3, '10k': 3,
 /** C: after race day, weight go-ups for the legs and new exercises wait this many days. */
 export const AFTER_HOLD = 14;
 /** C: where a day stands against the race: `eased` (the last three weeks, leg lifts at half the sets), `noLegs` (after
- *  the last leg session's day, leg lifts left out), `afterHold` (two weeks after the race: leg go-ups and new exercises
+ *  the last leg session's day, leg lifts left out), `noLift` (the day before the race: no gym session), `afterHold` (two weeks after the race: leg go-ups and new exercises
  *  wait); null otherwise. Read with the goal as the day had it (exerciseOn), so a day gone by never changes. */
-export type RacePhase = 'eased' | 'noLegs' | 'afterHold';
+export type RacePhase = 'eased' | 'noLegs' | 'noLift' | 'afterHold';
 export function racePhase(g: Goal | undefined | null, d: string): RacePhase | null {
   if (!g?.date) return null;
   if (d > g.date) return d <= addD(g.date, AFTER_HOLD) ? 'afterHold' : null;
+  // The day before the race: no gym session at all, upper body included (`noLift`, leg lifts out as in noLegs).
+  if (d === addD(g.date, -1)) return 'noLift';
   if (d > addD(g.date, -LEGS_OUT[g.dist])) return 'noLegs';
   return nearRace(g, d) ? 'eased' : null;
 }
+/** C: whether leg lifts are left out on a day (after the last leg session's day, the day before the race included). */
+export const legsOut = (p: RacePhase | null): boolean => p === 'noLegs' || p === 'noLift';
 /** C: the last leg session before the race: the latest of the split's legs weekdays at least LEGS_OUT days before race
  *  day; null with no date or no legs days. */
 export function lastLegsDay(g: Goal | undefined | null, legsWeekdays: readonly number[]): string | null {

@@ -86,7 +86,7 @@ import { isWorkBlock, readWork, workBlocks } from '../../shared/model/work.ts';
 import { DEFAULT_WINDOWS, mealKey, placeMeals, windowsFor } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { lighterStep } from '../../shared/model/goalplan.ts';
+import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
 import { cardioPlannedOn } from './exercise.ts';
 import type { Target, WeekDay } from './week.ts';
@@ -336,6 +336,9 @@ function pausedFilter(c: Cfg, rec: Day): ((b: Block) => boolean) | null {
   return (b) =>
     b.kind === 'study' && !rec.t?.[b.id] && paused.includes(plans.some((p) => p.id === b.p) ? (b.p ?? '') : first);
 }
+/** Race plans 6a, C: the day before a goal plan's race has no gym session (upper body included), read with the goal as
+ *  the day had it. */
+const raceEve = (d: string): boolean => racePhase(exerciseOn(cfg(), d)?.cardio?.goal, d) === 'noLift';
 /** plan.ts blocksFor, with the day's own plan. */
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
@@ -347,9 +350,11 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     template = c.schedule[dow(d)] ?? [],
     at = rec.at,
     exam = examDayFilter(d, c, rec),
-    off = pausedFilter(c, rec);
+    off = pausedFilter(c, rec),
+    // The day before the race: its gym session is left off, unless it was done.
+    eve = raceEve(d) && !rec.gym?.done;
   const base = (work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template)
-    .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b) && !off?.(b))
+    .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b) && !off?.(b) && !(eve && b.kind === 'gym'))
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))
     .sort((a, b) => (a.s || '').localeCompare(b.s || ''));
@@ -689,7 +694,7 @@ function availIn(ws: string): number {
   let n = 0;
   for (let i = 0; i < 7; i++) {
     const x = addD(ws, i);
-    if (!readDay(x).off && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
+    if (!readDay(x).off && !raceEve(x) && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
   }
   return n;
 }
@@ -754,7 +759,8 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     if (rec.off) off++;
     else {
       if (!exam || x <= exam) openToExam++;
-      if ((planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
+      // The day before a race has no gym session (race plans 6a, C): the week's one-session floor never lands there.
+      if (!raceEve(x) && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
     }
     // Counting up to a day (weekScore's `now`): later days' logs left out.
     if (upTo && x > upTo) continue;

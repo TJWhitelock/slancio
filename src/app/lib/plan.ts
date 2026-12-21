@@ -25,7 +25,7 @@ import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
 import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { LEG_PATTERNS, lighterStep, nearRace, racePhase, waitsForRace } from '../../shared/model/goalplan.ts';
+import { LEG_PATTERNS, legsOut, lighterStep, nearRace, racePhase, waitsForRace } from '../../shared/model/goalplan.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
@@ -396,7 +396,7 @@ export const isMainLift = (id: string): boolean => MAIN.has(EXERCISES[id as keyo
 /** Race plans 6a, C: whether a day's workout leaves leg lifts out for the race (for the line on Next up). */
 export function legsLeftOut(key: string, d: string): boolean {
   const goal = exerciseOn(cfg(), d)?.cardio?.goal;
-  return racePhase(goal, d) === 'noLegs' && (cfg().workouts[key]?.items ?? []).some((e) => isLegLift(e.id));
+  return legsOut(racePhase(goal, d)) && (cfg().workouts[key]?.items ?? []).some((e) => isLegLift(e.id));
 }
 export function exFor(key: string, d: string): Exercise[] {
   const w = cfg().workouts[key];
@@ -415,7 +415,7 @@ export function exFor(key: string, d: string): Exercise[] {
     race = nearRace(goal, d),
     // Race plans 6a, C: after the last leg session's day (3, 6 or 9 days out by distance), leg lifts are left out until
     // after the race; a leg exercise added "after the race" waits until then.
-    noLegs = racePhase(goal, d) === 'noLegs',
+    noLegs = legsOut(racePhase(goal, d)),
     // D2: a week made lighter: accessories out and main lifts at 2 sets (from step 1).
     lighter = lighterStep(goal, d) >= 1,
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
