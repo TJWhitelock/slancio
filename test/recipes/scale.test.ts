@@ -14,7 +14,7 @@ import { rhu, Unit, UnitError } from '../../src/shared/recipes/units.ts';
 const FIX = join(import.meta.dirname, 'fixtures');
 const read = (p: string) => readFileSync(join(FIX, p), 'utf8');
 
-// The fixtures as copied from the kitchen repo's tools/fixtures/ (commit 564c714, 20 Dec 2026), pinned by sha256 in
+// The fixtures as copied from the kitchen repo's tools/fixtures/ (main at 951df60, tool version 13, 21 Dec 2026), pinned by sha256 in
 // scripts/recipe-fixtures.sha256 (kept out of test/ so the privacy test's key scan stays strict). When the Python scaler
 // changes there, copy the folder again and rewrite that file in the same commit, so the two never drift:
 //   cd test/recipes/fixtures && find . -type f | sed 's|^./||' | sort | xargs sha256sum > ../../../scripts/recipe-fixtures.sha256
@@ -57,7 +57,7 @@ describe('the golden fixtures', () => {
       'foods.json',
       ...['expected', 'recipes'].flatMap((d) => readdirSync(join(FIX, d)).map((n) => `${d}/${n}`)),
     ];
-    expect(Object.keys(PINNED)).toHaveLength(20);
+    expect(Object.keys(PINNED)).toHaveLength(26);
     expect(files.sort()).toEqual(Object.keys(PINNED).sort());
     for (const f of files)
       expect(
@@ -247,5 +247,80 @@ describe('units refuse what the kitchen repo refuses', () => {
     [{ kind: 'cup', g: 3 }, 'kind'],
   ])('%j', (raw, why) => {
     expect(() => new Unit(raw)).toThrow(why);
+  });
+});
+
+describe('the words added up to tool version 13 (the kitchen repo, 20-21 Dec 2026)', () => {
+  const spoon = { kind: 'spoon', spoon: 'tsp', n: 1, g_per_tsp: 5 };
+  it('reads over 4 tsp as tablespoons plus teaspoons, up to 4 tsp in teaspoons', () => {
+    const u = new Unit(spoon);
+    expect([16, 17, 40, 41, 48].map((a) => u.measure(a))).toEqual([
+      '4 tsp',
+      '1 tbsp plus 1 1/4 tsp',
+      '3 tbsp plus 1 tsp',
+      '3 tbsp plus 1 1/4 tsp',
+      '4 tbsp',
+    ]);
+  });
+
+  it('gives a litre or more to one decimal, "about" when rounded, and 1000 g or more in kg', () => {
+    const ml = new Unit({ kind: 'ml', ml: 300, g_per_100ml: 100 });
+    expect([999, 1000, 1200, 2760, 1050].map((a) => ml.measure(a))).toEqual([
+      '999 ml',
+      '1 litre',
+      '1.2 litres',
+      'about 2.8 litres',
+      'about 1.1 litres',
+    ]);
+    const g = new Unit({ kind: 'grams', g: 500 });
+    expect([99900, 100000, 104000, 150000].map((a) => g.measure(a))).toEqual(['999 g', '1 kg', '1.04 kg', '1.5 kg']);
+  });
+
+  it('counts packs in a pack note, gives whole packs as "1 x", and hides the note above a drained amount', () => {
+    const tofu = new Unit({ kind: 'grams', g: 150, note: 'from a 280 g block' });
+    expect(tofu.measure(30000)).toBe('300 g (from 2 x 280 g blocks)');
+    expect(tofu.measure(28000)).toBe('1 x 280 g block');
+    expect(tofu.measure(28000, false)).toBe('280 g');
+    expect(tofu.measure(56000)).toBe('2 x 280 g blocks');
+    const fish = new Unit({ kind: 'grams', g: 100, note: 'drained, from a 160 g tin' });
+    expect([fish.measure(10000), fish.measure(12000)]).toEqual([
+      '100 g (drained, from a 160 g tin)',
+      '120 g (drained)',
+    ]);
+  });
+
+  it('reads a spooned tin amount over 4 tbsp by weight or volume, or as whole tins', () => {
+    const tom = new Unit({ kind: 'spoon', spoon: 'tbsp', n: 3, g_per_tbsp: 25, note: 'from a 400 g tin' });
+    // 4 tbsp stays in spoons; 8 tbsp is 200 g; 16 tbsp is the whole 400 g tin.
+    expect(tom.measure(48)).toBe('4 tbsp (from a 400 g tin)');
+    expect(tom.measure(96)).toBe('200 g (from a 400 g tin)');
+    expect(tom.measure(192)).toBe('1 x 400 g tin');
+    expect(tom.measure(192, false)).toBe('a 400 g tin');
+    const coco = new Unit({ kind: 'spoon', spoon: 'tbsp', n: 3, g_per_tbsp: 15, note: 'from a 400 ml tin' });
+    expect(coco.measure(54)).toBe('about 70 ml (from a 400 ml tin)');
+  });
+
+  it('gives a handful in halves, and refuses a quarter handful', () => {
+    const h = new Unit({ kind: 'piece', share: '1/2', piece_g: 30, word: 'handful', plural: 'handfuls' });
+    expect(h.grid).toBe(6);
+    expect(h.scale(h.base, 140, 100)).toBe(6);
+    expect(h.scale(h.base, 150, 100)).toBe(12);
+    expect(() => new Unit({ kind: 'piece', share: '1/4', piece_g: 30, word: 'handful', plural: 'handfuls' })).toThrow(
+      'a handful is given in halves',
+    );
+  });
+
+  it('rounds water and other amounts below 1 tbsp to whole teaspoons, at least 1', () => {
+    const water = new Unit({ kind: 'spoon', spoon: 'tsp', n: 2 }, true);
+    expect([water.scale(water.base, 75, 100), water.scale(water.base, 140, 100), water.scale(4, 10, 100)]).toEqual([
+      8, 12, 4,
+    ]);
+    const salt = new Unit({ kind: 'spoon', spoon: 'tsp', n: 2, g_per_tsp: 5 });
+    expect(salt.scale(salt.base, 140, 100)).toBe(11);
+  });
+
+  it('says "a 250 g pouch" for one whole pack in a step and "1 x 250 g pouch" in the list', () => {
+    const pouch = new Unit({ kind: 'pack', share: '1', pack_g: 250, label: '250 g pouch' });
+    expect([pouch.measure(12), pouch.measure(12, false)]).toEqual(['1 x 250 g pouch', 'a 250 g pouch']);
   });
 });

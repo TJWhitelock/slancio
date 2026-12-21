@@ -1,0 +1,111 @@
+{
+  "format": 2,
+  "id": "test-bowl-wording",
+  "code": "t-words-01",
+  "name": "Test bowl, wording for kilograms, litres, whole packs and handfuls",
+  "meal": "dinner",
+  "diet": "meat",
+  "serves": 1,
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "dish": null,
+  "equipment": [
+    "hob",
+    "microwave"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 5,
+  "cook_mins": 15,
+  "ingredients": [
+    {
+      "key": "meat",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M meat",
+      "grams": 260,
+      "unit": {
+        "kind": "grams",
+        "g": 260
+      },
+      "aisle": "meat",
+      "shop": "food M meat",
+      "role": "anchor"
+    },
+    {
+      "key": "grain",
+      "cofid": "F-F",
+      "cofid_name": "Food F, grain, boiled",
+      "name": "food F grain",
+      "grams": 125,
+      "unit": {
+        "kind": "grams",
+        "g": 125,
+        "note": "from a 250 g pack"
+      },
+      "aisle": "cupboard",
+      "shop": "food F grain"
+    },
+    {
+      "key": "pouch",
+      "cofid": "F-A",
+      "cofid_name": "Food A, cooked",
+      "name": "food A pouch",
+      "grams": 125,
+      "unit": {
+        "kind": "pack",
+        "share": "1/2",
+        "pack_g": 250,
+        "label": "250 g pouch"
+      },
+      "aisle": "cupboard",
+      "shop": "food A pouch"
+    },
+    {
+      "key": "greens",
+      "cofid": "F-H",
+      "cofid_name": "Food H, pepper, raw",
+      "name": "food H greens",
+      "grams": 40,
+      "unit": {
+        "kind": "piece",
+        "share": "2",
+        "piece_g": 20,
+        "word": "handful",
+        "plural": "handfuls"
+      },
+      "aisle": "veg",
+      "shop": "food H greens"
+    }
+  ],
+  "amounts": {
+    "water": {
+      "kind": "ml",
+      "ml": 690
+    }
+  },
+  "steps": [
+    "Brown {ing:meat} of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+    "Add {ing:grain} of food F grain, {amt:water} of water and {ing:greens} of food H greens and simmer for 5 minutes.",
+    "Meanwhile, tip {ing:pouch} of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+  ],
+  "step_mins": [
+    5,
+    10,
+    3
+  ],
+  "alongside": [
+    3
+  ],
+  "storage": "Eat straight away.",
+  "rest": {
+    "grain": "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+    "pouch": "Put the rest of the food A pouch in a covered container in the fridge and eat it within 24 hours."
+  },
+  "food_safety": [
+    "storage-stated"
+  ]
+}

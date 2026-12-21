@@ -1,0 +1,87 @@
+{
+  "format": 2,
+  "id": "test-bowl-yield",
+  "code": "t-yield-01",
+  "name": "Test bowl, a spoon of water and a drained tin's yield",
+  "meal": "dinner",
+  "diet": "meat",
+  "serves": 1,
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 3,
+  "cook_mins": 10,
+  "ingredients": [
+    {
+      "key": "meat",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M meat",
+      "grams": 100,
+      "unit": {
+        "kind": "grams",
+        "g": 100
+      },
+      "aisle": "meat",
+      "shop": "food M meat",
+      "role": "anchor"
+    },
+    {
+      "key": "beans",
+      "cofid": "F-G",
+      "cofid_name": "Food G, tinned beans, drained",
+      "name": "food G beans, drained",
+      "grams": 120,
+      "unit": {
+        "kind": "grams",
+        "g": 120,
+        "note": "drained; a 400 g tin gives about 240 g"
+      },
+      "aisle": "cupboard",
+      "shop": "food G beans"
+    },
+    {
+      "key": "pepper",
+      "cofid": "F-H",
+      "cofid_name": "Food H, pepper, raw",
+      "name": "food H pepper",
+      "grams": 80,
+      "unit": {
+        "kind": "grams",
+        "g": 80
+      },
+      "aisle": "veg",
+      "shop": "food H pepper"
+    }
+  ],
+  "amounts": {
+    "water": {
+      "kind": "spoon",
+      "spoon": "tbsp",
+      "n": 1
+    }
+  },
+  "steps": [
+    "Fry {ing:meat} of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+    "Add {ing:pepper} of food H pepper, {ing:beans} of food G beans and {amt:water} of water and stir for 3 minutes, until hot."
+  ],
+  "step_mins": [
+    6,
+    4
+  ],
+  "storage": "Eat straight away.",
+  "rest": {
+    "beans": "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days."
+  },
+  "food_safety": [
+    "storage-stated"
+  ]
+}

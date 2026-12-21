@@ -3,12 +3,13 @@
 // that repo's tools/export.py (build_entry) from its made-up fixture recipes ("Test bowl...", foods "Food A"...), with
 // stand-in briefs and review records. Each entry's sizes_nofloor (the sizes with the protein floor at 0, added to the
 // export on 21 Dec) was worked out by that repo's Python scaler at the same tool version as the hash-pinned fixtures
-// (scale.sizes with floor 0, as check.sizes_without_floor does). Its cofid_sha256 is left out (a long hex run would trip the privacy test's key
+// (check.sizes_without_floor). Rewritten at tool version 13 from the made-up fixtures as now copied (ten of them: the
+// fixed-dish and free-only bowls stay out), so the pack, litre, handful and yield words go through the import check. Its cofid_sha256 is left out (a long hex run would trip the privacy test's key
 // scan); the test adds a made-up one.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BANNED_FOODS, checkExport, sameJson } from '../../src/shared/recipes/exportcheck.ts';
+import { BANNED_FOODS, checkExport, sameJson, TOOL_VERSION } from '../../src/shared/recipes/exportcheck.ts';
 
 interface SizeJ {
   pct: number;
@@ -84,11 +85,23 @@ describe('a good export', () => {
       't-basic-01',
       't-count-01',
       't-narrow-01',
+      't-packs-01',
       't-pouch-01',
       't-rule2-01',
       't-salty-01',
       't-usalt-01',
+      't-words-01',
+      't-yield-01',
     ]);
+  });
+
+  it('is at the tool version the TypeScript side implements, with its pack, litre and handful words', () => {
+    expect(BASE.tool_version).toBe(TOOL_VERSION);
+    expect(TOOL_VERSION).toBe('13');
+    const measures = (code: string) => entry(BASE, code).body.measures.map((m) => m.measure);
+    expect(measures('t-packs-01')).toContain('100 g (from a 400 g tin)');
+    expect(measures('t-words-01')).toContain('2 handfuls');
+    expect(measures('t-yield-01')).toContain('120 g (drained; a 400 g tin gives about 240 g)');
   });
 
   it('has sizes_nofloor (the sizes with the protein floor at 0) on every entry, some going below the floor', () => {
@@ -96,7 +109,7 @@ describe('a good export', () => {
     const lower = BASE.recipes.filter(
       (e) => (e.sizes_nofloor?.stepper[0]?.pct ?? 999) < (e.sizes.stepper[0]?.pct ?? 0),
     );
-    expect(lower.map((e) => e.code)).toEqual(['t-narrow-01', 't-rule2-01', 't-salty-01', 't-usalt-01']);
+    expect(lower.map((e) => e.code)).toEqual(['t-narrow-01', 't-rule2-01', 't-salty-01', 't-usalt-01', 't-yield-01']);
   });
 
   it('still passes without sizes_nofloor (it is optional), and keeps it on each entry when given', () => {
@@ -106,6 +119,25 @@ describe('a good export', () => {
     expect(res.ok ? [] : res.problems).toEqual([]);
     const full = checkExport(BASE);
     expect(full.ok && full.recipes.find((r) => r.code === 't-salty-01')?.sizes_nofloor?.stepper[0]?.pct).toBe(75);
+  });
+
+  it("takes the kitchen's ['none'] equipment (a no-cook recipe) and hands it on as an empty list", () => {
+    const d: DocJ = structuredClone(BASE);
+    entry(d).row.equipment = ['none'];
+    entry(d).body.equipment = ['none'];
+    const res = checkExport(d);
+    expect(res.ok ? [] : res.problems).toEqual([]);
+    const got = res.ok ? res.recipes.find((r) => r.code === 't-basic-01') : undefined;
+    expect([got?.row.equipment, got?.body.equipment]).toEqual([[], []]);
+    expect(entry(d).row.equipment).toEqual(['none']);
+  });
+
+  it("takes a food value with a float's 17 digits, as the kitchen writes some worked-out CoFID figures", () => {
+    const at = (v: string) =>
+      refusedFor((d) => void (nth(entry(d).body.ingredients, 0).food.per_100g.fibre = v)).join('\n');
+    // The value changes the nutrition, so the sizes differ; the cell itself is fine.
+    expect(at('0.39999999999999997')).not.toContain('must be a number as text');
+    expect(at('0.399999999999999970000000')).toContain('must be a number as text');
   });
 
   it('is made up: test foods and test bowls only', () => {
@@ -142,6 +174,26 @@ describe('the whole file is refused for', () => {
     ],
     ['a wrong export format', (d) => void (d.export_format = 2), 'export_format'],
     ['a wrong recipe format', (d) => void (d.recipe_format = 1), 'recipe_format'],
+    [
+      'an older tool version',
+      (d) => void (d.tool_version = '12'),
+      'file.tool_version: is 12, but this app reads exports from tool version 13 only',
+    ],
+    [
+      'the scaler at tool version 7',
+      (d) => void (d.tool_version = '7'),
+      'file.tool_version: is 7, but this app reads exports from tool version 13 only',
+    ],
+    [
+      'a newer tool version',
+      (d) => void (d.tool_version = '14'),
+      'file.tool_version: is 14, but this app reads exports from tool version 13 only',
+    ],
+    [
+      'a tool version that is not text',
+      (d) => void (d.tool_version = 13),
+      'file.tool_version: must be a version number',
+    ],
     ['a bad CoFID file hash', (d) => void (d.cofid_sha256 = 'not a hash'), 'cofid_sha256'],
     ['a wrong count', (d) => void (d.count = 8), 'count'],
     ['no recipes', (d) => void (d.recipes = []), 'must be 1 to'],
@@ -183,6 +235,14 @@ describe('the whole file is refused for', () => {
     ['allergens that differ between row and body', (d) => void entry(d).row.allergens.pop(), 'must match the body'],
     ['a meal outside the four', (d) => void (entry(d).row.meal = 'brunch'), 'meal: must be one of'],
     ['equipment outside the list', (d) => void (entry(d).row.equipment = ['air fryer']), 'equipment'],
+    [
+      "'none' with other equipment",
+      (d) => {
+        entry(d).row.equipment = ['none', 'hob'];
+        entry(d).body.equipment = ['none', 'hob'];
+      },
+      'row.equipment: must be a list',
+    ],
     ['a number given as text', (d) => void (entry(d).row.kcal = '743'), 'kcal: must be a whole number'],
     ['a salt figure over 2.00 g', (d) => void (entry(d).row.salt = 2.01), 'over 2.00 g'],
     [

@@ -20,6 +20,8 @@ const ENV = {
   SLANCIO_D1_ID: '66666666-7777-8888-9999-000000000000',
 };
 const ROW = /^\d+ kcal · [\d.]+ g protein · \d+ min/;
+/** How many of the made-up export's eight dinners this test's person is offered. */
+const DINNERS = 7;
 
 /** The import script, sending its statements to the local server's stand-in for Cloudflare's D1 API. */
 async function importRecipes(baseURL: string): Promise<void> {
@@ -166,9 +168,9 @@ test('no search row until an import is live; then the list sized for your dinner
   await filters(page, async (s) => {
     await s.getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
   });
-  // The four made-up dinners, each "kcal · protein · minutes" for your portion.
-  await expect(page.getByRole('heading', { name: '4 recipes · sized for you' })).toBeVisible();
-  await expect(rows(page)).toHaveCount(4);
+  // The made-up dinners, each "kcal · protein · minutes" for your portion.
+  await expect(page.getByRole('heading', { name: `${DINNERS} recipes · sized for you` })).toBeVisible();
+  await expect(rows(page)).toHaveCount(DINNERS);
   for (const r of await rows(page).locator('small').first().all()) await expect(r).toHaveText(ROW);
   await expect(page.getByText('Figures are for your dinner portion. Allergens: check each recipe.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
@@ -189,9 +191,9 @@ test('no search row until an import is live; then the list sized for your dinner
   const chip = page.getByRole('button', { name: 'Remove Protein at least 50 g' });
   await expect(chip).toBeVisible();
   const n = await rows(page).count();
-  expect(n).toBeLessThan(4);
+  expect(n).toBeLessThan(DINNERS);
   await chip.click();
-  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(DINNERS);
 
   // Cancel leaves the filters as they were.
   await page.getByRole('button', { name: /^Filters · \d+$/ }).click();
@@ -206,7 +208,7 @@ test('no search row until an import is live; then the list sized for your dinner
   await box.fill('nothing like this');
   await expect(page.getByText('No recipes match.')).toBeVisible();
   await box.fill('');
-  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(DINNERS);
 
   // Offline: says so, with Try again.
   await fetch(`${baseURL}__mode`, { method: 'POST', body: 'down' });
@@ -215,7 +217,7 @@ test('no search row until an import is live; then the list sized for your dinner
   await shot(page, '4-offline');
   await fetch(`${baseURL}__mode`, { method: 'POST', body: 'ok' });
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(DINNERS);
   await page.context().close();
 });
 

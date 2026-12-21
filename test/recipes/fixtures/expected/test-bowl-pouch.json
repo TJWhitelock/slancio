@@ -534,7 +534,7 @@
       ],
       "steps": [
         "Shape the food M mince into 4 flat patties and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
-        "Meanwhile, tip 1 x 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+        "Meanwhile, tip a 250 g pouch of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
         "Cut 2 wraps into 4 halves and serve with the patties, the grain and the rest of the grain on the side."
       ],
       "rest": []
@@ -620,6 +620,12 @@
       "pct": 85,
       "portions": 4,
       "rendered": "8 flat patties 340 g"
+    },
+    {
+      "text": "{ing:grain*1/2} / {ing:grain}",
+      "pct": 100,
+      "portions": 2,
+      "rendered": "a 250 g pouch / 2 x 250 g pouches"
     }
   ]
 }

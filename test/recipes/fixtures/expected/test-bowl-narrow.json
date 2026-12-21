@@ -262,16 +262,14 @@
       },
       {
         "pct": 115,
-        "result": "close",
-        "kcal": 288,
-        "protein": 27.9,
-        "salt_most_cg": 75
+        "result": "same",
+        "same_as": 110
       },
       {
         "pct": 120,
         "result": "close",
-        "kcal": 294,
-        "protein": 29.0,
+        "kcal": 292,
+        "protein": 28.8,
         "salt_most_cg": 76
       }
     ]

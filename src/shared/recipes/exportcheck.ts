@@ -1,8 +1,10 @@
 // The import check for the kitchen repo's export file. The import refuses the whole file on any problem, so a bad
 // file never replaces the live recipes. It checks:
+//  * the export is from the kitchen tools' version this scaler matches (TOOL_VERSION), and no other;
 //  * exactly the allowed fields everywhere, with lengths, value sets and number ranges;
 //  * codes of 16 characters or fewer that pass the app's id rule, each used once;
 //  * no "<" or ">" in any text, and no control characters;
+//  * equipment from the app's six, or the kitchen's ['none'] (no equipment), which the checked entries carry as [];
 //  * allergens only from the app's 14 (src/shared/model/prefs.ts);
 //  * none of the banned foods (grapefruit, cranberry juice, kelp, sea moss, liquorice, potassium salt substitutes);
 //  * no size over 2.00 g salt;
@@ -30,6 +32,9 @@ import { UnitError } from './units.ts';
 import { LINE_PORTIONS } from './words.ts';
 
 export const EXPORT_FORMAT = 1;
+/** The kitchen tools' version the TypeScript scaler and renderer match exactly (tools/check.py TOOL_VERSION). An export
+ *  from any other version is refused: its sizes or words may differ from what this app works out. */
+export const TOOL_VERSION = '13';
 export const RECIPE_FORMAT = 2;
 export const CODE_MAX = 16;
 export const MAX_RECIPES = 1000;
@@ -123,6 +128,11 @@ const KEY_RE = /^[a-z][a-z0-9_]{0,23}$/;
 const NUM_CELL_RE = /^\d+(?:\.\d+)?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HEX64_RE = /^[a-f0-9]{64}$/;
+/** The kitchen's equipment for a recipe that needs none (no-cook: only ever on its own). The checked entries carry an
+ *  empty list instead, so the No-cook and Microwave only filters let it through. */
+const NO_EQUIPMENT = 'none';
+/** The longest food value as text: CoFID figures the kitchen works out can carry a float's 17 digits. */
+const CELL_MAX = 24;
 /** The longest text anywhere in the file (a step or the credit line). */
 const TEXT_MAX = 1000;
 
@@ -247,7 +257,9 @@ function checkFood(P: Problems, where: string, f: unknown): void {
   if (!P.fields(`${where}.per_100g`, f.per_100g, FOOD_KEYS)) return;
   for (const k of FOOD_KEYS) {
     const c = (f.per_100g as Obj)[k];
-    if (!(c === null || c === 'Tr' || c === 'N' || (typeof c === 'string' && NUM_CELL_RE.test(c) && c.length <= 12)))
+    if (
+      !(c === null || c === 'Tr' || c === 'N' || (typeof c === 'string' && NUM_CELL_RE.test(c) && c.length <= CELL_MAX))
+    )
       P.add(`${where}.per_100g.${k}`, 'must be a number as text, "Tr", "N" or null');
   }
 }
@@ -272,7 +284,7 @@ function checkRow(P: Problems, where: string, r: unknown): r is RecipeRow {
   if (r.fibre !== null && r.fibre_min_g !== null) P.add(`${where}.fibre`, 'fibre and fibre_min_g cannot both be given');
   if (r.protein_per_100kcal_cg !== null) P.int(`${where}.protein_per_100kcal_cg`, r.protein_per_100kcal_cg, 0, 2500);
   P.setOf(`${where}.allergens`, r.allergens, ALLERGENS);
-  P.setOf(`${where}.equipment`, r.equipment, EQUIPMENT);
+  if (!sameJson(r.equipment, [NO_EQUIPMENT])) P.setOf(`${where}.equipment`, r.equipment, EQUIPMENT);
   P.setOf(`${where}.keeps`, r.keeps, KEEPS);
   P.int(`${where}.cost_band`, r.cost_band, 1, 3);
   P.num(`${where}.protein_floor_g`, r.protein_floor_g, 0, 100, true);
@@ -404,6 +416,11 @@ export function checkExport(doc: unknown): ExportCheck {
   if (doc.recipe_format !== RECIPE_FORMAT) P.add('file.recipe_format', `must be ${RECIPE_FORMAT}`);
   if (!(typeof doc.tool_version === 'string' && /^\d{1,4}$/.test(doc.tool_version)))
     P.add('file.tool_version', 'must be a version number');
+  else if (doc.tool_version !== TOOL_VERSION)
+    P.add(
+      'file.tool_version',
+      `is ${doc.tool_version}, but this app reads exports from tool version ${TOOL_VERSION} only (its scaler and words match that version of the kitchen's tools exactly)`,
+    );
   P.text('file.cofid_file', doc.cofid_file, 120);
   if (!(typeof doc.cofid_sha256 === 'string' && HEX64_RE.test(doc.cofid_sha256)))
     P.add('file.cofid_sha256', 'must be a sha256');
@@ -454,7 +471,13 @@ export function checkExport(doc: unknown): ExportCheck {
     if (nf) recomputeNoFloor(P, where, body, e.sizes_nofloor as ExportEntry['sizes']);
   });
   if (P.list.length) return { ok: false, problems: P.list };
-  return { ok: true, recipes: recipes as ExportEntry[] };
+  return { ok: true, recipes: (recipes as ExportEntry[]).map(noEquipmentAsEmpty) };
+}
+
+/** An entry whose equipment is the kitchen's ['none'], with an empty list in the row and the body (a copy). */
+function noEquipmentAsEmpty(e: ExportEntry): ExportEntry {
+  if (!sameJson(e.row.equipment, [NO_EQUIPMENT])) return e;
+  return { ...e, row: { ...e.row, equipment: [] }, body: { ...e.body, equipment: [] } };
 }
 
 /** sizes_nofloor worked out again with the floor at 0: it must equal the export exactly, and every size renders for

@@ -1140,7 +1140,13 @@
       "text": "{ing:oil*1/2} {ing:pepper} {ing:beans}",
       "pct": 100,
       "portions": 2,
-      "rendered": "1 1/2 tsp 1 pepper 1 x 400 g tin"
+      "rendered": "1 1/2 tsp 1 pepper a 400 g tin"
+    },
+    {
+      "text": "{ing:oil} / {ing:milk} / {amt:water}",
+      "pct": 110,
+      "portions": 4,
+      "rendered": "2 tbsp plus 1 tsp / 440 ml / 920 ml"
     }
   ],
   "refused_tokens": [

@@ -1,10 +1,10 @@
 {
   "export_format": 1,
   "recipe_format": 2,
-  "tool_version": "7",
+  "tool_version": "13",
   "cofid_file": "made-up-foods.json",
   "credit": "Slancio kitchen: nutrition worked out from UK food data. Contains public sector information licensed under the Open Government Licence v3.0: McCance and Widdowson's The Composition of Foods Integrated Dataset 2021 (CoFID).",
-  "count": 7,
+  "count": 10,
   "recipes": [
     {
       "code": "t-basic-01",
@@ -2943,6 +2943,1866 @@
         "limits": {
           "up": "max",
           "down": "min"
+        }
+      }
+    },
+    {
+      "code": "t-packs-01",
+      "row": {
+        "code": "t-packs-01",
+        "id": "test-bowl-packs",
+        "name": "Test bowl, pack notes on weighed and spooned amounts",
+        "meal": "dinner",
+        "diet": "meat",
+        "minutes": 20,
+        "overnight": false,
+        "kcal": 582,
+        "kcal_about": false,
+        "protein": 50.5,
+        "carbohydrate": 78.8,
+        "fat": 7.4,
+        "saturates": 2.5,
+        "saturates_min_g": null,
+        "sugars": 4.3,
+        "fibre": 11.6,
+        "fibre_min_g": null,
+        "salt": 0.76,
+        "protein_per_100kcal_cg": 868,
+        "allergens": ["milk"],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 468,
+        "sizes_kcal_max": 845,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-packs-01",
+        "id": "test-bowl-packs",
+        "name": "Test bowl, pack notes on weighed and spooned amounts",
+        "meal": "dinner",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 5,
+        "cook_mins": 15,
+        "steps": [
+          "Brown {ing:meat} of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+          "Add {ing:sauce} of the food A sauce, {ing:milk} of the food I milk, the food G beans and {ing:grain} of food F grain and simmer for 5 minutes."
+        ],
+        "step_mins": [5, 10],
+        "storage": "Eat straight away.",
+        "rest": {
+          "grain": "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+          "sauce": "Put the rest of the food A sauce in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+          "milk": "Put the rest of the food I milk in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+          "beans": "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+        },
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "grams": 120,
+            "unit": {
+              "kind": "grams",
+              "g": 120
+            },
+            "aisle": "meat",
+            "shop": "food M meat",
+            "role": "anchor",
+            "food": {
+              "code": "F-M",
+              "name": "Food M, lean meat, raw",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "22",
+                "fat": "3.5",
+                "saturates": "1.4",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "60"
+              }
+            }
+          },
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "grams": 150,
+            "unit": {
+              "kind": "grams",
+              "g": 150,
+              "note": "from a 250 g pack"
+            },
+            "aisle": "cupboard",
+            "shop": "food F grain",
+            "food": {
+              "code": "F-F",
+              "name": "Food F, grain, boiled",
+              "per_100g": {
+                "kcal": "130",
+                "protein": "3",
+                "fat": "0.3",
+                "saturates": "0.1",
+                "carbohydrate": "29",
+                "sugars": "0",
+                "fibre": "0.4",
+                "sodium_mg": "2"
+              }
+            }
+          },
+          {
+            "key": "sauce",
+            "name": "food A sauce",
+            "grams": 100,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tbsp",
+              "n": 6,
+              "g": 100,
+              "note": "from a 400 g tin"
+            },
+            "aisle": "cupboard",
+            "shop": "food A sauce",
+            "food": {
+              "code": "F-A",
+              "name": "Food A, cooked",
+              "per_100g": {
+                "kcal": "100",
+                "protein": "10",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "15",
+                "sugars": "1",
+                "fibre": "5",
+                "sodium_mg": "10"
+              }
+            }
+          },
+          {
+            "key": "milk",
+            "name": "food I milk",
+            "grams": 45,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tbsp",
+              "n": 3,
+              "g_per_tbsp": 15,
+              "note": "from a 400 ml tin"
+            },
+            "aisle": "cupboard",
+            "shop": "food I milk",
+            "food": {
+              "code": "F-I",
+              "name": "Food I, milk",
+              "per_100g": {
+                "kcal": "50",
+                "protein": "3.5",
+                "fat": "1.7",
+                "saturates": "1.1",
+                "carbohydrate": "5",
+                "sugars": "5",
+                "fibre": "0",
+                "sodium_mg": "40"
+              }
+            }
+          },
+          {
+            "key": "beans",
+            "name": "food G beans",
+            "grams": 100,
+            "unit": {
+              "kind": "grams",
+              "g": 100,
+              "note": "drained, from a 160 g tin"
+            },
+            "aisle": "cupboard",
+            "shop": "food G beans",
+            "food": {
+              "code": "F-G",
+              "name": "Food G, tinned beans, drained",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "8",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "18",
+                "sugars": "1",
+                "fibre": "6",
+                "sodium_mg": "200"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "measure": "120 g",
+            "grams": 120
+          },
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "measure": "150 g (from a 250 g pack)",
+            "grams": 150
+          },
+          {
+            "key": "sauce",
+            "name": "food A sauce",
+            "measure": "100 g (from a 400 g tin)",
+            "grams": 100
+          },
+          {
+            "key": "milk",
+            "name": "food I milk",
+            "measure": "3 tbsp (from a 400 ml tin)",
+            "grams": 45
+          },
+          {
+            "key": "beans",
+            "name": "food G beans",
+            "measure": "100 g (drained, from a 160 g tin)",
+            "grams": 100
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 582,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 50.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 7.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 78.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 11.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.76,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": ["milk"],
+          "labels": ["Milk"],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-packs.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 80,
+            "authored": false,
+            "kcal": 468,
+            "protein": 40.5,
+            "salt_most_cg": 61,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 9500,
+                "base": "cg",
+                "grams": 95,
+                "measure": "95 g"
+              },
+              {
+                "key": "grain",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 60,
+                "base": "quarter_tsp",
+                "grams": 83.33,
+                "measure": "about 85 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 30,
+                "base": "quarter_tsp",
+                "grams": 37.5,
+                "measure": "2 1/2 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 8000,
+                "base": "cg",
+                "grams": 80,
+                "measure": "80 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 468,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 40.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 63.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 9.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.61,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 85,
+            "authored": false,
+            "kcal": 493,
+            "protein": 42.3,
+            "salt_most_cg": 64,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              },
+              {
+                "key": "grain",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 60,
+                "base": "quarter_tsp",
+                "grams": 83.33,
+                "measure": "about 85 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 30,
+                "base": "quarter_tsp",
+                "grams": 37.5,
+                "measure": "2 1/2 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 8500,
+                "base": "cg",
+                "grams": 85,
+                "measure": "85 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 493,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 42.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 67.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 9.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.64,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 95,
+            "authored": false,
+            "kcal": 542,
+            "protein": 46.7,
+            "salt_most_cg": 71,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g"
+              },
+              {
+                "key": "grain",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 66,
+                "base": "quarter_tsp",
+                "grams": 91.67,
+                "measure": "about 90 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 36,
+                "base": "quarter_tsp",
+                "grams": 45,
+                "measure": "3 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 9500,
+                "base": "cg",
+                "grams": 95,
+                "measure": "95 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 542,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 46.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 73.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 10.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.71,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 582,
+            "protein": 50.5,
+            "salt_most_cg": 76,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              },
+              {
+                "key": "grain",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 72,
+                "base": "quarter_tsp",
+                "grams": 100,
+                "measure": "100 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 36,
+                "base": "quarter_tsp",
+                "grams": 45,
+                "measure": "3 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 582,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 50.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 7.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 78.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.76,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 105,
+            "authored": false,
+            "kcal": 627,
+            "protein": 54.6,
+            "salt_most_cg": 83,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g"
+              },
+              {
+                "key": "grain",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 78,
+                "base": "quarter_tsp",
+                "grams": 108.33,
+                "measure": "about 110 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 36,
+                "base": "quarter_tsp",
+                "grams": 45,
+                "measure": "3 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 627,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 54.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 8.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 84.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 12.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.83,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 115,
+            "authored": false,
+            "kcal": 676,
+            "protein": 59.0,
+            "salt_most_cg": 90,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g"
+              },
+              {
+                "key": "grain",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 84,
+                "base": "quarter_tsp",
+                "grams": 116.67,
+                "measure": "about 120 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 42,
+                "base": "quarter_tsp",
+                "grams": 52.5,
+                "measure": "3 1/2 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 676,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 59.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 8.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 91.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 13.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.9,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 738,
+            "protein": 63.7,
+            "salt_most_cg": 98,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g"
+              },
+              {
+                "key": "grain",
+                "amount": 19000,
+                "base": "cg",
+                "grams": 190,
+                "measure": "190 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 90,
+                "base": "quarter_tsp",
+                "grams": 125,
+                "measure": "about 130 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 48,
+                "base": "quarter_tsp",
+                "grams": 60,
+                "measure": "4 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 738,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 63.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 100.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 14.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.98,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 135,
+            "authored": false,
+            "kcal": 783,
+            "protein": 67.8,
+            "salt_most_cg": 104,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g"
+              },
+              {
+                "key": "grain",
+                "amount": 20000,
+                "base": "cg",
+                "grams": 200,
+                "measure": "200 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 96,
+                "base": "quarter_tsp",
+                "grams": 133.33,
+                "measure": "about 130 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 48,
+                "base": "quarter_tsp",
+                "grams": 60,
+                "measure": "4 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 783,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 67.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 10.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 106.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 15.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.04,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 145,
+            "authored": false,
+            "kcal": 845,
+            "protein": 72.5,
+            "salt_most_cg": 112,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g"
+              },
+              {
+                "key": "grain",
+                "amount": 22000,
+                "base": "cg",
+                "grams": 220,
+                "measure": "220 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 102,
+                "base": "quarter_tsp",
+                "grams": 141.67,
+                "measure": "about 140 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 54,
+                "base": "quarter_tsp",
+                "grams": 67.5,
+                "measure": "about 70 ml (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 845,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 72.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 10.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 115.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 6.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 17.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.12,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 3,
+        "limits": {
+          "up": "range",
+          "down": "range"
+        }
+      },
+      "sizes_nofloor": {
+        "floor_g": 0,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 80,
+            "authored": false,
+            "kcal": 468,
+            "protein": 40.5,
+            "salt_most_cg": 61,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 9500,
+                "base": "cg",
+                "grams": 95,
+                "measure": "95 g"
+              },
+              {
+                "key": "grain",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 60,
+                "base": "quarter_tsp",
+                "grams": 83.33,
+                "measure": "about 85 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 30,
+                "base": "quarter_tsp",
+                "grams": 37.5,
+                "measure": "2 1/2 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 8000,
+                "base": "cg",
+                "grams": 80,
+                "measure": "80 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 468,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 40.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 63.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 9.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.61,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 85,
+            "authored": false,
+            "kcal": 493,
+            "protein": 42.3,
+            "salt_most_cg": 64,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              },
+              {
+                "key": "grain",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 60,
+                "base": "quarter_tsp",
+                "grams": 83.33,
+                "measure": "about 85 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 30,
+                "base": "quarter_tsp",
+                "grams": 37.5,
+                "measure": "2 1/2 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 8500,
+                "base": "cg",
+                "grams": 85,
+                "measure": "85 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 493,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 42.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 67.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 9.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.64,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 95,
+            "authored": false,
+            "kcal": 542,
+            "protein": 46.7,
+            "salt_most_cg": 71,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g"
+              },
+              {
+                "key": "grain",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 66,
+                "base": "quarter_tsp",
+                "grams": 91.67,
+                "measure": "about 90 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 36,
+                "base": "quarter_tsp",
+                "grams": 45,
+                "measure": "3 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 9500,
+                "base": "cg",
+                "grams": 95,
+                "measure": "95 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 542,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 46.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 73.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 10.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.71,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 582,
+            "protein": 50.5,
+            "salt_most_cg": 76,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              },
+              {
+                "key": "grain",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 72,
+                "base": "quarter_tsp",
+                "grams": 100,
+                "measure": "100 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 36,
+                "base": "quarter_tsp",
+                "grams": 45,
+                "measure": "3 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g (drained, from a 160 g tin)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 582,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 50.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 7.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 78.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.76,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 105,
+            "authored": false,
+            "kcal": 627,
+            "protein": 54.6,
+            "salt_most_cg": 83,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g"
+              },
+              {
+                "key": "grain",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 78,
+                "base": "quarter_tsp",
+                "grams": 108.33,
+                "measure": "about 110 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 36,
+                "base": "quarter_tsp",
+                "grams": 45,
+                "measure": "3 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 627,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 54.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 8.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 84.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 12.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.83,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 115,
+            "authored": false,
+            "kcal": 676,
+            "protein": 59.0,
+            "salt_most_cg": 90,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g"
+              },
+              {
+                "key": "grain",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 84,
+                "base": "quarter_tsp",
+                "grams": 116.67,
+                "measure": "about 120 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 42,
+                "base": "quarter_tsp",
+                "grams": 52.5,
+                "measure": "3 1/2 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 676,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 59.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 8.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 91.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 13.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.9,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 738,
+            "protein": 63.7,
+            "salt_most_cg": 98,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g"
+              },
+              {
+                "key": "grain",
+                "amount": 19000,
+                "base": "cg",
+                "grams": 190,
+                "measure": "190 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 90,
+                "base": "quarter_tsp",
+                "grams": 125,
+                "measure": "about 130 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 48,
+                "base": "quarter_tsp",
+                "grams": 60,
+                "measure": "4 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 738,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 63.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 100.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 14.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.98,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 135,
+            "authored": false,
+            "kcal": 783,
+            "protein": 67.8,
+            "salt_most_cg": 104,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g"
+              },
+              {
+                "key": "grain",
+                "amount": 20000,
+                "base": "cg",
+                "grams": 200,
+                "measure": "200 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 96,
+                "base": "quarter_tsp",
+                "grams": 133.33,
+                "measure": "about 130 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 48,
+                "base": "quarter_tsp",
+                "grams": 60,
+                "measure": "4 tbsp (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 783,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 67.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 10.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 106.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 15.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.04,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 145,
+            "authored": false,
+            "kcal": 845,
+            "protein": 72.5,
+            "salt_most_cg": 112,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g"
+              },
+              {
+                "key": "grain",
+                "amount": 22000,
+                "base": "cg",
+                "grams": 220,
+                "measure": "220 g (from a 250 g pack)"
+              },
+              {
+                "key": "sauce",
+                "amount": 102,
+                "base": "quarter_tsp",
+                "grams": 141.67,
+                "measure": "about 140 g (from a 400 g tin)"
+              },
+              {
+                "key": "milk",
+                "amount": 54,
+                "base": "quarter_tsp",
+                "grams": 67.5,
+                "measure": "about 70 ml (from a 400 ml tin)"
+              },
+              {
+                "key": "beans",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (drained)"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 845,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 72.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 10.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 115.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 6.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 17.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.12,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 3,
+        "limits": {
+          "up": "range",
+          "down": "range"
         }
       }
     },
@@ -7137,6 +8997,2868 @@
         "limits": {
           "up": "salt",
           "down": "range"
+        }
+      }
+    },
+    {
+      "code": "t-words-01",
+      "row": {
+        "code": "t-words-01",
+        "id": "test-bowl-wording",
+        "name": "Test bowl, wording for kilograms, litres, whole packs and handfuls",
+        "meal": "dinner",
+        "diet": "meat",
+        "minutes": 20,
+        "overnight": false,
+        "kcal": 612,
+        "kcal_about": false,
+        "protein": 73.9,
+        "carbohydrate": 57.4,
+        "fat": 10.9,
+        "saturates": 3.9,
+        "saturates_min_g": null,
+        "sugars": 3.3,
+        "fibre": 7.6,
+        "fibre_min_g": null,
+        "salt": 0.43,
+        "protein_per_100kcal_cg": 1208,
+        "allergens": [],
+        "equipment": ["hob", "microwave"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 516,
+        "sizes_kcal_max": 872,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-words-01",
+        "id": "test-bowl-wording",
+        "name": "Test bowl, wording for kilograms, litres, whole packs and handfuls",
+        "meal": "dinner",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob", "microwave"],
+        "keeps": ["now"],
+        "prep_mins": 5,
+        "cook_mins": 15,
+        "steps": [
+          "Brown {ing:meat} of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+          "Add {ing:grain} of food F grain, {amt:water} of water and {ing:greens} of food H greens and simmer for 5 minutes.",
+          "Meanwhile, tip {ing:pouch} of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+        ],
+        "step_mins": [5, 10, 3],
+        "storage": "Eat straight away.",
+        "rest": {
+          "grain": "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+          "pouch": "Put the rest of the food A pouch in a covered container in the fridge and eat it within 24 hours."
+        },
+        "amounts": {
+          "water": {
+            "kind": "ml",
+            "ml": 690
+          }
+        },
+        "alongside": [3],
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "grams": 260,
+            "unit": {
+              "kind": "grams",
+              "g": 260
+            },
+            "aisle": "meat",
+            "shop": "food M meat",
+            "role": "anchor",
+            "food": {
+              "code": "F-M",
+              "name": "Food M, lean meat, raw",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "22",
+                "fat": "3.5",
+                "saturates": "1.4",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "60"
+              }
+            }
+          },
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "grams": 125,
+            "unit": {
+              "kind": "grams",
+              "g": 125,
+              "note": "from a 250 g pack"
+            },
+            "aisle": "cupboard",
+            "shop": "food F grain",
+            "food": {
+              "code": "F-F",
+              "name": "Food F, grain, boiled",
+              "per_100g": {
+                "kcal": "130",
+                "protein": "3",
+                "fat": "0.3",
+                "saturates": "0.1",
+                "carbohydrate": "29",
+                "sugars": "0",
+                "fibre": "0.4",
+                "sodium_mg": "2"
+              }
+            }
+          },
+          {
+            "key": "pouch",
+            "name": "food A pouch",
+            "grams": 125,
+            "unit": {
+              "kind": "pack",
+              "share": "1/2",
+              "pack_g": 250,
+              "label": "250 g pouch"
+            },
+            "aisle": "cupboard",
+            "shop": "food A pouch",
+            "food": {
+              "code": "F-A",
+              "name": "Food A, cooked",
+              "per_100g": {
+                "kcal": "100",
+                "protein": "10",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "15",
+                "sugars": "1",
+                "fibre": "5",
+                "sodium_mg": "10"
+              }
+            }
+          },
+          {
+            "key": "greens",
+            "name": "food H greens",
+            "grams": 40,
+            "unit": {
+              "kind": "piece",
+              "share": "2",
+              "piece_g": 20,
+              "word": "handful",
+              "plural": "handfuls"
+            },
+            "aisle": "veg",
+            "shop": "food H greens",
+            "food": {
+              "code": "F-H",
+              "name": "Food H, pepper, raw",
+              "per_100g": {
+                "kcal": "30",
+                "protein": "1",
+                "fat": "0.4",
+                "saturates": "0.1",
+                "carbohydrate": "6",
+                "sugars": "5",
+                "fibre": "2",
+                "sodium_mg": "3"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "measure": "260 g",
+            "grams": 260
+          },
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "measure": "125 g (from a 250 g pack)",
+            "grams": 125
+          },
+          {
+            "key": "pouch",
+            "name": "food A pouch",
+            "measure": "half a 250 g pouch",
+            "grams": 125
+          },
+          {
+            "key": "greens",
+            "name": "food H greens",
+            "measure": "2 handfuls",
+            "grams": 40
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 612,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 73.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 57.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.43,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": [],
+          "labels": [],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-wording.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 80,
+            "authored": false,
+            "kcal": 516,
+            "protein": 62.0,
+            "salt_most_cg": 35,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 21000,
+                "base": "cg",
+                "grams": 210,
+                "measure": "210 g"
+              },
+              {
+                "key": "grain",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 18,
+                "base": "twelfth",
+                "grams": 30,
+                "measure": "1 1/2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 516,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 62.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 49.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 2.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.35,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 90,
+            "authored": false,
+            "kcal": 556,
+            "protein": 66.8,
+            "salt_most_cg": 38,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 23000,
+                "base": "cg",
+                "grams": 230,
+                "measure": "230 g"
+              },
+              {
+                "key": "grain",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 24,
+                "base": "twelfth",
+                "grams": 40,
+                "measure": "2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 556,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 66.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 53.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.38,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 612,
+            "protein": 73.9,
+            "salt_most_cg": 43,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 26000,
+                "base": "cg",
+                "grams": 260,
+                "measure": "260 g"
+              },
+              {
+                "key": "grain",
+                "amount": 12500,
+                "base": "cg",
+                "grams": 125,
+                "measure": "125 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 24,
+                "base": "twelfth",
+                "grams": 40,
+                "measure": "2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 612,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 73.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 10.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 57.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.43,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 110,
+            "authored": false,
+            "kcal": 667,
+            "protein": 80.9,
+            "salt_most_cg": 48,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 29000,
+                "base": "cg",
+                "grams": 290,
+                "measure": "290 g"
+              },
+              {
+                "key": "grain",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 24,
+                "base": "twelfth",
+                "grams": 40,
+                "measure": "2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 667,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 80.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 12.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 4.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 61.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.48,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 120,
+            "authored": false,
+            "kcal": 707,
+            "protein": 85.7,
+            "salt_most_cg": 51,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 31000,
+                "base": "cg",
+                "grams": 310,
+                "measure": "310 g"
+              },
+              {
+                "key": "grain",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 30,
+                "base": "twelfth",
+                "grams": 50,
+                "measure": "2 1/2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 707,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 85.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 12.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 4.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 65.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.51,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 807,
+            "protein": 96.7,
+            "salt_most_cg": 55,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 33000,
+                "base": "cg",
+                "grams": 330,
+                "measure": "330 g"
+              },
+              {
+                "key": "grain",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 9,
+                "base": "twelfth",
+                "grams": 187.5,
+                "measure": "three-quarters of a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 30,
+                "base": "twelfth",
+                "grams": 50,
+                "measure": "2 1/2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 807,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 96.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 14.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 77.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.55,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 140,
+            "authored": false,
+            "kcal": 872,
+            "protein": 104.0,
+            "salt_most_cg": 60,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 36000,
+                "base": "cg",
+                "grams": 360,
+                "measure": "360 g"
+              },
+              {
+                "key": "grain",
+                "amount": 18000,
+                "base": "cg",
+                "grams": 180,
+                "measure": "180 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 9,
+                "base": "twelfth",
+                "grams": 187.5,
+                "measure": "three-quarters of a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 36,
+                "base": "twelfth",
+                "grams": 60,
+                "measure": "3 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 872,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 104.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 15.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 5.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 83.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.6,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 2,
+        "limits": {
+          "up": "range",
+          "down": "min"
+        }
+      },
+      "sizes_nofloor": {
+        "floor_g": 0,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 80,
+            "authored": false,
+            "kcal": 516,
+            "protein": 62.0,
+            "salt_most_cg": 35,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 21000,
+                "base": "cg",
+                "grams": 210,
+                "measure": "210 g"
+              },
+              {
+                "key": "grain",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 18,
+                "base": "twelfth",
+                "grams": 30,
+                "measure": "1 1/2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 516,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 62.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 49.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 2.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.35,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 90,
+            "authored": false,
+            "kcal": 556,
+            "protein": 66.8,
+            "salt_most_cg": 38,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 23000,
+                "base": "cg",
+                "grams": 230,
+                "measure": "230 g"
+              },
+              {
+                "key": "grain",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 24,
+                "base": "twelfth",
+                "grams": 40,
+                "measure": "2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 556,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 66.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 53.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.38,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 612,
+            "protein": 73.9,
+            "salt_most_cg": 43,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 26000,
+                "base": "cg",
+                "grams": 260,
+                "measure": "260 g"
+              },
+              {
+                "key": "grain",
+                "amount": 12500,
+                "base": "cg",
+                "grams": 125,
+                "measure": "125 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 24,
+                "base": "twelfth",
+                "grams": 40,
+                "measure": "2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 612,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 73.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 10.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 57.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.43,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 110,
+            "authored": false,
+            "kcal": 667,
+            "protein": 80.9,
+            "salt_most_cg": 48,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 29000,
+                "base": "cg",
+                "grams": 290,
+                "measure": "290 g"
+              },
+              {
+                "key": "grain",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 24,
+                "base": "twelfth",
+                "grams": 40,
+                "measure": "2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 667,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 80.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 12.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 4.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 61.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.48,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 120,
+            "authored": false,
+            "kcal": 707,
+            "protein": 85.7,
+            "salt_most_cg": 51,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 31000,
+                "base": "cg",
+                "grams": 310,
+                "measure": "310 g"
+              },
+              {
+                "key": "grain",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 125,
+                "measure": "half a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 30,
+                "base": "twelfth",
+                "grams": 50,
+                "measure": "2 1/2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 707,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 85.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 12.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 4.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 65.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.51,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 807,
+            "protein": 96.7,
+            "salt_most_cg": 55,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 33000,
+                "base": "cg",
+                "grams": 330,
+                "measure": "330 g"
+              },
+              {
+                "key": "grain",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 9,
+                "base": "twelfth",
+                "grams": 187.5,
+                "measure": "three-quarters of a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 30,
+                "base": "twelfth",
+                "grams": 50,
+                "measure": "2 1/2 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 807,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 96.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 14.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 77.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.55,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 140,
+            "authored": false,
+            "kcal": 872,
+            "protein": 104.0,
+            "salt_most_cg": 60,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 36000,
+                "base": "cg",
+                "grams": 360,
+                "measure": "360 g"
+              },
+              {
+                "key": "grain",
+                "amount": 18000,
+                "base": "cg",
+                "grams": 180,
+                "measure": "180 g (from a 250 g pack)"
+              },
+              {
+                "key": "pouch",
+                "amount": 9,
+                "base": "twelfth",
+                "grams": 187.5,
+                "measure": "three-quarters of a 250 g pouch"
+              },
+              {
+                "key": "greens",
+                "amount": 36,
+                "base": "twelfth",
+                "grams": 60,
+                "measure": "3 handfuls"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 872,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 104.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 15.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 5.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 83.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.6,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 2,
+        "limits": {
+          "up": "range",
+          "down": "min"
+        }
+      }
+    },
+    {
+      "code": "t-yield-01",
+      "row": {
+        "code": "t-yield-01",
+        "id": "test-bowl-yield",
+        "name": "Test bowl, a spoon of water and a drained tin's yield",
+        "meal": "dinner",
+        "diet": "meat",
+        "minutes": 13,
+        "overnight": false,
+        "kcal": 288,
+        "kcal_about": false,
+        "protein": 32.4,
+        "carbohydrate": 26.4,
+        "fat": 5.0,
+        "saturates": 1.6,
+        "saturates_min_g": null,
+        "sugars": 5.2,
+        "fibre": 8.8,
+        "fibre_min_g": null,
+        "salt": 0.76,
+        "protein_per_100kcal_cg": 1125,
+        "allergens": [],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 269,
+        "sizes_kcal_max": 420,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-yield-01",
+        "id": "test-bowl-yield",
+        "name": "Test bowl, a spoon of water and a drained tin's yield",
+        "meal": "dinner",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 3,
+        "cook_mins": 10,
+        "steps": [
+          "Fry {ing:meat} of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+          "Add {ing:pepper} of food H pepper, {ing:beans} of food G beans and {amt:water} of water and stir for 3 minutes, until hot."
+        ],
+        "step_mins": [6, 4],
+        "storage": "Eat straight away.",
+        "rest": {
+          "beans": "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days."
+        },
+        "amounts": {
+          "water": {
+            "kind": "spoon",
+            "spoon": "tbsp",
+            "n": 1
+          }
+        },
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "grams": 100,
+            "unit": {
+              "kind": "grams",
+              "g": 100
+            },
+            "aisle": "meat",
+            "shop": "food M meat",
+            "role": "anchor",
+            "food": {
+              "code": "F-M",
+              "name": "Food M, lean meat, raw",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "22",
+                "fat": "3.5",
+                "saturates": "1.4",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "60"
+              }
+            }
+          },
+          {
+            "key": "beans",
+            "name": "food G beans, drained",
+            "grams": 120,
+            "unit": {
+              "kind": "grams",
+              "g": 120,
+              "note": "drained; a 400 g tin gives about 240 g"
+            },
+            "aisle": "cupboard",
+            "shop": "food G beans",
+            "food": {
+              "code": "F-G",
+              "name": "Food G, tinned beans, drained",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "8",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "18",
+                "sugars": "1",
+                "fibre": "6",
+                "sodium_mg": "200"
+              }
+            }
+          },
+          {
+            "key": "pepper",
+            "name": "food H pepper",
+            "grams": 80,
+            "unit": {
+              "kind": "grams",
+              "g": 80
+            },
+            "aisle": "veg",
+            "shop": "food H pepper",
+            "food": {
+              "code": "F-H",
+              "name": "Food H, pepper, raw",
+              "per_100g": {
+                "kcal": "30",
+                "protein": "1",
+                "fat": "0.4",
+                "saturates": "0.1",
+                "carbohydrate": "6",
+                "sugars": "5",
+                "fibre": "2",
+                "sodium_mg": "3"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "measure": "100 g",
+            "grams": 100
+          },
+          {
+            "key": "beans",
+            "name": "food G beans, drained",
+            "measure": "120 g (drained; a 400 g tin gives about 240 g)",
+            "grams": 120
+          },
+          {
+            "key": "pepper",
+            "name": "food H pepper",
+            "measure": "80 g",
+            "grams": 80
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 288,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 32.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 26.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 8.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.76,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": [],
+          "labels": [],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-yield.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 95,
+            "authored": false,
+            "kcal": 269,
+            "protein": 30.5,
+            "salt_most_cg": 70,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 9500,
+                "base": "cg",
+                "grams": 95,
+                "measure": "95 g"
+              },
+              {
+                "key": "beans",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 7500,
+                "base": "cg",
+                "grams": 75,
+                "measure": "75 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 269,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 30.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 4.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 24.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 8.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.7,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 288,
+            "protein": 32.4,
+            "salt_most_cg": 76,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              },
+              {
+                "key": "beans",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 8000,
+                "base": "cg",
+                "grams": 80,
+                "measure": "80 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 288,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 32.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 26.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 8.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.76,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 105,
+            "authored": false,
+            "kcal": 314,
+            "protein": 35.5,
+            "salt_most_cg": 82,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g"
+              },
+              {
+                "key": "beans",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 8500,
+                "base": "cg",
+                "grams": 85,
+                "measure": "85 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 314,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 35.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 5.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 28.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 9.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.82,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 115,
+            "authored": false,
+            "kcal": 339,
+            "protein": 38.5,
+            "salt_most_cg": 89,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              },
+              {
+                "key": "beans",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 9000,
+                "base": "cg",
+                "grams": 90,
+                "measure": "90 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 339,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 38.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 30.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 10.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.89,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 366,
+            "protein": 41.6,
+            "salt_most_cg": 95,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g"
+              },
+              {
+                "key": "beans",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 366,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 41.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 33.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 6.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.95,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 135,
+            "authored": false,
+            "kcal": 393,
+            "protein": 44.7,
+            "salt_most_cg": 102,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g"
+              },
+              {
+                "key": "beans",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 393,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 44.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 35.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 7.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.02,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 145,
+            "authored": false,
+            "kcal": 420,
+            "protein": 47.8,
+            "salt_most_cg": 108,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g"
+              },
+              {
+                "key": "beans",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 420,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 47.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 7.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 37.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 7.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 12.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.08,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 1,
+        "limits": {
+          "up": "max",
+          "down": "protein"
+        }
+      },
+      "sizes_nofloor": {
+        "floor_g": 0,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 75,
+            "authored": false,
+            "kcal": 216,
+            "protein": 24.3,
+            "salt_most_cg": 57,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 7500,
+                "base": "cg",
+                "grams": 75,
+                "measure": "75 g"
+              },
+              {
+                "key": "beans",
+                "amount": 9000,
+                "base": "cg",
+                "grams": 90,
+                "measure": "90 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 6000,
+                "base": "cg",
+                "grams": 60,
+                "measure": "60 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 216,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 24.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 3.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 19.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 3.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 6.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.57,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 80,
+            "authored": false,
+            "kcal": 230,
+            "protein": 25.9,
+            "salt_most_cg": 60,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 8000,
+                "base": "cg",
+                "grams": 80,
+                "measure": "80 g"
+              },
+              {
+                "key": "beans",
+                "amount": 9500,
+                "base": "cg",
+                "grams": 95,
+                "measure": "95 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 6500,
+                "base": "cg",
+                "grams": 65,
+                "measure": "65 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 230,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 25.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 4.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 21.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.6,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 85,
+            "authored": false,
+            "kcal": 243,
+            "protein": 27.4,
+            "salt_most_cg": 63,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 8500,
+                "base": "cg",
+                "grams": 85,
+                "measure": "85 g"
+              },
+              {
+                "key": "beans",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 7000,
+                "base": "cg",
+                "grams": 70,
+                "measure": "70 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 243,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 27.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 4.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 22.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 7.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.63,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 95,
+            "authored": false,
+            "kcal": 269,
+            "protein": 30.5,
+            "salt_most_cg": 70,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 9500,
+                "base": "cg",
+                "grams": 95,
+                "measure": "95 g"
+              },
+              {
+                "key": "beans",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 7500,
+                "base": "cg",
+                "grams": 75,
+                "measure": "75 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 269,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 30.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 4.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 24.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 8.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.7,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 288,
+            "protein": 32.4,
+            "salt_most_cg": 76,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              },
+              {
+                "key": "beans",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 8000,
+                "base": "cg",
+                "grams": 80,
+                "measure": "80 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 288,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 32.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 26.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 8.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.76,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 105,
+            "authored": false,
+            "kcal": 314,
+            "protein": 35.5,
+            "salt_most_cg": 82,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g"
+              },
+              {
+                "key": "beans",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 8500,
+                "base": "cg",
+                "grams": 85,
+                "measure": "85 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 314,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 35.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 5.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 28.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 9.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.82,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 115,
+            "authored": false,
+            "kcal": 339,
+            "protein": 38.5,
+            "salt_most_cg": 89,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              },
+              {
+                "key": "beans",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 9000,
+                "base": "cg",
+                "grams": 90,
+                "measure": "90 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 339,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 38.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 30.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 10.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.89,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 366,
+            "protein": 41.6,
+            "salt_most_cg": 95,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g"
+              },
+              {
+                "key": "beans",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 366,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 41.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 33.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 6.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.95,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 135,
+            "authored": false,
+            "kcal": 393,
+            "protein": 44.7,
+            "salt_most_cg": 102,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g"
+              },
+              {
+                "key": "beans",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 393,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 44.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 35.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 7.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 11.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.02,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 145,
+            "authored": false,
+            "kcal": 420,
+            "protein": 47.8,
+            "salt_most_cg": 108,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g"
+              },
+              {
+                "key": "beans",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g (drained; a 400 g tin gives about 240 g)"
+              },
+              {
+                "key": "pepper",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 420,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 47.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 7.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 37.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 7.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 12.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.08,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 4,
+        "limits": {
+          "up": "max",
+          "down": "min"
         }
       }
     }

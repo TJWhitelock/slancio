@@ -126,12 +126,16 @@ export function renderText(
   return out;
 }
 
-/** A rest line shows when a pack is part-used; for other units, always. */
+/** A rest line shows when a pack is part-used; for other units, always, except an amount whose note names a pack it can
+ *  count ("from a 400 g tin"), which shows it only when the amount leaves part of a pack (so not with "1 x 400 g tin"),
+ *  and a weighed amount with a yield note ("drained; a 400 g tin gives about 240 g"), which shows it only when the
+ *  amount isn't a whole number of yields (so not with 240 g). */
 export function restShown(p: Parsed, key: string, amounts: Record<string, number>, portions = 1): boolean {
   const u = p.units.get(key);
   if (!u) return false;
-  if (u.kind === 'pack') return ((amounts[key] ?? 0) * portions) % 12 !== 0;
-  return true;
+  const a = (amounts[key] ?? 0) * portions;
+  if (u.kind === 'pack') return a % 12 !== 0;
+  return u.partPack(a) ?? true;
 }
 
 /** The ingredient list (with grams), the steps and the rest lines for one size and number of portions. */

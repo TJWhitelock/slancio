@@ -1,0 +1,939 @@
+{
+  "recipe": "test-bowl-wording",
+  "floor_g": 30,
+  "sizes": {
+    "floor_g": 30,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 80,
+        "authored": false,
+        "kcal": 516,
+        "protein": 62.0,
+        "salt_most_cg": 35,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 21000,
+            "base": "cg",
+            "grams": 210,
+            "measure": "210 g"
+          },
+          {
+            "key": "grain",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g (from a 250 g pack)"
+          },
+          {
+            "key": "pouch",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 125,
+            "measure": "half a 250 g pouch"
+          },
+          {
+            "key": "greens",
+            "amount": 18,
+            "base": "twelfth",
+            "grams": 30,
+            "measure": "1 1/2 handfuls"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 516,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 62.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 9.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 49.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 2.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.35,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 90,
+        "authored": false,
+        "kcal": 556,
+        "protein": 66.8,
+        "salt_most_cg": 38,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 23000,
+            "base": "cg",
+            "grams": 230,
+            "measure": "230 g"
+          },
+          {
+            "key": "grain",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g (from a 250 g pack)"
+          },
+          {
+            "key": "pouch",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 125,
+            "measure": "half a 250 g pouch"
+          },
+          {
+            "key": "greens",
+            "amount": 24,
+            "base": "twelfth",
+            "grams": 40,
+            "measure": "2 handfuls"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 556,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 66.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 9.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 53.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.38,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 612,
+        "protein": 73.9,
+        "salt_most_cg": 43,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 26000,
+            "base": "cg",
+            "grams": 260,
+            "measure": "260 g"
+          },
+          {
+            "key": "grain",
+            "amount": 12500,
+            "base": "cg",
+            "grams": 125,
+            "measure": "125 g (from a 250 g pack)"
+          },
+          {
+            "key": "pouch",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 125,
+            "measure": "half a 250 g pouch"
+          },
+          {
+            "key": "greens",
+            "amount": 24,
+            "base": "twelfth",
+            "grams": 40,
+            "measure": "2 handfuls"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 612,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 73.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 57.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.43,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 110,
+        "authored": false,
+        "kcal": 667,
+        "protein": 80.9,
+        "salt_most_cg": 48,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 29000,
+            "base": "cg",
+            "grams": 290,
+            "measure": "290 g"
+          },
+          {
+            "key": "grain",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g (from a 250 g pack)"
+          },
+          {
+            "key": "pouch",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 125,
+            "measure": "half a 250 g pouch"
+          },
+          {
+            "key": "greens",
+            "amount": 24,
+            "base": "twelfth",
+            "grams": 40,
+            "measure": "2 handfuls"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 667,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 80.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 12.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 4.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 61.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.48,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 120,
+        "authored": false,
+        "kcal": 707,
+        "protein": 85.7,
+        "salt_most_cg": 51,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 31000,
+            "base": "cg",
+            "grams": 310,
+            "measure": "310 g"
+          },
+          {
+            "key": "grain",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g (from a 250 g pack)"
+          },
+          {
+            "key": "pouch",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 125,
+            "measure": "half a 250 g pouch"
+          },
+          {
+            "key": "greens",
+            "amount": 30,
+            "base": "twelfth",
+            "grams": 50,
+            "measure": "2 1/2 handfuls"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 707,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 85.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 12.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 4.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 65.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.51,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 125,
+        "authored": false,
+        "kcal": 807,
+        "protein": 96.7,
+        "salt_most_cg": 55,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 33000,
+            "base": "cg",
+            "grams": 330,
+            "measure": "330 g"
+          },
+          {
+            "key": "grain",
+            "amount": 16000,
+            "base": "cg",
+            "grams": 160,
+            "measure": "160 g (from a 250 g pack)"
+          },
+          {
+            "key": "pouch",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 187.5,
+            "measure": "three-quarters of a 250 g pouch"
+          },
+          {
+            "key": "greens",
+            "amount": 30,
+            "base": "twelfth",
+            "grams": 50,
+            "measure": "2 1/2 handfuls"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 807,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 96.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 14.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 77.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 11.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.55,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 140,
+        "authored": false,
+        "kcal": 872,
+        "protein": 104.0,
+        "salt_most_cg": 60,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 36000,
+            "base": "cg",
+            "grams": 360,
+            "measure": "360 g"
+          },
+          {
+            "key": "grain",
+            "amount": 18000,
+            "base": "cg",
+            "grams": 180,
+            "measure": "180 g (from a 250 g pack)"
+          },
+          {
+            "key": "pouch",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 187.5,
+            "measure": "three-quarters of a 250 g pouch"
+          },
+          {
+            "key": "greens",
+            "amount": 36,
+            "base": "twelfth",
+            "grams": 60,
+            "measure": "3 handfuls"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 872,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 104.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 15.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 5.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 83.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 11.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.6,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 2,
+    "limits": {
+      "up": "range",
+      "down": "min"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "close",
+        "kcal": 498,
+        "protein": 59.7,
+        "salt_most_cg": 34
+      },
+      {
+        "pct": 80,
+        "result": "kept",
+        "kcal": 516,
+        "protein": 62.0,
+        "salt_most_cg": 35
+      },
+      {
+        "pct": 85,
+        "result": "close",
+        "kcal": 541,
+        "protein": 64.5,
+        "salt_most_cg": 37
+      },
+      {
+        "pct": 90,
+        "result": "kept",
+        "kcal": 556,
+        "protein": 66.8,
+        "salt_most_cg": 38
+      },
+      {
+        "pct": 95,
+        "result": "close",
+        "kcal": 593,
+        "protein": 71.5,
+        "salt_most_cg": 42
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 612,
+        "protein": 73.9,
+        "salt_most_cg": 43
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 630,
+        "protein": 76.2,
+        "salt_most_cg": 45
+      },
+      {
+        "pct": 110,
+        "result": "kept",
+        "kcal": 667,
+        "protein": 80.9,
+        "salt_most_cg": 48
+      },
+      {
+        "pct": 115,
+        "result": "close",
+        "kcal": 682,
+        "protein": 83.2,
+        "salt_most_cg": 49
+      },
+      {
+        "pct": 120,
+        "result": "kept",
+        "kcal": 707,
+        "protein": 85.7,
+        "salt_most_cg": 51
+      },
+      {
+        "pct": 125,
+        "result": "kept",
+        "kcal": 807,
+        "protein": 96.7,
+        "salt_most_cg": 55
+      },
+      {
+        "pct": 130,
+        "result": "close",
+        "kcal": 819,
+        "protein": 98.9,
+        "salt_most_cg": 57
+      },
+      {
+        "pct": 135,
+        "result": "close",
+        "kcal": 844,
+        "protein": 101.4,
+        "salt_most_cg": 58
+      },
+      {
+        "pct": 140,
+        "result": "kept",
+        "kcal": 872,
+        "protein": 104.0,
+        "salt_most_cg": 60
+      },
+      {
+        "pct": 145,
+        "result": "close",
+        "kcal": 896,
+        "protein": 108.4,
+        "salt_most_cg": 63
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "range"
+        ],
+        "kcal": 921,
+        "protein": 110.9,
+        "salt_most_cg": 65
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "260 g",
+          "grams": 260
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "125 g (from a 250 g pack)",
+          "grams": 125
+        },
+        {
+          "key": "pouch",
+          "name": "food A pouch",
+          "measure": "half a 250 g pouch",
+          "grams": 125
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "2 handfuls",
+          "grams": 40
+        }
+      ],
+      "steps": [
+        "Brown 260 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 125 g of food F grain, 690 ml of water and 2 handfuls of food H greens and simmer for 5 minutes.",
+        "Meanwhile, tip half a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food A pouch in a covered container in the fridge and eat it within 24 hours."
+      ]
+    },
+    "smallest": {
+      "pct": 80,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "210 g",
+          "grams": 210
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "100 g (from a 250 g pack)",
+          "grams": 100
+        },
+        {
+          "key": "pouch",
+          "name": "food A pouch",
+          "measure": "half a 250 g pouch",
+          "grams": 125
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "1 1/2 handfuls",
+          "grams": 30
+        }
+      ],
+      "steps": [
+        "Brown 210 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 100 g of food F grain, 550 ml of water and 1 1/2 handfuls of food H greens and simmer for 5 minutes.",
+        "Meanwhile, tip half a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food A pouch in a covered container in the fridge and eat it within 24 hours."
+      ]
+    },
+    "largest": {
+      "pct": 140,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "360 g",
+          "grams": 360
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "180 g (from a 250 g pack)",
+          "grams": 180
+        },
+        {
+          "key": "pouch",
+          "name": "food A pouch",
+          "measure": "three-quarters of a 250 g pouch",
+          "grams": 187.5
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "3 handfuls",
+          "grams": 60
+        }
+      ],
+      "steps": [
+        "Brown 360 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 180 g of food F grain, 970 ml of water and 3 handfuls of food H greens and simmer for 5 minutes.",
+        "Meanwhile, tip three-quarters of a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food A pouch in a covered container in the fridge and eat it within 24 hours."
+      ]
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "520 g",
+          "grams": 520
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "1 x 250 g pack",
+          "grams": 250
+        },
+        {
+          "key": "pouch",
+          "name": "food A pouch",
+          "measure": "1 x 250 g pouch",
+          "grams": 250
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "4 handfuls",
+          "grams": 80
+        }
+      ],
+      "steps": [
+        "Brown 520 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 250 g of food F grain, about 1.4 litres of water and 4 handfuls of food H greens and simmer for 5 minutes.",
+        "Meanwhile, tip a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+      ],
+      "rest": []
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "1.04 kg",
+          "grams": 1040
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "2 x 250 g packs",
+          "grams": 500
+        },
+        {
+          "key": "pouch",
+          "name": "food A pouch",
+          "measure": "2 x 250 g pouches",
+          "grams": 500
+        },
+        {
+          "key": "greens",
+          "name": "food H greens",
+          "measure": "8 handfuls",
+          "grams": 160
+        }
+      ],
+      "steps": [
+        "Brown 1.04 kg of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 500 g of food F grain, about 2.8 litres of water and 8 handfuls of food H greens and simmer for 5 minutes.",
+        "Meanwhile, tip 2 x 250 g pouches of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+      ],
+      "rest": []
+    }
+  },
+  "render_every_size": [
+    [
+      "Brown 210 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 100 g of food F grain, 550 ml of water and 1 1/2 handfuls of food H greens and simmer for 5 minutes.",
+      "Meanwhile, tip half a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+    ],
+    [
+      "Brown 230 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 110 g of food F grain, 620 ml of water and 2 handfuls of food H greens and simmer for 5 minutes.",
+      "Meanwhile, tip half a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+    ],
+    [
+      "Brown 260 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 125 g of food F grain, 690 ml of water and 2 handfuls of food H greens and simmer for 5 minutes.",
+      "Meanwhile, tip half a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+    ],
+    [
+      "Brown 290 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 140 g of food F grain, 760 ml of water and 2 handfuls of food H greens and simmer for 5 minutes.",
+      "Meanwhile, tip half a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+    ],
+    [
+      "Brown 310 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 150 g of food F grain, 830 ml of water and 2 1/2 handfuls of food H greens and simmer for 5 minutes.",
+      "Meanwhile, tip half a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+    ],
+    [
+      "Brown 330 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 160 g of food F grain, 860 ml of water and 2 1/2 handfuls of food H greens and simmer for 5 minutes.",
+      "Meanwhile, tip three-quarters of a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+    ],
+    [
+      "Brown 360 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 180 g of food F grain, 970 ml of water and 3 handfuls of food H greens and simmer for 5 minutes.",
+      "Meanwhile, tip three-quarters of a 250 g pouch of food A into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 700,
+      "pct": 120,
+      "kcal": 707,
+      "reason": "sized"
+    }
+  ],
+  "tokens": [
+    {
+      "text": "{ing:meat} / {ing:grain} / {ing:pouch} / {ing:greens} / {amt:water}",
+      "pct": 100,
+      "portions": 2,
+      "rendered": "520 g / 250 g / a 250 g pouch / 4 handfuls / about 1.4 litres"
+    },
+    {
+      "text": "{ing:meat} / {ing:grain} / {ing:pouch} / {ing:greens} / {amt:water}",
+      "pct": 100,
+      "portions": 4,
+      "rendered": "1.04 kg / 500 g / 2 x 250 g pouches / 8 handfuls / about 2.8 litres"
+    }
+  ]
+}

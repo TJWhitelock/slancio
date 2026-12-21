@@ -1,0 +1,1210 @@
+{
+  "recipe": "test-bowl-packs",
+  "floor_g": 30,
+  "sizes": {
+    "floor_g": 30,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 80,
+        "authored": false,
+        "kcal": 468,
+        "protein": 40.5,
+        "salt_most_cg": 61,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 9500,
+            "base": "cg",
+            "grams": 95,
+            "measure": "95 g"
+          },
+          {
+            "key": "grain",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 60,
+            "base": "quarter_tsp",
+            "grams": 83.33,
+            "measure": "about 85 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 30,
+            "base": "quarter_tsp",
+            "grams": 37.5,
+            "measure": "2 1/2 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 8000,
+            "base": "cg",
+            "grams": 80,
+            "measure": "80 g (drained, from a 160 g tin)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 468,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 40.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 63.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 9.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.61,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 85,
+        "authored": false,
+        "kcal": 493,
+        "protein": 42.3,
+        "salt_most_cg": 64,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g"
+          },
+          {
+            "key": "grain",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 60,
+            "base": "quarter_tsp",
+            "grams": 83.33,
+            "measure": "about 85 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 30,
+            "base": "quarter_tsp",
+            "grams": 37.5,
+            "measure": "2 1/2 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 8500,
+            "base": "cg",
+            "grams": 85,
+            "measure": "85 g (drained, from a 160 g tin)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 493,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 42.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 67.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 3.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 9.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.64,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 95,
+        "authored": false,
+        "kcal": 542,
+        "protein": 46.7,
+        "salt_most_cg": 71,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g"
+          },
+          {
+            "key": "grain",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 66,
+            "base": "quarter_tsp",
+            "grams": 91.67,
+            "measure": "about 90 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 36,
+            "base": "quarter_tsp",
+            "grams": 45,
+            "measure": "3 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 9500,
+            "base": "cg",
+            "grams": 95,
+            "measure": "95 g (drained, from a 160 g tin)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 542,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 46.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 73.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 10.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.71,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 582,
+        "protein": 50.5,
+        "salt_most_cg": 76,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g"
+          },
+          {
+            "key": "grain",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 72,
+            "base": "quarter_tsp",
+            "grams": 100,
+            "measure": "100 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 36,
+            "base": "quarter_tsp",
+            "grams": 45,
+            "measure": "3 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g (drained, from a 160 g tin)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 582,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 50.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 7.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 78.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 11.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.76,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 105,
+        "authored": false,
+        "kcal": 627,
+        "protein": 54.6,
+        "salt_most_cg": 83,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g"
+          },
+          {
+            "key": "grain",
+            "amount": 16000,
+            "base": "cg",
+            "grams": 160,
+            "measure": "160 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 78,
+            "base": "quarter_tsp",
+            "grams": 108.33,
+            "measure": "about 110 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 36,
+            "base": "quarter_tsp",
+            "grams": 45,
+            "measure": "3 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g (drained)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 627,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 54.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 8.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 84.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 12.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.83,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 115,
+        "authored": false,
+        "kcal": 676,
+        "protein": 59.0,
+        "salt_most_cg": 90,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g"
+          },
+          {
+            "key": "grain",
+            "amount": 17000,
+            "base": "cg",
+            "grams": 170,
+            "measure": "170 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 84,
+            "base": "quarter_tsp",
+            "grams": 116.67,
+            "measure": "about 120 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 42,
+            "base": "quarter_tsp",
+            "grams": 52.5,
+            "measure": "3 1/2 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 12000,
+            "base": "cg",
+            "grams": 120,
+            "measure": "120 g (drained)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 676,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 59.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 8.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 91.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 13.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.9,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 125,
+        "authored": false,
+        "kcal": 738,
+        "protein": 63.7,
+        "salt_most_cg": 98,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g"
+          },
+          {
+            "key": "grain",
+            "amount": 19000,
+            "base": "cg",
+            "grams": 190,
+            "measure": "190 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 90,
+            "base": "quarter_tsp",
+            "grams": 125,
+            "measure": "about 130 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 48,
+            "base": "quarter_tsp",
+            "grams": 60,
+            "measure": "4 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g (drained)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 738,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 63.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 9.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 100.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 14.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.98,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 135,
+        "authored": false,
+        "kcal": 783,
+        "protein": 67.8,
+        "salt_most_cg": 104,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 16000,
+            "base": "cg",
+            "grams": 160,
+            "measure": "160 g"
+          },
+          {
+            "key": "grain",
+            "amount": 20000,
+            "base": "cg",
+            "grams": 200,
+            "measure": "200 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 96,
+            "base": "quarter_tsp",
+            "grams": 133.33,
+            "measure": "about 130 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 48,
+            "base": "quarter_tsp",
+            "grams": 60,
+            "measure": "4 tbsp (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g (drained)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 783,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 67.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 106.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 15.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.04,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 145,
+        "authored": false,
+        "kcal": 845,
+        "protein": 72.5,
+        "salt_most_cg": 112,
+        "amounts": [
+          {
+            "key": "meat",
+            "amount": 17000,
+            "base": "cg",
+            "grams": 170,
+            "measure": "170 g"
+          },
+          {
+            "key": "grain",
+            "amount": 22000,
+            "base": "cg",
+            "grams": 220,
+            "measure": "220 g (from a 250 g pack)"
+          },
+          {
+            "key": "sauce",
+            "amount": 102,
+            "base": "quarter_tsp",
+            "grams": 141.67,
+            "measure": "about 140 g (from a 400 g tin)"
+          },
+          {
+            "key": "milk",
+            "amount": 54,
+            "base": "quarter_tsp",
+            "grams": 67.5,
+            "measure": "about 70 ml (from a 400 ml tin)"
+          },
+          {
+            "key": "beans",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g (drained)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 845,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 72.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 3.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 115.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 6.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 17.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.12,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 3,
+    "limits": {
+      "up": "range",
+      "down": "range"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "dropped",
+        "reasons": [
+          "range"
+        ],
+        "kcal": 435,
+        "protein": 37.9,
+        "salt_most_cg": 57
+      },
+      {
+        "pct": 80,
+        "result": "kept",
+        "kcal": 468,
+        "protein": 40.5,
+        "salt_most_cg": 61
+      },
+      {
+        "pct": 85,
+        "result": "kept",
+        "kcal": 493,
+        "protein": 42.3,
+        "salt_most_cg": 64
+      },
+      {
+        "pct": 90,
+        "result": "close",
+        "kcal": 532,
+        "protein": 46.1,
+        "salt_most_cg": 68
+      },
+      {
+        "pct": 95,
+        "result": "kept",
+        "kcal": 542,
+        "protein": 46.7,
+        "salt_most_cg": 71
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 582,
+        "protein": 50.5,
+        "salt_most_cg": 76
+      },
+      {
+        "pct": 105,
+        "result": "kept",
+        "kcal": 627,
+        "protein": 54.6,
+        "salt_most_cg": 83
+      },
+      {
+        "pct": 110,
+        "result": "close",
+        "kcal": 644,
+        "protein": 55.2,
+        "salt_most_cg": 83
+      },
+      {
+        "pct": 115,
+        "result": "kept",
+        "kcal": 676,
+        "protein": 59.0,
+        "salt_most_cg": 90
+      },
+      {
+        "pct": 120,
+        "result": "close",
+        "kcal": 689,
+        "protein": 59.3,
+        "salt_most_cg": 90
+      },
+      {
+        "pct": 125,
+        "result": "kept",
+        "kcal": 738,
+        "protein": 63.7,
+        "salt_most_cg": 98
+      },
+      {
+        "pct": 130,
+        "result": "close",
+        "kcal": 771,
+        "protein": 67.0,
+        "salt_most_cg": 99
+      },
+      {
+        "pct": 135,
+        "result": "kept",
+        "kcal": 783,
+        "protein": 67.8,
+        "salt_most_cg": 104
+      },
+      {
+        "pct": 140,
+        "result": "close",
+        "kcal": 817,
+        "protein": 71.2,
+        "salt_most_cg": 106
+      },
+      {
+        "pct": 145,
+        "result": "kept",
+        "kcal": 845,
+        "protein": 72.5,
+        "salt_most_cg": 112
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "range"
+        ],
+        "kcal": 879,
+        "protein": 75.9,
+        "salt_most_cg": 114
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "120 g",
+          "grams": 120
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "150 g (from a 250 g pack)",
+          "grams": 150
+        },
+        {
+          "key": "sauce",
+          "name": "food A sauce",
+          "measure": "100 g (from a 400 g tin)",
+          "grams": 100
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "3 tbsp (from a 400 ml tin)",
+          "grams": 45
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "100 g (drained, from a 160 g tin)",
+          "grams": 100
+        }
+      ],
+      "steps": [
+        "Brown 120 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 100 g of the food A sauce, 3 tbsp of the food I milk, the food G beans and 150 g of food F grain and simmer for 5 minutes."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food A sauce in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food I milk in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    },
+    "smallest": {
+      "pct": 80,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "95 g",
+          "grams": 95
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "120 g (from a 250 g pack)",
+          "grams": 120
+        },
+        {
+          "key": "sauce",
+          "name": "food A sauce",
+          "measure": "about 85 g (from a 400 g tin)",
+          "grams": 83.33
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "2 1/2 tbsp (from a 400 ml tin)",
+          "grams": 37.5
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "80 g (drained, from a 160 g tin)",
+          "grams": 80
+        }
+      ],
+      "steps": [
+        "Brown 95 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add about 85 g of the food A sauce, 2 1/2 tbsp of the food I milk, the food G beans and 120 g of food F grain and simmer for 5 minutes."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food A sauce in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food I milk in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    },
+    "largest": {
+      "pct": 145,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "170 g",
+          "grams": 170
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "220 g (from a 250 g pack)",
+          "grams": 220
+        },
+        {
+          "key": "sauce",
+          "name": "food A sauce",
+          "measure": "about 140 g (from a 400 g tin)",
+          "grams": 141.67
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "about 70 ml (from a 400 ml tin)",
+          "grams": 67.5
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "150 g (drained)",
+          "grams": 150
+        }
+      ],
+      "steps": [
+        "Brown 170 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add about 140 g of the food A sauce, about 70 ml of the food I milk, the food G beans and 220 g of food F grain and simmer for 5 minutes."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food A sauce in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food I milk in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "240 g",
+          "grams": 240
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "300 g (from 2 x 250 g packs)",
+          "grams": 300
+        },
+        {
+          "key": "sauce",
+          "name": "food A sauce",
+          "measure": "200 g (from a 400 g tin)",
+          "grams": 200
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "90 ml (from a 400 ml tin)",
+          "grams": 90
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "200 g (drained)",
+          "grams": 200
+        }
+      ],
+      "steps": [
+        "Brown 240 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add 200 g of the food A sauce, 90 ml of the food I milk, the food G beans and 300 g of food F grain and simmer for 5 minutes."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food A sauce in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food I milk in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "480 g",
+          "grams": 480
+        },
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "600 g (from 3 x 250 g packs)",
+          "grams": 600
+        },
+        {
+          "key": "sauce",
+          "name": "food A sauce",
+          "measure": "1 x 400 g tin",
+          "grams": 400
+        },
+        {
+          "key": "milk",
+          "name": "food I milk",
+          "measure": "180 ml (from a 400 ml tin)",
+          "grams": 180
+        },
+        {
+          "key": "beans",
+          "name": "food G beans",
+          "measure": "400 g (drained)",
+          "grams": 400
+        }
+      ],
+      "steps": [
+        "Brown 480 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+        "Add a 400 g tin of the food A sauce, 180 ml of the food I milk, the food G beans and 600 g of food F grain and simmer for 5 minutes."
+      ],
+      "rest": [
+        "Keep the rest of the food F grain covered in the fridge and use it within 2 days.",
+        "Put the rest of the food I milk in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so.",
+        "Put the rest of the food G beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+      ]
+    }
+  },
+  "render_every_size": [
+    [
+      "Brown 95 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 85 g of the food A sauce, 2 1/2 tbsp of the food I milk, the food G beans and 120 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 100 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 85 g of the food A sauce, 2 1/2 tbsp of the food I milk, the food G beans and 130 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 110 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 90 g of the food A sauce, 3 tbsp of the food I milk, the food G beans and 140 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 120 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add 100 g of the food A sauce, 3 tbsp of the food I milk, the food G beans and 150 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 130 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 110 g of the food A sauce, 3 tbsp of the food I milk, the food G beans and 160 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 140 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 120 g of the food A sauce, 3 1/2 tbsp of the food I milk, the food G beans and 170 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 150 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 130 g of the food A sauce, 4 tbsp of the food I milk, the food G beans and 190 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 160 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 130 g of the food A sauce, 4 tbsp of the food I milk, the food G beans and 200 g of food F grain and simmer for 5 minutes."
+    ],
+    [
+      "Brown 170 g of food M meat in a pan for 5 minutes, until steaming hot all the way through.",
+      "Add about 140 g of the food A sauce, about 70 ml of the food I milk, the food G beans and 220 g of food F grain and simmer for 5 minutes."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 600,
+      "pct": 100,
+      "kcal": 582,
+      "reason": "sized"
+    }
+  ],
+  "tokens": [
+    {
+      "text": "{ing:sauce} / {ing:milk} / {ing:grain} / {ing:beans}",
+      "pct": 100,
+      "portions": 1,
+      "rendered": "100 g / 3 tbsp / 150 g / 100 g"
+    },
+    {
+      "text": "{ing:sauce} / {ing:milk} / {ing:grain} / {ing:beans}",
+      "pct": 100,
+      "portions": 2,
+      "rendered": "200 g / 90 ml / 300 g / 200 g"
+    },
+    {
+      "text": "{ing:sauce} / {ing:milk} / {ing:grain} / {ing:beans}",
+      "pct": 100,
+      "portions": 4,
+      "rendered": "a 400 g tin / 180 ml / 600 g / 400 g"
+    }
+  ]
+}

@@ -14,8 +14,10 @@ this public repo: the app's database has a copy per environment, and the app rea
 3. **The Octopus runbook "Import recipes"** runs the wrapper in one environment, with that environment's own D1-only
    token.
 
-The import refuses the whole file on any problem (wrong or missing fields, a code over 16 characters, `<` or `>`, an
-unknown allergen, a banned food, a size over 2.00 g salt, or any size the app's own scaler works out differently).
+The import refuses the whole file on any problem (wrong or missing fields, an export from any kitchen tool version
+but the one the app's scaler matches (13, `TOOL_VERSION` in `src/shared/recipes/exportcheck.ts`), a code over 16
+characters, `<` or `>`, an unknown allergen, a banned food, a size over 2.00 g salt, or any size the app's own scaler
+works out differently). When the kitchen's tool version goes up, the app's scaler is brought up to it first.
 Then nothing is written. Otherwise it writes every recipe under a new import, makes it live with one switch, and keeps
 the previous import so you can go back to it. If anything goes wrong on the way, the live recipes stay as they were.
 Until the first import in an environment, the app there shows no recipes at all.

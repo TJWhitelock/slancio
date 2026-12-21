@@ -20,6 +20,26 @@ export const BASE: Record<UnitKind, Base> = {
 };
 export const QUALIFIERS = ['level', 'heaped', 'generous'] as const;
 export const KEY_RE = /^[a-z][a-z0-9_]{0,23}$/;
+/** A pack note on a weighed, spooned or poured amount: "from a 280 g block", "from a 400 ml tin", "drained, from a 213 g
+ *  tin". */
+const PACK_NOTE_RE = /^(?:(.*?),\s*)?from an? (\d+(?:\.\d+)?) (g|ml) ([a-z][a-z ]*[a-z])$/;
+/** Over 4 tbsp (in quarter teaspoons), a spooned amount from a tin or pack reads by weight or volume. */
+export const SPOON_PACK_MAX = 48;
+/** A teaspoon is 5 ml (a tablespoon 15 ml). */
+const TSP_ML = 5;
+/** A piece in handfuls is given and rounded in halves. */
+const HANDFUL_RE = /\bhandful\b/;
+/** A drained (or cooked) yield note on a weighed amount: "drained; a 400 g tin gives about 240 g". Its words never change,
+ *  but a whole number of yields uses whole tins, so the rest line hides then. */
+const YIELD_NOTE_RE = /(?:^|;\s*)an? (\d+(?:\.\d+)?) g ([a-z][a-z ]*[a-z]) gives about (\d+(?:\.\d+)?) g$/;
+
+/** A pack note's parts: what comes before ("drained"), the pack's size as written, its unit and its word. */
+export interface PackNote {
+  pre: string;
+  num: string;
+  u: 'g' | 'ml';
+  word: string;
+}
 
 /** a / b rounded half up, for whole numbers a >= 0 and b > 0. */
 export function rhu(a: number, b: number): number {
@@ -106,6 +126,30 @@ export function cgText(c: number): string {
     rem = a % 100;
   const frac = rem === 0 ? '' : `.${String(rem).padStart(2, '0').replace(/0$/, '')}`;
   return `${neg ? '-' : ''}${whole}${frac}`;
+}
+
+/** Centigrams as words: "150 g", "7.5 g"; from 1000 g in kilograms: "1 kg", "1.04 kg". */
+export function gText(c: number): string {
+  if (c < 100000) return `${cgText(c)} g`;
+  const whole = Math.floor(c / 100000),
+    rem = c % 100000;
+  const frac = rem === 0 ? '' : `.${String(rem).padStart(5, '0').replace(/0+$/, '')}`;
+  return `${whole}${frac} kg`;
+}
+
+/** Millilitres as words, and whether they are exact: "300 ml" under a litre, then litres to one decimal, half up:
+ *  "1 litre", "1.2 litres", "2.8 litres" for 2760 ml. */
+export function mlWords(ml: number): [string, boolean] {
+  if (ml < 1000) return [`${ml} ml`, true];
+  const tenths = rhu(ml, 100);
+  const t = tenths % 10 === 0 ? String(tenths / 10) : `${Math.floor(tenths / 10)}.${tenths % 10}`;
+  return [`${t} litre${tenths === 10 ? '' : 's'}`, tenths * 100 === ml];
+}
+
+/** "300 ml", "1.2 litres", "about 2.8 litres" (2760 ml): "about" when the litres are rounded. */
+export function mlText(ml: number): string {
+  const [t, exact] = mlWords(ml);
+  return exact ? t : `about ${t}`;
 }
 
 /** Centigrams as a number of grams (the nearest double to the exact value, as Python's float(Decimal(c) / 100)). */
@@ -202,8 +246,17 @@ export class Unit {
   readonly base: number;
   readonly cgNum: number;
   readonly cgDen: number;
-  /** Piece and pack: 3 (quarters, in twelfths) or 4 (thirds). */
+  /** Piece and pack: 3 (quarters, in twelfths), 4 (thirds) or 6 (halves, for a handful). */
   readonly grid: number;
+  /** An {amt:...} amount (water and the like). */
+  readonly isAmount: boolean;
+  /** A pack note ("from a 400 g tin"), or null. */
+  readonly packNote: PackNote | null;
+  /** One pack in this unit's base amounts, exactly, when it can be counted (not a drained weight, and grams and ml
+   *  don't convert), else null. */
+  readonly packBase: Ratio | null;
+  /** A yield note's yield ("gives about 240 g") in centigrams, or null. */
+  readonly yieldBase: number | null;
 
   constructor(raw: unknown, amount = false) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new UnitError('unit must be an object');
@@ -213,6 +266,7 @@ export class Unit {
     if (!kinds.includes(u.kind as UnitKind)) throw new UnitError(`unit kind must be one of ${kinds.join(', ')}`);
     const k = u.kind as UnitKind;
     this.kind = k;
+    this.isAmount = amount;
     const allowed = unitFields(k, amount);
     const extra = Object.keys(u)
       .filter((f) => !allowed.includes(f))
@@ -234,6 +288,11 @@ export class Unit {
     } else if (k === 'piece' || k === 'pack') {
       base = parseShare(u.share);
       grid = base % 3 ? 4 : 3;
+      // A handful can't be measured in quarters ("2 1/4 handfuls"), so it is given and rounded in halves.
+      if (k === 'piece' && HANDFUL_RE.test(String(u.word ?? ''))) {
+        if (base % 6) throw new UnitError(`a handful is given in halves (share ${String(u.share)})`);
+        grid = 6;
+      }
       const g = k === 'piece' ? u.piece_g : u.pack_g;
       [cgNum, cgDen] = [toCg(num(g, 'piece_g/pack_g')), 12];
       if (k === 'piece') {
@@ -280,6 +339,52 @@ export class Unit {
     this.cgNum = cgNum;
     this.cgDen = cgDen;
     this.grid = grid;
+    [this.packNote, this.packBase] = this.parsePackNote(u.note);
+    this.yieldBase = this.parseYieldNote(u.note);
+  }
+
+  /** A weighed amount's yield note ("drained; a 400 g tin gives about 240 g"): the yield in centigrams, or null. */
+  private parseYieldNote(note: unknown): number | null {
+    if (this.kind !== 'grams' || typeof note !== 'string') return null;
+    const m = YIELD_NOTE_RE.exec(note.trim());
+    if (!m) return null;
+    const got = m[3] as string;
+    const r = ratio(got);
+    const c = r && rWhole(r, 100);
+    if (c === null || c === undefined || !Number.isSafeInteger(c)) throw new UnitError(`${got} g is finer than 0.01 g`);
+    return c > 0 ? c : null;
+  }
+
+  /** A note "from a <n> g|ml <word>" (optionally after "drained, " or the like): its parts, and one pack in this unit's
+   *  base amounts when that is known. A drained weight isn't the tin's weight, and grams and ml don't convert, so those
+   *  packs can't be counted. */
+  private parsePackNote(note: unknown): [PackNote | null, Ratio | null] {
+    const k = this.kind;
+    if ((k !== 'grams' && k !== 'spoon' && k !== 'ml') || typeof note !== 'string') return [null, null];
+    const m = PACK_NOTE_RE.exec(note.trim());
+    if (!m) return [null, null];
+    const parts: PackNote = { pre: m[1] ?? '', num: m[2] as string, u: m[3] as 'g' | 'ml', word: m[4] as string };
+    const size = ratio(parts.num) as Ratio;
+    if (size.n <= 0n || (parts.pre && /\bdrained\b/i.test(parts.pre))) return [parts, null];
+    if (k === 'grams' && parts.u === 'g') return [parts, rMul(size, rInt(100))];
+    if (k === 'ml' && parts.u === 'ml') return [parts, size];
+    if (k === 'spoon' && parts.u === 'ml') return [parts, rMul(size, { n: 4n, d: BigInt(TSP_ML) })];
+    if (k === 'spoon' && parts.u === 'g')
+      return [parts, rMul(size, { n: 100n * BigInt(this.cgDen), d: BigInt(this.cgNum) })];
+    return [parts, null];
+  }
+
+  /** Whether base amount a is a whole number of packs (this unit's pack must be countable). */
+  private wholePacks(a: number): boolean {
+    const pb = this.packBase as Ratio;
+    return (BigInt(a) * pb.d) % pb.n === 0n;
+  }
+
+  /** Packs needed for base amount a, rounded up. */
+  private packsFor(a: number): number {
+    const pb = this.packBase as Ratio;
+    const top = BigInt(a) * pb.d;
+    return Number((top + pb.n - 1n) / pb.n);
   }
 
   /** Centigrams for base amount a, rounded half up to whole centigrams. */
@@ -294,7 +399,12 @@ export class Unit {
     const x = a * n;
     if (k === 'count') return Math.max(1, rhu(x, den));
     if (k === 'piece' || k === 'pack') return this.grid * Math.max(1, rhu(x, this.grid * den));
-    if (k === 'spoon') return x >= 12 * den ? 6 * rhu(x, 6 * den) : Math.max(1, rhu(x, den));
+    if (k === 'spoon') {
+      if (x >= 12 * den) return 6 * rhu(x, 6 * den);
+      // Water and the like ({amt:...}) below 1 tbsp: whole teaspoons, at least 1. An amount has no grams.
+      if (this.isAmount) return 4 * Math.max(1, rhu(x, 4 * den));
+      return Math.max(1, rhu(x, den));
+    }
     if (k === 'grams') {
       const step = x < 2000 * den ? 100 : x < 10000 * den ? 500 : 1000;
       return Math.max(100, step * rhu(x, step * den));
@@ -322,21 +432,90 @@ export class Unit {
       const whole = Math.floor(a / 12),
         rem = a % 12;
       if (whole === 0) t = shareWords(a, label, plural);
-      else if (rem === 0 && whole === 1) t = `1 x ${label}`;
+      // In a step, "a 250 g pouch"; the ingredient list keeps "1 x 250 g pouch".
+      else if (rem === 0 && whole === 1) t = `${note ? '1 x' : article(label)} ${label}`;
       else t = `${fracText(a, 12)} x ${plural}`;
+    } else if (k === 'spoon' && this.packBase !== null && a > SPOON_PACK_MAX) {
+      t = this.packAmountText(a, !note);
+      if (this.wholePacks(a)) return t; // whole tins or packs: the words say it all
+    } else if ((k === 'grams' || k === 'ml') && note && this.packBase !== null && this.wholePacks(a)) {
+      // Exactly whole packs: "1 x 250 g pack", not "250 g (from a 250 g pack)". Step tokens keep the weight.
+      return this.packLabel(this.packsFor(a), true);
     } else if (k === 'spoon') {
-      const tbsp = a % 6 === 0 && (a >= 12 || u.spoon === 'tbsp');
-      const n = tbsp ? fracText(a, 12) : fracText(a, 4),
-        word = tbsp ? 'tbsp' : 'tsp';
+      let n: string,
+        word: string,
+        extra = '';
+      if (a % 6 === 0 && (a >= 12 || u.spoon === 'tbsp')) [n, word] = [fracText(a, 12), 'tbsp'];
+      else if (a > 16) {
+        // More than 4 tsp that isn't a whole half-tablespoon: whole tablespoons plus the teaspoons left, so 10 tsp
+        // reads "3 tbsp plus 1 tsp". Up to 4 tsp stays in teaspoons.
+        [n, word] = [String(Math.floor(a / 12)), 'tbsp'];
+        extra = ` plus ${fracText(a % 12, 4)} tsp`;
+      } else [n, word] = [fracText(a, 4), 'tsp'];
       const ql = s('qualifier');
-      t = ql === 'generous' ? `a generous ${n} ${word}` : ql ? `${n} ${ql} ${word}` : `${n} ${word}`;
+      t =
+        ql === 'generous'
+          ? `a generous ${n} ${word}${extra}`
+          : ql
+            ? `${n} ${ql} ${word}${extra}`
+            : `${n} ${word}${extra}`;
     } else if (k === 'grams') {
-      t = `${cgText(a)} g`;
+      t = gText(a);
       if (u.approx) t = `about ${t}`;
-    } else if (k === 'ml') t = `${a} ml`;
+    } else if (k === 'ml') t = mlText(a);
     else if (k === 'pinch') t = a === 1 ? 'a pinch' : `a pinch (x${a})`;
     else t = a === 1 ? s('text') : `${s('text')} (x${a})`;
-    if (note && s('note')) t += ` (${s('note')})`;
+    if (note && s('note')) {
+      const n = this.noteText(a);
+      if (n) t += ` (${n})`;
+    }
     return t;
+  }
+
+  /** "a 400 g tin" (k = 1; "1 x 400 g tin" with times) or "2 x 400 g tins". */
+  packLabel(k: number, times = false): string {
+    const p = this.packNote as PackNote;
+    const word = k === 1 ? p.word : pluralOf(p.word);
+    if (k === 1 && !times) return `${article(p.num)} ${p.num} ${p.u} ${word}`;
+    return `${k} x ${p.num} ${p.u} ${word}`;
+  }
+
+  /** A spoon amount over 4 tbsp from a tin or pack: whole packs as "1 x 400 g tin" ("a 400 g tin" in a step), otherwise
+   *  by weight or volume, rounded like a weighed amount (1 under 20, 5 under 100, else 10) and "about" when that isn't
+   *  exact. Words only: the amount and its grams don't change. */
+  packAmountText(a: number, step = false): string {
+    if (this.wholePacks(a)) return this.packLabel(this.packsFor(a), !step);
+    const ml = (this.packNote as PackNote).u === 'ml';
+    // v = vn / vd: millilitres, or grams.
+    const vn = ml ? BigInt(a * TSP_ML) : BigInt(a) * BigInt(this.cgNum);
+    const vd = ml ? 4n : BigInt(this.cgDen) * 100n;
+    const rstep = vn < 20n * vd ? 1n : vn < 100n * vd ? 5n : 10n;
+    const r = rstep * ((2n * vn + rstep * vd) / (2n * rstep * vd));
+    let shown: string,
+      exact = true;
+    if (ml) [shown, exact] = mlWords(Number(r));
+    else shown = gText(Number(r) * 100);
+    return r * vd === vn && exact ? shown : `about ${shown}`;
+  }
+
+  /** The note for amount a (portions included). A pack note says how many packs: "from a 280 g block" while one is
+   *  enough, "from 2 x 280 g blocks" when it isn't. When the pack can't be counted (a drained weight), the note keeps
+   *  the pack only up to the authored amount, and above it just what comes before ("drained"). */
+  noteText(a: number): string {
+    const note = typeof this.raw.note === 'string' ? this.raw.note : '';
+    const p = this.packNote;
+    if (p === null) return note;
+    if (this.packBase === null) return a <= this.base ? note : p.pre;
+    const k = this.packsFor(a);
+    if (k <= 1) return note;
+    return `${p.pre ? `${p.pre}, ` : ''}from ${this.packLabel(k)}`;
+  }
+
+  /** Whether some of a pack is left for base amount a: a countable pack note's pack, or a yield note's yield; null when
+   *  this unit has neither. */
+  partPack(a: number): boolean | null {
+    if (this.packBase !== null) return !this.wholePacks(a);
+    if (this.yieldBase !== null) return a % this.yieldBase !== 0;
+    return null;
   }
 }

@@ -258,8 +258,14 @@ describe('search: what it finds', () => {
   it('applies the filters and counts what they left out', async () => {
     seed('imp-a', all(), true);
     const quick = j(await search({ ...BASIC, filters: { readyIn: 15 } }));
-    expect(quick.rows.map((r) => r.code).sort()).toEqual(['t-count-01', 't-narrow-01', 't-rule2-01', 't-usalt-01']);
-    expect(quick.left_out.filters).toBe(3);
+    expect(quick.rows.map((r) => r.code).sort()).toEqual([
+      't-count-01',
+      't-narrow-01',
+      't-rule2-01',
+      't-usalt-01',
+      't-yield-01',
+    ]);
+    expect(quick.left_out.filters).toBe(5);
     const micro = j(await search({ ...BASIC, filters: { equipment: 'microwave-only' } }));
     expect(micro.rows).toEqual([]);
     expect(micro.left_out.filters).toBe(ENTRIES.length);
@@ -274,7 +280,14 @@ describe('search: what it finds', () => {
         filters: { nutrients: [{ key: 'protein', atLeast: 30 }] },
       }),
     );
-    expect(protein.rows.map((r) => r.code).sort()).toEqual(['t-basic-01', 't-count-01', 't-pouch-01']);
+    expect(protein.rows.map((r) => r.code).sort()).toEqual([
+      't-basic-01',
+      't-count-01',
+      't-packs-01',
+      't-pouch-01',
+      't-words-01',
+      't-yield-01',
+    ]);
   });
   it('says which filtered figure is not known for a recipe it keeps (the list shows "salt not known")', async () => {
     seed('imp-a', all(), true);

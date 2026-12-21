@@ -38,6 +38,11 @@
         "text": "{ing:oil*1/2} {ing:pepper} {ing:beans}",
         "pct": 100,
         "portions": 2
+      },
+      {
+        "text": "{ing:oil} / {ing:milk} / {amt:water}",
+        "pct": 110,
+        "portions": 4
       }
     ],
     "refused": [
@@ -195,6 +200,11 @@
         "text": "{n:patties} {ing:meat}",
         "pct": 85,
         "portions": 4
+      },
+      {
+        "text": "{ing:grain*1/2} / {ing:grain}",
+        "pct": 100,
+        "portions": 2
       }
     ]
   },
@@ -207,6 +217,86 @@
       },
       {
         "aim": 100
+      }
+    ]
+  },
+  {
+    "recipe": "test-bowl-packs",
+    "floor_g": 30,
+    "aims": [
+      {
+        "aim": 600
+      }
+    ],
+    "tokens": [
+      {
+        "text": "{ing:sauce} / {ing:milk} / {ing:grain} / {ing:beans}",
+        "pct": 100
+      },
+      {
+        "text": "{ing:sauce} / {ing:milk} / {ing:grain} / {ing:beans}",
+        "pct": 100,
+        "portions": 2
+      },
+      {
+        "text": "{ing:sauce} / {ing:milk} / {ing:grain} / {ing:beans}",
+        "pct": 100,
+        "portions": 4
+      }
+    ]
+  },
+  {
+    "recipe": "test-bowl-wording",
+    "floor_g": 30,
+    "aims": [
+      {
+        "aim": 700
+      }
+    ],
+    "tokens": [
+      {
+        "text": "{ing:meat} / {ing:grain} / {ing:pouch} / {ing:greens} / {amt:water}",
+        "pct": 100,
+        "portions": 2
+      },
+      {
+        "text": "{ing:meat} / {ing:grain} / {ing:pouch} / {ing:greens} / {amt:water}",
+        "pct": 100,
+        "portions": 4
+      }
+    ]
+  },
+  {
+    "recipe": "test-bowl-yield",
+    "floor_g": 20,
+    "aims": [
+      {
+        "aim": 300
+      }
+    ],
+    "tokens": [
+      {
+        "text": "{amt:water} / {ing:beans}",
+        "pct": 75
+      },
+      {
+        "text": "{amt:water} / {ing:beans}",
+        "pct": 75,
+        "portions": 2
+      },
+      {
+        "text": "{amt:water} / {ing:beans}",
+        "pct": 85
+      },
+      {
+        "text": "{amt:water} / {ing:beans}",
+        "pct": 100,
+        "portions": 2
+      },
+      {
+        "text": "{amt:water} / {ing:beans}",
+        "pct": 125,
+        "portions": 4
       }
     ]
   }
