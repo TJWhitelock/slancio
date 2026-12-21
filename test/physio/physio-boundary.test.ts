@@ -20,7 +20,7 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
 import type { PhysioStore } from '../../src/shared/model/physio.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { MON, useDocs as loadDocs } from '../fixtures.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /** Every module these import (type-only imports left out: they carry no code). */
@@ -136,7 +136,7 @@ function outputs(withList: boolean): unknown {
     days[d] = { brisk: 20, ...(withList ? { px: { p1: 2, p2: 1, p3: 1 } } : {}) };
   }
   days[TODAY] = withList ? { px: { p1: 1 } } : {};
-  useDocs(days, (c) => {
+  loadDocs(days, (c) => {
     if (withList) c.physio = structuredClone(LIST);
   });
   putPlan(ok(chooseSplit(cfg(), { id: 'fb3', cadence: 3 }, MON)));
@@ -164,7 +164,7 @@ describe('the same with or without a list', () => {
 
 describe('Settings › Your data › Privacy says so', () => {
   it('one short part: kept on the account, never shared, left out of Export my profile', async () => {
-    useDocs();
+    loadDocs();
     const { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
       path = '../../src/app/views/settings/privacy.tsx',
