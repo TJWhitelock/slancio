@@ -44,7 +44,7 @@ import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } f
 import { GoalSheet } from './goal.tsx';
 import { AddRecipeSheet } from './addrecipe.tsx';
 import { RecipeFiltersSheet } from './recipefilters.tsx';
-import { OwnAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
+import { OwnAddSheet, RaceAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 import {
   CommentMenuSheet,
   PostMenuSheet,
@@ -207,6 +207,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <OwnAddSheet day={sh.day} />;
     case 'ownDay':
       return <OwnDaySheet day={sh.day} />;
+    case 'raceAdd':
+      return <RaceAddSheet day={sh.day} id={sh.id} {...(sh.at != null ? { at: sh.at } : {})} />;
     case 'ownEx':
       return <OwnExSheet day={sh.day} i={sh.i} />;
     case 'socialHandle':

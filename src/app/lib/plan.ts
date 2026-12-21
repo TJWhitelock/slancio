@@ -25,7 +25,7 @@ import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
 import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { LEG_PATTERNS, nearRace } from '../../shared/model/goalplan.ts';
+import { LEG_PATTERNS, nearRace, racePhase, waitsForRace } from '../../shared/model/goalplan.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
@@ -387,6 +387,14 @@ function easierWeek(d: string): boolean {
   }
   return e;
 }
+/** A leg lift (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves. */
+export const isLegLift = (id: string): boolean =>
+  LEG_PATTERNS.has(EXERCISES[id as keyof typeof EXERCISES]?.pattern ?? '');
+/** Race plans 6a, C: whether a day's workout leaves leg lifts out for the race (for the line on Next up). */
+export function legsLeftOut(key: string, d: string): boolean {
+  const goal = exerciseOn(cfg(), d)?.cardio?.goal;
+  return racePhase(goal, d) === 'noLegs' && (cfg().workouts[key]?.items ?? []).some((e) => isLegLift(e.id));
+}
 export function exFor(key: string, d: string): Exercise[] {
   const w = cfg().workouts[key];
   if (!w) return [];
@@ -400,11 +408,16 @@ export function exFor(key: string, d: string): Exercise[] {
     light = !!ph.light || coachLighter(d),
     easier = easierWeek(d),
     // Running batch 3 #26: in the last three weeks to a race, leg lifts at half the sets, the same weights.
-    race = nearRace(exerciseOn(cfg(), d)?.cardio?.goal, d),
+    goal = exerciseOn(cfg(), d)?.cardio?.goal,
+    race = nearRace(goal, d),
+    // Race plans 6a, C: after the last leg session's day (3, 6 or 9 days out by distance), leg lifts are left out until
+    // after the race; a leg exercise added "after the race" waits until then.
+    noLegs = racePhase(goal, d) === 'noLegs',
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
   return asDone(w.items, g?.choice === key ? g : null, homeForDay(g))
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
+    .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id)))
     .map((e) => {
       const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
         legs = race && LEG_PATTERNS.has(EXERCISES[e.id as keyof typeof EXERCISES]?.pattern ?? '');

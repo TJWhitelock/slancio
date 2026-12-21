@@ -9,7 +9,6 @@ import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useR
 import { library, notes, type OwnDay, type OwnSplit } from '../../../shared/model/ownsplit.ts';
 import {
   addDay,
-  addExercise,
   moveExercise,
   moveExerciseDown,
   moveExerciseTo,
@@ -21,6 +20,7 @@ import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { dropOwn, editOwn, ownDraft, ownProblem, restoreOwn, setOwnDays, startOwn } from '../../lib/ownedit.ts';
 import { openSheet, toast } from '../../lib/ui.ts';
+import { addOrAsk } from '../../components/sheets/own.tsx';
 import * as A from '../../lib/actions.ts';
 import { Acc, Input } from '../../components/ui.tsx';
 import { ChoiceField } from '../../components/pickers.tsx';
@@ -74,7 +74,8 @@ function drop(own: OwnSplit, d: Drag): void {
     return;
   }
   if (!fromDay(s)) {
-    editOwn((x) => addExercise(x, o.day, s.lib, o.at), `${d.label} added to ${nameOf(own, o.day)}`);
+    // Race plans 6a, C: a leg exercise near a race asks first.
+    addOrAsk(o.day, s.lib, `${d.label} added to ${nameOf(own, o.day)}`, o.at);
     return;
   }
   if (s.day === o.day) {

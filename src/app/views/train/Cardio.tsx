@@ -6,7 +6,7 @@
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
-import { dayFull, DN, dow, fmtD, today } from '../../../shared/model/dates.ts';
+import { dayFull, DN, dow, fmtD, fmtS, today } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
   type Activity,
@@ -56,7 +56,14 @@ import {
   totalsLines,
   weekWords,
 } from '../../lib/cardiowords.ts';
-import { buildGoal, GOAL_WORDS, type Goal, goalWeekAt } from '../../../shared/model/goalplan.ts';
+import {
+  buildGoal,
+  GOAL_WORDS,
+  type Goal,
+  goalWeekAt,
+  lastLegsDay,
+  racePhase,
+} from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
 export { activityLine, ownMeta, ownTitle };
@@ -309,7 +316,14 @@ function GoalPlanPage({
     done = all.filter((s) => cardioDone(s.date, s.id)).length,
     gw = goalWeekAt(g, t),
     weeks = buildGoal(g).weeks,
-    others = p.fixed.filter((x) => x.act !== 'run');
+    others = p.fixed.filter((x) => x.act !== 'run'),
+    // Race plans 6a, C (mockup 3): in the last three weeks, the last leg session's day while it's still to come.
+    phase = racePhase(g, t),
+    legsAt = lastLegsDay(
+      g,
+      legsDays(exercisePlan().plan).map((l) => l.day),
+    ),
+    lastLegs = (phase === 'eased' || phase === 'noLegs') && legsAt && legsAt >= t ? legsAt : null;
   return (
     <>
       <NavBar title="Cardio plan" />
@@ -326,6 +340,9 @@ function GoalPlanPage({
             : ''}
           {gw?.kind === 'after' ? ' Easy running after the race.' : ''}
         </p>
+        {lastLegs ? (
+          <p className="m0 lastlegs">{`Last leg session before your race: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
+        ) : null}
       </section>
       <section className="sgroup" aria-labelledby="cp-week">
         <h2 className="sect" id="cp-week">

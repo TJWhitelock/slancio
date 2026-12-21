@@ -132,6 +132,9 @@ export type Sheet =
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }
   | { k: 'ownEx'; day: string; i: number }
+  /** Race plans 6a, C (Q8): a leg exercise added near a race: Add after the race · Add now. `at`: its place in the day
+   *  (dragged in), else the end. */
+  | { k: 'raceAdd'; day: string; id: string; at?: number }
   /** Social: choosing your @handle and name (the first time Friends opens, and from its settings), Friends' settings,
    *  and the "···" of someone you follow or who follows you. */
   | { k: 'socialHandle' | 'socialSettings' | 'socialShare' | 'socialPic' }

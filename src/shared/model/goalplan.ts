@@ -370,6 +370,35 @@ export function lineUpOn(g: Goal | undefined | null, d: string): boolean | null 
 /** The last three weeks to race day, race day included (#26: lifting near the race). */
 export const nearRace = (g: Goal | undefined | null, d: string): boolean =>
   !!g?.date && d >= addD(g.date, -20) && d <= g.date;
+/** Race plans 6a, C (#26, by distance): the last leg session falls at least this many days before race day (3, 6 or
+ *  9); after it, leg lifts are left out until the day after the race. */
+export const LEGS_OUT: Readonly<Record<GoalDist, number>> = { '5k': 3, '10k': 3, half: 6, marathon: 9 };
+/** C: after race day, weight go-ups for the legs and new exercises wait this many days. */
+export const AFTER_HOLD = 14;
+/** C: where a day stands against the race: `eased` (the last three weeks, leg lifts at half the sets), `noLegs` (after
+ *  the last leg session's day, leg lifts left out), `afterHold` (two weeks after the race: leg go-ups and new exercises
+ *  wait); null otherwise. Read with the goal as the day had it (exerciseOn), so a day gone by never changes. */
+export type RacePhase = 'eased' | 'noLegs' | 'afterHold';
+export function racePhase(g: Goal | undefined | null, d: string): RacePhase | null {
+  if (!g?.date) return null;
+  if (d > g.date) return d <= addD(g.date, AFTER_HOLD) ? 'afterHold' : null;
+  if (d > addD(g.date, -LEGS_OUT[g.dist])) return 'noLegs';
+  return nearRace(g, d) ? 'eased' : null;
+}
+/** C: the last leg session before the race: the latest of the split's legs weekdays at least LEGS_OUT days before race
+ *  day; null with no date or no legs days. */
+export function lastLegsDay(g: Goal | undefined | null, legsWeekdays: readonly number[]): string | null {
+  if (!g?.date || !legsWeekdays.length) return null;
+  for (let k = LEGS_OUT[g.dist]; k < LEGS_OUT[g.dist] + 7; k++) {
+    const d = addD(g.date, -k);
+    if (legsWeekdays.includes(dow(d))) return d;
+  }
+  return null;
+}
+/** C (Q8): a leg exercise waiting for the race ("Add after the race") is left out of its workout until race day has
+ *  passed. */
+export const waitsForRace = (g: Goal | undefined | null, d: string, workout: string, id: string): boolean =>
+  !!g?.date && d <= g.date && !!g.later?.includes(`${workout}:${id}`);
 /** Leg lifts (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves (straight and bent
  *  knee). */
 export const LEG_PATTERNS: ReadonlySet<string> = new Set([

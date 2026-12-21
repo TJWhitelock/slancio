@@ -6,7 +6,8 @@ import { noStepUp } from './weekcheck.ts';
 import { cardioCards } from '../../shared/model/cardiocards.ts';
 import { type Longest, longestBefore, type Planned } from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
-import { addD, wkStart } from '../../shared/model/dates.ts';
+import { addD, today, wkStart } from '../../shared/model/dates.ts';
+import { nearRace } from '../../shared/model/goalplan.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
@@ -24,6 +25,11 @@ export const exercisePlan = (): { plan: ExercisePlan | null; readOnly: boolean }
 export const exercisePlanOn = (d: string): ExercisePlan | null => exerciseOn(cfg(), d);
 /** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
 export const easierWeekOn = (d: string): boolean => easierOn(cfg(), d);
+/** Race plans 6a, C (Q8): the race day when today is in its last three weeks, so adding a leg exercise asks first. */
+export function raceToAsk(t = today()): string | null {
+  const g = exerciseOf(cfg()).plan?.cardio?.goal;
+  return g?.date && nearRace(g, t) ? g.date : null;
+}
 /** What there is at home (home-kit plan): for a home plan, the kit it was built from (none for one from before the kit
  *  was asked: it swaps as it always did). "Home workout today" reads the day's own kit. */
 export function kitNow(): HomeKit[] | undefined {

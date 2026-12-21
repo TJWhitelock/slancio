@@ -65,6 +65,7 @@ import * as exCh from './changes/exercise.ts';
 import * as own from './ownedit.ts';
 import { lastNight, stretchHabit } from './stretch.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
+import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
@@ -1490,6 +1491,16 @@ export function saveCardioPlan(p: CardioPlan | null, msg: string): boolean {
   closeSheet();
   toast(msg, guarded(back, ['cfg']));
   return true;
+}
+/** Race plans 6a, C (Q8): a leg exercise added "after the race" (`<workout>:<exercise>`), left out until then. */
+export function addAfterRace(workout: string, id: string): boolean {
+  const c = exerciseOf(cfg()).plan?.cardio,
+    g = c?.goal;
+  if (!c || !g) return false;
+  const key = `${workout}:${id}`,
+    o = exCh.saveCardio({ ...c, goal: { ...g, later: [...new Set([...(g.later ?? []), key])] } });
+  if (!o.ok) fail(o.problem);
+  return o.ok;
 }
 /** Race plans 6a, B3: Train for something saved with its gym days (startGoal), with Undo putting the plan back. */
 export function startGoalPlan(p: CardioPlan, pick: GymDaysOption | null, msg: string): boolean {
