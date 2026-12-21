@@ -1,0 +1,4290 @@
+{
+  "export_format": 1,
+  "recipe_format": 2,
+  "tool_version": "7",
+  "cofid_file": "made-up-foods.json",
+  "credit": "Slancio kitchen: nutrition worked out from UK food data. Contains public sector information licensed under the Open Government Licence v3.0: McCance and Widdowson's The Composition of Foods Integrated Dataset 2021 (CoFID).",
+  "count": 7,
+  "recipes": [
+    {
+      "code": "t-basic-01",
+      "row": {
+        "code": "t-basic-01",
+        "id": "test-bowl-basic",
+        "name": "Test bowl, every unit",
+        "meal": "dinner",
+        "diet": "meat",
+        "minutes": 25,
+        "overnight": false,
+        "kcal": 743,
+        "kcal_about": true,
+        "protein": 53.6,
+        "carbohydrate": 75.2,
+        "fat": 24.8,
+        "saturates": null,
+        "saturates_min_g": 6.9,
+        "sugars": 10.4,
+        "fibre": null,
+        "fibre_min_g": 9.5,
+        "salt": 1.71,
+        "protein_per_100kcal_cg": 721,
+        "allergens": ["eggs", "milk"],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 659,
+        "sizes_kcal_max": 798,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-basic-01",
+        "id": "test-bowl-basic",
+        "name": "Test bowl, every unit",
+        "meal": "dinner",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 5,
+        "cook_mins": 20,
+        "steps": [
+          "Heat the food B oil in a pan and fry the food M meat and {ing:pepper*1/2} of the food H pepper for 5 minutes.",
+          "Add the food G beans, food I milk, food C spice and food J salt and simmer for 3 minutes.",
+          "Make {n:hollows} in the beans and crack {ing:eggs} into them; cook for 4 minutes.",
+          "Pour {amt:water} of boiling water over {ing:grain} of food F grain, leave for 5 minutes and serve with the rest of the pepper and the food K herb."
+        ],
+        "step_mins": [6, 8, 5, 6],
+        "storage": "Eat straight away.",
+        "rest": {
+          "beans": "Put the rest of the beans in a covered container (not the tin), keep it in the fridge and use it within 2 days, or sooner if the tin says so."
+        },
+        "counts": {
+          "hollows": {
+            "of": "eggs",
+            "per": 1,
+            "word": "hollow",
+            "plural": "hollows"
+          }
+        },
+        "amounts": {
+          "water": {
+            "kind": "ml",
+            "ml": 200,
+            "of": "grain"
+          }
+        },
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "grams": 150,
+            "unit": {
+              "kind": "grams",
+              "g": 150
+            },
+            "aisle": "cupboard",
+            "shop": "food F grain",
+            "food": {
+              "code": "F-F",
+              "name": "Food F, grain, boiled",
+              "per_100g": {
+                "kcal": "130",
+                "protein": "3",
+                "fat": "0.3",
+                "saturates": "0.1",
+                "carbohydrate": "29",
+                "sugars": "0",
+                "fibre": "0.4",
+                "sodium_mg": "2"
+              }
+            }
+          },
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "grams": 100,
+            "unit": {
+              "kind": "grams",
+              "g": 100
+            },
+            "aisle": "meat",
+            "shop": "food M meat",
+            "role": "anchor",
+            "food": {
+              "code": "F-M",
+              "name": "Food M, lean meat, raw",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "22",
+                "fat": "3.5",
+                "saturates": "1.4",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "60"
+              }
+            }
+          },
+          {
+            "key": "eggs",
+            "name": "food E eggs",
+            "grams": 100,
+            "unit": {
+              "kind": "count",
+              "n": 2,
+              "each_g": 50,
+              "word": "medium egg",
+              "plural": "medium eggs"
+            },
+            "aisle": "dairy",
+            "shop": "food E eggs",
+            "food": {
+              "code": "F-E",
+              "name": "Food E, eggs, raw",
+              "per_100g": {
+                "kcal": "140",
+                "protein": "13",
+                "fat": "10",
+                "saturates": "3",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "140"
+              }
+            }
+          },
+          {
+            "key": "pepper",
+            "name": "food H pepper",
+            "grams": 80,
+            "unit": {
+              "kind": "piece",
+              "share": "1/2",
+              "piece_g": 160,
+              "word": "pepper",
+              "plural": "peppers"
+            },
+            "aisle": "veg",
+            "shop": "food H pepper",
+            "food": {
+              "code": "F-H",
+              "name": "Food H, pepper, raw",
+              "per_100g": {
+                "kcal": "30",
+                "protein": "1",
+                "fat": "0.4",
+                "saturates": "0.1",
+                "carbohydrate": "6",
+                "sugars": "5",
+                "fibre": "2",
+                "sodium_mg": "3"
+              }
+            }
+          },
+          {
+            "key": "beans",
+            "name": "food G beans",
+            "grams": 120,
+            "unit": {
+              "kind": "pack",
+              "share": "1/2",
+              "pack_g": 240,
+              "label": "400 g tin"
+            },
+            "aisle": "cupboard",
+            "shop": "food G beans",
+            "food": {
+              "code": "F-G",
+              "name": "Food G, tinned beans, drained",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "8",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "18",
+                "sugars": "1",
+                "fibre": "6",
+                "sodium_mg": "200"
+              }
+            }
+          },
+          {
+            "key": "oil",
+            "name": "food B oil",
+            "grams": 7.5,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tsp",
+              "n": 1.5,
+              "g_per_tsp": 5
+            },
+            "aisle": "cupboard",
+            "shop": "food B oil",
+            "food": {
+              "code": "F-B",
+              "name": "Food B, oil",
+              "per_100g": {
+                "kcal": "899",
+                "protein": "Tr",
+                "fat": "99.9",
+                "saturates": "14",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "Tr"
+              }
+            }
+          },
+          {
+            "key": "milk",
+            "name": "food I milk",
+            "grams": 103,
+            "unit": {
+              "kind": "ml",
+              "ml": 100,
+              "g_per_100ml": 103
+            },
+            "aisle": "dairy",
+            "shop": "food I milk",
+            "food": {
+              "code": "F-I",
+              "name": "Food I, milk",
+              "per_100g": {
+                "kcal": "50",
+                "protein": "3.5",
+                "fat": "1.7",
+                "saturates": "1.1",
+                "carbohydrate": "5",
+                "sugars": "5",
+                "fibre": "0",
+                "sodium_mg": "40"
+              }
+            }
+          },
+          {
+            "key": "spice",
+            "name": "food C spice",
+            "grams": 0.5,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tsp",
+              "n": 0.25,
+              "g_per_tsp": 2
+            },
+            "aisle": "cupboard",
+            "shop": "food C spice",
+            "food": {
+              "code": "F-C",
+              "name": "Food C, ground spice",
+              "per_100g": {
+                "kcal": "N",
+                "protein": "10",
+                "fat": "5",
+                "saturates": "1",
+                "carbohydrate": "N",
+                "sugars": "1",
+                "fibre": null,
+                "sodium_mg": "20"
+              }
+            }
+          },
+          {
+            "key": "herb",
+            "name": "food K herb",
+            "grams": 3,
+            "unit": {
+              "kind": "free",
+              "text": "a few sprigs",
+              "g": 3
+            },
+            "aisle": "veg",
+            "shop": "food K herb",
+            "food": {
+              "code": "F-K",
+              "name": "Food K, fresh herb",
+              "per_100g": {
+                "kcal": "40",
+                "protein": "3",
+                "fat": "0.8",
+                "saturates": "N",
+                "carbohydrate": "5",
+                "sugars": "1",
+                "fibre": "4",
+                "sodium_mg": "30"
+              }
+            }
+          },
+          {
+            "key": "salt",
+            "name": "food J salt",
+            "grams": 0.5,
+            "unit": {
+              "kind": "pinch",
+              "g": 0.5
+            },
+            "aisle": "cupboard",
+            "shop": "food J salt",
+            "food": {
+              "code": "F-J",
+              "name": "Food J, salt",
+              "per_100g": {
+                "kcal": "0",
+                "protein": "0",
+                "fat": "0",
+                "saturates": "0",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "39300"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "measure": "150 g",
+            "grams": 150
+          },
+          {
+            "key": "meat",
+            "name": "food M meat",
+            "measure": "100 g",
+            "grams": 100
+          },
+          {
+            "key": "eggs",
+            "name": "food E eggs",
+            "measure": "2 medium eggs",
+            "grams": 100
+          },
+          {
+            "key": "pepper",
+            "name": "food H pepper",
+            "measure": "half a pepper",
+            "grams": 80
+          },
+          {
+            "key": "beans",
+            "name": "food G beans",
+            "measure": "half a 400 g tin",
+            "grams": 120
+          },
+          {
+            "key": "oil",
+            "name": "food B oil",
+            "measure": "1 1/2 tsp",
+            "grams": 7.5
+          },
+          {
+            "key": "milk",
+            "name": "food I milk",
+            "measure": "100 ml",
+            "grams": 103
+          },
+          {
+            "key": "spice",
+            "name": "food C spice",
+            "measure": "1/4 tsp",
+            "grams": 0.5
+          },
+          {
+            "key": "herb",
+            "name": "food K herb",
+            "measure": "a few sprigs",
+            "grams": 3
+          },
+          {
+            "key": "salt",
+            "name": "food J salt",
+            "measure": "a pinch",
+            "grams": 0.5
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 743,
+            "unit": "kcal",
+            "known_part": 743,
+            "unknown_could_add_up_to": 5,
+            "unknown_share_of_known": 0.61,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 53.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 24.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 6.9,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 75.2,
+            "unit": "g",
+            "known_part": 75.2,
+            "unknown_could_add_up_to": 0.5,
+            "unknown_share_of_known": 0.66,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 10.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 9.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 1.71,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": ["eggs", "milk"],
+          "labels": ["Eggs", "Milk"],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-basic.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 80,
+            "authored": false,
+            "kcal": 659,
+            "protein": 47.6,
+            "salt_most_cg": 166,
+            "amounts": [
+              {
+                "key": "grain",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              },
+              {
+                "key": "meat",
+                "amount": 8000,
+                "base": "cg",
+                "grams": 80,
+                "measure": "80 g"
+              },
+              {
+                "key": "eggs",
+                "amount": 2,
+                "base": "item",
+                "grams": 100,
+                "measure": "2 medium eggs"
+              },
+              {
+                "key": "pepper",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 80,
+                "measure": "half a pepper"
+              },
+              {
+                "key": "beans",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 120,
+                "measure": "half a 400 g tin"
+              },
+              {
+                "key": "oil",
+                "amount": 5,
+                "base": "quarter_tsp",
+                "grams": 6.25,
+                "measure": "1 1/4 tsp"
+              },
+              {
+                "key": "milk",
+                "amount": 80,
+                "base": "ml",
+                "grams": 82.4,
+                "measure": "80 ml"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "quarter_tsp",
+                "grams": 0.5,
+                "measure": "1/4 tsp"
+              },
+              {
+                "key": "herb",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 3,
+                "measure": "a few sprigs"
+              },
+              {
+                "key": "salt",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.5,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 659,
+                "unit": "kcal",
+                "known_part": 659,
+                "unknown_could_add_up_to": 5,
+                "unknown_share_of_known": 0.68,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 47.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 22.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 6.2,
+                "floor": true
+              },
+              "carbohydrate": {
+                "value": 65.5,
+                "unit": "g",
+                "known_part": 65.5,
+                "unknown_could_add_up_to": 0.5,
+                "unknown_share_of_known": 0.76,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 9.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 9.4,
+                "floor": true
+              },
+              "salt": {
+                "value": 1.66,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 90,
+            "authored": false,
+            "kcal": 702,
+            "protein": 50.8,
+            "salt_most_cg": 168,
+            "amounts": [
+              {
+                "key": "grain",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g"
+              },
+              {
+                "key": "meat",
+                "amount": 9000,
+                "base": "cg",
+                "grams": 90,
+                "measure": "90 g"
+              },
+              {
+                "key": "eggs",
+                "amount": 2,
+                "base": "item",
+                "grams": 100,
+                "measure": "2 medium eggs"
+              },
+              {
+                "key": "pepper",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 80,
+                "measure": "half a pepper"
+              },
+              {
+                "key": "beans",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 120,
+                "measure": "half a 400 g tin"
+              },
+              {
+                "key": "oil",
+                "amount": 5,
+                "base": "quarter_tsp",
+                "grams": 6.25,
+                "measure": "1 1/4 tsp"
+              },
+              {
+                "key": "milk",
+                "amount": 90,
+                "base": "ml",
+                "grams": 92.7,
+                "measure": "90 ml"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "quarter_tsp",
+                "grams": 0.5,
+                "measure": "1/4 tsp"
+              },
+              {
+                "key": "herb",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 3,
+                "measure": "a few sprigs"
+              },
+              {
+                "key": "salt",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.5,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 702,
+                "unit": "kcal",
+                "known_part": 702,
+                "unknown_could_add_up_to": 5,
+                "unknown_share_of_known": 0.64,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 50.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 23.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 6.5,
+                "floor": true
+              },
+              "carbohydrate": {
+                "value": 71.8,
+                "unit": "g",
+                "known_part": 71.8,
+                "unknown_could_add_up_to": 0.5,
+                "unknown_share_of_known": 0.7,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 9.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 9.5,
+                "floor": true
+              },
+              "salt": {
+                "value": 1.68,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 743,
+            "protein": 53.6,
+            "salt_most_cg": 171,
+            "amounts": [
+              {
+                "key": "grain",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g"
+              },
+              {
+                "key": "meat",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              },
+              {
+                "key": "eggs",
+                "amount": 2,
+                "base": "item",
+                "grams": 100,
+                "measure": "2 medium eggs"
+              },
+              {
+                "key": "pepper",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 80,
+                "measure": "half a pepper"
+              },
+              {
+                "key": "beans",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 120,
+                "measure": "half a 400 g tin"
+              },
+              {
+                "key": "oil",
+                "amount": 6,
+                "base": "quarter_tsp",
+                "grams": 7.5,
+                "measure": "1 1/2 tsp"
+              },
+              {
+                "key": "milk",
+                "amount": 100,
+                "base": "ml",
+                "grams": 103,
+                "measure": "100 ml"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "quarter_tsp",
+                "grams": 0.5,
+                "measure": "1/4 tsp"
+              },
+              {
+                "key": "herb",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 3,
+                "measure": "a few sprigs"
+              },
+              {
+                "key": "salt",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.5,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 743,
+                "unit": "kcal",
+                "known_part": 743,
+                "unknown_could_add_up_to": 5,
+                "unknown_share_of_known": 0.61,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 53.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 24.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 6.9,
+                "floor": true
+              },
+              "carbohydrate": {
+                "value": 75.2,
+                "unit": "g",
+                "known_part": 75.2,
+                "unknown_could_add_up_to": 0.5,
+                "unknown_share_of_known": 0.66,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 10.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 9.5,
+                "floor": true
+              },
+              "salt": {
+                "value": 1.71,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 110,
+            "authored": false,
+            "kcal": 798,
+            "protein": 56.8,
+            "salt_most_cg": 174,
+            "amounts": [
+              {
+                "key": "grain",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g"
+              },
+              {
+                "key": "meat",
+                "amount": 11000,
+                "base": "cg",
+                "grams": 110,
+                "measure": "110 g"
+              },
+              {
+                "key": "eggs",
+                "amount": 2,
+                "base": "item",
+                "grams": 100,
+                "measure": "2 medium eggs"
+              },
+              {
+                "key": "pepper",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 80,
+                "measure": "half a pepper"
+              },
+              {
+                "key": "beans",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 120,
+                "measure": "half a 400 g tin"
+              },
+              {
+                "key": "oil",
+                "amount": 7,
+                "base": "quarter_tsp",
+                "grams": 8.75,
+                "measure": "1 3/4 tsp"
+              },
+              {
+                "key": "milk",
+                "amount": 110,
+                "base": "ml",
+                "grams": 113.3,
+                "measure": "110 ml"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "quarter_tsp",
+                "grams": 0.5,
+                "measure": "1/4 tsp"
+              },
+              {
+                "key": "herb",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 3,
+                "measure": "a few sprigs"
+              },
+              {
+                "key": "salt",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.5,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 798,
+                "unit": "kcal",
+                "known_part": 798,
+                "unknown_could_add_up_to": 5,
+                "unknown_share_of_known": 0.56,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 56.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 26.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 7.4,
+                "floor": true
+              },
+              "carbohydrate": {
+                "value": 81.5,
+                "unit": "g",
+                "known_part": 81.5,
+                "unknown_could_add_up_to": 0.5,
+                "unknown_share_of_known": 0.61,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 10.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 9.6,
+                "floor": true
+              },
+              "salt": {
+                "value": 1.74,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 2,
+        "limits": {
+          "up": "salt",
+          "down": "min"
+        }
+      }
+    },
+    {
+      "code": "t-count-01",
+      "row": {
+        "code": "t-count-01",
+        "id": "test-bowl-count",
+        "name": "Test bowl, a counted anchor",
+        "meal": "dinner",
+        "diet": "meat",
+        "minutes": 12,
+        "overnight": false,
+        "kcal": 204,
+        "kcal_about": false,
+        "protein": 33.8,
+        "carbohydrate": 4.8,
+        "fat": 5.6,
+        "saturates": 2.2,
+        "saturates_min_g": null,
+        "sugars": 4.0,
+        "fibre": 1.6,
+        "fibre_min_g": null,
+        "salt": 0.23,
+        "protein_per_100kcal_cg": 1657,
+        "allergens": [],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 204,
+        "sizes_kcal_max": 300,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-count-01",
+        "id": "test-bowl-count",
+        "name": "Test bowl, a counted anchor",
+        "meal": "dinner",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 2,
+        "cook_mins": 10,
+        "steps": [
+          "Fry the food M steak in a dry pan for 4 minutes on each side.",
+          "Wilt the food H greens in the pan for 1 minute."
+        ],
+        "step_mins": [9, 2],
+        "storage": "Eat straight away.",
+        "rest": {},
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "steak",
+            "name": "food M steak",
+            "grams": 150,
+            "unit": {
+              "kind": "count",
+              "n": 2,
+              "each_g": 75,
+              "word": "small steak",
+              "plural": "small steaks"
+            },
+            "aisle": "meat",
+            "shop": "food M steak",
+            "role": "anchor",
+            "food": {
+              "code": "F-M",
+              "name": "Food M, lean meat, raw",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "22",
+                "fat": "3.5",
+                "saturates": "1.4",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "60"
+              }
+            }
+          },
+          {
+            "key": "greens",
+            "name": "food H greens",
+            "grams": 80,
+            "unit": {
+              "kind": "grams",
+              "g": 80
+            },
+            "aisle": "veg",
+            "shop": "food H greens",
+            "food": {
+              "code": "F-H",
+              "name": "Food H, pepper, raw",
+              "per_100g": {
+                "kcal": "30",
+                "protein": "1",
+                "fat": "0.4",
+                "saturates": "0.1",
+                "carbohydrate": "6",
+                "sugars": "5",
+                "fibre": "2",
+                "sodium_mg": "3"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "steak",
+            "name": "food M steak",
+            "measure": "2 small steaks",
+            "grams": 150
+          },
+          {
+            "key": "greens",
+            "name": "food H greens",
+            "measure": "80 g",
+            "grams": 80
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 204,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 33.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 5.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 2.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 4.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 1.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.23,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": [],
+          "labels": [],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-count.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 204,
+            "protein": 33.8,
+            "salt_most_cg": 23,
+            "amounts": [
+              {
+                "key": "steak",
+                "amount": 2,
+                "base": "item",
+                "grams": 150,
+                "measure": "2 small steaks"
+              },
+              {
+                "key": "greens",
+                "amount": 8000,
+                "base": "cg",
+                "grams": 80,
+                "measure": "80 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 204,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 33.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 5.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 4.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 1.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.23,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 300,
+            "protein": 50.5,
+            "salt_most_cg": 35,
+            "amounts": [
+              {
+                "key": "steak",
+                "amount": 3,
+                "base": "item",
+                "grams": 225,
+                "measure": "3 small steaks"
+              },
+              {
+                "key": "greens",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 300,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 50.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 8.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 3.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 6.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 2.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.35,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 0,
+        "limits": {
+          "up": "max",
+          "down": "min"
+        }
+      }
+    },
+    {
+      "code": "t-narrow-01",
+      "row": {
+        "code": "t-narrow-01",
+        "id": "test-bowl-narrow",
+        "name": "Test bowl, narrow range and thirds",
+        "meal": "lunch",
+        "diet": "meat",
+        "minutes": 15,
+        "overnight": false,
+        "kcal": 263,
+        "kcal_about": false,
+        "protein": 25.5,
+        "carbohydrate": 17.5,
+        "fat": 10.9,
+        "saturates": null,
+        "saturates_min_g": 2.2,
+        "sugars": 5.0,
+        "fibre": 6.0,
+        "fibre_min_g": null,
+        "salt": 0.65,
+        "protein_per_100kcal_cg": 970,
+        "allergens": [],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 263,
+        "sizes_kcal_max": 286,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-narrow-01",
+        "id": "test-bowl-narrow",
+        "name": "Test bowl, narrow range and thirds",
+        "meal": "lunch",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.9,
+          "max": 1.2
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 5,
+        "cook_mins": 10,
+        "steps": [
+          "Roll the food M mince into {n:balls} and fry them in {ing:oil} of food B oil for 8 minutes, until steaming hot all the way through.",
+          "Add the food A block, food H pepper, {ing:sauce} of the food D sauce and {amt:water} of water; simmer for 4 minutes.",
+          "Stir in the lime juice and scatter over the food K herb."
+        ],
+        "step_mins": [9, 5, 1],
+        "storage": "Eat straight away.",
+        "rest": {
+          "block": "Keep the rest of the block covered in the fridge and use it within 2 days, or sooner if the pack says so."
+        },
+        "counts": {
+          "balls": {
+            "of": "meat",
+            "each_g": 18.75,
+            "word": "small ball",
+            "plural": "small balls"
+          }
+        },
+        "amounts": {
+          "water": {
+            "kind": "spoon",
+            "spoon": "tbsp",
+            "n": 1.5
+          }
+        },
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "block",
+            "name": "food A block",
+            "grams": 75,
+            "unit": {
+              "kind": "pack",
+              "share": "1/3",
+              "pack_g": 225,
+              "label": "225 g block"
+            },
+            "aisle": "chilled",
+            "shop": "food A block",
+            "food": {
+              "code": "F-A",
+              "name": "Food A, cooked",
+              "per_100g": {
+                "kcal": "100",
+                "protein": "10",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "15",
+                "sugars": "1",
+                "fibre": "5",
+                "sodium_mg": "10"
+              }
+            }
+          },
+          {
+            "key": "meat",
+            "name": "food M mince",
+            "grams": 75,
+            "unit": {
+              "kind": "grams",
+              "g": 75
+            },
+            "aisle": "meat",
+            "shop": "food M mince",
+            "role": "anchor",
+            "food": {
+              "code": "F-M",
+              "name": "Food M, lean meat, raw",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "22",
+                "fat": "3.5",
+                "saturates": "1.4",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "60"
+              }
+            }
+          },
+          {
+            "key": "sauce",
+            "name": "food D sauce",
+            "grams": 10,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tbsp",
+              "n": 0.5,
+              "g_per_tbsp": 20
+            },
+            "aisle": "cupboard",
+            "shop": "food D sauce",
+            "food": {
+              "code": "F-D",
+              "name": "Food D, salty sauce",
+              "per_100g": {
+                "kcal": "60",
+                "protein": "2",
+                "fat": "1",
+                "saturates": "0.2",
+                "carbohydrate": "10",
+                "sugars": "5",
+                "fibre": "0.5",
+                "sodium_mg": "2000"
+              }
+            }
+          },
+          {
+            "key": "oil",
+            "name": "food B oil",
+            "grams": 7,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tbsp",
+              "n": 0.5,
+              "g_per_tbsp": 14
+            },
+            "aisle": "cupboard",
+            "shop": "food B oil",
+            "food": {
+              "code": "F-B",
+              "name": "Food B, oil",
+              "per_100g": {
+                "kcal": "899",
+                "protein": "Tr",
+                "fat": "99.9",
+                "saturates": "14",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "Tr"
+              }
+            }
+          },
+          {
+            "key": "pepper",
+            "name": "food H pepper",
+            "grams": 60,
+            "unit": {
+              "kind": "piece",
+              "share": "1/3",
+              "piece_g": 180,
+              "word": "pepper",
+              "plural": "peppers"
+            },
+            "aisle": "veg",
+            "shop": "food H pepper",
+            "food": {
+              "code": "F-H",
+              "name": "Food H, pepper, raw",
+              "per_100g": {
+                "kcal": "30",
+                "protein": "1",
+                "fat": "0.4",
+                "saturates": "0.1",
+                "carbohydrate": "6",
+                "sugars": "5",
+                "fibre": "2",
+                "sodium_mg": "3"
+              }
+            }
+          },
+          {
+            "key": "herb",
+            "name": "food K herb",
+            "grams": 20,
+            "unit": {
+              "kind": "piece",
+              "share": "1",
+              "piece_g": 20,
+              "word": "handful",
+              "plural": "handfuls",
+              "one": "a handful"
+            },
+            "aisle": "veg",
+            "shop": "food K herb",
+            "food": {
+              "code": "F-K",
+              "name": "Food K, fresh herb",
+              "per_100g": {
+                "kcal": "40",
+                "protein": "3",
+                "fat": "0.8",
+                "saturates": "N",
+                "carbohydrate": "5",
+                "sugars": "1",
+                "fibre": "4",
+                "sodium_mg": "30"
+              }
+            }
+          },
+          {
+            "key": "lime",
+            "name": "lime juice",
+            "grams": 10,
+            "unit": {
+              "kind": "piece",
+              "share": "1/2",
+              "piece_g": 20,
+              "word": "lime",
+              "plural": "limes",
+              "prefix": "juice of"
+            },
+            "aisle": "veg",
+            "shop": "limes",
+            "food": {
+              "code": "F-H",
+              "name": "Food H, pepper, raw",
+              "per_100g": {
+                "kcal": "30",
+                "protein": "1",
+                "fat": "0.4",
+                "saturates": "0.1",
+                "carbohydrate": "6",
+                "sugars": "5",
+                "fibre": "2",
+                "sodium_mg": "3"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "block",
+            "name": "food A block",
+            "measure": "a third of a 225 g block",
+            "grams": 75
+          },
+          {
+            "key": "meat",
+            "name": "food M mince",
+            "measure": "75 g",
+            "grams": 75
+          },
+          {
+            "key": "sauce",
+            "name": "food D sauce",
+            "measure": "1/2 tbsp",
+            "grams": 10
+          },
+          {
+            "key": "oil",
+            "name": "food B oil",
+            "measure": "1/2 tbsp",
+            "grams": 7
+          },
+          {
+            "key": "pepper",
+            "name": "food H pepper",
+            "measure": "a third of a pepper",
+            "grams": 60
+          },
+          {
+            "key": "herb",
+            "name": "food K herb",
+            "measure": "a handful",
+            "grams": 20
+          },
+          {
+            "key": "lime",
+            "name": "lime juice",
+            "measure": "juice of half a lime",
+            "grams": 10
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 263,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 2.2,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 17.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 6.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.65,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": [],
+          "labels": [],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-narrow.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 90,
+          "max": 120
+        },
+        "stepper": [
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 263,
+            "protein": 25.5,
+            "salt_most_cg": 65,
+            "amounts": [
+              {
+                "key": "block",
+                "amount": 4,
+                "base": "twelfth",
+                "grams": 75,
+                "measure": "a third of a 225 g block"
+              },
+              {
+                "key": "meat",
+                "amount": 7500,
+                "base": "cg",
+                "grams": 75,
+                "measure": "75 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 6,
+                "base": "quarter_tsp",
+                "grams": 10,
+                "measure": "1/2 tbsp"
+              },
+              {
+                "key": "oil",
+                "amount": 6,
+                "base": "quarter_tsp",
+                "grams": 7,
+                "measure": "1/2 tbsp"
+              },
+              {
+                "key": "pepper",
+                "amount": 4,
+                "base": "twelfth",
+                "grams": 60,
+                "measure": "a third of a pepper"
+              },
+              {
+                "key": "herb",
+                "amount": 12,
+                "base": "twelfth",
+                "grams": 20,
+                "measure": "a handful"
+              },
+              {
+                "key": "lime",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 10,
+                "measure": "juice of half a lime"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 263,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 25.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 10.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 2.2,
+                "floor": true
+              },
+              "carbohydrate": {
+                "value": 17.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 6.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.65,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 110,
+            "authored": false,
+            "kcal": 286,
+            "protein": 27.7,
+            "salt_most_cg": 75,
+            "amounts": [
+              {
+                "key": "block",
+                "amount": 4,
+                "base": "twelfth",
+                "grams": 75,
+                "measure": "a third of a 225 g block"
+              },
+              {
+                "key": "meat",
+                "amount": 8500,
+                "base": "cg",
+                "grams": 85,
+                "measure": "85 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 7,
+                "base": "quarter_tsp",
+                "grams": 11.67,
+                "measure": "1 3/4 tsp"
+              },
+              {
+                "key": "oil",
+                "amount": 7,
+                "base": "quarter_tsp",
+                "grams": 8.17,
+                "measure": "1 3/4 tsp"
+              },
+              {
+                "key": "pepper",
+                "amount": 4,
+                "base": "twelfth",
+                "grams": 60,
+                "measure": "a third of a pepper"
+              },
+              {
+                "key": "herb",
+                "amount": 12,
+                "base": "twelfth",
+                "grams": 20,
+                "measure": "a handful"
+              },
+              {
+                "key": "lime",
+                "amount": 6,
+                "base": "twelfth",
+                "grams": 10,
+                "measure": "juice of half a lime"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 286,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 27.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 12.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 2.5,
+                "floor": true
+              },
+              "carbohydrate": {
+                "value": 17.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 6.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.75,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 0,
+        "limits": {
+          "up": "max",
+          "down": "protein"
+        }
+      }
+    },
+    {
+      "code": "t-pouch-01",
+      "row": {
+        "code": "t-pouch-01",
+        "id": "test-bowl-pouch",
+        "name": "Test bowl, a whole pouch, one wrap and patties",
+        "meal": "dinner",
+        "diet": "meat",
+        "minutes": 17,
+        "overnight": false,
+        "kcal": 505,
+        "kcal_about": false,
+        "protein": 35.5,
+        "carbohydrate": 81.5,
+        "fat": 4.9,
+        "saturates": 1.7,
+        "saturates_min_g": null,
+        "sugars": 0.6,
+        "fibre": 4.0,
+        "fibre_min_g": null,
+        "salt": 0.18,
+        "protein_per_100kcal_cg": 703,
+        "allergens": [],
+        "equipment": ["hob", "microwave"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 406,
+        "sizes_kcal_max": 716,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-pouch-01",
+        "id": "test-bowl-pouch",
+        "name": "Test bowl, a whole pouch, one wrap and patties",
+        "meal": "dinner",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob", "microwave"],
+        "keeps": ["now"],
+        "prep_mins": 5,
+        "cook_mins": 12,
+        "steps": [
+          "Shape the food M mince into {n:patties} and fry them in a dry pan for 8 minutes, until steaming hot all the way through.",
+          "Meanwhile, tip {ing:grain*1/2} of the food F grain into a microwave-safe bowl, cover it and heat for 2 minutes, until steaming hot.",
+          "Cut {ing:wrap} into {n:halves} and serve with the patties, the grain and the rest of the grain on the side."
+        ],
+        "step_mins": [9, 2, 2],
+        "storage": "Eat straight away.",
+        "rest": {
+          "grain": "Put the rest of the food F grain in a covered container in the fridge within 1 hour and eat it within 24 hours."
+        },
+        "counts": {
+          "patties": {
+            "of": "meat",
+            "each_g": 50,
+            "word": "flat patty",
+            "plural": "flat patties"
+          },
+          "halves": {
+            "of": "wrap",
+            "per": 2,
+            "word": "half",
+            "plural": "halves"
+          }
+        },
+        "alongside": [2],
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "meat",
+            "name": "food M mince",
+            "grams": 100,
+            "unit": {
+              "kind": "grams",
+              "g": 100
+            },
+            "aisle": "meat",
+            "shop": "food M mince",
+            "role": "anchor",
+            "food": {
+              "code": "F-M",
+              "name": "Food M, lean meat, raw",
+              "per_100g": {
+                "kcal": "120",
+                "protein": "22",
+                "fat": "3.5",
+                "saturates": "1.4",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "60"
+              }
+            }
+          },
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "grams": 250,
+            "unit": {
+              "kind": "pack",
+              "share": "1",
+              "pack_g": 250,
+              "label": "250 g pouch"
+            },
+            "aisle": "cupboard",
+            "shop": "food F grain",
+            "food": {
+              "code": "F-F",
+              "name": "Food F, grain, boiled",
+              "per_100g": {
+                "kcal": "130",
+                "protein": "3",
+                "fat": "0.3",
+                "saturates": "0.1",
+                "carbohydrate": "29",
+                "sugars": "0",
+                "fibre": "0.4",
+                "sodium_mg": "2"
+              }
+            }
+          },
+          {
+            "key": "wrap",
+            "name": "food A wrap",
+            "grams": 60,
+            "unit": {
+              "kind": "count",
+              "n": 1,
+              "each_g": 60,
+              "word": "wrap",
+              "plural": "wraps"
+            },
+            "aisle": "bakery",
+            "shop": "food A wrap",
+            "food": {
+              "code": "F-A",
+              "name": "Food A, cooked",
+              "per_100g": {
+                "kcal": "100",
+                "protein": "10",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "15",
+                "sugars": "1",
+                "fibre": "5",
+                "sodium_mg": "10"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "meat",
+            "name": "food M mince",
+            "measure": "100 g",
+            "grams": 100
+          },
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "measure": "1 x 250 g pouch",
+            "grams": 250
+          },
+          {
+            "key": "wrap",
+            "name": "food A wrap",
+            "measure": "1 wrap",
+            "grams": 60
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 505,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 35.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 4.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 81.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 4.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.18,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": [],
+          "labels": [],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-pouch.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 85,
+            "authored": false,
+            "kcal": 406,
+            "protein": 30.3,
+            "salt_most_cg": 15,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 8500,
+                "base": "cg",
+                "grams": 85,
+                "measure": "85 g"
+              },
+              {
+                "key": "grain",
+                "amount": 9,
+                "base": "twelfth",
+                "grams": 187.5,
+                "measure": "three-quarters of a 250 g pouch"
+              },
+              {
+                "key": "wrap",
+                "amount": 1,
+                "base": "item",
+                "grams": 60,
+                "measure": "1 wrap"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 406,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 30.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 4.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 63.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 0.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 3.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.15,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 505,
+            "protein": 35.5,
+            "salt_most_cg": 18,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 10000,
+                "base": "cg",
+                "grams": 100,
+                "measure": "100 g"
+              },
+              {
+                "key": "grain",
+                "amount": 12,
+                "base": "twelfth",
+                "grams": 250,
+                "measure": "1 x 250 g pouch"
+              },
+              {
+                "key": "wrap",
+                "amount": 1,
+                "base": "item",
+                "grams": 60,
+                "measure": "1 wrap"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 505,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 35.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 4.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 81.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 0.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 4.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.18,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 115,
+            "authored": false,
+            "kcal": 610,
+            "protein": 41.8,
+            "salt_most_cg": 21,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 12000,
+                "base": "cg",
+                "grams": 120,
+                "measure": "120 g"
+              },
+              {
+                "key": "grain",
+                "amount": 15,
+                "base": "twelfth",
+                "grams": 312.5,
+                "measure": "1 1/4 x 250 g pouches"
+              },
+              {
+                "key": "wrap",
+                "amount": 1,
+                "base": "item",
+                "grams": 60,
+                "measure": "1 wrap"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 610,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 41.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 5.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 99.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 0.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 4.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.21,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 140,
+            "authored": false,
+            "kcal": 716,
+            "protein": 48.1,
+            "salt_most_cg": 24,
+            "amounts": [
+              {
+                "key": "meat",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g"
+              },
+              {
+                "key": "grain",
+                "amount": 18,
+                "base": "twelfth",
+                "grams": 375,
+                "measure": "1 1/2 x 250 g pouches"
+              },
+              {
+                "key": "wrap",
+                "amount": 1,
+                "base": "item",
+                "grams": 60,
+                "measure": "1 wrap"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 716,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 48.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 6.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 2.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 117.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 0.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 4.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 0.24,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 1,
+        "limits": {
+          "up": "range",
+          "down": "protein"
+        }
+      }
+    },
+    {
+      "code": "t-rule2-01",
+      "row": {
+        "code": "t-rule2-01",
+        "id": "test-bowl-rule2",
+        "name": "Test bowl, the 2% rule stops it shrinking",
+        "meal": "snack",
+        "diet": "vegan",
+        "minutes": 4,
+        "overnight": false,
+        "kcal": 130,
+        "kcal_about": true,
+        "protein": 13.0,
+        "carbohydrate": 19.5,
+        "fat": 1.3,
+        "saturates": 0.1,
+        "saturates_min_g": null,
+        "sugars": 1.3,
+        "fibre": null,
+        "fibre_min_g": 6.5,
+        "salt": 0.03,
+        "protein_per_100kcal_cg": 1000,
+        "allergens": [],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 15,
+        "sizes_kcal_min": 130,
+        "sizes_kcal_max": 190,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-rule2-01",
+        "id": "test-bowl-rule2",
+        "name": "Test bowl, the 2% rule stops it shrinking",
+        "meal": "snack",
+        "diet": "vegan",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 1,
+        "cook_mins": 3,
+        "steps": ["Warm the food A beans with the food C spice in a pan for 3 minutes."],
+        "step_mins": [4],
+        "storage": "Eat straight away.",
+        "rest": {},
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "beans",
+            "name": "food A beans",
+            "grams": 130,
+            "unit": {
+              "kind": "grams",
+              "g": 130
+            },
+            "aisle": "cupboard",
+            "shop": "food A beans",
+            "food": {
+              "code": "F-A",
+              "name": "Food A, cooked",
+              "per_100g": {
+                "kcal": "100",
+                "protein": "10",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "15",
+                "sugars": "1",
+                "fibre": "5",
+                "sodium_mg": "10"
+              }
+            }
+          },
+          {
+            "key": "spice",
+            "name": "food C spice",
+            "grams": 0.25,
+            "unit": {
+              "kind": "pinch",
+              "g": 0.25
+            },
+            "aisle": "cupboard",
+            "shop": "food C spice",
+            "food": {
+              "code": "F-C",
+              "name": "Food C, ground spice",
+              "per_100g": {
+                "kcal": "N",
+                "protein": "10",
+                "fat": "5",
+                "saturates": "1",
+                "carbohydrate": "N",
+                "sugars": "1",
+                "fibre": null,
+                "sodium_mg": "20"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "beans",
+            "name": "food A beans",
+            "measure": "130 g",
+            "grams": 130
+          },
+          {
+            "key": "spice",
+            "name": "food C spice",
+            "measure": "a pinch",
+            "grams": 0.25
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 130,
+            "unit": "kcal",
+            "known_part": 130,
+            "unknown_could_add_up_to": 2,
+            "unknown_share_of_known": 1.73,
+            "status": "about",
+            "about": true
+          },
+          "protein": {
+            "value": 13.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 1.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 0.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 19.5,
+            "unit": "g",
+            "known_part": 19.5,
+            "unknown_could_add_up_to": 0.3,
+            "unknown_share_of_known": 1.28,
+            "status": "about",
+            "about": true
+          },
+          "sugars": {
+            "value": 1.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 6.5,
+            "floor": true
+          },
+          "salt": {
+            "value": 0.03,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": [],
+          "labels": [],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-rule2.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 15,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 130,
+            "protein": 13.0,
+            "salt_most_cg": 3,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 13000,
+                "base": "cg",
+                "grams": 130,
+                "measure": "130 g"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.25,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 130,
+                "unit": "kcal",
+                "known_part": 130,
+                "unknown_could_add_up_to": 2,
+                "unknown_share_of_known": 1.73,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 13.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 1.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 0.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 19.5,
+                "unit": "g",
+                "known_part": 19.5,
+                "unknown_could_add_up_to": 0.3,
+                "unknown_share_of_known": 1.28,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 1.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 6.5,
+                "floor": true
+              },
+              "salt": {
+                "value": 0.03,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 105,
+            "authored": false,
+            "kcal": 140,
+            "protein": 14.0,
+            "salt_most_cg": 4,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 14000,
+                "base": "cg",
+                "grams": 140,
+                "measure": "140 g"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.25,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 140,
+                "unit": "kcal",
+                "known_part": 140,
+                "unknown_could_add_up_to": 2,
+                "unknown_share_of_known": 1.61,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 14.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 1.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 0.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 21.0,
+                "unit": "g",
+                "known_part": 21.0,
+                "unknown_could_add_up_to": 0.3,
+                "unknown_share_of_known": 1.19,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 1.4,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 7.0,
+                "floor": true
+              },
+              "salt": {
+                "value": 0.04,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 115,
+            "authored": false,
+            "kcal": 150,
+            "protein": 15.0,
+            "salt_most_cg": 4,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 15000,
+                "base": "cg",
+                "grams": 150,
+                "measure": "150 g"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.25,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 150,
+                "unit": "kcal",
+                "known_part": 150,
+                "unknown_could_add_up_to": 2,
+                "unknown_share_of_known": 1.5,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 15.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 1.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 0.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 22.5,
+                "unit": "g",
+                "known_part": 22.5,
+                "unknown_could_add_up_to": 0.3,
+                "unknown_share_of_known": 1.11,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 1.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 7.5,
+                "floor": true
+              },
+              "salt": {
+                "value": 0.04,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 120,
+            "authored": false,
+            "kcal": 160,
+            "protein": 16.0,
+            "salt_most_cg": 4,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 16000,
+                "base": "cg",
+                "grams": 160,
+                "measure": "160 g"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.25,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 160,
+                "unit": "kcal",
+                "known_part": 160,
+                "unknown_could_add_up_to": 2,
+                "unknown_share_of_known": 1.41,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 16.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 1.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 0.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 24.0,
+                "unit": "g",
+                "known_part": 24.0,
+                "unknown_could_add_up_to": 0.3,
+                "unknown_share_of_known": 1.04,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 1.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 8.0,
+                "floor": true
+              },
+              "salt": {
+                "value": 0.04,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 130,
+            "authored": false,
+            "kcal": 170,
+            "protein": 17.0,
+            "salt_most_cg": 4,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 17000,
+                "base": "cg",
+                "grams": 170,
+                "measure": "170 g"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.25,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 170,
+                "unit": "kcal",
+                "known_part": 170,
+                "unknown_could_add_up_to": 2,
+                "unknown_share_of_known": 1.32,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 17.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 1.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 0.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 25.5,
+                "unit": "g",
+                "known_part": 25.5,
+                "unknown_could_add_up_to": 0.3,
+                "unknown_share_of_known": 0.98,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 1.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 8.5,
+                "floor": true
+              },
+              "salt": {
+                "value": 0.04,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 135,
+            "authored": false,
+            "kcal": 180,
+            "protein": 18.0,
+            "salt_most_cg": 5,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 18000,
+                "base": "cg",
+                "grams": 180,
+                "measure": "180 g"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.25,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 180,
+                "unit": "kcal",
+                "known_part": 180,
+                "unknown_could_add_up_to": 2,
+                "unknown_share_of_known": 1.25,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 18.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 1.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 0.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 27.0,
+                "unit": "g",
+                "known_part": 27.0,
+                "unknown_could_add_up_to": 0.3,
+                "unknown_share_of_known": 0.93,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 1.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 9.0,
+                "floor": true
+              },
+              "salt": {
+                "value": 0.05,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 145,
+            "authored": false,
+            "kcal": 190,
+            "protein": 19.0,
+            "salt_most_cg": 5,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 19000,
+                "base": "cg",
+                "grams": 190,
+                "measure": "190 g"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "fixed",
+                "grams": 0.25,
+                "measure": "a pinch"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 190,
+                "unit": "kcal",
+                "known_part": 190,
+                "unknown_could_add_up_to": 2,
+                "unknown_share_of_known": 1.18,
+                "status": "about",
+                "about": true
+              },
+              "protein": {
+                "value": 19.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 1.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 0.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 28.5,
+                "unit": "g",
+                "known_part": 28.5,
+                "unknown_could_add_up_to": 0.3,
+                "unknown_share_of_known": 0.88,
+                "status": "about",
+                "about": true
+              },
+              "sugars": {
+                "value": 1.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": null,
+                "unit": "g",
+                "status": "at least",
+                "at_least": 9.5,
+                "floor": true
+              },
+              "salt": {
+                "value": 0.05,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 0,
+        "limits": {
+          "up": "range",
+          "down": "protein"
+        }
+      }
+    },
+    {
+      "code": "t-salty-01",
+      "row": {
+        "code": "t-salty-01",
+        "id": "test-bowl-salty",
+        "name": "Test bowl, salt stops it growing",
+        "meal": "dinner",
+        "diet": "meat",
+        "minutes": 20,
+        "overnight": false,
+        "kcal": 313,
+        "kcal_about": false,
+        "protein": 25.6,
+        "carbohydrate": 40.5,
+        "fat": 7.8,
+        "saturates": 1.0,
+        "saturates_min_g": null,
+        "sugars": 4.0,
+        "fibre": 12.7,
+        "fibre_min_g": null,
+        "salt": 1.56,
+        "protein_per_100kcal_cg": 818,
+        "allergens": [],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 313,
+        "sizes_kcal_max": 409,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-salty-01",
+        "id": "test-bowl-salty",
+        "name": "Test bowl, salt stops it growing",
+        "meal": "dinner",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 5,
+        "cook_mins": 15,
+        "steps": [
+          "Warm the food B oil in a pan for 2 minutes.",
+          "Add the food A beans and {ing:sauce} of food D sauce and stir for 8 minutes."
+        ],
+        "step_mins": [3, 9],
+        "storage": "Eat straight away.",
+        "rest": {},
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "beans",
+            "name": "food A beans",
+            "grams": 250,
+            "unit": {
+              "kind": "grams",
+              "g": 250
+            },
+            "aisle": "cupboard",
+            "shop": "food A beans",
+            "food": {
+              "code": "F-A",
+              "name": "Food A, cooked",
+              "per_100g": {
+                "kcal": "100",
+                "protein": "10",
+                "fat": "1",
+                "saturates": "0.1",
+                "carbohydrate": "15",
+                "sugars": "1",
+                "fibre": "5",
+                "sodium_mg": "10"
+              }
+            }
+          },
+          {
+            "key": "sauce",
+            "name": "food D sauce",
+            "grams": 30,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tbsp",
+              "n": 2,
+              "g_per_tbsp": 15
+            },
+            "aisle": "cupboard",
+            "shop": "food D sauce",
+            "food": {
+              "code": "F-D",
+              "name": "Food D, salty sauce",
+              "per_100g": {
+                "kcal": "60",
+                "protein": "2",
+                "fat": "1",
+                "saturates": "0.2",
+                "carbohydrate": "10",
+                "sugars": "5",
+                "fibre": "0.5",
+                "sodium_mg": "2000"
+              }
+            }
+          },
+          {
+            "key": "oil",
+            "name": "food B oil",
+            "grams": 5,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tsp",
+              "n": 1,
+              "g_per_tsp": 5
+            },
+            "aisle": "cupboard",
+            "shop": "food B oil",
+            "food": {
+              "code": "F-B",
+              "name": "Food B, oil",
+              "per_100g": {
+                "kcal": "899",
+                "protein": "Tr",
+                "fat": "99.9",
+                "saturates": "14",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "Tr"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "beans",
+            "name": "food A beans",
+            "measure": "250 g",
+            "grams": 250
+          },
+          {
+            "key": "sauce",
+            "name": "food D sauce",
+            "measure": "2 tbsp",
+            "grams": 30
+          },
+          {
+            "key": "oil",
+            "name": "food B oil",
+            "measure": "1 tsp",
+            "grams": 5
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 313,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 7.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 1.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 40.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 12.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 1.56,
+            "unit": "g",
+            "status": "known"
+          }
+        },
+        "allergens": {
+          "contains": [],
+          "labels": [],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-salty.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 313,
+            "protein": 25.6,
+            "salt_most_cg": 156,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 25000,
+                "base": "cg",
+                "grams": 250,
+                "measure": "250 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 24,
+                "base": "quarter_tsp",
+                "grams": 30,
+                "measure": "2 tbsp"
+              },
+              {
+                "key": "oil",
+                "amount": 4,
+                "base": "quarter_tsp",
+                "grams": 5,
+                "measure": "1 tsp"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 313,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 25.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 7.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 40.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 12.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.56,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 110,
+            "authored": false,
+            "kcal": 343,
+            "protein": 28.6,
+            "salt_most_cg": 157,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 28000,
+                "base": "cg",
+                "grams": 280,
+                "measure": "280 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 24,
+                "base": "quarter_tsp",
+                "grams": 30,
+                "measure": "2 tbsp"
+              },
+              {
+                "key": "oil",
+                "amount": 4,
+                "base": "quarter_tsp",
+                "grams": 5,
+                "measure": "1 tsp"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 343,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 28.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 8.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 45.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 14.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.57,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 115,
+            "authored": false,
+            "kcal": 369,
+            "protein": 29.8,
+            "salt_most_cg": 195,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 29000,
+                "base": "cg",
+                "grams": 290,
+                "measure": "290 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 30,
+                "base": "quarter_tsp",
+                "grams": 37.5,
+                "measure": "2 1/2 tbsp"
+              },
+              {
+                "key": "oil",
+                "amount": 5,
+                "base": "quarter_tsp",
+                "grams": 6.25,
+                "measure": "1 1/4 tsp"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 369,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 29.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 47.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 4.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 14.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.95,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 125,
+            "authored": false,
+            "kcal": 389,
+            "protein": 31.8,
+            "salt_most_cg": 195,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 31000,
+                "base": "cg",
+                "grams": 310,
+                "measure": "310 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 30,
+                "base": "quarter_tsp",
+                "grams": 37.5,
+                "measure": "2 1/2 tbsp"
+              },
+              {
+                "key": "oil",
+                "amount": 5,
+                "base": "quarter_tsp",
+                "grams": 6.25,
+                "measure": "1 1/4 tsp"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 389,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 31.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 50.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 15.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.95,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          },
+          {
+            "pct": 130,
+            "authored": false,
+            "kcal": 409,
+            "protein": 33.8,
+            "salt_most_cg": 196,
+            "amounts": [
+              {
+                "key": "beans",
+                "amount": 33000,
+                "base": "cg",
+                "grams": 330,
+                "measure": "330 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 30,
+                "base": "quarter_tsp",
+                "grams": 37.5,
+                "measure": "2 1/2 tbsp"
+              },
+              {
+                "key": "oil",
+                "amount": 5,
+                "base": "quarter_tsp",
+                "grams": 6.25,
+                "measure": "1 1/4 tsp"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 409,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 33.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 9.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 1.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 53.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 5.2,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 16.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": 1.96,
+                "unit": "g",
+                "status": "known"
+              }
+            }
+          }
+        ],
+        "authored_index": 0,
+        "limits": {
+          "up": "salt",
+          "down": "protein"
+        }
+      }
+    },
+    {
+      "code": "t-usalt-01",
+      "row": {
+        "code": "t-usalt-01",
+        "id": "test-bowl-unknown-salt",
+        "name": "Test bowl, salt not fully measured",
+        "meal": "lunch",
+        "diet": "meat",
+        "minutes": 10,
+        "overnight": false,
+        "kcal": 481,
+        "kcal_about": false,
+        "protein": 25.9,
+        "carbohydrate": 59.7,
+        "fat": 15.8,
+        "saturates": 4.7,
+        "saturates_min_g": null,
+        "sugars": 0.8,
+        "fibre": 1.0,
+        "fibre_min_g": null,
+        "salt": null,
+        "protein_per_100kcal_cg": 538,
+        "allergens": ["eggs"],
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "cost_band": 1,
+        "protein_floor_g": 30,
+        "sizes_kcal_min": 481,
+        "sizes_kcal_max": 603,
+        "fixed": false,
+        "portions": [1, 2, 4]
+      },
+      "body": {
+        "code": "t-usalt-01",
+        "id": "test-bowl-unknown-salt",
+        "name": "Test bowl, salt not fully measured",
+        "meal": "lunch",
+        "diet": "meat",
+        "serves": 1,
+        "scale": {
+          "min": 0.75,
+          "max": 1.5
+        },
+        "dish": null,
+        "equipment": ["hob"],
+        "keeps": ["now"],
+        "prep_mins": 2,
+        "cook_mins": 8,
+        "steps": [
+          "Warm the food F grain with {ing:sauce} of food D sauce and the food L spice for 3 minutes.",
+          "Scramble {ing:eggs} into it until firm, about 4 minutes."
+        ],
+        "step_mins": [4, 5],
+        "storage": "Eat straight away.",
+        "rest": {},
+        "portions": [1, 2, 4],
+        "portions_line": "Times and pan sizes are for one portion.",
+        "ingredients": [
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "grams": 200,
+            "unit": {
+              "kind": "grams",
+              "g": 200
+            },
+            "aisle": "cupboard",
+            "shop": "food F grain",
+            "food": {
+              "code": "F-F",
+              "name": "Food F, grain, boiled",
+              "per_100g": {
+                "kcal": "130",
+                "protein": "3",
+                "fat": "0.3",
+                "saturates": "0.1",
+                "carbohydrate": "29",
+                "sugars": "0",
+                "fibre": "0.4",
+                "sodium_mg": "2"
+              }
+            }
+          },
+          {
+            "key": "sauce",
+            "name": "food D sauce",
+            "grams": 15,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tbsp",
+              "n": 1,
+              "g_per_tbsp": 15
+            },
+            "aisle": "cupboard",
+            "shop": "food D sauce",
+            "food": {
+              "code": "F-D",
+              "name": "Food D, salty sauce",
+              "per_100g": {
+                "kcal": "60",
+                "protein": "2",
+                "fat": "1",
+                "saturates": "0.2",
+                "carbohydrate": "10",
+                "sugars": "5",
+                "fibre": "0.5",
+                "sodium_mg": "2000"
+              }
+            }
+          },
+          {
+            "key": "spice",
+            "name": "food L spice",
+            "grams": 0.5,
+            "unit": {
+              "kind": "spoon",
+              "spoon": "tsp",
+              "n": 0.25,
+              "g_per_tsp": 2,
+              "qualifier": "generous"
+            },
+            "aisle": "cupboard",
+            "shop": "food L spice",
+            "food": {
+              "code": "F-L",
+              "name": "Food L, spice, sodium not measured",
+              "per_100g": {
+                "kcal": "300",
+                "protein": "12",
+                "fat": "10",
+                "saturates": "1",
+                "carbohydrate": "40",
+                "sugars": "3",
+                "fibre": "20",
+                "sodium_mg": "N"
+              }
+            }
+          },
+          {
+            "key": "eggs",
+            "name": "food E eggs",
+            "grams": 150,
+            "unit": {
+              "kind": "count",
+              "n": 3,
+              "each_g": 50,
+              "word": "medium egg",
+              "plural": "medium eggs",
+              "approx": true
+            },
+            "aisle": "dairy",
+            "shop": "food E eggs",
+            "food": {
+              "code": "F-E",
+              "name": "Food E, eggs, raw",
+              "per_100g": {
+                "kcal": "140",
+                "protein": "13",
+                "fat": "10",
+                "saturates": "3",
+                "carbohydrate": "0",
+                "sugars": "0",
+                "fibre": "0",
+                "sodium_mg": "140"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "key": "grain",
+            "name": "food F grain",
+            "measure": "200 g",
+            "grams": 200
+          },
+          {
+            "key": "sauce",
+            "name": "food D sauce",
+            "measure": "1 tbsp",
+            "grams": 15
+          },
+          {
+            "key": "spice",
+            "name": "food L spice",
+            "measure": "a generous 1/4 tsp",
+            "grams": 0.5
+          },
+          {
+            "key": "eggs",
+            "name": "food E eggs",
+            "measure": "about 3 medium eggs",
+            "grams": 150
+          }
+        ],
+        "nutrition_per_serving": {
+          "kcal": {
+            "value": 481,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 25.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 15.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": 4.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "carbohydrate": {
+            "value": 59.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 0.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 1.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": null,
+            "unit": "g",
+            "known_part": 1.29,
+            "unknown_could_add_up_to": 0.5,
+            "status": "unknown"
+          }
+        },
+        "allergens": {
+          "contains": ["eggs"],
+          "labels": ["Eggs"],
+          "check_labels": "Check labels: brands differ, and packs may say 'may contain'."
+        },
+        "review": {
+          "file": "test-bowl-unknown-salt.review.json",
+          "reviewer": "Reviewer A",
+          "date": "2026-12-20"
+        }
+      },
+      "sizes": {
+        "floor_g": 30,
+        "scale": {
+          "min": 75,
+          "max": 150
+        },
+        "stepper": [
+          {
+            "pct": 100,
+            "authored": true,
+            "kcal": 481,
+            "protein": 25.9,
+            "salt_most_cg": 179,
+            "amounts": [
+              {
+                "key": "grain",
+                "amount": 20000,
+                "base": "cg",
+                "grams": 200,
+                "measure": "200 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 12,
+                "base": "quarter_tsp",
+                "grams": 15,
+                "measure": "1 tbsp"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "quarter_tsp",
+                "grams": 0.5,
+                "measure": "a generous 1/4 tsp"
+              },
+              {
+                "key": "eggs",
+                "amount": 3,
+                "base": "item",
+                "grams": 150,
+                "measure": "about 3 medium eggs"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 481,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 25.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 15.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 4.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 59.7,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 0.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 1.0,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": null,
+                "unit": "g",
+                "known_part": 1.29,
+                "unknown_could_add_up_to": 0.5,
+                "status": "unknown"
+              }
+            }
+          },
+          {
+            "pct": 110,
+            "authored": false,
+            "kcal": 507,
+            "protein": 26.5,
+            "salt_most_cg": 179,
+            "amounts": [
+              {
+                "key": "grain",
+                "amount": 22000,
+                "base": "cg",
+                "grams": 220,
+                "measure": "220 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 12,
+                "base": "quarter_tsp",
+                "grams": 15,
+                "measure": "1 tbsp"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "quarter_tsp",
+                "grams": 0.5,
+                "measure": "a generous 1/4 tsp"
+              },
+              {
+                "key": "eggs",
+                "amount": 3,
+                "base": "item",
+                "grams": 150,
+                "measure": "about 3 medium eggs"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 507,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 26.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 15.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 4.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 65.5,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 0.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 1.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": null,
+                "unit": "g",
+                "known_part": 1.29,
+                "unknown_could_add_up_to": 0.5,
+                "status": "unknown"
+              }
+            }
+          },
+          {
+            "pct": 120,
+            "authored": false,
+            "kcal": 603,
+            "protein": 33.6,
+            "salt_most_cg": 196,
+            "amounts": [
+              {
+                "key": "grain",
+                "amount": 24000,
+                "base": "cg",
+                "grams": 240,
+                "measure": "240 g"
+              },
+              {
+                "key": "sauce",
+                "amount": 12,
+                "base": "quarter_tsp",
+                "grams": 15,
+                "measure": "1 tbsp"
+              },
+              {
+                "key": "spice",
+                "amount": 1,
+                "base": "quarter_tsp",
+                "grams": 0.5,
+                "measure": "a generous 1/4 tsp"
+              },
+              {
+                "key": "eggs",
+                "amount": 4,
+                "base": "item",
+                "grams": 200,
+                "measure": "about 4 medium eggs"
+              }
+            ],
+            "nutrition": {
+              "kcal": {
+                "value": 603,
+                "unit": "kcal",
+                "status": "known"
+              },
+              "protein": {
+                "value": 33.6,
+                "unit": "g",
+                "status": "known"
+              },
+              "fat": {
+                "value": 20.9,
+                "unit": "g",
+                "status": "known"
+              },
+              "saturates": {
+                "value": 6.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "carbohydrate": {
+                "value": 71.3,
+                "unit": "g",
+                "status": "known"
+              },
+              "sugars": {
+                "value": 0.8,
+                "unit": "g",
+                "status": "known"
+              },
+              "fibre": {
+                "value": 1.1,
+                "unit": "g",
+                "status": "known"
+              },
+              "salt": {
+                "value": null,
+                "unit": "g",
+                "known_part": 1.46,
+                "unknown_could_add_up_to": 0.5,
+                "status": "unknown"
+              }
+            }
+          }
+        ],
+        "authored_index": 0,
+        "limits": {
+          "up": "salt",
+          "down": "protein"
+        }
+      }
+    }
+  ]
+}
