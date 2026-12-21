@@ -15,7 +15,7 @@ import type { SplitKey } from '../src/shared/model/splits.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { lastWeek, toTab } from './shell.ts';
+import { firstRun, lastWeek, toPage, toTab } from './shell.ts';
 
 const SHOTS = '/home/claude/out/race6a-shots';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -429,4 +429,46 @@ test('at 320px in dark with large text: the gym days, the clash card and the lig
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/13-dark-320-gym-days.png` });
   await page.context().close();
+});
+
+test('set-up’s Your week: the hard session goes to the ride; a new runner’s run left out is said on its day', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: 'racesetupweek@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await firstRun(page, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
+  // Run and ride, some running, four a week: the long run, and the hard session on the ride.
+  await toPage(page, 'cardio-week', {
+    'ex-what': ['Cardio'],
+    'cardio-acts': ['Run', 'Cycle'],
+    'cardio-run-for': '3–12 months',
+    'cardio-per': '4',
+  });
+  const week = page.locator('section.flowstep[data-page="cardio-week"]');
+  await expect(week).toContainText('The hard session goes to the ride. The long session is a run.');
+  await settle(page);
+  await page.screenshot({ path: `${SHOTS}/14-setup-hard-ride.png`, fullPage: true });
+  await ctx.close();
+  // Running only, new to it, four a week: four runs can't all have a day between.
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx2.addCookies([{ name: 'testuser', value: 'racesetupnew@example.com', url: baseURL }]);
+  const p2 = await ctx2.newPage();
+  await p2.goto('/');
+  await firstRun(p2, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
+  await toPage(p2, 'cardio-week', {
+    'ex-what': ['Cardio'],
+    'cardio-acts': ['Run'],
+    'cardio-run-for': 'Under 3 months',
+    'cardio-per': '4',
+  });
+  const w2 = p2.locator('section.flowstep[data-page="cardio-week"]');
+  await expect(w2).toContainText(/No run suggested on \w+day: it would sit next to \w+day’s run\./);
+  await expect(w2).not.toContainText('The hard session goes to');
+  await settle(p2);
+  await p2.screenshot({ path: `${SHOTS}/15-setup-day-between.png`, fullPage: true });
+  await ctx2.close();
 });
