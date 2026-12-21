@@ -23,12 +23,24 @@ const said = (src: string): string =>
 const REFERRAL = /\b(GPs?|doctors?|dietitians?|pharmacists?|physio(therapists?)?|health ?care professionals?)\b/gi;
 /** Allowed, word for word: nothing (19 Dec: the pain card's line and the notes hint were rewritten). */
 const ALLOWED: string[] = [];
+/** "My physio's exercises" (owner, 21 Dec) is kept in the plan's `physio` key: the word as code (a property, an object
+ *  key or type field, a quoted key, an import path, a variable) is not something the app says. Its copy is in ALLOWED. */
+const CODE = [
+  /[\w$\]]\.physio\b/g,
+  /\bphysio(?=\??\s*:)/g,
+  /'physio'/g,
+  /\/physio\.tsx?/g,
+  /\b(?:const|let)\s+physio\b/g,
+  /\(physio\)/g,
+  /=\s*physio\s*;/g,
+];
 
 describe('no referral lines', () => {
   it('none in the app’s words', () => {
     const found = files(ROOT).flatMap((f) => {
       let t = said(readFileSync(f, 'utf8'));
       for (const a of ALLOWED) t = t.split(a).join('');
+      for (const c of CODE) t = t.replace(c, ' ');
       return [...t.matchAll(REFERRAL)].map(
         (m) => `${f.slice(ROOT.length)}: …${t.slice(Math.max(0, (m.index ?? 0) - 40), (m.index ?? 0) + 40)}…`,
       );

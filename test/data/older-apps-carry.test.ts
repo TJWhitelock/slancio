@@ -177,7 +177,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(24);
+    expect(saveFmt({ fmt: FMT })).toBe(25);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -223,6 +223,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'history',
       'look',
       'meal.allergens',
@@ -259,6 +260,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'meal.has',
       'block.p',
       'setup.food',
@@ -289,6 +291,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'meal.has',
       'setup.food',
       'setup.past',
@@ -317,6 +320,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -342,6 +346,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -366,6 +371,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.past',
       'setup.flow',
       'habit.when',
@@ -389,6 +395,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -410,6 +417,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -430,6 +438,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -448,6 +457,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -465,6 +475,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -482,6 +493,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'habit.when',
       'trainer.sport',
       'trainer.kit',
@@ -499,6 +511,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -514,6 +527,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -528,6 +542,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -541,6 +556,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -553,6 +569,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -563,6 +580,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -572,6 +590,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -581,14 +600,22 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'homeKit',
       'homeDbMax',
+      'physio',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
     ]);
     // Format 23: the "Your health" answers (20 Dec).
-    expect(unknownTo('cfg', 23)).toEqual(['homeKit', 'homeDbMax', 'trainer.sport', 'trainer.kit', 'split.kit']);
+    expect(unknownTo('cfg', 23)).toEqual([
+      'homeKit',
+      'homeDbMax',
+      'physio',
+      'trainer.sport',
+      'trainer.kit',
+      'split.kit',
+    ]);
     // Format 24: the sport of "Help with a sport" (21 Dec).
-    expect(unknownTo('cfg', 24)).toEqual([]);
+    expect(unknownTo('cfg', 24)).toEqual(['physio']);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -601,6 +628,7 @@ describe('format numbers (carry.ts)', () => {
       'day.at',
       'gym.homeKit',
       'gym.swap',
+      'px',
       'at',
       'nokcal',
     ]);
@@ -613,14 +641,15 @@ describe('format numbers (carry.ts)', () => {
       'day.at',
       'gym.homeKit',
       'gym.swap',
+      'px',
       'at',
       'nokcal',
     ]);
     // Phase L3: a workout's real times, a cardio session's time and one day's times are format 8's.
-    expect(unknownTo('m-2026-12', 6)).toEqual(['gym.time', 'cardio.at', 'day.at', 'gym.homeKit', 'gym.swap']);
-    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap']);
+    expect(unknownTo('m-2026-12', 6)).toEqual(['gym.time', 'cardio.at', 'day.at', 'gym.homeKit', 'gym.swap', 'px']);
+    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap', 'px']);
     // Format 24: the home kit on a day (21 Dec).
-    expect(unknownTo('m-2026-12', 24)).toEqual([]);
+    expect(unknownTo('m-2026-12', 24)).toEqual(['px']);
     expect(unknownTo('body', 0)).toEqual([]);
     // Phase L3: a format 7 save can't know the work hours, so the Worker reads the stored copy for it.
     expect(needsStored('cfg', 7)).toBe(true);
@@ -649,7 +678,8 @@ describe('format numbers (carry.ts)', () => {
     expect(needsStored('cfg', 21)).toBe(true);
     expect(needsStored('cfg', 22)).toBe(true);
     expect(needsStored('cfg', 23)).toBe(true);
-    expect(needsStored('cfg', 24)).toBe(false);
+    expect(needsStored('cfg', 24)).toBe(true);
+    expect(needsStored('cfg', 25)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

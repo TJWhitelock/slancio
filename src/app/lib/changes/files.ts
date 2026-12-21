@@ -31,6 +31,8 @@ export function profileText(today: string): string {
     delete c.data.coach;
     // Phase J: banked weeks, opened doors and stamps are this account's too.
     delete c.data.rewards;
+    // "My physio's exercises" (21 Dec): the person's own, never in a file made for someone else.
+    delete c.data.physio;
     // A copy: the changes below are for the file only, never the plan in use.
     c.data.settings = { ...c.data.settings };
     // Phase L2: the person's name is theirs, and a plan to follow is set up as it is: the one who loads it has nothing
@@ -90,8 +92,9 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
     delete loaded.goals;
     delete loaded.coach;
     delete loaded.rewards;
-    // Health answers are the person's own (20 Dec): a profile file never brings any.
+    // Health answers are the person's own (20 Dec): a profile file never brings any. Nor a physio list (21 Dec).
     delete loaded.settings.health;
+    delete loaded.physio;
     if (hasPlan()) {
       // The plan's start and exam stay as they are: past weeks are judged from them, and a setup file is a plan to
       // follow from today (I-int r2 #6). Its goals and coach's store stay too (Phase K): past days keep their phases,
@@ -140,6 +143,8 @@ export function restoreFrom(txt: string, today = todayNow()): Restored {
       if (cur.coach !== undefined) loaded.coach = cur.coach;
       // Phase J: so are the banked good weeks, the opened doors and the stamps (the total never drops).
       if (cur.rewards !== undefined) loaded.rewards = cur.rewards;
+      // And their physio list, or none (21 Dec).
+      if (cur.physio !== undefined) loaded.physio = clone(cur.physio);
       c.cfg = { ...c.cfg, data: withHistory(cur, loaded, today) };
     }
   }

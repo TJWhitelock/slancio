@@ -1,5 +1,6 @@
 import type { MonthName } from '../limits.ts';
 import type { Health } from './healthanswers.ts';
+import type { PhysioStore, PhysioTicks } from './physio.ts';
 import type { HomeKit, Level } from './library.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
@@ -289,6 +290,10 @@ export interface Cfg {
   /** Phase L4: the exercise plan (exercise.ts ExercisePlan): the gym split chosen, "Your own" split and the cardio
    *  plan. A dated part of the plan (history.ts). Absent until one is chosen; another version is kept as it is. */
   exercise?: unknown;
+  /** "My physio's exercises" (owner, 21 Dec; physio.ts PhysioStore): the person's physio's list, held exactly as given,
+   *  in its own part of the plan so a change of split never drops it. Not dated. Private: never in a profile file, a
+   *  share card, the feed, a CSV, a calendar file or a notification. Absent: never used. */
+  physio?: PhysioStore;
 }
 
 export interface Meas {
@@ -438,6 +443,9 @@ export interface Day {
   /** Phase L3: things planned at another time on this day only (Plan week's "Move to 19:30"), by the weekly block's id
    *  (or `cardio-<session id>` for a cardio session): the start and end that day. */
   at?: Record<string, { s: string; e: string }>;
+  /** "My physio's exercises" (21 Dec): how many goes of each entry were ticked, by entry id (physio.ts PhysioTicks).
+   *  Only ever today's; nothing that judges a day reads it. */
+  px?: PhysioTicks;
 }
 /** A cardio session ticked off (cardio.ts cleans it): the planned session's id (or one for an unplanned session), the
  *  activity and kind of session, and the minutes or km if given. */
