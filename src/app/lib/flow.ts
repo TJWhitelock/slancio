@@ -528,6 +528,8 @@ export interface ExDraft {
   cardioMore?: MoreAct[];
   /** "Do you have sessions on set days?" Nothing until answered. */
   cardioSet?: 'yes' | 'no' | null;
+  /** Yoga batch C (Q9): "Stretch at the end of sessions?" No (0), 5 or 10; null until answered, which is no step. */
+  stretch?: 0 | 5 | 10 | null;
 }
 /** Cardio that is added, never suggested: walks, classes and anything else. */
 export type MoreAct = 'walk' | 'class' | 'other';
@@ -627,6 +629,7 @@ export const exDraft = (): ExDraft => ({
   cardioMins: null,
   cardioMore: [],
   cardioSet: null,
+  stretch: null,
 });
 /** Feet and inches, or stone and pounds, as cm and kg (null until something is typed). */
 export function fromFeet(ft: number | null | undefined, inch: number | null | undefined): number | null {
@@ -771,6 +774,8 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioSet: cardio.fixed.length || cardio.extra?.length ? ('yes' as const) : ('no' as const),
           }
         : {}),
+      // Yoga batch C: the stretch step's size as saved (Settings › Exercise has it too).
+      stretch: s.stretchEnd ?? null,
     };
   }
   if (k === 'diet') {
@@ -926,6 +931,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
       cardioMore: Array.isArray(o.cardioMore) ? MORE_ACTS.filter((m) => (o.cardioMore as unknown[]).includes(m)) : [],
       cardioSet: oneOf(o.cardioSet, ['yes', 'no'] as const),
+      stretch: oneOf(o.stretch, [0, 5, 10] as const),
       ...(Array.isArray(o.cardioExtra)
         ? {
             cardioExtra: o.cardioExtra
@@ -1749,6 +1755,8 @@ function saveExercise(d: ExDraft): Outcome {
         classes: 0,
       });
   if (!o.ok) return o;
+  // Yoga batch C: "Stretch at the end of sessions?", when answered (no answer is no step, and changes nothing).
+  if (d.stretch != null) A.setStretchEnd(d.stretch);
   // Home-kit plan: what there is at home, kept for Settings and "Home workout today".
   if (gym && d.place === 'home' && d.kit) exCh.setHomeKit(d.kit, d.dbMax ?? null);
   // Cardio (17 Dec): the activities and sessions a week chosen, the rest from the cardio plan's starting lengths (set

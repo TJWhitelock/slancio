@@ -95,8 +95,11 @@ describe('C12: the suggested week, read-only, and Edit as my own week', () => {
     expect(t).toMatch(/Sat Long run 10 km/);
     expect(t).toMatch(/Run 5 km · easy/);
     expect(t).toContain('Looks right');
-    // Before the questions are answered, Next goes to the first one missing.
+    // Before the questions are answered, Next on the area's last page (yoga batch C: "Stretch at the end of
+    // sessions?") goes to the first one missing.
     F.flowView();
+    expect(F.nextFrom('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toBeNull();
+    expect(F.pageOf('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toBe('ex-stretch');
     expect(F.nextFrom('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toMatchObject({
       problem: 'Choose cardio sessions a week',
     });
@@ -171,7 +174,7 @@ describe('C13: notes on rows, each with one fix that changes only the draft', ()
     expect(n.sessions.c2?.text).toBe('Intervals the day after your long run.');
     expect(n.sessions.c2?.fix?.label).toBe('Move to Wednesday');
     expect(n.sessions.c2?.fix?.to.cardioList?.find((x) => x.id === 'c2')?.day).toBe(3);
-    expect(exercise(d)).toContain('Intervals the day after your long run.');
+    expect(exercise(d, 'cardio-week')).toContain('Intervals the day after your long run.');
     expect(F.exProblem(d)).toBeNull();
   });
   it('a session: a hard run for a new runner in the first six weeks, made easy with its distance kept', () => {

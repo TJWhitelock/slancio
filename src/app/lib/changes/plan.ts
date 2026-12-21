@@ -537,6 +537,23 @@ export function setLeaveOut(kinds: NonNullable<Cfg['settings']['leaveOut']>): vo
   save('cfg');
 }
 
+/** Yoga batch C: "Stretch at the end of sessions?" No (0), 5 or 10 minutes; null clears the answer. */
+export function setStretchEnd(v: 0 | 5 | 10 | null): void {
+  const s = cfg().settings;
+  if (v === (s.stretchEnd ?? null)) return;
+  if (v == null) delete s.stretchEnd;
+  else s.stretchEnd = v;
+  save('cfg');
+}
+/** Yoga batch C: the remembered answer to "Tick Stretch for today too?"; null asks again. */
+export function setStretchTick(v: 'always' | 'never' | null): void {
+  const s = cfg().settings;
+  if (v === (s.stretchTick ?? null)) return;
+  if (v == null) delete s.stretchTick;
+  else s.stretchTick = v;
+  save('cfg');
+}
+
 /* ----- weeks of meals ----- */
 /** Saves the answers used to suggest weeks of meals. */
 export function saveMealPrefs(p: MealPrefs): void {

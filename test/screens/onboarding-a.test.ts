@@ -190,6 +190,9 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(F.flowView()).toBe('exercise');
     F.goPage('exercise', 'gym-days');
     expect(F.nextFrom('exercise', ready())).toBeNull();
+    // Yoga batch C: "Stretch at the end of sessions?" is the area's last page.
+    expect(F.pageOf('exercise', ready())).toBe('ex-stretch');
+    expect(F.nextFrom('exercise', ready())).toBeNull();
     expect(F.flowView()).toBe('diet');
   });
   it('Back: the area before at its last page, else Your health; opened from the last look, Save and see your plan', () => {
@@ -199,7 +202,7 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(F.nextFrom('exercise', ready())).toBeNull();
     // In the first run an area gone back to is not "from the last look".
     F.openArea('exercise', 'last');
-    expect(F.pageOf('exercise', ready())).toBe('gym-days');
+    expect(F.pageOf('exercise', ready())).toBe('ex-stretch');
     expect(F.fromLast('exercise')).toBe(false);
   });
   it('the page: no "of 1", what is left above Next, Next never switched off', () => {

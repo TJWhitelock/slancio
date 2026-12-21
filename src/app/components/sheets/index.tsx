@@ -29,6 +29,7 @@ import {
 import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
+import { StretchesSheet, StretchSheet } from './stretch.tsx';
 import { HabitMenuSheet, TechniqueSheet, TechniquesSheet } from './meditate.tsx';
 import { HabitSheet } from './habit.tsx';
 import { PhysioEditSheet, PhysioHoldSheet, PhysioSheet } from './physio.tsx';
@@ -115,6 +116,10 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <RoutinesSheet habit={sh.habit} />;
     case 'routine':
       return <RoutineSheet key={`${sh.id}-${sh.habit}`} id={sh.id} habit={sh.habit} />;
+    case 'stretch':
+      return <StretchSheet key={sh.id} id={sh.id} {...(sh.size ? { size: sh.size } : {})} />;
+    case 'stretches':
+      return <StretchesSheet />;
     case 'pose':
       return <PoseSheet key={sh.id} id={sh.id} {...(sh.back ? { back: sh.back } : {})} />;
     case 'habitMenu':

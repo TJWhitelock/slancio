@@ -125,6 +125,15 @@ const PAGES: Registry = {
       next: 'See my week',
     },
     { ...cardio('cardio-week', 'Your week', 'form'), next: 'Looks right' },
+    // Yoga batch C (Q9, mockup): asked once the sessions are known, last; nothing selected, and no answer is no step.
+    {
+      key: 'ex-stretch',
+      sub: 'Exercise',
+      kind: 'form',
+      q: 'Stretch at the end of sessions?',
+      when: (d, x) => !x.stop && (d.gym === true || d.cardio === 'yes'),
+      gaps: () => [],
+    },
   ],
   diet: [
     { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },

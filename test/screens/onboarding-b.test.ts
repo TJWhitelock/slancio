@@ -63,6 +63,8 @@ describe('6: the gym, a page a question', () => {
       'gym-lifts',
       'gym-split',
       'gym-days',
+      // Yoga batch C: "Stretch at the end of sessions?", last.
+      'ex-stretch',
     ]);
     // Equipment only at a gym.
     expect(keys({ gym: true, place: 'gym' })).toContain('gym-equip');
@@ -96,7 +98,7 @@ describe('6: the gym, a page a question', () => {
     const h = at('exercise', 'gym-where', { ...F.exDraft(), gym: true });
     expect(h).toContain('data-page="gym-where"');
     expect(h).toContain('<h2 id="fl-q" class="qh" tabindex="-1" aria-describedby="fl-prog">Where do you train?</h2>');
-    expect(h).toContain('<p id="fl-prog" class="stepline">Exercise · 2 of 7</p>');
+    expect(h).toContain('<p id="fl-prog" class="stepline">Exercise · 2 of 8</p>');
     expect(h).toMatch(/role="group" aria-labelledby="fl-q"/);
     expect(h).not.toMatch(/>Next</);
     expect(h).not.toContain('id="fl-left"');
@@ -179,7 +181,7 @@ describe('7: Cardio, short pages', () => {
   const keys = (d: F.ExDraft) => pagesOf('exercise', d).map((p) => p.key);
   it('the pages: what you do, the running question, set days, suggest the rest, days and sessions, your week', () => {
     expect(F.exDraft()).toMatchObject({ cardioMore: [], cardioSet: null });
-    expect(keys(cardio())).toEqual(['ex-what', 'cardio-acts', 'cardio-set', 'cardio-week']);
+    expect(keys(cardio())).toEqual(['ex-what', 'cardio-acts', 'cardio-set', 'cardio-week', 'ex-stretch']);
     expect(keys(cardio({ cardioActs: ['run', 'cycle'] }))).toEqual([
       'ex-what',
       'cardio-acts',
@@ -187,6 +189,7 @@ describe('7: Cardio, short pages', () => {
       'cardio-set',
       'cardio-way',
       'cardio-week',
+      'ex-stretch',
     ]);
     expect(keys(cardio({ cardioActs: ['cycle'], cardioWay: 'suggest' }))).toEqual([
       'ex-what',
@@ -195,6 +198,7 @@ describe('7: Cardio, short pages', () => {
       'cardio-way',
       'cardio-days',
       'cardio-week',
+      'ex-stretch',
     ]);
     // Walk, a class or something else alone: nothing to suggest.
     expect(keys(cardio({ cardioMore: ['walk'] }))).not.toContain('cardio-way');

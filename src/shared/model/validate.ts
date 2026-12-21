@@ -358,6 +358,11 @@ export function cleanCfg(raw: unknown): Cfg {
   // "Not for me right now" offered after a Stop (yoga batch B review): true or not there.
   if (s.pauseOffered === true) st.pauseOffered = true;
   else delete st.pauseOffered;
+  // Stretch at the end of sessions (yoga batch C): No (0), 5 or 10, or not answered; the tick answer, or not given.
+  if (s.stretchEnd === 0 || s.stretchEnd === 5 || s.stretchEnd === 10) st.stretchEnd = s.stretchEnd;
+  else delete st.stretchEnd;
+  if (s.stretchTick === 'always' || s.stretchTick === 'never') st.stretchTick = s.stretchTick;
+  else delete st.stretchTick;
   // The calculator's answers (17 Dec): kept whole and in range, or not at all.
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;

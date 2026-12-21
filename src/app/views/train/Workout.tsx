@@ -30,6 +30,8 @@ import { Check, MoreIcon, RowBtn, SaveOnLeave } from '../../components/ui.tsx';
 import { ChevronDown, Play } from '../../components/icons.tsx';
 import { RestTimer } from '../../components/Overlays.tsx';
 import { PhysioInWorkout } from './Physio.tsx';
+import { StretchStep } from '../../components/sheets/stretch.tsx';
+import { afterForGym, stretchSize } from '../../lib/stretch.ts';
 
 /** How long the workout has been going, from the start time kept on this phone. */
 function WorkoutClock({ d }: { d: string }): ReactNode {
@@ -380,6 +382,15 @@ export function Workout(): ReactNode {
       <UpNext exs={exs} gx={gx} g={g} />
       {/* The given exercises done with gym sessions (21 Dec): after the workout, never part of it. */}
       <PhysioInWorkout d={d} />
+      {/* Yoga batch C (item 17): the optional last step, after everything else; never before the session. */}
+      {d === today() && stretchSize() ? (
+        <section className="tsec" aria-labelledby="stw-h">
+          <div className="secth">
+            <h2 id="stw-h">Last step</h2>
+          </div>
+          <StretchStep after={afterForGym(g.choice)} />
+        </section>
+      ) : null}
       <div className="wdock">
         {e ? <RestTimer next={restNext(exs, g, gx)} /> : null}
         {todo && ti !== undefined ? (

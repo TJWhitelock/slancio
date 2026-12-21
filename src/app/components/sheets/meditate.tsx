@@ -27,8 +27,9 @@ import {
 import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { closeSheet, openSheet } from '../../lib/ui.ts';
+import { closeSheet, openSheet, type Sheet } from '../../lib/ui.ts';
 import { holdScreen } from '../../lib/wake.ts';
+import { lastNight } from '../../lib/stretch.ts';
 import { ChevronLeft } from '../icons.tsx';
 import { ChoiceRows, RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
@@ -133,10 +134,23 @@ export function TechniquesSheet({ habit, mins: m0 }: { habit: string; mins?: num
           meta={`Pauses ${h.label} and its reminder. Bring it back in Settings › Habits.`}
           onClick={() => A.pauseHabit(habit)}
         />
+        {/* Yoga batch C (item 21, Q12): opened only by choice, never a card. */}
+        <RowBtn title="What the research says" chevron haspopup onClick={() => openSheet(RESEARCH_HELP)} />
       </div>
     </SheetPage>
   );
 }
+
+/** Yoga batch C (item 21, Q12's mockup): what the research says about meditating, in three plain lines. */
+export const RESEARCH_HELP: Sheet = {
+  k: 'about',
+  title: 'What the research says',
+  lines: [
+    'Effects are small on average, and differ a lot between people.',
+    'Any length counts. Short and regular is fine.',
+    'It isn’t for everyone. Stopping is fine.',
+  ],
+};
 
 /** Meditate's own menu on Today (Q8, review): its techniques, and "Not for me right now". */
 export function HabitMenuSheet({ habit }: { habit: string }): ReactNode {
@@ -170,7 +184,8 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
     // The day it started (review): the tick goes to that day, even if it ends after midnight.
     [run, setRun] = useState<{ ctx: AudioContext | null; day: string } | null>(null),
     [end, setEnd] = useState<{ at: number; early: boolean; day: string; offer: boolean } | null>(null),
-    [ticked, setTicked] = useState(false);
+    [ticked, setTicked] = useState(false),
+    [night, setNight] = useState(false);
   if (!t || !h) return <Gone />;
   const sizes = sizesFor(t, pat),
     tick = (): void => setTicked(end ? A.tickHabitOn(end.day, habit) : A.tickHabitToday(habit)),
@@ -320,11 +335,28 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
           {ready ? null : <small>{t.pacer ? 'Pick a breathing count and how long.' : 'Pick how long.'}</small>}
         </>
       ) : ticked ? (
-        <p className="m0">{`${h.label} is ticked for today.`}</p>
+        <p className="m0">{night ? `${h.label} is ticked for last night.` : `${h.label} is ticked for today.`}</p>
       ) : (
-        <button type="button" className="btn wide" onClick={tick}>
-          {`Tick ${h.label}`}
-        </button>
+        // Yoga batch C (item 20, Q11): read, then done with the phone down, so it can be ticked the next morning too,
+        // until midday, for last night.
+        <div className="btns col">
+          <button type="button" className="btn wide" onClick={tick}>
+            {`Tick ${h.label}`}
+          </button>
+          {lastNight(habit) ? (
+            <button
+              type="button"
+              className="btn tonal wide"
+              onClick={() => {
+                const ok = A.tickLastNight(habit);
+                setNight(ok);
+                setTicked(ok);
+              }}
+            >
+              {`Tick ${h.label} for last night`}
+            </button>
+          ) : null}
+        </div>
       )}
     </SheetPage>
   );
