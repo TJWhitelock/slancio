@@ -110,6 +110,7 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
     place: planOn(t).settings.progPlace === 'home' ? 'home' : 'gym',
     // Home-kit plan: a home plan from the kit swaps within it.
     ...(sp?.place === 'home' && sp.kit ? { kit: sp.kit } : {}),
+    ...(cfg().settings.homeDbMax ? { dbMax: cfg().settings.homeDbMax } : {}),
     // The split in place today, as dated (a change from a later week leaves today's cards as they were, I-int r3).
     ...(sp ? { split: { id: sp.id, from: sp.from, cadence: sp.cadence } } : {}),
     // Phase L4: the gym split's easier weeks, as they were planned on each day (the dated plan), count as the plan's
