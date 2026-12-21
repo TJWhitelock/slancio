@@ -5,7 +5,10 @@
 // day had it. Made-up data only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { raceToAsk } from '../../src/app/lib/exercise.ts';
+import * as A from '../../src/app/lib/actions.ts';
+import { raceAsk, raceToAsk } from '../../src/app/lib/exercise.ts';
+import { setUi, ui } from '../../src/app/lib/ui.ts';
+import { raceAddChoose } from '../../src/app/lib/raceadd.ts';
 import { exFor, isLegLift, legsLeftOut } from '../../src/app/lib/plan.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD, today, wkStart } from '../../src/shared/model/dates.ts';
@@ -101,6 +104,31 @@ describe('leg lifts near the race', () => {
 });
 
 describe('adding a leg exercise near the race', () => {
+  it('Settings › Workouts asks as the own-split editor does, through the same rule and sheet', () => {
+    const legs = near(15);
+    setUi({ editingWorkout: legs });
+    const i = A.addExercise(),
+      id = cfg().workouts[legs]?.items[i]?.id ?? '',
+      edit = { n: 'Back squat', sets: 3, lo: 8, hi: 12, w: null, step: 2.5, blk: '', cue: '' };
+    // The same rule: a library leg lift, or one named as one; an edit that keeps a leg lift asks nothing.
+    expect(raceAsk({ id: 'squat' })).toBe(addD(today(), 15));
+    expect(raceAsk({ id, n: 'Back squat' }, { id, n: 'New exercise' })).toBe(addD(today(), 15));
+    expect(raceAsk({ id, n: 'Back squat' }, { id, n: 'back squat' })).toBeNull();
+    expect(raceAsk({ id, n: 'Lat pulldown' }, { id, n: 'New exercise' })).toBeNull();
+    A.saveExerciseOrAsk(i, edit);
+    expect(ui.sheet).toEqual({ k: 'raceAdd', workout: legs, i, edit });
+    // Add after the race: saved as typed, and left out until the day after the race.
+    expect(raceAddChoose({ k: 'raceAdd', workout: legs, i, edit }, true)).toBe(true);
+    expect(cfg().workouts[legs]?.items[i]?.n).toBe('Back squat');
+    expect(exFor(legs, today()).some((e) => e.id === id)).toBe(false);
+    // Away from a race, Save saves.
+    near(40);
+    setUi({ editingWorkout: legs, sheet: null });
+    const j = A.addExercise();
+    A.saveExerciseOrAsk(j, edit);
+    expect(ui.sheet).toBeNull();
+    expect(cfg().workouts[legs]?.items[j]?.n).toBe('Back squat');
+  });
   it('asks only in the last three weeks', () => {
     near(15);
     expect(raceToAsk()).toBe(addD(today(), 15));

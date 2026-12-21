@@ -208,7 +208,7 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'ownDay':
       return <OwnDaySheet day={sh.day} />;
     case 'raceAdd':
-      return <RaceAddSheet day={sh.day} id={sh.id} {...(sh.at != null ? { at: sh.at } : {})} />;
+      return <RaceAddSheet sh={sh} />;
     case 'ownEx':
       return <OwnExSheet day={sh.day} i={sh.i} />;
     case 'socialHandle':

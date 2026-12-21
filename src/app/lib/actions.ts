@@ -62,6 +62,7 @@ import { storedCoach } from './coaching.ts';
 import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
+import { raceAsk } from './exercise.ts';
 import * as own from './ownedit.ts';
 import { lastNight, stretchHabit } from './stretch.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
@@ -1190,10 +1191,18 @@ export function setCardio(perWeek: number, act: 'run' | 'cycle' | 'swim' | 'row'
 }
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);
-export function saveExercise(i: number, o: plan.ExerciseEdit): void {
-  plan.saveExercise(ui.editingWorkout, i, o);
+export function saveExercise(i: number, o: plan.ExerciseEdit, workout = ui.editingWorkout): void {
+  plan.saveExercise(workout, i, o);
   closeSheet();
   toast('Saved');
+}
+/** Settings › Workouts' Save: or, for a leg lift added near a race, Add after the race · Add now first, by the rule
+ *  and sheet the own-split editor uses (race plans 6a, C; review). */
+export function saveExerciseOrAsk(i: number, o: plan.ExerciseEdit): void {
+  const workout = ui.editingWorkout,
+    e = cfg().workouts[workout]?.items[i];
+  if (e && raceAsk({ id: e.id, n: o.n }, e)) openSheet({ k: 'raceAdd', workout, i, edit: o });
+  else saveExercise(i, o, workout);
 }
 export function deleteExercise(i: number): void {
   undoable(['cfg'], 'Exercise deleted', () => {

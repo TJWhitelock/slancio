@@ -16,6 +16,7 @@ import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model
 import type { Card } from '../../shared/model/coach.ts';
 import { coachState } from './coaching.ts';
 import { cfg, readDay } from './docs.ts';
+import { isLegLift } from './plan.ts';
 
 export * from '../../shared/model/exerciseplan.ts';
 
@@ -29,6 +30,26 @@ export const easierWeekOn = (d: string): boolean => easierOn(cfg(), d);
 export function raceToAsk(t = today()): string | null {
   const g = exerciseOf(cfg()).plan?.cardio?.goal;
   return g?.date && nearRace(g, t) ? g.date : null;
+}
+/** The library's leg lifts by name, lower case (an exercise typed in Settings › Workouts has an id of its own). */
+let legNames: Set<string> | null = null;
+const legNamed = (n: string): boolean => {
+  legNames ??= new Set(
+    Object.entries(EXERCISES)
+      .filter(([id]) => isLegLift(id))
+      .map(([, x]) => x.n.toLowerCase()),
+  );
+  return legNames.has(n.trim().toLowerCase());
+};
+const legLift = (e: { id: string; n?: string }): boolean => isLegLift(e.id) || (e.n != null && legNamed(e.n));
+/**
+ * Race plans 6a, C (Q8), one rule for both editors (the own split's and Settings › Workouts): adding a leg lift (from
+ * the library, or typed with a library leg lift's name) in the last three weeks to a race asks Add after the race · Add
+ * now first. `was`: the exercise before the edit; an edit that keeps a leg lift asks nothing. The race day, or null.
+ */
+export function raceAsk(e: { id: string; n?: string }, was?: { id: string; n: string } | null): string | null {
+  if (!legLift(e) || (was && legLift(was))) return null;
+  return raceToAsk();
 }
 /** What there is at home (home-kit plan): for a home plan, the kit it was built from (none for one from before the kit
  *  was asked: it swaps as it always did). "Home workout today" reads the day's own kit. */

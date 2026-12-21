@@ -6,6 +6,7 @@ import type { HabitWhen, NumSetting, Slot } from '../../shared/model/types.ts';
 import type { Answers, SplitId } from '../../shared/model/trainer.ts';
 import { emit } from './events.ts';
 import type { Range } from './stats.ts';
+import type { ExerciseEdit } from './changes/plan.ts';
 export type { Range } from './stats.ts';
 import { AREA_KEY, UI_KEY, lsGet, lsPut } from './storage.ts';
 import { keepRest, keepStep, restOf, stepOf } from './clock.ts';
@@ -135,6 +136,8 @@ export type Sheet =
   /** Race plans 6a, C (Q8): a leg exercise added near a race: Add after the race · Add now. `at`: its place in the day
    *  (dragged in), else the end. */
   | { k: 'raceAdd'; day: string; id: string; at?: number }
+  /** …and the same from Settings › Workouts: exercise `i` of `workout` saved with `edit` (review: one rule, one sheet). */
+  | { k: 'raceAdd'; workout: string; i: number; edit: ExerciseEdit }
   /** Social: choosing your @handle and name (the first time Friends opens, and from its settings), Friends' settings,
    *  and the "···" of someone you follow or who follows you. */
   | { k: 'socialHandle' | 'socialSettings' | 'socialShare' | 'socialPic' }
