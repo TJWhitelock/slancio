@@ -95,7 +95,6 @@ describe('Move up', () => {
         ),
       ),
     ).toEqual([]);
-    expect(ladderCards(input(knee(), log('kneepush', TOP), { hurts: ['kneepush'] }))).toEqual([]);
     expect(ladderCards(input(knee(), log('kneepush', TOP), { easier: () => true }))).toEqual([]);
     expect(
       ladderCards(

@@ -8,7 +8,6 @@ import {
   loadCoach,
   seedLighter,
   suggestions,
-  swaps,
   type Card,
   type CoachInput,
   type CoachStore,
@@ -93,7 +92,7 @@ export function goalLabel(tab: string, d: string): string | null {
 }
 
 /** What the coach's cards are worked out from: the plan, every logged day, the goals and the trainer's answers. */
-function coachInput(t: string, store: CoachStore, hurts: readonly string[]): CoachInput {
+function coachInput(t: string, store: CoachStore): CoachInput {
   const a = answers(),
     sp = exerciseOn(cfg(), t)?.split,
     seen = new Map<string, { exam: string; taper: boolean; train: boolean; exams: string[] }>(),
@@ -106,7 +105,6 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
     store,
     goals: goals(t),
     ...(a ? { level: a.level, aim: a.aim, avoid: a.avoid } : {}),
-    hurts,
     place: planOn(t).settings.progPlace === 'home' ? 'home' : 'gym',
     // Home-kit plan: a home plan from the kit swaps within it.
     ...(sp?.place === 'home' && sp.kit ? { kit: sp.kit } : {}),
@@ -136,13 +134,12 @@ function coachInput(t: string, store: CoachStore, hurts: readonly string[]): Coa
     },
   };
 }
-/** The coach's cards for today (coach.ts suggestions), when training is tracked. `hurts` are exercises said to hurt
- *  in this visit (workout mode's "This hurts"). Working them out changes nothing. */
-export function coachCards(t: string, hurts: readonly string[] = []): Card[] {
+/** The coach's cards for today (coach.ts suggestions), when training is tracked. Working them out changes nothing. */
+export function coachCards(t: string): Card[] {
   const st = coachState();
   // Training tracked as dated (a change from a later week leaves today's cards as they were, I-int r3).
   if (st.readOnly || !trackingOn(t).train) return [];
-  const input = coachInput(t, st.store, hurts),
+  const input = coachInput(t, st.store),
     // C16: "Still back after a break?" after 8 weeks of logged workouts at Back after 3 months or more.
     all = [...suggestions(input), ...stillBack(input)];
   // The weekly check (ranked list 6): after "A lot" or "Too much", or during a hold, nothing asks for more weight. The
@@ -160,11 +157,4 @@ export function coachCards(t: string, hurts: readonly string[] = []): Card[] {
         )
       : all;
   return noStepUp(t) ? kept.filter((c) => c.kind !== 'progression') : kept;
-}
-/** Workout mode's "This hurts" for exercise `id`: the card to stop and swap it, shown even if a card like it was put
- *  off before ("Not now" is for the Train tab's cards, not for something that hurts now). Null when read-only. */
-export function hurtCard(t: string, id: string): Card | null {
-  const st = coachState();
-  if (st.readOnly) return null;
-  return swaps(coachInput(t, { ...st.store, dismissed: {} }, [id])).find((c) => c.id === `swap:${id}`) ?? null;
 }

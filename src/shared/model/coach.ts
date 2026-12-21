@@ -2,8 +2,8 @@
 // or more cards: progression, stall, lighter week and swap an exercise. Nothing is ever applied by
 // working out the cards: a card's accept() is a separate call that returns the new plan and coach store with an undo.
 // A dismissed card stays away for its exercise until something changes (a new session, a new stall, the week it is
-// overdue). The words are kind and in UK English; when something hurts they say stop and swap, with no referral line
-// (owner's rule, 19 Dec: running batch 3's rewrite). They never diagnose. General guidance for healthy adults, not personal advice.
+// overdue). The words are kind and in UK English, with no referral line (owner's rule, 19 Dec: running batch 3's
+// rewrite). They never diagnose. General guidance for healthy adults, not personal advice.
 import { addD, diffD, earlier, later, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE } from './cadence.ts';
 import { allowedAt, EXERCISES, HOME_ORDER, type HomeKit, LADDERS, ladderOf, type Level } from './library.ts';
@@ -290,8 +290,6 @@ export interface CoachInput {
   /** The trainer's answers, when known. Experience defaults to "some". */
   level?: Level;
   aim?: Aim;
-  /** Exercise ids the person said hurt. */
-  hurts?: readonly string[];
   /** Things to avoid, from the trainer's answers. */
   avoid?: readonly string[];
   /** The exam date, whether training eased before it, and whether training was tracked, as they were on a date (the
@@ -604,7 +602,7 @@ const nameIn = (n: string): string => n.replace(/ \(per (leg|arm|side)\)$/, '');
 /**
  * Home-kit plan section 6 (owner's answer 3), for a home plan from the kit. The agreed rule: every set at the top of
  * the range, two sessions running, with no more than 14 days between them or since; none while the plan holds weights
- * (an easier week, the exam fortnight) or the exercise hurts; nothing changes without a tap.
+ * (an easier week, the exam fortnight); nothing changes without a tap.
  * - A rung of a ladder: "Move up to {next}" or "Stay here" (the top of the range up by 5, to 30; at 30 the card comes
  *   once more, then never again for that version). At the top of a ladder a note, or with a weight in the kit the
  *   weighted version.
@@ -615,11 +613,9 @@ export function ladderCards(i: CoachInput): Card[] {
   const kit = i.kit;
   if (!kit || holding(i)) return [];
   const out: Card[] = [],
-    hurts = i.hurts ?? [],
     taken = new Set(exercises(i.cfg).map((e) => e.id)),
     recent = (s: Sess | undefined): boolean => !!s && diffD(i.today, s.d) <= RESET_DAYS;
   for (const e of exercises(i.cfg)) {
-    if (hurts.includes(e.id)) continue;
     const ss = sessions(i, e),
       a = ss[ss.length - 2],
       b = ss[ss.length - 1],
@@ -1026,26 +1022,16 @@ export function swapFromNow(id: string, to: string): Card | null {
     accept: swapIn(id, alt),
   };
 }
-/** What every "this hurts" card ends with: kind, and never a diagnosis. */
-/** Swaps: for an exercise that hurts (stop it and swap it; no referral line, owner's rule), or one the person would
- *  rather avoid (only when there is an alternative). Alternatives work the same muscles (trainer.ts alternatives). */
+/** Swaps: for an exercise the person would rather avoid, only when there is an alternative. Alternatives work the same
+ *  muscles (trainer.ts alternatives). A dismissed card stored from the old "This hurts" (signature `hurt:…`) never
+ *  matches these signatures, so it is simply ignored. */
 export function swaps(i: CoachInput): Card[] {
-  const hurts = i.hurts ?? [],
-    avoid = i.avoid ?? [],
+  const avoid = i.avoid ?? [],
     place = i.cfg.settings.progPlace === 'home' ? 'home' : 'gym',
     out: Card[] = [];
-  const order = exercises(i.cfg).sort((a, b) => {
-    const x = hurts.indexOf(a.id),
-      y = hurts.indexOf(b.id);
-    return (x < 0 ? 1e9 : x) - (y < 0 ? 1e9 : y);
-  });
-  for (const e of order) {
-    const hurt = hurts.includes(e.id);
-    if (!hurt && !avoids(e.n, avoid)) continue;
-    const alt =
-      alternatives(e.id, place, i.kit).find(
-        (x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid) && !hurts.includes(x.id),
-      ) ?? null;
+  for (const e of exercises(i.cfg)) {
+    if (!avoids(e.n, avoid)) continue;
+    const alt = alternatives(e.id, place, i.kit).find((x) => !inPlan(i.cfg, x.id) && !avoids(x.n, avoid)) ?? null;
     const altEx: Exercise | null = alt
       ? {
           id: alt.id,
@@ -1058,31 +1044,18 @@ export function swaps(i: CoachInput): Card[] {
           ...(alt.u ? { u: alt.u } : {}),
         }
       : null;
-    if (!hurt && !altEx) continue;
+    if (!altEx) continue;
     // Exercises paired only by filling the same slot work similar muscles, not the same ones.
     const muscles = alt?.similar ? 'similar muscles' : 'the same muscles';
-    out.push(
-      hurt
-        ? {
-            id: `swap:${e.id}`,
-            kind: 'swap',
-            title: `Stop ${e.n} and swap it`,
-            body: altEx
-              ? // No "(Undo brings it back)" before anything is done: the Undo comes with the change (r1a #3).
-                `Stop ${e.n} for today, and swap it for ${altEx.n} from now on. ${altEx.n} works ${muscles}.`
-              : `Stop ${e.n} for today. There's no ready swap for it in the app, so leave it out from now on.`,
-            sig: `hurt:${altEx?.id ?? ''}`,
-            accept: swapIn(e.id, altEx),
-          }
-        : {
-            id: `swap:${e.id}`,
-            kind: 'swap',
-            title: `Swap ${e.n}?`,
-            body: `You said you'd rather avoid this one. Swap it for ${altEx?.n} from now on; it works ${muscles}.`,
-            sig: `avoid:${altEx?.id ?? ''}`,
-            accept: swapIn(e.id, altEx),
-          },
-    );
+    // No "(Undo brings it back)" before anything is done: the Undo comes with the change (r1a #3).
+    out.push({
+      id: `swap:${e.id}`,
+      kind: 'swap',
+      title: `Swap ${e.n}?`,
+      body: `You said you'd rather avoid this one. Swap it for ${altEx.n} from now on; it works ${muscles}.`,
+      sig: `avoid:${altEx.id}`,
+      accept: swapIn(e.id, altEx),
+    });
   }
   return show(i, out);
 }
@@ -1225,7 +1198,7 @@ function freshList(pairs: readonly { from: Exercise; to: Exercise }[]): string {
 }
 
 /* ---------- all of them, dismissing and undo ---------- */
-/** Every card: swaps first (something may hurt), then progression, stalls, a lighter week and a third set. */
+/** Every card: swaps first, then progression, stalls, a lighter week and a third set. */
 export const suggestions = (i: CoachInput): Card[] => [
   ...swaps(i),
   ...progression(i),
