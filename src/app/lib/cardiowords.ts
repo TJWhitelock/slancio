@@ -195,7 +195,9 @@ export function lighterWords(g: Goal, d: string, step: number, gymDays: number):
   const before = goalRuns(g, d),
     after = lighterRuns(before, step),
     gone = before.find((r) => r.kind === 'easy' && !after.some((x) => x.day === r.day));
-  out.push(gone ? `${dayFull(gone.day)}’s easy run comes out.` : 'Easy runs are a third shorter.');
+  // Only a week that had an easy run says what happened to it (review).
+  if (gone) out.push(`${dayFull(gone.day)}’s easy run comes out.`);
+  else if (before.some((r) => r.kind === 'easy')) out.push('Easy runs are a third shorter.');
   const hard = after.find((r) => r.kind === 'hard');
   if (step >= 4 && hard)
     out.push(

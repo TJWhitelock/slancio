@@ -120,4 +120,13 @@ describe('the card’s words (mockup 5)', () => {
       /easy run comes out\. \w+day’s hard run has half the (repeats|hard minutes)\. The long run is a third shorter\.$/,
     );
   });
+  it('says nothing of easy runs when the week has none (a long run only)', () => {
+    const one: Goal = { ...G, days: [6] },
+      w = buildGoal(one).weeks.find((x) => x.kind === 'build')?.monday ?? MON;
+    expect(goalRuns(one, w).some((r) => r.kind === 'easy')).toBe(false);
+    expect(ladderSteps(one, w, { split: true, days: 2 })).toEqual([1, 2, 5]);
+    expect(lighterWords(one, w, 5, 2)).toBe(
+      'One gym session instead of two, with accessories out and main lifts at 2 sets. The long run is a third shorter.',
+    );
+  });
 });
