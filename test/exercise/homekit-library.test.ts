@@ -119,3 +119,30 @@ describe('the words', () => {
     }
   });
 });
+
+describe('the first demos (home-kit plan PR 5, mockups 7 and 8)', () => {
+  it('the ten the figure can draw, and their supported versions share them', async () => {
+    const { demoFor } = await import('../../src/shared/content/demos.ts');
+    for (const id of [
+      'wallpush',
+      'kneepush',
+      'pushup',
+      'sitstand',
+      'bwsquat',
+      'bwsplit',
+      'bridge',
+      'bwslrdl',
+      'towelrow',
+      'calf2',
+      'splitsup',
+      'calf2sup',
+    ])
+      expect(demoFor(id), id).not.toBeNull();
+    expect(demoFor('towelrow')?.hold).toBe(true);
+    expect(demoFor('pushup')?.points).toEqual([
+      'Hands a little wider than your shoulders, body in one line from head to heels.',
+      'Lower until your chest is a fist’s height from the floor, elbows at about 45 degrees.',
+      'Press back up without letting your hips sag.',
+    ]);
+  });
+});

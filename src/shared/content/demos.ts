@@ -441,9 +441,174 @@ const DEMOS: Record<string, Demo> = {
       'Lower slowly until your heels are back on the floor.',
     ],
   },
+  // Home-kit plan PR 5 (mockups 7 and 8): the bodyweight demos the figure can draw. Form points only.
+  wallpush: {
+    view: 'side',
+    a: { hip: [41, 54], t: 22, hand: [25, 2.25], foot: [30, 90], elbowDir: [0, 1] },
+    b: { hip: [44, 55], t: 32, hand: [18.3, -0.65], foot: [30, 90], elbowDir: [0, 1] },
+    props: [{ k: 'box', x: 76, y: 14, w: 3, h: 76 }],
+    feel: 'Your chest, shoulders and the backs of your arms.',
+    points: [
+      'Hands on the wall at shoulder height, a little wider than your shoulders.',
+      'Keep your body in one line and lower your chest towards the wall.',
+      'Press back to straight arms.',
+    ],
+  },
+  kneepush: {
+    view: 'side',
+    a: {
+      hip: [46.5, 78.25],
+      t: 53.5,
+      hand: [0, 26],
+      knee: [30, 88],
+      foot: [11.3, 84],
+      toe: [5.2, 81.5],
+      toe2: [5.2, 81.5],
+      elbowDir: [-0.4, -1],
+    },
+    b: {
+      hip: [48.7, 84.9],
+      t: 80.6,
+      hand: [-6.7, 9],
+      knee: [30, 88],
+      foot: [11.3, 84],
+      toe: [5.2, 81.5],
+      toe2: [5.2, 81.5],
+      elbowDir: [-1, -0.6],
+    },
+    props: [],
+    feel: 'Your chest, shoulders and the backs of your arms.',
+    points: [
+      'Knees on the floor, hands a little wider than your shoulders.',
+      'Keep a straight line from head to knees as you lower.',
+      'Press back up without letting your hips sag.',
+    ],
+  },
+  pushup: {
+    view: 'side',
+    a: {
+      hip: [44.7, 72.3],
+      t: 69.2,
+      hand: [0.2, 26],
+      foot: [9.2, 85.9],
+      toe: [13.5, 90],
+      toe2: [13.5, 90],
+      elbowDir: [-0.4, -1],
+    },
+    b: {
+      hip: [46.9, 83.5],
+      t: 86.3,
+      hand: [-3.7, 8],
+      foot: [9, 86],
+      toe: [13.5, 90],
+      toe2: [13.5, 90],
+      elbowDir: [-1, -0.6],
+    },
+    props: [],
+    feel: 'Your chest, shoulders and the backs of your arms.',
+    points: [
+      'Hands a little wider than your shoulders, body in one line from head to heels.',
+      'Lower until your chest is a fist’s height from the floor, elbows at about 45 degrees.',
+      'Press back up without letting your hips sag.',
+    ],
+  },
+  bwsquat: {
+    view: 'side',
+    a: { hip: [48, 53], t: 0, hand: [22, 4], foot: [52, 90], elbowDir: [0, 1] },
+    b: { hip: [40, 70], t: 40, hand: [22, 0], foot: [52, 90], elbowDir: [0, 1] },
+    props: [],
+    feel: 'The fronts of your thighs and your glutes.',
+    points: [
+      'Feet about shoulder-width, toes turned out a little.',
+      'Sit down between your hips with a tall chest, knees in line with your toes.',
+      'Stand up by pushing through your whole foot.',
+    ],
+  },
+  sitstand: {
+    view: 'side',
+    a: { hip: [36, 68], t: 30, hand: [10, 18], foot: [56, 90], elbowDir: [0, 1] },
+    b: { hip: [50, 53], t: 0, hand: [10, 22], foot: [56, 90], elbowDir: [0, 1] },
+    props: [{ k: 'box', x: 18, y: 70, w: 22, h: 20 }],
+    feel: 'The fronts of your thighs and your glutes.',
+    points: [
+      'Sit on a solid chair with no wheels or arms, its back against a wall.',
+      'Lean forward a little and stand up, without using your hands if you can.',
+      'Sit back down slowly.',
+    ],
+  },
+  bwsplit: {
+    view: 'side',
+    a: { hip: [46, 55], t: 0, hand: [0, 26], foot: [60, 90], foot2: [28.6, 88.8], toe2: [34, 90], toe: [66.5, 90] },
+    b: {
+      hip: [45, 69],
+      t: 4,
+      hand: [0, 26],
+      foot: [60, 90],
+      foot2: [28, 86],
+      toe2: [34, 90],
+      toe: [66.5, 90],
+      kneeDir2: [0, 1],
+    },
+    props: [],
+    feel: 'The front thigh and its glute.',
+    points: [
+      'Take a long step, back heel up.',
+      'Lower the back knee towards the floor, front shin near upright.',
+      'Push through the front foot to come up.',
+    ],
+  },
+  bridge: {
+    view: 'side',
+    a: { hip: [40, 87], t: -78, hand: [26.5, 1], foot: [62, 90], kneeDir: [0, -1], elbowDir: [0, -1] },
+    b: { hip: [44, 74], t: -94, hand: [26.5, 1], foot: [62, 90], kneeDir: [0, -1], elbowDir: [0, -1] },
+    props: [],
+    feel: 'Your glutes, at the top of each rep.',
+    points: [
+      'Lie on your back, knees bent, feet flat and hip-width apart.',
+      'Push through your heels until your hips are level with your knees and shoulders.',
+      'Lower slowly.',
+    ],
+  },
+  towelrow: {
+    view: 'side',
+    a: { hip: [46, 56], t: 45, hand: [-5, 23], foot: [52, 90], elbowDir: [-1, -0.3] },
+    b: { hip: [46, 56], t: 45, hand: [-5, 23], foot: [52, 90], elbowDir: [-1, -0.3] },
+    props: [{ k: 'bar', from: 'hand', to: 'foot' }],
+    hold: true,
+    feel: 'Your upper back and the backs of your shoulders.',
+    points: [
+      'Stand on the middle of a towel, feet hip-width.',
+      'Hinge forward with a flat back and hold both ends.',
+      'Pull up hard, elbows back, and hold.',
+    ],
+  },
+  calf2: {
+    view: 'side',
+    a: { hip: [50, 52.5], t: 0, hand: [0, 26], foot: [50, 90], toe: [56.5, 90], toe2: [56.5, 90] },
+    b: { hip: [51.7, 48], t: 0, hand: [0, 26], foot: [51.7, 85.6], toe: [56.5, 90], toe2: [56.5, 90] },
+    props: [],
+    feel: 'Your calves.',
+    points: [
+      'Stand tall, a hand on a wall if you need it.',
+      'Rise onto the balls of your feet as high as you can and pause.',
+      'Lower slowly.',
+    ],
+  },
+  bwslrdl: {
+    view: 'side',
+    a: { hip: [50, 52.5], t: 0, hand: [0, 26], foot: [53, 90], foot2: [44, 89] },
+    b: { hip: [44, 55], t: 78, hand: [0, 26], foot: [53, 90], foot2: [8, 50], kneeDir2: [0, 1] },
+    props: [],
+    feel: 'The back of the standing leg and its glute.',
+    points: [
+      'Stand on one leg, a hand near a wall if you need it.',
+      'Push your hips back and let the other leg go behind you, back flat.',
+      'Stand tall by driving your hips forward.',
+    ],
+  },
 };
-/** Exercises that use another's demo. */
-const SAME: Record<string, string> = { hipthrustlight: 'hipthrust' };
+/** Exercises that use another's demo. Home-kit plan: a supported version shares its demo. */
+const SAME: Record<string, string> = { hipthrustlight: 'hipthrust', splitsup: 'bwsplit', calf2sup: 'calf2' };
 
 /** The demo for an exercise, or null when there is none (for example, an exercise you added yourself). */
 export function demoFor(id: string): Demo | null {
