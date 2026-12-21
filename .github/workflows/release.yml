@@ -194,7 +194,7 @@ jobs:
           server: ${{ secrets.OCTOPUS_URL }}
           service_account_id: ${{ secrets.OCTOPUS_SERVICE_ACCOUNT_ID }}
       - name: Upload the package
-        uses: OctopusDeploy/push-package-action@fa130d8f8de488761165899d30eba15ab9f950eb # v4.0.8
+        uses: OctopusDeploy/push-package-action@c68caa8563baf27d05381de9c5cc5950e30e52ae # v4.0.9
         with:
           packages: slancio.${{ env.VERSION }}.tar.gz
           overwrite_mode: FailIfExists
