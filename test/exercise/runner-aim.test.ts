@@ -155,8 +155,9 @@ describe('C4: the runner check across the week', () => {
         expect(new Set(items.map((e) => e.id)).size, `${id} ${k} twice`).toBe(items.length);
       }
     }
-    // Full body, 1 day is one 20-set session already: nothing more fits in it.
-    expect(short.filter((x) => !x.startsWith('fb1 '))).toEqual([]);
+    // Full body, 1 day is one 20-set session already: a calf raise takes the place of its last accessory (owner, 21
+    // Dec), and the bent-knee one doesn't fit.
+    expect(short.filter((x) => !(x.startsWith('fb1 ') && x.endsWith(': calfbent')))).toEqual([]);
   });
   it('adds only to a session that already has heavy legs, preferring the one with the fewest sets', () => {
     for (const { id, o } of combos()) {
@@ -310,7 +311,7 @@ describe('C4: what the screens say', () => {
     const f = src('app/views/setup/ExerciseStep.tsx');
     expect(f).toMatch(/\{ v: 'run', l: 'Help with a sport' \}/);
     expect(src('shared/model/trainer.ts')).toContain(
-      'General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
+      'General fitness reps, heavier sets on one or two leg lifts, calf raises',
     );
   });
   it('Settings offers it too', () => {

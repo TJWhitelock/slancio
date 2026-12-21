@@ -770,7 +770,7 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   ]);
   await pickOption(page, 'What’s your aim?', 'Help with a sport');
   await expect(page.getByRole('group', { name: 'Which sport?' }).getByRole('button').first()).toHaveText(
-    /^Running\s*General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise$/,
+    /^Running\s*General fitness reps, heavier sets on one or two leg lifts, calf raises$/,
   );
   await pickOption(page, 'Which sport?', /^Running/);
   await pickOption(page, 'How many workouts a week?', '4');

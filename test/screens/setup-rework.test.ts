@@ -356,7 +356,7 @@ describe('C4: "Help my running" (now "Help with a sport", 21 Dec) through set-up
     const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
     const d = gymDraft({ place: 'gym', level: 'some', aim: 'run', sport: 'run' });
     expect(exercise(d, 'gym-aim')).toContain(
-      'Running General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
+      'Running General fitness reps, heavier sets on one or two leg lifts, calf raises',
     );
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', d)).toBeNull();

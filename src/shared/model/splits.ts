@@ -1247,8 +1247,23 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
         .filter((x) => sets(x) - spare(x) + sc.sets <= SESSION_SET_CAP && !workouts[x]?.items.some((y) => y.id === id))
         .sort((a, b) => sets(a) - sets(b))[0],
       w = k ? workouts[k] : undefined;
-    if (!w) continue;
     const add: Tuned = { id, n: e.n, sets: sc.sets, lo: sc.lo, hi: sc.hi, w: null, step: e.step, rest: sc.rest };
+    if (!w) {
+      // Running always has a calf raise (owner, 21 Dec): where none fits (one day a week), it takes the place of the
+      // last accessory in a legs session, never past the cap. The bent-knee one isn't swapped in.
+      if (pattern !== 'calf' || (o.sport && o.sport !== 'run')) continue;
+      if (all().some((x) => /^calf/.test(EXERCISES[x.id]?.pattern ?? ''))) continue;
+      for (const x of [...legs].sort((a, b) => sets(a) - sets(b))) {
+        const t = (workouts[x]?.items ?? []) as Tuned[],
+          at = t.map((y) => y.role === 'acc' && !y.run).lastIndexOf(true),
+          out = t[at];
+        if (!out || sets(x) - spare(x) - out.sets + sc.sets > SESSION_SET_CAP || t.some((y) => y.id === id)) continue;
+        t.splice(at, 1);
+        t.push({ ...add, role: 'acc', run: true } as Tuned);
+        break;
+      }
+      continue;
+    }
     w.items.push({ ...add, role: 'acc', run: true } as Tuned);
   }
   if ((level !== 'some' && level !== 'experienced') || o.lift8) return;

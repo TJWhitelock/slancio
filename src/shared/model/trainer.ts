@@ -389,11 +389,7 @@ function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSpli
 /** The kit choices, in the order shown (owner, 18 Dec 23:08). */
 /** "Which sport?" (21 Dec; the sport-aim research 8.5 and its fact-check's wording): each answer says what it sets. */
 export const SPORT_CHOICES: readonly { v: AimSport; l: string; meta: string }[] = [
-  {
-    v: 'run',
-    l: 'Running',
-    meta: 'General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
-  },
+  { v: 'run', l: 'Running', meta: 'General fitness reps, heavier sets on one or two leg lifts, calf raises' },
   { v: 'cycle', l: 'Cycling', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
   // Team and Racket sport say only what the plan builds, the shared core (owner, 21 Dec): their own work waits (Q11).
   { v: 'team', l: 'Team sport', meta: 'General fitness reps, heavier sets on one or two leg lifts' },

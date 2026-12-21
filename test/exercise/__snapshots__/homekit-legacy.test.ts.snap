@@ -116,8 +116,8 @@ exports[`a home plan from before the kit > builds every split, aim and level exa
       "shoulderpress 2x8-12 r120",
       "dbrow 2x8-12 r120",
       "reardelt 2x10-15 r90",
-      "plank 2x30-45 r60",
       "splitsquat 2x10-15 r90",
+      "slcalf 2x10-15 r90",
     ],
   ],
   "fb1/run/experienced": [
@@ -130,8 +130,8 @@ exports[`a home plan from before the kit > builds every split, aim and level exa
       "shoulderpress 2x8-12 r120",
       "dbrow 2x8-12 r120",
       "reardelt 2x10-15 r90",
-      "plank 2x30-45 r60",
       "splitsquat 2x10-15 r90",
+      "slcalf 2x10-15 r90",
     ],
   ],
   "fb1/run/new": [
@@ -144,8 +144,8 @@ exports[`a home plan from before the kit > builds every split, aim and level exa
       "shoulderpress 2x8-12 r120",
       "dbrow 2x8-12 r120",
       "reardelt 2x10-15 r90",
-      "plank 2x30-45 r60",
       "splitsquat 2x10-15 r90",
+      "slcalf 2x10-15 r90",
     ],
   ],
   "fb1/run/some": [
@@ -158,8 +158,8 @@ exports[`a home plan from before the kit > builds every split, aim and level exa
       "shoulderpress 2x8-12 r120",
       "dbrow 2x8-12 r120",
       "reardelt 2x10-15 r90",
-      "plank 2x30-45 r60",
       "splitsquat 2x10-15 r90",
+      "slcalf 2x10-15 r90",
     ],
   ],
   "fb1/strength/back": [

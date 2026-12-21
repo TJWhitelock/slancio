@@ -123,7 +123,14 @@ describe('Q9 and Q11: the shared core for every sport; the bent-knee calf raise 
                 .map((e) => EXERCISES[e]?.pattern)
                 .filter((p) => p && p !== 'calfbent'),
             );
-          expect(core(b), at).toEqual(core(run));
+          // On one day a week, Running's calf raise takes the place of an accessory (owner, 21 Dec): the other sports
+          // keep the plan as it was, so Running's calf raise is the one difference there.
+          if (id === 'fb1')
+            expect(
+              [...core(run)].filter((p) => !core(b).has(p)),
+              at,
+            ).toEqual(['calf']);
+          else expect(core(b), at).toEqual(core(run));
           const heavy = (x: ReturnType<typeof buildSplit>) =>
             x?.order.flatMap((k) =>
               (x.workouts[k]?.items ?? []).filter((e) => e.lo === 5 && e.hi === 8).map((e) => e.id),
@@ -178,8 +185,8 @@ describe('"Which sport?": each line names only kinds of exercise its sport\'s pl
     [/\barms?\b|biceps|triceps/i, [['biceps'], ['triceps']]],
     [/jump|hop|bound|plyo|rotat|twist|grip|balance|mobility|stretch|sprint/i, [['none']]],
   ];
-  // Every split of two days or more, at the gym and at home (with no kit, some, all). One day a week (fb1) is left
-  // out: its one session is already at the 20-set cap, so the check adds no calf raise there for any sport.
+  // Every split, one day a week included, at the gym and at home (with no kit, some, all). On one day (fb1) Running's
+  // calf raise takes the place of the session's last accessory (owner, 21 Dec), so the line holds there too.
   const places: readonly Pick<BuildOpts, 'place' | 'kit'>[] = [
     { place: 'gym' },
     { place: 'home' },
@@ -190,7 +197,7 @@ describe('"Which sport?": each line names only kinds of exercise its sport\'s pl
   const builds = (sport: AimSport): string[][] =>
     places.flatMap((pl) =>
       (['new', 'back', 'some', 'experienced'] as const).flatMap((level) =>
-        SPLIT_KEYS.filter((id) => id !== 'fb1').map((id) =>
+        SPLIT_KEYS.map((id) =>
           ids(buildSplit(id, { aim: 'run', level, ...pl, ...(sport === 'run' ? {} : { sport }) })).map(
             (e) => EXERCISES[e]?.pattern ?? '',
           ),
@@ -362,7 +369,7 @@ const aimPage = (d: F.ExDraft): string => {
   return text('SetupFlow', { view: 'exercise' });
 };
 const SUB = {
-  run: 'General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
+  run: 'General fitness reps, heavier sets on one or two leg lifts, calf raises',
   cycle: 'General fitness reps, heavier sets on one or two leg lifts',
   // Team and Racket sport say only what is built: the shared core, as Cycling (owner, 21 Dec: honest sub-lines now).
   team: 'General fitness reps, heavier sets on one or two leg lifts',
