@@ -10,6 +10,9 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  // Early afternoon, clear of the fixture's gym sessions (yoga batch C: an hour before one, holds are kept to 30 s).
+  const now = new Date();
+  await page.clock.install({ time: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 13, 0, 0) });
   await seed(page, fixturePlan());
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
