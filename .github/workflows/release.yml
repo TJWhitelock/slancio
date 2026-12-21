@@ -204,7 +204,7 @@ jobs:
           packages: slancio
           version: ${{ env.VERSION }}
       - name: Create the release (Octopus then deploys it to staging)
-        uses: OctopusDeploy/create-release-action@8c532ccb330c3964ea8729c35e4e232c46d1f77f # v4.2.7
+        uses: OctopusDeploy/create-release-action@a2ba5ed9a6b641a537ab3f3ff83a82f38a6088d5 # v4.2.8
         with:
           project: Slancio
           release_number: ${{ env.VERSION }}
