@@ -10,10 +10,10 @@ import { addD, today, wkStart } from '../../src/shared/model/dates.ts';
 import { exerciseOf, legsOfPlan } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { placeGym, planKeyDays } from '../../src/shared/model/gymdays.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as setDocs } from '../fixtures.ts';
 
 async function fresh(): Promise<void> {
-  useDocs();
+  setDocs();
   F._resetFlowForTest();
   const run: FirstRun = {
     first: 'Sam',

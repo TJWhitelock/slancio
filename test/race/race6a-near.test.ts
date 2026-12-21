@@ -12,7 +12,7 @@ import { addD, today, wkStart } from '../../src/shared/model/dates.ts';
 import { chooseSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { type Goal, LEGS_OUT, lastLegsDay, racePhase, waitsForRace } from '../../src/shared/model/goalplan.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as setDocs } from '../fixtures.ts';
 
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
   if (!r.ok) throw new Error(r.problem);
@@ -58,7 +58,7 @@ function near(days: number, later: string[] = []): string {
   vi.setSystemTime(new Date('2026-05-13T10:00:00'));
   const t = today();
   let legs = '';
-  useDocs({}, (c) => {
+  setDocs({}, (c) => {
     let x = ok(chooseSplit(c, { id: 'ppl3', weekdays: [1, 3, 4], level: 'some' }, addD(t, -60)));
     const g: Goal = {
       dist: 'marathon',

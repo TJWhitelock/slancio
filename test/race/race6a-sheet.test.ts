@@ -10,7 +10,7 @@ import { addD, today, wkStart } from '../../src/shared/model/dates.ts';
 import { chooseSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal } from '../../src/shared/model/goalplan.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as setDocs } from '../fixtures.ts';
 
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
   if (!r.ok) throw new Error(r.problem);
@@ -26,7 +26,7 @@ function withGoal(split: boolean): void {
       from: 120,
       start: wkStart(t),
     };
-  useDocs({}, (c) => {
+  setDocs({}, (c) => {
     let x = c;
     if (split) x = ok(chooseSplit(x, { id: 'ppl3', weekdays: [1, 3, 5], level: 'some' }, t));
     x = ok(saveCardio(x, { ...defaultCardio(t), own: true, goal: g }, t));

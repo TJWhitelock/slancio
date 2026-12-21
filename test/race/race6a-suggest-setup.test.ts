@@ -6,10 +6,10 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { weekPlan } from '../../src/shared/model/cardio.ts';
 import { today } from '../../src/shared/model/dates.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as setDocs } from '../fixtures.ts';
 
 async function fresh(): Promise<void> {
-  useDocs();
+  setDocs();
   F._resetFlowForTest();
   const run: FirstRun = {
     first: 'Sam',

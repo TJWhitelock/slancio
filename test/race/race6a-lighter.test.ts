@@ -11,7 +11,7 @@ import { addD, today, wkStart } from '../../src/shared/model/dates.ts';
 import { chooseSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { buildGoal, type Goal, goalRuns, ladderSteps, lighterRuns } from '../../src/shared/model/goalplan.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { MON, useDocs as setDocs } from '../fixtures.ts';
 
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
   if (!r.ok) throw new Error(r.problem);
@@ -71,7 +71,7 @@ function person(step: number): string {
   vi.setSystemTime(new Date(`${addD(build, 2)}T10:00:00`));
   const t = today();
   let key = '';
-  useDocs({}, (c) => {
+  setDocs({}, (c) => {
     let x = ok(chooseSplit(c, { id: 'ppl3', weekdays: [1, 3, 5], level: 'some' }, MON));
     x = ok(
       saveCardio(

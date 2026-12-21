@@ -5,7 +5,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Card } from '../../src/shared/model/coach.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as setDocs } from '../fixtures.ts';
 
 const card = (link: Card['link']): Card => ({
   id: 'cardio:goal:done',
@@ -34,7 +34,7 @@ const buttons = (c: Card): string[] =>
 
 describe('a card with a link', () => {
   it('three equal choices, the link second when `mid`, and no Not now', () => {
-    useDocs();
+    setDocs();
     expect(buttons(card({ label: 'Train for something else', open: 'goal', mid: true }))).toEqual([
       'Keep these runs as my week|btn tonal sm',
       'Train for something else|btn tonal sm',
@@ -42,7 +42,7 @@ describe('a card with a link', () => {
     ]);
   });
   it('last without `mid`', () => {
-    useDocs();
+    setDocs();
     expect(buttons(card({ label: 'Train for something', open: 'goal' })).map((b) => b.split('|')[0])).toEqual([
       'Keep these runs as my week',
       'Stop the running plan',
@@ -50,7 +50,7 @@ describe('a card with a link', () => {
     ]);
   });
   it('without a link the card keeps Not now', () => {
-    useDocs();
+    setDocs();
     expect(buttons(card(undefined)).map((b) => b.split('|')[0])).toContain('Not now');
   });
 });
