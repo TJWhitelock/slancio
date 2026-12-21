@@ -200,7 +200,8 @@ export function alternatives(id: string, place: Place = 'gym'): Alt[] {
         (p): p is readonly [string, Readonly<Ex>] =>
           !!p[1] && (p[1].pattern === me.pattern || p[0] === me.home || p[1].home === id),
       )
-      .filter(([x]) => place === 'gym' || !GYM_ONLY.includes(x))
+      // The home kit's own entries are offered by the kit (home-kit plan): gym plans and their swaps stay as they were.
+      .filter(([x, e]) => !e.hk && (place === 'gym' || !GYM_ONLY.includes(x)))
       .sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1]))
       .map(([x, e]) => ({
         id: x,

@@ -90,7 +90,7 @@ export function libraryExercise(id: string, o: { aim?: Aim; level?: Level } = {}
  *  muscles it works. */
 export function library(place: Place = 'gym'): { id: string; n: string; works: Muscle[] }[] {
   return Object.keys(EXERCISES)
-    .filter((id) => place === 'gym' || atPlace(id, 'home') === id)
+    .filter((id) => !EXERCISES[id]?.hk && (place === 'gym' || atPlace(id, 'home') === id))
     .map((id) => ({ id, n: EXERCISES[id]?.n ?? id, works: worksOf(id).primary }))
     .sort((a, b) => a.n.localeCompare(b.n, 'en-GB'));
 }
