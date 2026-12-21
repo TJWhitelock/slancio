@@ -1,6 +1,6 @@
 // No referral lines (owner, 16–17 Dec): the app tells no one to see a GP, doctor, dietitian, pharmacist or physio;
-// where the evidence says a professional is needed, the app changes what it does instead. The pain card's line goes
-// with the "This hurts" rebuild, so it is the one known exception left.
+// where the evidence says a professional is needed, the app changes what it does instead. The pain card went with
+// "This hurts" (owner, 21 Dec).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

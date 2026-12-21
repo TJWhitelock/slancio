@@ -10,7 +10,7 @@ import { kitNow } from '../../lib/exercise.ts';
 import { KitList } from '../KitList.tsx';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import { warmText } from '../../lib/train.ts';
-import { goalShape, hurtCard } from '../../lib/coaching.ts';
+import { goalShape } from '../../lib/coaching.ts';
 import { closeSheet, fail, go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import type { Allergen } from '../../../shared/model/prefs.ts';
@@ -116,7 +116,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
   const g = readDay(ui.date).gym,
     all = g ? exFor(g.choice, ui.date) : [],
     e = all.find((x) => x.id === id),
-    [step, setStep] = useState<'' | 'tips' | 'cancel' | 'hurts' | 'swap' | 'home'>(''),
+    [step, setStep] = useState<'' | 'tips' | 'cancel' | 'swap' | 'home'>(''),
     [kitPick, setKitPick] = useState<HomeKit[] | null>(null),
     [pick, setPick] = useState('');
   if (!g || !e) return <Gone />;
@@ -135,9 +135,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
     planHome = cfg().settings.progPlace === 'home';
   const cue = meta(e).cue,
     warm = warmText(e, target(e, ui.date).w),
-    on = ui.date === today(),
-    // Phase K: if it hurts, stop and swap (never a diagnosis, never a referral: owner's rule).
-    hurt = on && step === 'hurts' ? hurtCard(today(), e.id) : null;
+    on = ui.date === today();
   return (
     <SheetPage title={cfg().workouts[g.choice]?.name ?? 'Workout'}>
       <div className="list">
@@ -170,17 +168,6 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
           />
         ) : null}
         {on ? <RowBtn title="Swap workout" chevron onClick={() => openSheet({ k: 'changeSession' })} /> : null}
-        {on ? (
-          <RowBtn
-            title="This hurts"
-            meta={e.n}
-            chevron
-            onClick={() => {
-              A.hurts(e.id);
-              setStep('hurts');
-            }}
-          />
-        ) : null}
         <RowBtn title="Cancel workout" bad onClick={() => (A.setsLogged() ? setStep('cancel') : A.train(''))} />
       </div>
       <Step open={step === 'swap'} title={`Swap ${e.n}`} onBack={() => setStep('')}>
@@ -220,23 +207,6 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
         {cue ? <p className="m0">{cue}</p> : null}
         {warm ? <p className="m0 num">{warm}</p> : null}
         {cue || warm ? null : <p className="m0">No tips for this one.</p>}
-      </Step>
-      <Step open={step === 'hurts'} title={hurt?.title ?? `Stop ${e.n}`} onBack={() => setStep('')}>
-        <p className="m0">{hurt?.body ?? `Stop ${e.n} for today.`}</p>
-        <div className="btns">
-          {hurt ? (
-            <button type="button" className="btn sm" onClick={() => A.acceptCard(hurt)}>
-              Swap it
-            </button>
-          ) : null}
-          {/* Stop it for today only: on to the next exercise, with nothing changed for next time (r1a #3). */}
-          <button type="button" className="btn tonal sm" onClick={() => A.skipExercise(e.id)}>
-            Skip it today
-          </button>
-          <button type="button" className="btn tonal sm" onClick={closeSheet}>
-            Close
-          </button>
-        </div>
       </Step>
       <Step open={step === 'cancel'} title="Cancel workout" onBack={() => setStep('')}>
         <ClearsSets />

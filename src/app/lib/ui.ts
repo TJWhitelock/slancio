@@ -157,8 +157,6 @@ export interface Ui {
   gymStep: number;
   /** Workout mode is open: the day's workout full screen, over Train, with no tabs (see openWorkout). */
   workout: boolean;
-  /** Exercises said to hurt in this visit (workout mode's "This hurts"): Train's swap cards offer a swap for them. */
-  hurts: string[];
   /** The Advent calendar's door whose game (then reward) is on screen, or null for the doors (J-int r1a #1). It has its
    *  own history entry (#today/advent/9), so Back from a game or a reward goes to the doors. */
   door: number | null;
@@ -197,7 +195,6 @@ export const ui: Ui = {
   // Today's workout comes back at the exercise that was on screen (kept beside the workout clock).
   gymStep: stepOf(today()) ?? 0,
   workout: false,
-  hurts: [],
   door: null,
   week: wkStart(today()),
   areaRange: '3m',

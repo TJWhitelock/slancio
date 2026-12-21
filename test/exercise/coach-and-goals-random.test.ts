@@ -299,7 +299,7 @@ describe('coach edge cases', () => {
       [D(20), { legpress: S(100, 12, 12, 12) }],
       [D(23), { legpress: S(100, 12, 12, 12) }],
     ]);
-    const cards = C.suggestions(inp(withH, d, D(30), { hurts: ['squat'] }));
+    const cards = C.suggestions(inp(withH, d, D(30), { avoid: ['back squat'] }));
     expect(new Set(cards.map((x) => x.kind))).toEqual(new Set(['swap', 'progression']));
     for (const card of cards) {
       const r = card.accept({ cfg: withH, store: C.emptyStore(), today: D(30), record: H.withHistory });

@@ -397,7 +397,7 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   await page.context().close();
 });
 
-test('something hurts: stop and swap from workout mode, with no referral line and no diagnosis', async ({
+test('workout mode has no "This hurts": "Swap this exercise" swaps it today only, or from now on', async ({
   browser,
   baseURL,
 }) => {
@@ -405,33 +405,46 @@ test('something hurts: stop and swap from workout mode, with no referral line an
   const page = await open(
     browser,
     baseURL,
-    'coachhurt@example.com',
+    'coachswap@example.com',
     day(2, 10),
     profile((c) => (c.goals = ONGOING)),
   );
   await goTab(page, 'Exercise');
   await app(page).getByRole('button', { name: 'Start workout' }).click();
   const name = (await page.locator('#wex-h').innerText()).trim();
-  await page.getByRole('button', { name: 'More for this workout' }).click();
+  const more = () => page.getByRole('button', { name: 'More for this workout' }).click();
+  await more();
+  // Owner, 21 Dec: the row went; swapping is up to the person.
+  await expect(sheet(page).getByRole('button', { name: /This hurts/ })).toHaveCount(0);
+  await expect(sheet(page)).not.toContainText(/hurt/i);
+  // Today only, with Undo.
   await sheet(page)
-    .getByRole('button', { name: /^This hurts/ })
+    .getByRole('button', { name: /^Swap this exercise/ })
     .click();
-  await expect(sheet(page)).toContainText(`Stop ${name}`);
-  await expect(sheet(page)).not.toContainText(/GP|physio/);
-  await expect(sheet(page)).not.toContainText(/injur|strain|tendon|sprain|diagnos/i);
-  // Nothing is promised before it is done: the Undo comes with the change (K-int r1a #3).
-  await expect(sheet(page)).not.toContainText('Undo');
-  await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeVisible();
-  // Skip it today: on to the next exercise, nothing changed for next time.
-  await sheet(page).getByRole('button', { name: 'Skip it today' }).click();
+  const first = sheet(page).getByRole('radio').first();
+  const today = (await first.innerText()).trim();
+  await first.click();
+  await sheet(page).getByRole('button', { name: 'Today only' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.locator('#wex-h')).not.toHaveText(name);
-  await page.getByRole('button', { name: 'More for this workout' }).click();
+  await expect(toast(page)).toContainText(`Swapped for ${today} today`);
+  await expect(page.locator('#wex-h')).toHaveText(today);
+  await undo(page);
+  await expect(page.locator('#wex-h')).toHaveText(name);
+  // From now on: the plan's workout changes, with Undo.
+  await more();
   await sheet(page)
-    .getByRole('button', { name: /^This hurts/ })
+    .getByRole('button', { name: /^Swap this exercise/ })
     .click();
-  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  const pick = sheet(page).getByRole('radio').first();
+  const kept = (await pick.innerText()).trim();
+  await pick.click();
+  await sheet(page).getByRole('button', { name: 'From now on' }).click();
   await expect(sheet(page)).toHaveCount(0);
+  await expect(toast(page)).toContainText('Swapped');
+  await expect(page.locator('#wex-h')).toHaveText(kept);
+  await page.goto('/#more/workouts');
+  await expect(app(page)).toContainText(kept);
+  await expect(app(page)).not.toContainText(name);
   await page.context().close();
 });
 

@@ -796,49 +796,30 @@ describe('lighter week', () => {
 });
 
 describe('swap an exercise', () => {
-  it('when something hurts: stop and swap, no referral line, and never a diagnosis', () => {
-    const c = plan();
-    const cards = swaps(input(c, {}, D(4), { hurts: ['squat', 'bench'] }));
-    expect(cards.map((x) => x.id)).toEqual(['swap:squat', 'swap:bench']);
-    for (const k of cards) {
-      expect(k.body).toMatch(/\bStop\b/);
-      expect(k.body).toMatch(/swap/i);
-      expect(k.body).not.toMatch(/GP|physio|doctor/);
-      expect(`${k.title} ${k.body}`).not.toMatch(
-        /injur|strain|sprain|tear|torn|tendon|tendin|arthritis|diagnos|condition|damage|disc|inflam|pull(ed)? muscle/i,
-      );
-    }
-    expect(cards[0]?.body).toContain('Goblet squat');
-  });
   it('says the swap is from now on; the Undo comes with the change, not the card (K-int r1a #3)', () => {
-    const [hurt] = swaps(input(plan(), {}, D(4), { hurts: ['squat'] }));
-    expect(hurt?.body).toBe(
-      'Stop Back squat for today, and swap it for Goblet squat from now on. Goblet squat works the same muscles.',
+    const [avoid] = swaps(input(plan(), {}, D(4), { avoid: ['back squat'] }));
+    expect(avoid?.body).toBe(
+      "You said you'd rather avoid this one. Swap it for Goblet squat from now on; it works the same muscles.",
     );
-    const none = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
-    const [left] = swaps(input(none, {}, D(4), { hurts: ['myown'] }));
-    expect(left?.body).toMatch(/leave it out from now on\.$/);
-    const [avoid] = swaps(input(plan(), {}, D(4), { avoid: ['lat pulldown'] }));
-    expect(avoid?.body).toMatch(/from now on; it works/);
-    for (const c of [hurt, left, avoid]) expect(c?.body).not.toContain('Undo');
+    expect(avoid?.body).not.toContain('Undo');
+  });
+  it('a dismissed card stored by the old "This hurts" (owner, 21 Dec: removed) loads and is ignored', () => {
+    const store = loadCoach({ v: 1, dismissed: { 'swap:squat': 'hurt:gobletsquat', 'swap:bench': 'hurt:' } });
+    if (!store) throw new Error('no store');
+    expect(store.dismissed['swap:squat']).toBe('hurt:gobletsquat');
+    const cards = swaps(input(plan(), {}, D(4), { avoid: ['back squat'], store }));
+    expect(cards.map((x) => x.id)).toEqual(['swap:squat']);
+    expect(suggestions(input(plan(), {}, D(4), { store }))).toEqual([]);
   });
   it('accepting replaces it in the workouts, keeps the sets and reps, retires the old name, and can be undone', () => {
     const c = freeze(plan());
-    const card = swaps(input(c, {}, D(4), { hurts: ['squat'] }))[0];
+    const card = swaps(input(c, {}, D(4), { avoid: ['back squat'] }))[0];
     const r = accept(card, c, emptyStore(), D(4));
     const items = r.cfg.workouts.a?.items ?? [];
     expect(items[0]).toEqual({ id: 'gobletsquat', n: 'Goblet squat', sets: 3, lo: 6, hi: 10, w: null, step: 2 });
     expect(r.cfg.retired.squat).toEqual({ n: 'Back squat' });
     expect(r.touches).toEqual({ cfg: true, store: false });
     expect(undoAccept({ cfg: r.cfg, store: r.store }, r.undo)).toEqual({ cfg: c, store: emptyStore() });
-  });
-  it('with no alternative, the swap is leaving it out', () => {
-    // An exercise added by hand isn't in the library, so it has no alternative.
-    const c = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
-    const card = swaps(input(c, {}, D(4), { hurts: ['myown'] }))[0];
-    expect(card?.body).toMatch(/leave it out/);
-    const r = accept(card, c, emptyStore(), D(4));
-    expect(r.cfg.workouts.a?.items.map((e) => e.id)).not.toContain('myown');
   });
   it('for things to avoid, only when there is an alternative', () => {
     const mine = plan((x) => x.workouts.a?.items.push(ex('myown', 'My own move', 0)));
@@ -851,13 +832,13 @@ describe('swap an exercise', () => {
       c.settings.progPlace = 'home';
       c.workouts.a?.items.push(ex('slrdl', 'Dumbbell single-leg Romanian deadlift (per leg)', 2));
     });
-    const [card] = swaps(input(home, {}, D(4), { hurts: ['slrdl'] }));
-    expect(card?.body).toContain('Dumbbell Romanian deadlift works similar muscles.');
-    const [gym] = swaps(input(plan(), {}, D(4), { hurts: ['squat'] }));
+    const [card] = swaps(input(home, {}, D(4), { avoid: ['single-leg'] }));
+    expect(card?.body).toContain('Swap it for Dumbbell Romanian deadlift from now on; it works similar muscles.');
+    const [gym] = swaps(input(plan(), {}, D(4), { avoid: ['back squat'] }));
     expect(gym?.body).toContain('works the same muscles');
   });
   it('refuses when the exercise has gone since', () => {
-    const card = swaps(input(plan(), {}, D(4), { hurts: ['squat'] }))[0];
+    const card = swaps(input(plan(), {}, D(4), { avoid: ['back squat'] }))[0];
     const gone = plan((c) => {
       if (c.workouts.a) c.workouts.a.items = c.workouts.a.items.slice(1);
     });
@@ -904,7 +885,7 @@ describe('suggestions never apply anything', () => {
     const c = plan((x) => {
       x.settings.lifts = 2;
     });
-    const i = freeze(input(c, d, D(11), { hurts: ['latpull'] }));
+    const i = freeze(input(c, d, D(11), { avoid: ['lat pulldown'] }));
     const before = JSON.stringify(i);
     const all = suggestions(i);
     expect(JSON.stringify(i)).toBe(before);
@@ -980,7 +961,7 @@ describe('the store: versioned and junk-tolerant', () => {
 describe('undo guard', () => {
   it('the key changes when what an undo would put back has changed since', () => {
     const c = plan();
-    const card = swaps(input(c, {}, D(4), { hurts: ['squat'] }))[0];
+    const card = swaps(input(c, {}, D(4), { avoid: ['back squat'] }))[0];
     const r = accept(card, c, emptyStore(), D(4));
     const k = undoKey(r.cfg, r.store, r.undo);
     expect(undoKey(r.cfg, r.store, r.undo)).toBe(k);
@@ -990,7 +971,7 @@ describe('undo guard', () => {
   });
   it('the same values in another key order give the same key', () => {
     const c = plan();
-    const card = swaps(input(c, {}, D(4), { hurts: ['squat'] }))[0];
+    const card = swaps(input(c, {}, D(4), { avoid: ['back squat'] }))[0];
     const r = accept(card, c, emptyStore(), D(4));
     const flip = <T>(o: T): T =>
       o && typeof o === 'object' && !Array.isArray(o)

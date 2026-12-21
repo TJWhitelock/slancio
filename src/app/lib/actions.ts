@@ -87,7 +87,7 @@ import {
 } from './docs.ts';
 import type { HomeKit } from '../../shared/model/library.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
-import { activeGym, cap, classLabel, exDone, exFor, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
+import { activeGym, cap, classLabel, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
 import { running, runs } from './study.ts';
 import { hasAnyData } from './progress.ts';
@@ -1284,18 +1284,6 @@ export const notNowCard = (card: Card): boolean => goalChange('Hidden for now', 
 export const keepCard = (card: Card): boolean => goalChange('Kept as it is', () => goalsCh.dismissCard(card));
 /** A note card's "Got it": put off as "Not now" is, but it says it was noted (K-int r2 #8). */
 export const gotItCard = (card: Card): boolean => goalChange('OK, noted', () => goalsCh.dismissCard(card));
-/** Workout mode's "Skip it today" (after "This hurts"): the sheet closes and the workout moves on to the next exercise
- *  still to do. Nothing is stored: the exercise is simply left undone today, so Finish asks as it would. */
-export function skipExercise(id: string): void {
-  const g = readDay(date()).gym;
-  closeSheet();
-  if (!g) return;
-  const exs = exFor(g.choice, date()),
-    at = exs.findIndex((x) => x.id === id),
-    order = [...exs.keys()].map((k) => (at + 1 + k) % exs.length),
-    next = order.find((k) => k !== at && !exDone(exs[k] as Exercise, g));
-  if (next !== undefined) setUi({ gymStep: next });
-}
 /** Swap an exercise in today's workout for another (owner, 18 Dec 23:08): today only, with Undo. */
 export function swapToday(id: string, to: string): boolean {
   const d = date(),
@@ -1329,10 +1317,6 @@ export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg
 export function homeTodayWith(kit: HomeKit[]): boolean {
   exCh.setHomeKit(kit, cfg().settings.homeDbMax ?? null);
   return homeToday(true, kit);
-}
-/** Workout mode's "This hurts": remembered for this visit, so Train offers a swap for it too. */
-export function hurts(id: string): void {
-  if (!ui.hurts.includes(id)) setUi({ hurts: [...ui.hurts, id] });
 }
 
 /* ----- Phase L3: the Planner (work hours, one day's times, "When did you go?") ----- */
