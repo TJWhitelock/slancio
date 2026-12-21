@@ -120,16 +120,19 @@ describe('item 17: the Stretch step on a cardio session', () => {
 });
 
 describe('the session’s stretch: read first, then the player', () => {
-  it('the list first: each stretch with its hold, Start and At my own pace, the size, and Choose another', () => {
+  it('the list first: each stretch with its hold, Start and At my own pace; no line repeating the row', () => {
     docs();
     const h = html('StretchSheet', { id: 'run', size: 5 });
     expect(h).toContain('After a run');
-    expect(h).toContain('Stretch, 5 minutes. Optional.');
+    // Review (fluff): the row in the session already says "Stretch, 5 minutes" and "Optional.", and the library is in
+    // Settings › Exercise.
+    expect(h).not.toContain('Stretch, 5 minutes');
+    expect(h).not.toContain('Optional.');
+    expect(h).not.toContain('Choose another');
     expect(h).toContain('Calf stretch at a wall');
     expect(h).toContain('30 s each side');
     expect(h).toContain('>Start<');
     expect(h).toContain('At my own pace');
-    expect(h).toContain('Choose another');
     expect(h).toContain('Anything to leave out?');
     expect(h).not.toContain('Holds are 30 s at most');
   });
@@ -279,6 +282,9 @@ describe('item 22: the stretch library, with minutes a week per area', () => {
     });
     const h = html('StretchesSheet');
     for (const n of ['After a run', 'After a ride or row', 'After legs', 'After upper body']) expect(h).toContain(n);
+    // Review (fluff): no "Routines" heading over them and no "5 stretches" under each.
+    expect(h).not.toContain('>Routines<');
+    expect(h).not.toMatch(/\d stretches/);
     expect(h).toContain('Minutes a week by area');
     expect(h).toContain('Hamstrings');
     expect(h).toMatch(/About (\d|½)/);

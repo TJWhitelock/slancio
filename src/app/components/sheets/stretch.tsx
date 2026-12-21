@@ -21,13 +21,12 @@ import {
 } from '../../../shared/content/stretch.ts';
 import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
-import { cfg } from '../../lib/docs.ts';
 import { sessionSoon, stretchSize, stretchWeek } from '../../lib/stretch.ts';
 import { openSheet, type Sheet } from '../../lib/ui.ts';
 import { RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
-import { CAP_LINE, LeaveOut, Player } from './routines.tsx';
+import { CAP_LINE, LeaveOut, leaveNow, Player } from './routines.tsx';
 
 /** "What stretching does" (item 21, Q12): the research's agreed lines, opened only by choice. */
 export const STRETCH_HELP: Sheet = {
@@ -39,8 +38,6 @@ export const STRETCH_HELP: Sheet = {
     'It isn’t needed before training: a warm-up is easy movement and lighter sets.',
   ],
 };
-
-const leaveNow = (): PoseKind[] => [...(cfg().settings.leaveOut ?? [])];
 
 /** A stretch's hold in words: "30 s each side", "2 × 30 s each side", "60 s". */
 function holdWords(group: readonly Step[]): string {
@@ -117,7 +114,6 @@ export function StretchSheet({ id, size: s0 }: { id: string; size?: StretchSize 
   if (mode === 'leave') return <LeaveOut leave={leave} set={setLeave} back={() => setMode('list')} />;
   return (
     <SheetPage title={a.name} done size="full">
-      {s0 ? <p className="m0 muted">{`Stretch, ${s0} minutes. Optional.`}</p> : null}
       {s0 ? null : (
         // From the library: the size, none chosen; a second tap clears it.
         <div className="chips" role="group" aria-label="How long">
@@ -167,9 +163,6 @@ export function StretchSheet({ id, size: s0 }: { id: string; size?: StretchSize 
         <button type="button" className="btn tonal" disabled={!size || !steps.length} onClick={() => setMode('own')}>
           At my own pace
         </button>
-      </div>
-      <div className="list group">
-        <RowBtn title="Choose another" chevron onClick={() => openSheet({ k: 'stretches' })} />
       </div>
     </SheetPage>
   );
@@ -226,13 +219,11 @@ export function StretchesSheet(): ReactNode {
     week = stretchWeek(today());
   return (
     <SheetPage title="Stretches" done size="full">
-      <h2 className="sect">Routines</h2>
       <div className="list group">
         {AFTER.map((a) => (
           <RowBtn
             key={a.id}
             title={a.name}
-            meta={`${a.steps.length} stretches`}
             chevron
             onClick={() => openSheet({ k: 'stretch', id: a.id, ...(size ? { size } : {}) })}
           />

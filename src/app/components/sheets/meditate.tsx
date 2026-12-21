@@ -142,7 +142,7 @@ export function TechniquesSheet({ habit, mins: m0 }: { habit: string; mins?: num
 }
 
 /** Yoga batch C (item 21, Q12's mockup): what the research says about meditating, in three plain lines. */
-export const RESEARCH_HELP: Sheet = {
+const RESEARCH_HELP: Sheet = {
   k: 'about',
   title: 'What the research says',
   lines: [

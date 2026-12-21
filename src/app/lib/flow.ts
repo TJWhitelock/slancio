@@ -254,7 +254,8 @@ function saveFrom(area: SetupArea, d: unknown): Gap | null {
   delete pageAt[area];
   return null;
 }
-/** Next on a page: what the page is missing (nothing moves), else the next page; the last page saves the area. */
+/** Next on a page: what the page is missing (nothing moves), else the next page (before only optional pages, the area's
+ *  first gap if any); the last page saves the area. */
 export function nextFrom(area: SetupArea, d: unknown): Gap | null {
   const x = ctxNow(),
     ps = pagesOf(area, d, x),
@@ -266,8 +267,13 @@ export function nextFrom(area: SetupArea, d: unknown): Gap | null {
     p = ps[i],
     g = p ? pageGaps(p, d, x)[0] : undefined;
   if (g) return g;
-  const nx = ps[i + 1];
+  const rest = ps.slice(i + 1),
+    nx = rest[0];
   if (nx) {
+    // Only optional pages left (the stretch page): an earlier answer still missing opens its page and is named, as
+    // saving the area would.
+    const gap = rest.every((q) => q.optional) ? firstGap(area, d) : null;
+    if (gap) return gap;
     goPage(area, nx.key);
     return null;
   }

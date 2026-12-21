@@ -45,6 +45,8 @@ export interface Page<D = never> {
   follow?: (d: D) => boolean;
   /** Next's words on this page ("See my week", "Looks right"). */
   next?: string;
+  /** Asks nothing that is needed (the stretch page): Next before it checks the whole area first (flow.ts nextFrom). */
+  optional?: true;
 }
 type Registry = { [K in SetupArea]: readonly Page<DraftOf[K]>[] };
 const always = (): boolean => true;
@@ -131,6 +133,7 @@ const PAGES: Registry = {
       sub: 'Exercise',
       kind: 'form',
       q: 'Stretch at the end of sessions?',
+      optional: true,
       when: (d, x) => !x.stop && (d.gym === true || d.cardio === 'yes'),
       gaps: () => [],
     },

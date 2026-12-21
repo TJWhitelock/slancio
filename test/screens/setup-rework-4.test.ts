@@ -95,11 +95,9 @@ describe('C12: the suggested week, read-only, and Edit as my own week', () => {
     expect(t).toMatch(/Sat Long run 10 km/);
     expect(t).toMatch(/Run 5 km · easy/);
     expect(t).toContain('Looks right');
-    // Before the questions are answered, Next on the area's last page (yoga batch C: "Stretch at the end of
-    // sessions?") goes to the first one missing.
+    // Before the questions are answered, Next goes to the first one missing (with only the optional "Stretch at the
+    // end of sessions?" page after it, yoga batch C, as before).
     F.flowView();
-    expect(F.nextFrom('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toBeNull();
-    expect(F.pageOf('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toBe('ex-stretch');
     expect(F.nextFrom('exercise', suggest({ ...gym(), cardioList: [long], cardioPer: null }))).toMatchObject({
       problem: 'Choose cardio sessions a week',
     });

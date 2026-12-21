@@ -23,7 +23,8 @@ import { CAP } from '../../../shared/content/stretch.ts';
 import { lastNight, sessionSoon } from '../../lib/stretch.ts';
 
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const leaveNow = (): PoseKind[] => [...(cfg().settings.leaveOut ?? [])];
+/** "Anything to leave out?" as answered: for every routine and stretch (stretch.tsx too). */
+export const leaveNow = (): PoseKind[] => [...(cfg().settings.leaveOut ?? [])];
 
 /** A position drawn still: the hold, as one picture. */
 export function PoseFigure({ p, small }: { p: Position; small?: boolean }): ReactNode {
@@ -198,9 +199,6 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
           </button>
         }
       >
-        <p className="m0">
-          <b>Read it, then put the phone down.</b>
-        </p>
         <ol className="points">
           {steps
             .filter((x, i) => steps[i - 1]?.pose !== x.pose)
