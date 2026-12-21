@@ -360,6 +360,11 @@ export function suggestion(d: string): { choice: string; warn: string } {
   return { choice: next, warn };
 }
 
+/** Race plans 6a, B4: whether a day has a gym session planned (its gym block, or a workout moved to it). */
+export function gymPlannedOn(d: string): boolean {
+  const b = blocksFor(d);
+  return b.base.some((x) => x.kind === 'gym' && !b.skip[x.id]) || b.extra.some((x) => x.kind === 'gym');
+}
 /** The workout the day's gym block (or a workout moved to the day) names, if it names one. */
 function plannedWorkout(d: string): string | null {
   const b = blocksFor(d),

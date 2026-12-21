@@ -120,6 +120,21 @@ export function activityLine(p: CardioPlan, done?: { n: number; of: number }): s
  * slower for the first 5 minutes", and "Keep walking for a few minutes" after a long run. None for hard sessions (they
  * carry their own steps), classes, or run/walk (its words say it all).
  */
+/** Race plans 6a, B4 (owner, 21 Dec, Recommended): a goal plan's key run (its long run or hard session) on a day with
+ *  a gym session, on the session's sheet only (never on Today). */
+export const KEY_RUN_LINE = 'Run first today. Lift later, 6 hours or more apart.';
+export function keyRunLine(
+  s: Pick<CardioSession, 'act' | 'type'> & { id: string; key?: boolean },
+  gymToday: boolean,
+): string | null {
+  return gymToday &&
+    s.act === 'run' &&
+    s.key &&
+    /^g\d$/.test(s.id) &&
+    (s.type === 'long' || s.type === 'tempo' || s.type === 'intervals')
+    ? KEY_RUN_LINE
+    : null;
+}
 export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?: string; km?: number }): string[] {
   // Race day (running #27, §2.11): the warm-up and the start, by distance.
   if (s.id === 'race')
