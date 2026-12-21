@@ -17,10 +17,12 @@ export function asLibrary(e: Exercise, to: string): Exercise {
   delete out.cue;
   return out;
 }
-/** The level and aim "Home workout today" picks for (the trainer's answers). */
+/** The level and aim "Home workout today" picks for (the trainer's answers), and question 3 or 4 Yes (as the
+ *  builder: sets of 8 reps or more, no timed hold). */
 export interface HomeFor {
   level?: Level;
   aim?: Aim;
+  lift8?: boolean;
 }
 /** Home-kit plan section 10: each planned lift's home version from the day's kit (null: nothing in the kit for it). */
 export function homeMap(
@@ -31,7 +33,7 @@ export function homeMap(
   const used = new Set<string>(),
     out = new Map<string, string | null>();
   for (const e of items) {
-    const to = atHome(e.id, kit, { level: o.level ?? 'some', used });
+    const to = atHome(e.id, kit, { level: o.level ?? 'some', used, ...(o.lift8 ? { lift8: true } : {}) });
     out.set(e.id, to);
     if (to) used.add(to);
   }
@@ -56,7 +58,7 @@ export function asDone(
       seen.add(to);
       const x = to === e.id ? { ...e } : asLibrary(e, to);
       if (to !== e.id && (EXERCISES[to]?.bw || ladderOf(to))) {
-        const s = bwScheme(to, e.sets, o.aim ?? 'general', o.level ?? 'some');
+        const s = bwScheme(to, e.sets, o.aim ?? 'general', o.level ?? 'some', o.lift8);
         Object.assign(x, { sets: s.sets, lo: s.lo, hi: s.hi, rest: s.rest });
       }
       out.push(x);

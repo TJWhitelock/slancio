@@ -33,6 +33,7 @@ import { setsOn } from '../../shared/model/exercise.ts';
 import { firstSession } from '../../shared/model/gymdays.ts';
 import { asDone, type HomeFor } from '../../shared/model/swaps.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
+import { lift8Of } from '../../shared/model/healthanswers.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
 export const PROTEIN_OK = 0.9;
@@ -570,10 +571,12 @@ export const later30 = (hhmm: string): string => {
   const m = Math.min(24 * 60, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 30);
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 };
-/** What "Home workout today" picks for (home-kit plan section 10): the trainer's level and aim. */
+/** What "Home workout today" picks for (home-kit plan section 10): the trainer's level and aim, and question 3 or 4
+ *  Yes (health review Q5). */
 export function homeFor(): HomeFor {
-  const t = cfg().trainer;
-  if (!t) return {};
+  const t = cfg().trainer,
+    lift8 = lift8Of(cfg().settings.health) ? { lift8: true } : {};
+  if (!t) return lift8;
   const a = cleanAnswers(t);
-  return { level: a.level, aim: a.aim };
+  return { level: a.level, aim: a.aim, ...lift8 };
 }

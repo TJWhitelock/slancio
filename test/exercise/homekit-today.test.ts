@@ -6,6 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { asDone, plannedId } from '../../src/shared/model/swaps.ts';
 import { cleanDay } from '../../src/shared/model/validate.ts';
 import type { Exercise } from '../../src/shared/model/types.ts';
+import { EXERCISES } from '../../src/shared/model/library.ts';
+import * as exCh from '../../src/app/lib/changes/exercise.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { exFor } from '../../src/app/lib/plan.ts';
+import { useDocs } from '../fixtures.ts';
 
 const ex = (id: string, n: string, p: Partial<Exercise> = {}): Exercise => ({
   id,
@@ -45,5 +50,35 @@ describe('Home workout today', () => {
     const d = cleanDay({ gym: { choice: 'fba', home: true, homeKit: ['bar', 'x', 'bar'] } } as never);
     expect(d.gym?.homeKit).toEqual(['bar']);
     expect(cleanDay({ gym: { choice: 'fba', homeKit: ['bar'] } } as never).gym?.homeKit).toBeUndefined();
+  });
+});
+
+describe('Home workout today under question 3 or 4 Yes', () => {
+  // The review's case: strength, Some, nothing at home.
+  const MORE = [...GYM, ex('legcurl', 'Lying leg curl'), ex('facepull', 'Face pull'), ex('lunge', 'Walking lunge')];
+  const low = (xs: Exercise[]) => xs.filter((e) => e.lo < 8 || e.u === 'sec' || EXERCISES[e.id]?.sec).map((e) => e.id);
+  it('sets of 8 reps or more, and no timed hold', () => {
+    const g = { home: true as const, homeKit: [] };
+    expect(low(asDone(MORE, g, { level: 'some', aim: 'strength' })).length).toBeGreaterThan(0);
+    const out = asDone(MORE, g, { level: 'some', aim: 'strength', lift8: true });
+    expect(low(out)).toEqual([]);
+    expect(out.map((e) => e.id)).not.toContain('towelrow');
+    expect(asDone(GYM, { home: true, homeKit: ['bar'] }, { level: 'new', lift8: true }).map((e) => e.id)).toContain(
+      'negpull',
+    );
+  });
+  it('the app tells it so, from the answers', () => {
+    const d = '2026-12-21';
+    useDocs({}, (c) => {
+      c.settings.health = { v: 1, cond: true };
+      c.trainer = { days: 3, level: 'some', aim: 'strength', place: 'gym' };
+    });
+    expect(exCh.chooseSplit({ id: 'fb3', aim: 'strength', level: 'some' }, d).ok).toBe(true);
+    const key = Object.keys(cfg().workouts)[0] ?? '';
+    useDocs({ [d]: { gym: { choice: key, home: true, homeKit: [] } } as never }, (c) => {
+      Object.assign(c, structuredClone(cfg()));
+    });
+    expect(exFor(key, d).length).toBeGreaterThan(0);
+    expect(low(exFor(key, d))).toEqual([]);
   });
 });
