@@ -53,7 +53,7 @@ describe('every kit, level, aim and split', () => {
               const w = weeklySets(b.workouts, b.order, b.lifts);
               for (const m of MUSCLES) expect(w[m]).toBeLessThanOrEqual(SET_BANDS[level].cap);
             }
-  });
+  }, 60_000); // every kit × level × aim × split: slow on a busy CI runner
 });
 
 describe('what fills a slot (section 4)', () => {

@@ -496,7 +496,10 @@ describe('Q8: one help line on Your programme, under Workouts, for the sport aim
   };
   it('shown for the sport aim, between the workouts and Easier week', () => {
     const t = page('run');
-    expect(t).toMatch(new RegExp(`Lower B [^]*${LINE.replace(/[.]/g, '\\.')} Easier week`));
+    // In order: the workouts, then the line, then Easier week (plain positions: no pattern built from text).
+    const at = t.indexOf(LINE);
+    expect(at).toBeGreaterThan(t.indexOf('Lower B'));
+    expect(t.indexOf('Easier week', at)).toBeGreaterThan(at);
   });
   it('not for another aim; no season switch anywhere', () => {
     expect(page('general')).not.toContain('During a season');
