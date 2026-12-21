@@ -1315,14 +1315,20 @@ export function swapFromNow(id: string, to: string): boolean {
   return true;
 }
 /** "Home workout today": the day's workout in its home version, or back to the gym's, with Undo. */
-export function homeToday(on: boolean): boolean {
+export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg().settings.homeKit): boolean {
   const d = date(),
     names: DocName[] = [monthDoc(d)],
     back = snapshot(names, d);
-  if (!gym.homeToday(d, on)) return false;
+  if (!gym.homeToday(d, on, kit)) return false;
   closeSheet();
   toast(on ? 'Home version today' : 'Gym version today', guarded(back, names, d));
   return true;
+}
+/** "Home workout today" the first time (home-kit plan, answer 10): the kit asked in the sheet, kept for next time,
+ *  then the home version. */
+export function homeTodayWith(kit: HomeKit[]): boolean {
+  exCh.setHomeKit(kit, cfg().settings.homeDbMax ?? null);
+  return homeToday(true, kit);
 }
 /** Workout mode's "This hurts": remembered for this visit, so Train offers a swap for it too. */
 export function hurts(id: string): void {

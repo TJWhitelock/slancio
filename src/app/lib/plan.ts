@@ -31,7 +31,8 @@ import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
 import { setsOn } from '../../shared/model/exercise.ts';
 import { firstSession } from '../../shared/model/gymdays.ts';
-import { asDone } from '../../shared/model/swaps.ts';
+import { asDone, type HomeFor } from '../../shared/model/swaps.ts';
+import { cleanAnswers } from '../../shared/model/trainer.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
 export const PROTEIN_OK = 0.9;
@@ -397,7 +398,7 @@ export function exFor(key: string, d: string): Exercise[] {
     race = nearRace(exerciseOn(cfg(), d)?.cardio?.goal, d),
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
-  return asDone(w.items, g?.choice === key ? g : null)
+  return asDone(w.items, g?.choice === key ? g : null, homeFor())
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
     .map((e) => {
       const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
@@ -563,3 +564,10 @@ export const later30 = (hhmm: string): string => {
   const m = Math.min(24 * 60, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 30);
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 };
+/** What "Home workout today" picks for (home-kit plan section 10): the trainer's level and aim. */
+export function homeFor(): HomeFor {
+  const t = cfg().trainer;
+  if (!t) return {};
+  const a = cleanAnswers(t);
+  return { level: a.level, aim: a.aim };
+}

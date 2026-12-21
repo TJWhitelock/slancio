@@ -734,6 +734,8 @@ export function cleanDay(raw: unknown): Day {
       }
       if (Object.keys(swap).length) o.gym.swap = swap;
       if (g.home === true) o.gym.home = true;
+      const hk = g.home === true ? cleanKit(g.homeKit) : undefined;
+      if (hk) o.gym.homeKit = hk;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {

@@ -77,7 +77,7 @@ const LADDER_NAME: Readonly<Record<string, string>> = {
 export function VersionSheet({ id }: { id: string }): ReactNode {
   const g = readDay(ui.date).gym,
     e = g ? exFor(g.choice, ui.date).find((x) => x.id === id) : undefined,
-    kit = kitNow(!!g?.home) ?? [],
+    kit = (g?.home ? g.homeKit : kitNow()) ?? [],
     vs = versionsOf(id, kit);
   if (!e || vs.length < 2) return <Gone />;
   return (

@@ -5,11 +5,13 @@ import { macrosOnDay } from '../../lib/dated.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blkChoices, cap, classNoun, exFor, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
+import { blkChoices, cap, classNoun, exFor, homeFor, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
 import { kitNow } from '../../lib/exercise.ts';
+import { KitList } from '../KitList.tsx';
+import type { HomeKit } from '../../../shared/model/library.ts';
 import { warmText } from '../../lib/train.ts';
 import { goalShape, hurtCard } from '../../lib/coaching.ts';
-import { closeSheet, go, openSheet, setUi, ui } from '../../lib/ui.ts';
+import { closeSheet, fail, go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import type { Allergen } from '../../../shared/model/prefs.ts';
 import { AllergenTicks, HasTicks } from './food.tsx';
@@ -114,14 +116,15 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
   const g = readDay(ui.date).gym,
     all = g ? exFor(g.choice, ui.date) : [],
     e = all.find((x) => x.id === id),
-    [step, setStep] = useState<'' | 'tips' | 'cancel' | 'hurts' | 'swap'>(''),
+    [step, setStep] = useState<'' | 'tips' | 'cancel' | 'hurts' | 'swap' | 'home'>(''),
+    [kitPick, setKitPick] = useState<HomeKit[] | null>(null),
     [pick, setPick] = useState('');
   if (!g || !e) return <Gone />;
   // Swaps (owner, 18 Dec 23:08): from the planned exercise, at the gym or at home as today is done.
-  const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items),
+  const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items, homeFor()),
     place = g.home || cfg().settings.progPlace === 'home' ? 'home' : 'gym',
     ids = all.map((x) => x.id),
-    kit = place === 'home' ? kitNow(!!g.home) : undefined,
+    kit = place === 'home' ? (g.home ? g.homeKit : kitNow()) : undefined,
     choices = swapChoices(
       planned,
       place,
@@ -161,7 +164,9 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
           <RowBtn
             title={g.home ? 'Back to the gym version' : 'Home workout today'}
             meta={g.home ? undefined : 'Today only'}
-            onClick={() => A.homeToday(!g.home)}
+            // The first time, the kit is asked here (home-kit plan, answer 10), then kept.
+            onClick={() => (g.home || cfg().settings.homeKit ? A.homeToday(!g.home) : setStep('home'))}
+            {...(g.home || cfg().settings.homeKit ? {} : { chevron: true })}
           />
         ) : null}
         {on ? <RowBtn title="Swap workout" chevron onClick={() => openSheet({ k: 'changeSession' })} /> : null}
@@ -197,6 +202,19 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
             From now on
           </button>
         </div>
+      </Step>
+      <Step open={step === 'home'} title="Home workout today" onBack={() => setStep('')}>
+        <p className="m0 muted" id="hk-q">
+          What do you have at home? Pick all that apply. Kept for next time.
+        </p>
+        <KitList kit={kitPick} onChange={setKitPick} labelledBy="hk-q" />
+        <button
+          type="button"
+          className="btn wide"
+          onClick={() => (kitPick ? A.homeTodayWith(kitPick) : fail('Choose what you have at home'))}
+        >
+          Start at home
+        </button>
       </Step>
       <Step open={step === 'tips'} title="Form tips and warm-up" onBack={() => setStep('')}>
         {cue ? <p className="m0">{cue}</p> : null}

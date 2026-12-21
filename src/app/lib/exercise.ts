@@ -25,9 +25,8 @@ export const exercisePlanOn = (d: string): ExercisePlan | null => exerciseOn(cfg
 /** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
 export const easierWeekOn = (d: string): boolean => easierOn(cfg(), d);
 /** What there is at home (home-kit plan): for a home plan, the kit it was built from (none for one from before the kit
- *  was asked: it swaps as it always did); for "Home workout today" on a gym plan (`today`), the kit kept in Settings. */
-export function kitNow(today = false): HomeKit[] | undefined {
-  if (today) return cfg().settings.homeKit;
+ *  was asked: it swaps as it always did). "Home workout today" reads the day's own kit. */
+export function kitNow(): HomeKit[] | undefined {
   const s = exerciseOf(cfg()).plan?.split;
   return s?.place === 'home' ? s.kit : undefined;
 }

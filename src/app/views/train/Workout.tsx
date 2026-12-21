@@ -213,8 +213,9 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
     last = lastSets(e.id, d),
     open = Array.from({ length: e.sets }, (_, i) => i).find((i) => !setVals(e, i, tg, g, last).done),
     // Home-kit plan: a home plan from the kit (or Home workout today) knows its ladders; bodyweight is reps only.
-    kit = kitNow(!!g.home),
-    lv = kit ? levelOf(e.id, kit) : null,
+    kit = g.home ? g.homeKit : kitNow(),
+    // Change version is for a home plan from the kit; "Home workout today" changes nothing from now on.
+    lv = kit && !g.home ? levelOf(e.id, kit) : null,
     warm = kit ? bwWarm(e, kit) : null,
     noKg = !!EXERCISES[e.id]?.hk && !!EXERCISES[e.id]?.bw;
   return (

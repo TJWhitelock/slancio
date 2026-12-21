@@ -368,6 +368,9 @@ export interface GymLog {
    *  "Home workout today", the whole workout in its home version. The plan itself is unchanged. */
   swap?: Record<string, string>;
   home?: true;
+  /** Home-kit plan (20 Dec): what there was at home that day, so the day keeps its home version; left out on a day
+   *  from before the kit (dumbbells and a bench). */
+  homeKit?: HomeKit[];
 }
 export interface Mfp {
   kcal: number | null;

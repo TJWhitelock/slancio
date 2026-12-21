@@ -2,7 +2,8 @@
 // trains the same movement, "Equipment not free?" takes the next one in one tap, and "Home workout today" turns the
 // day's workout into its home version. Each is for that day only (the day's gym log keeps it), with "From now on" to
 // change the plan instead. Pure: the plan is never changed here.
-import { EXERCISES, type HomeKit, type Place } from './library.ts';
+import { EXERCISES, type HomeKit, type Level, ladderOf, type Place } from './library.ts';
+import { type Aim, atHome, bwScheme } from './splits.ts';
 import { alternatives } from './trainer.ts';
 import type { Exercise, GymLog } from './types.ts';
 
@@ -16,10 +17,52 @@ export function asLibrary(e: Exercise, to: string): Exercise {
   delete out.cue;
   return out;
 }
+/** The level and aim "Home workout today" picks for (the trainer's answers). */
+export interface HomeFor {
+  level?: Level;
+  aim?: Aim;
+}
+/** Home-kit plan section 10: each planned lift's home version from the day's kit (null: nothing in the kit for it). */
+export function homeMap(
+  items: readonly Exercise[],
+  kit: readonly HomeKit[],
+  o: HomeFor = {},
+): Map<string, string | null> {
+  const used = new Set<string>(),
+    out = new Map<string, string | null>();
+  for (const e of items) {
+    const to = atHome(e.id, kit, { level: o.level ?? 'some', used });
+    out.set(e.id, to);
+    if (to) used.add(to);
+  }
+  return out;
+}
 /** A workout's exercises as done on a day: its home version that day, then its own swaps. An exercise that would
- *  become one the workout already has is left out (two rows can share a home version). */
-export function asDone(items: readonly Exercise[], g?: Pick<GymLog, 'swap' | 'home'> | null): Exercise[] {
+ *  become one the workout already has is left out (two rows can share a home version). From the day's kit
+ *  (home-kit plan), each takes what the kit allows, with the home version's own reps and rest for bodyweight. */
+export function asDone(
+  items: readonly Exercise[],
+  g?: Pick<GymLog, 'swap' | 'home' | 'homeKit'> | null,
+  o: HomeFor = {},
+): Exercise[] {
   if (!g?.home && !g?.swap) return items.map((e) => ({ ...e }));
+  if (g.home && g.homeKit) {
+    const m = homeMap(items, g.homeKit, o),
+      seen = new Set<string>(),
+      out: Exercise[] = [];
+    for (const e of items) {
+      const to = m.get(e.id);
+      if (!to || seen.has(to)) continue;
+      seen.add(to);
+      const x = to === e.id ? { ...e } : asLibrary(e, to);
+      if (to !== e.id && (EXERCISES[to]?.bw || ladderOf(to))) {
+        const s = bwScheme(to, e.sets, o.aim ?? 'general', o.level ?? 'some');
+        Object.assign(x, { sets: s.sets, lo: s.lo, hi: s.hi, rest: s.rest });
+      }
+      out.push(x);
+    }
+    return out;
+  }
   const seen = new Set<string>(),
     out: Exercise[] = [];
   for (const e of items) {
@@ -50,9 +93,16 @@ export function swapChoices(id: string, place: Place, inWorkout: readonly string
 export const nextFree = (id: string, place: Place, inWorkout: readonly string[], kit?: readonly HomeKit[]) =>
   swapChoices(id, place, inWorkout, kit)[0] ?? null;
 /** The planned exercise behind one shown on a day: the one it was swapped from, or whose home version it is. */
-export function plannedId(g: Pick<GymLog, 'swap' | 'home'>, shown: string, items: readonly Exercise[] = []): string {
+export function plannedId(
+  g: Pick<GymLog, 'swap' | 'home' | 'homeKit'>,
+  shown: string,
+  items: readonly Exercise[] = [],
+  o: HomeFor = {},
+): string {
   const from = Object.entries(g.swap ?? {}).find(([, to]) => to === shown)?.[0];
   if (from) return from;
+  if (g.home && g.homeKit)
+    return [...homeMap(items, g.homeKit, o).entries()].find(([, to]) => to === shown)?.[0] ?? shown;
   if (g.home) return items.find((x) => x.id !== shown && EXERCISES[x.id]?.home === shown)?.id ?? shown;
   return shown;
 }
