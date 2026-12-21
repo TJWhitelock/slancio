@@ -845,7 +845,7 @@ export function rungFor(ladder: string, kit: readonly HomeKit[], o: HomeOpts): s
 const OLDER_HOLDS = new Set(['plank', 'sideplank', 'hollow']);
 /**
  * Home-kit plan section 4: a split's slot at home, from the kit. The lift itself when the kit allows it (a rung of a
- * ladder picked for the level), else the slot's own home version, else the first in its movement's home order that the
+ * ladder picked for the level), else the slot's own home version or the lift's usual one, else the first in its movement's home order that the
  * kit allows, suits the level and the session hasn't got (loaded versions first), else the stand-in movement's (a row
  * for a pull-down with no bar). Null: the slot is left out (a gap line names it).
  */
@@ -860,6 +860,8 @@ export function atHome(id: string, kit: readonly HomeKit[], o: HomeOpts): string
   if (lad && allowedAt(id, kit)) return rungFor(lad, kit, o) ?? (ok(id) ? id : null);
   if (ok(id)) return id;
   if (o.home && ok(o.home)) return o.home;
+  // Its usual home version (dumbbells and a bench, as before the kit), when the kit has it.
+  if (e.home && ok(e.home)) return e.home;
   const pick = (p: Pattern): string | null => {
     for (const c of HOME_ORDER[p] ?? []) {
       const r = c.startsWith('@') ? rungFor(c.slice(1), kit, o) : ok(c) ? c : null;

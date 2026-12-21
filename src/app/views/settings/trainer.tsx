@@ -8,10 +8,10 @@ import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import { answers } from '../../lib/coaching.ts';
 import { go, openSheet } from '../../lib/ui.ts';
-import { RadioGrid } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { Choices } from './parts.tsx';
 import { SplitFacts } from '../setup/SplitPicker.tsx';
-import type { Level, Place } from '../../../shared/model/library.ts';
+import { type HomeKit, kitText, type Level, OLD_HOME_KIT, type Place } from '../../../shared/model/library.ts';
 import { EQUIPS } from '../../../shared/model/trainer.ts';
 import { ageNow } from '../../lib/born.ts';
 import {
@@ -41,7 +41,7 @@ const AIMS: { v: Aim; l: string }[] = [
 ];
 const PLACES: { v: Place; l: string }[] = [
   { v: 'gym', l: 'At a gym' },
-  { v: 'home', l: 'At home, with dumbbells and a bench' },
+  { v: 'home', l: 'At home' },
 ];
 /** Things to avoid, as words matched against exercise names (trainer.ts avoids). */
 const AVOID: { w: string; l: string }[] = [
@@ -52,6 +52,9 @@ const AVOID: { w: string; l: string }[] = [
   { w: 'bench', l: 'Bench press' },
 ];
 
+/** What there is at home, as the row says it: what Settings keeps, else the answers' own, else (a plan from before the
+ *  kit was asked) dumbbells and a bench. */
+export const kitShown = (a: Answers): readonly HomeKit[] => cfg().settings.homeKit ?? a.kit ?? OLD_HOME_KIT;
 /** The answers to start from: the ones given before, else what the plan says (workouts a week, length, place). */
 export function startAnswers(): Answers {
   const s = cfg().settings;
@@ -111,6 +114,18 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
       </Q>
       <Q label="Where you train">
         <Choices label="Where you train" items={PLACES} value={a.place} onPick={(place) => put({ place })} />
+        {/* Home-kit plan (section 11, mockup 6): what there is at home, under Home. */}
+        {a.place === 'home' ? (
+          <div className="list">
+            <RowBtn
+              title="What you have at home"
+              value={kitText(kitShown(a))}
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'homeKit' })}
+            />
+          </div>
+        ) : null}
       </Q>
       {a.place === 'gym' ? (
         <Q label="Equipment">
@@ -121,6 +136,18 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
             onPick={(equip) => put({ equip: equip === 'mix' ? undefined : equip })}
           />
         </Q>
+      ) : null}
+      {a.place === 'gym' ? (
+        // For Gym the same row sits lower, for "Home workout today", optional.
+        <div className="list">
+          <RowBtn
+            title="At home, for Home workout today"
+            value={cfg().settings.homeKit ? kitText(cfg().settings.homeKit ?? []) : 'Not set'}
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'homeKit' })}
+          />
+        </div>
       ) : null}
       <fieldset className="q avoid">
         <legend className="ql">Anything to avoid</legend>

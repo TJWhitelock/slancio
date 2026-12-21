@@ -11,7 +11,7 @@ import { EXERCISE_READ_ONLY, exercisePlan, exercisePlanOn } from '../../lib/exer
 import { planOn } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { NavBar } from '../../components/NavBar.tsx';
-import { onChooseSplit, SplitChoice, startAnswers, TrainerQuestions } from '../settings/trainer.tsx';
+import { kitShown, onChooseSplit, SplitChoice, startAnswers, TrainerQuestions } from '../settings/trainer.tsx';
 
 /** The split in use today in a few words: "Upper/lower, 4 days" or "Your own". Read
  *  through the dated plan, so a change dated later doesn't show early. */
@@ -31,7 +31,9 @@ export function programmeValue(): string {
 export function SplitPage(): ReactNode {
   const { readOnly } = exercisePlan(),
     lifts = cfg().settings.lifts,
-    [a, setA] = useState<Answers>(() => cleanAnswers({ ...startAnswers(), days: Math.min(6, Math.max(1, lifts)) }));
+    [a, setA] = useState<Answers>(() => cleanAnswers({ ...startAnswers(), days: Math.min(6, Math.max(1, lifts)) })),
+    // Home-kit plan: the splits at home are built from what there is (kept in Settings, from the row above).
+    aa: Answers = a.place === 'home' ? { ...a, kit: [...kitShown(a)] } : a;
   return (
     <>
       <NavBar title="Change programme" />
@@ -44,7 +46,7 @@ export function SplitPage(): ReactNode {
           <TrainerQuestions a={a} set={setA} />
         </section>
       )}
-      {readOnly ? null : <SplitChoice a={a} onChoose={onChooseSplit(a)} />}
+      {readOnly ? null : <SplitChoice a={aa} onChoose={onChooseSplit(aa)} />}
     </>
   );
 }

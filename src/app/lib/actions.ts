@@ -82,8 +82,11 @@ import {
   readDay,
   setPeriodMark,
   resetPlan as resetPlanDoc,
+  save,
   snapshot,
 } from './docs.ts';
+import type { HomeKit } from '../../shared/model/library.ts';
+import { cleanAnswers } from '../../shared/model/trainer.ts';
 import { activeGym, cap, classLabel, exDone, exFor, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
 import { running, runs } from './study.ts';
@@ -1224,6 +1227,22 @@ export function applySplit(a: Answers, id: SplitId, weeks: number, weekdays?: nu
   closeSheet();
   go('gym');
   return true;
+}
+/** "What you have at home" saved (home-kit plan section 11): kept for Settings and "Home workout today"; a ready-made
+ *  home plan is built again from it (the person's own swaps go, as the sheet said), with the trainer's answers. One
+ *  Undo for all of it. */
+export function saveHomeKit(kit: HomeKit[], dbMax: number | null): void {
+  const s = exCh.kitPlan();
+  undoable(['cfg'], s ? 'Saved. Your workouts are built from it.' : 'Saved', () => {
+    exCh.setHomeKit(kit, dbMax);
+    if (s) exCh.chooseSplit({ id: s, kit });
+    const tr = cfg().trainer;
+    if (tr && (tr as { place?: string }).place === 'home') {
+      cfg().trainer = { ...cleanAnswers(tr), kit: [...kit] };
+      save('cfg');
+    }
+  });
+  closeSheet();
 }
 /** The words after accepting a coach's card. */
 const ACCEPTED: Record<Card['kind'], string> = {

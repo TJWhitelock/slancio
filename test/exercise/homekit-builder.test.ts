@@ -78,7 +78,7 @@ describe('what fills a slot (section 4)', () => {
     expect(atHome('latpull', ['bar'], { level: 'experienced' })).toBe('chinup');
     expect(atHome('latpull', [], { level: 'some' })).toBe('towelrow');
     expect(atHome('latpull', ['bands'], { level: 'some' })).toBe('bandrow');
-    expect(atHome('pullup', ['dumbbells', 'bench'], { level: 'some' })).toBe('csrow');
+    expect(atHome('pullup', ['dumbbells', 'bench'], { level: 'some' })).toBe('dbrow');
   });
   it('a movement with nothing in the kit is left out', () => {
     expect(atHome('latraise', [], { level: 'some' })).toBeNull();

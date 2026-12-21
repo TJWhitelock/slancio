@@ -9,6 +9,8 @@ import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { addD, wkStart } from '../../shared/model/dates.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import type { HomeKit } from '../../shared/model/library.ts';
+import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
+import { ageNow } from './born.ts';
 import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { coachState } from './coaching.ts';
@@ -28,6 +30,41 @@ export function kitNow(today = false): HomeKit[] | undefined {
   if (today) return cfg().settings.homeKit;
   const s = exerciseOf(cfg()).plan?.split;
   return s?.place === 'home' ? s.kit : undefined;
+}
+/**
+ * What a new kit changes in a home plan (home-kit plan section 11, mockup 6): "3 exercises change: Dumbbell bench press
+ * becomes Dumbbell floor press; … Your own swaps go." Null when the plan isn't a ready-made one at home, or nothing
+ * changes.
+ */
+export function kitChanges(kit: readonly HomeKit[]): string | null {
+  const s = exerciseOf(cfg()).plan?.split;
+  if (!s || s.id === 'own' || s.place !== 'home') return null;
+  const age = ageNow(),
+    b = buildSplit(s.id, {
+      aim: s.aim,
+      level: liftLevel(s.level, age),
+      place: 'home',
+      kit,
+      ...(s.equip ? { equip: s.equip } : {}),
+      ...(s.lift8 ? { lift8: true } : {}),
+      ...(age != null && age >= OLDER ? { older: true } : {}),
+    });
+  if (!b) return null;
+  const pairs: string[] = [];
+  for (const k of b.order) {
+    const was = cfg().workouts[k]?.items ?? [],
+      now = b.workouts[k]?.items ?? [];
+    for (let i = 0; i < Math.max(was.length, now.length); i++) {
+      const a = was[i]?.n,
+        z = now[i]?.n,
+        line = a && z ? (a === z ? '' : `${a} becomes ${z}`) : a ? `${a} goes` : z ? `${z} comes in` : '';
+      if (line && !pairs.includes(line)) pairs.push(line);
+    }
+  }
+  if (!pairs.length) return null;
+  const shown = pairs.slice(0, 4),
+    more = pairs.length - shown.length;
+  return `${pairs.length} ${pairs.length === 1 ? 'exercise changes' : 'exercises change'}: ${shown.join('; ')}${more ? `; and ${more} more` : ''}. Your own swaps go.`;
 }
 /** The day's cardio ticks. */
 const logsOn = (d: string) => readDay(d).cardio;

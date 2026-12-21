@@ -5,6 +5,7 @@ import { type CardioPlan, type SessionType, tickLog, untickLog, type Activity } 
 import type { Cadence } from '../../../shared/model/cadence.ts';
 import { clone, today } from '../../../shared/model/dates.ts';
 import {
+  exerciseOf,
   chooseSplit as choose,
   clearSplit as clearSplitPure,
   type PlanChange,
@@ -19,6 +20,7 @@ import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
 import { lift8Of } from '../../../shared/model/healthanswers.ts';
 import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
+import type { SplitKey } from '../../../shared/model/splits.ts';
 import { compactIfDue } from './dated.ts';
 import { changeGoals } from './goals.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
@@ -45,6 +47,11 @@ export function setHomeKit(kit: readonly HomeKit[], dbMax: number | null = null)
   if (max) s.homeDbMax = max;
   else delete s.homeDbMax;
   save('cfg');
+}
+/** The ready-made split a new kit builds again: the one in use, when it is at home. */
+export function kitPlan(): SplitKey | null {
+  const s = exerciseOf(cfg()).plan?.split;
+  return s && s.id !== 'own' && s.place === 'home' ? s.id : null;
 }
 /** Saves "Your own" split as edited (and uses it from today when it is the split in use). */
 export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
