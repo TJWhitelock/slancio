@@ -569,6 +569,20 @@ function toVersion(e: Exercise, to: string, mark?: string): (s: State) => Accept
     return { ...r, store, undo: { ...r.undo, store: structuredClone(st.store) }, touches: { cfg: true, store: true } };
   };
 }
+/** Change version by hand (home-kit plan section 6, mockup 7): another rung of the ladder from now on, as a card's
+ *  change, so it has the same Undo. */
+export function versionChange(e: Exercise, to: string): Card {
+  const n = (EXERCISES[to]?.n ?? to).replace(/ \(per (leg|arm|side)\)$/, '');
+  return {
+    id: `version:${e.id}`,
+    kind: 'swap',
+    title: `Change to ${n}`,
+    body: '',
+    sig: to,
+    accept: toVersion(e, to),
+    done: `${n} from now on`,
+  };
+}
 /** "Stay here": the exercise's top of range up by 5, to 30 at most, in every workout. */
 function stayHere(id: string, hi: number): (s: State) => Accepted | Refused {
   return (st) => {

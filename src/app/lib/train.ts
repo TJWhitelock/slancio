@@ -3,6 +3,7 @@ import { knownExercises } from './exercises.ts';
 import { fmtS } from '../../shared/model/dates.ts';
 import { meta } from '../../shared/model/defaults.ts';
 import type { Exercise, GymLog, SetLog } from '../../shared/model/types.ts';
+import { allowedAt, EXERCISES, type HomeKit, LADDERS, ladderOf } from '../../shared/model/library.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import { signed } from './home.ts';
 import { exerciseNames, liftSessions } from './stats.ts';
@@ -51,6 +52,58 @@ export function warmText(e: Exercise, w: number | null): string | null {
   if (!meta(e).warm || !w) return null;
   const r = (x: number) => Math.max(2.5, Math.round((w * x) / 2.5) * 2.5);
   return `Warm-up: 8 reps at ${r(0.5)} kg, then 5 reps at ${r(0.75)} kg. These do not count as sets.`;
+}
+
+/* ---------- versions on a ladder (home-kit plan, sections 6 and 7) ---------- */
+/** A line for a version where its name doesn't say it all (mockup 7). */
+const VERSION_SUB: Readonly<Record<string, string>> = {
+  inclinepush: 'Hands on a chair or step',
+  slowpush: '3 s down, 1 s pause',
+  feetpush: 'Feet on a chair or step',
+  feetpike: 'Feet on a chair or step',
+  slowsquat: '3 s down, 2 s pause',
+  splitsup: 'Wall or worktop',
+  calf2sup: 'Wall or worktop',
+  bwbulgarian: 'Back foot on a chair or bench',
+  bwstepup: 'Chair or step',
+  sitstand: 'Solid chair, no wheels or arms, back against a wall',
+  slsitstand: 'Solid chair, no wheels or arms, back against a wall',
+  slowcurl: '3 s out',
+  slowcalf1: '3 s down',
+  negpull: '3 to 5 s down',
+};
+/** The versions of an exercise's ladder the kit allows, easiest first (Change version); empty when not on one. */
+export function versionsOf(id: string, kit: readonly HomeKit[]): { id: string; n: string; sub?: string }[] {
+  const l = LADDERS[ladderOf(id) ?? ''] ?? [];
+  return l
+    .filter((x) => x === id || allowedAt(x, kit))
+    .map((x) => ({
+      id: x,
+      n: (EXERCISES[x]?.n ?? x).replace(/ \(per (leg|arm|side)\)$/, ''),
+      ...(VERSION_SUB[x] ? { sub: VERSION_SUB[x] } : {}),
+    }));
+}
+/** "Level 3 of 5": where an exercise is among the versions the kit allows; null when not on a ladder (or alone). */
+export function levelOf(id: string, kit: readonly HomeKit[]): { at: number; of: number } | null {
+  const v = versionsOf(id, kit);
+  return v.length > 1 ? { at: v.findIndex((x) => x.id === id) + 1, of: v.length } : null;
+}
+/** "knee push-ups", "split squats, holding a support". */
+const plural = (n: string): string =>
+  n
+    .replace(/ \(per (leg|arm|side)\)$/, '')
+    .replace(/^./, (c) => c.toLowerCase())
+    .replace(/^([^,]+)/, (m) => (m.endsWith('s') ? m : `${m}s`));
+/** The warm-up for a bodyweight version (section 7): one easy set of the version below at the bottom of the range, or
+ *  of this one at half of it on the first rung. Null for anything not on a ladder. */
+export function bwWarm(e: Exercise, kit: readonly HomeKit[]): string | null {
+  const v = versionsOf(e.id, kit),
+    at = v.findIndex((x) => x.id === e.id);
+  if (at < 0 || !EXERCISES[e.id]?.hk) return null;
+  const below = at > 0 ? v[at - 1] : undefined,
+    n = below ? e.lo : Math.ceil(e.lo / 2),
+    unit = e.u === 'sec' ? 'seconds' : 'reps';
+  return `One easy set of ${plural(EXERCISES[below?.id ?? e.id]?.n ?? e.n)}, ${n} ${unit}. Not counted.`;
 }
 
 /** Exercises timed in seconds, across every workout. */

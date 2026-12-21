@@ -9,7 +9,19 @@ import { meta } from '../../../shared/model/defaults.ts';
 import type { Exercise, GymLog, SetLog } from '../../../shared/model/types.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { exDone, exFor, lastSets, setsDone, setVals, target, type Target, workoutUnderWay } from '../../lib/plan.ts';
-import { bestBefore, lastLine, newBests, nextTodo, range, restNext, setText } from '../../lib/train.ts';
+import {
+  bestBefore,
+  bwWarm,
+  lastLine,
+  levelOf,
+  newBests,
+  nextTodo,
+  range,
+  restNext,
+  setText,
+} from '../../lib/train.ts';
+import { kitNow } from '../../lib/exercise.ts';
+import { EXERCISES } from '../../../shared/model/library.ts';
 import { clockOf, clockText, elapsed } from '../../lib/clock.ts';
 import { closeWorkout, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { holdScreen } from '../../lib/wake.ts';
@@ -64,6 +76,7 @@ function SetRow({
   last,
   cur,
   d,
+  noKg = false,
 }: {
   e: Exercise;
   i: number;
@@ -73,6 +86,8 @@ function SetRow({
   cur: boolean;
   /** The workout's day: a box saved on leaving saves to it, whatever is on screen by then. */
   d: string;
+  /** Reps only (a bodyweight version from the home kit): no kg box. */
+  noKg?: boolean;
 }): ReactNode {
   const v = setVals(e, i, tg, g, last),
     sv = g.sets?.[e.id]?.[i],
@@ -105,16 +120,18 @@ function SetRow({
           {shortSet(before, e.u)}
         </button>
       )}
-      <SaveOnLeave
-        hideLabel
-        className={`in num${autoW ? ' auto' : ''}`}
-        type="number"
-        value={v.w}
-        onCommit={(x) => A.typeSet(e.id, i, 'w', num(x), d)}
-        label={`${e.n} set ${i + 1} weight in kg`}
-        placeholder="kg"
-        step="0.5"
-      />
+      {noKg ? null : (
+        <SaveOnLeave
+          hideLabel
+          className={`in num${autoW ? ' auto' : ''}`}
+          type="number"
+          value={v.w}
+          onCommit={(x) => A.typeSet(e.id, i, 'w', num(x), d)}
+          label={`${e.n} set ${i + 1} weight in kg`}
+          placeholder="kg"
+          step="0.5"
+        />
+      )}
       <SaveOnLeave
         hideLabel
         className={`in num${autoR ? ' auto' : ''}`}
@@ -194,7 +211,12 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
   const d = ui.date,
     tg = target(e, d),
     last = lastSets(e.id, d),
-    open = Array.from({ length: e.sets }, (_, i) => i).find((i) => !setVals(e, i, tg, g, last).done);
+    open = Array.from({ length: e.sets }, (_, i) => i).find((i) => !setVals(e, i, tg, g, last).done),
+    // Home-kit plan: a home plan from the kit (or Home workout today) knows its ladders; bodyweight is reps only.
+    kit = kitNow(!!g.home),
+    lv = kit ? levelOf(e.id, kit) : null,
+    warm = kit ? bwWarm(e, kit) : null,
+    noKg = !!EXERCISES[e.id]?.hk && !!EXERCISES[e.id]?.bw;
   return (
     <section className="wex" aria-labelledby="wex-h">
       <div className="exh">
@@ -213,6 +235,22 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
           {e.u !== 'sec' && gatesNow().hyper ? <p className="wsub">{HW.LOCK_CUE}</p> : null}
           {/* Health review Q5 (21 Dec): question 3 or 4 Yes, the breathing cue on lifts done for reps. */}
           {e.u !== 'sec' && gatesNow().lift8 ? <p className="wsub">{HW.BREATHE_CUE}</p> : null}
+          {/* Home-kit plan (mockup 7): where the version is on its ladder, and Change version. */}
+          {lv ? (
+            <div className="lvrow">
+              <span className="badge good num">
+                Level {lv.at} of {lv.of}
+              </span>
+              <button
+                type="button"
+                className="btn text sm"
+                aria-haspopup="dialog"
+                onClick={() => openSheet({ k: 'version', id: e.id })}
+              >
+                Change version
+              </button>
+            </div>
+          ) : null}
         </div>
         <div className="exact">
           <button
@@ -236,16 +274,26 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
         </div>
       </div>
       <Advice e={e} d={d} tg={tg} last={last} />
-      <section className="sets" aria-label={`Sets of ${e.n}`}>
+      <section className={`sets${noKg ? ' nokg' : ''}`} aria-label={`Sets of ${e.n}`}>
         <div className="seth" aria-hidden="true">
           <span>Set</span>
           <span>Last</span>
-          <span>Kg</span>
+          {noKg ? null : <span>Kg</span>}
           <span>{e.u === 'sec' ? 'Sec' : 'Reps'}</span>
           <span />
         </div>
+        {warm ? (
+          <div className="setw">
+            <span className="n" aria-hidden="true">
+              W
+            </span>
+            <p className="m0">
+              <span className="over">Warm-up</span> {warm}
+            </p>
+          </div>
+        ) : null}
         {Array.from({ length: e.sets }, (_, i) => (
-          <SetRow key={i} e={e} i={i} g={g} tg={tg} last={last} cur={i === open} d={d} />
+          <SetRow key={i} e={e} i={i} g={g} tg={tg} last={last} cur={i === open} d={d} noKg={noKg} />
         ))}
       </section>
     </section>

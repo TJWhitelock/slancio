@@ -67,7 +67,7 @@ import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet, FoodTag } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
-import { swapFromNow as swapFromNowCard } from '../../shared/model/coach.ts';
+import { swapFromNow as swapFromNowCard, versionChange } from '../../shared/model/coach.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
 import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
@@ -1227,6 +1227,10 @@ export function applySplit(a: Answers, id: SplitId, weeks: number, weekdays?: nu
   closeSheet();
   go('gym');
   return true;
+}
+/** Change version (home-kit plan, mockup 7): another rung from now on, with Undo. */
+export function changeVersion(e: Exercise, to: string): boolean {
+  return acceptCard(versionChange(e, to));
 }
 /** "What you have at home" saved (home-kit plan section 11): kept for Settings and "Home workout today"; a ready-made
  *  home plan is built again from it (the person's own swaps go, as the sheet said), with the trainer's answers. One

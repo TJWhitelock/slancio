@@ -44,7 +44,7 @@ import { CalcSheet, CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from 
 import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, StudyPlanSheet } from './study.tsx';
 import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet, PinSheet } from './plan.tsx';
 import { SplitSheet } from './trainer.tsx';
-import { HomeKitSheet } from './homekit.tsx';
+import { HomeKitSheet, VersionSheet } from './homekit.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { GoalSheet } from './goal.tsx';
@@ -151,6 +151,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <TrainMenuSheet />;
     case 'homeKit':
       return <HomeKitSheet />;
+    case 'version':
+      return <VersionSheet id={sh.id} />;
     case 'changeSession':
       return <ChangeSessionSheet />;
     case 'finish':

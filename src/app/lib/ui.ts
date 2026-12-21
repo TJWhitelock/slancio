@@ -105,8 +105,9 @@ export type Sheet =
   | { k: 'technique'; id: string; habit: string; mins?: number }
   /** Yoga batch B (review): Meditate's own menu on Today: its techniques, and "Not for me right now". */
   | { k: 'habitMenu'; habit: string }
-  /** Home-kit plan (20 Dec): "What you have at home", from Settings. */
+  /** Home-kit plan (20 Dec): "What you have at home", from Settings; Change version for an exercise in workout mode. */
   | { k: 'homeKit' }
+  | { k: 'version'; id: string }
   /** The personal trainer: using split `id` with the answers given, ongoing or for a block of weeks (Phase K). */
   | { k: 'split'; id: SplitId; a: Answers }
   /** Phase L3: work on day `d` (just that day: other hours, an extra shift, leave or a day off). */

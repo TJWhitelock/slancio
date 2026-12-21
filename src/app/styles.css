@@ -1747,3 +1747,20 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Home-kit plan (mockup 1, Q2): the gap lines under a home plan's workouts, each with a quiet bar. */
 .spgaps{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
 .spgaps li{border-left:3px solid var(--line);padding-left:var(--s3);font-size:var(--t-sub);color:var(--ink2)}
+/* Home-kit plan (mockup 7): the version's level and Change version under the exercise; a bodyweight set is reps only;
+   the warm-up line in the set table. */
+.lvrow{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
+.lvrow .btn.text{min-height:var(--tap)}
+.badge.good{background:var(--good-soft);color:var(--good);padding:2px var(--s2);border-radius:var(--r-full)}
+.badge.now{background:var(--ink);color:var(--bg);padding:2px var(--s2);border-radius:var(--r-full)}
+.sets.nokg .seth,.sets.nokg .setr{grid-template-columns:28px minmax(0,1fr) minmax(44px,1fr) 44px}
+@container (max-width:17.5em){
+  .sets.nokg .seth,.sets.nokg .setr{grid-template-columns:28px minmax(44px,1fr) 44px}
+  .sets.nokg .setr .prev{grid-column:2 / 3}
+}
+.setw{display:grid;grid-template-columns:28px 1fr;gap:var(--s2);align-items:center;padding:var(--s2) var(--s1)}
+.setw .n{width:28px;height:28px;border-radius:var(--r-full);border:1.5px dashed var(--ink-3);display:grid;place-items:center;font-size:var(--t-cap);font-weight:600;color:var(--ink2)}
+.setw p{font-size:var(--t-sub);color:var(--ink2)}
+.setw .over{display:block}
+.vnum{width:28px;height:28px;border-radius:var(--r-full);background:var(--fill);display:grid;place-items:center;font-size:var(--t-sub);font-weight:600}
+

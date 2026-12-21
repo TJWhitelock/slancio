@@ -10,6 +10,13 @@ import { fail } from '../../lib/ui.ts';
 import { type HomeKit, OLD_HOME_KIT } from '../../../shared/model/library.ts';
 import { KitList } from '../KitList.tsx';
 import { SheetPage } from './frame.tsx';
+import { Gone } from './parts.tsx';
+import { RowBtn } from '../ui.tsx';
+import { readDay } from '../../lib/docs.ts';
+import { exFor } from '../../lib/plan.ts';
+import { versionsOf } from '../../lib/train.ts';
+import { ui } from '../../lib/ui.ts';
+import { ladderOf } from '../../../shared/model/library.ts';
 
 /** The kit to start from: what Settings keeps, else the home plan's own (a plan from before: Dumbbells, Bench). */
 export function startKit(): HomeKit[] | null {
@@ -47,6 +54,50 @@ export function HomeKitSheet(): ReactNode {
       >
         Save
       </button>
+    </SheetPage>
+  );
+}
+
+/** What each ladder is called at the top of Change version ("Push-up, easiest first."). */
+const LADDER_NAME: Readonly<Record<string, string>> = {
+  push: 'Push-up',
+  cgpush: 'Close-grip push-up',
+  pike: 'Pike push-up',
+  squat: 'Squat',
+  single: 'One leg',
+  bridge: 'Glute bridge',
+  hinge: 'Hinge',
+  curl: 'Sliding leg curl',
+  bar: 'Pull-up bar',
+  calf: 'Calf raise',
+  bentcalf: 'Bent-knee calf raise',
+};
+/** Change version (home-kit plan section 6, mockup 7): the ladder the kit allows, easiest first, the one in use marked
+ *  "Now"; another one taps in from now on, with Undo. */
+export function VersionSheet({ id }: { id: string }): ReactNode {
+  const g = readDay(ui.date).gym,
+    e = g ? exFor(g.choice, ui.date).find((x) => x.id === id) : undefined,
+    kit = kitNow(!!g?.home) ?? [],
+    vs = versionsOf(id, kit);
+  if (!e || vs.length < 2) return <Gone />;
+  return (
+    <SheetPage title="Change version" done>
+      <p className="m0 muted">{LADDER_NAME[ladderOf(id) ?? ''] ?? e.n}, easiest first.</p>
+      <div className="list group" role="group" aria-label="Versions">
+        {vs.map((v, i) => (
+          <RowBtn
+            key={v.id}
+            lead={<span className="vnum num">{i + 1}</span>}
+            title={v.n}
+            {...(v.sub ? { meta: v.sub } : {})}
+            value={v.id === id ? <span className="badge now">Now</span> : undefined}
+            label={`${i + 1}. ${v.n}${v.sub ? `, ${v.sub}` : ''}${v.id === id ? ', now' : ''}`}
+            onClick={() => {
+              if (v.id !== id) A.changeVersion(e, v.id);
+            }}
+          />
+        ))}
+      </div>
     </SheetPage>
   );
 }
