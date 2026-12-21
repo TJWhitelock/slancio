@@ -10,6 +10,7 @@ import {
   EXERCISE_READ_ONLY,
   legsOfPlan,
   type PlanChange,
+  restoreSplit,
   saveCardio,
 } from './exerciseplan.ts';
 import { buildGoal, type Goal, type GoalGym, goalRuns } from './goalplan.ts';
@@ -645,4 +646,39 @@ export function startGoal(
   } else if (goal.gym) gym = goal.gym;
   const { gym: _g, ...rest } = goal;
   return saveCardio(c, { ...cardio, goal: { ...rest, ...(gym ? { gym } : {}) } }, today);
+}
+/**
+ * B3: "Switch back": the split a goal plan switched from, on its old days with the planner's gym blocks moved with
+ * them. Kept exactly (its workouts and easier-week cycle, review), or rebuilt for a goal saved before it was kept.
+ * `record` writes the schedule's move into the same dated change.
+ */
+export function switchBack(
+  cfg: Cfg,
+  was: NonNullable<GoalGym['was']>,
+  today: string,
+  record: (before: Cfg, after: Cfg, today: string) => Cfg = withHistory,
+): PlanChange {
+  const now = exerciseOf(cfg).plan?.split;
+  if (!now) return { ok: false, problem: 'Choose a split first.' };
+  const r = was.kept
+    ? restoreSplit(cfg, was.kept, today)
+    : chooseSplit(cfg, { id: was.id as SplitKey | 'own', weekdays: [...was.weekdays] }, today);
+  if (!r.ok) return r;
+  const next = clone(r.cfg) as Cfg;
+  next.schedule = gymSchedule(r.cfg.schedule, was.weekdays, now.weekdays);
+  return { ok: true, cfg: record(r.cfg, next, today) };
+}
+/**
+ * Review: "Stop training for this" with the split the plan switched from still to offer back: the plan stopped (the
+ * cardio plan without its goal) and, with `back`, the old split put back (switchBack), in one dated change.
+ */
+export function stopGoal(cfg: Cfg, cardio: CardioPlan, back: boolean, today: string): PlanChange {
+  const was = exerciseOf(cfg).plan?.cardio?.goal?.gym?.was;
+  let c = cfg;
+  if (back && was) {
+    const r = switchBack(c, was, today);
+    if (!r.ok) return r;
+    c = r.cfg;
+  }
+  return saveCardio(c, cardio, today);
 }

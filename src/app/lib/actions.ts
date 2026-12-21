@@ -1514,6 +1514,18 @@ export function startGoalPlan(p: CardioPlan, pick: GymDaysOption | null, msg: st
   toast(msg, guarded(back, ['cfg']));
   return true;
 }
+/** Review: "Stop training for this", with the old split put back when Switch back was chosen, with Undo. */
+export function stopGoalPlan(p: CardioPlan, back: boolean): boolean {
+  const snap = snapshot(['cfg']),
+    o = exCh.stopGoal(p, back);
+  if (!o.ok) {
+    fail(o.problem);
+    return false;
+  }
+  closeSheet();
+  toast('Plan stopped: your own week', guarded(snap, ['cfg']));
+  return true;
+}
 /** A cardio session ticked off on its day (a tick, not timed: owner's decision), or unticked with Undo (its minutes,
  *  distance and time go with it). One tap on its row, on Today, the Exercise tab or a day page. Never on a day saved
  *  as it was, nor before its day. */

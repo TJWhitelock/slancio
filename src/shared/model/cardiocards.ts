@@ -29,18 +29,17 @@ import {
 } from './cardio.ts';
 import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
-import { cardioCalendar, cardioWeek, chooseSplit, legsDays, legsOfPlan, restoreSplit } from './exerciseplan.ts';
+import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan.ts';
 import {
   applyGymDays,
   goalKeyDays,
-  gymSchedule,
   moveFor,
   planKeyDays,
   shortWord,
   splitWord,
   swapFor,
+  switchBack,
 } from './gymdays.ts';
-import type { SplitKey } from './splits.ts';
 import type { Cfg } from './types.ts';
 
 /** "Tuesday, Thursday and Saturday": days Monday first. */
@@ -612,36 +611,57 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
     },
   ];
 }
-/** B3: "Back to Push, pull, legs?" once the plan is finished, when it switched the split (1 or 2 gym days): the old
- *  split on its old days (the planner's gym blocks with it), or keep the one the plan used, as equal choices. */
-function splitBack(plan: ExercisePlan, g: Goal): Card | null {
+/** B3: what "Back to Push, pull, legs?" offers when a goal plan switched the split (1 or 2 gym days) and the split is
+ *  still the one it used: the old split's name, its days and the one in use now; null otherwise. Also asked when the
+ *  plan is stopped (review). */
+export function splitBackOffer(
+  plan: ExercisePlan | null | undefined,
+  g: Goal,
+): {
+  was: NonNullable<NonNullable<Goal['gym']>['was']>;
+  title: string;
+  body: string;
+  keep: string;
+  name: string;
+} | null {
   const was = g.gym?.was,
-    cur = plan.split;
+    cur = plan?.split;
   if (!was || !cur || cur.id === was.id) return null;
+  const name = splitWord(was.id);
+  return {
+    was,
+    name,
+    title: `Back to ${name}?`,
+    body: `${andDays(was.weekdays)}, as before the plan.`,
+    keep: `Keep ${lower(splitWord(cur.id))}`,
+  };
+}
+/** B3: "Back to Push, pull, legs?" once the plan is finished: the old split on its old days (the planner's gym blocks
+ *  with it), or keep the one the plan used, as equal choices. */
+function splitBack(plan: ExercisePlan, g: Goal): Card | null {
+  const o = splitBackOffer(plan, g),
+    cur = plan.split;
+  if (!o || !cur) return null;
   const seen = JSON.stringify([cur.id, cur.weekdays]),
-    name = splitWord(was.id);
+    was = o.was;
   return {
     id: 'cardio:goal:split',
     kind: 'cardio',
-    title: `Back to ${name}?`,
-    body: `${andDays(was.weekdays)}, as before the plan.`,
+    title: o.title,
+    body: o.body,
     sig: `split:${g.date ?? ''}:${was.id}:${was.weekdays.join('')}`,
     label: 'Switch back',
-    done: `${name} is back`,
-    keep: `Keep ${lower(splitWord(cur.id))}`,
+    done: `${o.name} is back`,
+    keep: o.keep,
     accept: (st: State): Accepted | Refused => {
       const now = loadExercise(st.cfg.exercise).plan?.split;
       if (!now || JSON.stringify([now.id, now.weekdays]) !== seen) return changed;
-      const r = was.kept
-        ? restoreSplit(st.cfg, was.kept, st.today)
-        : chooseSplit(st.cfg, { id: was.id as SplitKey | 'own', weekdays: [...was.weekdays] }, st.today);
+      const r = switchBack(st.cfg, was, st.today, st.record);
       if (!r.ok) return changed;
-      const next = structuredClone(r.cfg);
-      next.schedule = gymSchedule(r.cfg.schedule, was.weekdays, now.weekdays);
       const before = st.cfg as Cfg & { history?: unknown };
       return {
         ok: true,
-        cfg: st.record(r.cfg, next, st.today),
+        cfg: r.cfg,
         store: st.store,
         undo: {
           cfg: {

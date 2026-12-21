@@ -5,14 +5,21 @@
 // the old split offered back when the plan ends. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { type CardioPlan, defaultCardio } from '../../src/shared/model/cardio.ts';
-import { cardioCards } from '../../src/shared/model/cardiocards.ts';
+import { cardioCards, splitBackOffer } from '../../src/shared/model/cardiocards.ts';
 import { type Accepted, emptyStore, undoAccept } from '../../src/shared/model/coach.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit, exerciseOf, legsOfPlan, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { cleanGoal, finishedFrom, type Goal } from '../../src/shared/model/goalplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
-import { goalKeyDays, gymDayOptions, placeGym, planKeyDays, startGoal } from '../../src/shared/model/gymdays.ts';
+import {
+  goalKeyDays,
+  gymDayOptions,
+  placeGym,
+  planKeyDays,
+  startGoal,
+  stopGoal,
+} from '../../src/shared/model/gymdays.ts';
 import { withHistory } from '../../src/shared/model/history.ts';
 import type { SplitKey } from '../../src/shared/model/splits.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
@@ -226,6 +233,37 @@ describe('B3: Gym days during this plan', () => {
     expect(a.cfg.workouts).toEqual(before.workouts);
     expect(a.cfg.order).toEqual(before.order);
     expect(exerciseOf(a.cfg).plan?.split).toEqual(before.split);
+  });
+  it('Stop training for this asks Back to Push, pull, legs? too: Switch back puts it back as it was, Keep leaves full body', () => {
+    const g = G(),
+      c = person('ppl3', [1, 3, 5]),
+      t0 = addD(MON, 1),
+      two = gymDayOptions(c, g, t0).find((o) => o.n === 2);
+    if (!two) throw new Error('no option');
+    const r = ok(startGoal(c, { ...defaultCardio(MON), own: true, goal: g }, two, t0)),
+      p = exerciseOf(r).plan,
+      offer = p?.cardio?.goal ? splitBackOffer(p, p.cardio.goal) : null;
+    expect(offer).toMatchObject({
+      title: 'Back to Push, pull, legs?',
+      body: 'Monday, Wednesday and Friday, as before the plan.',
+      keep: 'Keep full body',
+    });
+    const { goal: _g, ...rest } = p?.cardio ?? defaultCardio(MON),
+      stopped = { ...rest, own: true as const },
+      t = addD(MON, 30),
+      back = ok(stopGoal(r, stopped, true, t));
+    expect(exerciseOf(back).plan?.cardio?.goal).toBeUndefined();
+    expect(exerciseOf(back).plan?.split).toEqual(exerciseOf(c).plan?.split);
+    expect(back.workouts).toEqual(c.workouts);
+    expect(gymDays(back)).toEqual([1, 3, 5]);
+    const changes = (back as Cfg & { history?: { changes: { on: string }[] } }).history?.changes ?? [];
+    expect(changes.filter((x) => x.on === t)).toHaveLength(1);
+    const kept = ok(stopGoal(r, stopped, false, t));
+    expect(exerciseOf(kept).plan?.cardio?.goal).toBeUndefined();
+    expect(exerciseOf(kept).plan?.split?.id).toBe('fb2');
+    // Without a switched split there is nothing to offer.
+    const same = person('ppl3', [1, 3, 5], g);
+    expect(splitBackOffer(exerciseOf(same).plan, g)).toBeNull();
   });
   it('when the plan ends: "Back to Push, pull, legs?" first, then What next', () => {
     const g = G(),

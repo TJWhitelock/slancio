@@ -5,7 +5,7 @@
 // with an optional time or distance: runs live in Strava, so nothing is timed here. Every change applies from today,
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { dayFull, DN, dow, fmtD, fmtS, today, wkStart } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
@@ -22,7 +22,7 @@ import {
   toOwn,
   totalsBy,
 } from '../../../shared/model/cardio.ts';
-import { bigJump } from '../../../shared/model/cardiocards.ts';
+import { bigJump, splitBackOffer } from '../../../shared/model/cardiocards.ts';
 import {
   cardioCalendar,
   cardioCardsNow,
@@ -333,6 +333,14 @@ function GoalPlanPage({
     step = lighterStep(g, t),
     more = steps.find((x) => x > step),
     back = [...steps].reverse().find((x) => x < step) ?? 0,
+    // Review: stopping a plan that switched the split asks Back to Push, pull, legs? as the plan's end does.
+    offer = splitBackOffer(exercisePlan().plan, g),
+    [asking, setAsking] = useState(false),
+    askAt = useRef<HTMLHeadingElement>(null),
+    stop = (back: boolean): void => {
+      const { goal: _g, ...rest } = p;
+      A.stopGoalPlan({ ...rest, own: true, perWeek: Math.max(1, p.fixed.length) }, back);
+    },
     toStep = (n: number, msg: string): void => {
       const { lighter: _l, ...rest } = g,
         lighter = { ...(g.lighter ?? {}) };
@@ -340,6 +348,9 @@ function GoalPlanPage({
       else delete lighter[wkStart(t)];
       save({ ...p, goal: Object.keys(lighter).length ? { ...rest, lighter } : rest }, msg);
     };
+  useEffect(() => {
+    if (asking) askAt.current?.focus();
+  }, [asking]);
   return (
     <>
       <NavBar title="Cardio plan" />
@@ -463,15 +474,24 @@ function GoalPlanPage({
           <RowBtn title="Make this week lighter" onClick={() => toStep(steps[0] ?? 1, 'Lighter this week')} />
         ) : null}
         <RowBtn title="Change the plan" chevron haspopup onClick={() => openSheet({ k: 'goal' })} />
-        <RowBtn
-          title="Stop training for this"
-          bad
-          onClick={() => {
-            const { goal: _g, ...rest } = p;
-            save({ ...rest, own: true, perWeek: Math.max(1, p.fixed.length) }, 'Plan stopped: your own week');
-          }}
-        />
+        <RowBtn title="Stop training for this" bad onClick={() => (offer ? setAsking(true) : stop(false))} />
       </div>
+      {asking && offer ? (
+        <section className="card coachcard" aria-labelledby="cp-back">
+          <h3 id="cp-back" ref={askAt} tabIndex={-1}>
+            {offer.title}
+          </h3>
+          <p className="m0">{offer.body}</p>
+          <div className="btns">
+            <button type="button" className="btn tonal sm" onClick={() => stop(true)}>
+              Switch back
+            </button>
+            <button type="button" className="btn tonal sm" onClick={() => stop(false)}>
+              {offer.keep}
+            </button>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

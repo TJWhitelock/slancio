@@ -15,7 +15,12 @@ import {
   type SplitSpec,
 } from '../../../shared/model/exerciseplan.ts';
 import { setFollow as setFollowPure, type Follower } from '../../../shared/model/goals.ts';
-import { applyGymDays, type GymDaysOption, startGoal as startGoalPure } from '../../../shared/model/gymdays.ts';
+import {
+  applyGymDays,
+  type GymDaysOption,
+  startGoal as startGoalPure,
+  stopGoal as stopGoalPure,
+} from '../../../shared/model/gymdays.ts';
 import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
 import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
@@ -71,6 +76,9 @@ export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
 /** Race plans 6a, B3: a goal plan saved with the gym days picked for it (or none), in one dated change. */
 export const startGoal = (plan: CardioPlan, pick: GymDaysOption | null, t = today()): Outcome =>
   put(() => startGoalPure(cfg(), plan, pick, t), t);
+/** Review: a goal plan stopped (the cardio plan without it) and, with `back`, the split it switched from put back. */
+export const stopGoal = (plan: CardioPlan, back: boolean, t = today()): Outcome =>
+  put(() => stopGoalPure(cfg(), plan, back, t), t);
 /** Eating or classes follow training's dates, or not, from today. */
 export const setFollow = (area: Follower, on: boolean, t = today()): Outcome =>
   changeGoals((g, stored) => setFollowPure(g, area, on, t, stored), undefined, t);
