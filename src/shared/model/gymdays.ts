@@ -2,11 +2,19 @@
 // session order) are the gym days; the planner's gym blocks in the weekly schedule follow them. Every change to the
 // days comes through applyGymDays, so the legs rules, the cardio week and Today read the same days. Pure: the app
 // stores the result (app/lib/changes/exercise.ts setGymDays).
-import { type CardioSession, isHard, isKey, loadsLegs, sessionName } from './cardio.ts';
-import { clone, DN, dayFull, mins, uid } from './dates.ts';
-import { exerciseOf, EXERCISE_READ_ONLY, type PlanChange } from './exerciseplan.ts';
-import { type BuildOpts, buildSplit, legsPositions, type SplitKey } from './splits.ts';
-import { planVersion } from './exercise.ts';
+import { type CardioPlan, type CardioSession, extraSessions, isHard, isKey, loadsLegs, sessionName } from './cardio.ts';
+import { ageFrom, clone, DN, dayFull, mins, uid } from './dates.ts';
+import {
+  chooseSplit,
+  exerciseOf,
+  EXERCISE_READ_ONLY,
+  legsOfPlan,
+  type PlanChange,
+  saveCardio,
+} from './exerciseplan.ts';
+import { buildGoal, type Goal, type GoalGym, goalRuns } from './goalplan.ts';
+import { type BuildOpts, buildSplit, legsPositions, type SplitKey, SPLITS } from './splits.ts';
+import { type ExercisePlan, planVersion } from './exercise.ts';
 import { withHistory } from './history.ts';
 import type { Block, Cfg } from './types.ts';
 
@@ -483,4 +491,150 @@ export function moveFor(
     if (!j.hard && !j.soft.length && !j.adj && !j.legs.includes(clear)) return d;
   }
   return null;
+}
+
+/* ---------- Race plans 6a, B1: one set of key days ---------- */
+/** B1: a goal plan's key runs as key days: its long run, and its hard session when the plan has one, as a build week
+ *  lays them out (the same days every week; race week aside, when leg lifts are left out anyway). */
+export function goalKeyDays(g: Goal): KeyDay[] {
+  const weeks = buildGoal(g).weeks,
+    w = weeks.find((x) => x.hard) ?? weeks.find((x) => x.kind === 'build') ?? weeks[0];
+  if (!w) return [];
+  return goalRuns(g, w.monday)
+    .filter((r) => r.kind === 'long' || r.kind === 'hard')
+    .map((r) => ({ day: r.day, long: r.kind === 'long', name: r.kind === 'long' ? 'long run' : 'hard run' }));
+}
+/** B1: the key days a cardio plan makes, the one place the goal sheet, set-up and the cards read them from: a goal
+ *  plan's key runs with its other set-day sessions (rides, classes, a match), else the set-day sessions'. */
+export function planKeyDays(c: Pick<CardioPlan, 'fixed' | 'extra' | 'goal'>): KeyDay[] {
+  const xs = extraSessions(c.extra ?? []);
+  if (!c.goal) return keyDays([...c.fixed, ...xs]);
+  const mine = goalKeyDays(c.goal);
+  return [
+    ...mine,
+    ...keyDays([...c.fixed.filter((x) => x.act !== 'run'), ...xs]).filter((k) => !mine.some((m) => m.day === k.day)),
+  ];
+}
+
+/* ---------- Race plans 6a, B3: "Gym days during this plan" ---------- */
+/** About 60 and over (owner, 21 Dec): one gym day a week isn't offered. */
+export const ONE_DAY_UNDER = 60;
+export interface GymDaysOption {
+  /** 1, 2 or 3 days, or 0 for "Keep my split". */
+  n: 0 | 1 | 2 | 3;
+  /** The split the plan uses: the person's, or full body for fewer days. */
+  split: SplitKey | 'own';
+  /** In session order. */
+  days: number[];
+  /** "Thu Full" or "Mon Push · Wed Pull · Thu Legs", Monday first. */
+  meta: string;
+  /** "Fits: …", or what still breaks a rule. */
+  line: string;
+  fits: boolean;
+}
+/** The split's workouts' short words in session order, for `n` days (position i takes session i % sessions). */
+function wordsOf(plan: ExercisePlan, cfg: Cfg, k: SplitKey | 'own', n: number): string[] {
+  let names: string[] = [];
+  if (k === plan.split?.id) names = cfg.order.map((x) => cfg.workouts[x]?.name ?? '');
+  else if (k !== 'own') {
+    const s = plan.split,
+      b = buildSplit(
+        k,
+        s ? { aim: s.aim, level: s.level, place: s.place, ...(s.sport ? { sport: s.sport } : {}) } : {},
+      );
+    names = b ? b.order.map((x) => b.workouts[x]?.name ?? '') : [];
+  }
+  return Array.from({ length: n }, (_, i) => shortWord(names[i % Math.max(1, names.length)] ?? ''));
+}
+const metaOf = (days: readonly number[], words: readonly string[]): string =>
+  days
+    .map((d, i) => ({ d, w: words[i] ?? '' }))
+    .sort((a, b) => monPos(a.d) - monPos(b.d))
+    .map((x) => `${DN[x.d] ?? ''} ${x.w}`.trim())
+    .join(' · ');
+/** A split's name without its days ("Push, pull, legs"), for the line under the step. */
+export const splitWord = (k: string): string =>
+  k === 'own' ? 'Your own split' : (SPLITS[k as SplitKey]?.name ?? '').replace(/, \d days?$/, '');
+/**
+ * B3 (owner, 21 Dec, Recommended: Q1, Q2): the choices in "Gym days during this plan", none picked: 1, 2 or 3 days the
+ * app lays out round the plan's key runs (placeGym; 1 or 2 days, or 3 from a split of more, use full-body workouts),
+ * and "Keep my split", which only turns the workouts round on the days they have. 1 day isn't offered at about 60
+ * and over. Each with its days and a fits/reason line. Empty without a split.
+ */
+export function gymDayOptions(cfg: Cfg, goal: Goal, today: string): GymDaysOption[] {
+  const { plan } = exerciseOf(cfg),
+    s = plan?.split;
+  if (!plan || !s?.weekdays.length) return [];
+  const keys = planKeyDays({
+      fixed: plan.cardio?.fixed ?? [],
+      ...(plan.cardio?.extra ? { extra: plan.cardio.extra } : {}),
+      goal,
+    }),
+    afterHard = plan.cardio?.noHardBeforeLegs ?? true,
+    have = s.weekdays.length,
+    older = !!cfg.settings.born && ageFrom(cfg.settings.born, today) >= ONE_DAY_UNDER,
+    built = (): BuildOpts =>
+      ({ aim: s.aim, level: s.level, place: s.place, ...(s.sport ? { sport: s.sport } : {}) }) as BuildOpts,
+    out: GymDaysOption[] = [];
+  const option = (n: GymDaysOption['n'], k: SplitKey | 'own', start: number[], legs: boolean[], chosen: boolean) => {
+    const p = placeGym(legs, start, keys, chosen, afterHard),
+      words = wordsOf(plan, cfg, k, p.days.length),
+      line = !p.fits
+        ? (p.note ?? '')
+        : n === 0
+          ? p.changed === 'rotated'
+            ? 'Your days, turned round to fit round your runs.'
+            : 'Your days as they are: they fit round your runs.'
+          : 'Fits: no legs on or the day before a hard or long run.';
+    out.push({ n, split: k, days: p.days, meta: metaOf(p.days, words), line, fits: p.fits });
+  };
+  for (const n of [1, 2, 3] as const) {
+    if (n === 1 && older) continue;
+    if (n === have) option(n, s.id, [...s.weekdays], legsOfPlan(plan), false);
+    else {
+      const k: SplitKey = n === 1 ? 'fb1' : n === 2 ? 'fb2' : 'fb3';
+      option(n, k, [...SPLITS[k].weekdays], splitLegs(k, built(), n), false);
+    }
+  }
+  option(0, s.id, [...s.weekdays], legsOfPlan(plan), true);
+  return out;
+}
+/**
+ * B3: a goal plan started, in one dated change: the cardio plan with the goal, and when a gym-days choice was made,
+ * the gym days through applyGymDays (the split's days and the planner's gym blocks together), or the split switched
+ * for the plan (1 or 2 days, or 3 from a split of more) with its days and blocks, remembering the split before so the
+ * end card can offer it back. Nothing picked: the gym stays as it is.
+ */
+export function startGoal(
+  cfg: Cfg,
+  cardio: CardioPlan,
+  pick: GymDaysOption | null,
+  today: string,
+  newId: () => string = uid,
+): PlanChange {
+  const goal = cardio.goal;
+  if (!goal) return saveCardio(cfg, cardio, today);
+  const { plan, readOnly } = exerciseOf(cfg);
+  if (readOnly) return { ok: false, problem: EXERCISE_READ_ONLY };
+  const s = plan?.split;
+  let c = cfg,
+    gym: GoalGym | undefined;
+  if (pick && s) {
+    if (pick.split === s.id && pick.days.length === s.weekdays.length) {
+      const r = applyGymDays(c, pick.days, today, newId);
+      if (!r.ok) return r;
+      c = r.cfg;
+      gym = { n: pick.n, ...(goal.gym?.was ? { was: goal.gym.was } : {}) };
+    } else {
+      const r = chooseSplit(c, { id: pick.split, weekdays: [...pick.days] }, today);
+      if (!r.ok) return r;
+      const next = clone(r.cfg) as Cfg;
+      next.schedule = gymSchedule(r.cfg.schedule, pick.days, s.weekdays, newId);
+      c = withHistory(r.cfg, next, today);
+      // The split before the plan: the first one, when the plan is changed again.
+      gym = { n: pick.n, was: goal.gym?.was ?? { id: s.id, weekdays: [...s.weekdays] } };
+    }
+  } else if (goal.gym) gym = goal.gym;
+  const { gym: _g, ...rest } = goal;
+  return saveCardio(c, { ...cardio, goal: { ...rest, ...(gym ? { gym } : {}) } }, today);
 }

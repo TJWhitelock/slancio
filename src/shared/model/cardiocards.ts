@@ -5,7 +5,7 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName, diffD, wkStart } from './dates.ts';
-import { buildGoal, finishedFrom, fitWords, type Goal, goalHm, goalRuns, legsBefore, MIN_FROM } from './goalplan.ts';
+import { buildGoal, finishedFrom, fitWords, type Goal, goalHm, MIN_FROM } from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -29,8 +29,18 @@ import {
 } from './cardio.ts';
 import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
-import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan.ts';
-import { applyGymDays, keyDays, moveFor, shortWord, swapFor } from './gymdays.ts';
+import { cardioCalendar, cardioWeek, chooseSplit, legsDays, legsOfPlan } from './exerciseplan.ts';
+import {
+  applyGymDays,
+  goalKeyDays,
+  gymSchedule,
+  moveFor,
+  planKeyDays,
+  shortWord,
+  splitWord,
+  swapFor,
+} from './gymdays.ts';
+import type { SplitKey } from './splits.ts';
 import type { Cfg } from './types.ts';
 
 /** "Tuesday, Thursday and Saturday": days Monday first. */
@@ -123,13 +133,16 @@ function legsCard(
   cardio: CardioPlan,
   cl: Clash,
   s: CardioSession,
+  /** Race plans 6a, B2: a goal plan's key run, by its name ("long run", "hard run"). */
+  goalRun?: string,
 ): Card | null {
   const split = plan.split;
   if (!split) return null;
   const legs = legsOfPlan(plan),
     days = split.weekdays,
-    // C8: a hard Other's days are key days too, so a swap or a move never lands next to a match.
-    keys = keyDays([...cardio.fixed, ...extraSessions(cardio.extra ?? [])]),
+    // C8: a hard Other's days are key days too, so a swap or a move never lands next to a match. B1: one set of key
+    // days (a goal plan's key runs included), as the goal sheet and set-up read them.
+    keys = planKeyDays(cardio),
     legsDay = cl.other,
     clear = cl.kind === 'before-legs' ? (s.day + 1) % 7 : cl.kind === 'after-legs' ? (s.day + 6) % 7 : s.day,
     // Owner, 19 Dec: the person's "No hard session the day before legs" wins while it's on.
@@ -141,7 +154,7 @@ function legsCard(
       ...(cardio.days ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !cardio.days?.includes(d)) : []),
     ],
     to = moveFor(legs, days, keys, legsDay, clear, blocked, afterHard),
-    what = lower(sessionName(s)),
+    what = goalRun ?? lower(sessionName(s)),
     title = s.km && s.act !== 'class' ? `${distText(s.act, s.km)} ${what}` : what,
     seen = JSON.stringify([days, cardio.fixed]);
   const accept =
@@ -178,7 +191,14 @@ function legsCard(
         .map((x) => `${x.w} ${dayFull(x.d)}`)
         .join(', ')}`
     : '';
-  const moveLabel = to != null ? `Move ${dayFull(legsDay)}’s workout to ${dayFull(to)}` : '';
+  // B2 (mockup 2): in a goal plan, a legs workout moves as "Move legs to Sunday".
+  const legsWord = wordAt(days.indexOf(legsDay)),
+    moveLabel =
+      to == null
+        ? ''
+        : goalRun && legsWord === 'legs'
+          ? `Move legs to ${dayFull(to)}`
+          : `Move ${dayFull(legsDay)}’s workout to ${dayFull(to)}`;
   const level = split.level,
     t =
       cl.kind === 'after-legs'
@@ -504,6 +524,10 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
   const seen = JSON.stringify(c),
     others = c.fixed.filter((x) => x.act !== 'run');
   const doneFrom = finishedFrom(g);
+  // Race plans 6a, B3: the split the plan switched from, offered back first (accepting "What next?" ends the goal,
+  // and with it what the split was).
+  const back = doneFrom && i.today >= doneFrom ? splitBack(plan, g) : null;
+  if (back && i.store.dismissed[back.id] !== back.sig) return [back];
   if (doneFrom && i.today >= doneFrom) {
     const keep = (x: CardioPlan): CardioPlan => {
       const { goal: _g, ...rest } = x;
@@ -547,26 +571,9 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
       },
     ];
   }
-  // Heavy legs the day before the long run, the hard session or the race (#25): a note, as the split's days are yours.
-  const before = legsBefore(
-      g,
-      i.today,
-      legsDays(plan).map((l) => l.day),
-    ),
-    notes: Card[] = before.map((d) => {
-      const r = goalRuns(g, i.today).find((x) => x.day === d),
-        what = r?.kind === 'race' ? 'race' : r?.kind === 'hard' ? 'hard run' : 'long run';
-      return {
-        id: `cardio:goal:legs:${d}`,
-        kind: 'cardio',
-        title: `Legs the day before your ${what}`,
-        // Race plans 6a (A): what falls where, with no claim about the run.
-        body: `${dayFull((d + 6) % 7)} is legs and ${dayFull(d)} is your ${what}.`,
-        sig: `legs:${d}:${(d + 6) % 7}`,
-        accept: () => changed,
-        note: true,
-      };
-    });
+  // Race plans 6a, B2 (mockup 2): legs next to a key run, or on its day, is the C7 card: swap the workouts, move the
+  // legs day to a free day, or keep it, all equal. The run never moves; Undo puts back the split and the planner.
+  const notes: Card[] = g.date && g.date < i.today ? [] : goalLegsCards(i, plan, c, g);
   const runs = i.runs;
   // A race day gone by: nothing to rebuild towards (review); "What next?" follows after the easy weeks.
   if (g.date && g.date < wkStart(i.today)) return notes;
@@ -604,6 +611,74 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
       accept: acceptPlan(seen, (x) => ({ ...x, goal: next })),
     },
   ];
+}
+/** B3: "Back to Push, pull, legs?" once the plan is finished, when it switched the split (1 or 2 gym days): the old
+ *  split on its old days (the planner's gym blocks with it), or keep the one the plan used, as equal choices. */
+function splitBack(plan: ExercisePlan, g: Goal): Card | null {
+  const was = g.gym?.was,
+    cur = plan.split;
+  if (!was || !cur || cur.id === was.id) return null;
+  const seen = JSON.stringify([cur.id, cur.weekdays]),
+    name = splitWord(was.id);
+  return {
+    id: 'cardio:goal:split',
+    kind: 'cardio',
+    title: `Back to ${name}?`,
+    body: `${andDays(was.weekdays)}, as before the plan.`,
+    sig: `split:${g.date ?? ''}:${was.id}:${was.weekdays.join('')}`,
+    label: 'Switch back',
+    done: `${name} is back`,
+    keep: `Keep ${lower(splitWord(cur.id))}`,
+    accept: (st: State): Accepted | Refused => {
+      const now = loadExercise(st.cfg.exercise).plan?.split;
+      if (!now || JSON.stringify([now.id, now.weekdays]) !== seen) return changed;
+      const r = chooseSplit(st.cfg, { id: was.id as SplitKey | 'own', weekdays: [...was.weekdays] }, st.today);
+      if (!r.ok) return changed;
+      const next = structuredClone(r.cfg);
+      next.schedule = gymSchedule(r.cfg.schedule, was.weekdays, now.weekdays);
+      const before = st.cfg as Cfg & { history?: unknown };
+      return {
+        ok: true,
+        cfg: st.record(r.cfg, next, st.today),
+        store: st.store,
+        undo: {
+          cfg: {
+            exercise: structuredClone(before.exercise ?? null),
+            history: structuredClone(before.history ?? null),
+            schedule: structuredClone(before.schedule),
+            workouts: structuredClone(before.workouts),
+            order: [...before.order],
+            retired: structuredClone(before.retired),
+            settings: structuredClone(before.settings),
+          },
+          store: structuredClone(st.store),
+        },
+        touches: { cfg: true, store: false },
+      };
+    },
+  };
+}
+/** B2: a goal plan's legs clashes, one card for each key run with legs the day before it, on its day, or (with "No
+ *  hard session the day before legs" on) the day after it, through the C7 card. */
+function goalLegsCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
+  const legs = new Set(legsDays(plan).map((l) => l.day)),
+    out: Card[] = [];
+  for (const k of goalKeyDays(g)) {
+    const before = (k.day + 6) % 7,
+      after = (k.day + 1) % 7,
+      cl: Clash | null = legs.has(before)
+        ? { kind: 'after-legs', id: `g${k.day}`, day: k.day, other: before, moveTo: null, canEase: false }
+        : legs.has(k.day)
+          ? { kind: 'legs-same-day', id: `g${k.day}`, day: k.day, other: k.day, moveTo: null, canEase: false }
+          : c.noHardBeforeLegs && legs.has(after)
+            ? { kind: 'before-legs', id: `g${k.day}`, day: k.day, other: after, moveTo: null, canEase: false }
+            : null;
+    if (!cl) continue;
+    const s: CardioSession = { id: cl.id, day: k.day, act: 'run', type: k.long ? 'long' : 'tempo' },
+      card = legsCard(i, plan, c, cl, s, k.name);
+    if (card) out.push(card);
+  }
+  return out;
 }
 const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${numWord(n)} times`);
 /**
