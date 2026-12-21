@@ -30,6 +30,7 @@ import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, HomeKit, Level, Place } from './library.ts';
 import {
   type Aim,
+  type AimSport,
   buildSplit,
   legsPositions,
   liftLevel,
@@ -37,6 +38,7 @@ import {
   type SplitKey,
   SPLITS,
   splitForDays,
+  storedSport,
 } from './splits.ts';
 import type { Cfg, Exercise, Workout } from './types.ts';
 
@@ -104,6 +106,8 @@ function putWorkouts(
 export interface SplitSpec {
   id: SplitKey | 'own';
   aim?: Aim;
+  /** With the sport aim: which sport ('run' for Running). Left out: the one chosen before. */
+  sport?: AimSport;
   level?: Level;
   place?: Place;
   /** The kit wanted at the gym; a mix when left out. */
@@ -127,6 +131,8 @@ export interface SplitSpec {
 export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChange {
   return store(cfg, today, (p, next) => {
     const aim = spec.aim ?? p.split?.aim ?? 'general',
+      // "Help with a sport": as asked, else the one chosen before; only with the sport aim, Running as none.
+      sport = storedSport(aim, spec.sport ?? p.split?.sport),
       level = spec.level ?? p.split?.level ?? 'some',
       place = spec.place ?? p.split?.place ?? 'gym',
       equip = spec.equip ?? p.split?.equip,
@@ -149,6 +155,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       const age = cfg.settings.born ? ageFrom(cfg.settings.born, today) : null,
         b = buildSplit(spec.id, {
           aim,
+          ...(sport ? { sport } : {}),
           level: liftLevel(level, age),
           place,
           ...(equip && equip !== 'mix' ? { equip } : {}),
@@ -176,6 +183,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
     p.split = {
       id: spec.id,
       aim,
+      ...(sport ? { sport } : {}),
       level,
       place,
       ...(equip && equip !== 'mix' ? { equip } : {}),
@@ -242,6 +250,7 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
     const b = buildSplit(s.id, {
       aim: s.aim,
       level: s.level,
+      ...(s.sport ? { sport: s.sport } : {}),
       place: s.place,
       ...(s.equip ? { equip: s.equip } : {}),
       ...(s.lift8 ? { lift8: true } : {}),

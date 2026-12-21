@@ -90,7 +90,8 @@ describe('C8: Other, Easy or Hard', () => {
     expect(isHard({ act: 'other', type: 'tempo' })).toBe(true);
     expect(isHard({ act: 'other', type: 'easy' })).toBe(false);
     expect(isHard({ act: 'walk', type: 'tempo' })).toBe(false);
-    expect(keyDays(extraSessions([match()]))).toEqual([{ day: 0, long: false, name: 'football' }]);
+    // Help with a sport (21 Dec, Q7): legs the day after it get the soft note a long run gets.
+    expect(keyDays(extraSessions([match()]))).toEqual([{ day: 0, long: true, name: 'football' }]);
     expect(keyDays(extraSessions([match({ type: 'easy' })]))).toEqual([]);
   });
   it('a Sunday match is the week’s hard session: no intervals on top, none Saturday or Monday', () => {

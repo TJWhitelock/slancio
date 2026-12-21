@@ -253,6 +253,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     const split: SplitChoice = {
       id: a.split,
       aim: tra.aim,
+      ...(tra.sport ? { sport: tra.sport } : {}),
       level: tra.level,
       place: tra.place,
       ...(tra.equip ? { equip: tra.equip } : {}),

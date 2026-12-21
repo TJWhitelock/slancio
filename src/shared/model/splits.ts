@@ -257,6 +257,18 @@ export function legsPositions(sessions: readonly (readonly { id: string }[])[], 
 export type Role = 'main' | 'hyp' | 'acc';
 /** "run" (19 Dec, "Help my running"): general fitness reps and sets, with the runner check (runnerCheck). */
 export type Aim = 'strength' | 'muscle' | 'general' | 'run';
+/** "Help with a sport" (21 Dec): the aim stays 'run', with the sport asked after it. None stored is Running, so an
+ *  answer from "Help my running" reads as Running and builds as it always did. */
+export type AimSport = 'run' | 'cycle' | 'team' | 'racket' | 'other';
+export const AIM_SPORTS: readonly AimSport[] = ['run', 'cycle', 'team', 'racket', 'other'];
+/** A sport from anywhere: a known one, else undefined. */
+export const cleanSport = (v: unknown): AimSport | undefined =>
+  (AIM_SPORTS as readonly unknown[]).includes(v) ? (v as AimSport) : undefined;
+/** A sport as stored with an aim: only with the sport aim, and Running (the default) as none. */
+export const storedSport = (aim: unknown, v: unknown): Exclude<AimSport, 'run'> | undefined => {
+  const s = cleanSport(v);
+  return aim === 'run' && s && s !== 'run' ? s : undefined;
+};
 export interface Scheme {
   sets: number;
   lo: number;
@@ -928,6 +940,8 @@ export function inKit(
 }
 export interface BuildOpts {
   aim?: Aim;
+  /** With the sport aim: which sport (Running when left out). Only Running adds the bent-knee calf raise (Q9). */
+  sport?: AimSport;
   level?: Level;
   place?: Place;
   /** The kit wanted at the gym (a mix when left out). */
@@ -1183,7 +1197,8 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
  * straight and with a bent knee. A missing one is added as an accessory to a session that already has heavy legs (the
  * one with the fewest sets), never past 20 sets a session, and never to a session without legs. For Some and Lots,
  * the main squat and hinge lifts (one or two) take heavier sets of 5 to 8 reps: the research's "the app can offer
- * this", which choosing the aim asks for. No jumps.
+ * this", which choosing the aim asks for. No jumps. "Help with a sport" (21 Dec): the same check for every sport, the
+ * bent-knee calf raise for Running only (needsFor).
  */
 const RUN_NEEDS: readonly (readonly [string, string])[] = [
   ['squat', 'gobletsquat'],
@@ -1192,6 +1207,11 @@ const RUN_NEEDS: readonly (readonly [string, string])[] = [
   ['calf', 'calf'],
   ['calfbent', 'seatedcalf'],
 ];
+/** What the check looks for, by sport (the sport-aim research, Q1 and Q11): every sport shares Running's core of a
+ *  squat or leg press, a hinge, a one-leg lift and a calf raise; only Running adds the bent-knee calf raise (Q9). Team
+ *  and Racket sport's own accessories wait for their exercises (Q11). */
+const needsFor = (sport: AimSport | undefined): readonly (readonly [string, string])[] =>
+  !sport || sport === 'run' ? RUN_NEEDS : RUN_NEEDS.filter(([p]) => p !== 'calfbent');
 function runnerCheck(workouts: Record<string, Workout>, order: readonly string[], o: BuildOpts): void {
   const level = o.level ?? 'some',
     place = o.place ?? 'gym',
@@ -1202,7 +1222,7 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
     spare = (k: string): number =>
       ((workouts[k]?.items ?? []) as Tuned[]).reduce((n, e) => n + (e.role === 'hyp' ? Math.max(0, e.sets - 2) : 0), 0),
     legs = order.filter((k) => heavyLegs(workouts[k]?.items ?? []));
-  for (const [pattern, base] of RUN_NEEDS) {
+  for (const [pattern, base] of needsFor(o.sport)) {
     if (all().some((e) => EXERCISES[e.id]?.pattern === pattern)) continue;
     // From the home kit with no load, Some and Lots squat on one leg (section 5): a one-leg lift is the squat.
     if (place === 'home' && o.kit && pattern === 'squat' && all().some((e) => EXERCISES[e.id]?.pattern === 'single'))

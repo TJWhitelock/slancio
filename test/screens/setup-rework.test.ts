@@ -350,13 +350,13 @@ describe('C2: answers survive the app closing part-way through a step', () => {
   });
 });
 
-describe('C4: "Help my running" through set-up', () => {
+describe('C4: "Help my running" (now "Help with a sport", 21 Dec) through set-up', () => {
   beforeEach(() => fresh());
   it('is saved as the aim, comes back when Exercise is opened again, and the answer says what it sets', async () => {
     const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
-    const d = gymDraft({ place: 'gym', level: 'some', aim: 'run' });
+    const d = gymDraft({ place: 'gym', level: 'some', aim: 'run', sport: 'run' });
     expect(exercise(d, 'gym-aim')).toContain(
-      'Help my running General fitness reps, heavier sets on one or two leg lifts',
+      'Running General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
     );
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', d)).toBeNull();

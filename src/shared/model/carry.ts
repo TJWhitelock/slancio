@@ -39,6 +39,8 @@
 //   older app plans it the same; only the month figure is carried.
 // - 22: tracking macros meal by meal (`macroBy`, 18 Dec), dated: an older app logs by the day's total.
 // - 23: the "Your health" answers (`health`, 20 Dec), not dated: an older app keeps them when it saves.
+// - 24: the sport of "Help with a sport" (`sport` in the trainer's answers and the stored split, 21 Dec). The aim stays
+//   'run', which an older app reads as "Help my running"; the sport is put back where its save drops it.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -69,7 +71,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 23;
+export const FMT = 24;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -91,7 +93,8 @@ export const FMT_I = 1,
   FMT_PAUSE = 20,
   FMT_MONTH = 21,
   FMT_MACRO = 22,
-  FMT_HEALTH = 23;
+  FMT_HEALTH = 23,
+  FMT_SPORT = 24;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -170,6 +173,7 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'setup.past', since: FMT_FU },
   { k: 'setup.flow', since: FMT_FLOW },
   { k: 'habit.when', since: FMT_WHEN },
+  { k: 'trainer.sport', since: FMT_SPORT },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -359,6 +363,25 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
             : c;
         }),
       };
+    }
+  }
+  // The sport (format 24): the answers, and the split in use, saved again with the sport aim but without it keep the
+  // stored one; the same split for the split (same id and start). Another aim or another split was that app's choice.
+  if (keys.includes('trainer.sport')) {
+    const keepSport = (o: unknown, was: unknown, same: (a: Obj, b: Obj) => boolean): unknown =>
+      isObj(o) &&
+      isObj(was) &&
+      o.aim === 'run' &&
+      was.aim === 'run' &&
+      !Object.hasOwn(o, 'sport') &&
+      typeof was.sport === 'string' &&
+      same(o, was)
+        ? { ...o, sport: was.sport }
+        : o;
+    if (isObj(out.trainer)) out.trainer = keepSport(out.trainer, stored.trainer, () => true);
+    if (isObj(out.exercise) && isObj(stored.exercise)) {
+      const split = keepSport(out.exercise.split, stored.exercise.split, (a, b) => a.id === b.id && a.from === b.from);
+      if (split !== out.exercise.split) out.exercise = { ...out.exercise, split };
     }
   }
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {

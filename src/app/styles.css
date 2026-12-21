@@ -1552,6 +1552,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* One choice on a page (OptionList): rows that are pressed or not, the pick ticked. */
 .optlist .row[aria-pressed="true"] .what{font-weight:600}
 .flowstep .f{display:flex;flex-direction:column;gap:6px}
+/* "Add your match or training days" (sport aim, mockup 3): under the list, its words from the left when they wrap. */
+.flowstep .f > .btn.text.self-start{text-align:left}
 .flowstep .flab{font-size:var(--t-sub);color:var(--ink2)}
 /* Set-up as grouped rows (owner, 17 Dec, the recommended mockup): questions that belong together on one surface split
    by hairlines, as Settings. A picker is a row with its answer on the right; a number is a row with its box on the right;

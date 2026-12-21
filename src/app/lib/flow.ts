@@ -13,6 +13,8 @@ import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
 import { cleanKit, type Equip, type HomeKit, OLD_HOME_KIT } from '../../shared/model/library.ts';
 import {
+  AIM_SPORTS,
+  type AimSport,
   liftLevel,
   SPLIT_KEYS,
   splitForDays,
@@ -480,6 +482,8 @@ export interface ExDraft {
   level: Answers['level'] | null;
   /** What the person wants from lifting (16 Dec: asked in set-up, as Train asks it): it sets reps and weekly sets. */
   aim?: Answers['aim'] | null;
+  /** "Which sport?" (21 Dec), asked on the aim's page under "Help with a sport": null until picked. */
+  sport?: AimSport | null;
   /** The kit wanted at the gym (owner, 18 Dec 23:08). Asked with nothing picked (onboarding redesign, 20 Dec: no
    *  longer a mix until picked). */
   equip?: Equip | null;
@@ -693,6 +697,7 @@ const gymPart = (d: ExDraft) => [
   d.place,
   d.level,
   d.aim,
+  d.aim === 'run' ? (d.sport ?? null) : null,
   d.equip ?? 'mix',
   d.place === 'home' ? (d.kit ?? null) : null,
   d.split,
@@ -722,6 +727,8 @@ function savedDraft(k: SetupArea): AnyDraft {
             place: tr?.place ?? 'gym',
             level: tr?.level ?? 'some',
             aim: tr?.aim ?? 'general',
+            // An answer from "Help my running" has no sport: Running.
+            sport: tr?.aim === 'run' ? (tr.sport ?? 'run') : null,
             equip: tr?.equip ?? 'mix',
             // Home-kit plan: the kit the plan was built from; a home plan from before reads as dumbbells and a bench
             // (owner's answer 9).
@@ -863,6 +870,12 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       place: oneOf(o.place, ['gym', 'home'] as const),
       level: oneOf(o.level, ['new', 'back', 'some', 'experienced'] as const),
       aim: oneOf(o.aim, ['strength', 'muscle', 'general', 'run'] as const),
+      // A draft from before the sport was asked, with "Help my running": Running.
+      ...(o.aim === 'run' && o.sport === undefined
+        ? { sport: 'run' as const }
+        : o.sport === undefined
+          ? {}
+          : { sport: oneOf(o.sport, AIM_SPORTS) }),
       equip: oneOf(o.equip, ['mix', 'free', 'machine'] as const),
       kit: cleanKit(o.kit) ?? null,
       dbMax: typeof o.dbMax === 'number' && o.dbMax >= 1 && o.dbMax <= 100 ? Math.round(o.dbMax * 2) / 2 : null,
@@ -1035,6 +1048,7 @@ export const trainerOf = (d: ExDraft): Answers =>
     days: d.lifts ?? 3,
     level: d.level ?? 'some',
     ...(d.aim ? { aim: d.aim } : {}),
+    sport: d.aim === 'run' && d.sport ? d.sport : undefined,
     ...(d.equip && d.equip !== 'mix' ? { equip: d.equip } : { equip: undefined }),
     place: d.place === 'home' ? 'home' : 'gym',
     kit: d.place === 'home' && d.kit ? d.kit : undefined,
@@ -1105,6 +1119,7 @@ export function gymGaps(page: GymPage, d: ExDraft, planner = areaOn('planner')):
   if (page === 'gym-level' && (!d.level || !levelsOffered().includes(d.level)))
     add('level', 'Experience', 'Choose your experience');
   if (page === 'gym-aim' && !d.aim) add('aim', 'Aim', 'Choose what you want from training');
+  if (page === 'gym-aim' && d.aim === 'run' && !d.sport) add('sport', 'Which sport?', 'Choose your sport');
   if (page === 'gym-lifts' && !d.lifts) add('lifts', 'Workouts a week', 'Choose how many workouts a week');
   const splitOk = !!d.split && (d.split === 'own' || splitChoices(d).includes(d.split));
   if (page === 'gym-split' && !splitOk) add('split', 'Your workouts', 'Choose a split or build your own');
@@ -1199,7 +1214,13 @@ function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
   const tr = trainerOf(d);
   return splitLegs(
     k,
-    { aim: tr.aim, level: liftLevel(tr.level, ageNow()), place: tr.place, ...(tr.equip ? { equip: tr.equip } : {}) },
+    {
+      aim: tr.aim,
+      ...(tr.sport ? { sport: tr.sport } : {}),
+      level: liftLevel(tr.level, ageNow()),
+      place: tr.place,
+      ...(tr.equip ? { equip: tr.equip } : {}),
+    },
     n,
     own,
   );
@@ -1778,6 +1799,7 @@ function saveExercise(d: ExDraft): Outcome {
   // Exercise (the own-split editor always starts from a ready-made split).
   const own = fromSplit(split, {
     aim: tr.aim,
+    ...(tr.sport ? { sport: tr.sport } : {}),
     level: tr.level,
     place: tr.place,
     ...(tr.equip ? { equip: tr.equip } : {}),

@@ -421,6 +421,7 @@ export function SessionEditor({
   run,
   light = false,
   day: startDay,
+  act: startAct,
 }: {
   start?: CardioSession;
   /** C8: a walk or an Other to change. */
@@ -441,11 +442,13 @@ export function SessionEditor({
   light?: boolean;
   /** A new session's day, when it was added from a day (set-up's week). */
   day?: number;
+  /** A new session's activity, picked to start with ("Add your match or training days": Something else). */
+  act?: Activity;
 }): ReactNode {
   const cur = start,
     [ans, setAns] = useState<RunAnswer | null>(run?.ans ?? null),
     [rf, setRf] = useState<RunFor | null>(null),
-    [act, setAct] = useState<Activity | null>(cur?.act ?? startExtra?.act ?? null),
+    [act, setAct] = useState<Activity | null>(cur?.act ?? startExtra?.act ?? startAct ?? null),
     // C8: a walk's or an Other's days (several, or every day), name, Easy or Hard, and minutes.
     [xdays, setXdays] = useState<number[]>(startExtra?.days ?? []),
     [xname, setXname] = useState(startExtra?.name ?? ''),

@@ -21,6 +21,7 @@ import {
   type Place,
 } from './library.ts';
 import {
+  type AimSport,
   type BuildOpts,
   type BuiltSplit,
   buildSplit,
@@ -33,6 +34,7 @@ import {
   type SplitKey,
   splitsForDays,
   splitForDays,
+  storedSport,
   weeklySets,
   worksOf,
 } from './splits.ts';
@@ -49,6 +51,9 @@ export interface Answers {
   length: Length;
   level: Level;
   aim: Aim;
+  /** "Help with a sport" (21 Dec): which sport, with the sport aim only; left out for Running (an answer from "Help my
+   *  running" reads as Running). */
+  sport?: Exclude<AimSport, 'run'>;
   place: Place;
   /** The kit wanted at the gym (owner, 18 Dec 23:08): free weights, machines, or a mix (the default). */
   equip?: Equip;
@@ -167,6 +172,7 @@ export function cleanAnswers(raw: unknown): Answers {
     length: r.length === 30 || r.length === 60 ? r.length : 45,
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : DEFAULTS.aim,
+    ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
     ...(cleanKit(r.kit) ? { kit: cleanKit(r.kit) as HomeKit[] } : {}),
@@ -381,6 +387,30 @@ function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSpli
 }
 
 /** The kit choices, in the order shown (owner, 18 Dec 23:08). */
+/** "Which sport?" (21 Dec; the sport-aim research 8.5 and its fact-check's wording): each answer says what it sets. */
+export const SPORT_CHOICES: readonly { v: AimSport; l: string; meta: string }[] = [
+  {
+    v: 'run',
+    l: 'Running',
+    meta: 'General fitness reps, heavier sets on one or two leg lifts, two kinds of calf raise',
+  },
+  { v: 'cycle', l: 'Cycling', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
+  {
+    v: 'team',
+    l: 'Team sport',
+    meta: 'General fitness reps, heavier sets on one or two leg lifts, plus hamstring, inner-thigh and side-to-side work',
+  },
+  {
+    v: 'racket',
+    l: 'Racket sport',
+    meta: 'General fitness reps, heavier sets on one or two leg lifts, plus shoulder, trunk and side-to-side work',
+  },
+  {
+    v: 'other',
+    l: 'Something else',
+    meta: 'General fitness reps, heavier sets on one or two leg lifts. Not tailored to one sport.',
+  },
+];
 export const EQUIPS: readonly { v: Equip; l: string }[] = [
   { v: 'free', l: 'Free weights' },
   { v: 'machine', l: 'Machines' },
@@ -507,6 +537,7 @@ export function choose(
 /** The builder's options from the answers. */
 const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
   aim: a.aim,
+  ...(a.aim === 'run' && a.sport ? { sport: a.sport } : {}),
   level: a.level,
   place: a.place,
   ...(a.equip ? { equip: a.equip } : {}),

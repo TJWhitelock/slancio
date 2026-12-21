@@ -177,7 +177,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(23);
+    expect(saveFmt({ fmt: FMT })).toBe(24);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -231,6 +231,7 @@ describe('format numbers (carry.ts)', () => {
       'setup.past',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     expect(unknownTo('cfg', 4)).toEqual([
       'studyPlans',
@@ -258,6 +259,7 @@ describe('format numbers (carry.ts)', () => {
       'setup.past',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     expect(unknownTo('cfg', 5)).toEqual([
       'diet',
@@ -282,6 +284,7 @@ describe('format numbers (carry.ts)', () => {
       'setup.past',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     // Phase L2: a save from the L4–L6 build can't know the name or the set-up state.
     expect(unknownTo('cfg', 6)).toEqual([
@@ -304,6 +307,7 @@ describe('format numbers (carry.ts)', () => {
       'setup.past',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     // Phase L3: one from the L2 build can't know the work hours, or set-up's food (screens r1 S2).
     expect(unknownTo('cfg', 7)).toEqual([
@@ -324,6 +328,7 @@ describe('format numbers (carry.ts)', () => {
       'setup.past',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     // The first run's follow-ups: one from the L3 build doesn't date the set-up.
     expect(unknownTo('cfg', 8)).toEqual([
@@ -342,6 +347,7 @@ describe('format numbers (carry.ts)', () => {
       'setup.past',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     // The last name (15 Dec): its own format, as a format 9 build may be on staging.
     expect(unknownTo('cfg', 9)).toEqual([
@@ -359,6 +365,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     // Format 11: your own colour (15 Dec).
     expect(unknownTo('cfg', 10)).toEqual([
@@ -375,6 +382,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     // Format 12: sex, from About you (15 Dec).
     expect(unknownTo('cfg', 11)).toEqual([
@@ -390,6 +398,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     expect(unknownTo('cfg', 12)).toEqual([
       'festive',
@@ -403,6 +412,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     expect(unknownTo('cfg', 13)).toEqual([
       'units',
@@ -415,6 +425,7 @@ describe('format numbers (carry.ts)', () => {
       'health',
       'setup.flow',
       'habit.when',
+      'trainer.sport',
     ]);
     expect(unknownTo('cfg', 14)).toEqual([
       'units',
@@ -426,6 +437,7 @@ describe('format numbers (carry.ts)', () => {
       'macroBy',
       'health',
       'habit.when',
+      'trainer.sport',
     ]);
     // Format 16: Settings → Units (16 Dec).
     expect(unknownTo('cfg', 15)).toEqual([
@@ -437,6 +449,7 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'trainer.sport',
     ]);
     // Format 17: the calorie calculator's kept answers (17 Dec).
     expect(unknownTo('cfg', 16)).toEqual([
@@ -447,19 +460,37 @@ describe('format numbers (carry.ts)', () => {
       'studyMonth',
       'macroBy',
       'health',
+      'trainer.sport',
     ]);
     // Format 18: the month and year of birth (17 Dec).
-    expect(unknownTo('cfg', 17)).toEqual(['born', 'hideNumbers', 'pausedPlans', 'studyMonth', 'macroBy', 'health']);
+    expect(unknownTo('cfg', 17)).toEqual([
+      'born',
+      'hideNumbers',
+      'pausedPlans',
+      'studyMonth',
+      'macroBy',
+      'health',
+      'trainer.sport',
+    ]);
     // Format 19: Hide numbers (17 Dec).
-    expect(unknownTo('cfg', 18)).toEqual(['hideNumbers', 'pausedPlans', 'studyMonth', 'macroBy', 'health']);
+    expect(unknownTo('cfg', 18)).toEqual([
+      'hideNumbers',
+      'pausedPlans',
+      'studyMonth',
+      'macroBy',
+      'health',
+      'trainer.sport',
+    ]);
     // Format 20: paused study plans (17 Dec).
-    expect(unknownTo('cfg', 19)).toEqual(['pausedPlans', 'studyMonth', 'macroBy', 'health']);
-    expect(unknownTo('cfg', 20)).toEqual(['studyMonth', 'macroBy', 'health']);
-    expect(unknownTo('cfg', 21)).toEqual(['macroBy', 'health']);
+    expect(unknownTo('cfg', 19)).toEqual(['pausedPlans', 'studyMonth', 'macroBy', 'health', 'trainer.sport']);
+    expect(unknownTo('cfg', 20)).toEqual(['studyMonth', 'macroBy', 'health', 'trainer.sport']);
+    expect(unknownTo('cfg', 21)).toEqual(['macroBy', 'health', 'trainer.sport']);
     // Format 22: tracking macros meal by meal (18 Dec).
-    expect(unknownTo('cfg', 22)).toEqual(['health']);
+    expect(unknownTo('cfg', 22)).toEqual(['health', 'trainer.sport']);
     // Format 23: the "Your health" answers (20 Dec).
-    expect(unknownTo('cfg', 23)).toEqual([]);
+    expect(unknownTo('cfg', 23)).toEqual(['trainer.sport']);
+    // Format 24: the sport of "Help with a sport" (21 Dec).
+    expect(unknownTo('cfg', 24)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -513,7 +544,8 @@ describe('format numbers (carry.ts)', () => {
     expect(needsStored('cfg', 20)).toBe(true);
     expect(needsStored('cfg', 21)).toBe(true);
     expect(needsStored('cfg', 22)).toBe(true);
-    expect(needsStored('cfg', 23)).toBe(false);
+    expect(needsStored('cfg', 23)).toBe(true);
+    expect(needsStored('cfg', 24)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

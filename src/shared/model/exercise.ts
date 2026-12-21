@@ -8,12 +8,14 @@ import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
 import { cleanKit, type Equip, type HomeKit, type Level, type Place } from './library.ts';
-import { type Aim, type SplitKey, SPLIT_KEYS, V2_SPLITS } from './splits.ts';
+import { type Aim, type AimSport, type SplitKey, SPLIT_KEYS, storedSport, V2_SPLITS } from './splits.ts';
 
 export interface SplitChoice {
   /** A prebuilt split, or "own" for the person's own (kept in `own`). */
   id: SplitKey | 'own';
   aim: Aim;
+  /** "Help with a sport": which sport, with the sport aim only; left out for Running (splits.ts storedSport). */
+  sport?: Exclude<AimSport, 'run'>;
   level: Level;
   place: Place;
   /** The kit wanted at the gym (a mix when left out). */
@@ -60,6 +62,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
   return {
     id,
     aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : 'general',
+    ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),

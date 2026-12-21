@@ -246,6 +246,8 @@ export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today()
     {
       id,
       aim: a.aim,
+      // "Help with a sport": the sport as answered (Running when none).
+      sport: a.sport ?? 'run',
       level: a.level,
       place: a.place,
       equip: a.equip ?? 'mix',

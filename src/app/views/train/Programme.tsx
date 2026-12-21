@@ -18,6 +18,10 @@ import { NumRow } from '../settings/targets.tsx';
 import { programmeValue } from './Split.tsx';
 import { Rules } from './Home.tsx';
 
+/** The sport aim's one help line (the sport-aim fact-check's softened wording). */
+export const IN_SEASON =
+  'During a season, one gym session a week is often enough to hold on to the strength you’ve built, as long as the weights stay heavy.';
+
 export function ProgrammePage(): ReactNode {
   const c = cfg(),
     { plan, readOnly } = exercisePlan(),
@@ -86,6 +90,8 @@ export function ProgrammePage(): ReactNode {
           {/* Without a split, the workouts a week are set here (a split sets its own). */}
           {s || readOnly ? null : <NumRow k="lifts" />}
         </div>
+        {/* "Help with a sport" (21 Dec, Q8, mockup 6): one line, the fact-checked wording; no season switch. */}
+        {s?.aim === 'run' ? <small>{IN_SEASON}</small> : null}
       </section>
       {s && !readOnly ? (
         <section className="sgroup" aria-labelledby="pg-easy">

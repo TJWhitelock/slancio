@@ -88,7 +88,12 @@ const PAGES: Registry = {
     // The home kit (home-kit plan, 20 Dec): pick all that apply, then Next.
     gym('gym-kit', 'What do you have at home?', 'form', (d, x) => gymOn(d, x) && d.place === 'home'),
     gym('gym-level', 'How much lifting have you done?'),
-    gym('gym-aim', 'What’s your aim?'),
+    // "Help with a sport" (21 Dec, mockups 1 and 3): "Which sport?" opens on the same page; Team and Racket sport stay
+    // for their "Add your match or training days" link.
+    {
+      ...gym('gym-aim', 'What’s your aim?'),
+      follow: (d) => d.aim === 'run' && (!d.sport || d.sport === 'team' || d.sport === 'racket'),
+    },
     gym('gym-lifts', 'How many workouts a week?'),
     gym('gym-split', 'Your workouts'),
     gym('gym-days', (_, x) => (x.planner ? 'Which days, and what time?' : 'Which days?'), 'form'),
