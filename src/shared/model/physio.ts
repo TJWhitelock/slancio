@@ -163,3 +163,50 @@ export function doseLine(x: PhysioItem): string {
 }
 /** The list row's line: "3 × 30 s each side · twice a day". */
 export const rowLine = (x: PhysioItem): string => `${doseLine(x)} · ${oftenWords(x.often)}`;
+
+/* ----- the timer for a hold (mockup 3) ----- */
+/** The get-ready count before each hold. */
+export const READY = 3;
+/** One set (on one side): its hold, and for reps with a hold, how many reps are each held. */
+export interface HoldStep {
+  set: number;
+  side?: 'left' | 'right';
+  reps?: number;
+  secs: number;
+}
+/** Where the timer is: the step, the rep in it, getting ready or holding (or the end), the seconds left, paused, and
+ *  how many holds have ended (each gives a cue, when the player's switches are on). */
+export interface HoldState {
+  i: number;
+  r: number;
+  phase: 'ready' | 'hold' | 'end';
+  left: number;
+  paused: boolean;
+  cued: number;
+}
+/** Each set in turn, left then right for an entry done on each side. */
+export function holdSteps(x: PhysioItem): HoldStep[] {
+  const secs = x.hold ?? 0,
+    out: HoldStep[] = [];
+  for (let set = 1; set <= x.sets; set++)
+    for (const side of x.side ? (['left', 'right'] as const) : [undefined]) {
+      const st: HoldStep = { set, secs };
+      if (side) st.side = side;
+      if (x.u === 'both') st.reps = x.reps ?? 1;
+      out.push(st);
+    }
+  return out;
+}
+export const holdStart = (): HoldState => ({ i: 0, r: 0, phase: 'ready', left: READY, paused: false, cued: 0 });
+/** One second on. Paused or at the end, nothing moves. */
+export function stepHold(s: HoldState, steps: readonly HoldStep[]): HoldState {
+  if (s.paused || s.phase === 'end') return s;
+  if (s.left > 1) return { ...s, left: s.left - 1 };
+  const st = steps[s.i];
+  if (!st) return { ...s, phase: 'end', left: 0 };
+  if (s.phase === 'ready') return { ...s, phase: 'hold', left: st.secs };
+  const cued = s.cued + 1;
+  if (st.reps && s.r + 1 < st.reps) return { ...s, r: s.r + 1, phase: 'ready', left: READY, cued };
+  if (s.i + 1 < steps.length) return { ...s, i: s.i + 1, r: 0, phase: 'ready', left: READY, cued };
+  return { ...s, phase: 'end', left: 0, cued };
+}

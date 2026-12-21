@@ -3,10 +3,15 @@
 // demo, or a typed name; reps, seconds or both; each side; times a day, days a week or with gym sessions; kit; a note;
 // the read-back sentence above Save), and the timer for a hold. An entry is held exactly as given: nothing here offers
 // to change it, and nothing is said about why or what it does.
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { demoFor } from '../../../shared/content/demos.ts';
 import { EXERCISES, LIBRARY_IDS } from '../../../shared/model/library.ts';
 import {
+  type HoldState,
+  type HoldStep,
+  holdStart,
+  holdSteps,
+  stepHold,
   type PhysioItem,
   type PxOften,
   type PxUnit,
@@ -24,10 +29,13 @@ import { formItem, type PxForm } from '../../lib/changes/physio.ts';
 import { cfg } from '../../lib/docs.ts';
 import { type HabitFill, openSheet } from '../../lib/ui.ts';
 import { ChoiceField } from '../pickers.tsx';
-import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { Check, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { Moving } from './demo.tsx';
 import { SheetPage, Step } from './frame.tsx';
 import { Gone } from './parts.tsx';
+import { useEverySecond } from '../useEverySecond.ts';
+import { buzzNow, canBuzz, soundOn, tone } from '../../lib/cues.ts';
+import { holdScreen } from '../../lib/wake.ts';
 
 const entry = (id: string): PhysioItem | undefined => physioOf(cfg()).find((x) => x.id === id);
 
@@ -237,13 +245,165 @@ export function PhysioEditSheet({ id }: { id: string | null }): ReactNode {
   );
 }
 
-/** The timer for a hold (built in the next change). */
-export function PhysioHoldSheet({ id }: { id: string }): ReactNode {
-  const it = entry(id);
-  if (!it) return <Gone />;
+const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const sideWord = (x?: 'left' | 'right'): string => (x === 'left' ? 'Left side' : x === 'right' ? 'Right side' : '');
+/** The ring: full while getting ready, then what is left of the hold. */
+function Ring({ part, children }: { part: number; children: ReactNode }): ReactNode {
+  const R = 44,
+    C = 2 * Math.PI * R;
   return (
-    <SheetPage title={it.n} done>
-      {null}
+    <div className="pxring">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle className="bg" cx="50" cy="50" r={R} />
+        <circle
+          className="fg"
+          cx="50"
+          cy="50"
+          r={R}
+          strokeDasharray={C.toFixed(2)}
+          strokeDashoffset={(C * (1 - Math.max(0, Math.min(1, part)))).toFixed(2)}
+        />
+      </svg>
+      <div className="mid">{children}</div>
+    </div>
+  );
+}
+function CueSwitch({ l, on, set }: { l: string; on: boolean; set: (v: boolean) => void }): ReactNode {
+  return (
+    <button type="button" className="row rowb" role="switch" aria-checked={on} onClick={() => set(!on)}>
+      <span className="lbl">
+        <span className="what">{l}</span>
+      </span>
+      <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
+    </button>
+  );
+}
+/** What the timer shows (mockup 3): the side in words, the ring, Pause or Carry on, each set and side, the switches. */
+export function HoldView(p: {
+  it: PhysioItem;
+  st: HoldState;
+  sound: boolean;
+  vib: boolean;
+  setSound: (v: boolean) => void;
+  setVib: (v: boolean) => void;
+  flip: () => void;
+}): ReactNode {
+  const { it, st } = p,
+    steps = holdSteps(it),
+    cur = steps[st.i],
+    end = st.phase === 'end',
+    head = end ? '' : [sideWord(cur?.side), cur?.reps ? `Rep ${st.r + 1} of ${cur.reps}` : ''].filter(Boolean),
+    each = it.side ? ' each side' : '',
+    sub =
+      it.u === 'both'
+        ? `${it.sets} ${it.sets === 1 ? 'set' : 'sets'} · ${it.reps ?? 0}${each} · ${it.hold ?? 0} s hold`
+        : `${it.sets} ${it.sets === 1 ? 'set' : 'sets'} · ${it.hold ?? 0} s${each}`,
+    curSet = cur?.set ?? 0,
+    // A set's line: what it holds, "logged" once held.
+    held = (x: HoldStep): string => (x.reps ? `${x.reps} × ${x.secs} s` : `${x.secs} s`);
+  return (
+    <>
+      <p className="m0 hsub">{sub}</p>
+      <section className="pxhold" aria-label="Timer">
+        {/* One announcement a step: the side and rep, never each second. */}
+        <p className="pxwho" aria-live="polite">
+          {end ? 'Logged' : (head as string[]).join(' · ')}
+        </p>
+        <Ring part={end ? 1 : st.phase === 'ready' ? 1 : st.left / (cur?.secs || 1)}>
+          {end ? (
+            <span className="big pxdone">
+              <Check />
+            </span>
+          ) : st.phase === 'ready' ? (
+            <>
+              <span className="big num">{st.left}</span>
+              <span className="of">{st.paused ? 'Paused' : 'Get ready'}</span>
+            </>
+          ) : (
+            <>
+              <span className="big num">{mmss(st.left)}</span>
+              <span className="of">{st.paused ? 'Paused' : `of ${mmss(cur?.secs ?? 0)}`}</span>
+            </>
+          )}
+        </Ring>
+        {end ? null : (
+          <button type="button" className={st.paused ? 'btn' : 'btn tonal'} onClick={p.flip}>
+            {st.paused ? 'Carry on' : 'Pause'}
+          </button>
+        )}
+        <div className="list pxsteps">
+          {[...new Set(steps.map((x) => x.set))].map((set) => {
+            const of = steps.map((x, i) => ({ x, i })).filter((y) => y.x.set === set);
+            // The set under way is shown side by side; the others as one line.
+            if (set === curSet && !end && of.length > 1)
+              return of.map(({ x, i }) => (
+                <div key={`${set}-${x.side}`} className="row">
+                  <span className="lbl">
+                    <span className="what">{`Set ${set} · ${sideWord(x.side)}`}</span>
+                  </span>
+                  <span className={`val num${i < st.i ? ' ok' : ''}`}>{i < st.i ? `${held(x)} logged` : held(x)}</span>
+                </div>
+              ));
+            const done = end || (of[of.length - 1]?.i ?? 0) < st.i,
+              first = of[0]?.x;
+            return (
+              <div key={set} className="row">
+                <span className="lbl">
+                  <span className="what">{`Set ${set}`}</span>
+                </span>
+                <span className={`val num${done ? ' ok' : ''}`}>
+                  {done ? 'Logged' : it.side ? 'Both sides' : first ? held(first) : ''}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <div className="list group">
+        <CueSwitch l="Sound" on={p.sound} set={p.setSound} />
+        {canBuzz() ? <CueSwitch l="Vibration" on={p.vib} set={p.setVib} /> : null}
+      </div>
+    </>
+  );
+}
+
+/** The timer for a hold (mockup 3), from an entry's sheet or workout mode: finishing ticks one go for today. */
+export function PhysioHoldSheet({ id }: { id: string }): ReactNode {
+  const it = entry(id),
+    steps = useMemo(() => (it ? holdSteps(it) : []), [it]),
+    [st, setSt] = useState<HoldState>(holdStart),
+    // Off until switched on, every time (as the meditation timer): nothing is assumed about the phone.
+    [sound, setSound] = useState<AudioContext | null>(null),
+    [vib, setVib] = useState(false),
+    logged = useRef(false),
+    cuedAt = useRef(0);
+  useEffect(() => holdScreen(), []);
+  useEverySecond(!!it && st.phase !== 'end' && !st.paused, () => setSt((s) => stepHold(s, steps)));
+  // A hold has ended (the side change, the next rep, the end): the cue, when switched on.
+  useEffect(() => {
+    if (st.cued <= cuedAt.current) return;
+    cuedAt.current = st.cued;
+    if (sound) tone(sound);
+    if (vib) buzzNow(st.phase === 'end' ? [80, 80, 80] : 80);
+  }, [st.cued, st.phase, sound, vib]);
+  useEffect(() => {
+    if (st.phase !== 'end' || logged.current || !it) return;
+    logged.current = true;
+    A.physioGo(it.id);
+  }, [st.phase, it]);
+  useEffect(() => () => void sound?.close().catch(() => undefined), [sound]);
+  if (!it || !timed(it)) return <Gone />;
+  return (
+    <SheetPage title={it.n} done size="full">
+      <HoldView
+        it={it}
+        st={st}
+        sound={!!sound}
+        vib={vib}
+        setSound={(v) => setSound(v ? soundOn() : null)}
+        setVib={setVib}
+        flip={() => setSt((s) => ({ ...s, paused: !s.paused }))}
+      />
     </SheetPage>
   );
 }
