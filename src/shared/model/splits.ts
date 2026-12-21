@@ -857,8 +857,13 @@ export function atHome(id: string, kit: readonly HomeKit[], o: HomeOpts): string
   // Trunk at Lots: the hollow hold for the plank (section 5's trunk starts).
   if (id === 'plank' && bandOf(o.level, o.older) === 'lots' && ok('hollow')) return 'hollow';
   const lad = ladderOf(id);
-  if (lad && allowedAt(id, kit)) return rungFor(lad, kit, o) ?? (ok(id) ? id : null);
-  if (ok(id)) return id;
+  if (lad && allowedAt(id, kit)) {
+    const r = rungFor(lad, kit, o);
+    if (r) return r;
+    // A ladder the level uses, all taken: the lift itself. One it doesn't use (bar work at 65 and over): the rest of
+    // the home order, else the stand-in.
+    if (STARTS[lad]?.[bandOf(o.level, o.older)]?.length) return ok(id) ? id : null;
+  } else if (ok(id)) return id;
   if (o.home && ok(o.home)) return o.home;
   // Its usual home version (dumbbells and a bench, as before the kit), when the kit has it.
   if (e.home && ok(e.home)) return e.home;
@@ -933,7 +938,7 @@ export interface BuildOpts {
   lift8?: boolean;
 }
 /** Long whole-body holds, swapped under lift8 (the BHF's advice against them where pressure isn't controlled). */
-const LONG_HOLDS = new Set(['plank', 'sideplank']);
+const LONG_HOLDS = new Set(['plank', 'sideplank', 'hollow']);
 /** The cool-down's minutes under lift8. */
 export const COOL_MINS = 10;
 /** A session's workout: library names and weight steps, sets, reps and rest from each exercise's job. */

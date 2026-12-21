@@ -10,7 +10,7 @@ import { hardLines } from '../../src/app/lib/cardiowords.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { applyGates, gatesDue, gatesOf, previewOf } from '../../src/app/lib/health.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
-import { buildSplit, SPLIT_KEYS } from '../../src/shared/model/splits.ts';
+import { buildSplit, perSide, SPLIT_KEYS, sessionMins } from '../../src/shared/model/splits.ts';
 import { recommend } from '../../src/shared/model/trainer.ts';
 import * as W from '../../src/app/lib/healthwords.ts';
 import { cleanHealth, type Health } from '../../src/shared/model/healthanswers.ts';
@@ -60,7 +60,7 @@ describe('Q9: the Asthma tick', () => {
 });
 
 describe('Q5: the gym under the Easy gate (question 3 or 4 Yes)', () => {
-  const HOLDS = ['plank', 'sideplank'];
+  const HOLDS = ['plank', 'sideplank', 'hollow'];
   it('is question 3 or 4 Yes; pregnancy alone keeps the cardio rule only', () => {
     expect(g({ cond: true }).lift8).toBe(true);
     expect(g({ meds: true }).lift8).toBe(true);
@@ -78,16 +78,24 @@ describe('Q5: the gym under the Easy gate (question 3 or 4 Yes)', () => {
     for (const k of SPLIT_KEYS)
       for (const aim of ['strength', 'muscle', 'general', 'run'] as const)
         for (const level of ['new', 'back', 'some', 'experienced'] as const)
-          for (const place of ['gym', 'home'] as const) {
-            const b = buildSplit(k, { aim, level, place, lift8: true }),
-              plain = buildSplit(k, { aim, level, place });
+          for (const [place, kit] of [
+            ['gym', undefined],
+            ['home', undefined],
+            ['home', []],
+          ] as const) {
+            const b = buildSplit(k, { aim, level, place, lift8: true, ...(kit ? { kit } : {}) }),
+              plain = buildSplit(k, { aim, level, place, ...(kit ? { kit } : {}) });
             for (const key of b?.order ?? []) {
               const w = b?.workouts[key],
                 items = w?.items ?? [];
               for (const e of items.filter((x) => x.u !== 'sec'))
                 expect([k, aim, e.id, e.lo >= 8]).toEqual([k, aim, e.id, true]);
               expect(items.filter((e) => HOLDS.includes(e.id)).map((e) => e.id)).toEqual([]);
-              expect(w?.mins).toBe((plain?.workouts[key]?.mins ?? 0) + 10);
+              // The cool-down on top of the session's sets (a set a side counted longer from the home kit).
+              const sets = items.reduce((n, e) => n + e.sets, 0),
+                side = kit ? items.reduce((n, e) => n + (perSide(e.n) ? e.sets : 0), 0) : 0;
+              expect(w?.mins).toBe(sessionMins(sets, side) + 10);
+              if (!kit) expect(w?.mins).toBe((plain?.workouts[key]?.mins ?? 0) + 10);
             }
           }
   });

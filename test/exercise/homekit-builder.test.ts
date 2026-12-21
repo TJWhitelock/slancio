@@ -94,8 +94,10 @@ describe('65 and over, and New (section 9, answer 8)', () => {
     for (const id of ['wallpush', 'splitsup', 'bridge', 'deadbug']) expect(x).toContain(id);
     for (const id of ['pikepush', 'shrimp', 'shrimpwall', 'hollow', 'plank', 'hang', 'negpull', 'chinup'])
       expect(x).not.toContain(id);
-    // A bar ticked changes nothing at 65 and over unless swapped in.
+    // A bar ticked changes nothing at 65 and over unless swapped in, even where the split names a pull-up.
     expect(older(['bar'])).not.toContain('hang');
+    const ub = ids('ul4', { aim: 'general', level: 'back', place: 'home', kit: ['bar'], older: true });
+    for (const id of ['pullup', 'chinup', 'negpull', 'hang']) expect(ub).not.toContain(id);
   });
   it('sit-to-stand only with a chair; without one the bodyweight squat, and no chair is mentioned', () => {
     expect(older(['chair'])).toContain('sitstand');
