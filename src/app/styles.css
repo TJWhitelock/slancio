@@ -1448,6 +1448,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .exday .exhead{display:flex;align-items:center;gap:var(--s3)}
 .exday .exhead .miniring{width:48px;height:48px;flex:none}
 .exday .exhead b{display:block;font-size:var(--t-head)}
+.exday .exhead h2{margin:0;font-size:var(--t-head)}
+/* The last look's Your Monday (mockup 18): the example's card, in place on the page. */
+.exday.lastday{margin:0;box-shadow:none}
 .exday .exhead small{color:var(--ink2)}
 .exday .extag{position:absolute;top:var(--s2);right:var(--s3);font-size:var(--t-over);font-weight:700;color:var(--ink2);background:var(--fill);border-radius:var(--r-full);padding:2px 8px}
 .exday ul{list-style:none;margin:var(--s2) 0 0;padding:0}
@@ -1491,8 +1494,23 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .areapick .box{width:24px;height:24px;border-radius:6px;border:2px solid var(--ink-3);flex:none;display:grid;place-items:center}
 .areapick button.on .box{background:var(--c);border-color:var(--c)}
 .areapick button.on .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
-.about .btn[aria-disabled="true"]{opacity:.55}
 .signedin{display:flex;flex-direction:column;align-items:center;gap:0;color:var(--ink2)}
+/* A long address wraps at 320px rather than run off the page (Fable's review: cut off at 320px, 119). */
+.signedin small{max-width:100%;text-align:center;overflow-wrap:anywhere}
+/* About you's quiet row for Friends (onboarding redesign, 20 Dec; mockup 1): the photo or initial, @handle, Change. */
+.friendsrow .av{position:relative;overflow:hidden}
+.friendsrow .av canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.friendsrow .lbl{min-width:0}
+.friendsrow .lbl small{overflow-wrap:normal}
+/* A long @handle ends in … here rather than break (it is whole in the sheet). */
+.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friendsrow .lbl small{color:var(--ink2)}
+.friendsrow .lbl small.err{color:var(--bad)}
+.friendsrow > .accent{flex:none;color:var(--accent);font-weight:600}
+.sheetform{display:flex;flex-direction:column;gap:var(--s4)}
+.sheetform .uname{display:flex;flex-direction:column;gap:var(--s1)}
+.sheetform .uname small.ok{color:var(--good)}
+.sheetform .uname small.err{color:var(--bad)}
 .timeline .setupline{color:var(--ink2);font-size:var(--t-sub);padding-top:var(--s2);padding-bottom:var(--s2)}
 .aboutpic label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 /* Settings → Appearance → Colour (15 Dec): swatches over names, four to a row; the chosen one ringed, not colour alone. */
@@ -1522,6 +1540,17 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .flowbar{display:flex;gap:6px}
 .flowbar i{flex:1;height:4px;border-radius:4px;background:var(--fill)}
 .flowbar i.on{background:var(--accent)}
+.flowbar i.part{background:linear-gradient(90deg,var(--accent) var(--p),var(--fill) var(--p))}
+/* The page system (20 Dec, mockups 2 and 3): "Exercise · 3 of 7" under the title, the page's question as its heading,
+   and what is left above Next, which stays in full colour (Fable's review M5: dimmed, its text was 2.45:1). */
+.stepline{margin:calc(-1 * var(--s2)) 0 0;font-size:var(--t-sub);color:var(--ink2);font-weight:600}
+.about h2.qh{margin:var(--s1) 0 0;font-size:var(--t-title2);line-height:1.25;font-weight:700}
+.about h2.qh:focus{outline:none}
+.about .qlead{margin-top:calc(-1 * var(--s2))}
+.optchips .chip{min-width:var(--tap);min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center;font-size:var(--t-body)}
+.about .left{margin:0 0 calc(-1 * var(--s2));font-size:var(--t-sub);color:var(--ink);font-weight:600;text-align:center}
+/* One choice on a page (OptionList): rows that are pressed or not, the pick ticked. */
+.optlist .row[aria-pressed="true"] .what{font-weight:600}
 .flowstep .f{display:flex;flex-direction:column;gap:6px}
 .flowstep .flab{font-size:var(--t-sub);color:var(--ink2)}
 /* Set-up as grouped rows (owner, 17 Dec, the recommended mockup): questions that belong together on one surface split
@@ -1541,9 +1570,11 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .fgroup > * + *{border-top:.5px solid var(--line)}
 .fgroup .f > :is(span,label):first-child,.fgroup .flab,.fgroup > label.f{font-size:var(--t-body);color:var(--ink)}
 .fgroup div.f:has(> .pickbtn),.fgroup > label.f:has(> input[type=number]){flex-direction:row;align-items:center;justify-content:space-between;gap:var(--s3);min-height:var(--tap);padding:var(--s1) 0}
-.fgroup div.f > .pickbtn{width:auto;flex:none;max-width:60%;background:none;padding:var(--s2) 0 var(--s2) var(--s2);color:var(--ink2)}
+.fgroup div.f > .pickbtn{width:auto;flex:0 1 auto;min-width:0;max-width:60%;background:none;padding:var(--s2) 0 var(--s2) var(--s2);color:var(--ink2)}
 .fgroup > label.f > input[type=number]{width:7.5em;max-width:45%;flex:none;text-align:right}
-/* The whole row opens its picker, as a Settings row does (review), not only the answer. */
+/* The answer gives way to its label rather than push the row past the edge (Fable's review M3: "Back after 3 months
+   or more" made the page 324px wide at 320px with large text). The whole row opens its picker, as a Settings row
+   does (review), not only the answer. */
 .fgroup div.f:has(> .pickbtn){position:relative}
 .fgroup div.f > .pickbtn::after{content:"";position:absolute;inset:0}
 /* Kept switches inside a group take the group's inset, not their own (review). */
@@ -1572,9 +1603,13 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .hsq i.on{background:var(--accent);border-color:var(--accent)}
 .chips.days{gap:var(--s1)}
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
-/* C5: gym-day chips, the workout's short word under the day on an on-chip. */
-.chips.gymdays button.chip{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
-.chips.gymdays button.chip small{font-size:var(--t-cap);font-weight:400;color:inherit}
+/* The one day control (Fable's review M3, mockup 8, 20 Dec): letters in 44px circles that wrap onto a second line
+   rather than run off the side; a gym day's workout on a line under its chip, never inside it. */
+.daychips{display:flex;flex-wrap:wrap;gap:var(--s1) 2px;min-width:0}
+.daychips .chip{width:var(--tap);height:var(--tap);min-height:var(--tap);padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:var(--t-body)}
+.daychips .chip.wide,.daychips .chip:not([aria-label]){width:auto;padding:0 var(--s3);margin-left:var(--s1)}
+.daychips .cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.daychips .cell small{font-size:var(--t-cap);color:var(--ink2);min-height:1.3em;line-height:1.3}
 .gymhint:empty{margin:0}
 /* Your workouts in set-up (16 Dec): a short list, the suggestion open as a card. */
 .spsets{margin:0;padding:var(--s2) var(--s3);background:var(--fill);border-radius:var(--r-ctl);font-weight:600}
@@ -1696,3 +1731,16 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rowbtn[aria-disabled="true"] .switch{opacity:.5}
 .lbl small b.locked{font-weight:600;color:var(--ink2)}
 .hpage{margin-top:var(--s2)}
+
+/* Cardio's Your week (mockup 14): a row a day, the day beside what is on it, a hairline between days. */
+.wkrows{list-style:none;margin:0}
+.wkrows li + li > .row::before{content:""}
+.wkrows .lbl{flex-direction:row;align-items:baseline;gap:var(--s3)}
+.wkrows .lbl > b{flex:none;width:2.6em}
+.wkrows .lbl > span{flex:1;min-width:0}
+/* A picker row's answer gives way by whole words, never a letter a line ("Not set" at 320px with large text). */
+.fgroup div.f > .pickbtn{min-width:min-content}
+.fgroup div.f > .pickbtn .num{overflow-wrap:break-word}
+/* Set-up has no tab bar or add button: no room kept for them under the page, so a page that fits the screen doesn't
+   scroll (onboarding redesign: one screen a page). */
+#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}

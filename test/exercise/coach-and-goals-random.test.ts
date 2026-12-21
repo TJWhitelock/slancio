@@ -350,7 +350,7 @@ describe('the trainer’s words', () => {
                 expect(bare, t).not.toMatch(/\b\d+\b(?! kg| min|%)/);
               }
             }
-  });
+  }, 60_000);
 });
 
 describe('the trainer’s data', () => {

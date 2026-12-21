@@ -39,52 +39,54 @@ test('a new person builds a plan that runs until their exam, and can change its 
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 83);
     return d.toISOString().slice(0, 10);
   });
+  const radio = (g: string, n: string) => page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n });
   await setupFlow(page, {
-    // Nutrition: the calculator doesn't ask Sex again (About you has, 15 Dec) and shows its result.
-    nutrition: async () => {
-      await page
-        .getByRole('radiogroup', { name: 'What do you eat?' })
-        .getByRole('radio', { name: 'Everything' })
-        .click();
-      await pickTicks(page, 'Allergies', ['None']);
-      await logFood(page, 'Track macros');
-      await page
-        .getByRole('radiogroup', { name: 'A daily goal for calories and protein' })
-        .getByRole('radio', { name: 'Work them out' })
-        .click();
-      await expect(page.getByRole('radiogroup', { name: 'Sex' })).toHaveCount(0);
-      // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
-      await expect(page.getByLabel('Age')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
-      await page.getByLabel('Height (cm)').fill('165');
-      await page.getByLabel('Weight (kg)').fill('62');
+    on: {
+      // Nutrition: the calculator doesn't ask Sex again (About you has, 15 Dec), and comes as pages (20 Dec).
+      'diet-main': async () => {
+        await radio('What do you eat?', 'Everything').click();
+        await pickTicks(page, 'Allergies', ['None']);
+        await logFood(page, 'Track macros');
+        await radio('A daily goal for calories and protein', 'Work them out').click();
+        await expect(page.getByRole('radiogroup', { name: 'Sex' })).toHaveCount(0);
+      },
+      'calc-body': async () => {
+        // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
+        await expect(page.getByLabel('Age')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
+        await page.getByLabel('Height (cm)').fill('165');
+        await page.getByLabel('Weight (kg)').fill('62');
+      },
       // 17 Dec: the day and sessions asked apart, a pace once an aim is chosen, and the answer explained.
-      await page
-        .getByRole('radiogroup', { name: 'Your day, mostly' })
-        .getByRole('radio', { name: 'On my feet' })
-        .click();
-      // Exercise was planned in its step: a line here, not asked again (owner, 18 Dec).
-      await expect(page.getByText(/sessions? a week, from your plan$/)).toBeVisible();
-      await page.getByRole('radiogroup', { name: 'Your aim' }).getByRole('radio', { name: 'Lose fat' }).click();
-      await expect(page.getByRole('radiogroup', { name: 'How fast?' })).toBeVisible();
-      await page.getByRole('radiogroup', { name: 'How fast?' }).getByRole('radio', { name: 'Gentle' }).click();
-      const card = page.getByRole('region', { name: 'Your targets' });
-      await expect(card).toContainText(/About [\d,]+ kcal a day/);
-      await expect(card).toContainText(/Somewhere between [\d,]+ and [\d,]+/);
-      await expect(card).toContainText(/Likely about [\d.]+ kg a week down\./);
-      await expect(card).toContainText(/g per kg/);
-      // Kept unless switched off (owner, 17 Dec).
-      const keep = page.getByRole('switch', { name: /^Keep these answers/ });
-      await expect(keep).toHaveAttribute('aria-checked', 'true');
-      expect((await keep.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await page
-        .getByRole('radiogroup', { name: 'How often you weigh in' })
-        .getByRole('radio', { name: 'Never' })
-        .click();
-    },
-    // Study: an exam (its date a calendar in a sheet).
-    study: async () => {
-      await addSubject(page, 'Course A', 'Week', 5, 0, { exam: start });
+      'calc-day': async () => {
+        await radio('Your day, mostly', 'On my feet').click();
+        // Exercise was planned in its step: a line here, not asked again (owner, 18 Dec).
+        await expect(page.getByText(/sessions? a week, from your plan$/)).toBeVisible();
+      },
+      'calc-aim': async () => {
+        await radio('Your aim', 'Lose fat').click();
+        await expect(page.getByRole('radiogroup', { name: 'How fast?' })).toBeVisible();
+        await radio('How fast?', 'Gentle').click();
+      },
+      'calc-result': async () => {
+        const card = page.getByRole('region', { name: 'Your targets' });
+        await expect(card).toContainText(/About [\d,]+ kcal a day/);
+        await expect(card).toContainText(/Somewhere between [\d,]+ and [\d,]+/);
+        await expect(card).toContainText(/Likely about [\d.]+ kg a week down\./);
+        await expect(card).toContainText(/g per kg/);
+        // Keeping height and weight is asked, nothing set (owner, 20 Dec).
+        const keep = page.getByRole('radiogroup', {
+          name: 'Keep your height and weight so Slancio can update your targets as your weight changes?',
+        });
+        for (const r of await keep.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+        await keep.getByRole('radio', { name: 'Yes' }).click();
+        expect((await keep.getByRole('radio', { name: 'Yes' }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await radio('How often you weigh in', 'Never').click();
+      },
+      // Study: an exam (its date a calendar in a sheet).
+      study: async () => {
+        await addSubject(page, 'Course A', 'Week', 5, 0, { exam: start });
+      },
     },
   });
   await expect(page.locator('#tabs')).toBeVisible();

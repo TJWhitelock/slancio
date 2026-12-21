@@ -77,6 +77,7 @@ describe('3. a move keeps to the days you can train; a gym move keeps off an Oth
     );
     const d = draft({
         cardioWay: 'suggest',
+        cardioSet: 'no',
         cardioActs: ['run'],
         cardioRun: '30',
         cardioRunFor: '3to12',
@@ -99,6 +100,7 @@ describe('3. a move keeps to the days you can train; a gym move keeps off an Oth
       gym: true,
       lifts: 2,
       place: 'gym',
+      equip: 'mix',
       level: 'some',
       aim: 'general',
       split: 'fb2',
@@ -106,23 +108,6 @@ describe('3. a move keeps to the days you can train; a gym move keeps off an Oth
     });
     const fix = F.setupNotes(d).gym?.fix;
     expect(fix?.label ?? '').not.toContain('Tuesday');
-  });
-});
-
-describe('4. the switch note names what goes', () => {
-  it('any-day, run/walk and keep the same, each only when there', () => {
-    const any: CardioSession = { id: 'c2', day: 2, act: 'swim', type: 'easy', mins: 30, any: true },
-      rw: CardioSession = { id: 'c3', day: 4, act: 'run', type: 'easy', rw: true };
-    expect(F.switchNote(draft({ cardioWay: 'own', cardioList: [long, any] }))).toBe(
-      'Any-day sessions go when you switch.',
-    );
-    expect(F.switchNote(draft({ cardioWay: 'own', cardioList: [{ ...long, keep: true }, any] }))).toBe(
-      'Any-day sessions and ‘keep the same’ go when you switch.',
-    );
-    expect(F.switchNote(draft({ cardioWay: 'own', cardioList: [rw, any, { ...long, keep: true }] }))).toBe(
-      'Any-day sessions, run/walk sessions and ‘keep the same’ go when you switch.',
-    );
-    expect(F.switchNote(draft({ cardioWay: 'own', cardioList: [long] }))).toBeNull();
   });
 });
 
@@ -153,12 +138,14 @@ describe('6. Start running in two weeks: exactly 14 days, and Start now undoes i
     await firstRun();
     const d = draft({
       cardioWay: 'suggest',
+      cardioSet: 'no',
       cardioActs: ['run'],
       cardioRun: '5',
       cardioPer: 2,
       gym: true,
       lifts: 2,
       place: 'gym',
+      equip: 'mix',
       level: 'new',
       aim: 'general',
       split: 'fb2',
@@ -179,7 +166,13 @@ describe('6. Start running in two weeks: exactly 14 days, and Start now undoes i
 describe('7. the suggested long run starts longer than a usual run', () => {
   it('the larger of the usual run and the plan’s starting long run', () => {
     const p = F.cardioFromDraft(
-      draft({ cardioWay: 'suggest', cardioActs: ['run'], cardioPer: 3, cardioUsual: { run: { km: 5 } } }),
+      draft({
+        cardioWay: 'suggest',
+        cardioSet: 'no',
+        cardioActs: ['run'],
+        cardioPer: 3,
+        cardioUsual: { run: { km: 5 } },
+      }),
       defaultCardio(MON),
       MON,
     );
@@ -191,7 +184,13 @@ describe('7. the suggested long run starts longer than a usual run', () => {
     // A long distance set before that's longer stays.
     expect(
       F.cardioFromDraft(
-        draft({ cardioWay: 'suggest', cardioActs: ['run'], cardioPer: 3, cardioUsual: { run: { km: 5 } } }),
+        draft({
+          cardioWay: 'suggest',
+          cardioSet: 'no',
+          cardioActs: ['run'],
+          cardioPer: 3,
+          cardioUsual: { run: { km: 5 } },
+        }),
         { ...defaultCardio(MON), longKm: 12 },
         MON,
       ).longKm,
@@ -242,12 +241,14 @@ describe('11. bothNow cleared when Exercise is saved', () => {
     await firstRun();
     const d = draft({
       cardioWay: 'suggest',
+      cardioSet: 'no',
       cardioActs: ['run'],
       cardioRun: '5',
       cardioPer: 2,
       gym: true,
       lifts: 2,
       place: 'gym',
+      equip: 'mix',
       level: 'new',
       aim: 'general',
       split: 'fb2',

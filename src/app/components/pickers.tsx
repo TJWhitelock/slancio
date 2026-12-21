@@ -42,7 +42,8 @@ function FieldButton(p: {
       </button>
     );
   return (
-    <div className="f">
+    // Named by its label, so the set-up flow's Next can move to it when it is what is missing (20 Dec).
+    <div className="f" data-label={p.label}>
       {p.sub ? (
         <span>
           <span id={`${id}l`}>{p.label}</span>
@@ -833,6 +834,9 @@ export function TickListField<T extends string>(p: {
   items: readonly { v: T; l: string }[];
   /** An option that means none of them ("None"). */
   none?: string;
+  /** "None" as a chip of its own beside "Choose" (onboarding redesign, 20 Dec; Fable's M2): one tap for the commonest
+   *  answer. */
+  noneChip?: boolean;
   value: T[] | null;
   onChange: (v: T[]) => void;
 }): ReactNode {
@@ -858,18 +862,41 @@ export function TickListField<T extends string>(p: {
             .map((x) => x.l)
             .join(', ')
         : (p.none ?? 'None');
-  return (
-    <FieldButton
-      label={p.label}
-      shown={shown}
-      unset={p.value == null}
-      dialog
-      onClick={() => {
-        pick.current = p.value;
-        openSheet({ k: 'pick', id });
-      }}
-    />
-  );
+  const open = (): void => {
+    pick.current = p.value;
+    openSheet({ k: 'pick', id });
+  };
+  if (p.noneChip) {
+    const none = !!p.value && !p.value.length;
+    return (
+      <div className="f" data-label={p.label}>
+        <span className="flab" id={`${id}l`}>
+          {p.label}
+        </span>
+        <div className="chips tap" role="group" aria-labelledby={`${id}l`}>
+          <button
+            type="button"
+            className={`chip${none ? ' on' : ''}`}
+            aria-pressed={none}
+            onClick={() => p.onChange([])}
+          >
+            {none ? <span aria-hidden="true">✓ </span> : null}
+            {p.none ?? 'None'}
+          </button>
+          <button
+            type="button"
+            className={`chip pickchip${p.value?.length ? ' on' : ''}`}
+            aria-haspopup="dialog"
+            onClick={open}
+          >
+            {p.value?.length ? shown : 'Choose'}
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return <FieldButton label={p.label} shown={shown} unset={p.value == null} dialog onClick={open} />;
 }
 
 /** A page's own sheet with any body (owner, 18 Dec: a study subject in set-up), opened with openSheet({ k: 'pick', id }):

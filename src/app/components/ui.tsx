@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { ChevronRight, Minus, Plus } from './icons.tsx';
 import { stepTo } from '../lib/choice.ts';
+import { optionTap } from '../lib/optiontap.ts';
 import { errAt, errMsg, isOpen, toggleOpen } from '../lib/ui.ts';
 import { type SwipeSpec, useSwipe } from './swipe.tsx';
 
@@ -119,6 +120,67 @@ export function RowBtn(p: {
       ) : null}
       {p.chevron ? <ChevronRight /> : null}
     </button>
+  );
+}
+
+/**
+ * One question on a page of the set-up flow (onboarding redesign, 20 Dec): its answers as rows, each a button that is
+ * pressed or not, named by the page's question. Not a radio group, so the arrow keys never change the answer (or
+ * move the page on): a tap, Enter or Space picks. `onPick` keeps the answer at once, so its tick shows; `onDone`
+ * follows about 180 ms later (the page moves on). A second tap while that runs does nothing, and nothing moves on once
+ * the list has gone (lib/optiontap.ts).
+ */
+export function OptionList<T extends string | number>(p: {
+  items: readonly { v: T; l: string; meta?: string }[];
+  value: T | null;
+  onPick: (v: T) => void;
+  onDone?: (v: T) => void;
+  /** The id of the question's heading. */
+  labelledBy?: string;
+  /** Short answers (numbers, Yes and No) as round chips in a row, 44px each (mockup 4). */
+  chips?: boolean;
+}): ReactNode {
+  const [t] = useState(optionTap);
+  useEffect(() => () => t.stop(), [t]);
+  const tap = (v: T): void => t.tap(v, p.onPick, p.onDone);
+  if (p.chips)
+    return (
+      <div className="chips optchips" role="group" aria-labelledby={p.labelledBy ?? 'fl-q'}>
+        {p.items.map((it) => {
+          const on = it.v === p.value;
+          return (
+            <button
+              key={String(it.v)}
+              type="button"
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() => tap(it.v)}
+            >
+              {it.l}
+            </button>
+          );
+        })}
+      </div>
+    );
+  return (
+    <div className="list group optlist" role="group" aria-labelledby={p.labelledBy ?? 'fl-q'}>
+      {p.items.map((it) => {
+        const on = it.v === p.value;
+        return (
+          <button key={String(it.v)} type="button" className="row rowb" aria-pressed={on} onClick={() => tap(it.v)}>
+            <span className="lbl">
+              <span className="what">{it.l}</span>
+              {it.meta ? <small>{it.meta}</small> : null}
+            </span>
+            {on ? (
+              <span className="mark">
+                <Check />
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

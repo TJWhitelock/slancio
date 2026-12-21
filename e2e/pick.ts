@@ -106,16 +106,78 @@ export async function pickChoice(page: Page, label: string, option: string | Reg
   await list.getByRole('radio', { name: option, exact: typeof option === 'string' }).click();
   await expect(list).toHaveCount(0);
 }
-/** "Your workouts" in set-up (owner, 19 Dec): the row opens a sheet of choices; a tap picks, Done closes it. */
-export async function pickSplit(page: Page, option: string | RegExp): Promise<void> {
+/** An answer on a one-question page of set-up (onboarding redesign, 20 Dec): its button in the group the page's
+ *  question names (pressed or not; a tap moves the page on). */
+export async function pickOption(page: Page, question: string, name: string | RegExp): Promise<void> {
   await page
-    .getByRole('button', { name: /^Your workouts/ })
-    .first()
+    .getByRole('group', { name: question, exact: true })
+    .getByRole('button', { name, exact: typeof name === 'string' })
     .click();
-  const sheet = page.locator('#sheet');
-  await sheet.getByRole('radiogroup', { name: 'Your workouts' }).getByRole('radio', { name: option }).click();
-  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(sheet).toHaveCount(0);
+}
+/** A chip in a group of chips (pick any, or one of a few). */
+export async function pickChip(group: Locator, name: string | RegExp): Promise<void> {
+  await group.getByRole('button', { name, exact: typeof name === 'string' }).click();
+}
+/** "Your workouts" (onboarding redesign, 20 Dec: a page): "Use {the suggestion}" (for "suggested", or when it is the
+ *  one named), else one of the others ("I'll build my own") under See others. Either moves the page on. */
+export async function pickSplit(page: Page, option: 'suggested' | string | RegExp): Promise<void> {
+  const app = page.locator('#app');
+  // The page may still be on its way (a tap on the page before moves on a moment later).
+  await expect(page.locator('#fl-q')).toHaveText('Your workouts');
+  const use = app.getByRole('button', { name: /^Use / }),
+    name = ((await use.textContent()) ?? '').replace(/^Use /, '');
+  if (option === 'suggested' || (typeof option === 'string' ? name === option : option.test(name))) {
+    await use.click();
+    return;
+  }
+  const more = app.getByRole('button', { name: 'See others' });
+  if (await more.isVisible()) await more.click();
+  await app.getByRole('group', { name: 'Others', exact: true }).getByRole('button', { name: option }).click();
+}
+/**
+ * A session in set-up's lighter sheet (onboarding redesign, 20 Dec): "+ Add a session" (or "+ Add another") unless the
+ * sheet is open already, what it is, the running question if asked, the day (or days for a walk or something else, with
+ * a name), how hard, and under More a time or distance and Build when given; then Add.
+ */
+export async function addSetSession(
+  page: Page,
+  o: {
+    act: 'Run' | 'Cycle' | 'Swim' | 'Row' | 'A class' | 'Walk' | 'Something else';
+    day?: string;
+    days?: string[];
+    name?: string;
+    how?: 'Easy' | 'Long' | 'Hard';
+    mins?: number;
+    km?: number;
+    build?: boolean;
+  },
+): Promise<void> {
+  const ss = page.locator('#sheet'),
+    // "Yes, add them" opens it a moment after the tap.
+    open = await ss
+      .getByRole('radiogroup', { name: 'Activity' })
+      .waitFor({ timeout: 1500 })
+      .then(() => true)
+      .catch(() => false);
+  if (!open) await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: o.act, exact: true }).click();
+  if (o.name) await ss.getByLabel('Name').fill(o.name);
+  if (o.day) await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: o.day }).click();
+  for (const d of o.days ?? []) await ss.getByRole('group', { name: 'Days' }).getByRole('button', { name: d }).click();
+  if (o.how) await ss.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: o.how }).click();
+  if (o.mins || o.km || o.build) {
+    await ss.getByRole('button', { name: 'More' }).click();
+    if (o.mins || o.km)
+      await ss
+        .getByRole('radiogroup', { name: 'Track by' })
+        .getByRole('radio', { name: o.km ? 'Distance' : 'Time' })
+        .click();
+    if (o.mins) await ss.getByLabel('Minutes').fill(String(o.mins));
+    if (o.km) await ss.getByLabel(/^Distance in /).fill(String(o.km));
+    if (o.build) await ss.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Build' }).click();
+  }
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
 }
 /** Sets a length of time on its field (owner, 18 Dec: hours and minutes wheels): opens it, taps the hours and the
  *  minutes, and taps Set. */
@@ -134,18 +196,28 @@ export async function pickDuration(page: Page, label: string, h: number, m: numb
   await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
   await expect(hours).toHaveCount(0);
 }
-/** Ticks on a list field ("Allergies None ›", owner 18 Dec): opens its list, sets exactly these ticks, and taps Done. */
+/** Ticks on a list field (owner, 18 Dec; set-up's Allergies, 20 Dec: a "None" chip beside "Choose"): None in one tap,
+ *  else opens its list, sets exactly these ticks, and taps Done. */
 export async function pickTicks(page: Page, label: string, names: string[]): Promise<void> {
-  await page
-    .getByRole('button', { name: new RegExp(`^${esc(label)} `) })
-    .first()
-    .click();
-  const list = page.getByRole('group', { name: label, exact: true });
+  const chips = page.locator('#app').getByRole('group', { name: label, exact: true }),
+    sheet = page.locator('#sheet');
+  if (await chips.count()) {
+    if (names.length === 1 && names[0] === 'None') {
+      await chips.getByRole('button', { name: /None$/ }).click();
+      return;
+    }
+    await chips.locator('button[aria-haspopup="dialog"]').click();
+  } else
+    await page
+      .getByRole('button', { name: new RegExp(`^${esc(label)} `) })
+      .first()
+      .click();
+  const list = sheet.getByRole('group', { name: label, exact: true });
   for (const box of await list.getByRole('checkbox').all()) {
     const want = names.includes((await box.textContent()) ?? '');
     if ((await box.getAttribute('aria-checked')) !== String(want)) await box.click();
   }
-  await page.locator('#sheet').getByRole('button', { name: 'Done', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(list).toHaveCount(0);
 }
 /** How you'll log food in set-up (owner, 18 Dec): "Tick it's done" or "Track macros", each a card. */

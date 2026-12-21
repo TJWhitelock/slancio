@@ -1,6 +1,6 @@
 // First run phase 1 (owner's decisions, 15 Dec 16:29; Fable's first-run review): one set-up flow after About you, in
 // the order Exercise → Nutrition → Study → Your week, with nothing chosen for the person. Made-up people only.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { proteinWeek } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
@@ -83,8 +83,7 @@ describe('Exercise', () => {
     // What do you want to plan? (18 Dec): Gym, Cardio or both, nothing picked.
     expect(F.exProblem(d)).toBe('Choose Gym, Cardio or both');
     d.gym = true;
-    expect(F.exProblem(d)).toBe('Choose how many workouts a week');
-    d.lifts = 3;
+    // The page order (onboarding redesign, 20 Dec): where, experience, aim, then workouts a week.
     expect(F.exProblem(d)).toBe('Choose where you train');
     d.place = 'home';
     expect(F.exProblem(d)).toBe('Choose your experience');
@@ -92,13 +91,18 @@ describe('Exercise', () => {
     // What you want from lifting (16 Dec), asked as Train asks it.
     expect(F.exProblem(d)).toBe('Choose what you want from training');
     d.aim = 'general';
+    expect(F.exProblem(d)).toBe('Choose how many workouts a week');
+    d.lifts = 3;
     expect(F.exProblem(d)).toBe('Choose a split or build your own');
     expect(F.suggested(d)).not.toBeNull();
     d.split = 'own';
+    // Your week is planned too: the gym time, with the days.
+    expect(F.exProblem(d)).toBe('Choose your gym time');
+    d.gymTime = '18:00';
     expect(F.exProblem(d)).toBeNull();
   });
   it('cardio alone: which, sessions a week and a session length; no workouts', () => {
-    const d = { ...F.exDraft(), cardio: 'yes' as const, cardioWay: 'suggest' as const };
+    const d = { ...F.exDraft(), cardio: 'yes' as const, cardioWay: 'suggest' as const, cardioSet: 'no' as const };
     expect(F.exProblem(d)).toBe('Choose at least one kind of cardio');
     d.cardioActs = ['run'];
     // C9: Run asks the running question first.
@@ -119,8 +123,10 @@ describe('Exercise', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
     };
@@ -134,8 +140,10 @@ describe('Exercise', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 1,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
     };
@@ -148,6 +156,7 @@ describe('Exercise', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 2,
       place: 'home' as const,
       level: 'new' as const,
@@ -171,30 +180,35 @@ describe('Nutrition', () => {
     expect(F.dietProblem(d)).toBe('Choose your allergies, or None');
     d.allergens = [];
     expect(F.dietProblem(d)).toBe('Choose how you’ll log food');
-    // "Tick it's done" asks nothing about calories or protein (18 Dec): straight to weigh-ins.
+    // "Tick it's done" asks nothing about calories or protein (18 Dec), nor weigh-ins (owner, 20 Dec: with the
+    // calculator only).
     d.food = 'meals';
-    expect(F.dietProblem(d)).toBe('Choose how often you weigh in');
+    expect(F.dietProblem(d)).toBeNull();
     d.food = 'mfp';
     expect(F.dietProblem(d)).toBe('Choose a calorie and protein goal, or No goal');
     d.targets = 'own';
     expect(F.dietProblem(d)).toBe('Enter your calories and protein');
     d.kcal = 2100;
     d.protein = 120;
-    // Weigh-ins (16 Dec): how often, asked with nothing picked.
-    expect(F.dietProblem(d)).toBe('Choose how often you weigh in');
-    d.weigh = 'never';
     expect(F.dietProblem(d)).toBeNull();
     // Saved with "Tick it's done", no goal is kept whatever was typed before.
     expect(F.saveArea('diet', { ...d, food: 'meals' })).toBeNull();
     expect([cfg().settings.protein, cfg().settings.kcal, cfg().settings.track.food]).toEqual([0, 0, 'meals']);
   });
-  it('weigh-ins: once a week on the day chosen, weight tracked; never leaves no weigh-in days', () => {
+  it('weigh-ins (with the calculator): once a week on the day chosen, weight tracked; never leaves none', () => {
     const d = {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
       food: 'mfp' as const,
-      targets: 'none' as const,
+      targets: 'calc' as const,
+      age: 30,
+      height: 170,
+      weight: 70,
+      day: 'sit' as const,
+      sessions: 1 as const,
+      aim: 'keep' as const,
+      keep: false,
       weigh: 'weekly' as const,
       weighDays: [0],
     };
@@ -238,6 +252,7 @@ describe('Nutrition', () => {
       sessions: 1 as const,
       aim: null,
       weigh: 'daily' as const,
+      keep: false,
     };
     expect(F.dietProblem(d)).toBe('Choose your aim');
     const r = suggestTargets({
@@ -339,24 +354,17 @@ describe('Study', () => {
 
 describe('Your week', () => {
   beforeEach(() => fresh());
-  it('asks wake and bed, whether you work set hours, and the gym days and times', () => {
+  it('asks wake and bed and whether you work set hours (the gym is asked in Exercise, 20 Dec)', () => {
     const d = F.weekDraft();
-    expect(F.weekProblem(d, true)).toBe('Choose when you wake up');
+    expect(F.weekProblem(d)).toBe('Choose when you wake up');
     d.wake = '07:00';
-    expect(F.weekProblem(d, true)).toBe('Choose when you go to bed');
+    expect(F.weekProblem(d)).toBe('Choose when you go to bed');
     d.bed = '23:00';
-    expect(F.weekProblem(d, true)).toBe('Choose whether you work set hours');
+    expect(F.weekProblem(d)).toBe('Choose whether you work set hours');
     d.works = false;
-    expect(F.weekProblem(d, true)).toBe('Choose the days you could go to the gym');
-    expect(F.weekProblem(d, false)).toBeNull();
-    d.gymDays = [1, 3];
-    expect(F.weekProblem(d, true)).toBe('Choose your gym times');
-    d.gymTime = '18:00';
-    expect(F.weekProblem(d, true)).toBe('Choose how long a session is');
-    d.gymMins = 60;
-    expect(F.weekProblem(d, true)).toBeNull();
+    expect(F.weekProblem(d)).toBeNull();
     d.works = true;
-    expect(F.weekProblem(d, true)).toBe('Add your work hours');
+    expect(F.weekProblem(d)).toBe('Add your work hours');
   });
   it('saves the week; the flow is then done', () => {
     for (const a of ['exercise', 'diet', 'study'] as const) F.dropArea(a);
@@ -412,8 +420,10 @@ describe('review fixes (15 Dec)', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 2,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
     };
@@ -468,7 +478,17 @@ describe('phase 2 (15 Dec)', () => {
       ),
     ),
   )('I’ll build my own: your own split from the suggestion, as many days as asked (%i, %s, %s)', (n, level, place) => {
-    const d = { ...F.exDraft(), gym: true, lifts: n, place, level, aim: 'general' as const, split: 'own' as const };
+    const d = {
+      ...F.exDraft(),
+      gym: true,
+      lifts: n,
+      place,
+      equip: 'mix' as const,
+      level,
+      aim: 'general' as const,
+      split: 'own' as const,
+      gymTime: '18:00',
+    };
     expect(F.saveArea('exercise', d)).toBeNull();
     const p = (cfg().exercise ?? {}) as { split?: { id: string }; own?: { days: unknown[] } };
     expect(p.split?.id).toBe('own');
@@ -506,8 +526,10 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
     };
@@ -522,8 +544,10 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 6,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'new' as const,
       aim: 'general' as const,
     };
@@ -543,7 +567,13 @@ describe('units (owner, 16 Dec)', () => {
 });
 
 describe('cardio and habits in set-up (owner, 17 Dec)', () => {
-  const ex = { lifts: 3, place: 'gym' as const, level: 'some' as const, aim: 'general' as const };
+  const ex = {
+    lifts: 3,
+    place: 'gym' as const,
+    equip: 'mix' as const,
+    level: 'some' as const,
+    aim: 'general' as const,
+  };
   it('cardio: nothing unless chosen; Yes needs the kinds and the sessions, then saves just those', async () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
     const d = { ...F.exDraft(), gym: true, ...ex };
@@ -551,20 +581,40 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     // C9: with Run picked, the running question is answered.
     const ran = { cardioRun: '30' as const, cardioRunFor: '1y' as const };
     expect(d.cardio).toBeNull();
-    expect(F.exProblem({ ...d, cardio: 'yes' })).toBe('Choose how to plan your cardio');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'own' })).toBe('Add a cardio session');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest' })).toBe('Choose at least one kind of cardio');
-    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], ...ran })).toBe(
-      'Choose cardio sessions a week',
+    // Cardio's pages (20 Dec): what you do, sessions on set days, then whether Slancio suggests the rest.
+    expect(F.exProblem({ ...d, cardio: 'yes' })).toBe('Choose at least one kind of cardio');
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['swim'] })).toBe(
+      'Choose whether you have sessions on set days',
+    );
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['swim'], cardioSet: 'no' })).toBe(
+      'Choose how to plan your cardio',
+    );
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioActs: ['swim'], cardioSet: 'no', cardioWay: 'own' })).toBe(
+      'Add a session, or let Slancio suggest',
+    );
+    expect(F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioSet: 'no' })).toBe(
+      'Choose at least one kind of cardio',
     );
     expect(
-      F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioActs: ['run', 'swim'], cardioPer: 2, ...ran }),
+      F.exProblem({ ...d, cardio: 'yes', cardioWay: 'suggest', cardioSet: 'no', cardioActs: ['run', 'swim'], ...ran }),
+    ).toBe('Choose cardio sessions a week');
+    expect(
+      F.exProblem({
+        ...d,
+        cardio: 'yes',
+        cardioWay: 'suggest',
+        cardioSet: 'no',
+        cardioActs: ['run', 'swim'],
+        cardioPer: 2,
+        ...ran,
+      }),
     ).toBe('Choose how long a run usually is');
     expect(
       F.saveArea('exercise', {
         ...d,
         cardio: 'yes',
         cardioWay: 'suggest',
+        cardioSet: 'no',
         cardioActs: ['run', 'swim'],
         ...ran,
         cardioPer: 2,
@@ -653,8 +703,10 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
     };
@@ -671,12 +723,22 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
 
 describe('passing back through an area changes nothing (review, 18 Dec)', () => {
   beforeEach(() => fresh());
+  afterEach(() => vi.unstubAllGlobals());
   it('Exercise: your own split and its workouts are kept; only what changed is saved', () => {
+    // This phone's storage: the gym time waits there for Your week (onboarding redesign, 20 Dec).
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+      removeItem: (k: string) => kept.delete(k),
+    });
     const d = {
       ...F.exDraft(),
       gym: true,
+      gymTime: '18:00',
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
       split: 'own' as const,
@@ -697,6 +759,7 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
         ...back,
         cardio: 'yes',
         cardioWay: 'suggest',
+        cardioSet: 'no',
         cardioActs: ['run'],
         cardioRun: '30',
         cardioRunFor: '1y',

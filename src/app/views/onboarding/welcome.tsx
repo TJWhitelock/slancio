@@ -9,6 +9,7 @@ import { Logo } from '../../components/Logo.tsx';
 import { FilePick } from '../../components/ui.tsx';
 import { KeptCard } from '../../components/KeptCard.tsx';
 import { Book, Dumbbell, Utensils } from '../../components/icons.tsx';
+import { DayCard } from '../../components/DayCard.tsx';
 
 /** What the app covers, one row each, in the tab's colour. */
 const AREAS: { cls: string; icon: ReactNode; b: string; s: string }[] = [
@@ -36,37 +37,18 @@ const DATA_LINES = [
 ];
 
 /** A made-up day, to show what the app is like (labelled "Example"; read out as one line). */
-function ExampleDay(): ReactNode {
-  return (
-    <div
-      className="exday"
-      role="img"
-      aria-label="Example: Tuesday. Breakfast with 20 g protein done, Lower A done, study to do."
-    >
-      <div className="exhead" aria-hidden="true">
-        <b>Tuesday</b>
-        <span className="extag">Example</span>
-      </div>
-      <ul aria-hidden="true">
-        <li className="s-eat">
-          <span className="tm">07:30</span>
-          <i className="on" />
-          Breakfast · 20 g protein
-        </li>
-        <li className="s-train">
-          <span className="tm">18:00</span>
-          <i className="on" />
-          Lower A · 45 min
-        </li>
-        <li className="s-study">
-          <span className="tm">19:30</span>
-          <i />
-          Study · 1 h
-        </li>
-      </ul>
-    </div>
-  );
-}
+const ExampleDay = (): ReactNode => (
+  <DayCard
+    title="Tuesday"
+    tag="Example"
+    label="Example: Tuesday. Breakfast with 20 g protein done, Lower A done, study to do."
+    rows={[
+      { at: '07:30', label: 'Breakfast · 20 g protein', cls: 's-eat', done: true },
+      { at: '18:00', label: 'Lower A · 45 min', cls: 's-train', done: true },
+      { at: '19:30', label: 'Study · 1 h', cls: 's-study' },
+    ]}
+  />
+);
 
 export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
   const [importing, setImporting] = useState(false);

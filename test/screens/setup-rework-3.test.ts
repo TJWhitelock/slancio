@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
+import { pagesOf } from '../../src/app/lib/pages.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { today } from '../../src/shared/model/dates.ts';
 import type { CardioExtra, CardioSession } from '../../src/shared/model/cardio.ts';
@@ -59,8 +60,10 @@ const run = (id: string, day: number): CardioSession => ({ id, day, act: 'run', 
 const walk: CardioExtra = { id: 'e1', act: 'walk', type: 'easy', days: EVERY };
 const match: CardioExtra = { id: 'e2', act: 'other', name: 'Football', type: 'tempo', days: [0] };
 const cardioDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({ ...F.exDraft(), cardio: 'yes', ...p });
-const exercise = (d: F.ExDraft): string => {
+/** The Exercise step at one of its pages (onboarding redesign, 20 Dec: Cardio as short pages). */
+const exercise = (d: F.ExDraft, page?: string): string => {
   F.keepDraft('exercise', d);
+  if (page) F.goPage('exercise', page);
   return text('SetupFlow', { view: 'exercise' });
 };
 
@@ -77,7 +80,7 @@ describe('C8: Walk and Other in set-up', () => {
       cardioList: [run('c1', 1), run('c2', 3), run('c3', 6)],
       cardioExtra: [walk],
     });
-    const t = exercise(d);
+    const t = exercise(d, 'cardio-set');
     expect(t).toContain('Walk Every day');
     expect(t).toContain('Run 30 min');
     expect(F.exProblem(d)).toBeNull();
@@ -102,6 +105,7 @@ describe('C8: Walk and Other in set-up', () => {
       gym: true,
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
       split: 'ppl3' as const,
@@ -133,7 +137,8 @@ describe('C8: the session editor (screen 7)', () => {
   it('an Other: Name, the days with Every day, Easy (suggested) or Hard, Time (optional)', () => {
     const t = ed({ extras: true, startExtra: match });
     expect(t).toContain('Name');
-    expect(t).toMatch(/Mon Tue Wed Thu Fri Sat Sun Every day/);
+    // The one day control (20 Dec): letters, each read as its full name.
+    expect(t).toMatch(/M T W T F S S Every day/);
     expect(t).toContain('Easy Suggested');
     expect(t).toContain('Hard (a match, a hard class)');
     expect(t).toContain('Time (optional)');
@@ -193,16 +198,19 @@ describe('C8: on Today and the cardio plan', () => {
 describe('C9: the running question in Suggest a week', () => {
   beforeEach(() => fresh());
   const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
-    cardioDraft({ cardioWay: 'suggest', cardioActs: ['run'], cardioPer: 3, cardioUsual: USUAL, ...p });
+    cardioDraft({ cardioWay: 'suggest', cardioSet: 'no', cardioActs: ['run'], cardioPer: 3, cardioUsual: USUAL, ...p });
   it('asked when Run is picked, and only then; required', () => {
-    expect(exercise(suggest())).toContain('How long can you run without stopping?');
-    expect(exercise(suggest({ cardioActs: ['cycle'] }))).not.toContain('How long can you run');
+    // Its own page (20 Dec), the question in full.
+    expect(exercise(suggest(), 'cardio-run')).toContain(
+      'How long can you run without stopping, at a pace where you could chat?',
+    );
+    expect(exercise(suggest({ cardioActs: ['cycle'] }), 'cardio-run')).not.toContain('How long can you run');
     expect(F.exProblem(suggest())).toBe('Choose how long you can run without stopping');
     expect(F.exProblem(suggest({ cardioActs: ['cycle'] }))).toBeNull();
   });
   it('"30 minutes or more" asks one follow-up: Running regularly for', () => {
-    expect(exercise(suggest({ cardioRun: '20' }))).not.toContain('Running regularly for');
-    const t = exercise(suggest({ cardioRun: '30' }));
+    expect(exercise(suggest({ cardioRun: '20' }), 'cardio-run')).not.toContain('Running regularly for');
+    const t = exercise(suggest({ cardioRun: '30' }), 'cardio-run');
     expect(t).toContain('Running regularly for');
     expect(F.exProblem(suggest({ cardioRun: '30' }))).toBe('Choose how long you’ve been running regularly');
     expect(F.exProblem(suggest({ cardioRun: '30', cardioRunFor: '3to12' }))).toBeNull();
@@ -233,8 +241,10 @@ describe('C9: the running question in Suggest a week', () => {
     expect(strip(html)).toContain('How long can you run without stopping');
     expect(strip(html)).not.toContain('Running regularly for');
   });
-  it('one RunQuestion shared by the editor and set-up', () => {
-    expect(src('app/views/setup/Flow.tsx')).toContain('<RunQuestion');
+  it('one set of words for the running question, in the editor and on set-up’s page', () => {
+    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/items=\{RUN_ANSWERS\}/);
+    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/items=\{RUN_FOR\}/);
+    expect(src('app/lib/pages.ts')).toMatch(/'cardio-run', RUN_QUESTION/);
     expect(src('app/components/sheets/cardio.tsx')).toContain('<RunQuestion');
   });
 });
@@ -244,6 +254,7 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
   const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioDraft({
       cardioWay: 'suggest',
+      cardioSet: 'no',
       cardioActs: ['run'],
       cardioRun: '30',
       cardioRunFor: '3to12',
@@ -252,13 +263,12 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
       ...p,
     });
   const long: CardioSession = { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 };
-  it('the order on screen: running question, days, fixed sessions, sessions a week', () => {
-    const t = exercise(suggest({ cardioList: [long] }));
-    const at = (s: string) => t.indexOf(s);
-    expect(at('How long can you run')).toBeLessThan(at('Days you can train'));
-    expect(at('Days you can train')).toBeLessThan(at('Fixed sessions'));
-    expect(at('Fixed sessions')).toBeLessThan(at('Run 10 km'));
-    expect(at('Run 10 km')).toBeLessThan(at('Sessions a week'));
+  it('the order of the pages: running question, set sessions, then days and sessions a week', () => {
+    const ks = pagesOf('exercise', suggest({ cardioList: [long] })).map((p) => p.key);
+    expect(ks.indexOf('cardio-run')).toBeLessThan(ks.indexOf('cardio-set'));
+    expect(ks.indexOf('cardio-set')).toBeLessThan(ks.indexOf('cardio-days'));
+    const t = exercise(suggest({ cardioList: [long] }), 'cardio-days');
+    expect(t.indexOf('Days you can train')).toBeLessThan(t.indexOf('Sessions a week'));
   });
   it('sessions a week is 1 to 6, the runs line beside it as text, never picked', () => {
     expect(F.exProblem(suggest({ cardioPer: null }))).toBe('Choose cardio sessions a week');
@@ -272,7 +282,10 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
     const four = [1, 3, 5, 6].map((day, i): CardioSession => ({ id: `c${i + 1}`, day, act: 'run', type: 'easy' }));
     const d = suggest({ cardioList: four });
     expect(F.suggestNotes(d)).toMatchObject({ shown: 4, sub: 'From your fixed sessions' });
-    expect(exercise(d)).toContain('Sessions a week From your fixed sessions 4');
+    expect(exercise(d, 'cardio-days')).toContain('From your fixed sessions');
+    expect(renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' }))).toContain(
+      'aria-pressed="true">4</button>',
+    );
     expect(F.saveArea('exercise', d)).toBeNull();
     const c = exerciseOf(cfg()).plan?.cardio;
     expect(c?.perWeek).toBe(4);
@@ -282,7 +295,7 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
   it('M4: a fixed session on a day turned off turns it back on, with the reason', () => {
     const d = suggest({ cardioList: [long], cardioDays: [1, 3, 5] });
     expect(F.suggestNotes(d).daysReason).toBe('Saturday is on for your fixed long run.');
-    expect(exercise(d)).toContain('Saturday is on for your fixed long run.');
+    expect(exercise(d, 'cardio-days')).toContain('Saturday is on for your fixed long run.');
     const html = renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' }));
     expect(html).toMatch(/aria-pressed="true" aria-label="Saturday"/);
     expect(html).toMatch(/aria-pressed="false" aria-label="Sunday"/);
@@ -320,6 +333,7 @@ describe('C10: Suggest a week with fixed sessions, days and how many', () => {
       gym: true,
       lifts: 3,
       place: 'gym' as const,
+      equip: 'mix' as const,
       level: 'some' as const,
       aim: 'general' as const,
       split: 'ppl3' as const,
@@ -333,6 +347,7 @@ describe('C11: each activity’s usual session and the totals', () => {
   const suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioDraft({
       cardioWay: 'suggest',
+      cardioSet: 'no',
       cardioActs: ['run', 'cycle'],
       cardioRun: '30',
       cardioRunFor: '3to12',
@@ -340,7 +355,7 @@ describe('C11: each activity’s usual session and the totals', () => {
       ...p,
     });
   it('a row per activity in place of Session length; each needed', () => {
-    const t = exercise(suggest());
+    const t = exercise(suggest(), 'cardio-days');
     expect(t).toContain('A run, usually');
     expect(t).toContain('A ride, usually');
     expect(t).not.toContain('Session length');
@@ -361,7 +376,10 @@ describe('C11: each activity’s usual session and the totals', () => {
   });
   it('saved as the plan’s usual sessions, read back, and the week’s runs use them', async () => {
     const d = suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } });
-    expect(exercise(d)).toContain('A run, usually 5 km');
+    expect(exercise(d, 'cardio-days')).toContain('A run, usually');
+    expect(renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' }))).toContain(
+      'aria-pressed="true">5 km</button>',
+    );
     expect(F.saveArea('exercise', d)).toBeNull();
     const c = exerciseOf(cfg()).plan?.cardio;
     expect(c?.usual).toEqual({ run: { km: 5 }, cycle: { mins: 60 } });
@@ -373,7 +391,9 @@ describe('C11: each activity’s usual session and the totals', () => {
     expect(n.totals.length).toBeGreaterThan(0);
     for (const l of n.totals) expect(l).toMatch(/^(Run|Ride) · /);
     expect(new Set(n.totals.map((l) => l.split(' ')[0])).size).toBe(n.totals.length);
-    expect(exercise(suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }))).toContain('Each week Run · ');
+    expect(exercise(suggest({ cardioUsual: { run: { km: 5 }, cycle: { mins: 60 } } }), 'cardio-week')).toContain(
+      'Each week: Run · ',
+    );
   });
 });
 
@@ -384,6 +404,7 @@ describe('Review fixes for C5–C7 in set-up', () => {
     gym: true,
     lifts: 3,
     place: 'gym',
+    equip: 'mix',
     level: 'some',
     aim: 'general',
     split: 'ulfb3',
@@ -429,7 +450,7 @@ describe('Review fixes for C5–C7 in set-up', () => {
         deps,
       ),
     ).toBe(true);
-    expect(F.saveArea('exercise', gymDraft({ split: 'ppl3', gymDays: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', gymDraft({ split: 'ppl3', gymDays: [1, 3, 5], gymTime: '18:00' }))).toBeNull();
     F.keepDraft('planner', { ...F.weekDraft(), gymDays: [2, 4, 6] });
     F._resetFlowForTest();
     expect(F.draftOf('planner').gymDays).toEqual([1, 3, 5]);

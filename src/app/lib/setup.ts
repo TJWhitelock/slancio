@@ -230,7 +230,8 @@ export function buildPlan(a: SetupAnswers): Cfg {
     examName: tr.study ? a.examName.trim() : '',
     // Phase L2: the name, and each area chosen still to set up on its own tab (Planner on Plan week).
     name: cleanName(a.name),
-    ...(a.lastName ? { lastName: cleanName(a.lastName) } : {}),
+    // Kept even when left out (optional from 20 Dec), so You and Settings never take one from the Friends name.
+    ...(a.lastName !== undefined ? { lastName: cleanName(a.lastName) } : {}),
     ...(a.sex ? { sex: a.sex } : {}),
     ...(a.born ? { born: a.born } : {}),
     setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true },

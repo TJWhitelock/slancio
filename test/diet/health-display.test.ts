@@ -45,22 +45,25 @@ beforeAll(async () => {
     V[name] = m[name] as FunctionComponent<Record<string, unknown>>;
   }
 });
-async function nutrition(h: Health, d: Partial<F.DietDraft> = {}): Promise<string> {
+/** The Nutrition step at a page (onboarding redesign, 20 Dec: the calculator as pages). */
+async function nutrition(h: Health, d: Partial<F.DietDraft> = {}, page?: string): Promise<string> {
   docs();
   F._resetFlowForTest();
   expect(await finishFirstRun(run, false, deps)).toBe(true);
   F.saveHealthStep(h, OFF);
   F.keepDraft('diet', { ...F.dietDraft(), food: 'mfp', ...d });
+  if (page) F.goPage('diet', page);
   return text('SetupFlow', { view: 'diet' });
 }
 
 describe('the Nutrition step (Mockup 4)', () => {
   it('pregnant: no "Lose fat", one line under Aim, weigh-ins stay', async () => {
-    const t = await nutrition({ v: 1, baby: 'pregnant' }, { targets: 'calc' });
+    const t = await nutrition({ v: 1, baby: 'pregnant' }, { targets: 'calc' }, 'calc-aim');
     expect(t).toContain('Hold steady');
     expect(t).not.toContain('Lose fat Hold');
     expect(t).toContain(W.noLoss(1400));
-    expect(t).toContain('How often do you want to weigh in?');
+    F.goPage('diet', 'calc-result');
+    expect(text('SetupFlow', { view: 'diet' })).toContain('How often do you want to weigh in?');
   });
   it('Eating, now: protein only, no weigh-ins, one line', async () => {
     const t = await nutrition({ v: 1, eat: 'now' }, { targets: 'own' });
@@ -86,8 +89,11 @@ describe('the Nutrition step (Mockup 4)', () => {
     F.keepDraft('diet', { ...F.dietDraft(), food: 'mfp' });
     const t = text('SetupFlow', { view: 'diet' });
     expect(t).toContain('A daily goal for protein');
-    expect(t).toContain('How often do you want to weigh in?');
     expect(t).not.toContain(W.DIET_HIDDEN);
+    // Weigh-ins with the calculator (owner, 20 Dec).
+    F.keepDraft('diet', { ...F.dietDraft(), food: 'mfp', targets: 'calc' });
+    F.goPage('diet', 'calc-result');
+    expect(text('SetupFlow', { view: 'diet' })).toContain('How often do you want to weigh in?');
   });
 });
 

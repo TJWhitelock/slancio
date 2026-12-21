@@ -16,6 +16,11 @@ const FILES = [
   'app/components/sheets/cardio.tsx',
   'app/lib/flow.ts',
   'app/views/setup/Flow.tsx',
+  'app/views/setup/ExerciseStep.tsx',
+  'app/views/setup/DietStep.tsx',
+  'app/views/setup/StudyStep.tsx',
+  'app/views/setup/WeekStep.tsx',
+  'app/views/setup/parts.tsx',
 ];
 /** The file without its comments (what can reach the screen is left). */
 const code = (p: string): string =>

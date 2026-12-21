@@ -3,7 +3,7 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixtureProfile, MARK } from './fixture.ts';
-import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
+import { addToToday, openSettings, toTrends, goTab, here, setHandle, setupFlow } from './shell.ts';
 import { pickBorn } from './pick.ts';
 
 type Row = { user: string; name: string; t: number };
@@ -94,13 +94,18 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   );
   await t.click('text=Get started');
   // About you and the areas (one screen since 14 Dec), then the set-up flow (15 Dec).
-  check('set-up asks About you', (await t.locator('text=About you').count()) === 1);
-  check('and which areas', (await t.locator('text=What should Slancio plan?').count()) === 1);
+  check('set-up asks About you', (await t.getByRole('heading', { level: 1, name: 'About you' }).count()) === 1);
   await t.getByLabel('First name').fill('Sam');
-  await t.getByLabel('Last name').fill('Lee');
+  await t.getByLabel('Last name (optional)').fill('Lee');
   await t.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(t, 'March', 1996);
-  await t.locator('#fr-handle').fill('app_sam_lee');
+  await setHandle(t, 'app_sam_lee');
+  // Two pages (onboarding redesign, 20 Dec): then which areas.
+  await t.getByRole('button', { name: 'Next', exact: true }).click();
+  check(
+    'and which areas',
+    (await t.getByRole('heading', { level: 1, name: 'What should Slancio plan?' }).count()) === 1,
+  );
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await t.click('text=Create my plan');

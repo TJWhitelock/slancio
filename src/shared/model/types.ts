@@ -23,6 +23,9 @@ export interface Block {
   m?: number;
   /** For a study block (Phase L5): the study plan it is for (its id). None: the day's first plan. */
   p?: string;
+  /** A study block set-up placed (onboarding review, 20 Dec): only these follow Study's set-up. None: the person's own,
+   *  never changed by set-up. */
+  by?: 'setup';
 }
 export interface Exercise {
   id: string;

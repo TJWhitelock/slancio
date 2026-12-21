@@ -140,7 +140,7 @@ test('delete keeps you signed in, lands on set-up with Restore, and Restore brin
   // Still signed in: About you says as whom (14 Dec).
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(app(page).getByText('Signed in as delundo@example.com')).toBeVisible();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Welcome' }).click();
   await expect(card(page)).toContainText(`Your old data can be restored until ${inAWeek()}`);
   const gone = await account(page);
   expect(gone.data).toEqual({});

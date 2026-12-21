@@ -229,6 +229,7 @@ export function cleanBlocks(v: unknown, planV: unknown): Block[] {
     // Phase L5: the study plan a study block is for.
     const p = cleanId(b.p);
     if (p && r.kind === 'study') r.p = p;
+    if (b.by === 'setup' && r.kind === 'study') r.by = 'setup';
     if (old && (r.label === 'Wake up' || r.label === 'Go to bed') && !r.e && r.kind === 'routine') r.kind = 'note';
     return r;
   });

@@ -103,6 +103,7 @@ describe('the calculator', () => {
       sessions: 1 as const,
       aim: 'keep' as const,
       weigh: 'never' as const,
+      keep: true,
     };
     expect(d.age).toBeNull();
     expect(F.dietProblem(d)).toBe('Choose your month and year of birth');
