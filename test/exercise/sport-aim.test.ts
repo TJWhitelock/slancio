@@ -251,6 +251,7 @@ describe('Q7: legs the day after a match get the soft note a long run gets (neve
 
 describe('older apps: the sport is carried when a save from before it drops it', () => {
   it('a format of its own', () => {
+    // 25 is the physio list's and 26 Meal preferences for recipes' (21 Dec), after this one.
     expect(FMT).toBe(26);
     expect(unknownTo('cfg', 23)).toEqual([
       'homeKit',
