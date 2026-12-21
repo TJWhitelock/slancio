@@ -116,7 +116,7 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
         <Choices label="Where you train" items={PLACES} value={a.place} onPick={(place) => put({ place })} />
         {/* Home-kit plan (section 11, mockup 6): what there is at home, under Home. */}
         {a.place === 'home' ? (
-          <div className="list">
+          <div className="list kitrow">
             <RowBtn
               title="What you have at home"
               value={kitText(kitShown(a))}
@@ -139,7 +139,7 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
       ) : null}
       {a.place === 'gym' ? (
         // For Gym the same row sits lower, for "Home workout today", optional.
-        <div className="list">
+        <div className="list kitrow">
           <RowBtn
             title="At home, for Home workout today"
             value={cfg().settings.homeKit ? kitText(cfg().settings.homeKit ?? []) : 'Not set'}

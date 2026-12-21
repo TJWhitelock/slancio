@@ -1763,4 +1763,5 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .setw p{font-size:var(--t-sub);color:var(--ink2)}
 .setw .over{display:block}
 .vnum{width:28px;height:28px;border-radius:var(--r-full);background:var(--fill);display:grid;place-items:center;font-size:var(--t-sub);font-weight:600}
-
+/* Home-kit plan: the kit rows on Change programme wrap their value under the title when narrow (as in a group). */
+.kitrow{container-type:inline-size}

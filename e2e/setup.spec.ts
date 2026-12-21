@@ -739,6 +739,11 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await pickOption(page, 'Where do you train?', /^Home/);
+  // What there is at home (home-kit plan, 21 Dec): dumbbells and a bench.
+  const kit = page.getByRole('group', { name: 'What do you have at home?' });
+  await kit.getByRole('button', { name: 'Dumbbells', exact: true }).click();
+  await kit.getByRole('button', { name: 'Bench', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await pickOption(page, 'How much lifting have you done?', 'Some');
   // Closed part-way: the answers come back, and the flow resumes at the first page still to answer.
   await page.reload();
