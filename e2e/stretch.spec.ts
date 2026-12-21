@@ -3,10 +3,11 @@
 // workout mode, read first and then the player; "Tick Stretch for today too?" asked once and remembered; the stretch
 // library with minutes a week per area and "What stretching does"; Meditate's "What the research says"; Before bed and
 // the Wind-down technique read-then-do, ticked for last night until midday. Nothing on Today. Then the step, the
-// stretch, the library and the settings at 320px in dark with large text. Every control at least 44px. Made-up people.
+// stretch, the library and the settings at 320px in dark with large text. Every control at least 44px. And the step
+// at the end of a gym session with that session's routine, and skipped. Made-up people.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { fixtureProfile } from './fixture.ts';
-import { firstRun, openSettings, setupFlow, toPage, toTab, toWorkout } from './shell.ts';
+import { fixturePlan, seed } from './fixture.ts';
+import { finishWorkout, firstRun, openSettings, setupFlow, toPage, toTab, toWorkout } from './shell.ts';
 
 /** Every control on show is at least 44px tall and wide (the agreed rule), counting a hit area drawn wider. */
 async function big(where: Locator): Promise<void> {
@@ -35,14 +36,11 @@ async function open(
   });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  // The test account's plan straight to the test server, as the other specs do.
+  await seed(page, text);
   await page.clock.install({ time: o.at ?? new Date() });
   await page.goto('/');
-  await page.getByText('I was sent a profile file').tap();
-  await page.fill('textarea[aria-label="Profile text"]', text);
-  await page.getByRole('button', { name: 'Import and start' }).tap();
   await expect(page.locator('#tabs')).toBeVisible();
-  // "Your plan is loaded" goes before any picture.
-  await page.clock.runFor(6000);
   return page;
 }
 const shot = (p: Page | Locator, name: string) => p.screenshot({ path: `test-results/yogac-${name}.png` });
@@ -59,7 +57,7 @@ test('the last step in workout mode, the player, the tick asked once, the librar
       browser,
       baseURL,
       'stretchstep@example.com',
-      fixtureProfile(undefined, (c) => {
+      fixturePlan(undefined, (c) => {
         c.settings.stretchEnd = 5;
         c.habits.push(STRETCH);
       }),
@@ -82,7 +80,8 @@ test('the last step in workout mode, the player, the tick asked once, the librar
 
   // Read first: each stretch and its hold.
   await expect(sheet.locator('.shead h2')).toHaveText(/^After (legs|upper body)$/);
-  await expect(sheet).toContainText('Stretch, 5 minutes. Optional.');
+  // The row said the size and "Optional."; the sheet doesn't say it again.
+  await expect(sheet).not.toContainText('Optional.');
   await expect(sheet).toContainText('30 s each side');
   await expect(sheet.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
   await still(sheet);
@@ -196,7 +195,7 @@ test('Before bed and Wind-down, read then done, ticked for last night until midd
       browser,
       baseURL,
       'stretchwind@example.com',
-      fixtureProfile(lastWeek, (c) => {
+      fixturePlan(lastWeek, (c) => {
         c.habits.push({ k: 'hy', label: 'Yoga', sub: '', routine: 'yoga' });
         c.habits.push({ k: 'hm', label: 'Meditate', sub: '', routine: 'meditate' });
       }),
@@ -207,7 +206,8 @@ test('Before bed and Wind-down, read then done, ticked for last night until midd
   await page.getByRole('button', { name: 'Routines for Yoga' }).tap();
   await sheet.getByRole('button', { name: /^Before bed/ }).tap();
   await sheet.getByRole('button', { name: 'Read it, then put the phone down' }).tap();
-  await expect(sheet).toContainText('Read it, then put the phone down.');
+  // The button said it: the positions and the ticks, with no line repeating it.
+  await expect(sheet).not.toContainText('Read it, then put the phone down');
   await expect(sheet.locator('.rtcount')).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Tick Yoga for last night' })).toBeVisible();
   await still(sheet);
@@ -247,7 +247,7 @@ test('at 320px in dark with large text: the step, the stretch, the library and t
       browser,
       baseURL,
       'stretchnarrow@example.com',
-      fixtureProfile(undefined, (c) => {
+      fixturePlan(undefined, (c) => {
         c.settings.look = 'night';
         c.settings.stretchEnd = 10;
         c.habits.push(STRETCH);
@@ -291,14 +291,8 @@ test('at 320px in dark with large text: the step, the stretch, the library and t
   await big(sheet);
   await shot(page, 'dark-player');
   await sheet.getByRole('button', { name: 'Stop', exact: true }).tap();
-  await sheet.getByRole('button', { name: 'Choose another' }).tap();
-  await large();
-  await expect(sheet.getByRole('heading', { name: 'Minutes a week by area' })).toBeVisible();
-  await still(sheet);
-  await fits('library');
-  await big(sheet);
-  await shot(page, 'dark-library');
   await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
   await page.getByRole('button', { name: 'Minimise workout' }).tap();
   await openSettings(page);
   await page.getByRole('button', { name: /^Exercise/ }).tap();
@@ -308,5 +302,92 @@ test('at 320px in dark with large text: the step, the stretch, the library and t
   await fits('settings');
   await big(group);
   await shot(page, 'dark-settings');
+  await page.getByRole('button', { name: 'Stretches', exact: true }).tap();
+  await large();
+  await expect(sheet.getByRole('heading', { name: 'Minutes a week by area' })).toBeVisible();
+  await still(sheet);
+  await fits('library');
+  await big(sheet);
+  await shot(page, 'dark-library');
+  await page.context().close();
+});
+
+/** Every workout of the plan as the starter plan's upper body one, so whichever is today's, its routine is After upper
+ *  body. */
+const allUpper = (c: Parameters<NonNullable<Parameters<typeof fixturePlan>[1]>>[0]): void => {
+  const upper = c.workouts.upper;
+  if (!upper) throw new Error('starter plan has no upper');
+  for (const w of Object.values(c.workouts)) w.items = structuredClone(upper.items);
+};
+
+test('the optional Stretch step at the end of a gym session, with that session’s routine', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(
+      browser,
+      baseURL,
+      'stretchright@example.com',
+      fixturePlan(undefined, (c) => {
+        c.settings.stretchEnd = 5;
+        allUpper(c);
+      }),
+    ),
+    sheet = page.locator('#sheet');
+  await toWorkout(page);
+  const step = page.locator('section[aria-labelledby="stw-h"]');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // Last, after the workout's own sections.
+  const last = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('#app section.tsec')];
+    return all.at(-1)?.getAttribute('aria-labelledby');
+  });
+  expect(last).toBe('stw-h');
+  const row = step.getByRole('button', { name: /^Stretch, 5 minutes/ });
+  await expect(row).toContainText('After upper body. Optional.');
+  await row.tap();
+  await expect(sheet.locator('.shead h2')).toHaveText('After upper body');
+  for (const n of ['Shoulder stretch, arm across', 'Arm stretch, elbow up'])
+    await expect(sheet.getByRole('button', { name: new RegExp(`^\\d\\. ${n}`) })).toBeVisible();
+  await expect(sheet).not.toContainText('Hamstring');
+  await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
+  await page.context().close();
+});
+
+test('the Stretch step skipped: the workout finishes as before, nothing ticked and nothing marked', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(
+      browser,
+      baseURL,
+      'stretchskip@example.com',
+      fixturePlan(undefined, (c) => {
+        c.settings.stretchEnd = 10;
+        c.settings.stretchTick = 'always';
+        c.habits.push(STRETCH);
+        allUpper(c);
+      }),
+    ),
+    sheet = page.locator('#sheet');
+  await toWorkout(page);
+  const step = page.locator('section[aria-labelledby="stw-h"]');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // Opened and read, then closed without starting: nothing is done.
+  await step.getByRole('button', { name: /^Stretch, 10 minutes/ }).tap();
+  await expect(sheet.locator('.shead h2')).toHaveText('After upper body');
+  await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  // Finished without it.
+  await finishWorkout(page);
+  await expect(page.locator('#app')).not.toContainText('Last step');
+  // Stretch isn't ticked for today (even with "Yes, always"), and nothing says it was skipped.
+  await toTab(page, 'Today');
+  const row = page.locator('li.row', { has: page.getByRole('button', { name: 'Routines for Stretch' }) });
+  await expect(row).toBeVisible();
+  await expect(row).not.toHaveClass(/\bdone\b/);
+  await expect(page.locator('#app')).not.toContainText(/skipped|missed|Last step/i);
   await page.context().close();
 });
