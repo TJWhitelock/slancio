@@ -323,6 +323,7 @@ test('a reload mid-Exercise resumes at the first open page; Turn a day off first
     .getByRole('button', { name: new RegExp(`^${first} \\d`) })
     .first()
     .click();
-  await expect(page.locator('ul.timeline li.row', { hasText: 'Gym session' })).toContainText('18:00');
+  // A future gym day reads "Gym session"; today's reads as the workout itself ("Full body A").
+  await expect(page.locator('ul.timeline li.row', { hasText: /Gym session|Full body/ })).toContainText('18:00');
   await page.context().close();
 });
