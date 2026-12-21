@@ -106,7 +106,13 @@ http
           const { sql } = JSON.parse(s) as { sql: string };
           res.end(JSON.stringify({ success: true, errors: [], result: [{ results: sqlite.prepare(sql).all() }] }));
         } catch (e) {
-          res.end(JSON.stringify({ success: false, errors: [{ code: 7500, message: String(e) }], result: [] }));
+          res.end(
+            JSON.stringify({
+              success: false,
+              errors: [{ code: 7500, message: e instanceof Error ? e.message : 'the statement failed' }],
+              result: [],
+            }),
+          );
         }
         return;
       }

@@ -4,13 +4,14 @@
 // recipes as they were. Run here against the same in-memory database the Worker reads (test/d1.ts), so each step is
 // checked from the app's side too. The recipes are the made-up export (test/recipes/export).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   d1Http,
   type Exec,
+  FILE_MAX_BYTES,
   importRecipes,
   main,
   recipeStatement,
@@ -335,6 +336,15 @@ describe('the command', () => {
     expect(await main(['--check', bad], {}, io)).toBe(1);
     writeFileSync(bad, '{not json');
     expect(await main(['--check', bad], {}, io)).toBe(1);
+  });
+  it('refuses a file over the size limit, and a file that is not there, before reading it as JSON', async () => {
+    const big = join(dir, 'big.json');
+    writeFileSync(big, '');
+    truncateSync(big, FILE_MAX_BYTES + 1); // sparse: no real 32 MB written
+    expect(await main(['--check', big], {}, io)).toBe(1);
+    expect(out.join('\n')).toContain(`over ${FILE_MAX_BYTES} bytes`);
+    out.length = 0;
+    expect(await main(['--check', join(dir, 'none.json')], {}, io)).toBe(1);
   });
   it('names the settings it is missing, never their values', async () => {
     const code = await main([good], { CLOUDFLARE_ACCOUNT_ID: 'ab'.repeat(16) }, io);

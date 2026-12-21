@@ -22,7 +22,7 @@
 // It talks to D1 through Cloudflare's HTTP API with a D1-only token, from these settings (given to this command alone
 // by the runbook, never printed): CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and SLANCIO_D1_ID. Every value is written
 // into the SQL as a quoted literal (sqlText): the import's own data, checked first, never anything typed by a person.
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { checkExport, type ExportEntry } from '../src/shared/recipes/exportcheck.ts';
 import { RECIPE_TABLES } from '../src/worker/recipesdb.ts';
 
@@ -235,11 +235,18 @@ interface Io {
 }
 
 function readExport(path: string): unknown {
-  if (statSync(path).size > FILE_MAX_BYTES) throw new ImportError(`the file is over ${FILE_MAX_BYTES} bytes`);
+  // One open file: its size is checked and its text read from the same descriptor, so it can't change in between.
+  const fd = openSync(path, 'r');
   try {
-    return JSON.parse(readFileSync(path, 'utf8')) as unknown;
-  } catch {
-    throw new ImportError('the file is not JSON');
+    if (fstatSync(fd).size > FILE_MAX_BYTES) throw new ImportError(`the file is over ${FILE_MAX_BYTES} bytes`);
+    const text = readFileSync(fd, 'utf8');
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new ImportError('the file is not JSON');
+    }
+  } finally {
+    closeSync(fd);
   }
 }
 
