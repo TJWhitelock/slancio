@@ -141,7 +141,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
     warm = warmText(e, target(e, ui.date).w),
     on = ui.date === today(),
     // Phase K: if it hurts, stop and swap (never a diagnosis, never a referral: owner's rule).
-    hurt = on && step === 'hurts' ? hurtCard(today(), e.id) : null;
+    hurt = on && step === 'hurts' ? hurtCard(today(), e.id, l8) : null;
   return (
     <SheetPage title={cfg().workouts[g.choice]?.name ?? 'Workout'}>
       <div className="list">

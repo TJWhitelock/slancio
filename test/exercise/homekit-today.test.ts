@@ -12,6 +12,8 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { exFor } from '../../src/app/lib/plan.ts';
 import { useDocs } from '../fixtures.ts';
 import * as gymCh from '../../src/app/lib/changes/gym.ts';
+import * as A from '../../src/app/lib/actions.ts';
+import { setUi } from '../../src/app/lib/ui.ts';
 
 const ex = (id: string, n: string, p: Partial<Exercise> = {}): Exercise => ({
   id,
@@ -76,9 +78,11 @@ describe('Home workout today under question 3 or 4 Yes', () => {
     });
     expect(exCh.chooseSplit({ id: 'fb3', aim: 'strength', level: 'some' }, d).ok).toBe(true);
     const key = Object.keys(cfg().workouts)[0] ?? '';
-    useDocs({ [d]: { gym: { choice: key, home: true, homeKit: [] } } as never }, (c) => {
+    useDocs({ [d]: { gym: { choice: key } } as never }, (c) => {
       Object.assign(c, structuredClone(cfg()));
     });
+    setUi({ date: d });
+    expect(A.homeToday(true, [])).toBe(true);
     expect(exFor(key, d).length).toBeGreaterThan(0);
     expect(low(exFor(key, d))).toEqual([]);
   });

@@ -87,13 +87,14 @@ describe('under question 3 or 4 Yes: no timed hold offered', () => {
     expect(swapChoices('bandrow', 'home', [], ['bands']).map((x) => x.id)).toContain('towelrow');
     expect(swapChoices('bandrow', 'home', [], ['bands'], true).map((x) => x.id)).not.toContain('towelrow');
   });
-  it('the coach is told, from the answers', () => {
+  it('the coach is told', () => {
     useDocs({}, (c) => {
       c.settings.health = { v: 1, cond: true };
     });
     expect(ex.chooseSplit({ id: 'fb3', aim: 'general', level: 'some', place: 'home', kit: [] }).ok).toBe(true);
     expect(Object.values(cfg().workouts).flatMap((w) => w.items.map((x) => x.id))).toContain('deadbug');
-    expect(hurtCard(today(), 'deadbug')?.body).toBe(
+    expect(hurtCard(today(), 'deadbug')?.body).toMatch(/swap it for Plank/);
+    expect(hurtCard(today(), 'deadbug', true)?.body).toBe(
       "Stop Dead bug (per side) for today. There's no ready swap for it in the app, so leave it out from now on.",
     );
   });

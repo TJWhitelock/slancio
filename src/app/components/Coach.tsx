@@ -252,7 +252,7 @@ export function CoachCards(): ReactNode {
             { title: HW.easyCard, body: HW.EASY_CARD_BODY, make: HW.EASY_DO, keep: HW.EASY_KEEP },
           )
         : [],
-    all = ui.date === t ? cardsAllowed([...coachCards(t, ui.hurts), ...cardioCardsNow(t)], g, easy) : [];
+    all = ui.date === t ? cardsAllowed([...coachCards(t, ui.hurts, g.lift8), ...cardioCardsNow(t)], g, easy) : [];
   if (!all.length) return null;
   return (
     <section className="coach" aria-labelledby="coach-h">

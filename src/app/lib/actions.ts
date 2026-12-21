@@ -1,7 +1,7 @@
 // What a tap does: each action makes a change (in changes/) to the day on screen, then handles the screen:
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
-import { saveHealth, type Switches } from './health.ts';
+import { gatesNow, saveHealth, type Switches } from './health.ts';
 import * as HW from './healthwords.ts';
 import type { Health } from '../../shared/model/healthanswers.ts';
 import * as wc from './weekcheck.ts';
@@ -1319,7 +1319,7 @@ export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg
   const d = date(),
     names: DocName[] = [monthDoc(d)],
     back = snapshot(names, d);
-  if (!gym.homeToday(d, on, kit)) return false;
+  if (!gym.homeToday(d, on, kit, gatesNow().lift8)) return false;
   closeSheet();
   toast(on ? 'Home version today' : 'Gym version today', guarded(back, names, d));
   return true;
