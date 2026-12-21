@@ -1,7 +1,7 @@
 // The recipe page and Add to a day (P5, 21 Dec) and the shopping list's recipes (P6): the choices (version 4, a recipe
 // per meal), what adding replaces and says first, Undo, the recipe as the meal's idea (offline, from this phone's
 // copy), logging its figures, the phone's store of recipes (capped and pruned), the size picked for your portion with
-// the same rules as the list, and the page's words.
+// the same rules as the list, the page's words, and the shopping list merging recipe ingredients into whole packs.
 // Made-up people and recipes only (the made-up export).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,6 +39,7 @@ import {
   pruneRecipes,
   RECIPES_MAX,
 } from '../../src/app/lib/recipestore.ts';
+import { buyText, listText, shoppingList } from '../../src/app/lib/shopping.ts';
 import { IDEAS, RECIPES } from '../../src/app/lib/storage.ts';
 import { addD, dow, today } from '../../src/shared/model/dates.ts';
 import { pickModerate, pickSize, saltCapCg, satFatCapDg } from '../../src/shared/recipes/rules.ts';
@@ -344,6 +345,47 @@ describe('the recipe page', () => {
     expect(RECIPE_WORDS.onlyThis('Three-bean chilli', 'Saturday')).toBe('Three-bean chilli, for this Saturday only.');
     expect(RECIPE_WORDS.loggedLine('dinner', 'today', 'Cheese omelette')).toBe(
       'You logged dinner today: Cheese omelette. Adding keeps that log; the recipe becomes the idea only.',
+    );
+  });
+});
+
+describe('the shopping list with recipes (P6)', () => {
+  it('adds each ingredient at the size and portions added, merged by shop name and aisle, packs rounded up', () => {
+    her();
+    const r = recipe('t-basic-01');
+    keepRecipe(r, new Set(['t-basic-01']));
+    let st = addRecipe(cfg(), prefs(), empty(), T, T, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 });
+    st = addRecipe(cfg(), prefs(), st, T, addD(T, 1), 'dinner', { code: 't-basic-01', pct: 100, portions: 2 });
+    localStorage.setItem(IDEAS, JSON.stringify(st));
+    const l = shoppingList(T);
+    const items = l.aisles.flatMap((a) => a.items.map((x) => ({ ...x, aisle: a.aisle })));
+    const beans = items.find((x) => x.name === 'food G beans');
+    const unit = (r.body.ingredients.find((i) => i.key === 'beans')?.unit ?? {}) as { share?: string; label?: string };
+    expect(unit.label).toBe('400 g tin');
+    // Three portions of a share each: rounded up to whole tins, with what is left over said.
+    expect(beans?.aisle).toBe('cupboard');
+    expect(buyText(beans as never)).toMatch(/^\d+ x 400 g tins?$/);
+    const eggs = items.find((x) => x.name === 'food E eggs');
+    expect(buyText(eggs as never)).toMatch(/^\d+ [a-z ]*eggs?$/);
+    const grain = items.find((x) => x.name === 'food F grain');
+    const g100 = r.sizes.stepper[r.sizes.authored_index]?.amounts.find((a) => a.key === 'grain')?.grams ?? 0;
+    expect(grain?.amount).toBeCloseTo(g100 * 3, 1);
+    expect(grain?.unit).toBe('g');
+    expect(l.own.map((x) => x.name)).not.toContain('Test bowl, every unit');
+    expect(listText(l, (a) => a)).toContain('- food G beans: ');
+  });
+  it('the left-over line names the share of the last pack', () => {
+    her();
+    const r = recipe('t-basic-01');
+    keepRecipe(r, new Set(['t-basic-01']));
+    const st = addRecipe(cfg(), prefs(), empty(), T, T, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 });
+    localStorage.setItem(IDEAS, JSON.stringify(st));
+    const beans = shoppingList(T)
+      .aisles.flatMap((a) => a.items)
+      .find((x) => x.name === 'food G beans');
+    expect(beans?.buy).toBe('1 x 400 g tin');
+    expect(beans?.rest ?? '').toMatch(
+      /^Left over: (half a|(a quarter|three-quarters|a third|two-thirds) of a) 400 g tin$/,
     );
   });
 });

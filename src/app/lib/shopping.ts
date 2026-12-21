@@ -1,5 +1,13 @@
-// The shopping list for the next seven days: what the meal ideas need, summed and grouped by supermarket aisle.
+// The shopping list for the next seven days: what the meal ideas need, summed and grouped by supermarket aisle. A
+// recipe added to a day (P6, 21 Dec) adds its ingredients at the size and portions added, by their shop name and aisle,
+// merged with the same food from other meals: tins and packs as shares, rounded up to whole packs ("2 x 400 g tins")
+// with what is left over said; weighed foods summed and rounded up to what is sold.
 import { addD } from '../../shared/model/dates.ts';
+import { amountsOf } from '../../shared/recipes/render.ts';
+import { Parsed } from '../../shared/recipes/scale.ts';
+import { cgNumber, pluralOf, shareWords } from '../../shared/recipes/units.ts';
+import { sizeByPct } from './recipepage.ts';
+import { keptRecipe } from './recipestore.ts';
 import { type FoodTag, ingTags } from '../../shared/model/diet.ts';
 import { AISLES, type Aisle, libMeal } from '../../shared/model/meals.ts';
 import { cfg, readDay } from './docs.ts';
@@ -16,6 +24,10 @@ export interface ShopItem {
   /** Phase L6: what it may contain that a diet leaves out (the list only has what the day's ideas need, and those
    *  follow the diet type). */
   tags: FoodTag[];
+  /** What to buy, when it isn't an amount to round (a recipe's tins and packs, pieces and counts): "2 x 400 g tins". */
+  buy?: string;
+  /** What is left over once the packs are rounded up: "Left over: a quarter of a 400 g tin". */
+  rest?: string;
 }
 export interface ShopList {
   /** The first day it covers (today). */
@@ -37,7 +49,13 @@ export function shoppingList(d: string, m = mealIdeas()): ShopList {
     sums = new Map<string, ShopItem & { aisle: Aisle }>(),
     own = new Map<string, number>(),
     ideas = shoppingIdeas(cfg(), m.prefs, from, to, readDay, m.st);
+  /** A recipe's tins, packs, pieces and counts, summed before they are rounded: twelfths, or whole items. */
+  const parts = new Map<
+    string,
+    { aisle: Aisle; name: string; kind: 'pack' | 'piece' | 'count'; n: number; word: string; plural: string }
+  >();
   for (const x of ideas) {
+    if (x.idea.rec && addRecipe(x.idea.rec, sums, parts)) continue;
     const lib = x.lib ? libMeal(x.idea.id) : undefined;
     if (!lib) {
       own.set(x.idea.n, (own.get(x.idea.n) ?? 0) + 1);
@@ -49,6 +67,29 @@ export function shoppingList(d: string, m = mealIdeas()): ShopList {
       if (had) had.amount += amount;
       else sums.set(key, { key, name, amount, unit, aisle, tags: ingTags(name) });
     }
+  }
+  for (const [key, p] of parts) {
+    let buy: string, rest: string | undefined;
+    if (p.kind === 'count') buy = `${p.n} ${p.n === 1 ? p.word : p.plural}`;
+    else {
+      const whole = Math.max(1, Math.ceil(p.n / 12)),
+        left = whole * 12 - p.n;
+      buy =
+        p.kind === 'pack'
+          ? `${whole} x ${whole === 1 ? p.word : p.plural}`
+          : `${whole} ${whole === 1 ? p.word : p.plural}`;
+      if (left > 0) rest = `${LEFT_OVER} ${shareWords(left, p.word, p.plural)}`;
+    }
+    sums.set(key, {
+      key,
+      name: p.name,
+      amount: p.kind === 'count' ? p.n : Math.ceil(p.n / 12),
+      unit: '',
+      aisle: p.aisle,
+      tags: ingTags(p.name),
+      buy,
+      ...(rest ? { rest } : {}),
+    });
   }
   const aisles = AISLES.map((aisle) => ({
     aisle,
@@ -64,6 +105,59 @@ export function shoppingList(d: string, m = mealIdeas()): ShopList {
     own: [...own].map(([name, times]) => ({ name, times })).sort((a, b) => a.name.localeCompare(b.name)),
     meals: ideas.length,
   };
+}
+
+/** The start of the line saying what is left of a pack once the list rounds it up. */
+export const LEFT_OVER = 'Left over:';
+const isAisle = (a: unknown): a is Aisle => (AISLES as readonly unknown[]).includes(a);
+/** Adds one recipe added to a day: each ingredient at the size and portions added, by its shop name and aisle. False
+ *  when this phone no longer has the recipe (then it counts as one of your own meals, by name). */
+function addRecipe(
+  rec: { code: string; pct: number; portions: number },
+  sums: Map<string, ShopItem & { aisle: Aisle }>,
+  parts: Map<
+    string,
+    { aisle: Aisle; name: string; kind: 'pack' | 'piece' | 'count'; n: number; word: string; plural: string }
+  >,
+): boolean {
+  const r = keptRecipe(rec.code),
+    size = r ? sizeByPct(r, rec.pct) : null;
+  if (!r || !size) return false;
+  let p: Parsed;
+  try {
+    p = new Parsed(r.body);
+  } catch {
+    return false;
+  }
+  const amounts = amountsOf(size);
+  for (const ing of r.body.ingredients) {
+    const u = p.units.get(ing.key);
+    if (!u) continue;
+    const a = (amounts[ing.key] ?? 0) * rec.portions,
+      aisle: Aisle = isAisle(ing.aisle) ? ing.aisle : 'cupboard',
+      name = ing.shop ?? ing.name,
+      raw = u.raw as Record<string, unknown>,
+      text = (k: string): string => (typeof raw[k] === 'string' ? (raw[k] as string) : '');
+    if (u.kind === 'grams' || u.kind === 'ml' || u.kind === 'spoon' || u.kind === 'pinch' || u.kind === 'free') {
+      // Weighed and measured foods: grams (spoons and pinches by their weight), or millilitres; summed and rounded
+      // up to what is sold, merged with the same food from the ideas library.
+      const unit = u.kind === 'ml' ? 'ml' : 'g',
+        amount = u.kind === 'ml' ? a : cgNumber(u.gramsCg(a)),
+        key = `${aisle}:${name}:${unit}`,
+        had = sums.get(key);
+      if (had) had.amount += amount;
+      else sums.set(key, { key, name, amount, unit, aisle, tags: ingTags(name) });
+      continue;
+    }
+    const kind = u.kind === 'pack' ? 'pack' : u.kind === 'piece' ? 'piece' : 'count',
+      word = kind === 'pack' ? text('label') : text('word'),
+      plural = kind === 'pack' ? text('label_plural') || pluralOf(word) : text('plural') || pluralOf(word),
+      key = `${aisle}:${name}:${kind}:${word}`,
+      had = parts.get(key);
+    if (had) had.n += a;
+    else parts.set(key, { aisle, name, kind, n: a, word, plural });
+  }
+  return true;
 }
 
 /** "420 g", "750 ml", "7", or "1½" (tins and the like come in halves). Grams over 1,000 read as kilograms. */
@@ -82,7 +176,8 @@ export function amountText(x: Pick<ShopItem, 'amount' | 'unit'>): string {
 
 /** What to pick up in a shop (combined review, 14 Dec): grams and millilitres rounded up to an amount that is sold
  *  ("400 g", not "335 g"); counts up to whole ones, at least one (review r1 #11: 1.2 onions is 2, 0.2 is 1). */
-export function buyText(x: Pick<ShopItem, 'amount' | 'unit'>): string {
+export function buyText(x: Pick<ShopItem, 'amount' | 'unit' | 'buy'>): string {
+  if (x.buy) return x.buy;
   if (!x.unit) return String(Math.max(1, Math.ceil(x.amount - 0.05)));
   const steps = x.unit === 'g' ? [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000] : [100, 250, 500, 750, 1000];
   const up = steps.find((v) => v >= x.amount - 0.5) ?? Math.ceil(x.amount / 500) * 500;
@@ -100,7 +195,7 @@ export function listText(l: ShopList, name: (a: Aisle) => string): string {
     const buy = a.items.filter((x) => !isStaple(x.name));
     if (!buy.length) continue;
     out.push(name(a.aisle));
-    for (const x of buy) out.push(`- ${x.name}: ${buyText(x)}`);
+    for (const x of buy) out.push(`- ${x.name}: ${buyText(x)}${x.rest ? ` (${x.rest.toLowerCase()})` : ''}`);
     out.push('');
   }
   // The staples, in one line, so the shared list is the whole list (review r1 #11).

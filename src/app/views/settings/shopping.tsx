@@ -68,7 +68,7 @@ export function Shopping(): ReactNode {
                         on={got.has(x.key)}
                         onTap={() => flip(x.key)}
                         label={x.name}
-                        sub={buyText(x)}
+                        sub={x.rest ? `${buyText(x)}. ${x.rest}` : buyText(x)}
                       />
                     ))}
                 </ul>
