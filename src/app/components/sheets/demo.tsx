@@ -38,7 +38,7 @@ export function Figure({ d, f }: { d: Demo; f: number }): ReactNode {
 }
 
 /** Plays one rep a few times; still pictures instead when the phone asks for reduced motion. */
-function Moving({ d, label }: { d: Demo; label: string }): ReactNode {
+export function Moving({ d, label }: { d: Demo; label: string }): ReactNode {
   const still = reduced();
   const box = useMemo(() => frameFor(repShapes(d)).join(' '), [d]);
   const [f, setF] = useState(0),

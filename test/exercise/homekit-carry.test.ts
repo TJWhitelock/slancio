@@ -49,13 +49,14 @@ const carried = (s: Loose, o: Loose, keys: readonly string[] = OLD): Loose =>
 
 describe('the format: the home kit is format 24, with the sport', () => {
   it('what a format 23 save can\u2019t know, and nothing for format 24', () => {
-    expect(FMT).toBe(24);
-    expect(OLD).toEqual(['homeKit', 'homeDbMax', 'trainer.sport', 'trainer.kit', 'split.kit']);
-    expect(unknownTo('cfg', 24)).toEqual([]);
-    expect(unknownTo('m-2026-12', 23)).toEqual(['gym.homeKit', 'gym.swap']);
-    expect(unknownTo('m-2026-12', 24)).toEqual([]);
+    expect(FMT).toBe(25);
+    expect(OLD).toEqual(['homeKit', 'homeDbMax', 'physio', 'trainer.sport', 'trainer.kit', 'split.kit']);
+    expect(unknownTo('cfg', 24)).toEqual(['physio']);
+    expect(unknownTo('m-2026-12', 23)).toEqual(['gym.homeKit', 'gym.swap', 'px']);
+    expect(unknownTo('m-2026-12', 24)).toEqual(['px']);
     expect(needsStored('m-2026-12', 23)).toBe(true);
-    expect(needsStored('m-2026-12', 24)).toBe(false);
+    expect(needsStored('m-2026-12', 24)).toBe(true);
+    expect(needsStored('m-2026-12', 25)).toBe(false);
   });
   it('the fixture: a home plan from the kit, everything stored', () => {
     const s = stored();

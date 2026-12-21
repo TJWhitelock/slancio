@@ -60,6 +60,11 @@ export function Privacy(): ReactNode {
           Export my profile, and never in a share card, the feed, a spreadsheet, a calendar file or a notification. A
           full backup keeps them. Change or clear them in Settings › Health answers.
         </small>
+        <h2>My physio’s exercises, if you add them</h2>
+        <small>
+          The exercises, notes and ticks you add, kept on your account. They are left out of Export my profile, and
+          never in a share card, the feed, a spreadsheet, a calendar file or a notification. A full backup keeps them.
+        </small>
         <h2>Notifications, if you switch them on</h2>
         <small>
           For each phone: the reminder times, whether they are switched off, whether the morning one mentions weigh-in

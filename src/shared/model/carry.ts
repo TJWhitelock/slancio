@@ -44,6 +44,10 @@
 //   (20 Dec) ships in the same release, so format 24 is its too: what there is at home and the heaviest dumbbell, the
 //   kit in the trainer's answers and in a home plan built from it, and on a day done at home its kit and what it was
 //   picked for, and a swap to an exercise from the kit (one an older app doesn't know, so its cleaning drops it).
+// - 25: "My physio's exercises" (21 Dec): the list (`physio`, on the plan itself, not dated) and a day's ticks (`px`).
+//   Its own format, as a format 24 build (the home kit) may already be on staging without it. An entry's edit time
+//   (`at`) and the list's removals (`gone`), for merging two phones' lists (merge.ts), are format 25 too: no app has
+//   the list without them, and an older app carries the whole list as it is.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -75,7 +79,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 24;
+export const FMT = 25;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -99,7 +103,8 @@ export const FMT_I = 1,
   FMT_MACRO = 22,
   FMT_HEALTH = 23,
   FMT_SPORT = 24,
-  FMT_KIT = 24;
+  FMT_KIT = 24,
+  FMT_PHYSIO = 25;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -163,6 +168,8 @@ export const OWNED: readonly Owned[] = [
   // The home kit (20 Dec, format 24): what there is at home and the heaviest dumbbell. An older app can't change them.
   set('homeKit', FMT_KIT),
   set('homeDbMax', FMT_KIT),
+  // "My physio's exercises" (21 Dec, format 25), not dated: an older app keeps the list when it saves.
+  top('physio', FMT_PHYSIO),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
@@ -206,6 +213,7 @@ export const OWNED_DAY: readonly { k: string; since: number }[] = [
   { k: 'day.at', since: FMT_L3 },
   { k: 'gym.homeKit', since: FMT_KIT },
   { k: 'gym.swap', since: FMT_KIT },
+  { k: 'px', since: FMT_PHYSIO },
 ];
 /** The most one carried value may take (well above what any of them needs). */
 export const MAX_CARRY_BYTES = 50_000;
@@ -593,6 +601,8 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
     // Phase L4's cardio sessions: a save that can't know them never removed them.
     if (has('cardio') && !Object.hasOwn(day, 'cardio') && Object.hasOwn(was, 'cardio') && small(was.cardio))
       edit(d).cardio = copy(was.cardio);
+    // The physio list's ticks (format 25): likewise.
+    if (has('px') && !Object.hasOwn(day, 'px') && Object.hasOwn(was, 'px') && small(was.px)) edit(d).px = copy(was.px);
     // A tick's plan and real times (L5): the same tick, of the same kind and minutes, saved again without them.
     if (has('tick') && isObj(day.t) && isObj(was.t)) {
       let t: Obj | null = null;

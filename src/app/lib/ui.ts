@@ -2,7 +2,7 @@
 // None of this is the person's data, and only which sections are open is kept between visits.
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import type { MacKey } from '../../shared/model/defaults.ts';
-import type { NumSetting, Slot } from '../../shared/model/types.ts';
+import type { HabitWhen, NumSetting, Slot } from '../../shared/model/types.ts';
 import type { Answers, SplitId } from '../../shared/model/trainer.ts';
 import { emit } from './events.ts';
 import type { Range } from './stats.ts';
@@ -83,7 +83,10 @@ export type Sheet =
   /** The morning weigh-in for day `d`. */
   | { k: 'weigh'; d: string }
   /** One of your own habits, or null to add one. */
-  | { k: 'habit'; id: string | null }
+  | { k: 'habit'; id: string | null; fill?: HabitFill }
+  /** "My physio's exercises" (21 Dec): an entry's sheet, adding (null) or changing one, and an entry's hold timer. */
+  | { k: 'physio' | 'physioHold'; id: string }
+  | { k: 'physioEdit'; id: string | null }
   | { k: 'meal' | 'ate'; slot: Slot }
   /** The exercise or meal option at position i in the workout or meal slot being edited. */
   | { k: 'exercise' | 'mealOption'; i: number }
@@ -133,6 +136,11 @@ export type Sheet =
   | { k: 'kudos'; pid: string }
   | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean }
   | { k: 'postMenu'; pid: string };
+/** A new habit's name (and when it is due) filled in from elsewhere: "Make a habit for this" on a physio entry. */
+export interface HabitFill {
+  label: string;
+  when?: HabitWhen;
+}
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex';
 /** Changes whenever a different sheet opens, so its form starts fresh. (The backup text is left out: it can be long.) */

@@ -6,7 +6,7 @@ import type { Habit, HabitType, HabitWhen } from '../../../shared/model/types.ts
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { Input, RadioGrid, RowBtn } from '../ui.tsx';
-import { openSheet } from '../../lib/ui.ts';
+import { type HabitFill, openSheet } from '../../lib/ui.ts';
 import { DurationField } from '../pickers.tsx';
 import { durOf, durWords } from '../../lib/durwords.ts';
 import { routineOf } from '../../lib/habits.ts';
@@ -57,14 +57,14 @@ const TIMES = [1, 2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }));
 const whenOf = (k: WhenKind, days: number[], times: number): HabitWhen | undefined =>
   k === 'days' ? { days } : k === 'times' ? { times } : undefined;
 
-/** `k` is the habit to change, or null for a new one. */
-export function HabitSheet({ k }: { k: string | null }): ReactNode {
+/** `k` is the habit to change, or null for a new one (`fill`: its name and when, from "Make a habit for this"). */
+export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }): ReactNode {
   const h = k ? cfg().habits.find((x) => x.k === k) : undefined;
-  const [label, setLabel] = useState(h?.label ?? ''),
+  const [label, setLabel] = useState(h?.label ?? fill?.label ?? ''),
     [sub, setSub] = useState(h?.sub ?? ''),
     [t, setT] = useState<HabitType>(h?.t ?? 'tick'),
     [goal, setGoal] = useState(h?.goal != null ? String(h.goal) : ''),
-    w = h?.when,
+    w = h ? h.when : fill?.when,
     [kind, setKind] = useState<WhenKind>(!w ? 'day' : 'days' in w ? 'days' : 'times'),
     [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : [1, 3, 5]),
     [times, setTimes] = useState(w && 'times' in w ? w.times : 3),

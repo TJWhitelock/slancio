@@ -18,6 +18,7 @@ import { Check, RowBtn } from '../ui.tsx';
 import { Figure } from './demo.tsx';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
+import { useEverySecond } from '../useEverySecond.ts';
 
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const leaveNow = (): PoseKind[] => [...(cfg().settings.leaveOut ?? [])];
@@ -306,11 +307,12 @@ function Player({
     setLeft(steps[k]?.secs ?? 30);
     setHow(false);
   };
-  useEffect(() => {
-    if (!timed || paused) return;
-    const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(t);
-  }, [timed, paused]);
+  // Paused when the page goes out of view (the phone locked): "Carry on" on return.
+  useEverySecond(
+    timed && !paused,
+    (n) => setLeft((s) => Math.max(0, s - n)),
+    () => setPaused(true),
+  );
   // At zero, on to the next position.
   useEffect(() => {
     if (timed && left <= 0 && last.current !== i) {

@@ -19,6 +19,7 @@ import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanHealth } from './healthanswers.ts';
+import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import {
   type CalcAnswers,
   NUM_SETTINGS,
@@ -563,6 +564,9 @@ export function cleanCfg(raw: unknown): Cfg {
   // Phase L4: the exercise plan (split, "Your own", cardio), cleaned by its own rules; another version as it is.
   const exercise = cleanExercise(c.exercise);
   if (exercise) out.exercise = exercise;
+  // "My physio's exercises" (21 Dec): the list as given; another version as it is.
+  const physio = cleanPhysio(c.physio);
+  if (physio) out.physio = physio;
   return out;
 }
 
@@ -791,6 +795,9 @@ export function cleanDay(raw: unknown): Day {
       b = cleanTime(x.e);
     if (cleanId(k) && a && b && a !== b) (o.at ??= {})[k] = { s: a, e: b };
   }
+  // "My physio's exercises" (21 Dec): goes ticked, by entry.
+  const px = cleanPhysioTicks(r.px);
+  if (px) o.px = px;
   if (r.mfp && typeof r.mfp === 'object') {
     const m = asObject(r.mfp);
     o.mfp = {
