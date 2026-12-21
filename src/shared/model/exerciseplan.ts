@@ -99,6 +99,8 @@ export interface SplitSpec {
   place?: Place;
   /** The kit wanted at the gym; a mix when left out. */
   equip?: Equip;
+  /** Training question 3 or 4 Yes (health review Q5): sets of 8 reps or more. */
+  lift8?: boolean;
   /** The weekdays, in session order; the split's usual ones when left out. */
   weekdays?: number[];
   cadence?: Cadence;
@@ -116,7 +118,10 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
     const aim = spec.aim ?? p.split?.aim ?? 'general',
       level = spec.level ?? p.split?.level ?? 'some',
       place = spec.place ?? p.split?.place ?? 'gym',
-      equip = spec.equip ?? p.split?.equip;
+      equip = spec.equip ?? p.split?.equip,
+      // Health review Q5: question 3 or 4 Yes, as the answers are when it is built (the app says; nothing here reads
+      // the answers, test/data/health-boundary.test.ts).
+      lift8 = spec.id !== 'own' && !!spec.lift8;
     let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
     if (spec.id === 'own') {
       const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
@@ -135,6 +140,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
           level: liftLevel(level, age),
           place,
           ...(equip && equip !== 'mix' ? { equip } : {}),
+          ...(lift8 ? { lift8 } : {}),
         });
       if (!b) return 'That split is not available.';
       built = b;
@@ -159,6 +165,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       level,
       place,
       ...(equip && equip !== 'mix' ? { equip } : {}),
+      ...(lift8 ? { lift8: true as const } : {}),
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
@@ -217,7 +224,13 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
   if (s.id === 'own') sessions = (plan?.own?.days ?? []).map((d) => d.items);
   else {
     // As built for the person (19 Dec): their aim and experience too.
-    const b = buildSplit(s.id, { aim: s.aim, level: s.level, place: s.place, ...(s.equip ? { equip: s.equip } : {}) });
+    const b = buildSplit(s.id, {
+      aim: s.aim,
+      level: s.level,
+      place: s.place,
+      ...(s.equip ? { equip: s.equip } : {}),
+      ...(s.lift8 ? { lift8: true } : {}),
+    });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
   // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).

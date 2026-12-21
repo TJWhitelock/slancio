@@ -5,8 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
+import * as ex from '../../src/app/lib/changes/exercise.ts';
 import { hardLines } from '../../src/app/lib/cardiowords.ts';
-import { gatesOf, previewOf } from '../../src/app/lib/health.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { applyGates, gatesDue, gatesOf, previewOf } from '../../src/app/lib/health.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { buildSplit, SPLIT_KEYS } from '../../src/shared/model/splits.ts';
+import { recommend } from '../../src/shared/model/trainer.ts';
 import * as W from '../../src/app/lib/healthwords.ts';
 import { cleanHealth, type Health } from '../../src/shared/model/healthanswers.ts';
 import { useDocs } from '../fixtures.ts';
@@ -51,5 +56,82 @@ describe('Q9: the Asthma tick', () => {
     // No inhaler line, and no What changes line (the mockup: none was given).
     expect(JSON.stringify(Object.values(W))).not.toMatch(/inhaler/i);
     expect(previewOf({ v: 1, asthma: true }, him, T, { exercise: true, diet: true }).lines).toEqual([]);
+  });
+});
+
+describe('Q5: the gym under the Easy gate (question 3 or 4 Yes)', () => {
+  const HOLDS = ['plank', 'sideplank'];
+  it('is question 3 or 4 Yes; pregnancy alone keeps the cardio rule only', () => {
+    expect(g({ cond: true }).lift8).toBe(true);
+    expect(g({ meds: true }).lift8).toBe(true);
+    expect(g({ cond: false, meds: false }).lift8).toBe(false);
+    expect(gatesOf({ v: 1, baby: 'pregnant' }, { sex: 'female', born: '1996-03' }, T).lift8).toBe(false);
+  });
+  it('What changes gains one line, after the cardio one', () => {
+    expect(previewOf({ v: 1, cond: true }, him, T, { exercise: true, diet: false }).lines).toEqual([
+      W.EASY,
+      'Sets kept to 8 reps or more.',
+    ]);
+    expect(previewOf({ v: 1, cond: true }, him, T, { exercise: false, diet: true }).lines).toEqual([]);
+  });
+  it('every split, aim and level: sets of 8 or more, no long whole-body holds, a 10-minute cool-down', () => {
+    for (const k of SPLIT_KEYS)
+      for (const aim of ['strength', 'muscle', 'general', 'run'] as const)
+        for (const level of ['new', 'back', 'some', 'experienced'] as const)
+          for (const place of ['gym', 'home'] as const) {
+            const b = buildSplit(k, { aim, level, place, lift8: true }),
+              plain = buildSplit(k, { aim, level, place });
+            for (const key of b?.order ?? []) {
+              const w = b?.workouts[key],
+                items = w?.items ?? [];
+              for (const e of items.filter((x) => x.u !== 'sec'))
+                expect([k, aim, e.id, e.lo >= 8]).toEqual([k, aim, e.id, true]);
+              expect(items.filter((e) => HOLDS.includes(e.id)).map((e) => e.id)).toEqual([]);
+              expect(w?.mins).toBe((plain?.workouts[key]?.mins ?? 0) + 10);
+            }
+          }
+  });
+  it('the split cards say so too', () => {
+    const a = {
+      days: 3,
+      length: 45 as const,
+      level: 'some' as const,
+      aim: 'strength' as const,
+      place: 'gym' as const,
+      avoid: [],
+    };
+    const c = recommend(a, 30, { lift8: true }).cards.find((x) => x.id === 'fb3');
+    expect(c?.workouts.flatMap((w) => w.items)).not.toContain('Plank');
+    expect(
+      recommend(a, 30)
+        .cards.find((x) => x.id === 'fb3')
+        ?.workouts.flatMap((w) => w.items),
+    ).toContain('Plank');
+  });
+  it('a split chosen with the answer is built for it; one built before is rebuilt from today', () => {
+    useDocs({}, (c) => {
+      c.settings.health = { v: 1, cond: true };
+    });
+    expect(ex.chooseSplit({ id: 'fb3', aim: 'strength', level: 'some' }).ok).toBe(true);
+    expect(exerciseOf(cfg()).plan?.split?.lift8).toBe(true);
+    const lows = () =>
+      Object.values(cfg().workouts).flatMap((w) => w.items.filter((e) => e.u !== 'sec' && e.lo < 8).map((e) => e.id));
+    expect(lows()).toEqual([]);
+    expect(gatesDue()).toBe(false);
+    // Built before the answer: rebuilt from today when the answers are put in step.
+    useDocs({});
+    expect(ex.chooseSplit({ id: 'fb3', aim: 'strength', level: 'some' }).ok).toBe(true);
+    expect(lows().length).toBeGreaterThan(0);
+    cfg().settings.health = { v: 1, meds: true };
+    expect(gatesDue()).toBe(true);
+    applyGates();
+    expect(lows()).toEqual([]);
+    expect(exerciseOf(cfg()).plan?.split?.lift8).toBe(true);
+    expect(gatesDue()).toBe(false);
+  });
+  it('the workout cue', () => {
+    expect(W.BREATHE_CUE).toBe('Breathe out as you lift. Don’t hold your breath.');
+    expect(W.SETS8).toBe('Sets kept to 8 reps or more.');
+    expect(W.COOL_DOWN).toBe('Cool-down');
   });
 });

@@ -219,10 +219,14 @@ export const avoids = (name: string, avoid: readonly string[]): boolean =>
 /** "A", "A and B", "A, B and C". */
 const list = (xs: string[]): string =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-function card(id: SplitId, a: Answers): SplitCard {
+/** What the app adds to the answers when it builds (health review Q5: question 3 or 4 Yes). */
+export interface BuildCtx {
+  lift8?: boolean;
+}
+function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
   const def = id === 'own' ? null : PREBUILT[id],
     days = def ? def.days : a.days,
-    built = def ? buildSplit(def.id, opts(a)) : null,
+    built = def ? buildSplit(def.id, opts(a, ctx)) : null,
     ws = built ? built.order.map((k) => built.workouts[k]).filter((w) => !!w) : [],
     extra = Math.max(0, a.days - days);
   const out: SplitCard = {
@@ -351,7 +355,7 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
 }
 
 /** The recommended split (splits.ts splitForDays), the others for the same days, why, and every card. */
-export function recommend(answers: Answers, age?: number | null): Recommendation {
+export function recommend(answers: Answers, age?: number | null, ctx: BuildCtx = {}): Recommendation {
   const c = cleanAnswers(answers),
     a = { ...c, level: liftLevel(c.level, age) },
     pick = splitForDays(a.days, a.level),
@@ -361,16 +365,20 @@ export function recommend(answers: Answers, age?: number | null): Recommendation
     alts: splitsForDays(a.days, a.level).slice(1),
     reason: reasonFor(pick, a, extra),
     extra,
-    cards: SPLIT_IDS.map((id) => card(id, a)),
+    cards: SPLIT_IDS.map((id) => card(id, a, ctx)),
   };
 }
 
 /** Choosing a split. Any split may be chosen; one that isn't the recommendation comes with an honest note saying how
  *  it differs, in kind words. */
-export function choose(answers: Answers, id: SplitId): { card: SplitCard; recommended: boolean; note: string | null } {
+export function choose(
+  answers: Answers,
+  id: SplitId,
+  ctx: BuildCtx = {},
+): { card: SplitCard; recommended: boolean; note: string | null } {
   const a = cleanAnswers(answers),
     r = recommend(a),
-    c = card(id, a);
+    c = card(id, a, ctx);
   if (id === r.pick) return { card: c, recommended: true, note: null };
   const name = spoken(nameOf(id)),
     days = id === 'own' ? null : PREBUILT[id].days,
@@ -402,11 +410,12 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
 }
 
 /** The builder's options from the answers. */
-const opts = (a: Answers): BuildOpts => ({
+const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
   aim: a.aim,
   level: a.level,
   place: a.place,
   ...(a.equip ? { equip: a.equip } : {}),
+  ...(ctx.lift8 ? { lift8: true } : {}),
 });
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */

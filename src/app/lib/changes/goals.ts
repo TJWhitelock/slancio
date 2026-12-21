@@ -14,6 +14,7 @@ import { withHistory } from '../history.ts';
 import { confirmed } from '../sync.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../trainer.ts';
 import { chooseSplit } from '../../../shared/model/exerciseplan.ts';
+import { lift8Of } from '../../../shared/model/healthanswers.ts';
 import { compactIfDue } from './dated.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
@@ -248,6 +249,8 @@ export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today()
       level: a.level,
       place: a.place,
       equip: a.equip ?? 'mix',
+      // Health review Q5: built for question 3 or 4 Yes.
+      lift8: lift8Of(cfg().settings.health),
       ...(weekdays ? { weekdays: [...weekdays] } : {}),
     },
     t,

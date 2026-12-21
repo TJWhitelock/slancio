@@ -750,7 +750,14 @@ export interface BuildOpts {
   equip?: Equip;
   /** Minutes a session, when known: accessories come off the end until it fits (at least four exercises stay). */
   length?: number;
+  /** Training question 3 or 4 Yes (health review Q5, 21 Dec): sets of 8 reps or more (the general fitness reps), long
+   *  whole-body holds swapped for the dead bug, no heavier sets for the sport aim, and a 10-minute cool-down. */
+  lift8?: boolean;
 }
+/** Long whole-body holds, swapped under lift8 (the BHF's advice against them where pressure isn't controlled). */
+const LONG_HOLDS = new Set(['plank', 'sideplank']);
+/** The cool-down's minutes under lift8. */
+export const COOL_MINS = 10;
 /** A session's workout: library names and weight steps, sets, reps and rest from each exercise's job. */
 export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
   const aim = o.aim ?? 'general',
@@ -775,14 +782,15 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
           : base,
       // A kit version the session already has keeps the lift as planned, so nothing is lost.
       id = (seen.has(kit) || (kit !== base && later.has(kit))) && !seen.has(base) ? base : kit,
-      use = atPlace(id, place, id === gid ? home : undefined);
+      at = atPlace(id, place, id === gid ? home : undefined),
+      use = o.lift8 && LONG_HOLDS.has(at) ? 'deadbug' : at;
     // At home two gym lifts can share a home version (two rows become one-arm rows): it is done once, as the logged
     // sets are kept by exercise.
     if (seen.has(use)) return null;
     seen.add(use);
     const e = EXERCISES[use] ?? EXERCISES[id],
       hold = !!e?.sec,
-      sc = scheme(role, sets, aim, level, hold, use);
+      sc = scheme(role, sets, o.lift8 ? 'general' : aim, level, hold, use);
     return {
       id: use,
       n: e?.n ?? use,
@@ -813,9 +821,12 @@ export function sessionWorkout(s: SplitSession, o: BuildOpts = {}): Workout {
     const e = built.get(x);
     return e ? [e] : [];
   });
-  return { name: s.name, lower: s.lower, mins: sessionMins(items.reduce((n, e) => n + e.sets, 0)), items };
+  return { name: s.name, lower: s.lower, mins: minsOf(items, o), items };
 }
 
+/** A session's minutes: its sets, and the cool-down under lift8. */
+const minsOf = (items: readonly { sets: number }[], o: BuildOpts): number =>
+  sessionMins(items.reduce((n, e) => n + e.sets, 0)) + (o.lift8 ? COOL_MINS : 0);
 /** The accessories a strength session keeps: the hamstring curl, trunk and rear shoulders. */
 const keepForStrength = (id: string): boolean => {
   const p = EXERCISES[id]?.pattern;
@@ -948,7 +959,7 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
         if (cut < 0) break;
         w.items.splice(cut, 1);
       }
-    w.mins = sessionMins(sessionSets(k));
+    w.mins = minsOf(w.items, o);
     for (const e of w.items) {
       delete (e as Tuned).role;
       delete (e as Tuned).run;
@@ -994,7 +1005,7 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
     const add: Tuned = { id, n: e.n, sets: sc.sets, lo: sc.lo, hi: sc.hi, w: null, step: e.step, rest: sc.rest };
     w.items.push({ ...add, role: 'acc', run: true } as Tuned);
   }
-  if (level !== 'some' && level !== 'experienced') return;
+  if ((level !== 'some' && level !== 'experienced') || o.lift8) return;
   // Only the legs sessions' lifts (review of C4): a session without heavy legs stays the general one.
   const inLegs = (): Tuned[] => legs.flatMap((k) => (workouts[k]?.items ?? []) as Tuned[]),
     heavy: string[] = [];

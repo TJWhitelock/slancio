@@ -17,6 +17,7 @@ import * as A from '../../lib/actions.ts';
 import { Check, MoreIcon, RowBtn, SaveOnLeave } from '../../components/ui.tsx';
 import { ChevronDown, Play } from '../../components/icons.tsx';
 import { RestTimer } from '../../components/Overlays.tsx';
+import { COOL_MINS } from '../../../shared/model/splits.ts';
 
 /** How long the workout has been going, from the start time kept on this phone. */
 function WorkoutClock({ d }: { d: string }): ReactNode {
@@ -210,6 +211,8 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
           </p>
           {/* Health answers (20 Dec): the hypermobility cue, on lifts done for reps. */}
           {e.u !== 'sec' && gatesNow().hyper ? <p className="wsub">{HW.LOCK_CUE}</p> : null}
+          {/* Health review Q5 (21 Dec): question 3 or 4 Yes, the breathing cue on lifts done for reps. */}
+          {e.u !== 'sec' && gatesNow().lift8 ? <p className="wsub">{HW.BREATHE_CUE}</p> : null}
         </div>
         <div className="exact">
           <button
@@ -286,6 +289,15 @@ function UpNext({ exs, gx, g }: { exs: Exercise[]; gx: number; g: GymLog }): Rea
             />
           );
         })}
+        {/* Health review Q5: the 10-minute cool-down, last (the plan's minutes count it). */}
+        {gatesNow().lift8 ? (
+          <div className="row">
+            <span className="lbl">
+              <span className="what">{HW.COOL_DOWN}</span>
+            </span>
+            <span className="val num">{COOL_MINS} min</span>
+          </div>
+        ) : null}
       </div>
     </section>
   );

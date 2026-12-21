@@ -16,10 +16,10 @@ async function all44(g: Locator): Promise<void> {
   const sizes = await g
     .getByRole('button')
     .evaluateAll((bs) =>
-      bs.map((b) => [b.textContent, b.getBoundingClientRect().width, b.getBoundingClientRect().height]),
+      bs.map((b) => ({ t: b.textContent, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })),
     );
   expect(sizes.length).toBeGreaterThan(1);
-  for (const [t, w, h] of sizes) expect([t, w >= 44 && h >= 44]).toEqual([t, true]);
+  for (const x of sizes) expect([x.t, x.w >= 44 && x.h >= 44]).toEqual([x.t, true]);
 }
 
 test('set-up’s Gym and Cardio chips and Your health’s chips are 44px', async ({ browser, baseURL }) => {

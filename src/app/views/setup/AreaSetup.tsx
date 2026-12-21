@@ -30,7 +30,7 @@ import { PlanLengthField } from '../../components/PlanLength.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
-import { gatesNow } from '../../lib/health.ts';
+import { buildCtx, gatesNow } from '../../lib/health.ts';
 import * as HW from '../../lib/healthwords.ts';
 import { FOOD } from '../settings/track.tsx';
 import { FoodPart, Part, type SetAll, type SetAnswer, TrainerPart } from '../onboarding/steps.tsx';
@@ -135,7 +135,7 @@ function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
     ids = splitsForDays(n, liftLevel(ta.level, ageNow())).filter(
       (k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew),
     ),
-    cards = recommend(ta, ageNow()).cards;
+    cards = recommend(ta, ageNow(), buildCtx()).cards;
   return (
     <Field label="Split">
       <ChoiceRows label="Split" className="group">

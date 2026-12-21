@@ -117,5 +117,9 @@ export const DUE_PASSED = 'Your due month has passed. Update your answers if thi
 export const SET_UP_AGAIN = 'Workouts and suggestions can be set up again in Exercise.';
 /** A hard session's line under the Asthma tick (Q9): no inhaler line. */
 export const WARM_BITS = 'Warm up for 10 minutes, with a few short faster bits.';
+/** Question 3 or 4 Yes (Q5): What changes, the session card, its last row and the workout cue. */
+export const SETS8 = 'Sets kept to 8 reps or more.';
+export const COOL_DOWN = 'Cool-down';
+export const BREATHE_CUE = 'Breathe out as you lift. Don’t hold your breath.';
 /** The workout cue under hypermobility. */
 export const LOCK_CUE = 'Stop just short of locking out.';

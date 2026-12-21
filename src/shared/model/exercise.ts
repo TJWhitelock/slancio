@@ -18,6 +18,8 @@ export interface SplitChoice {
   place: Place;
   /** The kit wanted at the gym (a mix when left out). */
   equip?: Equip;
+  /** Built for training question 3 or 4 Yes (health review Q5): sets of 8 reps or more (splits.ts BuildOpts). */
+  lift8?: true;
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday), in the order the sessions come round. */
   weekdays: number[];
   /** The Monday the build-and-easier cycle counts from. */
@@ -58,6 +60,7 @@ function cleanChoice(raw: unknown): SplitChoice | undefined {
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
+    ...(r.lift8 === true ? { lift8: true as const } : {}),
     weekdays,
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,

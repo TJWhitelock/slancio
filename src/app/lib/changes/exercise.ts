@@ -16,6 +16,7 @@ import {
 import { setFollow as setFollowPure, type Follower } from '../../../shared/model/goals.ts';
 import { applyGymDays } from '../../../shared/model/gymdays.ts';
 import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
+import { lift8Of } from '../../../shared/model/healthanswers.ts';
 import { cfg, putDay, putPlan, readDay } from '../docs.ts';
 import { compactIfDue } from './dated.ts';
 import { changeGoals } from './goals.ts';
@@ -29,8 +30,10 @@ function put(f: () => PlanChange, t: string): Outcome {
   putPlan(r.cfg);
   return done;
 }
-/** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). */
-export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => choose(cfg(), spec, t), t);
+/** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). Built for the
+ *  health answers as they are (health review Q5: question 3 or 4 Yes keeps sets to 8 reps or more). */
+export const chooseSplit = (spec: SplitSpec, t = today()): Outcome =>
+  put(() => choose(cfg(), { ...spec, lift8: lift8Of(cfg().settings.health) }, t), t);
 /** Saves "Your own" split as edited (and uses it from today when it is the split in use). */
 export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
 /** The gym split's easier week: every 4th (3 + 1), 5th (4 + 1, the default) or 6th week. */

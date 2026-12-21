@@ -18,11 +18,13 @@
 //   start with, each with its switch (Q5).
 // - noGoUp: Eating, in the past, unless "Go up" cards are switched on (Q4); always under a stop.
 // - hyper: "Stop just short of locking out." and "go up" waits for the top of the range twice.
+// - lift8 (health review Q5, 21 Dec): question 3 or 4 Yes: gym sets of 8 reps or more, no long whole-body holds, a
+//   10-minute cool-down and the breathing cue (splits.ts builds it; a prebuilt split is rebuilt from today).
 // - asthma (health review Q9, 21 Dec): a hard session's warm-up is 10 minutes with a few short faster bits.
 // - add: breastfeeding 330 kcal a day; 200 from the start of the last three months of pregnancy (Q13), on maintenance
 //   and the floors.
 import { addD, ageFrom, today as todayNow } from '../../shared/model/dates.ts';
-import { cleanHealth, type Health } from '../../shared/model/healthanswers.ts';
+import { cleanHealth, type Health, lift8Of } from '../../shared/model/healthanswers.ts';
 import type { CalcAnswers, Settings } from '../../shared/model/types.ts';
 import { dated } from './changes/dated.ts';
 import * as exCh from './changes/exercise.ts';
@@ -46,6 +48,8 @@ export interface Gates {
   hide: 'now' | 'past' | null;
   noGoUp: boolean;
   hyper: boolean;
+  /** Question 3 or 4 Yes: gym sets kept to 8 reps or more (splits.ts BuildOpts.lift8). */
+  lift8: boolean;
   /** Asthma ticked: hard sessions say to warm up for 10 minutes with a few short faster bits. */
   asthma: boolean;
   /** Calories a day added to maintenance and the floors, now. */
@@ -69,6 +73,7 @@ export const NO_GATES: Gates = {
   hide: null,
   noGoUp: false,
   hyper: false,
+  lift8: false,
   asthma: false,
   add: 0,
   addFrom: null,
@@ -150,6 +155,7 @@ export function gatesOf(raw: Health | null | undefined, p: Person, t: string, kg
     hide: h.eat === 'now' ? 'now' : h.eat === 'past' ? 'past' : null,
     noGoUp: stop || !!until || (h.eat === 'past' && !h.goUp),
     hyper: h.hyper === true,
+    lift8: lift8Of(h),
     asthma: h.asthma === true,
     add: (feeding ? FEED_KCAL : 0) + (late && end && t >= late && t < end ? LATE_KCAL : 0),
     addFrom: late && t < late ? late : null,
@@ -158,6 +164,8 @@ export function gatesOf(raw: Health | null | undefined, p: Person, t: string, kg
     stopEnded: !stop && had && h.ago === 'u6' && !!six && t >= six,
   };
 }
+/** What the app adds to the answers when it builds a split (health review Q5). */
+export const buildCtx = (): { lift8: boolean } => ({ lift8: gatesNow().lift8 });
 /** The gates for the plan's answers now. */
 export const gatesNow = (t = todayNow()): Gates => {
   const s = cfg().settings;
@@ -263,6 +271,7 @@ export function previewOf(h: Health, p: Person, t: string, a: Areas): Preview {
     else if (g.stop) lines.push(w.STOP);
     else {
       if (g.easy) lines.push(w.EASY);
+      if (g.lift8) lines.push(w.SETS8);
       if (g.noRun) lines.push(w.noRunUntil(g.noRun));
     }
     if (g.hyper && !g.stop) lines.push(w.HYPER);
@@ -372,6 +381,9 @@ export function cardioWanted(c: CardioPlan, g: Gates): CardioPlan | null {
   else delete n.easyOnly;
   return JSON.stringify(n) === JSON.stringify(c) ? null : n;
 }
+/** A prebuilt split built for the other answer to question 3 or 4 (Q5): it is built again from today. */
+const rebuild8 = (s: { id: string; lift8?: true } | undefined, g: Gates): boolean =>
+  !g.stop && !!s && s.id !== 'own' && !!s.lift8 !== g.lift8;
 /** Makes what the gates change in training, from today, through the exercise plan's dated setters: a split the app
  *  suggested goes under a stop (one the person built stays: sessions they add still work), and the cardio plan as
  *  cardioWanted says. */
@@ -379,6 +391,7 @@ export function applyTraining(g: Gates, t = todayNow()): void {
   const { plan, readOnly } = exerciseOf(cfg());
   if (!plan || readOnly) return;
   if (g.stop && plan.split && plan.split.id !== 'own') exCh.clearSplitNow(t);
+  else if (rebuild8(plan.split, g)) exCh.chooseSplit({ id: plan.split?.id ?? 'fb3' }, t);
   const cur = exerciseOf(cfg()).plan?.cardio,
     next = cur ? cardioWanted(cur, g) : null;
   if (next) exCh.saveCardio(next, t);
@@ -404,6 +417,7 @@ export function gatesDue(t = todayNow()): boolean {
   const { plan, readOnly } = exerciseOf(cfg());
   if (!plan || readOnly) return false;
   if (g.stop && plan.split && plan.split.id !== 'own') return true;
+  if (rebuild8(plan.split, g)) return true;
   return !!plan.cardio && cardioWanted(plan.cardio, g) !== null;
 }
 /** Puts the plan in step with the answers, from today through the dated setters: past days keep what they had. */
