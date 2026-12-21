@@ -98,6 +98,18 @@ http
       for await (const c of req) s += c;
       if (url === '/__mode') mode = s as typeof mode;
       if (url === '/__user') user = s;
+      // Stands in for Cloudflare's D1 query API (POST .../d1/database/<id>/query), so the e2e tests load recipes through
+      // the real import script (scripts/recipe-import.ts) into this throwaway database.
+      if (url === '/__d1') {
+        res.setHeader('Content-Type', 'application/json');
+        try {
+          const { sql } = JSON.parse(s) as { sql: string };
+          res.end(JSON.stringify({ success: true, errors: [], result: [{ results: sqlite.prepare(sql).all() }] }));
+        } catch (e) {
+          res.end(JSON.stringify({ success: false, errors: [{ code: 7500, message: String(e) }], result: [] }));
+        }
+        return;
+      }
       if (url === '/__db') {
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify(sqlite.prepare('SELECT user, name, t FROM docs ORDER BY user, name').all()));
